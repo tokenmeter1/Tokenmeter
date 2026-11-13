@@ -96,6 +96,9 @@ struct GeneralSettings: View {
     @AppStorage(AlertCenter.Key.serverDown.rawValue, store: Prefs.defaults) private var alertServerDown = false
     @AppStorage(AlertCenter.Key.memoryPressure.rawValue, store: Prefs.defaults) private var alertMemoryPressure = false
     @AppStorage(AlertCenter.Key.swapGrowth.rawValue, store: Prefs.defaults) private var alertSwapGrowth = false
+    @AppStorage(AlertCenter.Key.tooHot.rawValue, store: Prefs.defaults) private var alertTooHot = false
+    @AppStorage(AlertCenter.Key.diskFull.rawValue, store: Prefs.defaults) private var alertDiskFull = false
+    @AppStorage(AlertCenter.Key.machineOffline.rawValue, store: Prefs.defaults) private var alertMachineOffline = false
     @AppStorage(StatusEndpoint.Key.enabled, store: Prefs.defaults) private var statusEndpoint = false
     @AppStorage(StatusEndpoint.Key.network, store: Prefs.defaults) private var statusNetwork = false
     @AppStorage(SharedHistory.key, store: Prefs.defaults) private var shareHistory = false
@@ -127,10 +130,13 @@ struct GeneralSettings: View {
                 Toggle("A Server Stops", isOn: alert($alertServerDown))
                 Toggle("Memory Pressure Turns Critical", isOn: alert($alertMemoryPressure))
                 Toggle("Swap Grows While a Model Is Working", isOn: alert($alertSwapGrowth))
+                Toggle("A Machine Runs Hot or Throttles", isOn: alert($alertTooHot))
+                Toggle("A Machine's Disk Is Nearly Full", isOn: alert($alertDiskFull))
+                Toggle("Another Machine Stops Answering", isOn: alert($alertMachineOffline))
             } header: {
                 Text("Alerts")
             } footer: {
-                Text("Tokenmeter sends a notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. macOS asks for permission the first time.")
+                Text("Tokenmeter sends a notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. macOS asks for permission the first time.")
             }
             Section {
                 Toggle("Status Endpoint", isOn: $statusEndpoint)

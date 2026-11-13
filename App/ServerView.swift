@@ -49,6 +49,8 @@ struct ServerView: View {
     @AppStorage("chartSpan", store: Prefs.defaults) private var span: ChartSpan = .minutes
     @AppStorage(ElectricityRate.key, store: Prefs.defaults) private var rate: Double = 0
     @AppStorage(ElectricityRate.currencyKey, store: Prefs.defaults) private var currency: String = "$"
+    @AppStorage("costModel") private var costModel = "sonnet"
+    @ObservedObject private var prices = CloudPrices.shared
 
     private var isLocal: Bool { machine == "here" }
     private var peer: FleetStore.Peer? { fleet.peers.first { $0.address == machine } }
@@ -61,6 +63,8 @@ struct ServerView: View {
         isLocal ? monitor.servers.map(StatusReport.server) : peer?.report?.servers ?? []
     }
     private var name: String { isLocal ? "This Mac" : peer?.report?.host ?? machine }
+    /// Tokens written today on the machine.
+    private var todayOutput: Int { isLocal ? UsageStore.shared.usage(on: Date())?.output ?? 0 : peer?.report?.today.output ?? 0 }
 
     var body: some View {
         PageScaffold(title: name, subtitle: subtitle) {
@@ -85,7 +89,14 @@ struct ServerView: View {
                     ThermalsCard(thermals: stats.thermals, samples: samples, span: span)
                     DiskNetworkCard(disk: stats.disk, network: stats.network, samples: samples, span: span)
                 }
-                EnginesCard(shares: EngineShare.shares(servers, memoryTotalGB: stats.memory.totalGB, watts: stats.power?.watts))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: 14, alignment: .top)], spacing: 14) {
+                    TokensPerWattCard(power: stats.power, servers: servers, todayOutput: todayOutput, rate: rate, currency: currency,
+                                      cloud: prices.model(costModel))
+                    HeadroomCard(headroom: stats.headroom, gpu: stats.gpu)
+                }
+                TimelineCard(samples: samples, span: span)
+                EnginesCard(shares: EngineShare.shares(servers, memoryTotalGB: stats.memory.totalGB, watts: stats.power?.watts),
+                            processes: stats.processes ?? [])
                 InfoCard(info: stats.info, name: isLocal ? StatusReport.machineName : name, address: isLocal ? nil : machine)
             } else {
                 notice
@@ -537,6 +548,7 @@ private struct DiskNetworkCard: View {
 
 private struct EnginesCard: View {
     let shares: [EngineShare]
+    let processes: [MachineStats.Process]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -566,6 +578,126 @@ private struct EnginesCard: View {
                     Figure(title: "Power", value: server.isUp ? share.watts.map(wattsText) ?? "—" : "—").frame(width: 80, alignment: .leading)
                 }
             }
+            if !processes.isEmpty {
+                Text("Processes").font(.caption).foregroundStyle(.secondary).padding(.top, 4)
+                Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 5) {
+                    GridRow {
+                        Text("Process").gridColumnAlignment(.leading)
+                        Text("PID"); Text("Port"); Text("CPU"); Text("Memory"); Text("GPU Memory")
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    ForEach(processes, id: \.pid) { process in
+                        GridRow {
+                            Text(process.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(String(process.pid)); Text(String(process.port)); Text(percentText(process.cpu))
+                            Text(gbText(process.memoryGB)); Text(process.gpuMemoryGB.map(gbText) ?? "—")
+                        }
+                        .font(.caption.monospacedDigit())
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+}
+
+/// How many tokens each watt-hour buys, now and over today, and what a million tokens costs in electricity
+/// next to the cloud model picked on the Usage page.
+private struct TokensPerWattCard: View {
+    let power: MachineStats.Power?
+    let servers: [StatusReport.Server]
+    let todayOutput: Int
+    let rate: Double
+    let currency: String
+    let cloud: CloudModel
+
+    private var tps: Double { servers.filter(\.isUp).compactMap(\.generationTPS).reduce(0, +) }
+    private var todayWh: Double { power?.days[MachineMonitor.dayFormat.string(from: Date())] ?? 0 }
+    private var now: Double? { TokenEnergy.perWattHour(tps: tps, watts: power?.watts) }
+    private var today: Double? { todayWh > 0.5 && todayOutput > 0 ? Double(todayOutput) / todayWh : nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CardTitle(title: "Tokens per Watt")
+            if let power {
+                HStack(spacing: 20) {
+                    Figure(title: "Now", value: now.map { "\(Int($0.rounded()).formatted()) tok/Wh" } ?? "—", large: true)
+                    Figure(title: "Today", value: today.map { "\(Int($0.rounded()).formatted()) tok/Wh" } ?? "—", large: true)
+                }
+                Text(now == nil ? "Now counts while a model is writing. Today is the tokens written today over the energy the machine drew today, idle time included."
+                     : String(format: "Writing %.1f tok/s on %@.", tps, wattsText(power.watts)))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 20) {
+                    let perMillion = (today ?? now).flatMap { TokenEnergy.costPerMillion(tokensPerWattHour: $0, rate: rate) }
+                    Figure(title: "Electricity per 1M Tokens", value: rate > 0 ? perMillion.map { currency + String(format: "%.2f", $0) } ?? "—" : "set a price")
+                    Figure(title: "\(cloud.name) per 1M Output", value: String(format: "$%.2f", cloud.output))
+                }
+                Text("Electricity only, at the price under Power; the cloud model is the one picked on the Usage page.")
+                    .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Needs this machine's power reading.").font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+}
+
+/// How much more memory a model could take on the machine.
+private struct HeadroomCard: View {
+    let headroom: MachineStats.Headroom?
+    let gpu: MachineStats.GPU?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CardTitle(title: "Headroom")
+            if let headroom {
+                Text("About \(gbText(headroom.memoryGB)) more could be loaded" + (headroom.gpuFreeGB.map { ", \(gbText($0)) of it on the graphics card" } ?? "") + ".")
+                    .font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                if let limit = headroom.gpuLimitGB, limit > 0 {
+                    let used = max(0, limit - headroom.memoryGB)
+                    meter("GPU wired-memory limit", fraction: used / limit, value: "\(gbText(used)) of \(gbText(limit))")
+                }
+                if let free = headroom.gpuFreeGB, let total = gpu?.memoryTotalGB, total > 0 {
+                    meter("Graphics memory free", fraction: free / total, value: "\(gbText(free)) free")
+                }
+                Text("What the system can hand out without swapping, less 2 GB for everything else" + (headroom.gpuLimitGB != nil ? ", and no more than the GPU may still wire." : ".")
+                     + " A model needs about its file size, plus its context's KV cache.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("This machine's Tokenmeter doesn't report its headroom yet.").font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private func meter(_ title: String, fraction: Double, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                ProgressView(value: max(0, min(1, fraction))).tint(.orange)
+                Text(value).font(.caption.monospacedDigit()).fixedSize()
+            }
+        }
+    }
+}
+
+/// Speed and requests over power and GPU use, on one time axis, to see what a load costs.
+private struct TimelineCard: View {
+    let samples: [MachineSample]
+    let span: ChartSpan
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            CardTitle(title: "Timeline")
+            Text("Throughput and requests").font(.caption).foregroundStyle(.secondary)
+            MachineChart(samples: samples, lines: [.init(name: "tok/s", color: .green) { $0.tps }, .init(name: "Requests", color: .blue) { $0.requests }], span: span)
+            Text("Power").font(.caption).foregroundStyle(.secondary)
+            MachineChart(samples: samples, lines: [.init(name: "Watts", color: .pink) { $0.watts }], span: span, unit: " W")
+            Text("GPU").font(.caption).foregroundStyle(.secondary)
+            MachineChart(samples: samples, lines: [.init(name: "GPU", color: .orange) { $0.gpu }], span: span, maximum: 100, unit: "%")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()

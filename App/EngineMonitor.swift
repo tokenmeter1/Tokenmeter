@@ -133,7 +133,7 @@ final class EngineMonitor: ObservableObject {
         collect()
         gpu = await Task.detached { GPUStats.read() }.value
         power = await Task.detached { PowerMeter.shared.read() }.value
-        await MachineMonitor.shared.sample(power: power, gpu: gpu)
+        await MachineMonitor.shared.sample(power: power, gpu: gpu, servers: servers)
         let now = Date()
         track(now)
         let memory = max(0, min(100, (SystemMemory.totalGB - SystemMemory.availableGB()) / SystemMemory.totalGB * 100))

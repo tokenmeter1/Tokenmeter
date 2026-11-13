@@ -15,8 +15,32 @@ struct AlertRules {
         var serverDown = false
         var memoryPressure = false
         var swapGrowth = false
-        var any: Bool { serverDown || memoryPressure || swapGrowth }
+        /// The Servers section's machines: one runs hot or is throttled, its disk is nearly full, or another
+        /// machine stops answering.
+        var tooHot = false
+        var diskFull = false
+        var machineOffline = false
+        var any: Bool { serverDown || memoryPressure || swapGrowth || tooHot || diskFull || machineOffline }
     }
+
+    /// A machine of the Servers section as the alerts see it.
+    struct Machine {
+        /// "here" or the address it was added by, and the name to say.
+        var id: String
+        var name: String
+        var online: Bool
+        var stats: MachineStats?
+    }
+
+    /// Degrees from which a processor or a graphics card counts as too hot, and how far it must cool before
+    /// it is mentioned again.
+    static let hotCPU = 95.0
+    static let hotGPU = 90.0
+    static let coolBy = 10.0
+    /// A disk with less free than this share, or this many GB, is nearly full; it is mentioned again once it
+    /// has twice that free.
+    static let diskShare = 0.05
+    static let diskGB = 10.0
 
     /// A server must have been up this long before its stopping is news, so one that is starting up and
     /// flapping stays quiet.
@@ -37,6 +61,11 @@ struct AlertRules {
     }
 
     private var servers: [String: Server] = [:]
+    private var hot: Set<String> = []
+    private var full: Set<String> = []
+    /// Machines that have answered, and those already said to have stopped.
+    private var answered: Set<String> = []
+    private var silent: Set<String> = []
     private var pressureAlerted = false
     private var swap: [(at: Date, gb: Double)] = []
     private var swapAlerted: Date?
@@ -99,6 +128,59 @@ struct AlertRules {
             if options.swapGrowth {
                 alerts.append(MonitorAlert(id: "swap", title: "Swap is growing",
                                            body: String(format: "Swap grew by %.1f GB in the last minute, to %.1f GB, while a model is working. The model may not fit in memory.", swapGB - oldest.gb, swapGB)))
+            }
+        }
+        return alerts
+    }
+
+    /// The Servers section's alerts: a machine too hot or throttled, a disk nearly full, another machine that
+    /// has stopped answering. Each is said once and again only after it has eased.
+    mutating func check(machines: [Machine], options: Options) -> [MonitorAlert] {
+        var alerts: [MonitorAlert] = []
+        for machine in machines {
+            if machine.online { answered.insert(machine.id); silent.remove(machine.id) }
+            if !machine.online, machine.id != "here", answered.contains(machine.id), !silent.contains(machine.id) {
+                silent.insert(machine.id)
+                if options.machineOffline {
+                    alerts.append(MonitorAlert(id: "offline:\(machine.id)", title: "\(machine.name) stopped answering",
+                                               body: "Tokenmeter on \(machine.id) hasn't answered for half a minute."))
+                }
+            }
+            guard machine.online, let stats = machine.stats else { continue }
+
+            let thermals = stats.thermals
+            let cpu = thermals.cpu ?? 0, gpu = thermals.gpu ?? stats.gpu?.temperature ?? 0
+            let throttled = thermals.throttling == true || thermals.state == "critical"
+            if throttled || cpu >= Self.hotCPU || gpu >= Self.hotGPU {
+                if !hot.contains(machine.id) {
+                    hot.insert(machine.id)
+                    if options.tooHot {
+                        var parts: [String] = []
+                        if cpu > 0 { parts.append(String(format: "CPU %.0f °C", cpu)) }
+                        if gpu > 0 { parts.append(String(format: "GPU %.0f °C", gpu)) }
+                        let reading = parts.isEmpty ? "" : " (" + parts.joined(separator: ", ") + ")"
+                        alerts.append(MonitorAlert(id: "hot:\(machine.id)", title: "\(machine.name) is running hot",
+                                                   body: (throttled ? "It is slowing down to cool off" : "It is close to slowing down to cool off")
+                                                       + reading + ". Models will write more slowly until it cools."))
+                    }
+                }
+            } else if cpu < Self.hotCPU - Self.coolBy, gpu < Self.hotGPU - Self.coolBy {
+                hot.remove(machine.id)
+            }
+
+            if let disk = stats.disk, disk.totalGB > 0 {
+                let floor = max(Self.diskGB, disk.totalGB * Self.diskShare)
+                if disk.freeGB < floor {
+                    if !full.contains(machine.id) {
+                        full.insert(machine.id)
+                        if options.diskFull {
+                            alerts.append(MonitorAlert(id: "disk:\(machine.id)", title: "\(machine.name)'s disk is nearly full",
+                                                       body: String(format: "%.1f GB of %.0f GB is free where the home folder is. Downloading another model may fail.", disk.freeGB, disk.totalGB)))
+                        }
+                    }
+                } else if disk.freeGB > floor * 2 {
+                    full.remove(machine.id)
+                }
             }
         }
         return alerts

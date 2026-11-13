@@ -78,6 +78,15 @@ Flickable {
         }
         return bars
     }
+    // Tokens per watt-hour: now, from the speed and the draw, and over today, from today's output and energy.
+    readonly property real tps: report ? (report.engines || []).reduce(function (sum, e) { return sum + (e.server.status === "online" ? e.server.generationTPS || 0 : 0) }, 0) : 0
+    readonly property var perWhNow: power && power.watts > 0 && tps > 0.5 ? tps * 3600 / power.watts : null
+    readonly property var perWhToday: report && todayWh > 0.5 && report.todayOutput > 0 ? report.todayOutput / todayWh : null
+    function perMillion(perWh) { return perWh && report && report.rate > 0 ? 1000000 / perWh / 1000 * report.rate : null }
+    function money(value) { return value === null || value === undefined ? "—" : (report ? report.currency : "$") + (value >= 10 ? value.toFixed(0) : value >= 0.1 ? value.toFixed(2) : value.toFixed(3)) }
+    readonly property var headroom: stats && stats.headroom ? stats.headroom : null
+    readonly property var processes: stats && stats.processes ? stats.processes : []
+
     readonly property string pressureText: memory.pressure >= 4 ? "Critical" : memory.pressure >= 2 ? "Elevated" : memory.pressure >= 1 ? "Normal" : "Unknown"
     readonly property color pressureColor: memory.pressure >= 4 ? "#ef4444" : memory.pressure >= 2 ? "#f59e0b" : "#3fb950"
 
@@ -483,6 +492,109 @@ Flickable {
             }
         }
 
+        GridLayout {
+            Layout.fillWidth: true
+            visible: page.live
+            columns: page.columns
+            columnSpacing: 14; rowSpacing: 14
+
+            // Tokens per watt
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
+                ColumnLayout {
+                    width: parent.width; spacing: 10
+                    Label { text: "Tokens per Watt"; font.bold: true; font.pixelSize: 14 }
+                    Label {
+                        Layout.fillWidth: true; visible: !page.power; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        text: "Needs this machine's power reading."
+                    }
+                    RowLayout {
+                        visible: page.power !== null
+                        spacing: 18
+                        Stat { title: "Now"; value: page.perWhNow !== null ? Math.round(page.perWhNow).toLocaleString(Qt.locale(), "f", 0) : "—"; unit: "tok/Wh"; valueSize: 20 }
+                        Stat { title: "Today"; value: page.perWhToday !== null ? Math.round(page.perWhToday).toLocaleString(Qt.locale(), "f", 0) : "—"; unit: "tok/Wh"; valueSize: 20 }
+                    }
+                    Label {
+                        Layout.fillWidth: true; visible: page.power !== null; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        text: page.perWhNow === null ? "Now counts while a model is writing. Today is the tokens written today over the energy the machine drew today, idle time included."
+                            : "Writing " + page.tps.toFixed(1) + " tok/s on " + page.watts(page.power.watts) + "."
+                    }
+                    RowLayout {
+                        visible: page.power !== null
+                        spacing: 18
+                        Stat { title: "Electricity per 1M Tokens"; value: page.report && page.report.rate > 0 ? page.money(page.perMillion(page.perWhToday || page.perWhNow)) : "set a price" }
+                        Stat { title: page.report ? page.report.cloudModel + " per 1M Output" : "Cloud"; value: page.report ? "$" + page.report.cloudOutput.toFixed(2) : "—" }
+                    }
+                    Label {
+                        Layout.fillWidth: true; visible: page.power !== null; wrapMode: Text.Wrap; font.pixelSize: 10; opacity: 0.5
+                        text: "Electricity only, at the price under Power; the cloud model is the one picked on the Usage page."
+                    }
+                }
+            }
+
+            // Headroom
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
+                ColumnLayout {
+                    width: parent.width; spacing: 10
+                    Label { text: "Headroom"; font.bold: true; font.pixelSize: 14 }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 15; font.weight: Font.Medium
+                        text: page.headroom ? "About " + page.gb(page.headroom.memoryGB) + " more could be loaded" + (page.headroom.gpuFreeGB !== undefined ? ", " + page.gb(page.headroom.gpuFreeGB) + " of it on the graphics card" : "") + "." : "—"
+                    }
+                    Meter {
+                        Layout.fillWidth: true
+                        visible: page.headroom !== null && page.headroom.gpuLimitGB !== undefined
+                        readonly property real used: page.gpu && Format.has(page.gpu.memoryUsedGB) ? page.gpu.memoryUsedGB : 0
+                        title: "GPU memory against what macOS lets it wire"; tint: "#f59e0b"
+                        fraction: page.headroom && page.headroom.gpuLimitGB ? used / page.headroom.gpuLimitGB : 0
+                        value: page.headroom && page.headroom.gpuLimitGB ? page.gb(used) + " of " + page.gb(page.headroom.gpuLimitGB) : ""
+                    }
+                    Meter {
+                        Layout.fillWidth: true
+                        visible: page.headroom !== null && page.headroom.gpuFreeGB !== undefined && page.gpu !== null && Format.has(page.gpu.memoryTotalGB)
+                        title: "Graphics memory free"; tint: "#f59e0b"
+                        fraction: page.gpu && page.gpu.memoryTotalGB ? (page.headroom ? page.headroom.gpuFreeGB || 0 : 0) / page.gpu.memoryTotalGB : 0
+                        value: page.headroom && page.headroom.gpuFreeGB !== undefined ? page.gb(page.headroom.gpuFreeGB) + " free" : ""
+                    }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        text: "What the system can hand out without swapping, less 2 GB for everything else"
+                              + (page.headroom && page.headroom.gpuLimitGB !== undefined ? ", and no more than the GPU may still wire." : ".")
+                              + " A model needs about its file size, plus its context's KV cache."
+                    }
+                }
+            }
+        }
+
+        // Requests and speed lined up with power and the GPU, over the same span.
+        Card {
+            Layout.fillWidth: true
+            visible: page.live
+            ColumnLayout {
+                width: parent.width; spacing: 6
+                Label { text: "Timeline"; font.bold: true; font.pixelSize: 14 }
+                Label { text: "Throughput and requests"; font.pixelSize: 11; opacity: 0.6 }
+                LineChart {
+                    Layout.fillWidth: true; implicitHeight: 110; coarse: page.coarse
+                    series: [page.series("tok/s", "#3fb950", "tps"), page.series("Requests", "#3b82f6", "requests")]
+                    placeholder: "Collecting…"
+                }
+                Label { text: "Power"; font.pixelSize: 11; opacity: 0.6; visible: page.power !== null }
+                LineChart {
+                    Layout.fillWidth: true; implicitHeight: 90; coarse: page.coarse; suffix: " W"; visible: page.power !== null
+                    series: [page.series("Watts", "#ec4899", "watts")]
+                    placeholder: "Collecting…"
+                }
+                Label { text: "GPU"; font.pixelSize: 11; opacity: 0.6; visible: page.gpu !== null }
+                LineChart {
+                    Layout.fillWidth: true; implicitHeight: 90; coarse: page.coarse; maximum: 100; suffix: "%"; visible: page.gpu !== null
+                    series: [page.series("GPU", "#f59e0b", "gpu")]
+                    placeholder: "Collecting…"
+                }
+            }
+        }
+
         // The inference servers on this machine, with their part of it.
         Card {
             Layout.fillWidth: true
@@ -523,6 +635,16 @@ Flickable {
                             title: "Power"; value: server.status === "online" && Format.has(entry.watts) ? entry.watts.toFixed(1) : "—"; unit: "W"
                         }
                     }
+                }
+                Label { text: "Processes"; font.pixelSize: 11; opacity: 0.6; visible: page.processes.length > 0; topPadding: 6 }
+                Table {
+                    Layout.fillWidth: true
+                    visible: page.processes.length > 0
+                    columns: [{ title: "Process", weight: 3 }, { title: "PID", weight: 1, right: true }, { title: "Port", weight: 1, right: true },
+                              { title: "CPU", weight: 1, right: true }, { title: "Memory", weight: 1.3, right: true }, { title: "GPU Memory", weight: 1.3, right: true }]
+                    rows: page.processes.map(function (p) {
+                        return [p.name, String(p.pid), String(p.port), p.cpu.toFixed(0) + "%", page.gb(p.memoryGB), Format.has(p.gpuMemoryGB) ? page.gb(p.gpuMemoryGB) : "—"]
+                    })
                 }
             }
         }

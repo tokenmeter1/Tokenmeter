@@ -111,6 +111,32 @@ struct MachineStats: Codable, Equatable {
         var sentMBs: Double
     }
 
+    /// How much more could be loaded before the machine has to swap or the GPU runs out of room.
+    struct Headroom: Codable, Equatable {
+        /// Memory a model could still take: what the system can hand out, less a margin for everything else,
+        /// and on a Mac no more than the GPU may wire.
+        var memoryGB: Double
+        /// What the GPU may use at most on a Mac (its wired-memory limit), in GB.
+        var gpuLimitGB: Double?
+        /// A graphics card's own memory still free, in GB.
+        var gpuFreeGB: Double?
+    }
+
+    /// An inference server's process.
+    struct Process: Codable, Equatable {
+        var pid: Int
+        var name: String
+        /// The port it answers on, and the id of its server in the status report.
+        var port: Int
+        var server: String
+        /// Share of one core, so a busy process can pass 100.
+        var cpu: Double
+        /// Its memory: the footprint Activity Monitor shows on a Mac (GPU memory included), resident memory on Linux.
+        var memoryGB: Double
+        /// Graphics card memory it holds (NVIDIA only).
+        var gpuMemoryGB: Double?
+    }
+
     var time: Date
     var info = Info()
     var cpu = CPU()
@@ -120,6 +146,9 @@ struct MachineStats: Codable, Equatable {
     var power: Power?
     var disk: Disk?
     var network: Network?
+    var headroom: Headroom?
+    /// The processes of the inference servers on this machine; left out when none was found.
+    var processes: [Process]?
 }
 
 /// A point on the Servers page's charts.
@@ -139,21 +168,24 @@ struct MachineSample: Codable, Equatable {
     var write: Double?
     var received: Double?
     var sent: Double?
+    /// Tokens written per second by every server on the machine, and requests being answered.
+    var tps: Double?
+    var requests: Double?
 
     init(time: Date, cpu: Double? = nil, gpu: Double? = nil, memory: Double? = nil, watts: Double? = nil, cpuWatts: Double? = nil,
          gpuWatts: Double? = nil, cpuTemp: Double? = nil, gpuTemp: Double? = nil, read: Double? = nil, write: Double? = nil,
-         received: Double? = nil, sent: Double? = nil) {
+         received: Double? = nil, sent: Double? = nil, tps: Double? = nil, requests: Double? = nil) {
         self.time = time; self.cpu = cpu; self.gpu = gpu; self.memory = memory; self.watts = watts; self.cpuWatts = cpuWatts
         self.gpuWatts = gpuWatts; self.cpuTemp = cpuTemp; self.gpuTemp = gpuTemp; self.read = read; self.write = write
-        self.received = received; self.sent = sent
+        self.received = received; self.sent = sent; self.tps = tps; self.requests = requests
     }
 
-    init(_ stats: MachineStats) {
+    init(_ stats: MachineStats, tps: Double? = nil, requests: Double? = nil) {
         let memory = stats.memory.totalGB > 0 ? stats.memory.usedGB / stats.memory.totalGB * 100 : nil
         self.init(time: stats.time, cpu: stats.cpu.percent, gpu: stats.gpu?.percent, memory: memory, watts: stats.power?.watts,
                   cpuWatts: stats.power?.cpu, gpuWatts: stats.power?.gpu, cpuTemp: stats.thermals.cpu,
                   gpuTemp: stats.thermals.gpu ?? stats.gpu?.temperature, read: stats.disk?.readMBs, write: stats.disk?.writeMBs,
-                  received: stats.network?.receivedMBs, sent: stats.network?.sentMBs)
+                  received: stats.network?.receivedMBs, sent: stats.network?.sentMBs, tps: tps, requests: requests)
     }
 
     /// One sample standing for several, at `time`: the mean of each figure the samples have.
@@ -164,7 +196,8 @@ struct MachineSample: Codable, Equatable {
         }
         return MachineSample(time: time, cpu: mean(\.cpu), gpu: mean(\.gpu), memory: mean(\.memory), watts: mean(\.watts),
                              cpuWatts: mean(\.cpuWatts), gpuWatts: mean(\.gpuWatts), cpuTemp: mean(\.cpuTemp), gpuTemp: mean(\.gpuTemp),
-                             read: mean(\.read), write: mean(\.write), received: mean(\.received), sent: mean(\.sent))
+                             read: mean(\.read), write: mean(\.write), received: mean(\.received), sent: mean(\.sent),
+                             tps: mean(\.tps), requests: mean(\.requests))
     }
 }
 
@@ -217,6 +250,21 @@ struct EngineShare: Equatable {
             return EngineShare(server: server, memory: memory,
                                watts: watts.map { working ? $0 / Double(busy.count) : 0 })
         }
+    }
+}
+
+/// Tokens per unit of energy, and what a million of them costs in electricity.
+enum TokenEnergy {
+    /// Tokens per watt-hour at a speed and a draw; nil when either is missing or nothing is being written.
+    static func perWattHour(tps: Double, watts: Double?) -> Double? {
+        guard let watts, watts > 0, tps > 0.5 else { return nil }
+        return tps * 3600 / watts
+    }
+
+    /// What a million tokens costs at that many tokens per watt-hour and the price of a kilowatt-hour.
+    static func costPerMillion(tokensPerWattHour: Double, rate: Double) -> Double? {
+        guard tokensPerWattHour > 0, rate > 0 else { return nil }
+        return 1_000_000 / tokensPerWattHour / 1000 * rate
     }
 }
 
@@ -273,10 +321,12 @@ final class MachineMonitor: ObservableObject {
 
     /// Reads the machine now. The engine monitor calls this with the power and GPU it has just read, so
     /// neither is read twice.
-    func sample(power: PowerMeter.Reading?, gpu: GPUStats.Reading) async {
+    func sample(power: PowerMeter.Reading?, gpu: GPUStats.Reading, servers: [ServerSnapshot]) async {
         if !loaded { load() }
         let reader = self.reader
-        var stats = await Task.detached { reader.read(gpu: gpu) }.value
+        // The servers on this machine, by port, for the process table.
+        let local = servers.filter { OMLX.isLoopback($0.host) && $0.isUp }.map { (port: $0.port, server: $0.id) }
+        var stats = await Task.detached { reader.read(gpu: gpu, servers: local) }.value
         let now = stats.time
         if let power {
             let day = Self.dayFormat.string(from: now)
@@ -289,7 +339,9 @@ final class MachineMonitor: ObservableObject {
                                              neuralEngine: power.neuralEngine > 0 ? power.neuralEngine : nil, days: energyDays)
         }
         current = stats
-        let point = MachineSample(stats)
+        let up = servers.filter(\.isUp)
+        let point = MachineSample(stats, tps: up.compactMap(\.generationTPS).reduce(0, +),
+                                  requests: Double(up.compactMap(\.activeRequests).reduce(0, +)))
         history.recent.append(point)
         history.recent.removeAll { now.timeIntervalSince($0.time) > Self.recentSpan }
         let start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 60).rounded(.down) * 60)
