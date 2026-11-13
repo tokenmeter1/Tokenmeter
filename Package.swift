@@ -51,6 +51,7 @@ let sources = [
     "App/VLLMEngine.swift",
     "Linux/CombineShim.swift",
     "Linux/Endpoints.swift",
+    "Linux/LinuxGPU.swift",
     "Linux/LinuxSystem.swift",
     "Linux/MonitorRoutes.swift",
     "Linux/ServerRoutes.swift",

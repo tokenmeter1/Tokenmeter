@@ -8,7 +8,7 @@ The chip's energy counters (CPU, GPU and neural engine), read through macOS's IO
 
 ## Linux
 
-- **Graphics cards:** `nvidia-smi` for NVIDIA; the card's `hwmon` power sensor for AMD.
+- **Graphics cards:** NVIDIA's library (`libnvidia-ml`) or `nvidia-smi` for NVIDIA; the card's `hwmon` power sensor for AMD.
 - **Processor:** the kernel's energy counters in `/sys/class/powercap` (AMD processors use the same `intel-rapl` names).
 
 Power shows when at least one of the two can be read.

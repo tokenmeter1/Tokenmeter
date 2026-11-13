@@ -48,7 +48,9 @@ Log out and back in so Plasma loads the new version.
 
 ## Linux: no GPU load
 
-Only NVIDIA (through `nvidia-smi`) and AMD (through `/sys/class/drm`) are read. On NVIDIA, check that `nvidia-smi` runs in your terminal.
+Only NVIDIA (through its driver's `libnvidia-ml` library or `nvidia-smi`) and AMD (through `/sys/class/drm`) are read. On NVIDIA, check that `nvidia-smi` runs in your terminal. If the Servers page names your NVIDIA card but shows no load or memory, NVIDIA's tools are missing: on Fedora with RPM Fusion's driver, `sudo dnf install xorg-x11-drv-nvidia-cuda`; on Ubuntu, the `nvidia-utils` package that matches your driver.
+
+Integrated graphics are never shown next to an NVIDIA card or a discrete AMD card.
 
 ## Linux: a server has no CPU and RAM line
 

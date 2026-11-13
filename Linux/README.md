@@ -7,7 +7,8 @@ How to install and use it is in the wiki: [Install on Linux](../docs/wiki/Instal
 | Path | What |
 |---|---|
 | `../Package.swift` | Builds the `tokenmeter` service from the shared files in `App/` and the Swift files here |
-| `LinuxSystem.swift` | Memory, processes, listening ports, GPU and power from `/proc`, `/sys` and `nvidia-smi` |
+| `LinuxSystem.swift` | Memory, processes, listening ports and power from `/proc` and `/sys` |
+| `LinuxGPU.swift` | The graphics cards: NVIDIA through `libnvidia-ml` or `nvidia-smi` (integrated graphics then left out), else AMD and others from sysfs |
 | `CombineShim.swift` | Stand-ins for `ObservableObject`, `@Published` and `sink`, which Linux lacks |
 | `Service.swift` | The command's entry point, the HTTP listener, and the routes every client reads |
 | `Endpoints.swift` | The routes behind the app's Settings, Performance, Usage and Gizmo pages |
@@ -19,6 +20,7 @@ How to install and use it is in the wiki: [Install on Linux](../docs/wiki/Instal
 | `kde/plasmoid` | The Plasma 6 widget; `install.sh` copies `kde/ui` into it as `contents/ui/shared` |
 | `kde/mock` | Sample answers from the service, for working on the pages |
 | `tests/fake_llama.py` | A stand-in llama.cpp server, used by CI and handy by hand |
+| `tests/gpu.sh` | Checks which graphics card is reported on made-up computers (fake sysfs, nvidia-smi and NVIDIA library) |
 | `tests/machines.sh` | Checks sharing the endpoint, watching another machine and its engines, and the Monitor's routes against a running service |
 | `install.sh`, `tokenmeter.service` | The per-user installer and the systemd user unit |
 | `flatpak/` | The Flatpak: its manifest, a small Qt window that opens `kde/app/main.qml` (install.sh compiles it too when it can, so Plasma shows Tokenmeter's task bar icon), `tokenmeter-app` (its command) and `host-setup.sh`, which installs the service and widget outside the sandbox |
