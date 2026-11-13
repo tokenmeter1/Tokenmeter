@@ -13,7 +13,8 @@ ApplicationWindow {
     title: "Tokenmeter"
 
     // "monitor", "usage", "performance", "gizmo", "engines", "settings", a saved engine's id for that engine's
-    // own Usage page, or the key of an engine saved on another machine ("remote:<machine>/<id>").
+    // own Usage page, the key of an engine saved on another machine ("remote:<machine>/<id>"), or a machine of
+    // the Servers section ("server:here", or "server:" and the address it was added by).
     property string current: {
         // `--page usage` (or any other page's name) opens on that page.
         var index = Qt.application.arguments.indexOf("--page")
@@ -21,6 +22,7 @@ ApplicationWindow {
     }
     readonly property var engine: backend.engines.find(function (e) { return e.id === current }) || null
     readonly property bool remote: current.indexOf("remote:") === 0
+    readonly property bool serverPage: current.indexOf("server:") === 0
     readonly property var shared: backend.sharedEngines.find(function (e) { return e.key === current }) || null
 
     Backend {
@@ -87,6 +89,27 @@ ApplicationWindow {
                         }
                     }
                 }
+                // This computer first, then the machines added under Other Machines, each with whether it answers.
+                Label {
+                    text: "SERVERS"; font.pixelSize: 10; font.weight: Font.DemiBold; opacity: 0.5
+                    Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
+                }
+                Repeater {
+                    model: backend.serverKeys.keys
+                    SidebarRow {
+                        readonly property var row: backend.serverRow(modelData)
+                        Layout.fillWidth: true; page: "server:" + modelData
+                        text: row.local ? "This PC" : row.name || row.address
+                        rightPadding: 34
+                        ToolTip.visible: hovered && (!row.local || row.name !== "")
+                        ToolTip.text: row.local ? row.name : row.address + (row.online ? "" : " · not answering")
+                        Rectangle {
+                            anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
+                            width: 8; height: 8; radius: 4
+                            color: row.online ? "#3fb950" : "#8b8b8b"
+                        }
+                    }
+                }
                 Item { Layout.fillHeight: true }
 
                 RowLayout {
@@ -115,7 +138,7 @@ ApplicationWindow {
             Layout.fillWidth: true; Layout.fillHeight: true
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
-            currentIndex: window.remote ? 6 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            currentIndex: window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             MonitorPage { backend: backend; onUsageRequested: window.current = "usage" }
             UsagePage { backend: backend; engine: window.engine; active: StackLayout.isCurrentItem }
             EnginesPage {
@@ -127,6 +150,7 @@ ApplicationWindow {
             GizmoPage { backend: backend; active: StackLayout.isCurrentItem }
             SettingsPage { backend: backend; active: StackLayout.isCurrentItem }
             RemoteEnginePage { backend: backend; shared: window.shared }
+            ServerPage { backend: backend; serverId: window.serverPage ? window.current.slice(7) : "here"; active: StackLayout.isCurrentItem }
         }
     }
 }

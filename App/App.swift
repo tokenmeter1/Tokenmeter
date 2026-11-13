@@ -11,6 +11,7 @@ struct MainWindow: View {
     /// on another machine, whose row opens what that machine says about it.
     private var selection: Binding<SidebarItem?> {
         Binding(get: {
+                    if let server = store.server { return .server(server) }
                     if let remote = store.remoteEngine { return .remoteEngine(machine: remote.machine, id: remote.id) }
                     return store.engine.map { .engine($0) } ?? .page(store.page)
                 },
@@ -21,6 +22,10 @@ struct MainWindow: View {
                     case .remoteEngine(let machine, let id):
                         store.engine = nil
                         store.remoteEngine = AppStore.RemoteEngine(machine: machine, id: id)
+                    case .server(let id):
+                        store.engine = nil
+                        store.remoteEngine = nil
+                        store.server = id
                     case nil: break
                     }
                 })
@@ -31,6 +36,7 @@ struct MainWindow: View {
             List(selection: selection) {
                 ForEach(Page.allCases.filter { $0.section == nil }, id: \.self) { row($0) }
                 EnginesSection()
+                ServersSection()
                 ForEach(Page.sections, id: \.self) { section in
                     Section(section) {
                         ForEach(Page.allCases.filter { $0.section == section }, id: \.self) { row($0) }
@@ -43,7 +49,9 @@ struct MainWindow: View {
         } detail: {
             VStack(spacing: 0) {
                 Group {
-                    if let remote = store.remoteEngine {
+                    if let server = store.server {
+                        ServerView(machine: server).id(server)
+                    } else if let remote = store.remoteEngine {
                         RemoteEngineView(remote: remote).id(remote)
                     } else if let id = store.engine, let engine = engines.engines.first(where: { $0.id == id }) {
                         UsageView(engine: engine).id(engine.id)
@@ -258,6 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             UsageStore.shared.save(wait: true)
             EngineMonitor.shared.saveMinutes(wait: true)
+            MachineMonitor.shared.save(wait: true)
             RequestLogStore.shared.flush(wait: true)
             ActivityStore.shared.save(wait: true)
         }

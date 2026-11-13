@@ -1,0 +1,564 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "Format.js" as Format
+
+// One machine of the Servers section: this computer, or another one added under Other Machines, from the
+// figures its Tokenmeter reports (`GET /server`). Power, processor, graphics, memory, thermals, disk and network,
+// with charts over the Monitor's spans, what the machine is, and the inference servers running on it.
+Flickable {
+    id: page
+    property Backend backend
+    // "here" or the address the machine was added by.
+    property string serverId: "here"
+    property bool active: false
+    // How far back the charts go, as on the Monitor: "minutes", "hour" or "day".
+    property string span: "minutes"
+    // The service's answer; null until it comes.
+    property var report: null
+
+    function load() {
+        var asked = serverId, spanAsked = span
+        backend.get("/server?id=" + encodeURIComponent(asked) + "&span=" + spanAsked, function (answer) {
+            if (page.serverId === asked && page.span === spanAsked) page.report = answer
+        })
+    }
+    onServerIdChanged: { report = null; load() }
+    onSpanChanged: load()
+    onActiveChanged: if (active) load()
+    Component.onCompleted: load()
+    Timer { interval: 2000; running: page.active; repeat: true; onTriggered: page.load() }
+
+    readonly property var stats: report && report.stats ? report.stats : null
+    readonly property bool live: report !== null && report.online === true && stats !== null
+    readonly property var info: stats ? stats.info : ({})
+    readonly property var cpu: stats ? stats.cpu : ({ cores: [] })
+    readonly property var gpu: stats && stats.gpu ? stats.gpu : null
+    readonly property var memory: stats ? stats.memory : ({})
+    readonly property var thermals: stats ? stats.thermals : ({})
+    readonly property var power: stats && stats.power ? stats.power : null
+    readonly property var disk: stats && stats.disk ? stats.disk : null
+    readonly property var network: stats && stats.network ? stats.network : null
+    readonly property var points: report ? report.points || [] : []
+    readonly property bool coarse: span !== "minutes"
+
+    function series(name, color, field) {
+        return { name: name, color: color, points: points.filter(function (p) { return Format.has(p[field]) }).map(function (p) { return { t: p.t, v: p[field] } }) }
+    }
+    function gb(value) { return Format.has(value) ? (value >= 100 ? value.toFixed(0) : value.toFixed(1)) + " GB" : "—" }
+    function percent(value) { return Format.has(value) ? Math.round(value) + "%" : "—" }
+    function degrees(value) { return Format.has(value) ? Math.round(value) + " °C" : "—" }
+    function watts(value) { return Format.has(value) ? (value >= 100 ? value.toFixed(0) : value.toFixed(1)) + " W" : "—" }
+    function rate(value) {
+        if (!Format.has(value)) return "—"
+        return value >= 1 ? value.toFixed(value >= 100 ? 0 : 1) + " MB/s" : (value * 1000).toFixed(0) + " KB/s"
+    }
+    function energy(wh) { return wh >= 1000 ? (wh / 1000).toFixed(2) + " kWh" : wh.toFixed(wh >= 100 ? 0 : 1) + " Wh" }
+    function cost(wh) { return report && report.rate > 0 ? report.currency + (wh / 1000 * report.rate).toFixed(2) : "" }
+    function since(iso) {
+        if (!iso) return "—"
+        var seconds = Math.max(0, Date.now() / 1000 - Date.parse(iso) / 1000)
+        var days = Math.floor(seconds / 86400), hours = Math.floor(seconds % 86400 / 3600), minutes = Math.floor(seconds % 3600 / 60)
+        return days > 0 ? days + "d " + hours + "h" : hours + "h " + minutes + "m"
+    }
+    function today() {
+        var d = new Date()
+        function two(n) { return (n < 10 ? "0" : "") + n }
+        return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate())
+    }
+    readonly property real todayWh: power && power.days ? power.days[today()] || 0 : 0
+    // The last seven days of energy, oldest first.
+    readonly property var weekBars: {
+        var bars = [], days = power && power.days ? power.days : {}
+        for (var i = 6; i >= 0; i--) {
+            var d = new Date(Date.now() - i * 86400000)
+            function two(n) { return (n < 10 ? "0" : "") + n }
+            var key = d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate())
+            bars.push({ label: key, value: days[key] || 0, tick: i === 0 ? "Today" : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()] })
+        }
+        return bars
+    }
+    readonly property string pressureText: memory.pressure >= 4 ? "Critical" : memory.pressure >= 2 ? "Elevated" : memory.pressure >= 1 ? "Normal" : "Unknown"
+    readonly property color pressureColor: memory.pressure >= 4 ? "#ef4444" : memory.pressure >= 2 ? "#f59e0b" : "#3fb950"
+
+    // The inference servers, kept from one refresh to the next.
+    property StableKeys engineKeys: StableKeys { values: page.report ? (page.report.engines || []).map(function (e) { return e.server.id }) : [] }
+    function engine(id) {
+        var list = report ? report.engines || [] : []
+        for (var i = 0; i < list.length; i++) if (list[i].server.id === id) return list[i]
+        return { server: { id: id, model: "", status: "offline", port: 0, engine: "" } }
+    }
+
+    contentWidth: width
+    contentHeight: column.height + 48
+    clip: true
+    ScrollBar.vertical: ScrollBar {}
+    readonly property real columnWidth: Math.min(1100, width - 48)
+    readonly property int columns: columnWidth >= 760 ? 2 : 1
+    readonly property real half: (columnWidth - 14 * (columns - 1)) / columns
+
+    ColumnLayout {
+        id: column
+        x: (page.width - width) / 2; y: 24
+        width: page.columnWidth
+        spacing: 14
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Label {
+                    Layout.fillWidth: true; elide: Text.ElideRight
+                    text: page.serverId === "here" ? "This PC" : (page.report ? page.report.name : page.serverId)
+                    font.pixelSize: 26; font.bold: true
+                }
+                Label {
+                    Layout.fillWidth: true; elide: Text.ElideRight; opacity: 0.6
+                    text: [page.serverId === "here" && page.report ? page.report.name : "", page.info.chip || "", page.info.os || "",
+                           page.serverId !== "here" ? page.serverId : ""].filter(function (s) { return s !== "" }).join("  ·  ")
+                }
+            }
+            Rectangle {
+                radius: height / 2; color: page.live ? "#3fb950" : "#8b8b8b"
+                implicitWidth: pill.implicitWidth + 18; implicitHeight: pill.implicitHeight + 6
+                Label { id: pill; anchors.centerIn: parent; color: "white"; font.pixelSize: 11; font.weight: Font.DemiBold
+                        text: page.report === null ? "Waiting" : page.report.online ? "Online" : "No Answer" }
+            }
+        }
+
+        // Nothing to show: the service hasn't answered, the machine doesn't answer, or its Tokenmeter is too old.
+        Card {
+            Layout.fillWidth: true
+            visible: !page.live
+            Column {
+                width: parent.width; spacing: 6; topPadding: 22; bottomPadding: 22
+                Label {
+                    anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: 18; font.bold: true
+                    text: page.report === null ? "Waiting for the Service" : !page.report.online ? "No Answer" : "No Machine Figures"
+                }
+                Label {
+                    width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
+                    text: page.report === null ? "The Tokenmeter service hasn't answered yet."
+                        : !page.report.online ? (page.report.seen ? "No answer from " + page.serverId + " since " + Format.clock(Date.parse(page.report.seen) / 1000) + "."
+                                                                   : "Nothing from " + page.serverId + " yet. On that machine, switch on \"Let Other Machines Read It\" in Tokenmeter's settings.")
+                        : page.serverId === "here" ? "The first reading comes a couple of seconds after the service starts."
+                        : page.report.name + "'s Tokenmeter doesn't report its machine figures yet. Update it there to see them here."
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: page.live
+            spacing: 0
+            Repeater {
+                model: [{ id: "minutes", title: "5 Minutes" }, { id: "hour", title: "1 Hour" }, { id: "day", title: "24 Hours" }]
+                Button {
+                    text: modelData.title
+                    checkable: true; autoExclusive: true
+                    checked: page.span === modelData.id
+                    onClicked: page.span = modelData.id
+                    flat: !checked
+                }
+            }
+            Item { Layout.fillWidth: true }
+            Label {
+                visible: page.info.bootedAt !== undefined
+                text: "Up " + page.since(page.info.bootedAt); font.pixelSize: 11; opacity: 0.6; rightPadding: 6
+            }
+        }
+
+        // The figures at a glance.
+        GridLayout {
+            Layout.fillWidth: true
+            visible: page.live
+            // Six across, or three, or two, so no tile is left alone on a row.
+            readonly property int fit: Math.floor((page.columnWidth + 14) / 164)
+            columns: fit >= 6 ? 6 : fit >= 3 ? 3 : 2
+            columnSpacing: 14; rowSpacing: 14
+            Repeater {
+                model: [
+                    { title: "Power", value: page.power ? page.watts(page.power.watts) : "—", detail: page.power ? page.energy(page.todayWh) + " today" : "not measured here" },
+                    { title: "CPU", value: page.percent(page.cpu.percent), detail: page.cpu.load ? "load " + page.cpu.load[0].toFixed(2) : (page.cpu.cores || []).length + " cores" },
+                    { title: "GPU", value: page.gpu ? page.percent(page.gpu.percent) : "—", detail: page.gpu && Format.has(page.gpu.memoryUsedGB) ? page.gb(page.gpu.memoryUsedGB) + " in use" : "no GPU figures" },
+                    { title: "Memory", value: page.gb(page.memory.usedGB), detail: "of " + page.gb(page.memory.totalGB) + " · " + page.pressureText.toLowerCase() },
+                    { title: "Temperature", value: page.degrees(page.thermals.cpu), detail: page.thermals.throttling ? "throttling" : page.thermals.state ? page.thermals.state : Format.has(page.thermals.gpu) ? "GPU " + page.degrees(page.thermals.gpu) : "processor" },
+                    { title: "Disk Free", value: page.disk ? page.gb(page.disk.freeGB) : "—", detail: page.disk ? "of " + page.gb(page.disk.totalGB) : "" }
+                ]
+                Card {
+                    Layout.fillWidth: true
+                    padding: 14
+                    Column {
+                        width: parent.width; spacing: 3
+                        Label { text: modelData.title; font.pixelSize: 11; opacity: 0.6 }
+                        Label { text: modelData.value; font.pixelSize: 20; font.weight: Font.DemiBold; font.family: "monospace" }
+                        Label { width: parent.width; text: modelData.detail; font.pixelSize: 10; opacity: 0.55; elide: Text.ElideRight }
+                    }
+                }
+            }
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            visible: page.live
+            columns: page.columns
+            columnSpacing: 14; rowSpacing: 14
+
+            // Power
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
+                ColumnLayout {
+                    width: parent.width; spacing: 10
+                    Label { text: "Power"; font.bold: true; font.pixelSize: 14 }
+                    Label {
+                        Layout.fillWidth: true; visible: !page.power; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        text: "This machine doesn't say what it draws. On Linux the processor's energy counters are usually readable by root only; Linux/README.md says how to open them."
+                    }
+                    RowLayout {
+                        visible: page.power !== null
+                        spacing: 18
+                        Stat { title: "Now"; value: page.power ? page.power.watts.toFixed(1) : "—"; unit: "W"; valueSize: 20 }
+                        Stat { title: "Today"; value: page.energy(page.todayWh); valueSize: 14 }
+                        Stat { title: "Cost Today"; value: page.cost(page.todayWh) || "—"; visible: page.report && page.report.rate > 0; valueSize: 14 }
+                    }
+                    StackedBar {
+                        Layout.fillWidth: true; visible: page.power !== null
+                        parts: page.power ? [{ value: page.power.cpu || 0, color: "#3b82f6" }, { value: page.power.gpu || 0, color: "#f59e0b" },
+                                             { value: page.power.neuralEngine || 0, color: "#ec4899" }] : []
+                    }
+                    Flow {
+                        Layout.fillWidth: true; spacing: 14; visible: page.power !== null
+                        Repeater {
+                            model: page.power ? [{ name: "CPU", value: page.power.cpu, color: "#3b82f6" }, { name: "GPU", value: page.power.gpu, color: "#f59e0b" },
+                                                 { name: "Neural Engine", value: page.power.neuralEngine, color: "#ec4899" }].filter(function (p) { return Format.has(p.value) }) : []
+                            Row {
+                                spacing: 5
+                                Rectangle { width: 8; height: 8; radius: 4; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
+                                Label { text: modelData.name + " " + page.watts(modelData.value); font.pixelSize: 11; opacity: 0.75 }
+                            }
+                        }
+                    }
+                    LineChart {
+                        Layout.fillWidth: true; implicitHeight: 150; visible: page.power !== null; coarse: page.coarse; suffix: " W"
+                        series: [page.series("Total", "#3fb950", "watts"), page.series("CPU", "#3b82f6", "cpuWatts"), page.series("GPU", "#f59e0b", "gpuWatts")]
+                        placeholder: "Collecting…"
+                    }
+                    Label { text: "Energy by Day"; font.pixelSize: 11; opacity: 0.6; visible: page.power !== null }
+                    BarChart {
+                        Layout.fillWidth: true; implicitHeight: 110; visible: page.power !== null
+                        bars: page.weekBars; plain: true; unit: " Wh"; tint: "#3fb950"
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 6
+                        Label { text: "Electricity price"; font.pixelSize: 11; opacity: 0.6 }
+                        TextField {
+                            id: currencyField; implicitWidth: 44; font.pixelSize: 11
+                            text: page.report ? page.report.currency : "$"
+                        }
+                        TextField {
+                            id: rateField; implicitWidth: 80; font.pixelSize: 11; placeholderText: "0.30"
+                            text: page.report && page.report.rate > 0 ? String(page.report.rate) : ""
+                            validator: DoubleValidator { bottom: 0 }
+                            onEditingFinished: page.backend.send("POST", "/servers", { rate: Number(text) || 0, currency: currencyField.text }, function () { page.load() })
+                        }
+                        Label { text: "per kWh"; font.pixelSize: 11; opacity: 0.6 }
+                        Item { Layout.fillWidth: true }
+                    }
+                }
+            }
+
+            // Processor
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
+                ColumnLayout {
+                    width: parent.width; spacing: 10
+                    Label { text: "CPU"; font.bold: true; font.pixelSize: 14 }
+                    RowLayout {
+                        spacing: 18
+                        Stat { title: "Usage"; value: page.cpu.percent !== undefined ? page.cpu.percent.toFixed(0) : "—"; unit: "%"; valueSize: 20 }
+                        Stat { title: "Load (1, 5, 15 min)"; value: page.cpu.load ? page.cpu.load.map(function (l) { return l.toFixed(2) }).join("  ") : "—" }
+                        Stat { title: "Clock"; value: Format.has(page.cpu.mhz) ? (page.cpu.mhz / 1000).toFixed(2) : "—"; unit: "GHz"; visible: Format.has(page.cpu.mhz) }
+                    }
+                    LineChart {
+                        Layout.fillWidth: true; implicitHeight: 140; coarse: page.coarse; maximum: 100; suffix: "%"
+                        series: [page.series("CPU", "#3b82f6", "cpu")]
+                        placeholder: "Collecting…"
+                    }
+                    Label {
+                        font.pixelSize: 11; opacity: 0.6
+                        text: (page.cpu.cores || []).length + " cores"
+                              + (page.info.performanceCores ? " · " + page.info.performanceCores + " performance, " + page.info.efficiencyCores + " efficiency" : "")
+                    }
+                    // A bar per core, efficiency cores lighter.
+                    Item {
+                        id: coreRow
+                        Layout.fillWidth: true; implicitHeight: 56
+                        readonly property int count: (page.cpu.cores || []).length
+                        readonly property real slot: count > 0 ? width / count : 0
+                        Repeater {
+                            model: coreRow.count
+                            Item {
+                                x: index * coreRow.slot; width: coreRow.slot; height: coreRow.height
+                                readonly property real load: (page.cpu.cores || [])[index] || 0
+                                readonly property bool efficiency: page.cpu.kinds ? page.cpu.kinds[index] === "E" : false
+                                Rectangle {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: Math.max(2, parent.width - 3); height: parent.height; radius: 2
+                                    color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.08)
+                                    Rectangle {
+                                        anchors.bottom: parent.bottom
+                                        width: parent.width; radius: 2
+                                        height: parent.height * Math.min(1, load / 100)
+                                        color: efficiency ? "#93c5fd" : "#3b82f6"
+                                        Behavior on height { NumberAnimation { duration: 250 } }
+                                    }
+                                }
+                                HoverHandler { id: coreHover }
+                                ToolTip.visible: coreHover.hovered
+                                ToolTip.text: (efficiency ? "Efficiency" : page.cpu.kinds ? "Performance" : "Core") + " core " + (index + 1) + ": " + Math.round(load) + "%"
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Graphics
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
+                ColumnLayout {
+                    width: parent.width; spacing: 10
+                    Label { text: "GPU" + (page.info.gpuName ? "  ·  " + page.info.gpuName : ""); font.bold: true; font.pixelSize: 14; elide: Text.ElideRight; Layout.fillWidth: true }
+                    Label { visible: !page.gpu; text: "This machine reports no GPU figures."; font.pixelSize: 11; opacity: 0.6 }
+                    RowLayout {
+                        visible: page.gpu !== null
+                        spacing: 18
+                        Stat { title: "Usage"; value: page.gpu && Format.has(page.gpu.percent) ? page.gpu.percent.toFixed(0) : "—"; unit: "%"; valueSize: 20 }
+                        Stat { title: "Temperature"; value: page.gpu && Format.has(page.gpu.temperature) ? page.gpu.temperature.toFixed(0) : page.degrees(page.thermals.gpu).replace(" °C", ""); unit: "°C" }
+                        Stat { title: "Clock"; value: page.gpu && Format.has(page.gpu.mhz) ? page.gpu.mhz.toFixed(0) : "—"; unit: "MHz"; visible: page.gpu !== null && Format.has(page.gpu.mhz) }
+                        Stat { title: "Fan"; value: page.gpu && Format.has(page.gpu.fanPercent) ? page.gpu.fanPercent.toFixed(0) : "—"; unit: "%"; visible: page.gpu !== null && Format.has(page.gpu.fanPercent) }
+                    }
+                    Meter {
+                        Layout.fillWidth: true
+                        visible: page.gpu !== null && Format.has(page.gpu.memoryUsedGB)
+                        readonly property real total: page.gpu && Format.has(page.gpu.memoryTotalGB) ? page.gpu.memoryTotalGB : page.memory.totalGB || 0
+                        title: page.gpu && Format.has(page.gpu.memoryTotalGB) ? "Graphics Memory" : "Memory in Use by the GPU (shared)"
+                        tint: "#f59e0b"
+                        fraction: total > 0 && page.gpu ? (page.gpu.memoryUsedGB || 0) / total : 0
+                        value: page.gpu ? page.gb(page.gpu.memoryUsedGB) + " of " + page.gb(total) : ""
+                    }
+                    LineChart {
+                        Layout.fillWidth: true; implicitHeight: 140; coarse: page.coarse; maximum: 100; suffix: "%"; visible: page.gpu !== null
+                        series: [page.series("GPU", "#f59e0b", "gpu")]
+                        placeholder: "Collecting…"
+                    }
+                }
+            }
+
+            // Memory
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
+                ColumnLayout {
+                    id: memoryColumn
+                    width: parent.width; spacing: 10
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: "Memory"; font.bold: true; font.pixelSize: 14 }
+                        Item { Layout.fillWidth: true }
+                        Rectangle {
+                            radius: height / 2; color: page.pressureColor
+                            implicitWidth: pressureLabel.implicitWidth + 16; implicitHeight: pressureLabel.implicitHeight + 4
+                            Label { id: pressureLabel; anchors.centerIn: parent; color: "white"; font.pixelSize: 10; font.weight: Font.DemiBold; text: page.pressureText + " pressure" }
+                        }
+                    }
+                    RowLayout {
+                        spacing: 18
+                        Stat { title: "In Use"; value: page.gb(page.memory.usedGB); valueSize: 20 }
+                        Stat { title: "Free"; value: page.gb((page.memory.totalGB || 0) - (page.memory.usedGB || 0)) }
+                        Stat { title: "Total"; value: page.gb(page.memory.totalGB) }
+                    }
+                    readonly property var parts: [
+                        { name: "Apps", value: page.memory.appGB, color: "#a855f7" },
+                        { name: "Wired", value: page.memory.wiredGB, color: "#3b82f6" },
+                        { name: "Compressed", value: page.memory.compressedGB, color: "#ec4899" },
+                        { name: "Cached Files", value: page.memory.cachedGB, color: "#14b8a6" }
+                    ].filter(function (p) { return Format.has(p.value) && p.value > 0.05 })
+                    StackedBar {
+                        Layout.fillWidth: true
+                        parts: memoryColumn.parts.concat([{ value: Math.max(0, (page.memory.totalGB || 0) - memoryColumn.parts.reduce(function (s, p) { return s + p.value }, 0)), color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12) }])
+                    }
+                    Flow {
+                        Layout.fillWidth: true; spacing: 14
+                        Repeater {
+                            model: memoryColumn.parts
+                            Row {
+                                spacing: 5
+                                Rectangle { width: 8; height: 8; radius: 4; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
+                                Label { text: modelData.name + " " + page.gb(modelData.value); font.pixelSize: 11; opacity: 0.75 }
+                            }
+                        }
+                    }
+                    Meter {
+                        Layout.fillWidth: true
+                        visible: (page.memory.swapTotalGB || 0) > 0 || (page.memory.swapUsedGB || 0) > 0
+                        title: "Swap"; tint: (page.memory.swapUsedGB || 0) > 1 ? "#f59e0b" : "#8b8b8b"
+                        fraction: (page.memory.swapTotalGB || 0) > 0 ? page.memory.swapUsedGB / page.memory.swapTotalGB : 0
+                        value: page.gb(page.memory.swapUsedGB) + (page.memory.swapTotalGB ? " of " + page.gb(page.memory.swapTotalGB) : "")
+                    }
+                    LineChart {
+                        Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; maximum: 100; suffix: "%"
+                        series: [page.series("Memory", "#a855f7", "memory")]
+                        placeholder: "Collecting…"
+                    }
+                }
+            }
+
+            // Thermals
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
+                ColumnLayout {
+                    width: parent.width; spacing: 10
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: "Thermals"; font.bold: true; font.pixelSize: 14 }
+                        Item { Layout.fillWidth: true }
+                        Rectangle {
+                            // Hidden by opacity: a RowLayout doesn't always place an item that becomes visible later.
+                            opacity: page.thermals.throttling !== undefined ? 1 : 0
+                            radius: height / 2; color: page.thermals.throttling ? "#ef4444" : "#3fb950"
+                            implicitWidth: throttleLabel.implicitWidth + 16; implicitHeight: throttleLabel.implicitHeight + 4
+                            Label { id: throttleLabel; anchors.centerIn: parent; color: "white"; font.pixelSize: 10; font.weight: Font.DemiBold
+                                    text: page.thermals.throttling ? "Throttling" : "Not throttling" }
+                        }
+                    }
+                    RowLayout {
+                        spacing: 18
+                        Stat { title: "CPU"; value: Format.has(page.thermals.cpu) ? page.thermals.cpu.toFixed(0) : "—"; unit: "°C"; valueSize: 20 }
+                        Stat { title: "GPU"; value: Format.has(page.thermals.gpu) ? page.thermals.gpu.toFixed(0) : "—"; unit: "°C"; valueSize: 20 }
+                        Stat { title: "State"; value: page.thermals.state ? page.thermals.state.charAt(0).toUpperCase() + page.thermals.state.slice(1) : "—"; visible: page.thermals.state !== undefined }
+                    }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        visible: !Format.has(page.thermals.cpu) && !Format.has(page.thermals.gpu)
+                        text: "No temperature sensors can be read on this machine."
+                    }
+                    LineChart {
+                        Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; suffix: "°"
+                        visible: Format.has(page.thermals.cpu) || Format.has(page.thermals.gpu)
+                        series: [page.series("CPU", "#ef4444", "cpuTemp"), page.series("GPU", "#f59e0b", "gpuTemp")]
+                        placeholder: "Collecting…"
+                    }
+                }
+            }
+
+            // Disk and network
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
+                ColumnLayout {
+                    width: parent.width; spacing: 10
+                    Label { text: "Disk and Network"; font.bold: true; font.pixelSize: 14 }
+                    Meter {
+                        Layout.fillWidth: true; visible: page.disk !== null
+                        title: "Free space where your home folder is" + (page.disk ? " (" + page.disk.path + ")" : "")
+                        tint: page.disk && page.disk.freeGB < page.disk.totalGB * 0.1 ? "#ef4444" : "#14b8a6"
+                        fraction: page.disk && page.disk.totalGB > 0 ? 1 - page.disk.freeGB / page.disk.totalGB : 0
+                        value: page.disk ? page.gb(page.disk.freeGB) + " free" : ""
+                    }
+                    RowLayout {
+                        spacing: 18
+                        Stat { title: "Disk Read"; value: page.disk ? page.rate(page.disk.readMBs) : "—" }
+                        Stat { title: "Disk Write"; value: page.disk ? page.rate(page.disk.writeMBs) : "—" }
+                        Stat { title: "Received"; value: page.network ? page.rate(page.network.receivedMBs) : "—" }
+                        Stat { title: "Sent"; value: page.network ? page.rate(page.network.sentMBs) : "—" }
+                    }
+                    LineChart {
+                        Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; suffix: ""
+                        series: [page.series("Read MB/s", "#14b8a6", "read"), page.series("Write MB/s", "#ec4899", "write"),
+                                 page.series("Received MB/s", "#3b82f6", "received"), page.series("Sent MB/s", "#a855f7", "sent")]
+                        placeholder: "Collecting…"
+                    }
+                }
+            }
+        }
+
+        // The inference servers on this machine, with their part of it.
+        Card {
+            Layout.fillWidth: true
+            visible: page.live
+            ColumnLayout {
+                width: parent.width; spacing: 10
+                Label { text: "Engines on This Server"; font.bold: true; font.pixelSize: 14 }
+                Label {
+                    visible: page.engineKeys.keys.length === 0; font.pixelSize: 11; opacity: 0.6
+                    text: "No inference server found on this machine."
+                }
+                Repeater {
+                    model: page.engineKeys.keys
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        readonly property var entry: page.engine(modelData)
+                        readonly property var server: entry.server
+                        Rectangle { width: 8; height: 8; radius: 4; color: Format.statusColor(server.status) }
+                        ColumnLayout {
+                            Layout.preferredWidth: 260; Layout.fillWidth: true
+                            spacing: 1
+                            Label { Layout.fillWidth: true; text: server.model || "No model loaded"; elide: Text.ElideMiddle; font.pixelSize: 12; font.weight: Font.Medium }
+                            Label { text: server.engine + " · :" + server.port; font.pixelSize: 10; opacity: 0.6 }
+                        }
+                        Label {
+                            Layout.preferredWidth: 90; horizontalAlignment: Text.AlignRight; font.family: "monospace"; font.pixelSize: 11
+                            text: server.status !== "online" ? Format.statusLabel(server.status) : Format.has(server.generationTPS) ? server.generationTPS.toFixed(1) + " tok/s" : "idle"
+                        }
+                        Meter {
+                            Layout.preferredWidth: 200
+                            title: "Share of memory"; tint: "#a855f7"
+                            fraction: entry.memory || 0
+                            value: Format.has(entry.memory) ? page.gb(server.memoryUsedGB) + " · " + Math.round(entry.memory * 100) + "%" : "—"
+                        }
+                        Stat {
+                            Layout.preferredWidth: 80
+                            title: "Power"; value: server.status === "online" && Format.has(entry.watts) ? entry.watts.toFixed(1) : "—"; unit: "W"
+                        }
+                    }
+                }
+            }
+        }
+
+        // What the machine is.
+        Card {
+            Layout.fillWidth: true
+            visible: page.live
+            ColumnLayout {
+                width: parent.width; spacing: 10
+                Label { text: "Machine"; font.bold: true; font.pixelSize: 14 }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: Math.max(1, Math.floor((page.columnWidth - 40) / 250))
+                    columnSpacing: 20; rowSpacing: 10
+                    Repeater {
+                        model: [
+                            { title: "Name", value: page.report ? page.report.name : "" },
+                            { title: "Model", value: page.info.model || "" },
+                            { title: "Processor", value: page.info.chip || "" },
+                            { title: "Cores", value: page.info.cores ? page.info.cores + (page.info.performanceCores ? " (" + page.info.performanceCores + "P + " + page.info.efficiencyCores + "E)" : "") : "" },
+                            { title: "Memory", value: page.info.memoryTotalGB ? page.gb(page.info.memoryTotalGB) : "" },
+                            { title: "Graphics", value: (page.info.gpuName || "") + (page.info.gpuMemoryTotalGB ? " · " + page.gb(page.info.gpuMemoryTotalGB) : "") },
+                            { title: "System", value: page.info.os || "" },
+                            { title: "Up Since", value: page.info.bootedAt ? new Date(Date.parse(page.info.bootedAt)).toLocaleString(Qt.locale(), Locale.ShortFormat) : "" },
+                            { title: "Battery", value: page.info.battery ? Math.round(page.info.battery.percent) + "%" + (page.info.battery.charging ? ", charging" : page.info.battery.pluggedIn ? ", plugged in" : ", on battery") : "" },
+                            { title: "Address", value: page.serverId === "here" ? "" : page.serverId }
+                        ].filter(function (row) { return row.value !== "" })
+                        Column {
+                            Layout.fillWidth: true; spacing: 2
+                            Label { text: modelData.title; font.pixelSize: 11; opacity: 0.6 }
+                            Label { width: parent.width; text: modelData.value; font.pixelSize: 12; elide: Text.ElideRight }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

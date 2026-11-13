@@ -1,0 +1,343 @@
+#if canImport(Combine)
+import Combine
+#endif
+import Foundation
+
+/// One machine's own figures for the Servers page: what it is, and what its processor, graphics, memory, disks,
+/// network and power are doing now. The Mac reads them from Mach, IOKit and sysctl, Linux from /proc and /sys
+/// (`MachineReader`). Sent in the status report (`StatusReport.machine`), so a machine watched from another one
+/// shows the same page there. A figure the machine can't read is left out rather than sent as zero.
+struct MachineStats: Codable, Equatable {
+    struct Info: Codable, Equatable {
+        /// "Mac15,9", or the board's product name on a PC.
+        var model: String?
+        /// "Apple M3 Max", "AMD Ryzen 9 7950X 16-Core Processor".
+        var chip: String?
+        /// "macOS 26.1", "Fedora Linux 43 (KDE Plasma Desktop Edition)".
+        var os: String?
+        /// Logical cores, and on Apple silicon how many are performance and efficiency cores.
+        var cores = 0
+        var performanceCores: Int?
+        var efficiencyCores: Int?
+        var memoryTotalGB = 0.0
+        var gpuName: String?
+        /// The graphics card's own memory; left out where the GPU shares the system's (Apple silicon).
+        var gpuMemoryTotalGB: Double?
+        var bootedAt: Date?
+        var battery: Battery?
+    }
+
+    struct Battery: Codable, Equatable {
+        /// 0 to 100.
+        var percent: Double
+        var charging: Bool
+        /// Plugged in, charging or not.
+        var pluggedIn: Bool
+    }
+
+    struct CPU: Codable, Equatable {
+        /// The whole processor, 0 to 100.
+        var percent = 0.0
+        /// Each core, 0 to 100, in the system's order.
+        var cores: [Double] = []
+        /// "P" or "E" for each core where the chip has both kinds (Apple silicon lists its efficiency cores first).
+        var kinds: [String]?
+        /// Load average over 1, 5 and 15 minutes.
+        var load: [Double]?
+        /// The cores' average clock now, in MHz; left out where the system doesn't say (the Mac).
+        var mhz: Double?
+    }
+
+    struct GPU: Codable, Equatable {
+        var percent: Double?
+        var memoryUsedGB: Double?
+        var memoryTotalGB: Double?
+        /// Degrees Celsius.
+        var temperature: Double?
+        var mhz: Double?
+        /// The fan's speed, 0 to 100.
+        var fanPercent: Double?
+    }
+
+    struct Memory: Codable, Equatable {
+        var totalGB = 0.0
+        /// In use: everything but what the system can hand out without swapping.
+        var usedGB = 0.0
+        /// Programs' own memory, memory the system keeps in place (wired), squeezed (compressed), and files kept
+        /// in memory that can be dropped (cached); each left out where the system doesn't say.
+        var appGB: Double?
+        var wiredGB: Double?
+        var compressedGB: Double?
+        var cachedGB: Double?
+        var swapUsedGB = 0.0
+        var swapTotalGB: Double?
+        /// 1 normal, 2 elevated, 4 critical; 0 when unknown.
+        var pressure = 0
+    }
+
+    struct Thermals: Codable, Equatable {
+        /// The hottest processor and graphics sensors, in degrees Celsius.
+        var cpu: Double?
+        var gpu: Double?
+        /// "nominal", "fair", "serious" or "critical" (macOS's thermal state).
+        var state: String?
+        /// Whether the processor is being slowed down to cool it.
+        var throttling: Bool?
+    }
+
+    struct Power: Codable, Equatable {
+        /// Watts now: everything, and each part where the machine says.
+        var watts = 0.0
+        var cpu: Double?
+        var gpu: Double?
+        var neuralEngine: Double?
+        /// Watt-hours drawn each day ("yyyy-MM-dd", the machine's time zone), the last 30 days.
+        var days: [String: Double] = [:]
+    }
+
+    struct Disk: Codable, Equatable {
+        /// The volume that holds the home folder, where models are usually kept.
+        var path: String
+        var freeGB: Double
+        var totalGB: Double
+        /// Every disk together, in megabytes per second.
+        var readMBs: Double?
+        var writeMBs: Double?
+    }
+
+    struct Network: Codable, Equatable {
+        /// Every interface but loopback together, in megabytes per second.
+        var receivedMBs: Double
+        var sentMBs: Double
+    }
+
+    var time: Date
+    var info = Info()
+    var cpu = CPU()
+    var gpu: GPU?
+    var memory = Memory()
+    var thermals = Thermals()
+    var power: Power?
+    var disk: Disk?
+    var network: Network?
+}
+
+/// A point on the Servers page's charts.
+struct MachineSample: Codable, Equatable {
+    var time: Date
+    var cpu: Double?
+    var gpu: Double?
+    /// Share of memory in use, 0 to 100.
+    var memory: Double?
+    var watts: Double?
+    var cpuWatts: Double?
+    var gpuWatts: Double?
+    var cpuTemp: Double?
+    var gpuTemp: Double?
+    /// Megabytes per second.
+    var read: Double?
+    var write: Double?
+    var received: Double?
+    var sent: Double?
+
+    init(time: Date, cpu: Double? = nil, gpu: Double? = nil, memory: Double? = nil, watts: Double? = nil, cpuWatts: Double? = nil,
+         gpuWatts: Double? = nil, cpuTemp: Double? = nil, gpuTemp: Double? = nil, read: Double? = nil, write: Double? = nil,
+         received: Double? = nil, sent: Double? = nil) {
+        self.time = time; self.cpu = cpu; self.gpu = gpu; self.memory = memory; self.watts = watts; self.cpuWatts = cpuWatts
+        self.gpuWatts = gpuWatts; self.cpuTemp = cpuTemp; self.gpuTemp = gpuTemp; self.read = read; self.write = write
+        self.received = received; self.sent = sent
+    }
+
+    init(_ stats: MachineStats) {
+        let memory = stats.memory.totalGB > 0 ? stats.memory.usedGB / stats.memory.totalGB * 100 : nil
+        self.init(time: stats.time, cpu: stats.cpu.percent, gpu: stats.gpu?.percent, memory: memory, watts: stats.power?.watts,
+                  cpuWatts: stats.power?.cpu, gpuWatts: stats.power?.gpu, cpuTemp: stats.thermals.cpu,
+                  gpuTemp: stats.thermals.gpu ?? stats.gpu?.temperature, read: stats.disk?.readMBs, write: stats.disk?.writeMBs,
+                  received: stats.network?.receivedMBs, sent: stats.network?.sentMBs)
+    }
+
+    /// One sample standing for several, at `time`: the mean of each figure the samples have.
+    static func average(_ samples: [MachineSample], at time: Date) -> MachineSample {
+        func mean(_ value: (MachineSample) -> Double?) -> Double? {
+            let values = samples.compactMap(value).filter(\.isFinite)
+            return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+        }
+        return MachineSample(time: time, cpu: mean(\.cpu), gpu: mean(\.gpu), memory: mean(\.memory), watts: mean(\.watts),
+                             cpuWatts: mean(\.cpuWatts), gpuWatts: mean(\.gpuWatts), cpuTemp: mean(\.cpuTemp), gpuTemp: mean(\.gpuTemp),
+                             read: mean(\.read), write: mean(\.write), received: mean(\.received), sent: mean(\.sent))
+    }
+}
+
+/// A machine's chart history: every refresh over the last five minutes, and a point a minute over the last day.
+/// What `GET /machine/history` answers, with only what is newer than the times asked for.
+struct MachineHistory: Codable, Equatable {
+    var recent: [MachineSample] = []
+    var minutes: [MachineSample] = []
+
+    /// The points for a chart span: "minutes" (five minutes), "hour" or "day".
+    func samples(_ span: String) -> [MachineSample] {
+        switch span {
+        case "hour":
+            let now = Date()
+            return minutes.filter { now.timeIntervalSince($0.time) <= 3600 }
+        case "day": return minutes
+        default: return recent
+        }
+    }
+
+    /// Adds a newer part, as fetched, keeping five minutes and a day.
+    mutating func merge(_ newer: MachineHistory, now: Date = Date()) {
+        let lastRecent = recent.last?.time ?? .distantPast, lastMinute = minutes.last?.time ?? .distantPast
+        recent += newer.recent.filter { $0.time > lastRecent }
+        minutes += newer.minutes.filter { $0.time > lastMinute }
+        recent.removeAll { now.timeIntervalSince($0.time) > MachineMonitor.recentSpan }
+        minutes.removeAll { now.timeIntervalSince($0.time) > MachineMonitor.minutesSpan }
+    }
+
+    static let path = "/machine/history"
+}
+
+// MARK: - Engines on a server
+
+/// An inference server's part of its machine: its memory and, while it is the one working, the power drawn.
+struct EngineShare: Equatable {
+    var server: StatusReport.Server
+    /// Share of the machine's memory the model holds, 0 to 1; nil where the engine doesn't say.
+    var memory: Double?
+    /// Watts put down to this server: the machine's draw split between the servers busy now.
+    var watts: Double?
+
+    /// Each server's share: power is split evenly between the servers answering a request (as the Performance
+    /// page counts energy), and nothing goes to an idle one.
+    static func shares(_ servers: [StatusReport.Server], memoryTotalGB: Double, watts: Double?) -> [EngineShare] {
+        let busy = servers.filter { $0.isUp && (($0.activeRequests ?? 0) > 0 || ($0.generationTPS ?? 0) > 0.5 || ($0.promptTPS ?? 0) > 0.5) }
+        return servers.map { server in
+            let memory = memoryTotalGB > 0 ? server.memoryUsedGB.map { min(1, $0 / memoryTotalGB) } : nil
+            let working = busy.contains { $0.id == server.id }
+            return EngineShare(server: server, memory: memory,
+                               watts: watts.map { working ? $0 / Double(busy.count) : 0 })
+        }
+    }
+}
+
+/// What a kilowatt-hour costs, set on the Servers page; 0 when not set. Used for every machine shown here.
+enum ElectricityRate {
+    static let key = "electricityRate"
+    static let currencyKey = "electricityCurrency"
+    static var perKWh: Double { max(0, Prefs.defaults.double(forKey: key)) }
+    static var currency: String { Prefs.defaults.string(forKey: currencyKey).flatMap { $0.isEmpty ? nil : $0 } ?? "$" }
+
+    static func set(_ rate: Double, currency: String?) {
+        Prefs.defaults.set(rate.isFinite ? max(0, rate) : 0, forKey: key)
+        if let currency { Prefs.defaults.set(String(currency.prefix(4)), forKey: currencyKey) }
+        Prefs.defaults.synchronize()
+    }
+}
+
+// MARK: - This machine, over time
+
+/// Reads this machine's figures each time the monitor samples, and keeps them for the Servers page's charts:
+/// five minutes of every sample and a day of one-a-minute averages (kept across launches), and the energy used
+/// each day.
+@MainActor
+final class MachineMonitor: ObservableObject {
+    static let shared = MachineMonitor()
+    nonisolated static let recentSpan: TimeInterval = 300
+    nonisolated static let minutesSpan: TimeInterval = 86_400
+
+    @Published private(set) var current: MachineStats?
+    @Published private(set) var history = MachineHistory()
+    /// Watt-hours by day ("yyyy-MM-dd"), the last 30 days.
+    private(set) var energyDays: [String: Double] = [:]
+    private var minute: (start: Date, samples: [MachineSample])?
+    private var loaded = false
+    private var unsaved = 0
+    private let reader = MachineReader()
+
+    private init() {}
+
+    private struct Saved: Codable {
+        var minutes: [MachineSample]
+        var energyDays: [String: Double]
+    }
+
+    private static var url: URL { AppPaths.support.appendingPathComponent("machine-history.json") }
+    private static let writer = DispatchQueue(label: "tokenmeter.machine.save", qos: .utility)
+
+    static let dayFormat: DateFormatter = {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        return format
+    }()
+
+    /// Reads the machine now. The engine monitor calls this with the power and GPU it has just read, so
+    /// neither is read twice.
+    func sample(power: PowerMeter.Reading?, gpu: GPUStats.Reading) async {
+        if !loaded { load() }
+        let reader = self.reader
+        var stats = await Task.detached { reader.read(gpu: gpu) }.value
+        let now = stats.time
+        if let power {
+            let day = Self.dayFormat.string(from: now)
+            energyDays[day, default: 0] += power.joules / 3600
+            if energyDays.count > 31 {
+                let kept = energyDays.keys.sorted().suffix(31)
+                energyDays = energyDays.filter { kept.contains($0.key) }
+            }
+            stats.power = MachineStats.Power(watts: power.watts, cpu: power.cpu, gpu: power.gpu,
+                                             neuralEngine: power.neuralEngine > 0 ? power.neuralEngine : nil, days: energyDays)
+        }
+        current = stats
+        let point = MachineSample(stats)
+        history.recent.append(point)
+        history.recent.removeAll { now.timeIntervalSince($0.time) > Self.recentSpan }
+        let start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 60).rounded(.down) * 60)
+        if let open = minute, open.start != start {
+            history.minutes.append(MachineSample.average(open.samples, at: open.start))
+            history.minutes.removeAll { now.timeIntervalSince($0.time) > Self.minutesSpan }
+            minute = nil
+            unsaved += 1
+            if unsaved >= 5 { save(wait: false) }
+        }
+        minute = (start, (minute?.samples ?? []) + [point])
+    }
+
+    /// The history newer than the given times, for another machine (`GET /machine/history`).
+    func history(since: Date, minutesSince: Date) -> MachineHistory {
+        MachineHistory(recent: history.recent.filter { $0.time > since }, minutes: history.minutes.filter { $0.time > minutesSince })
+    }
+
+    private func load() {
+        loaded = true
+        guard let data = try? Data(contentsOf: Self.url), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
+        let now = Date()
+        history.minutes = saved.minutes.filter { now.timeIntervalSince($0.time) <= Self.minutesSpan && $0.time <= now }
+        energyDays = saved.energyDays
+    }
+
+    /// Writes the one-a-minute history and the energy by day. With `wait`, returns once it is on disk.
+    func save(wait: Bool) {
+        unsaved = 0
+        guard loaded, let data = try? JSONEncoder().encode(Saved(minutes: history.minutes, energyDays: energyDays)) else { return }
+        let url = Self.url
+        let write: @Sendable () -> Void = { _ = try? data.write(to: url, options: .atomic) }
+        if wait { Self.writer.sync(execute: write) } else { Self.writer.async(execute: write) }
+    }
+
+    /// `GET /machine/history?since=<s>&minutesSince=<s>` (seconds since 1970): what another machine's Servers
+    /// page draws. Shared with other machines, like `/status`.
+    static func register() {
+        StatusEndpoint.shared.route("GET", MachineHistory.path) { request in
+            func time(_ name: String) -> Date {
+                for item in request.query.split(separator: "&") where item.hasPrefix(name + "=") {
+                    if let value = Double(item.dropFirst(name.count + 1)), value.isFinite { return Date(timeIntervalSince1970: value) }
+                }
+                return .distantPast
+            }
+            let answer = MachineMonitor.shared.history(since: time("since"), minutesSince: time("minutesSince"))
+            guard let data = try? StatusReport.encoder.encode(answer) else { return .text("The history couldn't be written out.\n", code: 500) }
+            return LocalResponse(body: data)
+        }
+    }
+}

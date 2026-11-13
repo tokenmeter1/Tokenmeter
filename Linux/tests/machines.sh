@@ -55,6 +55,23 @@ for try in 1 2 3 4 5 6; do
 done
 curl -sf $here/machines | field 'd["machines"][0]["online"], d["machines"][0]["report"]["app"], d["machines"][0]["report"]["schema"]' | grep -q "(True, 'Tokenmeter', 1)" || fail "the machine didn't show online"
 
+# The Servers section: this machine first, then that one with its own figures and charts, read over the
+# network from /machine/history, which other machines may read like /status.
+curl -sf $here/servers | field '[s["id"] for s in d["servers"]][0], d["servers"][0]["local"], d["servers"][0]["supported"]' | grep -q "('here', True, True)" || fail "/servers didn't list this machine first"
+curl -sf "$here/server?id=here&span=minutes" | field 'd["stats"]["memory"]["totalGB"] > 0, len(d["stats"]["cpu"]["cores"]) > 0, len(d["points"]) > 0, len(d["engines"]) > 0' | grep -q "(True, True, True, True)" || fail "this machine's Servers page"
+curl -sf -m 3 "http://$address:7744/machine/history?since=0" | field 'sorted(d)' | grep -q "'minutes', 'recent'" || fail "/machine/history wasn't shared"
+for try in 1 2 3 4 5 6; do
+  sleep 3
+  curl -sf "$here/server?id=$address:7744" | field 'len(d["points"]) > 0' | grep -q True && break
+done
+curl -sf "$here/server?id=$address:7744&span=minutes" | field 'd["online"], d["supported"], len(d["points"]) > 0, d["stats"]["info"]["cores"] > 0' | grep -q "(True, True, True, True)" || fail "the other machine's Servers page"
+curl -sf "$here/server?id=$address:7744&span=day" | field 'type(d["points"]).__name__' | grep -q list || fail "the other machine's day of charts"
+if curl -sf "$here/server?id=nowhere" >/dev/null; then fail "a machine that isn't listed got a page"; fi
+curl -sf -X POST $here/servers -d '{"rate":0.25,"currency":"€"}' | field 'd["rate"], d["currency"]' | grep -q "(0.25, '€')" || fail "the electricity price wasn't saved"
+if curl -sf -X POST $here/servers -d '{"rate":-1}' >/dev/null; then fail "a negative price was taken"; fi
+if curl -sf -m 3 -X POST http://$address:7744/servers -d '{"rate":1}' >/dev/null; then fail "the price was changed from the network"; fi
+curl -sf -X POST $here/servers -d '{"rate":0}' >/dev/null
+
 # An engine saved there comes along in its report, without its API key, and goes when it is removed there.
 curl -sf -X POST http://127.0.0.1:7744/engines -d '{"kind":"llamacpp","name":"Shared one","server":"127.0.0.1","port":8099,"apiKey":"sk-not-to-be-shared"}' >/dev/null || fail "an engine wasn't saved on the other machine"
 for try in 1 2 3 4 5 6; do
@@ -106,4 +123,4 @@ curl -sf -X POST http://127.0.0.1:7744/settings -d '{"shareStatus":false}' | fie
 if curl -sf -m 3 http://$address:7744/status >/dev/null; then fail "the endpoint still answered the network"; fi
 curl -sf http://127.0.0.1:7744/status >/dev/null || fail "the endpoint stopped answering this machine"
 curl -sf -X DELETE "$here/machines?address=$address:7744" | field 'd["machines"]' | grep -q "\[\]" || fail "the machine wasn't removed"
-echo "Other machines, their engines and shared history, sharing, the Monitor's details, history and reading: all as expected."
+echo "Other machines, their Servers pages, their engines and shared history, sharing, the Monitor's details, history and reading: all as expected."

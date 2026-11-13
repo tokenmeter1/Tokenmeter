@@ -34,6 +34,8 @@ enum SidebarItem: Hashable {
     /// An engine saved on another machine's Tokenmeter: that machine's address as it was added, and the
     /// engine's id there.
     case remoteEngine(machine: String, id: String)
+    /// A machine of the Servers section: "here" for this Mac, else the address it was added by under Other Machines.
+    case server(String)
 }
 
 /// App-wide state shared by the main window and the menu bar.
@@ -42,11 +44,13 @@ final class AppStore: ObservableObject {
     static let shared = AppStore()
 
     /// Choosing a page, from the sidebar, the Go menu or a link, leaves any engine's page.
-    @Published var page = Page.home { didSet { engine = nil; remoteEngine = nil } }
+    @Published var page = Page.home { didSet { engine = nil; remoteEngine = nil; server = nil } }
     /// The saved engine whose Usage the main window shows instead of `page`; nil for none.
-    @Published var engine: UUID? { didSet { if engine != nil { remoteEngine = nil } } }
+    @Published var engine: UUID? { didSet { if engine != nil { remoteEngine = nil; server = nil } } }
     /// An engine saved on another machine, whose read-only page the main window shows instead; nil for none.
-    @Published var remoteEngine: RemoteEngine?
+    @Published var remoteEngine: RemoteEngine? { didSet { if remoteEngine != nil { server = nil } } }
+    /// The machine of the Servers section whose page the main window shows instead ("here" or an address); nil for none.
+    @Published var server: String?
 
     struct RemoteEngine: Hashable {
         /// The machine's address as it was added under Other Machines, and the engine's id on that machine.
@@ -69,6 +73,7 @@ final class AppStore: ObservableObject {
         EngineMonitor.shared.start()
         AlertCenter.shared.start()
         SharedHistory.register()
+        MachineMonitor.register()
         StatusEndpoint.shared.apply()
         FleetStore.shared.start()
         ProxyStore.shared.start()

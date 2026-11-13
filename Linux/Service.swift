@@ -19,7 +19,7 @@ enum TokenmeterService {
       metrics           the figures in the Prometheus text format
 
     The service also answers what the KDE app's pages ask: /usage, /engines, /settings, /proxies, /agents,
-    /performance, /costs, /gizmo, /monitor, /history, /reading and /machines. Coding agents can post their reports to /v1/agent-reports.
+    /performance, /costs, /gizmo, /monitor, /history, /reading, /machines, /servers and /server. Coding agents can post their reports to /v1/agent-reports.
     """
 
     @MainActor static func main() async {
@@ -56,6 +56,7 @@ enum TokenmeterService {
                 MainActor.assumeIsolated {
                     UsageStore.shared.save(wait: true)
                     EngineMonitor.shared.saveMinutes(wait: true)
+                    MachineMonitor.shared.save(wait: true)
                     RequestLogStore.shared.flush(wait: true)
                     ActivityStore.shared.save(wait: true)
                     Prefs.defaults.synchronize()
@@ -144,6 +145,7 @@ enum TokenmeterService {
             return json(UsageAnswer(days: history.days, servers: UsageStore.shared.servers, streak: history.currentStreak))
         }
         SharedHistory.register()
+        MachineMonitor.register()
         endpoint.route("GET", "/engines") { _ in
             json(EnginesAnswer(engines: EngineConfigStore.shared.engines.map(SavedEngine.init), kinds: kinds.map(KindAnswer.init)))
         }
@@ -151,6 +153,7 @@ enum TokenmeterService {
         endpoint.route("DELETE", "/engines") { request in deleteEngine(request) }
         registerFeatureRoutes()
         registerMonitorRoutes()
+        registerServerRoutes()
     }
 
     // MARK: Usage and engines, for the KDE app

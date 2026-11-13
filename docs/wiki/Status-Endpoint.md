@@ -11,8 +11,9 @@ It listens on `http://127.0.0.1:7733`:
 
 | Route | Returns |
 |---|---|
-| `GET /status` | Everything on the Monitor as JSON: servers, totals, GPU, memory, power, today's tokens, and the saved engines (no API keys). Add `?history=1` for the last five minutes of samples. |
+| `GET /status` | Everything on the Monitor as JSON: servers, totals, GPU, memory, power, today's tokens, the saved engines (no API keys) and the machine itself (`machine`: processor and each core, graphics, memory, thermals, power by part and energy by day, disk and network, and what the machine is). Add `?history=1` for the last five minutes of samples. |
 | `GET /metrics` | The same figures in Prometheus text format |
+| `GET /machine/history` | The Servers page's charts: five minutes of every refresh (`recent`) and a day of one point a minute (`minutes`). `?since=` and `?minutesSince=` (seconds since 1970) send only newer points |
 | `POST /v1/agent-reports` | Takes [coding-agent reports](Coding-Agents.md) |
 
 It is read-only (apart from agent reports) and has no key.
@@ -55,7 +56,7 @@ Switch on **Let Other Machines Read It** under Settings › General, below Statu
 
 Switch on **Let Other Machines Read It** under Settings › Status Endpoint. It takes effect at once, and the section shows the address to give the other machine. Starting the service with `tokenmeter serve --network` does the same whatever the setting says.
 
-Other machines can read `/status` and `/metrics` only. The status report lists your saved engines by name, kind, address and port, so a machine watching this one can [show them](Engines.md#showing-a-whole-other-machine). API keys, your usage history and settings stay on this computer.
+Other machines can read `/status`, `/metrics` and `/machine/history` only. The status report lists your saved engines by name, kind, address and port, so a machine watching this one can [show them](Engines.md#showing-a-whole-other-machine). API keys, your usage history and settings stay on this computer.
 
 **Share Usage History**, the switch below it, is separate and off by default. Switched on, other machines can also read `/shared/history`: your tokens by day, model and client, the log of finished requests and how long each server was busy. A Tokenmeter that has added this machine uses it to [show your Usage and Performance with its own](Engines.md#one-usage-and-performance-for-all-your-machines).
 

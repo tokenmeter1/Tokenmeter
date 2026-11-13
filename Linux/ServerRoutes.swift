@@ -1,0 +1,151 @@
+#if os(Linux)
+import Foundation
+
+/// What the KDE app's Servers section asks: the list of machines (this one first, then the ones added under
+/// Other Machines), and one machine's page with its figures, charts and the inference servers on it.
+extension TokenmeterService {
+    @MainActor static func registerServerRoutes() {
+        let endpoint = StatusEndpoint.shared
+        endpoint.route("GET", "/servers") { _ in encoded(ServersAnswer()) }
+        endpoint.route("GET", "/server") { request in
+            let id = request.value("id") ?? "here"
+            guard let answer = ServerAnswer(id: id, span: request.value("span") ?? "minutes") else {
+                return .text("No machine has that id. Use \"here\" or an address listed under Other Machines.\n", code: 404)
+            }
+            return encoded(answer)
+        }
+        // The price of electricity, which every machine's energy is costed at.
+        endpoint.route("POST", "/servers") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            guard let rate = JSONValue.double(fields["rate"]) ?? (fields["rate"] as? String).flatMap(Double.init), rate.isFinite, rate >= 0 else {
+                return .text("Send JSON with rate: what a kilowatt-hour costs, and optionally currency.\n", code: 400)
+            }
+            ElectricityRate.set(rate, currency: fields["currency"] as? String)
+            return encoded(ServersAnswer())
+        }
+    }
+
+    /// With the status report's encoder, so dates read as in `GET /status`.
+    private static func encoded<T: Encodable>(_ value: T) -> LocalResponse {
+        LocalResponse(body: (try? StatusReport.encoder.encode(value)) ?? Data("{}".utf8))
+    }
+
+    /// One row of the sidebar's Servers list.
+    private struct ServerRow: Encodable {
+        /// "here" for this machine, else the address it was added by.
+        let id: String
+        let name: String
+        let chip: String?
+        let address: String
+        let local: Bool
+        let online: Bool
+        /// Whether it reports its own figures (a Tokenmeter from before the Servers page doesn't).
+        let supported: Bool
+        let watts: Double?
+        let cpu: Double?
+        let gpu: Double?
+        let memory: Double?
+
+        init(id: String, name: String, chip: String?, address: String, local: Bool, online: Bool, stats: MachineStats?) {
+            self.id = id; self.name = name; self.chip = chip; self.address = address; self.local = local; self.online = online
+            supported = stats != nil
+            watts = stats?.power?.watts
+            cpu = stats?.cpu.percent
+            gpu = stats?.gpu?.percent
+            memory = stats.flatMap { $0.memory.totalGB > 0 ? $0.memory.usedGB / $0.memory.totalGB * 100 : nil }
+        }
+    }
+
+    /// `GET /servers`: this machine, then every other machine added in Settings, and the electricity price.
+    private struct ServersAnswer: Encodable {
+        let servers: [ServerRow]
+        let rate: Double
+        let currency: String
+
+        @MainActor init() {
+            let here = MachineMonitor.shared.current
+            var rows = [ServerRow(id: "here", name: StatusReport.machineName, chip: here?.info.chip ?? GPUStats.chipName, address: "",
+                                  local: true, online: true, stats: here)]
+            for peer in FleetStore.shared.peers {
+                rows.append(ServerRow(id: peer.address, name: peer.report?.host ?? peer.address, chip: peer.report?.chip, address: peer.address,
+                                      local: false, online: peer.isOnline, stats: peer.isOnline ? peer.report?.machine : nil))
+            }
+            servers = rows
+            rate = ElectricityRate.perKWh
+            currency = ElectricityRate.currency
+        }
+    }
+
+    /// `GET /server?id=<here|address>&span=<minutes|hour|day>`: one machine's page.
+    private struct ServerAnswer: Encodable {
+        /// A chart point; `t` in seconds since 1970, the rest as in `MachineSample`.
+        struct Point: Encodable {
+            let t: Double
+            let cpu: Double?, gpu: Double?, memory: Double?
+            let watts: Double?, cpuWatts: Double?, gpuWatts: Double?
+            let cpuTemp: Double?, gpuTemp: Double?
+            let read: Double?, write: Double?, received: Double?, sent: Double?
+
+            init(_ sample: MachineSample) {
+                t = sample.time.timeIntervalSince1970
+                cpu = sample.cpu; gpu = sample.gpu; memory = sample.memory
+                watts = sample.watts; cpuWatts = sample.cpuWatts; gpuWatts = sample.gpuWatts
+                cpuTemp = sample.cpuTemp; gpuTemp = sample.gpuTemp
+                read = sample.read; write = sample.write; received = sample.received; sent = sample.sent
+            }
+        }
+        /// An inference server on the machine, with its share of the memory (0 to 1) and of the power (watts).
+        struct Engine: Encodable {
+            let server: StatusReport.Server
+            let memory: Double?
+            let watts: Double?
+        }
+
+        let id: String
+        let name: String
+        let address: String
+        let local: Bool
+        let online: Bool
+        let supported: Bool
+        let seen: Date?
+        let stats: MachineStats?
+        let points: [Point]
+        let engines: [Engine]
+        let rate: Double
+        let currency: String
+
+        @MainActor init?(id: String, span: String) {
+            let servers: [StatusReport.Server]
+            let history: MachineHistory?
+            self.id = id
+            if id == "here" {
+                name = StatusReport.machineName
+                address = ""
+                local = true
+                online = true
+                seen = Date()
+                stats = MachineMonitor.shared.current
+                history = MachineMonitor.shared.history
+                servers = EngineMonitor.shared.servers.map(StatusReport.server)
+            } else {
+                guard let peer = FleetStore.shared.peers.first(where: { $0.address == id }) else { return nil }
+                name = peer.report?.host ?? peer.address
+                address = peer.address
+                local = false
+                online = peer.isOnline
+                seen = peer.seen
+                stats = peer.report?.machine
+                history = FleetStore.shared.machineHistories[peer.address]
+                servers = peer.report?.servers ?? []
+            }
+            supported = stats != nil
+            points = (history?.samples(span) ?? []).map(Point.init)
+            engines = EngineShare.shares(servers, memoryTotalGB: stats?.memory.totalGB ?? 0, watts: online ? stats?.power?.watts : nil)
+                .map { Engine(server: $0.server, memory: $0.memory, watts: $0.watts) }
+            rate = ElectricityRate.perKWh
+            currency = ElectricityRate.currency
+        }
+    }
+}
+#endif
