@@ -59,13 +59,18 @@ Flickable {
     }
 
     component Bar: Rectangle {
+        id: bar
         property real fraction: 0
         property color tint: page.colors.purple
+        // As in Meter: the share glides, not the width, and only once the bar has its first value.
+        property real shown: Math.max(0, Math.min(1, fraction))
+        property bool ready: false
+        Behavior on shown { enabled: bar.ready; NumberAnimation { duration: 250 } }
+        Component.onCompleted: ready = true
         height: 6; radius: 3
         color: page.faint(0.12)
         Rectangle {
-            width: Math.max(0, Math.min(1, parent.fraction)) * parent.width; height: parent.height; radius: 3; color: parent.tint
-            Behavior on width { NumberAnimation { duration: 250 } }
+            width: bar.shown * parent.width; height: parent.height; radius: 3; color: parent.tint
         }
     }
 

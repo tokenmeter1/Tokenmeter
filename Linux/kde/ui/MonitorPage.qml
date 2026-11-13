@@ -74,6 +74,17 @@ Flickable {
     // The card being dragged to a new place, by its place key; "" when none is.
     property string dragging: ""
     // Whether a server reports anything for an Engine Details card.
+    // The cards' keys, which change only when a card comes or goes, so the cards are kept across refreshes.
+    property StableKeys localKeys: StableKeys { values: page.backend.orderedServers.map(function (s) { return s.id }) }
+    property StableKeys remoteKeys: StableKeys { values: page.backend.remoteCards.map(function (c) { return c.key }) }
+    property StableKeys localDetailKeys: StableKeys {
+        values: page.backend.orderedServers.filter(page.hasDetails).map(function (s) { return s.id })
+    }
+    property StableKeys remoteDetailKeys: StableKeys {
+        values: page.backend.remoteCards.filter(function (c) { return page.hasDetails(c.server) }).map(function (c) { return c.key })
+    }
+    property StableKeys machineKeys: StableKeys { values: page.backend.machines.map(function (m) { return m.address }) }
+
     function hasDetails(s) {
         var e = s.extras || {}
         return !!e.speculation || !!e.cache || !!e.toolParsing || (e.decodeBreakdown || []).length > 0 || (s.requests || []).length > 0
@@ -217,27 +228,28 @@ Flickable {
                 columns: page.tiles
                 columnSpacing: 14; rowSpacing: 14
                 Repeater {
-                    model: backend.orderedServers
+                    model: page.localKeys.keys
                     ServerCard {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
-                        server: modelData
+                        server: backend.serverWithId(modelData)
                         backend: page.backend
-                        detail: backend.detail(modelData.id)
+                        detail: backend.detail(modelData)
                         history: backend.history
-                        tint: Format.serverColor(modelData.id, backend.seenIds)
+                        tint: Format.serverColor(modelData, backend.seenIds)
                         opacity: page.dragging !== "" && page.dragging === place ? 0.55 : 1
                     }
                 }
                 // The servers of the other machines added in Settings, after this computer's, each with the
                 // name of the machine that reports it. They keep that machine's order.
                 Repeater {
-                    model: backend.remoteCards
+                    model: page.remoteKeys.keys
                     ServerCard {
+                        readonly property var entry: backend.remoteCard(modelData)
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
-                        server: modelData.server
-                        machine: modelData.machineName
+                        server: entry.server
+                        machine: entry.machineName
                         backend: page.backend
-                        foldKey: "server:" + modelData.key
+                        foldKey: "server:" + modelData
                         chart: false
                         tint: "#3b82f6"
                     }
@@ -272,19 +284,20 @@ Flickable {
         Repeater {
             // What an engine says beyond its card: speculative decoding, the latest requests and their trends,
             // the context window, where decoding time went, the cache, tool calls. In the cards' order.
-            model: backend.orderedServers.filter(page.hasDetails)
-            EngineDetails { Layout.fillWidth: true; server: modelData; backend: page.backend }
+            model: page.localDetailKeys.keys
+            EngineDetails { Layout.fillWidth: true; server: backend.serverWithId(modelData); backend: page.backend }
         }
 
         Repeater {
             // The same for the other machines' servers, after this computer's.
-            model: backend.remoteCards.filter(function (card) { return page.hasDetails(card.server) })
+            model: page.remoteDetailKeys.keys
             EngineDetails {
+                readonly property var entry: backend.remoteCard(modelData)
                 Layout.fillWidth: true
-                server: modelData.server
-                machine: modelData.machineName
+                server: entry.server
+                machine: entry.machineName
                 backend: page.backend
-                foldKey: "details:" + modelData.key
+                foldKey: "details:" + modelData
             }
         }
 
@@ -371,8 +384,8 @@ Flickable {
             columns: page.tiles
             columnSpacing: 14; rowSpacing: 14
             Repeater {
-                model: backend.machines
-                MachineCard { Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; machine: modelData }
+                model: page.machineKeys.keys
+                MachineCard { Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; machine: backend.machineAt(modelData) }
             }
         }
 

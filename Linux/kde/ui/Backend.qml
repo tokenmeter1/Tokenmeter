@@ -119,6 +119,20 @@ QtObject {
             .sort(function (a, b) { return a.rank !== b.rank ? a.rank - b.rank : a.index - b.index })
             .map(function (entry) { return entry.server })
     }
+    // Lookups by key, for the Monitor's Repeaters, which go over StableKeys so their cards are kept from one
+    // refresh to the next. Each gives something to draw even for a key that has just gone, until its card does.
+    function serverWithId(id) {
+        for (var i = 0; i < servers.length; i++) if (servers[i].id === id) return servers[i]
+        return { id: id }
+    }
+    function remoteCard(key) {
+        for (var i = 0; i < remoteCards.length; i++) if (remoteCards[i].key === key) return remoteCards[i]
+        return { key: key, machineName: "", server: { id: key } }
+    }
+    function machineAt(address) {
+        for (var i = 0; i < machines.length; i++) if (machines[i].address === address) return machines[i]
+        return { address: address }
+    }
     // Puts the card at `from` where the card at `to` is and saves the order. Places of servers that aren't
     // running keep their turn, so a card comes back where it was.
     function moveCard(from, to) {
