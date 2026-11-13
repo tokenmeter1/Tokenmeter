@@ -17,6 +17,8 @@ Each engine fills in what it reports, and a card or table leaves out what its en
 
 ## Servers
 
+![Servers](../images/linux-servers.png)
+
 Under Engines in the sidebar: this computer first ("This Mac" or "This PC"), then each machine added under Other Machines, with a green dot while it answers. Click one for its page:
 
 - **At a glance:** power, CPU, GPU, memory, temperature and free disk.

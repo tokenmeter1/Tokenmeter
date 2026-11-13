@@ -2,7 +2,7 @@
 
 **See how fast your local AI models run, and how many tokens you use.**
 
-Tokenmeter watches the LLM servers on your computer (Kapitsa, oMLX, MTPLX, Splash, vLLM, llama.cpp, LM Studio, Ollama, Lemonade, NInfer) and shows their speed, GPU load and memory live, and counts every token they read and write. It loads no models itself, so it works however you start your servers.
+Tokenmeter watches the LLM servers on your computer (Kapitsa, oMLX, MTPLX, Splash, vLLM, llama.cpp, LM Studio, Ollama, Lemonade, NInfer) and shows their speed, GPU load and memory live, and counts every token they read and write. A Servers page per machine shows what each computer draws and how hard it works. It loads no models itself, so it works however you start your servers.
 
 It runs on **macOS** (menu bar app) and **Linux** (KDE app and Plasma widget).
 
@@ -16,6 +16,8 @@ It runs on **macOS** (menu bar app) and **Linux** (KDE app and Plasma widget).
 | ![Monitor](docs/images/linux-monitor.png) | ![Usage](docs/images/linux-usage.png) |
 | **Performance:** time to first token and writing speed, per model and over time. | **Gizmo:** a mascot that turns your token use into stars, levels and daily missions. |
 | ![Performance](docs/images/linux-performance.png) | ![Gizmo](docs/images/linux-gizmo.png) |
+| **Servers:** each of your machines' power, CPU and GPU, memory, temperatures, disk and network, and the engines running on it. | **Engines:** add servers on other ports or other machines, and see the engines your other machines run. |
+| ![Servers](docs/images/linux-servers.png) | ![Engines](docs/images/linux-engines.png) |
 
 Always one click away, in the Mac menu bar or the Plasma system tray:
 
