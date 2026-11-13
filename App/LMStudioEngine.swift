@@ -36,6 +36,23 @@ final class LMStudioEngine: HTTPEngine {
         let context: Int?
         let parallel: Int?
         let sizeBytes: Double?
+        /// The model's figures besides: quantisation, parameters, architecture, format, the longest context it takes.
+        var figures: [EngineFigure] = []
+    }
+
+    /// The figures LM Studio lists for a model, in either API version.
+    private nonisolated static func figures(_ model: [String: Any]) -> [EngineFigure] {
+        var figures: [EngineFigure] = []
+        func add(_ label: String, _ value: String?, _ help: String) {
+            if let value, !value.isEmpty { figures.append(EngineFigure(id: label, value: value, help: help)) }
+        }
+        let quantization = (model["quantization"] as? [String: Any])?["name"] as? String ?? model["quantization"] as? String
+        add("Quantization", quantization, "How the model's weights are stored.")
+        add("Parameters", model["params_string"] as? String, "The model's parameter count.")
+        add("Architecture", model["architecture"] as? String ?? model["arch"] as? String, "The model's architecture.")
+        add("Format", (model["format"] as? String ?? model["compatibility_type"] as? String)?.uppercased(), "The weight format LM Studio runs: GGUF (llama.cpp) or MLX.")
+        add("Max Context", JSONValue.int(model["max_context_length"]).map(compactTokens), "The longest context the model was trained for.")
+        return figures
     }
 
     nonisolated override func read(_ target: EngineTarget) async -> EngineReading {
@@ -58,7 +75,7 @@ final class LMStudioEngine: HTTPEngine {
                     loaded.append(Loaded(id: instance["id"] as? String ?? name, name: name,
                                          context: JSONValue.int(config?["context_length"]) ?? JSONValue.int(model["max_context_length"]),
                                          parallel: JSONValue.int(config?["parallel"]),
-                                         sizeBytes: JSONValue.double(model["size_bytes"])))
+                                         sizeBytes: JSONValue.double(model["size_bytes"]), figures: Self.figures(model)))
                 }
             }
         } else {
@@ -73,7 +90,7 @@ final class LMStudioEngine: HTTPEngine {
             for model in models where model["state"] as? String == "loaded" {
                 loaded.append(Loaded(id: model["id"] as? String ?? "", name: model["id"] as? String ?? "",
                                      context: JSONValue.int(model["loaded_context_length"]) ?? JSONValue.int(model["max_context_length"]),
-                                     parallel: nil, sizeBytes: nil))
+                                     parallel: nil, sizeBytes: nil, figures: Self.figures(model)))
             }
         }
 
@@ -93,6 +110,7 @@ final class LMStudioEngine: HTTPEngine {
             model.usableContext = instance.context
             model.slots = instance.parallel
             model.memoryUsedGB = instance.sizeBytes.map { $0 / 1_073_741_824 }
+            model.extras.figures = instance.figures
             reading.perModel.append(model)
         }
         return reading

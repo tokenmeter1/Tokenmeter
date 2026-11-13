@@ -444,8 +444,9 @@ enum JSONValue {
         #if canImport(Darwin)
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
         #else
-        // Linux's Foundation has no CoreFoundation calls: a boolean arrives as a Bool, or as a number stored as one.
-        guard !(value is Bool), let number = value as? NSNumber, String(cString: number.objCType) != "c" else { return nil }
+        // Linux's Foundation has no CoreFoundation calls. A JSON boolean arrives as an NSNumber stored as a char
+        // ("c"); `is Bool` can't tell, since it is also true for the numbers 0 and 1.
+        guard let number = value as? NSNumber, String(cString: number.objCType) != "c" else { return nil }
         #endif
         let double = number.doubleValue
         return double.isFinite ? double : nil

@@ -83,6 +83,24 @@ jobs:
           .build/release/tokenmeter status --json | python3 -c 'import json,sys; s=[s for s in json.load(sys.stdin)["servers"] if s["engine"]=="Kapitsa"]; print(s); assert s[0]["status"]=="online" and s[0]["model"].startswith("test-model")'
           id=$(curl -sf localhost:7733/engines | python3 -c 'import json,sys; print([e for e in json.load(sys.stdin)["engines"] if e["kind"]=="kapitsa"][0]["id"])')
           curl -sf -X DELETE "localhost:7733/engines?id=$id"
+          # An MTPLX server on another machine: speculative decoding by depth, cache, tool parsing, request rows.
+          python3 Linux/tests/fake_mtplx.py 18000 &
+          curl -sf -X POST localhost:7733/engines -d '{"kind":"mtplx","name":"Mac","server":"'"$address"'","port":18000}' | grep -q '"kind":"mtplx"'
+          sleep 8
+          curl -sf localhost:7733/status | python3 -c '
+          import json, sys
+          s = [s for s in json.load(sys.stdin)["servers"] if s["engine"] == "MTPLX"][0]
+          e = s["extras"]
+          assert s["status"] == "online", s
+          assert e["speculation"]["acceptedByDepth"] == [129, 60] and e["speculation"]["verifyCalls"] == 177, e
+          assert e["toolParsing"]["clean"] == 175 and e["toolParsing"]["unknownTool"] == 1, e
+          assert e["cache"]["hit"] is True and e["cache"]["diskLimitBytes"] > 0, e
+          assert [p["name"] for p in e["decodeBreakdown"]][:3] == ["Draft (MTP heads)", "Verify forward", "Verify eval"], e
+          r = s["requests"][-1]
+          assert r["firstTokenMs"] == 34990 and r["toolCalls"] == 1 and r["client"] == "openai", r
+          print("MTPLX details read")'
+          id=$(curl -sf localhost:7733/engines | python3 -c 'import json,sys; print([e for e in json.load(sys.stdin)["engines"] if e["kind"]=="mtplx"][0]["id"])')
+          curl -sf -X DELETE "localhost:7733/engines?id=$id"
       - name: Read a NInfer server on another machine
         # A stand-in that answers the way ninfer-serve does, with an API key, added by this machine's address.
         run: |

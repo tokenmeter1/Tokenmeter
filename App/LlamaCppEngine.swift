@@ -171,7 +171,17 @@ final class LlamaCppEngine: HTTPEngine {
         reading.extras.peakContext = metrics.sum("llamacpp:n_tokens_max").flatMap { $0 > 0 ? Int($0) : nil }
         if let steps = metrics.sum("llamacpp:spec_decode_num_drafts_total"), steps > 0 {
             reading.drafter = "draft"
-            reading.draftYield = 1 + (metrics.sum("llamacpp:spec_decode_num_accepted_tokens_total") ?? 0) / steps
+            let accepted = metrics.sum("llamacpp:spec_decode_num_accepted_tokens_total") ?? 0
+            reading.draftYield = 1 + accepted / steps
+            let drafted = metrics.sum("llamacpp:spec_decode_num_draft_tokens_total")
+            if let drafted, drafted > 0 { reading.extras.draftAcceptance = min(1, accepted / drafted) }
+            reading.extras.speculation = EngineExtras.Speculation.counters(
+                drafts: steps, drafted: drafted, accepted: accepted,
+                byPosition: metrics.byLabel("position", of: "llamacpp:spec_decode_num_accepted_tokens_per_pos_total"))
+        }
+        if let decodes = metrics.sum("llamacpp:n_decode_total"), decodes > 0 {
+            reading.extras.figures.append(EngineFigure(id: "Decode Calls", value: compactTokens(Int(decodes)),
+                                                       help: "llama_decode calls since the server started; one call can serve several slots."))
         }
     }
 }

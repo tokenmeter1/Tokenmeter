@@ -219,6 +219,15 @@ final class OMLXEngine: InferenceEngine {
             snapshot.cachedTokens = status.cachedTokens
             snapshot.cacheHitRate = status.promptTokens > 0 ? status.cacheEfficiency / 100 : nil
             snapshot.averageGenerationTPS = status.averageGenerationTPS > 0 ? status.averageGenerationTPS : nil
+            snapshot.extras.averagePromptTPS = status.averagePrefillTPS > 0 ? status.averagePrefillTPS : nil
+            if status.ssdBytes != nil || status.hotCacheBytes != nil {
+                var cache = EngineExtras.CacheDetail()
+                cache.diskBytes = status.ssdBytes
+                cache.diskLimitBytes = status.ssdLimit.flatMap { $0 > 0 ? $0 : nil }
+                cache.entries = status.ssdFiles
+                cache.memoryBytes = status.hotCacheBytes.flatMap { $0 > 0 ? $0 : nil }
+                snapshot.extras.cache = cache
+            }
             if reading != nil {
                 snapshot.activeRequests = status.activeRequests
                 snapshot.deferredRequests = status.waitingRequests
@@ -308,6 +317,13 @@ enum OMLX {
         /// Percent of prompt tokens served from the cache.
         var cacheEfficiency = 0.0
         var averageGenerationTPS = 0.0
+        var averagePrefillTPS = 0.0
+        /// The SSD prompt cache (`runtime_cache` of the admin stats): bytes on disk, the disk limit, files, and
+        /// the in-memory hot cache.
+        var ssdBytes: Double?
+        var ssdLimit: Double?
+        var ssdFiles: Int?
+        var hotCacheBytes: Double?
         var memoryUsed = 0.0
         var memoryMax: Double?
     }
@@ -383,6 +399,16 @@ enum OMLX {
 
         // With several models loaded, each one's own totals, from the endpoint oMLX's own dashboard uses.
         let models = reading.models
+        // With one, the same endpoint's server-wide figures for the SSD cache.
+        if models.count <= 1, reading.activity != nil,
+           let response = await get(target, "/admin/api/stats", key: target.apiKey, timeout: 3),
+           response.code == 200, let json = response.json, json["runtime_cache"] != nil {
+            let cache = status(from: json)
+            reading.status?.ssdBytes = cache.ssdBytes
+            reading.status?.ssdLimit = cache.ssdLimit
+            reading.status?.ssdFiles = cache.ssdFiles
+            reading.status?.hotCacheBytes = cache.hotCacheBytes
+        }
         if models.count > 1, reading.activity != nil {
             reading.modelStatus = await withTaskGroup(of: (String, Status?).self) { group in
                 for model in models {
@@ -422,6 +448,13 @@ enum OMLX {
         status.cachedTokens = int(json["total_cached_tokens"])
         status.cacheEfficiency = double(json["cache_efficiency"])
         status.averageGenerationTPS = double(json["avg_generation_tps"])
+        status.averagePrefillTPS = double(json["avg_prefill_tps"])
+        if let cache = json["runtime_cache"] as? [String: Any] {
+            status.ssdBytes = (cache["total_size_bytes"] as? NSNumber)?.doubleValue
+            status.ssdLimit = (cache["disk_max_bytes"] as? NSNumber)?.doubleValue
+            status.ssdFiles = (cache["total_num_files"] as? NSNumber)?.intValue
+            status.hotCacheBytes = (cache["hot_cache_size_bytes"] as? NSNumber)?.doubleValue
+        }
         status.memoryUsed = double(json["model_memory_used"])
         status.memoryMax = json["model_memory_max"].map(double)
         return status

@@ -73,11 +73,11 @@ Flickable {
 
     // The card being dragged to a new place, by its place key; "" when none is.
     property string dragging: ""
-    // The servers with finished requests to list, in the cards' order.
-    readonly property var listed: backend.orderedServers.filter(function (server) {
-        var detail = backend.detail(server.id)
-        return detail !== null && detail.requests && detail.requests.length > 0
-    })
+    // Whether a server reports anything for an Engine Details card.
+    function hasDetails(s) {
+        var e = s.extras || {}
+        return !!e.speculation || !!e.cache || !!e.toolParsing || (e.decodeBreakdown || []).length > 0 || (s.requests || []).length > 0
+    }
     function wait(ms) { return Format.has(ms) ? (ms >= 1000 ? (ms / 1000).toFixed(1) + "s" : ms.toFixed(0) + "ms") : "—" }
     function cache(prompt, cached) { return prompt > 0 ? (cached / prompt * 100).toFixed(0) + "%" : "—" }
 
@@ -221,6 +221,7 @@ Flickable {
                     ServerCard {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
                         server: modelData
+                        backend: page.backend
                         detail: backend.detail(modelData.id)
                         history: backend.history
                         tint: Format.serverColor(modelData.id, backend.seenIds)
@@ -235,6 +236,8 @@ Flickable {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
                         server: modelData.server
                         machine: modelData.machineName
+                        backend: page.backend
+                        foldKey: "server:" + modelData.key
                         chart: false
                         tint: "#3b82f6"
                     }
@@ -267,34 +270,21 @@ Flickable {
         }
 
         Repeater {
-            model: page.listed
-            Card {
-                id: requests
+            // What an engine says beyond its card: speculative decoding, the latest requests and their trends,
+            // the context window, where decoding time went, the cache, tool calls. In the cards' order.
+            model: backend.orderedServers.filter(page.hasDetails)
+            EngineDetails { Layout.fillWidth: true; server: modelData; backend: page.backend }
+        }
+
+        Repeater {
+            // The same for the other machines' servers, after this computer's.
+            model: backend.remoteCards.filter(function (card) { return page.hasDetails(card.server) })
+            EngineDetails {
                 Layout.fillWidth: true
-                readonly property var rows: backend.detail(modelData.id).requests
-                Column {
-                    width: parent.width; spacing: 12
-                    RowLayout {
-                        width: parent.width
-                        Label { text: "Recent Requests"; font.bold: true }
-                        Item { Layout.fillWidth: true }
-                        Label { text: modelData.model + "  ·  :" + modelData.port; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideMiddle; Layout.maximumWidth: parent.width * 0.6 }
-                    }
-                    Table {
-                        width: parent.width
-                        columns: [
-                            { title: "Time", weight: 1.2 }, { title: "Client", weight: 1.6 }, { title: "Prompt", weight: 1, right: true },
-                            { title: "Cache", weight: 0.8, right: true }, { title: "First", weight: 0.9, right: true }, { title: "Read/s", weight: 0.9, right: true },
-                            { title: "Out", weight: 0.9, right: true }, { title: "Tok/s", weight: 0.9, right: true, bold: true },
-                            { title: "Step", weight: 0.7, right: true }, { title: "Finish", weight: 0.9 }
-                        ]
-                        rows: requests.rows.map(function (r) {
-                            return [Format.clock(r.time), r.client || "—", Format.grouped(r.prompt), page.cache(r.prompt, r.cached), page.wait(r.firstMs),
-                                    Format.has(r.readSpeed) ? r.readSpeed.toFixed(0) : "—", Format.grouped(r.output),
-                                    Format.has(r.speed) ? r.speed.toFixed(1) : "—", Format.has(r.step) ? r.step.toFixed(2) : "—", r.finish || "—"]
-                        })
-                    }
-                }
+                server: modelData.server
+                machine: modelData.machineName
+                backend: page.backend
+                foldKey: "details:" + modelData.key
             }
         }
 

@@ -15,18 +15,29 @@ Card {
     property color tint: "#3fb950"
     // What only some engines measure, from `GET /monitor`; null when the service hasn't said.
     property var detail: null
+    // Where the folded cards are kept; without one the card can't fold.
+    property var backend: null
+    // The name the card is folded under; another machine's server adds that machine, so it doesn't share a
+    // name with a server of the same id here.
+    property string foldKey: "server:" + (server ? server.id : "")
+    readonly property bool folded: backend ? backend.isFolded(foldKey) : false
     // What the card's place in the order is saved under.
     readonly property string place: detail ? detail.place : (server ? server.id : "")
     accent: tint
 
     // The extra figures this engine reports, each with what it means; none for an engine that reports none.
     readonly property var insights: {
-        var d = detail, items = []
+        var d = detail || server.extras, items = []
         if (!d) return items
         if (Format.has(d.firstToken)) items.push({ title: "First Token", value: Format.duration(d.firstToken), unit: "",
             help: "How long a typical request waits for its first token (the median)." })
         if (Format.has(d.firstTokenSlow)) items.push({ title: "First Token, Slow", value: Format.duration(d.firstTokenSlow), unit: "",
             help: "One request in twenty waits longer than this for its first token (the 95th percentile)." })
+        var e = server.extras || {}
+        if (Format.has(e.interTokenLatency)) items.push({ title: "Between Tokens", value: Format.duration(e.interTokenLatency), unit: "",
+            help: "The typical gap between two tokens of a reply (the median inter-token latency)." })
+        if (Format.has(e.requestLatency)) items.push({ title: "Request Time", value: Format.duration(e.requestLatency), unit: "",
+            help: "How long a typical request takes from arrival to its last token (the median)." })
         if (Format.has(d.queueWait)) items.push({ title: "Queue Wait", value: Format.duration(d.queueWait), unit: "",
             help: "How long requests wait before the engine starts on them." })
         if (Format.has(d.averagePromptTPS)) items.push({ title: "Avg. Prompt", value: d.averagePromptTPS.toFixed(0), unit: "tok/s",
@@ -39,11 +50,15 @@ Card {
             help: "Requests pushed aside to free KV cache. More than a few means the cache is too small for the load." })
         if (Format.has(d.peakContext)) items.push({ title: "Peak Context", value: Format.shortTokens(d.peakContext), unit: "",
             help: "The longest context the server has held at once." })
+        var figures = e.figures || []
+        for (var i = 0; i < figures.length; i++)
+            items.push({ title: figures[i].id, value: figures[i].value, unit: figures[i].unit || "", help: figures[i].help })
         return items
     }
     // "stop 92%  ·  length 6%  ·  abort 2%", most common first; "" when the engine doesn't say how requests ended.
     readonly property string finishes: {
-        var reasons = detail && detail.finishReasons ? detail.finishReasons : {}
+        var source = detail || server.extras
+        var reasons = source && source.finishReasons ? source.finishReasons : {}
         var names = Object.keys(reasons), total = 0
         for (var i = 0; i < names.length; i++) total += reasons[names[i]]
         if (total <= 0) return ""
@@ -65,6 +80,11 @@ Card {
                 radius: height / 2; color: Format.statusColor(server.status)
                 implicitWidth: state.implicitWidth + 18; implicitHeight: state.implicitHeight + 6
                 Label { id: state; anchors.centerIn: parent; text: Format.statusLabel(server.status); color: "white"; font.pixelSize: 11; font.weight: Font.DemiBold }
+            }
+            FoldButton {
+                visible: !!card.backend
+                folded: card.folded
+                onToggled: card.backend.toggleFold(card.foldKey)
             }
         }
         Row {
@@ -91,125 +111,132 @@ Card {
             }
         }
 
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 2; columnSpacing: 20; rowSpacing: 12
-            Stat { Layout.fillWidth: true; title: "Generation"; value: Format.fixed(server.generationTPS, 1); unit: "tok/s" }
-            Stat { Layout.fillWidth: true; title: "Prompt"; value: Format.fixed(server.promptTPS, 1); unit: "tok/s" }
-            Stat { Layout.fillWidth: true; title: "Active Req."; value: Format.has(server.activeRequests) ? String(server.activeRequests) : "—" }
-            Stat { Layout.fillWidth: true; title: "Deferred Req."; value: Format.has(server.deferredRequests) ? String(server.deferredRequests) : "—" }
-            Stat { Layout.fillWidth: true; title: "Tokens Gen."; value: Format.compactTokens(server.tokensGenerated) }
-            Stat { Layout.fillWidth: true; title: "Prompt Tokens"; value: Format.compactTokens(server.promptTokens) }
-            Stat { Layout.fillWidth: true; title: "Uptime"; value: Format.uptime(server.startedAt) }
-            Stat { Layout.fillWidth: true; title: "Requests"; value: Format.has(server.requestsServed) ? String(server.requestsServed) : "—" }
-            Stat {
-                Layout.fillWidth: true; visible: Format.has(server.averageGenerationTPS)
-                title: "Avg. Generation"; value: Format.fixed(server.averageGenerationTPS, 1); unit: "tok/s"
-            }
-            Stat {
-                Layout.fillWidth: true; visible: card.detail !== null && Format.has(card.detail.draftYield)
-                title: "Draft Step"; value: card.detail ? Format.fixed(card.detail.draftYield, 2) : "—"
-                unit: card.detail && card.detail.drafter ? "tok/step" : ""
-            }
-        }
 
+        // Everything under the header, which a folded card hides.
         ColumnLayout {
-            Layout.fillWidth: true; visible: card.chart
-            spacing: 4
-            Label { text: "tok/s"; font.pixelSize: 11; opacity: 0.6 }
-            LineChart {
+            Layout.fillWidth: true
+            visible: !card.folded
+            spacing: 14
+            GridLayout {
                 Layout.fillWidth: true
-                implicitHeight: 40
-                axes: false
-                series: [{ name: "", color: String(card.tint), points: card.history.map(function (sample) {
-                    return { t: sample.time, v: sample.throughput[server.id] || 0 }
-                }) }]
-            }
-        }
-
-        ColumnLayout {
-            visible: Format.has(server.slots)
-            spacing: 6
-            Label { text: "Slots"; font.pixelSize: 11; opacity: 0.6 }
-            Row {
-                spacing: 5
-                Repeater {
-                    model: server.slots || 0
-                    Rectangle { width: 9; height: 9; radius: 4.5; color: "#3fb950"; opacity: index < (server.activeRequests || 0) ? 1 : 0.25 }
-                }
-            }
-        }
-
-        Meter {
-            Layout.fillWidth: true
-            visible: Format.has(server.memoryUsedGB)
-            title: "Model Memory"; tint: "#3b82f6"
-            fraction: server.memoryBudgetGB ? server.memoryUsedGB / Math.max(server.memoryBudgetGB, 0.1) : 0
-            value: Format.has(server.memoryBudgetGB) ? Format.fixed(server.memoryUsedGB, 1) + " / " + Format.fixed(server.memoryBudgetGB, 1) + " GB"
-                                                     : Format.fixed(server.memoryUsedGB, 1) + " GB"
-        }
-        Meter {
-            Layout.fillWidth: true
-            visible: Format.has(server.contextUsedFraction)
-            title: "KV Cache (context in use)"; tint: "#f59e0b"
-            fraction: server.contextUsedFraction || 0
-            value: ((server.contextUsedFraction || 0) * 100).toFixed(1) + "%" + (server.usableContext ? " of " + Format.shortTokens(server.usableContext) : "")
-        }
-        Label {
-            Layout.fillWidth: true; elide: Text.ElideRight
-            visible: Format.has(server.cacheHitRate) || Format.has(server.cachedTokens)
-            font.pixelSize: 11; font.family: "monospace"; opacity: 0.8
-            text: "Hit rate " + (Format.has(server.cacheHitRate) ? (server.cacheHitRate * 100).toFixed(1) + "%" : "—")
-                  + "    Reused " + Format.compactTokens(server.cachedTokens)
-                  + (server.contextTokens ? "    Context " + Format.shortTokens(server.contextTokens) : "")
-        }
-        GridLayout {
-            Layout.fillWidth: true
-            visible: card.insights.length > 0
-            columns: 2; columnSpacing: 20; rowSpacing: 12
-            Repeater {
-                model: card.insights
+                columns: 2; columnSpacing: 20; rowSpacing: 12
+                Stat { Layout.fillWidth: true; title: "Generation"; value: Format.fixed(server.generationTPS, 1); unit: "tok/s" }
+                Stat { Layout.fillWidth: true; title: "Prompt"; value: Format.fixed(server.promptTPS, 1); unit: "tok/s" }
+                Stat { Layout.fillWidth: true; title: "Active Req."; value: Format.has(server.activeRequests) ? String(server.activeRequests) : "—" }
+                Stat { Layout.fillWidth: true; title: "Deferred Req."; value: Format.has(server.deferredRequests) ? String(server.deferredRequests) : "—" }
+                Stat { Layout.fillWidth: true; title: "Tokens Gen."; value: Format.compactTokens(server.tokensGenerated) }
+                Stat { Layout.fillWidth: true; title: "Prompt Tokens"; value: Format.compactTokens(server.promptTokens) }
+                Stat { Layout.fillWidth: true; title: "Uptime"; value: Format.uptime(server.startedAt) }
+                Stat { Layout.fillWidth: true; title: "Requests"; value: Format.has(server.requestsServed) ? String(server.requestsServed) : "—" }
                 Stat {
+                    Layout.fillWidth: true; visible: Format.has(server.averageGenerationTPS)
+                    title: "Avg. Generation"; value: Format.fixed(server.averageGenerationTPS, 1); unit: "tok/s"
+                }
+                Stat {
+                    Layout.fillWidth: true; visible: card.detail !== null && Format.has(card.detail.draftYield)
+                    title: "Draft Step"; value: card.detail ? Format.fixed(card.detail.draftYield, 2) : "—"
+                    unit: card.detail && card.detail.drafter ? "tok/step" : ""
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true; visible: card.chart
+                spacing: 4
+                Label { text: "tok/s"; font.pixelSize: 11; opacity: 0.6 }
+                LineChart {
                     Layout.fillWidth: true
-                    title: modelData.title; value: modelData.value; unit: modelData.unit
-                    HoverHandler { id: hover }
-                    ToolTip.visible: hover.hovered; ToolTip.delay: 600; ToolTip.text: modelData.help
+                    implicitHeight: 40
+                    axes: false
+                    series: [{ name: "", color: String(card.tint), points: card.history.map(function (sample) {
+                        return { t: sample.time, v: sample.throughput[server.id] || 0 }
+                    }) }]
                 }
             }
-        }
-        Label {
-            Layout.fillWidth: true; visible: card.finishes !== ""
-            font.pixelSize: 11; font.family: "monospace"; opacity: 0.8; elide: Text.ElideRight
-            text: "Finished " + card.finishes
-            HoverHandler { id: finishHover }
-            ToolTip.visible: finishHover.hovered; ToolTip.delay: 600
-            ToolTip.text: "How this server's requests ended. Many ending on \"length\" means replies are being cut off by the token limit."
-        }
-        Flow {
-            Layout.fillWidth: true; spacing: 6
-            visible: card.detail !== null && (!!card.detail.memoryPressure || !!card.detail.thermalState)
-            Repeater {
-                model: card.detail ? [card.detail.memoryPressure ? { text: "Memory pressure: " + card.detail.memoryPressure, bad: card.detail.memoryPressure === "critical" } : null,
-                                      card.detail.thermalState ? { text: "Heat: " + card.detail.thermalState, bad: card.detail.thermalState === "critical" || card.detail.thermalState === "serious" } : null]
-                                     .filter(function (badge) { return badge !== null }) : []
-                Rectangle {
-                    radius: 5; color: modelData.bad ? "#ef4444" : "#f59e0b"
-                    width: pressure.implicitWidth + 12; height: pressure.implicitHeight + 4
-                    Label { id: pressure; anchors.centerIn: parent; text: modelData.text; color: "white"; font.pixelSize: 10 }
+
+            ColumnLayout {
+                visible: Format.has(server.slots)
+                spacing: 6
+                Label { text: "Slots"; font.pixelSize: 11; opacity: 0.6 }
+                Row {
+                    spacing: 5
+                    Repeater {
+                        model: server.slots || 0
+                        Rectangle { width: 9; height: 9; radius: 4.5; color: "#3fb950"; opacity: index < (server.activeRequests || 0) ? 1 : 0.25 }
+                    }
                 }
             }
-        }
-        Label {
-            Layout.fillWidth: true; visible: !!server.warning
-            text: server.warning || ""; color: "#f59e0b"; font.pixelSize: 11; wrapMode: Text.Wrap
-        }
-        Label {
-            Layout.fillWidth: true; visible: server.status === "failed" && !!server.failure
-            text: server.failure || ""; color: "#ef4444"; font.pixelSize: 11; wrapMode: Text.Wrap
-        }
-        Label {
-            Layout.fillWidth: true; visible: !!server.processDetail
-            text: server.processDetail || ""; font.pixelSize: 10; opacity: 0.5; elide: Text.ElideRight
+
+            Meter {
+                Layout.fillWidth: true
+                visible: Format.has(server.memoryUsedGB)
+                title: "Model Memory"; tint: "#3b82f6"
+                fraction: server.memoryBudgetGB ? server.memoryUsedGB / Math.max(server.memoryBudgetGB, 0.1) : 0
+                value: Format.has(server.memoryBudgetGB) ? Format.fixed(server.memoryUsedGB, 1) + " / " + Format.fixed(server.memoryBudgetGB, 1) + " GB"
+                                                         : Format.fixed(server.memoryUsedGB, 1) + " GB"
+            }
+            Meter {
+                Layout.fillWidth: true
+                visible: Format.has(server.contextUsedFraction)
+                title: "KV Cache (context in use)"; tint: "#f59e0b"
+                fraction: server.contextUsedFraction || 0
+                value: ((server.contextUsedFraction || 0) * 100).toFixed(1) + "%" + (server.usableContext ? " of " + Format.shortTokens(server.usableContext) : "")
+            }
+            Label {
+                Layout.fillWidth: true; elide: Text.ElideRight
+                visible: Format.has(server.cacheHitRate) || Format.has(server.cachedTokens)
+                font.pixelSize: 11; font.family: "monospace"; opacity: 0.8
+                text: "Hit rate " + (Format.has(server.cacheHitRate) ? (server.cacheHitRate * 100).toFixed(1) + "%" : "—")
+                      + "    Reused " + Format.compactTokens(server.cachedTokens)
+                      + (server.contextTokens ? "    Context " + Format.shortTokens(server.contextTokens) : "")
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                visible: card.insights.length > 0
+                columns: 2; columnSpacing: 20; rowSpacing: 12
+                Repeater {
+                    model: card.insights
+                    Stat {
+                        Layout.fillWidth: true
+                        title: modelData.title; value: modelData.value; unit: modelData.unit
+                        HoverHandler { id: hover }
+                        ToolTip.visible: hover.hovered; ToolTip.delay: 600; ToolTip.text: modelData.help
+                    }
+                }
+            }
+            Label {
+                Layout.fillWidth: true; visible: card.finishes !== ""
+                font.pixelSize: 11; font.family: "monospace"; opacity: 0.8; elide: Text.ElideRight
+                text: "Finished " + card.finishes
+                HoverHandler { id: finishHover }
+                ToolTip.visible: finishHover.hovered; ToolTip.delay: 600
+                ToolTip.text: "How this server's requests ended. Many ending on \"length\" means replies are being cut off by the token limit."
+            }
+            Flow {
+                Layout.fillWidth: true; spacing: 6
+                visible: card.detail !== null && (!!card.detail.memoryPressure || !!card.detail.thermalState)
+                Repeater {
+                    model: card.detail ? [card.detail.memoryPressure ? { text: "Memory pressure: " + card.detail.memoryPressure, bad: card.detail.memoryPressure === "critical" } : null,
+                                          card.detail.thermalState ? { text: "Heat: " + card.detail.thermalState, bad: card.detail.thermalState === "critical" || card.detail.thermalState === "serious" } : null]
+                                         .filter(function (badge) { return badge !== null }) : []
+                    Rectangle {
+                        radius: 5; color: modelData.bad ? "#ef4444" : "#f59e0b"
+                        width: pressure.implicitWidth + 12; height: pressure.implicitHeight + 4
+                        Label { id: pressure; anchors.centerIn: parent; text: modelData.text; color: "white"; font.pixelSize: 10 }
+                    }
+                }
+            }
+            Label {
+                Layout.fillWidth: true; visible: !!server.warning
+                text: server.warning || ""; color: "#f59e0b"; font.pixelSize: 11; wrapMode: Text.Wrap
+            }
+            Label {
+                Layout.fillWidth: true; visible: server.status === "failed" && !!server.failure
+                text: server.failure || ""; color: "#ef4444"; font.pixelSize: 11; wrapMode: Text.Wrap
+            }
+            Label {
+                Layout.fillWidth: true; visible: !!server.processDetail
+                text: server.processDetail || ""; font.pixelSize: 10; opacity: 0.5; elide: Text.ElideRight
+            }
         }
     }
 }

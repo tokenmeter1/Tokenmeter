@@ -9,6 +9,7 @@ struct HomeView: View {
     @ObservedObject var monitor = EngineMonitor.shared
     @ObservedObject private var fleet = FleetStore.shared
     @AppStorage("serverCardOrder", store: Prefs.defaults) private var savedOrder = ""
+    @AppStorage(CollapsedCards.key, store: Prefs.defaults) private var collapsedCards = ""
     @State private var dragging: String?
     /// How far back the two charts go, remembered across launches.
     @AppStorage("chartSpan", store: Prefs.defaults) private var span: ChartSpan = .minutes
@@ -45,18 +46,49 @@ struct HomeView: View {
                                                                             move: moveCard))
                     }
                     ForEach(remote) { card in
-                        RemoteServerCard(server: card.server, machine: card.machineName)
+                        RemoteServerCard(server: card.server, machine: card.machineName, foldKey: "server:" + card.id)
                     }
                 }
                 .onDrop(of: [.text], delegate: CardDropDelegate(target: nil, dragging: $dragging, move: { _, _ in }))
                 .help("Drag a card to reorder the servers")
             }
-            ForEach(orderedServers.filter { !$0.recentRequests.isEmpty }) { server in
+            ForEach(orderedServers.filter(EngineDetails.hasDetail)) { server in
+                let foldKey = "details:" + server.placeKey
+                let folded = CollapsedCards.contains(collapsedCards, foldKey)
                 VStack(alignment: .leading, spacing: 12) {
-                    SectionHeader(title: "Recent Requests", detail: "\(server.model)  ·  :\(String(server.port))")
-                    RequestsTable(requests: Array(server.recentRequests.reversed()))
-                    if let detail = server.processDetail {
-                        Text(detail + (server.version.map { "  ·  \(server.engine) \($0)" } ?? "")).font(.caption2).foregroundStyle(.tertiary)
+                    SectionHeader(title: "\(server.engine) Details", detail: "\(server.model)  ·  :\(String(server.port))") {
+                        CollapseButton(collapsed: folded) {
+                            withAnimation(.snappy) { collapsedCards = CollapsedCards.toggled(collapsedCards, foldKey) }
+                        }
+                    }
+                    if !folded {
+                        EngineDetails(snapshot: server)
+                        if !server.recentRequests.isEmpty {
+                            RequestsTable(requests: Array(server.recentRequests.reversed()))
+                        }
+                        if let detail = server.processDetail {
+                            Text(detail + (server.version.map { "  ·  \(server.engine) \($0)" } ?? "")).font(.caption2).foregroundStyle(.tertiary)
+                        }
+                    }
+                }.card()
+            }
+            // The same for the other machines' servers, from what their status reports carry.
+            ForEach(fleet.remoteCards.filter { EngineDetails.hasDetail($0.server) }) { card in
+                let foldKey = "details:" + card.id
+                let folded = CollapsedCards.contains(collapsedCards, foldKey)
+                let server = card.server
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "\(server.engine) Details",
+                                  detail: "\(card.machineName)  ·  \(server.model)  ·  :\(String(server.port))") {
+                        CollapseButton(collapsed: folded) {
+                            withAnimation(.snappy) { collapsedCards = CollapsedCards.toggled(collapsedCards, foldKey) }
+                        }
+                    }
+                    if !folded {
+                        EngineDetails(server: server)
+                        if let requests = server.requests, !requests.isEmpty {
+                            RequestsTable(requests: Array(requests.reversed()))
+                        }
                     }
                 }.card()
             }
@@ -368,53 +400,61 @@ private struct ServerTile: View {
     let snapshot: ServerSnapshot
     let history: [EngineMonitor.Sample]
     let color: Color
+    @AppStorage(CollapsedCards.key, store: Prefs.defaults) private var collapsedCards = ""
+
+    private var folded: Bool { CollapsedCards.contains(collapsedCards, "server:" + snapshot.placeKey) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
-            let stats = self.stats
-            if !stats.isEmpty {
-                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 12) {
-                    ForEach(Array(stride(from: 0, to: stats.count, by: 2)), id: \.self) { index in
-                        GridRow {
-                            stats[index]
-                            if index + 1 < stats.count { stats[index + 1] } else { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
-                        }
-                    }
-                }
-            }
-            if snapshot.generationTPS != nil { sparkline }
-            if let slots = snapshot.slots { slotDots(slots) }
-            if let used = snapshot.memoryUsedGB {
-                Bar(title: "Metal Memory", fraction: snapshot.memoryBudgetGB.map { used / max($0, 0.1) } ?? 0, tint: .blue,
-                    value: snapshot.memoryBudgetGB.map { String(format: "%.1f / %.1f GB", used, $0) } ?? String(format: "%.1f GB", used))
-            }
-            if let fraction = snapshot.contextUsedFraction {
-                Bar(title: "KV Cache (context in use)", fraction: fraction, tint: .orange,
-                    value: String(format: "%.1f%%", fraction * 100) + (snapshot.usableContext.map { " of \(shortTokens($0))" } ?? ""))
-            }
-            if snapshot.cacheHitRate != nil || snapshot.cachedTokens != nil {
-                HStack(spacing: 18) {
-                    Text("Hit rate ").foregroundColor(.secondary) + Text(snapshot.cacheHitRate.map { String(format: "%.1f%%", $0 * 100) } ?? "—")
-                    Text("Reused ").foregroundColor(.secondary) + Text(snapshot.cachedTokens.map(compactTokens) ?? "—")
-                    if let context = snapshot.contextTokens {
-                        Text("Context ").foregroundColor(.secondary) + Text(shortTokens(context))
-                    }
-                }.font(.caption.monospacedDigit())
-            }
-            ServerInsights(extras: snapshot.extras)
-            if let warning = snapshot.warning {
-                Label(warning, systemImage: "memorychip").font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            }
-            if case .failed(let reason) = snapshot.status {
-                Text(reason).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-            }
+            if !folded { details }
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.035)))
         .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 14).fill(color).frame(width: 3) }
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.07)))
+    }
+
+    /// Everything under the header, which a folded card hides.
+    @ViewBuilder private var details: some View {
+        let stats = self.stats
+        if !stats.isEmpty {
+            Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 12) {
+                ForEach(Array(stride(from: 0, to: stats.count, by: 2)), id: \.self) { index in
+                    GridRow {
+                        stats[index]
+                        if index + 1 < stats.count { stats[index + 1] } else { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                    }
+                }
+            }
+        }
+        if snapshot.generationTPS != nil { sparkline }
+        if let slots = snapshot.slots { slotDots(slots) }
+        if let used = snapshot.memoryUsedGB {
+            Bar(title: "Metal Memory", fraction: snapshot.memoryBudgetGB.map { used / max($0, 0.1) } ?? 0, tint: .blue,
+                value: snapshot.memoryBudgetGB.map { String(format: "%.1f / %.1f GB", used, $0) } ?? String(format: "%.1f GB", used))
+        }
+        if let fraction = snapshot.contextUsedFraction {
+            Bar(title: "KV Cache (context in use)", fraction: fraction, tint: .orange,
+                value: String(format: "%.1f%%", fraction * 100) + (snapshot.usableContext.map { " of \(shortTokens($0))" } ?? ""))
+        }
+        if snapshot.cacheHitRate != nil || snapshot.cachedTokens != nil {
+            HStack(spacing: 18) {
+                Text("Hit rate ").foregroundColor(.secondary) + Text(snapshot.cacheHitRate.map { String(format: "%.1f%%", $0 * 100) } ?? "—")
+                Text("Reused ").foregroundColor(.secondary) + Text(snapshot.cachedTokens.map(compactTokens) ?? "—")
+                if let context = snapshot.contextTokens {
+                    Text("Context ").foregroundColor(.secondary) + Text(shortTokens(context))
+                }
+            }.font(.caption.monospacedDigit())
+        }
+        ServerInsights(extras: snapshot.extras)
+        if let warning = snapshot.warning {
+            Label(warning, systemImage: "memorychip").font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+        }
+        if case .failed(let reason) = snapshot.status {
+            Text(reason).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// The figures this server's engine reports, two to a row. One it never reports is left out rather than
@@ -443,6 +483,9 @@ private struct ServerTile: View {
                 Text(snapshot.status.label).font(.caption.weight(.semibold))
                     .padding(.horizontal, 9).padding(.vertical, 3)
                     .background(Capsule().fill(statusColor.opacity(0.85))).foregroundStyle(.white)
+                CollapseButton(collapsed: folded) {
+                    withAnimation(.snappy) { collapsedCards = CollapsedCards.toggled(collapsedCards, "server:" + snapshot.placeKey) }
+                }
             }
             HStack(spacing: 6) {
                 Badge(text: ":\(snapshot.port)")

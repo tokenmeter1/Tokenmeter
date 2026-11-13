@@ -1,4 +1,6 @@
 import QtQuick
+import QtCore
+import Qt.labs.settings as Labs
 
 // Reads the tokenmeter service's live state on a timer: the status endpoint's JSON, schema 1 (StatusReport in
 // App/StatusJSON.swift), the same JSON the Mac app serves. Every page and the tray widget
@@ -44,6 +46,21 @@ QtObject {
     property var usage: ({ days: {}, servers: {}, streak: 0 })
     // The servers added by hand, and the kinds of engine that can be added; see `GET /engines`.
     property var engines: []
+
+    // The Monitor cards folded down to their header, one key per line, kept across launches.
+    // Qt.labs.settings rather than QtCore's Settings, which needs Qt 6.5.
+    property Labs.Settings folds: Labs.Settings {
+        fileName: String(StandardPaths.writableLocation(StandardPaths.ConfigLocation)).replace(/^file:\/\//, "") + "/tokenmeter-kde.conf"
+        category: "MonitorCards"
+        property string collapsed: ""
+    }
+    function isFolded(key) { return folds.collapsed.split("\n").indexOf(key) >= 0 }
+    function toggleFold(key) {
+        var keys = folds.collapsed.split("\n").filter(function (k) { return k !== "" })
+        var at = keys.indexOf(key)
+        if (at >= 0) keys.splice(at, 1); else keys.push(key)
+        folds.collapsed = keys.join("\n")
+    }
     property var kinds: []
 
     function get(path, done) {
@@ -177,6 +194,11 @@ QtObject {
                 if (cards.indexOf(server.id) < 0) continue
                 var copy = Object.assign({}, server)
                 if (typeof copy.startedAt === "string") copy.startedAt = Date.parse(copy.startedAt) / 1000
+                copy.requests = (copy.requests || []).map(function (row) {
+                    var request = Object.assign({}, row)
+                    request.time = seconds(request.time)
+                    return request
+                })
                 list.push({ key: machine.address + "/" + server.id, machineName: report.host || machine.address, server: copy })
             }
         }
@@ -233,7 +255,11 @@ QtObject {
 
     function normalized(report) {
         var servers = report.servers || []
-        for (var i = 0; i < servers.length; i++) servers[i].startedAt = seconds(servers[i].startedAt)
+        for (var i = 0; i < servers.length; i++) {
+            servers[i].startedAt = seconds(servers[i].startedAt)
+            var requests = servers[i].requests || []
+            for (var r = 0; r < requests.length; r++) requests[r].time = seconds(requests[r].time)
+        }
         var history = report.history || []
         for (var j = 0; j < history.length; j++) history[j].time = seconds(history[j].time)
         return report

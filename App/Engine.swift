@@ -92,7 +92,7 @@ struct ServerSnapshot: Identifiable, Equatable {
 
 /// The figures only some engines report. Each is nil (or empty) unless the engine gives it, or it can be worked
 /// out from the engine's finished requests.
-struct EngineExtras: Equatable {
+struct EngineExtras: Equatable, Codable {
     /// Seconds from a request's arrival to its first token: the typical one (the median) and a slow one (the
     /// 95th percentile).
     var firstToken: Double?
@@ -118,10 +118,107 @@ struct EngineExtras: Equatable {
     /// Whatever else an engine reports that has no field above, as named figures shown after them.
     var figures: [EngineFigure] = []
 
+    /// Seconds between two tokens of a reply (the median), and from arrival to the last token (the median).
+    var interTokenLatency: Double?
+    var requestLatency: Double?
+    /// Speculative decoding in detail, for engines that break it down.
+    var speculation: Speculation?
+    /// Where the latest request's decoding time went (MTPLX: drafting, verify forward, verify eval…).
+    var decodeBreakdown: [TimeShare] = []
+    /// The prompt (KV) cache in detail: the latest request's hit, restore time and SSD tier, or lifetime counts.
+    var cache: CacheDetail?
+    /// How the engine's tool-call parser fared.
+    var toolParsing: ToolParsing?
+
+    /// Speculative decoding: tokens drafted ahead and checked by the main model in one pass.
+    struct Speculation: Equatable, Codable {
+        /// What the figures cover, such as "last request" or "since start".
+        var scope = ""
+        var depth: Int?
+        /// Tokens committed per verify pass; plain decoding yields 1.
+        var tokensPerPass: Double?
+        var verifyCalls: Int?
+        var drafted: Int?
+        var accepted: Int?
+        /// Extra tokens a fully accepted draft adds, and tokens the main model wrote in place of a rejected draft.
+        var bonus: Int?
+        var corrections: Int?
+        /// By draft position (depth 1 first): drafts made, drafts accepted, and the mean accept probability.
+        var draftedByDepth: [Int] = []
+        var acceptedByDepth: [Int] = []
+        var acceptProbabilityByDepth: [Double] = []
+        /// Acceptance of the latest finished requests, oldest first, 0–1.
+        var recentAcceptance: [Double] = []
+
+        var acceptance: Double? {
+            guard let drafted, drafted > 0, let accepted else { return nil }
+            return min(1, Double(accepted) / Double(drafted))
+        }
+
+        /// From an engine's lifetime counters (vLLM, llama.cpp): drafts made (verify passes), tokens drafted and
+        /// accepted, and tokens accepted by draft position ("0" first). Nil before the first draft.
+        static func counters(drafts: Double?, drafted: Double?, accepted: Double?, byPosition: [String: Double]) -> Speculation? {
+            guard let drafts, drafts > 0 else { return nil }
+            var speculation = Speculation()
+            speculation.scope = "since start"
+            speculation.verifyCalls = Int(drafts)
+            speculation.drafted = drafted.map { Int($0) }
+            speculation.accepted = accepted.map { Int($0) }
+            speculation.tokensPerPass = 1 + (accepted ?? 0) / drafts
+            let positions = byPosition.compactMap { key, value in Int(key).map { ($0, value) } }.sorted { $0.0 < $1.0 }
+            if !positions.isEmpty {
+                speculation.depth = positions.count
+                speculation.acceptedByDepth = positions.map { Int($0.1) }
+                speculation.draftedByDepth = positions.map { _ in Int(drafts) }
+            } else if let drafted, drafted > 0 {
+                speculation.depth = Int((drafted / drafts).rounded())
+            }
+            return speculation
+        }
+    }
+
+    struct TimeShare: Equatable, Codable {
+        var name: String
+        var seconds: Double
+    }
+
+    struct CacheDetail: Equatable, Codable {
+        /// The latest request: whether its prompt came from the cache, from where, how many tokens, and the
+        /// restore time.
+        var hit: Bool?
+        var source: String?
+        var cachedTokens: Int?
+        var restoreSeconds: Double?
+        var missReason: String?
+        /// The SSD (cold) tier: the latest request's hit and tokens, and its restore time.
+        var ssdHit: Bool?
+        var ssdCachedTokens: Int?
+        var ssdRestoreSeconds: Double?
+        /// Lifetime counts: prompts that found a cached prefix, and ones that found none.
+        var hits: Int?
+        var misses: Int?
+        /// Entries kept, and the bytes they take in memory and on disk, with the disk limit.
+        var entries: Int?
+        var memoryBytes: Double?
+        var diskBytes: Double?
+        var diskLimitBytes: Double?
+    }
+
+    struct ToolParsing: Equatable, Codable {
+        var clean = 0
+        var fallback = 0
+        var unknownTool = 0
+        var malformed = 0
+        var unclosed = 0
+
+        var total: Int { clean + fallback }
+        var cleanShare: Double? { total > 0 ? Double(clean) / Double(total) : nil }
+    }
+
     /// Fills in what the engine didn't report from its finished requests.
     mutating func fill(from requests: [RequestStat]) {
         guard !requests.isEmpty else { return }
-        let waits = requests.compactMap(\.prefillMs).filter { $0 > 0 }.map { $0 / 1000 }
+        let waits = requests.compactMap { $0.firstTokenMs ?? $0.prefillMs }.filter { $0 > 0 }.map { $0 / 1000 }
         if firstToken == nil, !waits.isEmpty {
             firstToken = Stats.percentile(waits, 0.5)
             if waits.count >= 5 { firstTokenSlow = Stats.percentile(waits, 0.95) }
@@ -135,6 +232,8 @@ struct EngineExtras: Equatable {
             }
             if milliseconds > 0, tokens > 0 { averagePromptTPS = Double(tokens) * 1000 / milliseconds }
         }
+        let totals = requests.compactMap(\.totalMs).filter { $0 > 0 }.map { $0 / 1000 }
+        if requestLatency == nil, !totals.isEmpty { requestLatency = Stats.percentile(totals, 0.5) }
         if finishReasons.isEmpty {
             for request in requests where !request.finish.isEmpty { finishReasons[request.finish, default: 0] += 1 }
         }
@@ -147,6 +246,14 @@ struct EngineFigure: Equatable, Codable {
     var value: String
     var unit: String?
     var help: String
+}
+
+/// "0.42s", "12.3s", "2m 05s": a wait, short or long.
+func shortDuration(_ seconds: Double) -> String {
+    if seconds < 0.995 { return String(format: "%.0fms", seconds * 1000) }
+    if seconds < 60 { return String(format: seconds < 10 ? "%.2fs" : "%.1fs", seconds) }
+    if seconds < 3600 { return "\(Int(seconds) / 60)m \(String(format: "%02d", Int(seconds) % 60))s" }
+    return "\(Int(seconds) / 3600)h \(String(format: "%02d", Int(seconds) % 3600 / 60))m"
 }
 
 /// Small statistics helpers.

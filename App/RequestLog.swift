@@ -31,11 +31,14 @@ struct LoggedRequest: Codable, Equatable {
     /// Writing speed as the engine states it, in tokens per second.
     var tokensPerSecond: Double?
     var finish: String?
+    /// Share of drafted tokens accepted (speculative decoding), and tool calls made, where the engine says.
+    var acceptance: Double?
+    var toolCalls: Int?
 
     enum CodingKeys: String, CodingKey {
         case time = "t", server = "s", engine = "e", model = "m", client = "c", requests = "n", prompt = "p",
              cached = "k", output = "o", prefillMs = "pf", decodeMs = "dc", firstTokenMs = "ft",
-             tokensPerSecond = "tps", finish = "f"
+             tokensPerSecond = "tps", finish = "f", acceptance = "a", toolCalls = "tc"
     }
 
     /// A row for requests an engine reported as totals.
@@ -60,6 +63,9 @@ struct LoggedRequest: Codable, Equatable {
         decodeMs = request.decodeMs > 0 ? request.decodeMs : nil
         tokensPerSecond = request.tokensPerSecond > 0 ? request.tokensPerSecond : nil
         finish = request.finish.isEmpty ? nil : request.finish
+        firstTokenMs = request.firstTokenMs.flatMap { $0 > 0 ? $0 : nil }
+        acceptance = request.acceptance
+        toolCalls = request.toolCalls
     }
 
     var date: Date { Date(timeIntervalSince1970: time) }

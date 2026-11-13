@@ -79,6 +79,41 @@ extension SectionHeader where Trailing == EmptyView {
     init(title: String, detail: String? = nil) { self.init(title: title, detail: detail) { EmptyView() } }
 }
 
+/// The cards folded down to their header, kept under `key` as their names one per line, so a card stays folded
+/// across launches.
+enum CollapsedCards {
+    static let key = "collapsedCards"
+
+    static func contains(_ saved: String, _ card: String) -> Bool {
+        saved.split(separator: "\n").contains { $0 == card }
+    }
+
+    static func toggled(_ saved: String, _ card: String) -> String {
+        var cards = saved.split(separator: "\n").map(String.init)
+        if let index = cards.firstIndex(of: card) { cards.remove(at: index) } else { cards.append(card) }
+        return cards.joined(separator: "\n")
+    }
+}
+
+/// The − / + at a card's top right that folds it to its header and opens it again.
+struct CollapseButton: View {
+    let collapsed: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            Image(systemName: collapsed ? "plus" : "minus")
+                .font(.caption.weight(.bold))
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(Color.primary.opacity(0.06)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .help(collapsed ? "Expand this card" : "Collapse this card")
+    }
+}
+
 struct Badge: View {
     let text: String
     var color: Color = .secondary
@@ -129,30 +164,73 @@ struct CopyRow: View {
 struct RequestsTable: View {
     let requests: [RequestStat]
 
+    /// One column: its title, how it reads a request, and whether it leads (left-aligned) or is the bold one.
+    private struct Column: Identifiable {
+        let id: String
+        var leading = false
+        var bold = false
+        let value: (RequestStat) -> String
+    }
+
+    private static func time(_ milliseconds: Double?) -> String {
+        milliseconds.map { $0 >= 1000 ? String(format: "%.1fs", $0 / 1000) : String(format: "%.0fms", $0) } ?? "—"
+    }
+
+    /// The columns every engine fills, and the ones only some do, shown when any request has them.
+    private var columns: [Column] {
+        var columns = [
+            Column(id: "Time", leading: true) { $0.time.formatted(date: .omitted, time: .standard) },
+            Column(id: "Client", leading: true) { $0.client },
+            Column(id: "Prompt") { $0.prompt.formatted() },
+            Column(id: "Cache") { String(format: "%.0f%%", $0.cachePercent) },
+            Column(id: "First") { Self.time($0.firstTokenMs ?? $0.prefillMs) },
+            Column(id: "Read/s") { r in r.promptSpeed.map { String(format: "%.0f", $0) } ?? "—" },
+            Column(id: "Out") { $0.output.formatted() },
+            Column(id: "Tok/s", bold: true) { String(format: "%.1f", $0.tokensPerSecond) },
+        ]
+        if requests.contains(where: { $0.totalMs != nil }) { columns.append(Column(id: "Took") { Self.time($0.totalMs) }) }
+        if requests.contains(where: { $0.draftYield != nil }) {
+            columns.append(Column(id: "Step") { r in r.draftYield.map { String(format: "%.2f", $0) } ?? "—" })
+        }
+        if requests.contains(where: { $0.acceptance != nil }) {
+            columns.append(Column(id: "Accept") { r in r.acceptance.map { String(format: "%.0f%%", $0 * 100) } ?? "—" })
+        }
+        if requests.contains(where: { ($0.toolCalls ?? 0) > 0 }) {
+            columns.append(Column(id: "Tools") { r in r.toolCalls.map { "\($0)" } ?? "—" })
+        }
+        if requests.contains(where: { $0.messages != nil }) {
+            columns.append(Column(id: "Msgs") { r in r.messages.map { "\($0)" } ?? "—" })
+        }
+        if requests.contains(where: { $0.thinkingTokens != nil }) {
+            columns.append(Column(id: "Think") { r in r.thinkingTokens.map { $0.formatted() } ?? "—" })
+        }
+        columns.append(Column(id: "Finish", leading: true) { $0.finish })
+        if requests.contains(where: { $0.session != nil }) {
+            columns.append(Column(id: "Session", leading: true) { $0.session ?? "—" })
+        }
+        return columns
+    }
+
     var body: some View {
+        let columns = self.columns
         VStack(alignment: .leading, spacing: 8) {
             Text("Requests").font(.headline)
-            Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
-                GridRow {
-                    ForEach(["Time", "Client", "Prompt", "Cache", "First", "Read/s", "Out", "Tok/s", "Step", "Finish"], id: \.self) {
-                        Text($0).foregroundStyle(.secondary)
-                    }
-                }
-                ForEach(requests) { r in
+            ScrollView(.horizontal, showsIndicators: false) {
+                Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
                     GridRow {
-                        Text(r.time.formatted(date: .omitted, time: .standard)).gridColumnAlignment(.leading)
-                        Text(r.client).lineLimit(1).gridColumnAlignment(.leading)
-                        Text(r.prompt.formatted())
-                        Text(String(format: "%.0f%%", r.cachePercent))
-                        Text(r.prefillMs.map { $0 >= 1000 ? String(format: "%.1fs", $0 / 1000) : String(format: "%.0fms", $0) } ?? "—")
-                        Text(r.promptSpeed.map { String(format: "%.0f", $0) } ?? "—")
-                        Text(r.output.formatted())
-                        Text(String(format: "%.1f", r.tokensPerSecond)).fontWeight(.semibold)
-                        Text(r.draftYield.map { String(format: "%.2f", $0) } ?? "—")
-                        Text(r.finish).gridColumnAlignment(.leading)
+                        ForEach(columns) { column in
+                            Text(column.id).foregroundStyle(.secondary).gridColumnAlignment(column.leading ? .leading : .trailing)
+                        }
                     }
-                }
-            }.font(.caption.monospacedDigit())
+                    ForEach(requests) { request in
+                        GridRow {
+                            ForEach(columns) { column in
+                                Text(column.value(request)).fontWeight(column.bold ? .semibold : .regular).lineLimit(1)
+                            }
+                        }
+                    }
+                }.font(.caption.monospacedDigit())
+            }
         }
     }
 }
