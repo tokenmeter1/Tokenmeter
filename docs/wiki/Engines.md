@@ -1,0 +1,86 @@
+# Engines
+
+## Supported servers
+
+| Engine | How Tokenmeter finds it on this computer | Default port | Linux |
+|---|---|---|---|
+| [Kapitsa](https://github.com/nace-ai/kapitsa) | control sockets and logs in `$KAPITSA_HOME` | 8080 | on a Mac, over the network |
+| [oMLX](https://github.com/jundot/omlx) | `~/.omlx/settings.json` | 8000 | on a Mac, over the network |
+| [MTPLX](https://github.com/youssofal/mtplx) | the MTPLX app's settings, 8000, and 18083–18085 | 8000 | on a Mac, over the network |
+| [Splash](https://github.com/incoai/splash) | the launcher's port locks | 8000 | on a Mac, over the network |
+| [vLLM](https://github.com/vllm-project/vllm) and [vllm-mlx](https://github.com/waybarrios/vllm-mlx) | port 8000 | 8000 | yes |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`) | port 8080 | 8080 | yes |
+| [LM Studio](https://lmstudio.ai) | port 1234 | 1234 | yes |
+| [Ollama](https://ollama.com) | port 11434, or the one in `OLLAMA_HOST` | 11434 | yes |
+| [Lemonade](https://lemonade-server.ai) | the port in Lemonade's `config.json` or `LEMONADE_PORT`, 13305, and 8000 (older versions) | 13305 | yes |
+| [NInfer](https://github.com/Neroued/ninfer) (`ninfer-serve`) | Linux: each running `ninfer-serve` on whatever port it uses, with the API key from its command line or config; also 8080 | 8080 | yes (NVIDIA GPU); Mac watches it over the network |
+
+Servers on their usual ports are found by themselves, however you started them. Nothing to configure.
+
+## Adding a server by hand
+
+Do this for a server on another port, on another machine, or one that needs an API key.
+
+- **Mac:** in the sidebar's **Engines** section, press **+**. Choose the type, a name, the server address and port, and an API key if needed. A Kapitsa engine also takes its data folder if you set `KAPITSA_HOME`. Hover over an engine to edit or delete it.
+- **Linux:** open the **Engines** page and press **Add Engine…**.
+
+Click an engine in the sidebar to see Usage for that server only.
+
+## Watching a server on another machine
+
+Add it as above with the machine's address (such as `studio.local` or `192.168.1.40`) and its port. The server has to listen on the network, not only on `127.0.0.1`. For example:
+
+```sh
+llama-server -m model.gguf --host 0.0.0.0 --port 8080 --metrics
+OLLAMA_HOST=0.0.0.0 ollama serve
+```
+
+A remote server shows its speed, tokens and models, but not its process's CPU and RAM.
+
+### Kapitsa, oMLX, MTPLX and Splash from Linux
+
+These run on Apple silicon only, so on Linux you watch them on a Mac: add one on the Engines page with the Mac's address and port.
+
+- **oMLX, MTPLX, Splash** give the same figures as on the Mac.
+- **Kapitsa** keeps its live figures in a control socket only its own Mac can read, so over the network it shows only which model it serves. For the rest, also run Tokenmeter on that Mac with **Status Endpoint** and **Let Other Machines Read It** on (Settings › General). The Linux service then takes that server's figures from the Mac's Tokenmeter on port 7733.
+
+### Lemonade and NInfer from a Mac
+
+- **Lemonade** usually runs on a Windows or Linux PC with an AMD GPU or NPU. Add it on the Mac by the PC's address, and start Lemonade with `--host 0.0.0.0` so it listens on the network. If `LEMONADE_API_KEY` is set, add the key too.
+- **NInfer** needs an NVIDIA GPU on Linux, so the Mac watches it as a server on another machine added under Engines.
+
+### Showing a whole other machine
+
+Instead of single servers, you can show another computer's Tokenmeter (its GPU, memory, speed and all its servers): add its address under Settings › General › **Other Machines** on the Mac, or Settings › **Other Machines** on Linux. A Mac can show a Linux machine and the other way round. That machine needs its [status endpoint open to other machines](Status-Endpoint.md#let-other-machines-read-it).
+
+The engines saved on that machine come along too. They appear in your **Engines** list with a small network mark, and opening one shows what that machine reports for it. They belong to the other machine, so they can't be edited or removed from here: change them in the Tokenmeter they are saved on. Only each engine's name, kind, address and port are shared, never its API key.
+
+Its servers also get cards on your Monitor, after your own, each with a badge naming the machine that reports it. A server you already watch yourself keeps its one card.
+
+### One Usage and Performance for all your machines
+
+A machine can also hand over its history, so your Usage and Performance pages cover every machine at once:
+
+1. On the other machine, switch on **Share Usage History** (Settings › General on the Mac, Settings › Status Endpoint on Linux). It is off by default and needs **Let Other Machines Read It** on.
+2. On your machine, a menu appears on Usage and Performance within half a minute: **All Machines**, this machine alone, or any one machine that shares.
+
+All Machines adds everything up. A server that two machines both watch is counted once: from this machine's own count, or else from the machine added first. The other machine's history is kept in memory while Tokenmeter runs and is never written to your files; when that machine stops sharing, it goes from your pages.
+
+## Where the figures come from
+
+- **Kapitsa:** each instance's control socket, `$KAPITSA_HOME/run/<instance>.sock` (`GET /status`), for model, requests in progress, slots, GPU memory, KV cache and speculative drafts. Totals and the request table come from `$KAPITSA_HOME/logs/serve-<port>.log`. The control socket is in Kapitsa builds after 0.2.33; older ones show totals from the log and the model from `/v1/models`.
+- **oMLX:** `GET /health`, `GET /api/status`, and `GET /admin/api/activity` for live speed (needs the server's main API key). Each loaded model gets its own card.
+- **MTPLX:** `GET /v1/mtplx/snapshot`.
+- **Splash:** `GET /health`, `GET /ready`, `GET /status`. Speed is worked out from token totals between polls.
+- **vLLM:** `GET /metrics`, `GET /version`, `GET /v1/models`. **vllm-mlx:** `GET /health`, `GET /v1/status`.
+- **llama.cpp:** `GET /health`, `GET /props`, `GET /slots`, and `GET /metrics` **only when `llama-server` runs with `--metrics`** (without it there is no speed or token count).
+- **LM Studio:** `GET /api/v1/models` (or `/api/v0/models` on 0.3.x): loaded models with context and parallel settings. No live speed or token counts; use [proxy mode](Proxy-Mode.md) to count them.
+- **NInfer:** `GET /health`, `GET /metrics` (Prometheus), `GET /v1/models` and `GET /monitor/info`: requests running, waiting, paused and prefilling; prompt, cached and generated tokens; speculative decoding (MTP or DFlash) acceptance; time to first token, queue wait and request time; preemptions and restores; the KV/State context pool and its prefix cache; GPU allocations against the startup budget; free GPU and system memory; expert and media caches; the model's architecture and KV type; and the GPUs it runs on.
+- **Lemonade:** `GET /api/v1/health` (loaded models, context and device), `GET /api/v1/stats` (live speed, time to first token of the last request, request and token totals since start) and `GET /api/v1/system-stats` (GPU memory in use and its size). All three need the key when `LEMONADE_API_KEY` is set. Lemonade before its 2026 releases reports only its last request, so it shows no totals or live speed. The `llama-server` processes Lemonade starts for its models aren't shown as servers of their own.
+- **Ollama:** `GET /api/ps`, `GET /api/version`: models in memory, size, context and GPU share. No live speed or token counts either; use [proxy mode](Proxy-Mode.md).
+
+Every finished request is kept as one line in `requests.jsonl` (time, server, model, client, token counts and timings, never the text) for 90 days, in `~/Library/Application Support/Tokenmeter` on the Mac and `~/.local/share/Tokenmeter` on Linux.
+
+## Writing support for a new engine
+
+See [Development](Development.md#adding-an-engine).

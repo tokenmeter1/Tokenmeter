@@ -1,0 +1,307 @@
+{
+ "stage": 1,
+ "mood": "busy",
+ "moodTitle": "Busy",
+ "wearing": [
+  "Spare Antenna",
+  "Studio Headphones",
+  "Racing Scarf"
+ ],
+ "heroDetail": "Stage 2 of 4 · Gizmo Mk II · wearing the Racing Scarf",
+ "speech": "Oh good. More tokens. I was getting bored.",
+ "spokeAt": 1794533551.9078484,
+ "humorTitle": "Sarcastic",
+ "stars": "1,482 stars lifetime",
+ "newAwardsTitle": "New since your last visit",
+ "newAwards": [
+  {
+   "id": "level-5",
+   "kind": "level",
+   "title": "Level 5: Throughput Baron",
+   "detail": "Unlocked the Racing Scarf at 20M lifetime tokens · Nov 12, 2026",
+   "isNew": true
+  },
+  {
+   "id": "trophy-2026-11-11",
+   "kind": "trophy",
+   "title": "Daily record",
+   "detail": "6.2M tokens, beating 5.4M · Nov 11, 2026",
+   "isNew": true
+  }
+ ],
+ "moreNewAwards": 0,
+ "tiles": [
+  {
+   "title": "INPUT TODAY",
+   "value": "2,914,300",
+   "detail": "29 blue stars · 1 per 100K",
+   "star": "blue"
+  },
+  {
+   "title": "OUTPUT TODAY",
+   "value": "148,220",
+   "detail": "29 purple stars · 1 per 5K",
+   "star": "purple"
+  },
+  {
+   "title": "GOLD TODAY",
+   "value": "8",
+   "detail": "5 from stars, 3 from missions",
+   "star": "gold"
+  },
+  {
+   "title": "LIFETIME",
+   "value": "64.4M",
+   "detail": "163 gold · 4 trophies",
+   "star": ""
+  }
+ ],
+ "levelTitle": "Next level: Token Overlord",
+ "levelDetail": "Level 5 · 64.4M of 50M · unlocks the Monocle",
+ "levelProgress": 0.48,
+ "board": {
+  "detail": "2 of 3 done · new board in 9h 41m",
+  "missions": [
+   {
+    "title": "Warm-up",
+    "stretch": false,
+    "detail": "Put 780K tokens through today",
+    "badge": "Done · +1 gold",
+    "done": true,
+    "fraction": 1
+   },
+   {
+    "title": "Chatty Human",
+    "stretch": false,
+    "detail": "Reach 140K output tokens",
+    "badge": "Done · +2 gold",
+    "done": true,
+    "fraction": 1
+   },
+   {
+    "title": "Big Brain",
+    "stretch": true,
+    "detail": "Send 4.4M input tokens · 2.9M of 4.4M",
+    "badge": "66% · +3 gold",
+    "done": false,
+    "fraction": 0.66
+   }
+  ],
+  "clear": "+2 bonus gold",
+  "weeklyTitle": "This week: five active days this week",
+  "weekly": "4 of 5 · +3 gold"
+ },
+ "streakTitle": "12-day streak",
+ "streakDetail": "2 to the 14-day badge",
+ "streakNote": "Longest: 12 days. A day counts once it earns a star.",
+ "week": [
+  {
+   "label": "F",
+   "active": true,
+   "today": false
+  },
+  {
+   "label": "S",
+   "active": true,
+   "today": false
+  },
+  {
+   "label": "S",
+   "active": false,
+   "today": false
+  },
+  {
+   "label": "M",
+   "active": true,
+   "today": false
+  },
+  {
+   "label": "T",
+   "active": true,
+   "today": false
+  },
+  {
+   "label": "W",
+   "active": true,
+   "today": false
+  },
+  {
+   "label": "Today",
+   "active": true,
+   "today": true
+  }
+ ],
+ "achievementsNote": "",
+ "achievements": [
+  {
+   "id": "level-5",
+   "kind": "level",
+   "title": "Level 5: Throughput Baron",
+   "detail": "Unlocked the Racing Scarf at 20M lifetime tokens · Nov 12, 2026",
+   "isNew": true
+  },
+  {
+   "id": "trophy-2026-11-11",
+   "kind": "trophy",
+   "title": "Daily record",
+   "detail": "6.2M tokens, beating 5.4M · Nov 11, 2026",
+   "isNew": true
+  },
+  {
+   "id": "streak-7",
+   "kind": "streak",
+   "title": "7-day streak",
+   "detail": "7 days in a row with at least one star · Nov 8, 2026",
+   "isNew": false
+  },
+  {
+   "id": "level-4",
+   "kind": "evolution",
+   "title": "Evolved into Gizmo Mk II",
+   "detail": "Level 4, Cache Wrangler, at 10M lifetime tokens · Nov 5, 2026",
+   "isNew": false
+  }
+ ],
+ "locked": [
+  {
+   "kind": "level",
+   "title": "Monocle",
+   "detail": "At 50M lifetime tokens"
+  },
+  {
+   "kind": "streak",
+   "title": "14-day streak",
+   "detail": "2 more days in a row"
+  }
+ ],
+ "announcement": "Today your models wrote about as much as a long magazine feature. Nobody asked them to. Well. You did.",
+ "wardrobeDetail": "4 of 10 unlocked · one per slot",
+ "wardrobe": [
+  {
+   "name": "Spare Antenna",
+   "slot": "antenna",
+   "owned": true,
+   "wearing": true,
+   "detail": "Wearing"
+  },
+  {
+   "name": "Tiny Hard Hat",
+   "slot": "head",
+   "owned": true,
+   "wearing": false,
+   "detail": "In the closet"
+  },
+  {
+   "name": "Studio Headphones",
+   "slot": "ears",
+   "owned": true,
+   "wearing": true,
+   "detail": "Wearing"
+  },
+  {
+   "name": "Racing Scarf",
+   "slot": "neck",
+   "owned": true,
+   "wearing": true,
+   "detail": "Wearing"
+  },
+  {
+   "name": "Monocle",
+   "slot": "face",
+   "owned": false,
+   "wearing": false,
+   "detail": "Level 6"
+  },
+  {
+   "name": "Cape",
+   "slot": "back",
+   "owned": false,
+   "wearing": false,
+   "detail": "Level 8"
+  },
+  {
+   "name": "Tiny Crown",
+   "slot": "head",
+   "owned": false,
+   "wearing": false,
+   "detail": "Level 9"
+  },
+  {
+   "name": "Jetpack",
+   "slot": "back",
+   "owned": false,
+   "wearing": false,
+   "detail": "Level 11"
+  },
+  {
+   "name": "Halo",
+   "slot": "above",
+   "owned": false,
+   "wearing": false,
+   "detail": "Level 12"
+  },
+  {
+   "name": "Second Halo",
+   "slot": "above",
+   "owned": false,
+   "wearing": false,
+   "detail": "Level 13"
+  }
+ ],
+ "settings": {
+  "preset": "auto",
+  "presets": [
+   {
+    "id": "auto",
+    "title": "Auto (from your history)"
+   },
+   {
+    "id": "light",
+    "title": "Light: 1K tokens a star"
+   },
+   {
+    "id": "regular",
+    "title": "Regular: 10K tokens a star"
+   },
+   {
+    "id": "heavy",
+    "title": "Heavy: 100K tokens a star"
+   },
+   {
+    "id": "firehose",
+    "title": "Firehose: 1M tokens a star"
+   }
+  ],
+  "blueStar": "every 100K input tokens",
+  "purpleStar": "every 5K output tokens",
+  "goldStar": "every 10 stars",
+  "firstLevel": "10M lifetime tokens",
+  "calibration": "Set from your history on Nov 2, 2026.",
+  "rewardsNote": "Auto sets the prices so a typical day earns about 20 blue and 20 purple stars, then keeps them, so busier days earn more. After 120 stars in a day, stars come at a quarter of the rate. Changing this recounts every reward from your history.",
+  "humor": "rotate",
+  "humors": [
+   {
+    "id": "rotate",
+    "title": "Rotate daily"
+   },
+   {
+    "id": "sarcastic",
+    "title": "Sarcastic"
+   },
+   {
+    "id": "wholesome",
+    "title": "Wholesome"
+   },
+   {
+    "id": "unhinged",
+    "title": "Unhinged"
+   },
+   {
+    "id": "corporate",
+    "title": "Corporate parody"
+   }
+  ],
+  "humorNote": "Rotate daily switches between Sarcastic, Wholesome, Unhinged and Corporate parody each day. Gizmo doesn’t repeat any of the last 50 lines it said.",
+  "notify": false
+ }
+}

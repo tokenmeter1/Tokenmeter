@@ -1,0 +1,57 @@
+{
+ "folder": "/home/sam/.tokenmeter/reports",
+ "reporters": [
+  {
+   "id": "oh-my-pi",
+   "title": "oh-my-pi",
+   "state": "installed",
+   "file": "/home/sam/.omp/agent/extensions/tokenmeter.ts"
+  }
+ ],
+ "waiting": [
+  {
+   "time": 1794533577.9078484,
+   "agent": "oh-my-pi",
+   "project": "tokenmeter",
+   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+   "place": ":8080",
+   "finish": "",
+   "error": ""
+  }
+ ],
+ "replies": [
+  {
+   "time": 1794533541.9078484,
+   "agent": "oh-my-pi",
+   "project": "tokenmeter",
+   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+   "place": ":8080",
+   "firstTokenMs": 412,
+   "tokensPerSecond": 58.3,
+   "finish": "stop",
+   "error": ""
+  },
+  {
+   "time": 1794533486.9078484,
+   "agent": "oh-my-pi",
+   "project": "tokenmeter",
+   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+   "place": ":8080",
+   "firstTokenMs": 1830,
+   "tokensPerSecond": 54.9,
+   "finish": "toolUse",
+   "error": ""
+  },
+  {
+   "time": 1794533321.9078484,
+   "agent": "oh-my-pi",
+   "project": "site",
+   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+   "place": ":8080",
+   "firstTokenMs": 655,
+   "tokensPerSecond": 0,
+   "finish": "",
+   "error": "connection reset"
+  }
+ ]
+}

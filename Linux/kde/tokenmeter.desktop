@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tokenmeter
+GenericName=Inference Monitor
+Comment=Watch the local inference servers on this computer: speed, tokens, GPU and memory
+Exec=tokenmeter-app
+Icon=tokenmeter
+Terminal=false
+Categories=System;Monitor;Qt;KDE;
+Keywords=llm;llama;ollama;vllm;lemonade;tokens;gpu;
+StartupWMClass=tokenmeter

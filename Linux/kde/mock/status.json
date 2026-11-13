@@ -1,0 +1,1742 @@
+{
+ "schema": 1,
+ "app": "Tokenmeter",
+ "version": "0.1.0",
+ "host": "tower",
+ "chip": "AMD Ryzen 9 7950X · NVIDIA GeForce RTX 4090",
+ "time": "2026-11-12T23:03:21Z",
+ "totals": {
+  "online": 2,
+  "servers": 3,
+  "throughput": 121.7,
+  "tokensGenerated": 4304300,
+  "promptTokens": 20810000,
+  "activeRequests": 3,
+  "deferredRequests": 1
+ },
+ "system": {
+  "memoryTotalGB": 64,
+  "memoryAvailableGB": 25.2,
+  "memoryPressure": 1,
+  "swapUsedGB": 0,
+  "gpuPercent": 74,
+  "gpuMemoryGB": 19.4,
+  "powerWatts": 312.4,
+  "cpuWatts": 48.1,
+  "gpuWatts": 264.3
+ },
+ "today": {
+  "requests": 412,
+  "prompt": 5890000,
+  "cached": 4100000,
+  "output": 590000
+ },
+ "servers": [
+  {
+   "id": "llamacpp:local:8080",
+   "engine": "llama.cpp",
+   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+   "port": 8080,
+   "status": "online",
+   "startedAt": "2026-11-12T19:51:21Z",
+   "generationTPS": 0.0,
+   "promptTPS": 0.0,
+   "activeRequests": 0,
+   "deferredRequests": 0,
+   "slots": 4,
+   "requestsServed": 212,
+   "tokensGenerated": 184300,
+   "promptTokens": 2210000,
+   "averageGenerationTPS": 61.4,
+   "contextTokens": 32768,
+   "usableContext": 32768,
+   "contextUsedFraction": 0.41,
+   "cacheHitRate": 0.87,
+   "cachedTokens": 1920000,
+   "version": "6123",
+   "processDetail": "llama-server · PID 4821 · CPU 212.4% · RAM 3.1 GiB",
+   "host": "127.0.0.1"
+  },
+  {
+   "id": "vllm:local:8000",
+   "engine": "vLLM",
+   "model": "meta-llama/Llama-3.3-70B-Instruct-AWQ",
+   "port": 8000,
+   "status": "online",
+   "startedAt": "2026-11-12T22:01:21Z",
+   "generationTPS": 121.7,
+   "promptTPS": 2140.0,
+   "activeRequests": 3,
+   "deferredRequests": 1,
+   "requestsServed": 1840,
+   "tokensGenerated": 4120000,
+   "promptTokens": 18600000,
+   "averageGenerationTPS": 109.2,
+   "cacheHitRate": 0.34,
+   "version": "0.11.0",
+   "processDetail": "vllm · PID 9120 · CPU 98.0% · RAM 9.6 GiB",
+   "host": "127.0.0.1"
+  },
+  {
+   "id": "lmstudio:local:1234:qwen3",
+   "engine": "LM Studio",
+   "model": "qwen3-8b",
+   "port": 1234,
+   "status": "loading",
+   "contextTokens": 8192,
+   "host": "127.0.0.1"
+  }
+ ],
+ "history": [
+  {
+   "time": "2026-11-12T22:58:23Z",
+   "gpuPercent": 9.888384717899477,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.0,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:25Z",
+   "gpuPercent": 8.825328273845727,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.03333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:27Z",
+   "gpuPercent": 11.168465940885447,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.06666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:29Z",
+   "gpuPercent": 9.239778166419281,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.1,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:31Z",
+   "gpuPercent": 8.53212076543672,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.13333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:33Z",
+   "gpuPercent": 11.212728115880598,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.166666666666664,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:35Z",
+   "gpuPercent": 15.34364034470175,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.2,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:37Z",
+   "gpuPercent": 14.403618811966467,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.233333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:39Z",
+   "gpuPercent": 14.121300820043508,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.266666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:41Z",
+   "gpuPercent": 9.77542540552254,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.3,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:43Z",
+   "gpuPercent": 12.293440065398508,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.333333333333336,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:45Z",
+   "gpuPercent": 10.213461147531602,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.36666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:47Z",
+   "gpuPercent": 9.381316234282952,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.4,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:49Z",
+   "gpuPercent": 8.849466339452242,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.43333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:51Z",
+   "gpuPercent": 9.715203460631333,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.46666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:53Z",
+   "gpuPercent": 15.419805051424483,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.5,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:55Z",
+   "gpuPercent": 14.631360390227355,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.53333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:57Z",
+   "gpuPercent": 14.453218773618588,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.56666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:58:59Z",
+   "gpuPercent": 14.40358270834373,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.6,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:01Z",
+   "gpuPercent": 9.54748494415392,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.63333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:03Z",
+   "gpuPercent": 10.478799658396284,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.666666666666664,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:05Z",
+   "gpuPercent": 45.01267615665945,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.7,
+   "throughput": {
+    "llamacpp:local:8080": 68.54654066838538,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:07Z",
+   "gpuPercent": 46.524115716767184,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.733333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 69.26416135293069,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:09Z",
+   "gpuPercent": 41.91264203649232,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.766666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 63.94481932681323,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:11Z",
+   "gpuPercent": 42.360534638494826,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.8,
+   "throughput": {
+    "llamacpp:local:8080": 66.68838975218533,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:13Z",
+   "gpuPercent": 40.385738090069,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.833333333333336,
+   "throughput": {
+    "llamacpp:local:8080": 62.913476976653236,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:15Z",
+   "gpuPercent": 43.447733887244375,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.86666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 61.53625934729925,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:17Z",
+   "gpuPercent": 42.07286781378254,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.9,
+   "throughput": {
+    "llamacpp:local:8080": 65.32186508558944,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:19Z",
+   "gpuPercent": 43.01882095963378,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.93333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 61.04528901749584,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:21Z",
+   "gpuPercent": 43.14483925752858,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 58.96666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 61.789862944696175,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:23Z",
+   "gpuPercent": 40.505033923724696,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.0,
+   "throughput": {
+    "llamacpp:local:8080": 62.56372082633792,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:25Z",
+   "gpuPercent": 39.65390381827224,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.03333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 59.097728889655116,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:27Z",
+   "gpuPercent": 35.82162526563197,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.06666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 58.36833291665003,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:29Z",
+   "gpuPercent": 40.32821727175409,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.1,
+   "throughput": {
+    "llamacpp:local:8080": 56.820453189889676,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:31Z",
+   "gpuPercent": 33.146203789467236,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.13333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 54.5063811543661,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:33Z",
+   "gpuPercent": 36.29839333933768,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.166666666666664,
+   "throughput": {
+    "llamacpp:local:8080": 57.32084082209745,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:35Z",
+   "gpuPercent": 37.294152873834996,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.2,
+   "throughput": {
+    "llamacpp:local:8080": 56.1533108068131,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:37Z",
+   "gpuPercent": 40.73284571008101,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.233333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 54.46015237674904,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:39Z",
+   "gpuPercent": 35.44572363349825,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.266666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 53.11540604092723,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:41Z",
+   "gpuPercent": 37.05400516654101,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.3,
+   "throughput": {
+    "llamacpp:local:8080": 52.78390768686828,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:43Z",
+   "gpuPercent": 34.91177879791694,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.333333333333336,
+   "throughput": {
+    "llamacpp:local:8080": 52.94329207432787,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:45Z",
+   "gpuPercent": 35.82891553396425,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.36666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 55.57984147752589,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:47Z",
+   "gpuPercent": 39.94340015984386,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.4,
+   "throughput": {
+    "llamacpp:local:8080": 54.359534564716924,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:49Z",
+   "gpuPercent": 31.957869808420607,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.43333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 51.62297331861825,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:51Z",
+   "gpuPercent": 37.9837990038264,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.46666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 52.49750236107564,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:53Z",
+   "gpuPercent": 34.90897292836037,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.5,
+   "throughput": {
+    "llamacpp:local:8080": 55.02119825346708,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:55Z",
+   "gpuPercent": 33.790289835064314,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.53333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 53.6139390316021,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:57Z",
+   "gpuPercent": 33.238628269806604,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.56666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 54.77150528861099,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T22:59:59Z",
+   "gpuPercent": 40.929747758452976,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.6,
+   "throughput": {
+    "llamacpp:local:8080": 56.67711615622847,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:01Z",
+   "gpuPercent": 40.59630036513394,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.63333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 58.77800876935358,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:03Z",
+   "gpuPercent": 35.162951761367886,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.666666666666664,
+   "throughput": {
+    "llamacpp:local:8080": 59.43839342984713,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:05Z",
+   "gpuPercent": 41.231868998222524,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.7,
+   "throughput": {
+    "llamacpp:local:8080": 56.10839287345059,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:07Z",
+   "gpuPercent": 38.45529605564247,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.733333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 59.778124135601225,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:09Z",
+   "gpuPercent": 40.95798408224862,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.766666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 61.58658068318886,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:11Z",
+   "gpuPercent": 38.38011967407233,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.8,
+   "throughput": {
+    "llamacpp:local:8080": 61.67224281859811,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:13Z",
+   "gpuPercent": 38.27072018454875,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.833333333333336,
+   "throughput": {
+    "llamacpp:local:8080": 58.778680991138565,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:15Z",
+   "gpuPercent": 38.021814857688994,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.86666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 59.331223115767564,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:17Z",
+   "gpuPercent": 40.27404774882022,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.9,
+   "throughput": {
+    "llamacpp:local:8080": 65.17189781349882,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:19Z",
+   "gpuPercent": 35.78604475940679,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.93333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 60.34086787526553,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:21Z",
+   "gpuPercent": 42.528839378782386,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 59.96666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 62.16952275646541,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:23Z",
+   "gpuPercent": 39.490653639510676,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.0,
+   "throughput": {
+    "llamacpp:local:8080": 64.16955544612183,
+    "vllm:local:8000": 0,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:25Z",
+   "gpuPercent": 89.64798624400164,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.03333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 63.37999726889149,
+    "vllm:local:8000": 108.78400812872943,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:27Z",
+   "gpuPercent": 82.32331331607965,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.06666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 64.8022261134771,
+    "vllm:local:8000": 97.73630017868787,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:29Z",
+   "gpuPercent": 86.70795957083621,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.1,
+   "throughput": {
+    "llamacpp:local:8080": 65.2679144175729,
+    "vllm:local:8000": 105.2559232246123,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:31Z",
+   "gpuPercent": 86.51851291362212,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.13333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 65.13759388053714,
+    "vllm:local:8000": 103.21970226586932,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:33Z",
+   "gpuPercent": 89.74536533420458,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.166666666666664,
+   "throughput": {
+    "llamacpp:local:8080": 71.44173684252667,
+    "vllm:local:8000": 99.08341497166596,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:35Z",
+   "gpuPercent": 94.75591045189472,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.2,
+   "throughput": {
+    "llamacpp:local:8080": 70.58272770852015,
+    "vllm:local:8000": 102.89750531710429,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:37Z",
+   "gpuPercent": 88.80562031190912,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.233333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 69.20501341941636,
+    "vllm:local:8000": 101.34039546659227,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:39Z",
+   "gpuPercent": 87.6672910479205,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.266666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 66.8676185590573,
+    "vllm:local:8000": 104.02530860337924,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:41Z",
+   "gpuPercent": 94.60170756584616,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.3,
+   "throughput": {
+    "llamacpp:local:8080": 72.19586479559521,
+    "vllm:local:8000": 109.552888784815,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:43Z",
+   "gpuPercent": 87.43131836980653,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.333333333333336,
+   "throughput": {
+    "llamacpp:local:8080": 67.16668527088662,
+    "vllm:local:8000": 103.31616655891261,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:45Z",
+   "gpuPercent": 93.15635520807278,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.36666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 68.24351938831632,
+    "vllm:local:8000": 103.79357458729469,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:47Z",
+   "gpuPercent": 92.79418827899555,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.4,
+   "throughput": {
+    "llamacpp:local:8080": 67.76507657966701,
+    "vllm:local:8000": 102.4487537465976,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:49Z",
+   "gpuPercent": 95.19051291637409,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.43333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 70.12905681242619,
+    "vllm:local:8000": 114.59793924277719,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:51Z",
+   "gpuPercent": 97.67265305079539,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.46666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 71.86941000820069,
+    "vllm:local:8000": 111.49133078333362,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:53Z",
+   "gpuPercent": 91.07226712406298,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.5,
+   "throughput": {
+    "llamacpp:local:8080": 70.5667105785986,
+    "vllm:local:8000": 110.55708544238553,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:55Z",
+   "gpuPercent": 98.40168133013427,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.53333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 66.91099257008527,
+    "vllm:local:8000": 116.13689770493536,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:57Z",
+   "gpuPercent": 95.7150549845506,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.56666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 70.65808256701465,
+    "vllm:local:8000": 110.75344000050772,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:00:59Z",
+   "gpuPercent": 98.52594221295834,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.6,
+   "throughput": {
+    "llamacpp:local:8080": 69.29743767688498,
+    "vllm:local:8000": 115.51869457763975,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:01Z",
+   "gpuPercent": 97.02188440365629,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.63333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 66.99050800128119,
+    "vllm:local:8000": 116.78474429596233,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:03Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.666666666666664,
+   "throughput": {
+    "llamacpp:local:8080": 64.69463970199911,
+    "vllm:local:8000": 121.13891689258276,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:05Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.7,
+   "throughput": {
+    "llamacpp:local:8080": 62.74323129057332,
+    "vllm:local:8000": 122.86717815891839,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:07Z",
+   "gpuPercent": 96.27384699233842,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.733333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 65.4785004299366,
+    "vllm:local:8000": 112.90209584706825,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:09Z",
+   "gpuPercent": 98.11772287420033,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.766666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 61.37518451078893,
+    "vllm:local:8000": 125.14126326642457,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:11Z",
+   "gpuPercent": 93.42777300871768,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.8,
+   "throughput": {
+    "llamacpp:local:8080": 60.09343655621762,
+    "vllm:local:8000": 116.66832375870179,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:13Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.833333333333336,
+   "throughput": {
+    "llamacpp:local:8080": 62.257913887316306,
+    "vllm:local:8000": 124.74562515209466,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:15Z",
+   "gpuPercent": 95.46940832863439,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.86666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 59.26800769149781,
+    "vllm:local:8000": 116.93111954647198,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:17Z",
+   "gpuPercent": 93.31189926712696,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.9,
+   "throughput": {
+    "llamacpp:local:8080": 57.16236747774508,
+    "vllm:local:8000": 128.48414744784836,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:19Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.93333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 61.09352040156904,
+    "vllm:local:8000": 128.40263175021414,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:21Z",
+   "gpuPercent": 95.64635596454889,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 60.96666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 58.722626759947744,
+    "vllm:local:8000": 130.5499740714472,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:23Z",
+   "gpuPercent": 98.58903058536127,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.0,
+   "throughput": {
+    "llamacpp:local:8080": 58.67672186902769,
+    "vllm:local:8000": 124.9243449442892,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:25Z",
+   "gpuPercent": 92.79511341409608,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.03333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 58.57180422546548,
+    "vllm:local:8000": 127.51292041003758,
+    "lmstudio:local:1234:qwen3": 34.10563458322413
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:27Z",
+   "gpuPercent": 98.24005065794057,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.06666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 53.48051369984047,
+    "vllm:local:8000": 129.82852882908514,
+    "lmstudio:local:1234:qwen3": 33.9553249049427
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:29Z",
+   "gpuPercent": 96.629856232172,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.1,
+   "throughput": {
+    "llamacpp:local:8080": 56.33982063333849,
+    "vllm:local:8000": 125.13646409646732,
+    "lmstudio:local:1234:qwen3": 33.45027873157531
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:31Z",
+   "gpuPercent": 96.27011985561867,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.13333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 55.32245036500813,
+    "vllm:local:8000": 124.30673134162969,
+    "lmstudio:local:1234:qwen3": 35.350755850878734
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:33Z",
+   "gpuPercent": 97.75833316176299,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.166666666666664,
+   "throughput": {
+    "llamacpp:local:8080": 52.27289658682499,
+    "vllm:local:8000": 131.33741667446014,
+    "lmstudio:local:1234:qwen3": 33.52463210241058
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:35Z",
+   "gpuPercent": 98.22026714163995,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.2,
+   "throughput": {
+    "llamacpp:local:8080": 53.295850188721516,
+    "vllm:local:8000": 128.18223401955618,
+    "lmstudio:local:1234:qwen3": 33.946608002647004
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:37Z",
+   "gpuPercent": 96.44310015908295,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.233333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 51.759710450771436,
+    "vllm:local:8000": 127.2330750130332,
+    "lmstudio:local:1234:qwen3": 34.48384692664008
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:39Z",
+   "gpuPercent": 98.57055243901662,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.266666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 54.12033182385446,
+    "vllm:local:8000": 131.46696575530484,
+    "lmstudio:local:1234:qwen3": 35.431375822759705
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:41Z",
+   "gpuPercent": 96.12414487588414,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.3,
+   "throughput": {
+    "llamacpp:local:8080": 51.401585574505226,
+    "vllm:local:8000": 137.15095693494058,
+    "lmstudio:local:1234:qwen3": 32.78341068735531
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:43Z",
+   "gpuPercent": 94.7689925752687,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.333333333333336,
+   "throughput": {
+    "llamacpp:local:8080": 56.0719875099291,
+    "vllm:local:8000": 131.87396151792916,
+    "lmstudio:local:1234:qwen3": 35.193395482250786
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:45Z",
+   "gpuPercent": 96.2779941840607,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.36666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 56.45032196079643,
+    "vllm:local:8000": 129.06237321749774,
+    "lmstudio:local:1234:qwen3": 32.59722785134777
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:47Z",
+   "gpuPercent": 98.67746151094471,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.4,
+   "throughput": {
+    "llamacpp:local:8080": 53.48351243955448,
+    "vllm:local:8000": 133.5018968232586,
+    "lmstudio:local:1234:qwen3": 35.61628934755561
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:49Z",
+   "gpuPercent": 94.86109112980796,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.43333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 51.82586898142069,
+    "vllm:local:8000": 130.7060137342429,
+    "lmstudio:local:1234:qwen3": 34.17979389759417
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:51Z",
+   "gpuPercent": 95.94842334936189,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.46666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 56.515399467523935,
+    "vllm:local:8000": 132.65136714960278,
+    "lmstudio:local:1234:qwen3": 32.302737311146096
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:53Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.5,
+   "throughput": {
+    "llamacpp:local:8080": 57.82027783684491,
+    "vllm:local:8000": 130.91025657742438,
+    "lmstudio:local:1234:qwen3": 35.06667972148696
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:55Z",
+   "gpuPercent": 97.56834155172918,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.53333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 57.08530619408072,
+    "vllm:local:8000": 134.4514479937602,
+    "lmstudio:local:1234:qwen3": 34.43813952528349
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:57Z",
+   "gpuPercent": 97.26984045021533,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.56666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 59.462080046869346,
+    "vllm:local:8000": 131.55212181359062,
+    "lmstudio:local:1234:qwen3": 35.645632522354695
+   }
+  },
+  {
+   "time": "2026-11-12T23:01:59Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.6,
+   "throughput": {
+    "llamacpp:local:8080": 59.91257318375391,
+    "vllm:local:8000": 134.9245959696093,
+    "lmstudio:local:1234:qwen3": 34.45199804358063
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:01Z",
+   "gpuPercent": 99.89498687684079,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.63333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 56.32644219696912,
+    "vllm:local:8000": 134.18980344126638,
+    "lmstudio:local:1234:qwen3": 33.44871821957516
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:03Z",
+   "gpuPercent": 97.3843447001033,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.666666666666664,
+   "throughput": {
+    "llamacpp:local:8080": 57.10036746442294,
+    "vllm:local:8000": 125.30639910196899,
+    "lmstudio:local:1234:qwen3": 32.5757530830916
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:05Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.7,
+   "throughput": {
+    "llamacpp:local:8080": 58.218542119043235,
+    "vllm:local:8000": 134.4441794874467,
+    "lmstudio:local:1234:qwen3": 33.487952625676606
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:07Z",
+   "gpuPercent": 97.78294428494588,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.733333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 60.12965072697356,
+    "vllm:local:8000": 130.3079916461952,
+    "lmstudio:local:1234:qwen3": 32.37386885515038
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:09Z",
+   "gpuPercent": 96.39399055003152,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.766666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 64.53060968843457,
+    "vllm:local:8000": 124.18673320370397,
+    "lmstudio:local:1234:qwen3": 34.61701036607902
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:11Z",
+   "gpuPercent": 98.78898175137404,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.8,
+   "throughput": {
+    "llamacpp:local:8080": 61.60450474272615,
+    "vllm:local:8000": 121.42195295551811,
+    "lmstudio:local:1234:qwen3": 32.08039997589394
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:13Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.833333333333336,
+   "throughput": {
+    "llamacpp:local:8080": 65.65733122819096,
+    "vllm:local:8000": 129.8163417212284,
+    "lmstudio:local:1234:qwen3": 35.22900053301143
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:15Z",
+   "gpuPercent": 98.3682944005231,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.86666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 62.486442434717,
+    "vllm:local:8000": 126.2237903581748,
+    "lmstudio:local:1234:qwen3": 33.98096435251855
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:17Z",
+   "gpuPercent": 97.70441570621865,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.9,
+   "throughput": {
+    "llamacpp:local:8080": 67.98880585259424,
+    "vllm:local:8000": 127.30480009650985,
+    "lmstudio:local:1234:qwen3": 35.87389358837539
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:19Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.93333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 67.05490574236633,
+    "vllm:local:8000": 125.21798754028163,
+    "lmstudio:local:1234:qwen3": 34.98080671495712
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:21Z",
+   "gpuPercent": 96.93756113995572,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 61.96666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 68.86625236491071,
+    "vllm:local:8000": 119.64882131178577,
+    "lmstudio:local:1234:qwen3": 35.71128713154076
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:23Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.0,
+   "throughput": {
+    "llamacpp:local:8080": 68.14581702596672,
+    "vllm:local:8000": 125.6544052115393,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:25Z",
+   "gpuPercent": 94.03604821335425,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.03333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 67.01414091599135,
+    "vllm:local:8000": 116.51669797135385,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:27Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.06666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 69.44540824978667,
+    "vllm:local:8000": 124.55966671747393,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:29Z",
+   "gpuPercent": 98.53478104727995,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.1,
+   "throughput": {
+    "llamacpp:local:8080": 68.53203438436962,
+    "vllm:local:8000": 116.2566371226045,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:31Z",
+   "gpuPercent": 91.48215407950514,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.13333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 68.19152228226382,
+    "vllm:local:8000": 115.23719039264496,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:33Z",
+   "gpuPercent": 96.95477152396636,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.166666666666664,
+   "throughput": {
+    "llamacpp:local:8080": 67.85804986720377,
+    "vllm:local:8000": 115.6405546426038,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:35Z",
+   "gpuPercent": 98.79934305615507,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.2,
+   "throughput": {
+    "llamacpp:local:8080": 70.61341828053918,
+    "vllm:local:8000": 112.4063727854904,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:37Z",
+   "gpuPercent": 90.15267010301474,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.233333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 70.73666012104387,
+    "vllm:local:8000": 108.80740532110194,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:39Z",
+   "gpuPercent": 100,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.266666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 72.81382013371739,
+    "vllm:local:8000": 117.71858069468188,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:41Z",
+   "gpuPercent": 90.11582883711871,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.3,
+   "throughput": {
+    "llamacpp:local:8080": 70.46938966523835,
+    "vllm:local:8000": 108.57786164632446,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:43Z",
+   "gpuPercent": 58.38388905318711,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.333333333333336,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 106.93451287960512,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:45Z",
+   "gpuPercent": 66.97484756930446,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.36666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 114.03554108107494,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:47Z",
+   "gpuPercent": 59.79999926930154,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.4,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 111.34240241987771,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:49Z",
+   "gpuPercent": 57.68345105888672,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.43333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 104.03743329030293,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:51Z",
+   "gpuPercent": 60.11848988928341,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.46666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 111.78625256720285,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:53Z",
+   "gpuPercent": 63.08140435936425,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.5,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 109.19883355971538,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:55Z",
+   "gpuPercent": 63.699002279942334,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.53333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 105.65422597721201,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:57Z",
+   "gpuPercent": 58.416787275871364,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.56666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 101.68807125076722,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:02:59Z",
+   "gpuPercent": 54.21106365944798,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.6,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 99.96131843789851,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:03:01Z",
+   "gpuPercent": 55.107373178514415,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.63333333333333,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 98.06549747219789,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:03:03Z",
+   "gpuPercent": 53.41907753988123,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.666666666666664,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 98.8438529588557,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:03:05Z",
+   "gpuPercent": 59.89321765861345,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.7,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 109.07768406656028,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:03:07Z",
+   "gpuPercent": 62.580494551341395,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.733333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 107.72218317181931,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:03:09Z",
+   "gpuPercent": 61.32146386501248,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.766666666666666,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 105.77606372988278,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:03:11Z",
+   "gpuPercent": 64.33737477797932,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.8,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 108.48095998708439,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:03:13Z",
+   "gpuPercent": 60.579974610225804,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.833333333333336,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 105.82068441397696,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:03:15Z",
+   "gpuPercent": 61.85242892221464,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.86666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 105.73810900441532,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:03:17Z",
+   "gpuPercent": 59.45356036039112,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.9,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 104.35296705910427,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:03:19Z",
+   "gpuPercent": 60.19619316560717,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.93333333333334,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 99.97131861458976,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  },
+  {
+   "time": "2026-11-12T23:03:21Z",
+   "gpuPercent": 56.00125923489561,
+   "gpuMemoryGB": 19.4,
+   "memoryPercent": 62.96666666666667,
+   "throughput": {
+    "llamacpp:local:8080": 0,
+    "vllm:local:8000": 104.40946928117944,
+    "lmstudio:local:1234:qwen3": 0
+   }
+  }
+ ]
+}

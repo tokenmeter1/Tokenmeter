@@ -1,0 +1,458 @@
+import Foundation
+#if canImport(Combine)
+import Combine
+#endif
+#if canImport(UserNotifications)
+import UserNotifications
+#endif
+
+/// Something Gizmo said, and why.
+struct GizmoSpeech: Codable, Equatable {
+    var text: String
+    var trigger: GizmoPersonality.Trigger
+    var mode: GizmoPersonality.HumorMode
+    var at: Date
+    /// Seen on the Gizmo page; a reaction already seen gives way to small talk the next time the page opens.
+    var shown = false
+
+    var expired: Bool { Date().timeIntervalSince(at) > trigger.lifetime }
+}
+
+/// What Gizmo remembers that can't be worked out from the usage history. Earned rewards aren't here: they are
+/// recalculated from usage.json (see `GizmoLedger`).
+struct GizmoState: Codable, Equatable {
+    var economy = GizmoEconomy()
+    /// Awards already shown; the rest show as new on the Gizmo page.
+    var seen: Set<String> = []
+    /// When Gizmo first filled in rewards from the existing history.
+    var backfilledAt: Date?
+    var humor = GizmoPersonality.HumorSetting.rotate
+    /// Ids of the lines said lately, newest last, so Gizmo doesn't repeat itself.
+    var recentLines: [String] = []
+    var speech: GizmoSpeech?
+    /// Sizes of recent requests, to tell what counts as a spike for this Mac.
+    var promptSizes: [Int] = []
+    var outputSizes: [Int] = []
+    var lastActivity: Date?
+    /// The streak before today, to notice when it breaks.
+    var lastStreak = 0
+    /// "yyyy-MM-dd" of the last day Gizmo remarked on each once-a-day thing.
+    var notedStarDay: String?
+    var notedCapDay: String?
+    var notedLateNight: String?
+    /// Each day's mission board, keyed "yyyy-MM-dd"; the last 90 days are kept.
+    var boards: [String: GizmoBoard] = [:]
+    /// Weeks whose weekly mission was finished, keyed "2026-W45".
+    var weeksDone: [String: Date] = [:]
+    /// What Gizmo wears in each slot, by slot: an accessory's name, or "none". A slot left out wears the newest one.
+    var outfit: [String: String] = [:]
+    /// Post a notification for trophies, levels and evolutions.
+    var notify = false
+
+    static let sizesKept = 200
+    static let boardsKept = 90
+
+    init() {}
+
+    // Tolerates missing fields, so a file from an older or newer version still loads.
+    private enum CodingKeys: String, CodingKey {
+        case economy, seen, backfilledAt, humor, recentLines, speech, promptSizes, outputSizes, lastActivity, lastStreak
+        case notedStarDay, notedCapDay, notedLateNight, boards, weeksDone, outfit, notify
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        economy = (try? c.decodeIfPresent(GizmoEconomy.self, forKey: .economy)) ?? GizmoEconomy()
+        seen = (try? c.decodeIfPresent(Set<String>.self, forKey: .seen)) ?? []
+        backfilledAt = try? c.decodeIfPresent(Date.self, forKey: .backfilledAt)
+        humor = (try? c.decodeIfPresent(GizmoPersonality.HumorSetting.self, forKey: .humor)) ?? .rotate
+        recentLines = (try? c.decodeIfPresent([String].self, forKey: .recentLines)) ?? []
+        speech = try? c.decodeIfPresent(GizmoSpeech.self, forKey: .speech)
+        promptSizes = (try? c.decodeIfPresent([Int].self, forKey: .promptSizes)) ?? []
+        outputSizes = (try? c.decodeIfPresent([Int].self, forKey: .outputSizes)) ?? []
+        lastActivity = try? c.decodeIfPresent(Date.self, forKey: .lastActivity)
+        lastStreak = (try? c.decodeIfPresent(Int.self, forKey: .lastStreak)) ?? 0
+        notedStarDay = try? c.decodeIfPresent(String.self, forKey: .notedStarDay)
+        notedCapDay = try? c.decodeIfPresent(String.self, forKey: .notedCapDay)
+        notedLateNight = try? c.decodeIfPresent(String.self, forKey: .notedLateNight)
+        boards = (try? c.decodeIfPresent([String: GizmoBoard].self, forKey: .boards)) ?? [:]
+        weeksDone = (try? c.decodeIfPresent([String: Date].self, forKey: .weeksDone)) ?? [:]
+        outfit = (try? c.decodeIfPresent([String: String].self, forKey: .outfit)) ?? [:]
+        notify = (try? c.decodeIfPresent(Bool.self, forKey: .notify)) ?? false
+    }
+}
+
+/// Gizmo's rewards and voice, kept current as requests are counted.
+@MainActor
+final class GizmoStore: ObservableObject {
+    typealias Trigger = GizmoPersonality.Trigger
+
+    static let shared = GizmoStore()
+
+    @Published private(set) var state = GizmoState()
+    @Published private(set) var ledger = GizmoLedger()
+    /// The median day of the last two weeks, for Gizmo's mood.
+    @Published private(set) var typicalDay = 0
+    /// The bottom card's line, picked each time the page opens.
+    @Published private(set) var announcement = ""
+
+    /// On first launch, everything earned before Gizmo existed is marked seen except this many of the biggest
+    /// awards, which Gizmo presents as a catch-up.
+    static let catchUpCount = 5
+    /// A request this many times the usual size, and at least a star's worth, is a spike.
+    static let spikeFactor = 5
+    /// Requests seen before Gizmo trusts what "usual" means.
+    static let spikeSample = 20
+    /// Away this long, and Gizmo notices you're back.
+    static let gap: TimeInterval = 4 * 3600
+    /// Quiet this long while the app runs, and Gizmo wonders where you went.
+    static let quiet: TimeInterval = 2 * 3600
+
+    private static var url: URL { AppPaths.support.appendingPathComponent("gizmo.json") }
+    private var watching: Set<AnyCancellable> = []
+    private var pageVisible = false
+    #if canImport(Darwin)
+    private var idleTimer: Timer?
+    #else
+    private var idleTask: Task<Void, Never>?
+    #endif
+
+    private init() {
+        if let data = try? Data(contentsOf: Self.url) {
+            if let saved = try? JSONDecoder().decode(GizmoState.self, from: data) {
+                state = saved
+            } else {
+                // Unreadable: set it aside rather than overwrite it.
+                let backup = Self.url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).json")
+                try? FileManager.default.moveItem(at: Self.url, to: backup)
+            }
+        }
+        let usage = UsageStore.shared
+        if state.backfilledAt == nil { backfill(usage.days) } else { refresh(usage.days, react: false) }
+        // Days first, so the ledger is current when the request's own reactions are worked out.
+        usage.$days.dropFirst().receive(on: RunLoop.main).sink { [weak self] days in self?.refresh(days, react: true) }.store(in: &watching)
+        usage.counted.receive(on: RunLoop.main).sink { [weak self] event in self?.handle(event) }.store(in: &watching)
+        #if canImport(Darwin)
+        idleTimer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkQuiet() }
+        }
+        #else
+        // The Linux service has no run loop for a timer to fire on.
+        idleTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 600_000_000_000)
+                self?.checkQuiet()
+            }
+        }
+        #endif
+    }
+
+    /// Today's use.
+    var today: DayUsage { UsageStore.shared.usage(on: Date()) ?? DayUsage() }
+    var todayRewards: GizmoLedger.Day { ledger.days[todayKey] ?? GizmoLedger.Day() }
+    var mode: GizmoPersonality.HumorMode { state.humor.mode() }
+    private var todayKey: String { UsageStore.dayFormat.string(from: Date()) }
+
+    /// What Gizmo is wearing.
+    var outfit: [GizmoAccessory] { GizmoAccessory.outfit(unlocked: ledger.accessories, choices: state.outfit) }
+
+    /// Wears `accessory`, taking off whatever was in its slot; or takes it off if it's already worn.
+    func toggle(_ accessory: GizmoAccessory) {
+        state.outfit[accessory.slot.rawValue] = outfit.contains(accessory) ? "none" : accessory.rawValue
+        save()
+    }
+
+    /// Notifications for trophies, levels and evolutions, asking macOS for permission the first time.
+    func setNotify(_ on: Bool) {
+        state.notify = on
+        save()
+        #if canImport(UserNotifications)
+        if on { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+        #endif
+    }
+
+    /// Today's missions, drawn the first time they're needed each day.
+    var board: GizmoBoard? { state.boards[todayKey] }
+    var weeklyDone: Bool { state.weeksDone[GizmoWeekly.key()] != nil }
+    var weeklyActiveDays: Int { GizmoWeekly.activeDays(ledger) }
+    /// Gold from missions today, and in all.
+    var missionGoldToday: Int { (board?.gold ?? 0) + (state.weeksDone[GizmoWeekly.key()].map { UsageStore.dayFormat.string(from: $0) == todayKey ? GizmoWeekly.gold : 0 } ?? 0) }
+    var missionGold: Int { state.boards.values.map(\.gold).reduce(0, +) + state.weeksDone.count * GizmoWeekly.gold }
+
+    var missionInputs: GizmoMissionInputs {
+        let today = self.today, active = todayRewards.active, target = 3
+        let servers = UsageStore.shared.servers.values.filter { ($0[todayKey]?.total ?? 0) > 0 }.count
+        return GizmoMissionInputs(today: today, starStreak: active ? ledger.currentStreak : min(ledger.currentStreak, target - 1),
+                                  serversToday: servers)
+    }
+
+    /// Awards not shown yet, biggest first.
+    var newAwards: [GizmoAward] {
+        ledger.awards.filter { !state.seen.contains($0.id) }.sorted { ($0.kind.rawValue, $0.day) > ($1.kind.rawValue, $1.day) }
+    }
+
+    // MARK: The page
+
+    /// A reaction nobody has seen yet stays up; otherwise Gizmo says something new every time the page opens.
+    func pageOpened() {
+        pageVisible = true
+        ensureBoard()
+        if var speech = state.speech, !speech.shown, !speech.expired, speech.trigger.priority > Trigger.inactivity.priority {
+            speech.shown = true
+            state.speech = speech
+        } else {
+            let quiet = state.lastActivity.map { Date().timeIntervalSince($0) > Self.quiet } ?? false
+            say(quiet && Bool.random() ? .inactivity : .pageOpen, force: true)
+        }
+        pickAnnouncement()
+        save()
+    }
+
+    func pageClosed() {
+        pageVisible = false
+        markAllSeen()
+    }
+
+    func markAllSeen() {
+        let ids = Set(ledger.awards.map(\.id))
+        guard !ids.isSubset(of: state.seen) else { return }
+        state.seen.formUnion(ids)
+        save()
+    }
+
+    // MARK: Settings
+
+    /// Picks another economy. Everything is repriced from the history, so stars stay comparable.
+    func setPreset(_ preset: GizmoEconomy.Preset) {
+        state.economy = GizmoEconomy.make(preset, from: UsageStore.shared.days)
+        refresh(UsageStore.shared.days, react: false)
+        say(.recalibration)
+        save()
+    }
+
+    /// Sets Auto's units again from the latest history.
+    func recalibrate() { setPreset(.auto) }
+
+    func setHumor(_ humor: GizmoPersonality.HumorSetting) {
+        state.humor = humor
+        say(.pageOpen, force: true)
+        pickAnnouncement()
+        save()
+    }
+
+    /// Forgets what was seen and fills in the history again, as on first launch.
+    func reset() {
+        let humor = state.humor
+        state = GizmoState()
+        state.humor = humor
+        backfill(UsageStore.shared.days)
+    }
+
+    // MARK: Rewards
+
+    private func backfill(_ days: [String: DayUsage]) {
+        state.economy = GizmoEconomy.make(state.economy.preset, from: days)
+        refresh(days, react: false)
+        let catchUp = ledger.awards.sorted { ($0.kind.rawValue, $0.day) > ($1.kind.rawValue, $1.day) }.prefix(Self.catchUpCount)
+        state.seen = Set(ledger.awards.map(\.id)).subtracting(catchUp.map(\.id))
+        state.backfilledAt = Date()
+        state.lastStreak = ledger.currentStreak
+        save()
+    }
+
+    /// Recounts the rewards; with `react`, Gizmo reacts to a record or a level earned just now.
+    private func refresh(_ days: [String: DayUsage], react: Bool) {
+        // Auto ran on a preset while history was short: calibrate once a week of it exists.
+        if state.economy.preset == .auto, state.economy.calibratedAt == nil {
+            let calibrated = GizmoEconomy.make(.auto, from: days)
+            if calibrated.calibratedAt != nil { state.economy = calibrated; save() }
+        }
+        let next = GizmoLedger.compute(days, economy: state.economy)
+        let before = Set(ledger.awards.map(\.id))
+        if next != ledger { ledger = next }
+        let typical = GizmoLedger.typicalDay(days)
+        if typical != typicalDay { typicalDay = typical }
+        ensureBoard()
+        let finished = checkMissions()
+        guard react else { return }
+        if let finished { say(finished) }
+        let fresh = next.awards.filter { $0.day == todayKey && !before.contains($0.id) }
+        defer { notify(fresh) }
+        if fresh.contains(where: { $0.kind == .level || $0.kind == .evolution }) {
+            say(.milestone)
+        } else if fresh.contains(where: { $0.kind == .trophy }) {
+            let previousBest = days.filter { $0.key < todayKey }.map(\.value.total).max()
+            say(.dailyRecord) { $0.record = previousBest }
+        }
+    }
+
+    // MARK: Missions
+
+    private func ensureBoard() {
+        let key = todayKey
+        guard state.boards[key] == nil else { return }
+        let usage = UsageStore.shared
+        let servers = usage.servers.values.filter { $0.values.contains { $0.total > 0 } }.count
+        state.boards[key] = GizmoBoard.make(day: key, history: usage.days, servers: servers, economy: state.economy)
+        // Keep the last few months.
+        let kept = state.boards.keys.sorted().suffix(GizmoState.boardsKept)
+        state.boards = state.boards.filter { kept.contains($0.key) }
+        save()
+    }
+
+    /// Marks the missions finished just now; returns the reaction for the biggest news, if any.
+    private func checkMissions() -> Trigger? {
+        let key = todayKey
+        guard var board = state.boards[key] else { return nil }
+        let inputs = missionInputs, now = Date()
+        var news: Trigger?
+        for index in board.missions.indices where board.missions[index].completedAt == nil {
+            let mission = board.missions[index]
+            let streakNeedsToday = mission.kind == .consistencyClub && !todayRewards.active
+            if mission.progress(inputs) >= mission.target, !streakNeedsToday {
+                board.missions[index].completedAt = now
+                news = .missionDone
+            }
+        }
+        if board.clearedAt == nil, !board.missions.isEmpty, board.done == board.missions.count {
+            board.clearedAt = now
+            news = .boardCleared
+        }
+        let week = GizmoWeekly.key(now)
+        if state.weeksDone[week] == nil, GizmoWeekly.activeDays(ledger, now: now) >= GizmoWeekly.target {
+            state.weeksDone[week] = now
+            news = news ?? .missionDone
+        }
+        guard board != state.boards[key] || news != nil else { return nil }
+        state.boards[key] = board
+        save()
+        return news
+    }
+
+    // MARK: Reactions
+
+    private func handle(_ event: UsageEvent) {
+        let key = UsageStore.dayFormat.string(from: event.date)
+        let prompt = event.prompt / event.requests, output = event.output / event.requests
+        var reactions: [(Trigger, (inout GizmoPersonality.Context) -> Void)] = []
+
+        if event.firstOfDay {
+            let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: event.date))
+                .map { UsageStore.dayFormat.string(from: $0) } ?? ""
+            if state.lastStreak >= 3, ledger.days[yesterday]?.active != true {
+                let lost = state.lastStreak
+                state.lastStreak = 0
+                reactions.append((.streakBroken, { $0.streak = lost }))
+            } else {
+                reactions.append((.firstOfDay, { _ in }))
+            }
+        } else if let last = state.lastActivity, event.date.timeIntervalSince(last) > Self.gap {
+            let hours = Int(event.date.timeIntervalSince(last) / 3600)
+            reactions.append((.returnAfterGap, { $0.hours = hours }))
+        }
+        let hour = Calendar.current.component(.hour, from: event.date)
+        if hour >= 23 || hour < 4, state.notedLateNight != key {
+            state.notedLateNight = key
+            reactions.append((.lateNight, { _ in }))
+        }
+        if state.promptSizes.count >= Self.spikeSample, prompt >= state.economy.inputUnit,
+           prompt > Self.spikeFactor * GizmoEconomy.median(state.promptSizes) {
+            reactions.append((.inputSpike, { $0.input = prompt }))
+        }
+        if state.outputSizes.count >= Self.spikeSample, output >= state.economy.outputUnit,
+           output > Self.spikeFactor * GizmoEconomy.median(state.outputSizes) {
+            reactions.append((.hugeOutput, { $0.output = output; $0.comparison = TokenComparisons.phrase(output) }))
+        }
+        let rewards = ledger.days[key] ?? GizmoLedger.Day()
+        if rewards.active, state.notedStarDay != key {
+            state.notedStarDay = key
+            if ledger.currentStreak >= 2 { reactions.append((.streakKept, { _ in })) }
+        }
+        if rewards.capped, state.notedCapDay != key {
+            state.notedCapDay = key
+            reactions.append((.softCap, { _ in }))
+        }
+
+        state.promptSizes = Array((state.promptSizes + [prompt]).suffix(GizmoState.sizesKept))
+        state.outputSizes = Array((state.outputSizes + [output]).suffix(GizmoState.sizesKept))
+        state.lastActivity = event.date
+        if ledger.currentStreak > 0 { state.lastStreak = ledger.currentStreak }
+
+        if let best = reactions.max(by: { $0.0.priority < $1.0.priority }) { say(best.0, best.1) }
+        save()
+    }
+
+    private func checkQuiet() {
+        guard let last = state.lastActivity, Date().timeIntervalSince(last) > Self.quiet,
+              state.speech?.trigger != .inactivity else { return }
+        say(.inactivity)
+        save()
+    }
+
+    /// Says a line for `trigger`, unless Gizmo is in the middle of something more important.
+    private func say(_ trigger: Trigger, force: Bool = false, _ extra: (inout GizmoPersonality.Context) -> Void = { _ in }) {
+        if !force, let current = state.speech, !current.expired, !current.shown, current.trigger.priority > trigger.priority { return }
+        var context = baseContext()
+        extra(&context)
+        let mode = self.mode
+        guard let line = GizmoPersonality.line(for: trigger, mode: mode, context: context, recent: state.recentLines) else { return }
+        remember(line.id)
+        state.speech = GizmoSpeech(text: line.text, trigger: trigger, mode: mode, at: Date(), shown: pageVisible)
+    }
+
+    private func pickAnnouncement() {
+        let output = today.output
+        guard output > 0 else {
+            announcement = ledger.lifetime > 0
+                ? "Lifetime, you’ve put through \(TokenComparisons.phrase(ledger.lifetime)). Today: nothing. I’m not judging. I’m counting."
+                : "No tokens yet. I’m ready when you are. I was born ready. I was born yesterday, but ready."
+            return
+        }
+        var context = baseContext()
+        context.comparison = TokenComparisons.phrase(output)
+        if let line = GizmoPersonality.line(for: .announcement, mode: mode, context: context, recent: state.recentLines) {
+            remember(line.id)
+            announcement = line.text
+        }
+    }
+
+    private func remember(_ id: String) {
+        state.recentLines.removeAll { $0 == id }
+        state.recentLines.append(id)
+        if state.recentLines.count > GizmoPersonality.memory { state.recentLines.removeFirst(state.recentLines.count - GizmoPersonality.memory) }
+    }
+
+    private func baseContext() -> GizmoPersonality.Context {
+        let today = self.today, rewards = todayRewards
+        var context = GizmoPersonality.Context()
+        if today.total > 0 { context.tokens = today.total }
+        if today.prompt > 0 { context.input = today.prompt }
+        if today.output > 0 {
+            context.output = today.output
+            context.comparison = TokenComparisons.phrase(today.output)
+        }
+        if ledger.currentStreak > 0 { context.streak = ledger.currentStreak }
+        if let model = today.models.max(by: { $0.value < $1.value })?.key, !model.isEmpty { context.model = model }
+        if rewards.blue + rewards.purple > 0 { context.stars = rewards.blue + rewards.purple }
+        if ledger.level > 0 { context.next = ledger.levelName }
+        return context
+    }
+
+    private func notify(_ awards: [GizmoAward]) {
+        guard state.notify else { return }
+        for award in awards {
+            #if canImport(UserNotifications)
+            let content = UNMutableNotificationContent()
+            content.title = award.title
+            content.body = award.detail
+            content.sound = .default
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: award.id, content: content, trigger: nil))
+            #else
+            DesktopNotification.post(title: award.title, body: award.detail, id: award.id)
+            #endif
+        }
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(state) { try? data.write(to: Self.url, options: .atomic) }
+    }
+}

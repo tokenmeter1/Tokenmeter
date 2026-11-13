@@ -1,0 +1,686 @@
+#if os(Linux)
+import Foundation
+
+/// The routes of the service's local server. The Mac app has the same class over Network.framework
+/// (App/StatusServer.swift); shared code adds its routes with `StatusEndpoint.shared.route`, so the service
+/// opens one port.
+@MainActor
+final class StatusEndpoint {
+    static let shared = StatusEndpoint()
+
+    typealias Handler = @MainActor (LocalRequest) -> LocalResponse
+    private var routes: [String: Handler] = [:]
+
+    private init() {}
+
+    /// Adds a route to the local server, such as `route("POST", "/v1/agent-reports") { request in … }`.
+    func route(_ method: String, _ path: String, _ handler: @escaping Handler) {
+        routes["\(method.uppercased()) \(path)"] = handler
+    }
+
+    /// What another machine may read once the endpoint is open to the network: the figures, as on the Mac.
+    /// The usage history is answered only once it is shared in Settings (`SharedHistory`); the rest (saved
+    /// engines' keys, settings, agents' projects) stays on this machine.
+    static let sharedPaths: Set<String> = ["/", "/status", "/metrics", SharedHistory.path]
+
+    func respond(to request: LocalRequest) -> LocalResponse {
+        if request.method.uppercased() == "GET", request.headers[LocalServer.peerHeader] != "local", !Self.sharedPaths.contains(request.path) {
+            return .text("Other machines can read /status and /metrics only.\n", code: 403)
+        }
+        if let handler = routes["\(request.method.uppercased()) \(request.path)"] { return handler(request) }
+        let known = routes.keys.contains { $0.hasSuffix(" " + request.path) }
+        return known ? .text("That method isn't answered here.\n", code: 405) : .text("Not found. Try /status or /metrics.\n", code: 404)
+    }
+}
+
+extension LocalRequest {
+    /// A query item's value, decoded; nil when it isn't there.
+    func value(_ name: String) -> String? {
+        for item in query.split(separator: "&") {
+            let parts = item.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2, parts[0] == name else { continue }
+            return String(parts[1]).replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? String(parts[1])
+        }
+        return nil
+    }
+
+    /// The body as a JSON object; empty when it isn't one.
+    var fields: [String: Any] { ((try? JSONSerialization.jsonObject(with: body)) as? [String: Any]) ?? [:] }
+}
+
+/// What the KDE app's Settings, Performance, Usage and Gizmo pages ask the service: the features the Mac app
+/// keeps in its own window. Everything that changes a setting is answered to this machine only.
+extension TokenmeterService {
+    @MainActor static func registerFeatureRoutes() {
+        let endpoint = StatusEndpoint.shared
+
+        endpoint.route("GET", "/settings") { _ in json(SettingsAnswer()) }
+        endpoint.route("POST", "/settings") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            for key in AlertCenter.Key.allCases {
+                if let on = fields[key.rawValue] as? Bool { Prefs.defaults.set(on, forKey: key.rawValue) }
+            }
+            Prefs.defaults.synchronize()
+            if let on = fields["shareStatus"] as? Bool { setSharing(on) }
+            if let on = fields["shareHistory"] as? Bool {
+                Prefs.defaults.set(on, forKey: SharedHistory.key)
+                Prefs.defaults.synchronize()
+            }
+            return json(SettingsAnswer())
+        }
+
+        endpoint.route("GET", "/proxies") { _ in json(ProxiesAnswer()) }
+        endpoint.route("POST", "/proxies") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            guard let port = JSONValue.int(fields["listenPort"]), let target = fields["target"] as? String else {
+                return .text("Send JSON with listenPort and target (host:port).\n", code: 400)
+            }
+            if let problem = ProxyStore.shared.add(listenPort: port, target: target) { return .text(problem + "\n", code: 400) }
+            return json(ProxiesAnswer())
+        }
+        endpoint.route("DELETE", "/proxies") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let id = request.value("id").flatMap(UUID.init(uuidString:)),
+                  ProxyStore.shared.routes.contains(where: { $0.id == id }) else { return .text("No proxy has that id.\n", code: 404) }
+            ProxyStore.shared.remove(id)
+            return json(ProxiesAnswer())
+        }
+
+        endpoint.route("GET", "/agents") { _ in json(AgentsAnswer()) }
+        endpoint.route("POST", "/agents") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            guard let reporter = AgentReporter.all.first(where: { $0.id == fields["id"] as? String }) else {
+                return .text("No agent has that id.\n", code: 404)
+            }
+            do {
+                switch fields["action"] as? String {
+                case "install": try reporter.install()
+                case "remove": try reporter.remove()
+                default: return .text("The action is install or remove.\n", code: 400)
+                }
+            } catch {
+                return .text("\(error.localizedDescription)\n", code: 400)
+            }
+            return json(AgentsAnswer())
+        }
+
+        endpoint.route("GET", "/performance") { request in
+            let range = request.value("range").flatMap(UsageRange.init(rawValue:)) ?? .last30Days
+            return json(PerformanceAnswer(range: range, scope: MachineScope(request.value("machine"))))
+        }
+
+        endpoint.route("GET", "/costs") { request in
+            // Prices are fetched when the Usage page first asks, and again once they are a day old.
+            Task { await CloudPrices.shared.refreshIfStale() }
+            let range = request.value("range").flatMap(UsageRange.init(rawValue:)) ?? .all
+            return json(CostsAnswer(range: range, server: request.value("server"), scope: MachineScope(request.value("machine"))))
+        }
+        endpoint.route("GET", "/costs/models") { request in
+            let found = CloudPrices.shared.search(request.value("q") ?? "").prefix(60).map(PricedModel.init)
+            return json(ModelsAnswer(models: Array(found), count: CloudPrices.shared.models.count))
+        }
+        endpoint.route("POST", "/costs") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            if let model = fields["model"] as? String, !model.isEmpty {
+                Prefs.defaults.set(model, forKey: costModelKey)
+                Prefs.defaults.synchronize()
+            }
+            if fields["refresh"] as? Bool == true { Task { await CloudPrices.shared.refresh() } }
+            return LocalResponse(code: 204, type: "text/plain; charset=utf-8")
+        }
+
+        endpoint.route("GET", "/gizmo") { _ in json(GizmoAnswer()) }
+        endpoint.route("POST", "/gizmo") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields, gizmo = GizmoStore.shared
+            let value = fields["value"] as? String ?? ""
+            switch fields["action"] as? String {
+            case "open": gizmo.pageOpened()
+            case "close": gizmo.pageClosed()
+            case "seen": gizmo.markAllSeen()
+            case "wear":
+                guard let accessory = GizmoAccessory(rawValue: value), gizmo.ledger.accessories.contains(value) else {
+                    return .text("That accessory isn't unlocked.\n", code: 400)
+                }
+                gizmo.toggle(accessory)
+            case "preset":
+                guard let preset = GizmoEconomy.Preset(rawValue: value) else { return .text("No such economy.\n", code: 400) }
+                gizmo.setPreset(preset)
+            case "recalibrate": gizmo.recalibrate()
+            case "humor":
+                guard let humor = GizmoPersonality.HumorSetting(rawValue: value) else { return .text("No such humor.\n", code: 400) }
+                gizmo.setHumor(humor)
+            case "notify": gizmo.setNotify(fields["value"] as? Bool ?? false)
+            case "reset": gizmo.reset()
+            default: return .text("The action is open, close, seen, wear, preset, recalibrate, humor, notify or reset.\n", code: 400)
+            }
+            return json(GizmoAnswer())
+        }
+    }
+
+    static let costModelKey = "costModel"
+
+    // MARK: Settings, proxies and agents
+
+    /// `GET /settings`: which alerts are on, whether this desktop can show them, and who can read the status
+    /// endpoint.
+    private struct SettingsAnswer: Encodable {
+        let alertServerDown: Bool, alertMemoryPressure: Bool, alertSwapGrowth: Bool
+        /// False where `notify-send` isn't installed: alerts then only reach the service's journal.
+        let notifications: Bool
+        /// Whether other machines can read the status endpoint, and whether that was set on the command line
+        /// (`tokenmeter serve --network`), which the setting can't undo.
+        let shareStatus: Bool, shareForced: Bool
+        /// Whether other machines may also read the usage history (`GET /shared/history`).
+        let shareHistory: Bool
+        let statusPort: Int
+        /// This machine's name and its addresses on the network, for the address to give another machine.
+        let host: String
+        let addresses: [String]
+        let statusProblem: String?
+        let version: String?
+
+        @MainActor init() {
+            let options = AlertCenter.shared.options
+            alertServerDown = options.serverDown
+            alertMemoryPressure = options.memoryPressure
+            alertSwapGrowth = options.swapGrowth
+            notifications = DesktopNotification.available
+            shareStatus = TokenmeterService.sharing
+            shareHistory = SharedHistory.isShared
+            shareForced = TokenmeterService.networkFlag
+            statusPort = TokenmeterService.statusPort
+            host = StatusReport.machineName
+            addresses = TokenmeterService.networkAddresses
+            statusProblem = TokenmeterService.sharingProblem
+            version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        }
+    }
+
+    /// This machine's addresses on the network, as `hostname -I` lists them (IPv4 first); empty where that
+    /// command isn't there. Asked once: the addresses are only shown as a hint in Settings.
+    static let networkAddresses: [String] = {
+        guard let command = ["/usr/bin/hostname", "/bin/hostname"].first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
+              let answer = try? Kapitsa.runSync(command, ["-I"], timeout: 2), answer.code == 0 else { return [] }
+        let all = answer.output.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init)
+        return Array((all.filter { !$0.contains(":") } + all.filter { $0.contains(":") }).prefix(4))
+    }()
+
+    /// `GET /proxies`: each proxy, the address clients use for it, and why it isn't listening when it isn't.
+    private struct ProxiesAnswer: Encodable {
+        struct Proxy: Encodable {
+            let id: String
+            let listenPort: Int
+            let target: String, clientURL: String
+            let problem: String?
+        }
+        let proxies: [Proxy]
+
+        @MainActor init() {
+            let store = ProxyStore.shared
+            proxies = store.routes.map {
+                Proxy(id: $0.id.uuidString, listenPort: $0.listenPort, target: $0.target, clientURL: $0.clientURL,
+                      problem: store.problems[$0.id])
+            }
+        }
+    }
+
+    /// `GET /agents`: the coding agents that can be taught to report, and what agents reported lately about the
+    /// servers watched here.
+    private struct AgentsAnswer: Encodable {
+        struct Reporter: Encodable {
+            let id: String, title: String
+            /// "missing" (the agent isn't on this machine), "notInstalled", "outdated" or "installed".
+            let state: String
+            let file: String
+        }
+        struct Report: Encodable {
+            /// Seconds since 1970.
+            let time: Double
+            let agent: String, project: String, model: String
+            /// ":8080" for a server on this machine, "host:8080" for another.
+            let place: String
+            let firstTokenMs: Double?
+            let tokensPerSecond: Double?
+            let finish: String, error: String
+        }
+        let reporters: [Reporter]
+        let folder: String
+        let waiting: [Report]
+        let replies: [Report]
+
+        @MainActor init() {
+            reporters = AgentReporter.all.map { reporter in
+                let state: String
+                switch reporter.state {
+                case .agentMissing: state = "missing"
+                case .notInstalled: state = "notInstalled"
+                case .outdated: state = "outdated"
+                case .installed: state = "installed"
+                }
+                return Reporter(id: reporter.id, title: reporter.title, state: state, file: reporter.file.path)
+            }
+            folder = AgentReportStore.folder.path
+            let store = AgentReportStore.shared
+            let watched = AgentReportStore.watchedServers(EngineMonitor.shared.servers, EngineConfigStore.shared.engines)
+            func row(_ report: AgentReport) -> Report {
+                Report(time: report.time.timeIntervalSince1970, agent: report.agent, project: report.projectName, model: report.model,
+                       place: report.server.hasPrefix("localhost:") ? ":\(report.port)" : report.server,
+                       firstTokenMs: report.ttftMs, tokensPerSecond: report.tokensPerSecond, finish: report.stop, error: report.error)
+            }
+            waiting = store.waiting.filter { watched.contains($0.server) }.map(row)
+            replies = store.replies.filter { watched.contains($0.server) }.suffix(8).reversed().map(row)
+        }
+    }
+
+    // MARK: Performance
+
+    /// `GET /performance?range=<all|thisMonth|last30Days|last7Days|last3Days|today>`: what the Mac app's
+    /// Performance page shows, worked out by the same `RequestAnalysis`. Waits are in seconds.
+    private struct PerformanceAnswer: Encodable {
+        struct Group: Encodable {
+            let name: String
+            let requests: Int, prompt: Int, cached: Int, output: Int
+            let typicalWrite: Double?, slowWrite: Double?, typicalRead: Double?
+            let typicalFirstToken: Double?, slowFirstToken: Double?
+            let averagePrompt: Double?, averageReply: Double?, promptPerReply: Double?, cacheRate: Double?
+            let tokensPerWattHour: Double?
+
+            init(_ group: RequestAnalysis.Group) {
+                name = group.name
+                requests = group.requests; prompt = group.prompt; cached = group.cached; output = group.output
+                typicalWrite = group.typicalWrite; slowWrite = group.slowWrite
+                typicalRead = group.typicalRead ?? group.overallRead
+                typicalFirstToken = group.typicalFirstToken; slowFirstToken = group.slowFirstToken
+                averagePrompt = group.averagePrompt; averageReply = group.averageReply
+                promptPerReply = group.promptPerReply; cacheRate = group.cacheRate
+                tokensPerWattHour = group.tokensPerWattHour
+            }
+        }
+        struct Point: Encodable {
+            /// "yyyy-MM-dd".
+            let day: String
+            let model: String
+            let speed: Double
+        }
+        struct Bucket: Encodable {
+            let label: String
+            let typicalWrite: Double?, typicalFirstToken: Double?
+        }
+        struct Server: Encodable {
+            let name: String
+            let up: Double, busy: Double
+            let busyShare: Double?
+            let wattHours: Double
+            let tokensPerWattHour: Double?
+        }
+
+        let range: String
+        let keepDays: Int
+        /// Requests ever logged, and in the range.
+        let logged: Int, rows: Int
+        let batchedRows: Int
+        let all: Group
+        let models: [Group], clients: [Group]
+        let trend: [Point]
+        let buckets: [Bucket]
+        let servers: [Server]
+        let cacheSavedSeconds: Double?
+        let wattHours: Double
+        let tokensPerWattHour: Double?
+
+        /// `scope` is whose requests to count: every machine's that shares its history, this one's, or one other's.
+        @MainActor init(range: UsageRange, scope: MachineScope) {
+            let fleet = FleetStore.shared
+            let log = fleet.requests(scope)
+            let analysis = RequestAnalysis(rows: log, activity: fleet.activity(scope), since: range.start())
+            self.range = range.rawValue
+            keepDays = RequestLogStore.keepDays
+            logged = log.count
+            rows = analysis.rows
+            batchedRows = analysis.batchedRows
+            all = Group(analysis.all)
+            models = analysis.models.prefix(12).map(Group.init)
+            clients = analysis.clients.prefix(10).map(Group.init)
+            trend = analysis.trend.map { Point(day: UsageStore.dayFormat.string(from: $0.day), model: $0.model, speed: $0.speed) }
+            buckets = analysis.buckets.map {
+                Bucket(label: $0.label, typicalWrite: $0.group.typicalWrite, typicalFirstToken: $0.group.typicalFirstToken)
+            }
+            servers = analysis.servers.prefix(12).map {
+                Server(name: "\($0.activity.model)  ·  \($0.activity.engine) :\($0.activity.port)", up: $0.activity.up,
+                       busy: $0.activity.busy, busyShare: $0.busyShare, wattHours: $0.activity.wattHours,
+                       tokensPerWattHour: $0.tokensPerWattHour)
+            }
+            cacheSavedSeconds = analysis.cacheSavedSeconds
+            wattHours = analysis.wattHours
+            tokensPerWattHour = analysis.tokensPerWattHour
+        }
+    }
+
+    // MARK: Cloud prices
+
+    private struct PricedModel: Encodable {
+        let id: String, name: String, provider: String
+        /// Dollars per million tokens.
+        let input: Double, output: Double
+        let cachedInput: Double?
+
+        init(_ model: CloudModel) {
+            id = model.id; name = model.name; provider = model.provider
+            input = model.input; output = model.output; cachedInput = model.cachedInput
+        }
+    }
+
+    /// `GET /costs/models?q=<text>`: cloud models matching a search, for choosing the one to price use as.
+    private struct ModelsAnswer: Encodable {
+        let models: [PricedModel]
+        /// Every model known, matching or not.
+        let count: Int
+    }
+
+    /// `GET /costs?range=<range>&server=<host:port>`: what the tokens in a range (all use, or one server's)
+    /// would have cost on the chosen cloud model, and each local model priced at a cloud host of the same model.
+    private struct CostsAnswer: Encodable {
+        struct Twin: Encodable {
+            let local: String
+            let tokens: Int
+            /// The cloud model's name; left out when no host has the model.
+            let twin: String?
+            let closest: Bool
+            let cost: Double
+            let estimated: Bool
+        }
+
+        let model: PricedModel
+        /// Dollars for the range's tokens on `model`.
+        let cost: Double
+        /// A few of each big lab's newest models, for the menu.
+        let featured: [PricedModel]
+        let twins: [Twin]
+        let twinsCost: Double
+        /// Whether prices came from OpenRouter rather than the built-in table, when (seconds since 1970), whether
+        /// a fetch is under way, and why the last one failed.
+        let live: Bool
+        let updated: Double?
+        let loading: Bool
+        let failure: String?
+
+        @MainActor init(range: UsageRange, server: String?, scope: MachineScope) {
+            let prices = CloudPrices.shared, usage = UsageStore.shared
+            let history = server.map { usage.history(server: $0) } ?? FleetStore.shared.usage(scope)
+            let all = history.within(range).all
+            let chosen = prices.model(Prefs.defaults.string(forKey: TokenmeterService.costModelKey) ?? "sonnet")
+            model = PricedModel(chosen)
+            cost = chosen.cost(TokenSplit(prompt: all.prompt, cached: all.cached, output: all.output))
+            let menu = prices.featured.isEmpty ? Array(prices.models.prefix(12)) : prices.featured
+            featured = menu.map(PricedModel.init)
+            let rows = LocalModelCost.all(all, prices: prices)
+            twins = rows.map {
+                Twin(local: $0.local, tokens: $0.tokens, twin: $0.twin?.name, closest: $0.closest, cost: $0.cost, estimated: $0.estimated)
+            }
+            twinsCost = rows.filter { $0.twin != nil }.reduce(0) { $0 + $1.cost }
+            live = prices.isLive
+            updated = prices.updated?.timeIntervalSince1970
+            loading = prices.isLoading
+            failure = prices.failure
+        }
+    }
+
+    // MARK: Gizmo
+
+    /// "1,234,567".
+    static func grouped(_ count: Int) -> String {
+        var digits = String(abs(count)), result = ""
+        while digits.count > 3 {
+            result = "," + String(digits.suffix(3)) + result
+            digits = String(digits.dropLast(3))
+        }
+        return (count < 0 ? "-" : "") + digits + result
+    }
+
+    private static let mediumDate: DateFormatter = {
+        let format = DateFormatter()
+        format.dateStyle = .medium
+        format.timeStyle = .none
+        return format
+    }()
+
+    private static let weekdayLetter: DateFormatter = {
+        let format = DateFormatter()
+        format.dateFormat = "EEEEE"
+        return format
+    }()
+
+    /// `GET /gizmo`: the Gizmo page, with its sentences already written, since the rewards, missions and voice
+    /// are worked out here by the same code as on the Mac. The KDE app draws Gizmo and lays the cards out.
+    private struct GizmoAnswer: Encodable {
+        struct Award: Encodable {
+            let id: String
+            /// "trophy", "streak", "level" or "evolution".
+            let kind: String
+            let title: String, detail: String
+            let isNew: Bool
+        }
+        struct Tile: Encodable {
+            let title: String, value: String, detail: String
+            /// "blue", "purple", "gold" or "" for no star.
+            let star: String
+        }
+        struct Mission: Encodable {
+            let title: String
+            let stretch: Bool
+            let detail: String, badge: String
+            let done: Bool
+            let fraction: Double
+        }
+        struct Board: Encodable {
+            let detail: String
+            let missions: [Mission]
+            let clear: String
+            let weeklyTitle: String, weekly: String
+        }
+        struct WeekDay: Encodable {
+            let label: String
+            let active: Bool, today: Bool
+        }
+        struct Locked: Encodable {
+            let kind: String, title: String, detail: String
+        }
+        struct Accessory: Encodable {
+            let name: String, slot: String
+            let owned: Bool, wearing: Bool
+            let detail: String
+        }
+        struct Choice: Encodable {
+            let id: String, title: String
+        }
+        struct Settings: Encodable {
+            let preset: String
+            let presets: [Choice]
+            let blueStar: String, purpleStar: String, goldStar: String, firstLevel: String
+            /// A line about Auto's calibration; empty for the fixed economies.
+            let calibration: String
+            let rewardsNote: String
+            let humor: String
+            let humors: [Choice]
+            let humorNote: String
+            let notify: Bool
+        }
+
+        // The hero card.
+        let stage: Int
+        /// "bored", "content", "busy", "concerned" or "overwhelmed": where the gauge's needle points.
+        let mood: String
+        let moodTitle: String
+        let wearing: [String]
+        let heroDetail: String
+        let speech: String
+        /// Changes when Gizmo says something new.
+        let spokeAt: Double
+        let humorTitle: String
+        let stars: String
+
+        let newAwardsTitle: String
+        let newAwards: [Award]
+        let moreNewAwards: Int
+        let tiles: [Tile]
+        let levelTitle: String, levelDetail: String
+        let levelProgress: Double
+        let board: Board?
+        let streakTitle: String, streakDetail: String, streakNote: String
+        let week: [WeekDay]
+        let achievementsNote: String
+        let achievements: [Award]
+        let locked: [Locked]
+        let announcement: String
+        let wardrobeDetail: String
+        let wardrobe: [Accessory]
+        let settings: Settings
+
+        @MainActor init() {
+            let gizmo = GizmoStore.shared
+            let ledger = gizmo.ledger, today = gizmo.today, rewards = gizmo.todayRewards, economy = ledger.economy
+            let gizmoMood = GizmoMood(today: today.total, typical: gizmo.typicalDay)
+            let outfit = gizmo.outfit
+            let seen = gizmo.state.seen
+            func award(_ award: GizmoAward) -> Award {
+                let kind: String
+                switch award.kind {
+                case .trophy: kind = "trophy"
+                case .streak: kind = "streak"
+                case .level: kind = "level"
+                case .evolution: kind = "evolution"
+                }
+                let date = UsageStore.dayFormat.date(from: award.day).map { TokenmeterService.mediumDate.string(from: $0) } ?? award.day
+                return Award(id: award.id, kind: kind, title: award.title, detail: "\(award.detail) · \(date)", isNew: !seen.contains(award.id))
+            }
+            func starCount(_ count: Int, _ colour: String) -> String { "\(count) \(colour) \(count == 1 ? "star" : "stars")" }
+
+            stage = ledger.stage
+            switch gizmoMood {
+            case .asleep, .bored: mood = "bored"
+            case .content: mood = "content"
+            case .busy: mood = "busy"
+            case .concerned: mood = "concerned"
+            case .overwhelmed: mood = "overwhelmed"
+            }
+            moodTitle = gizmoMood.rawValue
+            wearing = outfit.map(\.rawValue)
+            var parts = ["Stage \(ledger.stage + 1) of \(GizmoLevels.stages.count)", ledger.stageName]
+            if let accessory = outfit.last { parts.append("wearing the \(accessory.rawValue)") }
+            heroDetail = parts.joined(separator: " · ")
+            speech = gizmo.state.speech?.text ?? gizmoMood.line
+            spokeAt = gizmo.state.speech?.at.timeIntervalSince1970 ?? 0
+            humorTitle = (gizmo.state.speech?.mode ?? gizmo.mode).title
+            self.stars = "\(TokenmeterService.grouped(ledger.blue + ledger.purple)) stars lifetime"
+
+            let fresh = gizmo.newAwards
+            newAwardsTitle = gizmo.state.backfilledAt.map { Date().timeIntervalSince($0) < 3600 } == true
+                ? "I’ve been keeping score while you were away" : "New since your last visit"
+            newAwards = fresh.prefix(8).map(award)
+            moreNewAwards = max(0, fresh.count - 8)
+
+            let missionGoldToday = gizmo.missionGoldToday
+            tiles = [
+                Tile(title: "INPUT TODAY", value: TokenmeterService.grouped(today.prompt),
+                     detail: "\(starCount(rewards.blue, "blue")) · 1 per \(compactTokens(economy.inputUnit))", star: "blue"),
+                Tile(title: "OUTPUT TODAY", value: TokenmeterService.grouped(today.output),
+                     detail: "\(starCount(rewards.purple, "purple")) · 1 per \(compactTokens(economy.outputUnit))", star: "purple"),
+                Tile(title: "GOLD TODAY", value: TokenmeterService.grouped(rewards.gold + missionGoldToday),
+                     detail: rewards.capped ? "Star mint slowed for today"
+                        : missionGoldToday > 0 ? "\(rewards.gold) from stars, \(missionGoldToday) from missions"
+                        : "1 for every \(GizmoEconomy.starsPerGold) stars", star: "gold"),
+                Tile(title: "LIFETIME", value: compactTokens(ledger.lifetime),
+                     detail: "\(TokenmeterService.grouped(ledger.gold + gizmo.missionGold)) gold · \(ledger.trophies) \(ledger.trophies == 1 ? "trophy" : "trophies")",
+                     star: ""),
+            ]
+
+            levelTitle = ledger.nextLevel.map { "Next level: \($0.name)" } ?? "Top level: \(ledger.levelName)"
+            if let next = ledger.nextLevel, let end = ledger.levelEnd {
+                levelDetail = "Level \(ledger.level) · \(compactTokens(ledger.lifetime)) of \(compactTokens(end)) · "
+                    + (next.evolution.map { "evolves into \(GizmoLevels.stages[$0])" } ?? "unlocks the \(next.accessory ?? "")")
+            } else {
+                levelDetail = ""
+            }
+            levelProgress = ledger.levelProgress
+
+            let calendar = Calendar.current, start = calendar.startOfDay(for: Date())
+            if let drawn = gizmo.board {
+                let inputs = gizmo.missionInputs
+                let tomorrow = calendar.date(byAdding: .day, value: 1, to: start) ?? Date()
+                let left = max(0, Int(tomorrow.timeIntervalSinceNow / 60))
+                board = Board(
+                    detail: "\(drawn.done) of \(drawn.missions.count) done · new board in \(left / 60)h \(left % 60)m",
+                    missions: drawn.missions.map { mission in
+                        let done = mission.completedAt != nil
+                        return Mission(title: mission.title, stretch: mission.tier == .stretch,
+                                       detail: done ? mission.goal : "\(mission.goal) · \(mission.status(inputs))",
+                                       badge: done ? "Done · +\(mission.gold) gold" : "\(Int(mission.fraction(inputs) * 100))% · +\(mission.gold) gold",
+                                       done: done, fraction: done ? 1 : mission.fraction(inputs))
+                    },
+                    clear: drawn.clearedAt == nil ? "+\(GizmoBoard.clearBonus) bonus gold" : "Cleared · +\(GizmoBoard.clearBonus) gold",
+                    weeklyTitle: "This week: \(GizmoWeekly.title.lowercased())",
+                    weekly: gizmo.weeklyDone ? "Done · +\(GizmoWeekly.gold) gold"
+                        : "\(min(gizmo.weeklyActiveDays, GizmoWeekly.target)) of \(GizmoWeekly.target) · +\(GizmoWeekly.gold) gold")
+            } else {
+                board = nil
+            }
+
+            streakTitle = ledger.currentStreak == 1 ? "1-day streak" : "\(ledger.currentStreak)-day streak"
+            streakDetail = ledger.nextStreakBadge.map { "\($0 - ledger.currentStreak) to the \($0)-day badge" } ?? "Every streak badge earned"
+            streakNote = "Longest: \(ledger.longestStreak) days. A day counts once it earns a star."
+            week = (0..<7).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: start) }.map { day in
+                WeekDay(label: day == start ? "Today" : TokenmeterService.weekdayLetter.string(from: day),
+                        active: ledger.days[UsageStore.dayFormat.string(from: day)]?.active == true, today: day == start)
+            }
+
+            achievementsNote = ledger.awards.isEmpty
+                ? "Nothing yet. The first level comes at \(compactTokens(economy.lifetimeUnit)) lifetime tokens." : ""
+            achievements = ledger.awards.prefix(4).map(award)
+            var locked: [Locked] = []
+            if let next = ledger.nextLevel, let end = ledger.levelEnd {
+                locked.append(Locked(kind: next.evolution == nil ? "level" : "evolution",
+                                     title: next.evolution.map { "Evolve into \(GizmoLevels.stages[$0])" } ?? next.accessory ?? next.name,
+                                     detail: "At \(compactTokens(end)) lifetime tokens"))
+            }
+            if let badge = ledger.nextStreakBadge {
+                locked.append(Locked(kind: "streak", title: "\(badge)-day streak", detail: "\(badge - ledger.currentStreak) more days in a row"))
+            }
+            self.locked = locked
+            announcement = gizmo.announcement
+
+            let unlocked = Set(ledger.accessories)
+            wardrobeDetail = "\(unlocked.count) of \(GizmoAccessory.allCases.count) unlocked · one per slot"
+            wardrobe = GizmoAccessory.allCases.map { accessory in
+                let owned = unlocked.contains(accessory.rawValue), worn = outfit.contains(accessory)
+                return Accessory(name: accessory.rawValue, slot: accessory.slot.rawValue, owned: owned, wearing: worn,
+                                 detail: owned ? (worn ? "Wearing" : "In the closet") : "Level \(accessory.level)")
+            }
+
+            let set = gizmo.state.economy
+            var calibration = ""
+            if set.preset == .auto {
+                calibration = set.calibratedAt.map { "Set from your history on \(TokenmeterService.mediumDate.string(from: $0))." }
+                    ?? "Using Regular until there are \(GizmoEconomy.daysToCalibrate) active days of history."
+            }
+            settings = Settings(
+                preset: set.preset.rawValue,
+                presets: GizmoEconomy.Preset.allCases.map { Choice(id: $0.rawValue, title: $0.title) },
+                blueStar: "every \(compactTokens(set.inputUnit)) input tokens",
+                purpleStar: "every \(compactTokens(set.outputUnit)) output tokens",
+                goldStar: "every \(GizmoEconomy.starsPerGold) stars",
+                firstLevel: "\(compactTokens(set.lifetimeUnit)) lifetime tokens",
+                calibration: calibration,
+                rewardsNote: "Auto sets the prices so a typical day earns about \(GizmoEconomy.starsPerTypicalDay) blue and \(GizmoEconomy.starsPerTypicalDay) purple stars, then keeps them, so busier days earn more. After \(GizmoEconomy.dailySoftCap) stars in a day, stars come at a quarter of the rate. Changing this recounts every reward from your history.",
+                humor: gizmo.state.humor.rawValue,
+                humors: GizmoPersonality.HumorSetting.allCases.map { Choice(id: $0.rawValue, title: $0.title) },
+                humorNote: "Rotate daily switches between Sarcastic, Wholesome, Unhinged and Corporate parody each day. Gizmo doesn’t repeat any of the last \(GizmoPersonality.memory) lines it said.",
+                notify: gizmo.state.notify)
+        }
+    }
+}
+#endif

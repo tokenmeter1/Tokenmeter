@@ -1,0 +1,11 @@
+[Unit]
+Description=Tokenmeter: watches the local inference servers and answers the status endpoint
+Documentation=https://github.com/tokenmeter1/Tokenmeter
+
+[Service]
+ExecStart=%h/.local/bin/tokenmeter serve
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

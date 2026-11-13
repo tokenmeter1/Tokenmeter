@@ -1,0 +1,250 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+
+/// Settings, as a page of the main window: categories on the left, the chosen one's form on the right.
+struct SettingsPage: View {
+    enum Category: String, CaseIterable, Identifiable {
+        case general, agents, gizmo, about
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .general: return "General"
+            case .agents: return "Agents"
+            case .gizmo: return "Gizmo"
+            case .about: return "About"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .general: return "gearshape"
+            case .agents: return "terminal"
+            case .gizmo: return "star.circle"
+            case .about: return "info.circle"
+            }
+        }
+    }
+
+    @AppStorage("settingsCategory") private var category = Category.general.rawValue
+
+    var body: some View {
+        // One title and a row of tabs: the app's sidebar is the only sidebar.
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Settings").font(.system(size: 28, weight: .bold))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(Category.allCases) { item in
+                            let selected = category == item.rawValue
+                            Button { category = item.rawValue } label: {
+                                Label(item.title, systemImage: item.symbol)
+                                    .font(.callout.weight(selected ? .semibold : .regular))
+                                    .padding(.horizontal, 10).padding(.vertical, 6)
+                                    .background(Capsule().fill(selected ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.05)))
+                                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+                                    .contentShape(Capsule())
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            // Lined up with the forms' rows, which sit 20 points inside their own width.
+            .padding(.horizontal, 20)
+            .frame(maxWidth: 720, alignment: .leading)
+            .padding(.top, 28).padding(.bottom, 4)
+            .frame(maxWidth: .infinity)
+            Group {
+                switch Category(rawValue: category) ?? .general {
+                case .general: GeneralSettings()
+                case .agents: AgentSettings()
+                case .gizmo: GizmoSettings()
+                case .about: AboutSettings()
+                }
+            }
+            // The forms blend into the page instead of drawing their own background under the title bar.
+            .scrollContentBackground(.hidden)
+            .modifier(NoTopScrollEdge())
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+}
+
+/// macOS 26 and later blur scrolled content under the title bar; on a settings form that reads as an empty bar.
+private struct NoTopScrollEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) { content.scrollEdgeEffectHidden(true, for: .top) } else { content }
+    }
+}
+
+/// "Settings…" in the app menu (⌘,) and the menu bar: opens the Settings page in the main window.
+struct OpenSettingsButton: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Settings…") {
+            AppStore.shared.page = .settings
+            openWindow(id: "main")
+            NSApp.activate(ignoringOtherApps: true)
+        }.keyboardShortcut(",", modifiers: .command)
+    }
+}
+
+struct GeneralSettings: View {
+    @State private var loginItem = SMAppService.mainApp.status == .enabled
+    @AppStorage("menuBarSpeed", store: Prefs.defaults) private var menuBarSpeed = false
+    @AppStorage(AlertCenter.Key.serverDown.rawValue, store: Prefs.defaults) private var alertServerDown = false
+    @AppStorage(AlertCenter.Key.memoryPressure.rawValue, store: Prefs.defaults) private var alertMemoryPressure = false
+    @AppStorage(AlertCenter.Key.swapGrowth.rawValue, store: Prefs.defaults) private var alertSwapGrowth = false
+    @AppStorage(StatusEndpoint.Key.enabled, store: Prefs.defaults) private var statusEndpoint = false
+    @AppStorage(StatusEndpoint.Key.network, store: Prefs.defaults) private var statusNetwork = false
+    @AppStorage(SharedHistory.key, store: Prefs.defaults) private var shareHistory = false
+    @ObservedObject private var endpoint = StatusEndpoint.shared
+    @ObservedObject private var fleet = FleetStore.shared
+    @State private var newMachine = ""
+    @ObservedObject private var proxy = ProxyStore.shared
+    @State private var proxyPort = ""
+    @State private var proxyTarget = ""
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Open at Login", isOn: Binding(get: { loginItem }, set: { on in
+                    do {
+                        if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                    } catch { AppStore.shared.errorMessage = error.localizedDescription }
+                    loginItem = SMAppService.mainApp.status == .enabled
+                }))
+            } footer: {
+                Text("Tokenmeter keeps running in the menu bar when its window is closed.")
+            }
+            Section {
+                Toggle("Show Speed in the Menu Bar", isOn: $menuBarSpeed)
+            } footer: {
+                Text("Shows the tokens per second of every server together next to the gauge while a model is writing.")
+            }
+            Section {
+                Toggle("A Server Stops", isOn: alert($alertServerDown))
+                Toggle("Memory Pressure Turns Critical", isOn: alert($alertMemoryPressure))
+                Toggle("Swap Grows While a Model Is Working", isOn: alert($alertSwapGrowth))
+            } header: {
+                Text("Alerts")
+            } footer: {
+                Text("Tokenmeter sends a notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. macOS asks for permission the first time.")
+            }
+            Section {
+                Toggle("Status Endpoint", isOn: $statusEndpoint)
+                Toggle("Let Other Machines Read It", isOn: $statusNetwork).disabled(!statusEndpoint)
+                Toggle("Share Usage History", isOn: $shareHistory).disabled(!statusEndpoint || !statusNetwork)
+                    .help("Also lets those machines read this Mac's Usage and Performance history, so a Tokenmeter that has added this Mac can show it with its own.")
+                if statusEndpoint {
+                    LabeledContent("Address") {
+                        Text("http://\(statusNetwork ? StatusEndpoint.machineName + ".local" : "127.0.0.1"):\(String(StatusEndpoint.port))/status")
+                            .font(.callout.monospaced()).textSelection(.enabled)
+                    }
+                    LabeledContent("Command") {
+                        Button("Copy Install Command") {
+                            AppStore.shared.copy("sudo ln -sf \"\(Bundle.main.executablePath ?? "/Applications/Tokenmeter.app/Contents/MacOS/Tokenmeter")\" /usr/local/bin/tokenmeter",
+                                                 "Paste the command in Terminal to install `tokenmeter`.")
+                        }
+                    }
+                }
+                if let problem = endpoint.problem { Text(problem).font(.caption).foregroundStyle(.red) }
+            } header: {
+                Text("Status Endpoint")
+            } footer: {
+                Text("Lets other programs read Tokenmeter's figures: `/status` (JSON) and `/metrics` (Prometheus), and the `tokenmeter` command (`tokenmeter status`, `tokenmeter tps`). It is read-only and has no key. It answers this Mac only, unless you let other machines read it, which another machine's Tokenmeter needs to show this one. Share Usage History also hands those machines this Mac's Usage and Performance history (tokens by day, model and client, and the log of finished requests); it is off unless you switch it on.")
+            }
+            .onChange(of: statusEndpoint) { endpoint.apply() }
+            .onChange(of: statusNetwork) { endpoint.apply() }
+            Section {
+                ForEach(fleet.peers) { peer in
+                    HStack {
+                        Text(peer.address)
+                        Spacer()
+                        Text(peer.isOnline ? (peer.report?.host ?? "Online") + (fleet.histories[peer.address] != nil ? " · shares usage history" : "") : "No answer")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button { fleet.remove(peer.address) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+                    }
+                }
+                HStack {
+                    TextField("Add a Machine", text: $newMachine, prompt: Text("studio.local"))
+                        .onSubmit(addMachine)
+                    Button("Add", action: addMachine).disabled(newMachine.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } header: {
+                Text("Other Machines")
+            } footer: {
+                Text("Machines running Tokenmeter with their status endpoint open to other machines. Each shows on the Monitor with its GPU, memory, speed and servers, and one that shares its usage history joins Usage and Performance. Add a port after a colon if it isn't \(String(StatusReport.defaultPort)).")
+            }
+            Section {
+                ForEach(proxy.routes) { route in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text(route.clientURL).font(.callout.monospaced()).textSelection(.enabled)
+                            Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary)
+                            Text(route.target).font(.callout.monospaced())
+                            Spacer()
+                            Button { AppStore.shared.copy(route.clientURL, "Proxy URL copied.") } label: { Image(systemName: "doc.on.doc") }
+                                .buttonStyle(.borderless)
+                            Button { proxy.remove(route.id) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+                        }
+                        if let problem = proxy.problems[route.id] { Text(problem).font(.caption).foregroundStyle(.red) }
+                    }
+                }
+                HStack {
+                    TextField("Listen on Port", text: $proxyPort, prompt: Text("9000")).frame(maxWidth: 190)
+                    TextField("Server", text: $proxyTarget, prompt: Text("127.0.0.1:8080"))
+                        .onSubmit(addProxy)
+                    Button("Add", action: addProxy).disabled(proxyPort.isEmpty || proxyTarget.isEmpty)
+                }
+            } header: {
+                Text("Proxy")
+            } footer: {
+                Text("Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. The proxy answers this Mac only.")
+            }
+        }.formStyle(.grouped)
+    }
+}
+
+extension GeneralSettings {
+    fileprivate func addProxy() {
+        guard let port = Int(proxyPort.trimmingCharacters(in: .whitespaces)) else {
+            AppStore.shared.errorMessage = "The port to listen on is a number, such as 9000."
+            return
+        }
+        if let problem = proxy.add(listenPort: port, target: proxyTarget) {
+            AppStore.shared.errorMessage = problem
+        } else {
+            proxyPort = ""
+            proxyTarget = ""
+        }
+    }
+
+    fileprivate func addMachine() {
+        if fleet.add(newMachine) { newMachine = "" } else { AppStore.shared.errorMessage = "“\(newMachine)” isn't a host name or address, or it is already listed." }
+    }
+
+    /// An alert's switch, which asks macOS for permission to notify when it is turned on.
+    fileprivate func alert(_ value: Binding<Bool>) -> Binding<Bool> {
+        Binding(get: { value.wrappedValue }, set: { on in
+            value.wrappedValue = on
+            if on { AlertCenter.requestPermission() }
+        })
+    }
+}
+
+struct AboutSettings: View {
+
+    var body: some View {
+        Form {
+            LabeledContent("Tokenmeter", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
+            Text("A performance monitor for the inference servers on your Mac: \(EngineKind.allCases.map(\.displayName).formatted(.list(type: .and))). Tokenmeter is independent of those projects, and everything it counts stays on this Mac.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 16) {
+                Link("Tokenmeter on GitHub", destination: URL(string: "https://github.com/tokenmeter1/Tokenmeter")!)
+            }.font(.callout)
+        }
+        .formStyle(.grouped)
+    }
+}

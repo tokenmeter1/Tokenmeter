@@ -1,0 +1,28 @@
+# Power readings
+
+Tokenmeter shows what the computer draws while a model works, and the tokens each watt-hour buys (Monitor's Power figure, and Performance's tokens per watt-hour and server energy).
+
+## Mac
+
+The chip's energy counters (CPU, GPU and neural engine), read through macOS's IOReport library. Apple silicon only, and no administrator rights needed. IOReport has no public interface, so if a macOS update changes it, the power figures disappear and everything else keeps working. The display, memory and drives are not counted.
+
+## Linux
+
+- **Graphics cards:** `nvidia-smi` for NVIDIA; the card's `hwmon` power sensor for AMD.
+- **Processor:** the kernel's energy counters in `/sys/class/powercap` (AMD processors use the same `intel-rapl` names).
+
+Power shows when at least one of the two can be read.
+
+### Opening the processor's counters
+
+Most kernels let only root read them, because precise readings can leak what other programs compute. Without them the figure counts the graphics cards only. If that trade is fine on your machine, this opens them until the next restart:
+
+```sh
+sudo chmod o+r /sys/class/powercap/intel-rapl:*/energy_uj
+```
+
+To keep them open across restarts:
+
+```sh
+echo 'z /sys/class/powercap/intel-rapl:*/energy_uj 0444 root root -' | sudo tee /etc/tmpfiles.d/tokenmeter-power.conf
+```

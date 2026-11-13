@@ -1,0 +1,275 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "Format.js" as Format
+import "Usage.js" as Usage
+
+// How fast the servers answer, worked out by the service from every finished request it has seen and from how
+// long each server was busy (`GET /performance`). Speeds are the middle request ("typical") and a slow one,
+// rather than averages a single long request can skew. The same figures as the Mac app's Performance page.
+Flickable {
+    id: page
+    property Backend backend
+    property bool active: false
+    property string range: "last30Days"
+    // The service's answer; null until it comes.
+    property var report: null
+
+    function load() {
+        backend.get("/performance?range=" + range + "&machine=" + encodeURIComponent(backend.machineScope), function (answer) { page.report = answer })
+    }
+    Connections { target: backend; function onMachineScopeChanged() { page.load() } }
+    onActiveChanged: if (active) load()
+    onRangeChanged: load()
+    Component.onCompleted: load()
+    Timer { interval: 15000; running: page.active; repeat: true; onTriggered: page.load() }
+
+    readonly property var all: report ? report.all : ({})
+    readonly property bool empty: report !== null && report.logged === 0
+    readonly property bool quiet: report !== null && report.logged > 0 && report.rows === 0
+    function speed(value, digits) { return Format.has(value) ? value.toFixed(digits === undefined ? 1 : digits) : "—" }
+    function percent(value) { return Format.has(value) ? Math.round(value * 100) + "%" : "—" }
+    function tokens(value) { return Format.has(value) ? Format.compactTokens(Math.floor(value)) : "—" }
+
+    contentWidth: width
+    contentHeight: column.height + 48
+    clip: true
+    ScrollBar.vertical: ScrollBar {}
+    readonly property real columnWidth: Math.min(1100, width - 48)
+
+    ColumnLayout {
+        id: column
+        x: (page.width - width) / 2; y: 24
+        width: page.columnWidth
+        spacing: 14
+
+        ColumnLayout {
+            spacing: 2
+            Layout.fillWidth: true
+            Label { text: "Performance"; font.pixelSize: 26; font.bold: true }
+            Label {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                text: "How fast your models answer, from every request Tokenmeter has seen finish. Kept on this computer for "
+                      + (page.report ? page.report.keepDays : 90) + " days, and only sent to another machine if you share your usage history in Settings."
+                      + (backend.sharers.length > 0 ? " Machines that share theirs are counted in here too." : "")
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.empty || page.report === null
+            Column {
+                width: parent.width; spacing: 6; topPadding: 26; bottomPadding: 26
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: page.report === null ? "Waiting for the Service" : "No Requests Yet"; font.pixelSize: 18; font.bold: true }
+                Label {
+                    width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
+                    text: page.report === null ? "The Tokenmeter service hasn't answered yet."
+                        : "Send a model a request from any client. Each one that finishes while the Tokenmeter service runs is timed here from now on."
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: page.report !== null && (!page.empty || backend.sharers.length > 0)
+            spacing: 0
+            Repeater {
+                model: Usage.ranges
+                Button {
+                    text: modelData.title
+                    checkable: true; autoExclusive: true
+                    checked: page.range === modelData.id
+                    onClicked: page.range = modelData.id
+                    flat: !checked
+                }
+            }
+            Item { Layout.fillWidth: true }
+            Label { text: Format.grouped(page.all.requests || 0) + " requests"; font.pixelSize: 11; opacity: 0.6; rightPadding: 10 }
+            MachinePicker { backend: page.backend }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.quiet
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; opacity: 0.7
+                property var entry: Usage.ranges.find(function (r) { return r.id === page.range })
+                text: "Nothing finished " + (entry ? entry.phrase : "") + ". Pick a longer range."
+            }
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            visible: page.report !== null && page.report.rows > 0
+            columns: Math.max(1, Math.floor((page.columnWidth + 14) / 194))
+            columnSpacing: 14; rowSpacing: 14
+            Repeater {
+                model: !page.report ? [] : [
+                    { label: "First Token", value: Format.duration(page.all.typicalFirstToken),
+                      detail: Format.has(page.all.slowFirstToken) ? "slow ones wait " + Format.duration(page.all.slowFirstToken) : "typical wait",
+                      tip: "How long a request waits for its first token: the middle request, and one in twenty waits longer than the slow figure." },
+                    { label: "Writing Speed", value: Format.has(page.all.typicalWrite) ? page.all.typicalWrite.toFixed(1) + " tok/s" : "—",
+                      detail: Format.has(page.all.slowWrite) ? "slow ones " + page.all.slowWrite.toFixed(1) + " tok/s" : "typical request",
+                      tip: "Tokens written per second: the middle request, and one in twenty is slower than the slow figure." },
+                    { label: "Reading Speed", value: Format.has(page.all.typicalRead) ? page.all.typicalRead.toFixed(0) + " tok/s" : "—",
+                      detail: "prompt tokens per second", tip: "How fast prompts are read, leaving out tokens the cache already held." },
+                    { label: "Prompt and Reply", value: Format.has(page.all.averagePrompt) ? page.tokens(page.all.averagePrompt) + " → " + page.tokens(page.all.averageReply || 0) : "—",
+                      detail: Format.has(page.all.promptPerReply) ? page.all.promptPerReply.toFixed(0) + " read per token written" : "average request",
+                      tip: "The average prompt and reply in tokens, and how many tokens are read for each one written." },
+                    { label: "Cache Saved", value: Format.duration(page.report.cacheSavedSeconds),
+                      detail: Format.compactTokens(page.all.cached || 0) + " tokens not read again",
+                      tip: "The time reading the cached prompt tokens would have taken at each model's reading speed." }
+                ].concat(Format.has(page.report.tokensPerWattHour) ? [
+                    { label: "Energy", value: page.tokens(page.report.tokensPerWattHour) + " tok/Wh",
+                      detail: page.report.wattHours.toFixed(1) + " Wh while writing",
+                      tip: "Tokens written for each watt-hour the processor and graphics cards drew while a server was busy. The display, memory and drives are not counted." }
+                ] : [])
+                Card {
+                    Layout.fillWidth: true; Layout.preferredWidth: 1
+                    padding: 16
+                    Column {
+                        width: parent.width; spacing: 4
+                        Label { text: modelData.label; font.pixelSize: 11; opacity: 0.6 }
+                        Label { text: modelData.value; font.pixelSize: 22; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
+                        Label { text: modelData.detail; font.pixelSize: 11; opacity: 0.6; width: parent.width; elide: Text.ElideRight }
+                    }
+                    HoverHandler { id: tileHover }
+                    ToolTip.visible: tileHover.hovered
+                    ToolTip.text: modelData.tip
+                    ToolTip.delay: 600
+                }
+            }
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            visible: page.report !== null && page.report.rows > 0
+            columns: page.columnWidth > 700 ? 2 : 1
+            columnSpacing: 14; rowSpacing: 14
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
+                Column {
+                    width: parent.width; spacing: 12
+                    Label { text: "Writing Speed by Day (tok/s)"; font.bold: true }
+                    LineChart {
+                        width: parent.width; height: 210
+                        days: true; placeholder: "No timed requests yet"
+                        // A line per model, in the order the service lists them.
+                        series: {
+                            var points = page.report ? page.report.trend : [], names = [], lines = {}
+                            for (var i = 0; i < points.length; i++) {
+                                var point = points[i]
+                                if (!(point.model in lines)) { lines[point.model] = []; names.push(point.model) }
+                                lines[point.model].push({ t: Usage.dateOf(point.day).getTime() / 1000, v: point.speed })
+                            }
+                            return names.map(function (name, index) {
+                                return { name: name, color: Format.palette[index % Format.palette.length], points: lines[name] }
+                            })
+                        }
+                    }
+                    Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6; text: "The typical request of each day, for the five most used models." }
+                }
+            }
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
+                Column {
+                    width: parent.width; spacing: 12
+                    Label { text: "Writing Speed by Prompt Length (tok/s)"; font.bold: true }
+                    BarChart {
+                        id: lengths
+                        width: parent.width; height: 210
+                        plain: true; unit: " tok/s"; barWidth: 64
+                        readonly property var timed: (page.report ? page.report.buckets : []).filter(function (b) { return Format.has(b.typicalWrite) })
+                        bars: timed.map(function (b) {
+                            return { label: b.label + (Format.has(b.typicalFirstToken) ? ", first token " + Format.duration(b.typicalFirstToken) : ""), value: b.typicalWrite, tick: b.label }
+                        })
+                        Label { anchors.centerIn: parent; text: "No timed requests yet"; font.pixelSize: 11; opacity: 0.6; visible: lengths.timed.length === 0 }
+                    }
+                    Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6; text: "The typical request in each range of prompt tokens. Speed falls as the context fills; hover a bar for its wait for the first token." }
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.report !== null && page.report.rows > 0
+            Column {
+                width: parent.width; spacing: 12
+                Label { text: "Models Compared"; font.bold: true }
+                Table {
+                    width: parent.width
+                    columns: [
+                        { title: "Model", weight: 3.2 }, { title: "Requests", right: true }, { title: "Write tok/s", right: true, bold: true },
+                        { title: "Slow", weight: 0.8, right: true }, { title: "Read tok/s", right: true }, { title: "First Token", right: true },
+                        { title: "Slow", weight: 0.8, right: true }, { title: "Cache", weight: 0.8, right: true },
+                        { title: "Prompt → Reply", weight: 1.5, right: true }, { title: "Tok/Wh", weight: 0.9, right: true }
+                    ]
+                    rows: (page.report ? page.report.models : []).map(function (m) {
+                        return [m.name, Format.grouped(m.requests), page.speed(m.typicalWrite), page.speed(m.slowWrite), page.speed(m.typicalRead, 0),
+                                Format.duration(m.typicalFirstToken), Format.duration(m.slowFirstToken), page.percent(m.cacheRate),
+                                Format.has(m.averagePrompt) ? page.tokens(m.averagePrompt) + " → " + page.tokens(m.averageReply || 0) : "—",
+                                page.tokens(m.tokensPerWattHour)]
+                    })
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    text: "Write and read speeds and first token are the middle request; Slow is the one request in twenty at the bad end. Prompt → Reply is the average tokens read and written per request."
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            readonly property var clients: page.report ? page.report.clients : []
+            visible: page.report !== null && page.report.rows > 0 && (clients.length > 1 || (clients.length === 1 && clients[0].name !== "Unidentified"))
+            Column {
+                width: parent.width; spacing: 12
+                Label { text: "By Client"; font.bold: true }
+                Table {
+                    width: parent.width
+                    columns: [
+                        { title: "Client", weight: 3 }, { title: "Requests", right: true }, { title: "Avg. Prompt", right: true },
+                        { title: "Avg. Reply", right: true }, { title: "Read per Written", weight: 1.3, right: true },
+                        { title: "Cache", right: true }, { title: "Write tok/s", right: true }
+                    ]
+                    rows: (page.report ? page.report.clients : []).map(function (c) {
+                        return [c.name, Format.grouped(c.requests), page.tokens(c.averagePrompt), page.tokens(c.averageReply),
+                                Format.has(c.promptPerReply) ? c.promptPerReply.toFixed(0) + " : 1" : "—", page.percent(c.cacheRate), page.speed(c.typicalWrite)]
+                    })
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.report !== null && page.report.servers.length > 0
+            Column {
+                width: parent.width; spacing: 12
+                Label { text: "Server Activity"; font.bold: true }
+                Table {
+                    width: parent.width
+                    columns: [
+                        { title: "Server", weight: 4 }, { title: "Online", right: true }, { title: "Busy", right: true },
+                        { title: "Busy Share", right: true }, { title: "Energy", right: true }, { title: "Tok/Wh", right: true }
+                    ]
+                    rows: (page.report ? page.report.servers : []).map(function (s) {
+                        return [s.name, Format.duration(s.up), Format.duration(s.busy),
+                                !Format.has(s.busyShare) ? "—" : s.busyShare > 0 && s.busyShare < 0.01 ? "<1%" : Math.round(s.busyShare * 100) + "%",
+                                s.wattHours > 0.01 ? s.wattHours.toFixed(1) + " Wh" : "—", page.tokens(s.tokensPerWattHour)]
+                    })
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    text: "Counted while the Tokenmeter service runs. Busy is the time a server had a request in hand; Energy is what the processor and graphics cards drew in that time, where the machine says."
+                }
+            }
+        }
+
+        Label {
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+            visible: page.report !== null && page.report.batchedRows > 0
+            text: "These engines report totals rather than each request, so requests that finish within the same few seconds are timed together as one, and time to first token shows only where the engine measures it."
+        }
+    }
+}

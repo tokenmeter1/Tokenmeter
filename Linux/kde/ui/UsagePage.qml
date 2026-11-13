@@ -1,0 +1,380 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "Format.js" as Format
+import "Usage.js" as Usage
+
+// Tokens over time: every server's use, or one saved engine's when `engine` is set.
+Flickable {
+    id: page
+    property Backend backend
+    // A saved engine from `backend.engines`, or null for all use.
+    property var engine: null
+    property string range: "all"
+    // Whether this page is the one showing; cloud prices are only asked for then.
+    property bool active: true
+
+    // What this range's tokens would cost in the cloud (`GET /costs`); null until the service answers.
+    property var costs: null
+    function loadCosts() {
+        if (!active) return
+        backend.get("/costs?range=" + range + "&machine=" + encodeURIComponent(backend.machineScope)
+                    + (engine ? "&server=" + encodeURIComponent(engine.usageKey) : ""), function (answer) { page.costs = answer })
+    }
+    Connections { target: backend; function onMachineScopeChanged() { Qt.callLater(page.loadCosts) } }
+    function priceAs(id) { backend.send("POST", "/costs", { model: id }, function () { page.loadCosts() }) }
+    // Several of these change together when the page opens; one question covers them.
+    onRangeChanged: Qt.callLater(loadCosts)
+    onEngineChanged: Qt.callLater(loadCosts)
+    onActiveChanged: { Qt.callLater(loadCosts); Qt.callLater(loadReading) }
+    Component.onCompleted: { Qt.callLater(loadCosts); Qt.callLater(loadReading) }
+    // Prices arrive a moment after they are first asked for, and use grows meanwhile.
+    Timer { interval: page.costs && page.costs.loading ? 2000 : 30000; running: page.active; repeat: true; onTriggered: page.loadCosts() }
+
+    Dialog {
+        id: picker
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: 520; height: 520
+        modal: true
+        title: "Price Use As"
+        standardButtons: Dialog.Close
+        property var found: []
+        property int count: 0
+        function search() {
+            backend.get("/costs/models?q=" + encodeURIComponent(query.text), function (answer) { picker.found = answer.models || []; picker.count = answer.count || 0 })
+        }
+        onOpened: { query.text = ""; search(); query.forceActiveFocus() }
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 8
+            TextField { id: query; Layout.fillWidth: true; placeholderText: "Search " + picker.count + " models"; onTextEdited: picker.search() }
+            ListView {
+                Layout.fillWidth: true; Layout.fillHeight: true
+                clip: true
+                model: picker.found
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ItemDelegate {
+                    width: ListView.view.width
+                    highlighted: page.costs !== null && page.costs.model.id === modelData.id
+                    onClicked: { page.priceAs(modelData.id); picker.close() }
+                    contentItem: RowLayout {
+                        spacing: 10
+                        Column {
+                            Layout.fillWidth: true
+                            Label { text: modelData.name; elide: Text.ElideRight; width: parent.width }
+                            Label { text: modelData.id; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideRight; width: parent.width }
+                        }
+                        Label { text: Format.perMillion(modelData.input) + " in · " + Format.perMillion(modelData.output) + " out"; font.pixelSize: 11; font.family: "monospace"; opacity: 0.7 }
+                    }
+                }
+            }
+            Label {
+                font.pixelSize: 11; opacity: 0.6
+                text: page.costs && page.costs.live ? "Prices per million tokens, from OpenRouter." : "Only built-in prices until OpenRouter can be reached."
+            }
+        }
+    }
+
+    readonly property var history: engine ? (backend.usage.servers[engine.usageKey] || {}) : (backend.usage.days || {})
+    readonly property var shown: Usage.within(history, range)
+    readonly property var all: Usage.sum(shown)
+    readonly property bool empty: Usage.sum(history).requests === 0
+
+    // The shown tokens against written works ("That's Like Reading"), in the service's words; see `GET /reading`.
+    property var reading: null
+    readonly property string readingKey: (all.prompt || 0) + "/" + (all.output || 0)
+    function loadReading() {
+        if (!active || !(all.requests > 0)) return
+        var asked = readingKey
+        backend.get("/reading?prompt=" + (all.prompt || 0) + "&output=" + (all.output || 0), function (answer) {
+            if (page.readingKey === asked || backend.mock) page.reading = answer
+        })
+    }
+    onReadingKeyChanged: Qt.callLater(loadReading)
+
+    contentWidth: width
+    contentHeight: column.height + 48
+    clip: true
+    ScrollBar.vertical: ScrollBar {}
+    readonly property real columnWidth: Math.min(1100, width - 48)
+
+    ColumnLayout {
+        id: column
+        x: (page.width - width) / 2; y: 24
+        width: page.columnWidth
+        spacing: 14
+
+        ColumnLayout {
+            spacing: 2
+            Layout.fillWidth: true
+            Label { text: engine ? engine.name : "Usage"; font.pixelSize: 26; font.bold: true }
+            Label {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                text: engine ? engine.server + ":" + engine.port + ". Every token this server read and wrote, counted on this computer."
+                             : backend.sharers.length === 0 ? "Every token your local models read and wrote. Counted on this computer, and kept here unless you share it with another machine in Settings."
+                             : backend.machineScope === "all" ? "Every token local models read and wrote, on this computer and the machines that share their usage history."
+                             : backend.machineScope === "here" ? "Every token your local models read and wrote, counted on this computer."
+                             : "Every token local models read and wrote on " + ((backend.sharers.find(function (s) { return s.address === backend.machineScope }) || {}).name || backend.machineScope) + ", as that machine counted them."
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.empty
+            Column {
+                width: parent.width; spacing: 6; topPadding: 26; bottomPadding: 26
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No Usage Yet"; font.pixelSize: 18; font.bold: true }
+                Label {
+                    width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
+                    text: engine ? "Nothing from " + engine.server + ":" + engine.port + " yet. Each request it serves while the Tokenmeter service runs is counted here."
+                                 : "Load a model and send it requests from any client. Every request is counted here while the Tokenmeter service runs."
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            // Also shown for a machine that has counted nothing yet, so another can be picked.
+            visible: !page.empty || (backend.sharers.length > 0 && !page.engine)
+            spacing: 0
+            Repeater {
+                model: Usage.ranges
+                Button {
+                    text: modelData.title
+                    checkable: true; autoExclusive: true
+                    checked: page.range === modelData.id
+                    onClicked: page.range = modelData.id
+                    flat: !checked
+                }
+            }
+            Item { Layout.fillWidth: true }
+            Label { text: Usage.span(page.history, page.range); font.pixelSize: 11; opacity: 0.6; rightPadding: 10 }
+            MachinePicker { backend: page.backend; visible: backend.sharers.length > 0 && !page.engine }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: !page.empty && page.all.requests === 0
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; opacity: 0.7
+                property var entry: Usage.ranges.find(function (r) { return r.id === page.range })
+                text: "Nothing was counted " + (entry ? entry.phrase : "") + ". Pick a longer range to see earlier use."
+            }
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            visible: page.all.requests > 0
+            columns: Math.max(1, Math.floor((page.columnWidth + 14) / 194))
+            columnSpacing: 14; rowSpacing: 14
+            Repeater {
+                model: [
+                    { label: "Tokens", value: Format.compactTokens(page.all.total), detail: Format.compactTokens(page.all.prompt) + " read · " + Format.compactTokens(page.all.output) + " written" },
+                    { label: "Requests", value: Number(page.all.requests).toLocaleString(Qt.locale(), "f", 0), detail: Usage.plural(page.all.activeDays, "day") + " active" },
+                    { label: "Prompt Cache", value: page.all.prompt > 0 ? Math.min(100, Math.round(page.all.cached / page.all.prompt * 100)) + "%" : "—", detail: Format.compactTokens(page.all.cached) + " tokens reused" },
+                    { label: "Streak", value: Usage.plural(Usage.currentStreak(page.history), "day"), detail: "longest " + Usage.plural(Usage.longestStreak(page.history), "day") },
+                    { label: "Busiest Day", value: page.all.busiest ? Format.compactTokens(page.all.busiest.tokens) : "—", detail: page.all.busiest ? Usage.shortDate(Usage.dateOf(page.all.busiest.day), true) : "" }
+                ]
+                Card {
+                    Layout.fillWidth: true; Layout.preferredWidth: 1
+                    padding: 16
+                    Column {
+                        width: parent.width; spacing: 4
+                        Label { text: modelData.label; font.pixelSize: 11; opacity: 0.6 }
+                        Label { text: modelData.value; font.pixelSize: 24; font.weight: Font.DemiBold }
+                        Label { text: modelData.detail; font.pixelSize: 11; opacity: 0.6; width: parent.width; elide: Text.ElideRight }
+                    }
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.all.requests > 0
+            Column {
+                width: parent.width; spacing: 12
+                Label { text: page.range === "today" ? "Tokens by Hour" : "Tokens by Day"; font.bold: true }
+                BarChart { width: parent.width; bars: Usage.bars(page.history, page.range) }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.all.requests > 0 && page.reading !== null
+            Column {
+                width: parent.width; spacing: 10
+                Label { text: "That’s Like Reading"; font.bold: true }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 20; font.weight: Font.DemiBold
+                    text: page.reading ? page.reading.headline : ""
+                }
+                Column {
+                    width: Math.min(parent.width, 520); spacing: 4
+                    visible: page.reading !== null && Format.has(page.reading.next)
+                    Rectangle {
+                        width: parent.width; height: 6; radius: 3
+                        color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12)
+                        Rectangle { width: parent.width * Math.max(0, Math.min(1, page.reading ? page.reading.progress || 0 : 0)); height: 6; radius: 3; color: "#3fb950" }
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        text: page.reading && page.reading.next ? page.reading.percent + " of the way to " + page.reading.next : ""
+                    }
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; opacity: 0.7
+                    visible: text !== ""
+                    text: page.reading ? [page.reading.wrote ? "Your models wrote " + page.reading.wrote : "", page.reading.read ? "They read " + page.reading.read : ""]
+                                           .filter(function (line) { return line !== "" }).join("\n") : ""
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.5
+                    text: page.reading ? "That’s " + page.reading.time + " at 250 words a minute, counting about 1.3 tokens per English word." : ""
+                }
+            }
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            visible: page.all.requests > 0
+            columns: page.columnWidth > 700 ? 2 : 1
+            columnSpacing: 14; rowSpacing: 14
+            Repeater {
+                model: [{ title: "By Model", items: Usage.ranked(page.all.models) }, { title: "By Client", items: Usage.ranked(page.all.clients) }]
+                Card {
+                    id: breakdown
+                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
+                    property var items: modelData.items
+                    property real most: items.length > 0 ? items[0].tokens : 1
+                    Column {
+                        width: parent.width; spacing: 10
+                        Label { text: modelData.title; font.bold: true }
+                        Label { text: "Nothing yet."; opacity: 0.6; visible: breakdown.items.length === 0 }
+                        Repeater {
+                            model: breakdown.items.slice(0, 12)
+                            Column {
+                                width: parent.width; spacing: 4
+                                RowLayout {
+                                    width: parent.width
+                                    Label { text: modelData.name; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                                    Label { text: Format.compactTokens(modelData.tokens); font.family: "monospace"; font.pixelSize: 12 }
+                                }
+                                Rectangle {
+                                    width: parent.width; height: 5; radius: 2.5
+                                    color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.1)
+                                    Rectangle { width: parent.width * modelData.tokens / breakdown.most; height: 5; radius: 2.5; color: palette.highlight }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            visible: page.all.requests > 0 && page.costs !== null
+            columns: page.columnWidth > 700 ? 2 : 1
+            columnSpacing: 14; rowSpacing: 14
+
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
+                Column {
+                    width: parent.width; spacing: 10
+                    RowLayout {
+                        width: parent.width
+                        Label { text: "On a Cloud API"; font.bold: true; Layout.fillWidth: true }
+                        ComboBox {
+                            id: menu
+                            Layout.preferredWidth: 230
+                            // The newest models of the big labs, the chosen one if it isn't among them, and the way to the rest.
+                            readonly property var options: {
+                                if (!page.costs) return []
+                                var list = page.costs.featured.slice()
+                                if (!list.some(function (m) { return m.id === page.costs.model.id })) list.unshift(page.costs.model)
+                                return list.concat([{ id: "", name: "More Models…" }])
+                            }
+                            model: options
+                            textRole: "name"; valueRole: "id"
+                            currentIndex: page.costs ? indexOfValue(page.costs.model.id) : -1
+                            onActivated: {
+                                if (currentValue === "") { currentIndex = indexOfValue(page.costs.model.id); picker.open() }
+                                else page.priceAs(currentValue)
+                            }
+                        }
+                    }
+                    Label { text: page.costs ? Format.dollars(page.costs.cost) : ""; font.pixelSize: 34; font.bold: true }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; opacity: 0.7
+                        text: page.costs ? "is what these tokens would have cost on " + page.costs.model.name + ". On your computer they cost nothing beyond electricity." : ""
+                    }
+                    RowLayout {
+                        width: parent.width
+                        Label {
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.5
+                            text: {
+                                if (!page.costs) return ""
+                                var model = page.costs.model
+                                var rates = Format.perMillion(model.input) + " input, "
+                                    + (Format.has(model.cachedInput) ? Format.perMillion(model.cachedInput) + " cached input, " : "")
+                                    + Format.perMillion(model.output) + " output per million tokens"
+                                var source = page.costs.live ? "OpenRouter prices, updated " + Format.ago(page.costs.updated)
+                                                             : "Built-in Anthropic list prices (October 2026) until OpenRouter can be reached"
+                                return source + ": " + rates + ". Tokenizers differ, so this is an estimate."
+                                    + (page.costs.failure ? " " + page.costs.failure + "; showing the last prices fetched." : "")
+                            }
+                        }
+                        BusyIndicator { running: true; visible: page.costs !== null && page.costs.loading; implicitWidth: 22; implicitHeight: 22; padding: 0 }
+                        Button {
+                            text: "Fetch Prices"; flat: true; font.pixelSize: 11
+                            visible: page.costs !== null && !page.costs.loading
+                            ToolTip.visible: hovered; ToolTip.text: "Fetch prices from OpenRouter again"
+                            onClicked: backend.send("POST", "/costs", { refresh: true }, function () { page.loadCosts() })
+                        }
+                    }
+                }
+            }
+
+            Card {
+                id: twins
+                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
+                readonly property var rows: page.costs ? page.costs.twins : []
+                readonly property var matched: rows.filter(function (r) { return Format.has(r.twin) })
+                Column {
+                    width: parent.width; spacing: 10
+                    Label { text: "Your Models in the Cloud"; font.bold: true }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; opacity: 0.7
+                        visible: twins.matched.length === 0
+                        text: page.costs && page.costs.live ? "None of your models has a match on OpenRouter."
+                                                            : "Matching your models needs OpenRouter's model list, which hasn't been fetched yet."
+                    }
+                    Label { visible: twins.matched.length > 0; text: page.costs ? Format.dollars(page.costs.twinsCost) : ""; font.pixelSize: 20; font.weight: Font.DemiBold }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; opacity: 0.7
+                        visible: twins.matched.length > 0
+                        text: "is what the same models would have cost from the cheapest OpenRouter host."
+                    }
+                    Table {
+                        width: parent.width
+                        visible: twins.rows.length > 0
+                        columns: [{ title: "Model", weight: 3 }, { title: "Tokens", weight: 1.1, right: true }, { title: "Cloud Model", weight: 4 }, { title: "Cost", weight: 1.1, right: true }]
+                        rows: twins.rows.slice(0, 12).map(function (r) {
+                            return [r.local, Format.compactTokens(r.tokens),
+                                    Format.has(r.twin) ? (r.closest ? "≈ " : "") + r.twin : { text: "No cloud match", color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.45) },
+                                    Format.has(r.twin) ? Format.dollars(r.cost) + (r.estimated ? "*" : "") : "—"]
+                        })
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.5
+                        text: "Matched by Hugging Face repo or model name, ignoring quantization."
+                            + (twins.matched.some(function (r) { return r.closest }) ? " ≈ No exact match, so the closest model was used (e.g. the base model of a variant)." : "")
+                            + (twins.matched.some(function (r) { return r.estimated }) ? " * Includes use from before input and output were counted per model, split like your overall use." : "")
+                    }
+                }
+            }
+        }
+    }
+}

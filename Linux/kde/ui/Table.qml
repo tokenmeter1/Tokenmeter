@@ -1,0 +1,57 @@
+import QtQuick
+import QtQuick.Controls
+
+// A plain table: a row of headings, then rows of text. `columns` is [{ title, weight, right, bold }], where
+// `weight` shares out the width and `right` aligns numbers; `rows` is a list of rows, each a list of cells.
+// A cell is text, or { text, color } for one in colour.
+Column {
+    id: table
+    property var columns: []
+    property var rows: []
+    property int gap: 14
+    spacing: 7
+
+    readonly property real weights: {
+        var sum = 0
+        for (var i = 0; i < columns.length; i++) sum += columns[i].weight || 1
+        return Math.max(1, sum)
+    }
+    function cellWidth(index) {
+        return Math.max(0, (width - gap * (columns.length - 1)) * (columns[index].weight || 1) / weights)
+    }
+
+    Row {
+        spacing: table.gap
+        Repeater {
+            model: table.columns
+            Label {
+                width: table.cellWidth(index)
+                text: modelData.title; font.pixelSize: 12; opacity: 0.6; elide: Text.ElideRight
+                horizontalAlignment: modelData.right ? Text.AlignRight : Text.AlignLeft
+            }
+        }
+    }
+    Repeater {
+        model: table.rows
+        Row {
+            id: line
+            spacing: table.gap
+            property var cells: modelData
+            Repeater {
+                model: table.columns
+                Label {
+                    property var cell: line.cells[index]
+                    readonly property bool rich: cell !== null && typeof cell === "object"
+                    width: table.cellWidth(index)
+                    text: rich ? cell.text : String(cell)
+                    color: rich && cell.color ? cell.color : palette.text
+                    font.pixelSize: 12
+                    font.family: modelData.right ? "monospace" : Qt.application.font.family
+                    font.weight: modelData.bold ? Font.DemiBold : Font.Normal
+                    elide: modelData.right ? Text.ElideRight : Text.ElideMiddle
+                    horizontalAlignment: modelData.right ? Text.AlignRight : Text.AlignLeft
+                }
+            }
+        }
+    }
+}

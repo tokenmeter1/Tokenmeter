@@ -1,0 +1,82 @@
+# Status endpoint and the `tokenmeter` command
+
+Tokenmeter can answer over HTTP with everything on its Monitor, for scripts, status bars, Grafana or another Tokenmeter.
+
+## Switching it on
+
+- **Mac:** Settings › General › **Status Endpoint**.
+- **Linux:** always on; the service answers it.
+
+It listens on `http://127.0.0.1:7733`:
+
+| Route | Returns |
+|---|---|
+| `GET /status` | Everything on the Monitor as JSON: servers, totals, GPU, memory, power, today's tokens, and the saved engines (no API keys). Add `?history=1` for the last five minutes of samples. |
+| `GET /metrics` | The same figures in Prometheus text format |
+| `POST /v1/agent-reports` | Takes [coding-agent reports](Coding-Agents.md) |
+
+It is read-only (apart from agent reports) and has no key.
+
+```sh
+curl -s http://127.0.0.1:7733/status | jq '.servers[] | {model, port}'
+```
+
+## The `tokenmeter` command
+
+On the Mac, link it first (see [Install on macOS](Install-macOS.md#the-tokenmeter-command)). On Linux, the installer puts it in `~/.local/bin`.
+
+```sh
+tokenmeter status            # the machine, then a line per server
+tokenmeter status --json     # the status JSON
+tokenmeter tps               # tokens per second now, as a bare number
+tokenmeter metrics           # the Prometheus text
+tokenmeter status --host studio.local    # ask another machine's Tokenmeter
+```
+
+`--port` picks a port other than 7733.
+
+### In a status bar
+
+`tokenmeter tps` prints one number, which fits SketchyBar, Raycast, Waybar, polybar and the like. For example, a SketchyBar item:
+
+```sh
+sketchybar --add item tps right --set tps update_freq=2 script='sketchybar --set tps label="$(tokenmeter tps) tok/s"'
+```
+
+## Let other machines read it
+
+By default only this computer can read the endpoint.
+
+### Mac
+
+Switch on **Let Other Machines Read It** under Settings › General, below Status Endpoint.
+
+### Linux: let other machines read this one
+
+Switch on **Let Other Machines Read It** under Settings › Status Endpoint. It takes effect at once, and the section shows the address to give the other machine. Starting the service with `tokenmeter serve --network` does the same whatever the setting says.
+
+Other machines can read `/status` and `/metrics` only. The status report lists your saved engines by name, kind, address and port, so a machine watching this one can [show them](Engines.md#showing-a-whole-other-machine). API keys, your usage history and settings stay on this computer.
+
+**Share Usage History**, the switch below it, is separate and off by default. Switched on, other machines can also read `/shared/history`: your tokens by day, model and client, the log of finished requests and how long each server was busy. A Tokenmeter that has added this machine uses it to [show your Usage and Performance with its own](Engines.md#one-usage-and-performance-for-all-your-machines).
+
+If this computer has a firewall, allow port 7733. On Fedora:
+
+```sh
+sudo firewall-cmd --add-port=7733/tcp --permanent && sudo firewall-cmd --reload
+```
+
+Then, from another machine: `tokenmeter status --host <this machine>`, or add it under **Other Machines** in that machine's Settings.
+
+## Grafana
+
+Point a Prometheus scrape job at the machine:
+
+```yaml
+scrape_configs:
+  - job_name: tokenmeter
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['studio.local:7733']
+```
+
+The machine must let other machines read it (above). Run `tokenmeter metrics` to see the metric names to graph.

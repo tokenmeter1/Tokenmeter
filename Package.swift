@@ -1,0 +1,86 @@
+// swift-tools-version:5.9
+import Foundation
+import PackageDescription
+
+// The Linux build: the `tokenmeter` service, made of the Mac app's engine, usage and status code (the files in
+// App/ that need no AppKit or SwiftUI) plus the Linux pieces in Linux/. The Mac app is not built from this
+// package; it is built by build-library-app.sh, which compiles every file in App/.
+/// The service's sources. When a file in App/ joins the service, list it here.
+let sources = [
+    "App/AgentInstaller.swift",
+    "App/AgentReporterSources.swift",
+    "App/AgentReports.swift",
+    "App/AlertRules.swift",
+    "App/Alerts.swift",
+    "App/CloudPricing.swift",
+    "App/CommandLine.swift",
+    "App/Engine.swift",
+    "App/EngineConfig.swift",
+    "App/EngineMonitor.swift",
+    "App/Fleet.swift",
+    "App/GizmoLines.swift",
+    "App/GizmoMissions.swift",
+    "App/GizmoPersonality.swift",
+    "App/GizmoRewards.swift",
+    "App/GizmoStore.swift",
+    "App/HTTPEngine.swift",
+    "App/Kapitsa.swift",
+    "App/KapitsaControl.swift",
+    "App/KapitsaEngine.swift",
+    "App/KapitsaRemoteEngine.swift",
+    "App/LMStudioEngine.swift",
+    "App/LemonadeEngine.swift",
+    "App/LlamaCppEngine.swift",
+    "App/MTPLXEngine.swift",
+    "App/Memory.swift",
+    "App/NinferEngine.swift",
+    "App/OMLXEngine.swift",
+    "App/OllamaEngine.swift",
+    "App/PowerMeter.swift",
+    "App/Proxy.swift",
+    "App/ProxySniffer.swift",
+    "App/RequestLedger.swift",
+    "App/RequestLog.swift",
+    "App/Requests.swift",
+    "App/SharedHistory.swift",
+    "App/SplashEngine.swift",
+    "App/StatusJSON.swift",
+    "App/Usage.swift",
+    "App/VLLMEngine.swift",
+    "Linux/CombineShim.swift",
+    "Linux/Endpoints.swift",
+    "Linux/LinuxSystem.swift",
+    "Linux/MonitorRoutes.swift",
+    "Linux/Service.swift",
+    "Linux/Sockets.swift",
+]
+
+/// Everything else in the folder, so SwiftPM doesn't warn about each file it doesn't use (the Mac app's views, the
+/// KDE app, scripts, docs). Hidden folders such as .build and .git are skipped by SwiftPM itself.
+let exclude: [String] = {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    let fm = FileManager.default
+    func entries(_ folder: String) -> [String] {
+        let path = folder.isEmpty ? root.path : root.appendingPathComponent(folder).path
+        return ((try? fm.contentsOfDirectory(atPath: path)) ?? [])
+            .filter { !$0.hasPrefix(".") }
+            .map { folder.isEmpty ? $0 : "\(folder)/\($0)" }
+    }
+    let used = Set(sources)
+    return (entries("") + entries("App") + entries("Linux"))
+        .filter { !used.contains($0) && !["App", "Linux", "Package.swift", "Package.resolved"].contains($0) }
+        .sorted()
+}()
+
+let package = Package(
+    name: "Tokenmeter",
+    targets: [
+        .executableTarget(
+            name: "tokenmeter",
+            path: ".",
+            exclude: exclude,
+            sources: sources
+        )
+    ],
+    swiftLanguageVersions: [.v5]
+)

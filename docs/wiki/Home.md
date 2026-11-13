@@ -1,0 +1,28 @@
+# Tokenmeter wiki
+
+Tokenmeter watches the LLM inference servers on your computer, shows how fast they run, and counts the tokens they read and write. This wiki has the details the [README](../../README.md) leaves out.
+
+## Getting it
+
+- [Install on macOS](Install-macOS.md): the DMG, or building with the script
+- [Install on Linux](Install-Linux.md): the Flatpak, or `install.sh` on Fedora, Arch, Ubuntu and others
+- [Uninstall](Uninstall.md)
+
+## Using it
+
+- [What each page shows](Features.md): Monitor, Usage, Performance, Gizmo, menu bar and widget, Settings
+- [Engines](Engines.md): the servers Tokenmeter finds, adding one by hand, watching another machine
+
+## How-tos
+
+- [Status endpoint and the `tokenmeter` command](Status-Endpoint.md): JSON, Prometheus/Grafana, status bars, other machines
+- [Proxy mode](Proxy-Mode.md): name the app behind each request, and count tokens for servers that report none
+- [Alerts](Alerts.md): a notification when a server stops or memory runs out
+- [Coding agents](Coding-Agents.md): count an agent's requests under its own name
+- [Gizmo](Gizmo.md): stars, levels, missions and the wardrobe
+- [Power readings](Power.md): watts and tokens per watt-hour, and opening them up on Linux
+
+## Help and development
+
+- [Troubleshooting](Troubleshooting.md)
+- [Building from source, releases, and adding an engine](Development.md)

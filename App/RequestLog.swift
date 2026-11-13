@@ -1,0 +1,420 @@
+#if canImport(Combine)
+import Combine
+#endif
+import Foundation
+
+/// One finished request, kept so speeds can be compared over days: when it ended, which server and model
+/// served it, how many tokens it read and wrote, and how long each part took where the engine says.
+///
+/// Engines that report totals rather than single requests (oMLX, Splash, vLLM, llama.cpp) get one row for the
+/// requests that finished between two polls, with `requests` above 1 and the times added up.
+/// The short keys keep the file small: it holds one line per request.
+struct LoggedRequest: Codable, Equatable {
+    /// When it finished, in seconds since 1970.
+    var time: Double
+    /// The server, as `UsageStore.serverKey` names it.
+    var server: String
+    var engine: String
+    var model: String
+    var client: String?
+    /// How many requests the row covers.
+    var requests: Int
+    /// Prompt tokens, cached ones included; the cached ones; and the tokens written.
+    var prompt: Int
+    var cached: Int
+    var output: Int
+    /// Milliseconds spent reading the prompt and writing the reply, over all the row's requests.
+    var prefillMs: Double?
+    var decodeMs: Double?
+    /// Milliseconds to the first token, per request, when the engine measures it apart from the prompt time.
+    var firstTokenMs: Double?
+    /// Writing speed as the engine states it, in tokens per second.
+    var tokensPerSecond: Double?
+    var finish: String?
+
+    enum CodingKeys: String, CodingKey {
+        case time = "t", server = "s", engine = "e", model = "m", client = "c", requests = "n", prompt = "p",
+             cached = "k", output = "o", prefillMs = "pf", decodeMs = "dc", firstTokenMs = "ft",
+             tokensPerSecond = "tps", finish = "f"
+    }
+
+    /// A row for requests an engine reported as totals.
+    init(server: String, engine: String, model: String, requests: Int, prompt: Int, cached: Int, output: Int,
+         at date: Date = Date()) {
+        time = date.timeIntervalSince1970
+        self.server = server
+        self.engine = engine
+        self.model = model
+        self.requests = max(1, requests)
+        self.prompt = max(0, prompt)
+        self.cached = min(max(0, cached), max(0, prompt))
+        self.output = max(0, output)
+    }
+
+    /// A row for one request an engine listed with its own timings.
+    init(_ request: RequestStat, server: String, engine: String, model: String) {
+        self.init(server: server, engine: engine, model: model, requests: 1, prompt: request.prompt,
+                  cached: request.cached, output: request.output, at: request.time)
+        client = request.client.isEmpty || request.client == "—" ? nil : request.client
+        prefillMs = request.prefillMs.flatMap { $0 > 0 ? $0 : nil }
+        decodeMs = request.decodeMs > 0 ? request.decodeMs : nil
+        tokensPerSecond = request.tokensPerSecond > 0 ? request.tokensPerSecond : nil
+        finish = request.finish.isEmpty ? nil : request.finish
+    }
+
+    var date: Date { Date(timeIntervalSince1970: time) }
+
+    /// Tokens written per second: the engine's figure, else the reply over the time spent writing it.
+    var writeSpeed: Double? {
+        if let tokensPerSecond, tokensPerSecond > 0 { return tokensPerSecond }
+        guard let decodeMs, decodeMs > 0, output > 0 else { return nil }
+        return Double(output) * 1000 / decodeMs
+    }
+
+    /// Prompt tokens read per second, leaving out the ones the cache already held.
+    var readSpeed: Double? {
+        guard let prefillMs, prefillMs > 0, prompt > cached else { return nil }
+        return Double(prompt - cached) * 1000 / prefillMs
+    }
+
+    /// Seconds to the first token of one request: measured, else the time spent reading the prompt.
+    var firstToken: Double? {
+        if let firstTokenMs, firstTokenMs > 0 { return firstTokenMs / 1000 }
+        guard let prefillMs, prefillMs > 0 else { return nil }
+        return prefillMs / 1000 / Double(max(1, requests))
+    }
+}
+
+/// Every finished request Tokenmeter has seen, for the Performance page. Kept in `requests.jsonl` (one JSON
+/// object per line, so a new request is appended rather than the file rewritten) for `keepDays` days.
+@MainActor
+final class RequestLogStore: ObservableObject {
+    static let shared = RequestLogStore()
+    nonisolated static let keepDays = 90
+    /// Rows kept at most; the oldest go first.
+    nonisolated static let limit = 150_000
+
+    @Published private(set) var rows: [LoggedRequest] = []
+    private var unsaved: [LoggedRequest] = []
+    private var pendingSave: Task<Void, Never>?
+
+    private static var url: URL { AppPaths.support.appendingPathComponent("requests.jsonl") }
+    /// Reads and writes happen one at a time, off the main thread.
+    private static let writer = DispatchQueue(label: "tokenmeter.requests.save", qos: .utility)
+
+    private init() {
+        // The saved rows are read off the main thread; requests that finish meanwhile are added after them.
+        let url = Self.url
+        Self.writer.async {
+            let saved = Self.read(url)
+            Task { @MainActor in
+                let store = RequestLogStore.shared
+                store.rows = saved + store.rows
+            }
+        }
+    }
+
+    /// The saved rows, oldest first, without the ones past `keepDays`. Rewrites the file when it dropped some.
+    private nonisolated static func read(_ url: URL) -> [LoggedRequest] {
+        guard let data = try? Data(contentsOf: url) else { return [] }
+        let earliest = Date().timeIntervalSince1970 - Double(keepDays) * 86_400
+        let decoder = JSONDecoder()
+        var rows: [LoggedRequest] = []
+        var lines = 0
+        for line in data.split(separator: UInt8(ascii: "\n")) {
+            lines += 1
+            guard let row = try? decoder.decode(LoggedRequest.self, from: Data(line)), row.time >= earliest else { continue }
+            rows.append(row)
+        }
+        if rows.count > limit { rows.removeFirst(rows.count - limit) }
+        if rows.count != lines { try? encode(rows).write(to: url, options: .atomic) }
+        return rows
+    }
+
+    private nonisolated static func encode(_ rows: [LoggedRequest]) -> Data {
+        let encoder = JSONEncoder()
+        var data = Data()
+        for row in rows {
+            guard let line = try? encoder.encode(row) else { continue }
+            data.append(line)
+            data.append(UInt8(ascii: "\n"))
+        }
+        return data
+    }
+
+    func add(_ row: LoggedRequest) {
+        guard row.prompt + row.output > 0 else { return }
+        rows.append(row)
+        if rows.count > Self.limit + 1000 { rows.removeFirst(rows.count - Self.limit) }
+        unsaved.append(row)
+        guard pendingSave == nil else { return }
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            self?.flush(wait: false)
+        }
+    }
+
+    /// Appends the rows not on disk yet. With `wait`, returns once they are (when the app quits).
+    func flush(wait: Bool) {
+        pendingSave?.cancel()
+        pendingSave = nil
+        guard !unsaved.isEmpty else { return }
+        let data = Self.encode(unsaved), url = Self.url
+        unsaved = []
+        let write: @Sendable () -> Void = {
+            if let handle = try? FileHandle(forWritingTo: url) {
+                defer { try? handle.close() }
+                _ = try? handle.seekToEnd()
+                try? handle.write(contentsOf: data)
+            } else {
+                try? data.write(to: url, options: .atomic)
+            }
+        }
+        if wait { Self.writer.sync(execute: write) } else { Self.writer.async(execute: write) }
+    }
+}
+
+// MARK: - Activity
+
+/// How long one server was up and busy on one day, the energy the Mac's chip drew while it worked, and the
+/// tokens it wrote in that time.
+struct ServerActivity: Codable, Equatable {
+    var engine = ""
+    var model = ""
+    var port = 0
+    /// Seconds it was online while Tokenmeter ran, and seconds of those it was serving a request.
+    var up = 0.0
+    var busy = 0.0
+    /// Watt-hours the chip (CPU, GPU and neural engine) drew while it was busy, shared between the servers busy
+    /// at the same moment.
+    var wattHours = 0.0
+    /// Tokens written while Tokenmeter watched, to set against the energy.
+    var tokens = 0
+
+    mutating func add(_ other: ServerActivity) {
+        up += other.up
+        busy += other.busy
+        wattHours += other.wattHours
+        tokens += other.tokens
+    }
+}
+
+/// Server activity by day ("yyyy-MM-dd") and card, kept in `activity.json` for as long as the request log.
+@MainActor
+final class ActivityStore: ObservableObject {
+    static let shared = ActivityStore()
+
+    /// Read by the Performance page; `saved` changes when it is worth reading again.
+    private(set) var days: [String: [String: ServerActivity]] = [:]
+    @Published private(set) var saved = 0
+    private var pendingSave: Task<Void, Never>?
+
+    private static var url: URL { AppPaths.support.appendingPathComponent("activity.json") }
+    private static let writer = DispatchQueue(label: "tokenmeter.activity.save", qos: .utility)
+
+    private init() {
+        guard let data = try? Data(contentsOf: Self.url),
+              let saved = try? JSONDecoder().decode([String: [String: ServerActivity]].self, from: data) else { return }
+        let earliest = UsageStore.dayFormat.string(from: Date().addingTimeInterval(-Double(RequestLogStore.keepDays) * 86_400))
+        days = saved.filter { $0.key >= earliest }
+    }
+
+    /// Adds a stretch of one server's time: `seconds` online, busy or not, with the energy drawn and tokens written.
+    func note(_ server: ServerSnapshot, seconds: Double, busy: Bool, wattHours: Double, tokens: Int, at date: Date = Date()) {
+        let day = UsageStore.dayFormat.string(from: date)
+        var entry = days[day]?[server.placeKey] ?? ServerActivity()
+        entry.engine = server.engine
+        entry.model = server.model
+        entry.port = server.port
+        entry.up += seconds
+        if busy { entry.busy += seconds }
+        entry.wattHours += max(0, wattHours)
+        entry.tokens += max(0, tokens)
+        days[day, default: [:]][server.placeKey] = entry
+        guard pendingSave == nil else { return }
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            self?.save(wait: false)
+        }
+    }
+
+    func save(wait: Bool) {
+        guard pendingSave != nil else { return }
+        pendingSave?.cancel()
+        pendingSave = nil
+        saved += 1
+        guard let data = try? JSONEncoder().encode(days) else { return }
+        let url = Self.url
+        let write: @Sendable () -> Void = { _ = try? data.write(to: url, options: .atomic) }
+        if wait { Self.writer.sync(execute: write) } else { Self.writer.async(execute: write) }
+    }
+}
+
+// MARK: - Analysis
+
+/// What the Performance page shows, worked out from the request log and the activity record over a span of days.
+struct RequestAnalysis {
+    /// The requests of one model, one client, or everything, added up.
+    struct Group: Identifiable {
+        let id: String
+        var requests = 0
+        var prompt = 0
+        var cached = 0
+        var output = 0
+        /// Prompt tokens read with a known time, and that time, for an overall reading speed.
+        var timedPrompt = 0
+        var prefillMs = 0.0
+        var writeSpeeds: [Double] = []
+        var readSpeeds: [Double] = []
+        var firstTokens: [Double] = []
+        var wattHours = 0.0
+        var energyTokens = 0
+
+        var name: String { id }
+        /// Tokens per second written: in the middle request, and in a slow one (the 5th percentile).
+        var typicalWrite: Double? { Stats.percentile(writeSpeeds, 0.5) }
+        var slowWrite: Double? { writeSpeeds.count >= 5 ? Stats.percentile(writeSpeeds, 0.05) : nil }
+        var typicalRead: Double? { Stats.percentile(readSpeeds, 0.5) }
+        /// Seconds to the first token: in the middle request, and in a slow one (the 95th percentile).
+        var typicalFirstToken: Double? { Stats.percentile(firstTokens, 0.5) }
+        var slowFirstToken: Double? { firstTokens.count >= 5 ? Stats.percentile(firstTokens, 0.95) : nil }
+        var averagePrompt: Double? { requests > 0 ? Double(prompt) / Double(requests) : nil }
+        var averageReply: Double? { requests > 0 ? Double(output) / Double(requests) : nil }
+        /// Prompt tokens read for each token written.
+        var promptPerReply: Double? { output > 0 ? Double(prompt) / Double(output) : nil }
+        var cacheRate: Double? { prompt > 0 ? Double(cached) / Double(prompt) : nil }
+        /// Prompt tokens per second over every timed request together.
+        var overallRead: Double? { prefillMs > 0 && timedPrompt > 0 ? Double(timedPrompt) * 1000 / prefillMs : nil }
+        /// Seconds the cache saved: the time reading the cached tokens would have taken at this group's speed.
+        var cacheSavedSeconds: Double? { overallRead.map { Double(cached) / $0 } }
+        var tokensPerWattHour: Double? { wattHours > 0.01 && energyTokens > 0 ? Double(energyTokens) / wattHours : nil }
+
+        mutating func add(_ row: LoggedRequest) {
+            requests += row.requests
+            prompt += row.prompt
+            cached += row.cached
+            output += row.output
+            if let speed = row.writeSpeed, row.output >= 8 { writeSpeeds.append(speed) }
+            if let time = row.firstToken { firstTokens.append(time) }
+            if let milliseconds = row.prefillMs, milliseconds > 0, row.prompt > row.cached {
+                timedPrompt += row.prompt - row.cached
+                prefillMs += milliseconds
+                // A handful of tokens is read too quickly to time.
+                if row.prompt - row.cached >= 32 * row.requests, let speed = row.readSpeed { readSpeeds.append(speed) }
+            }
+        }
+    }
+
+    /// The middle writing speed of one model on one day.
+    struct TrendPoint: Identifiable {
+        let day: Date
+        let model: String
+        let speed: Double
+        var id: String { "\(model)|\(day.timeIntervalSince1970)" }
+    }
+
+    /// Requests whose prompts fall in one size range.
+    struct Bucket: Identifiable {
+        let id: Int
+        let label: String
+        var group: Group
+    }
+
+    /// One server card's time over the span.
+    struct Server: Identifiable {
+        let id: String
+        var activity: ServerActivity
+        var busyShare: Double? { activity.up > 0 ? activity.busy / activity.up : nil }
+        var tokensPerWattHour: Double? {
+            activity.wattHours > 0.01 && activity.tokens > 0 ? Double(activity.tokens) / activity.wattHours : nil
+        }
+    }
+
+    var all = Group(id: "All")
+    var models: [Group] = []
+    var clients: [Group] = []
+    var trend: [TrendPoint] = []
+    var buckets: [Bucket] = []
+    var servers: [Server] = []
+    /// Rows counted, and how many of them stand for several requests an engine reported together.
+    var rows = 0
+    var batchedRows = 0
+    /// Seconds of prompt reading the cache saved, model by model.
+    var cacheSavedSeconds: Double?
+    var wattHours = 0.0
+    var tokensPerWattHour: Double?
+
+    private static let bucketEdges: [(limit: Int, label: String)] = [
+        (1_000, "under 1K"), (4_000, "1K–4K"), (16_000, "4K–16K"), (64_000, "16K–64K"), (Int.max, "over 64K"),
+    ]
+
+    /// `since` is the first moment counted; nil for everything kept.
+    init(rows log: [LoggedRequest], activity: [String: [String: ServerActivity]], since: Date?) {
+        let start = since?.timeIntervalSince1970 ?? 0
+        var byModel: [String: Group] = [:], byClient: [String: Group] = [:]
+        var byDay: [String: [Double]] = [:], dayOf: [String: (day: Date, model: String)] = [:]
+        var buckets = Self.bucketEdges.enumerated().map { Bucket(id: $0.offset, label: $0.element.label, group: Group(id: $0.element.label)) }
+        let calendar = Calendar.current
+
+        for row in log where row.time >= start {
+            rows += 1
+            if row.requests > 1 { batchedRows += 1 }
+            all.add(row)
+            byModel[row.model, default: Group(id: row.model)].add(row)
+            let client = row.client ?? DayUsage.unidentified
+            byClient[client, default: Group(id: client)].add(row)
+            let size = row.prompt / max(1, row.requests)
+            if let index = Self.bucketEdges.firstIndex(where: { size < $0.limit }) { buckets[index].group.add(row) }
+            if let speed = row.writeSpeed, row.output >= 8 {
+                let day = calendar.startOfDay(for: row.date)
+                let key = "\(row.model)|\(day.timeIntervalSince1970)"
+                byDay[key, default: []].append(speed)
+                dayOf[key] = (day, row.model)
+            }
+        }
+
+        // Activity: by server card, and the energy and tokens of each model for the comparison.
+        let firstDay = since.map { UsageStore.dayFormat.string(from: $0) } ?? ""
+        var byServer: [String: ServerActivity] = [:]
+        for (day, entries) in activity where day >= firstDay {
+            for (key, entry) in entries {
+                if var sum = byServer[key] {
+                    sum.add(entry)
+                    byServer[key] = sum
+                } else {
+                    byServer[key] = entry
+                }
+                wattHours += entry.wattHours
+                all.wattHours += entry.wattHours
+                all.energyTokens += entry.wattHours > 0 ? entry.tokens : 0
+                if byModel[entry.model] != nil {
+                    byModel[entry.model]!.wattHours += entry.wattHours
+                    byModel[entry.model]!.energyTokens += entry.wattHours > 0 ? entry.tokens : 0
+                }
+            }
+        }
+        tokensPerWattHour = all.tokensPerWattHour
+        servers = byServer.map { Server(id: $0.key, activity: $0.value) }.filter { $0.activity.up >= 60 }
+            .sorted { $0.activity.busy > $1.activity.busy }
+
+        models = byModel.values.sorted { $0.requests > $1.requests }
+        clients = byClient.values.sorted { $0.requests > $1.requests }
+        self.buckets = buckets.filter { $0.group.requests > 0 }
+
+        // The trend follows the five busiest models, so the chart stays readable.
+        let charted = Set(models.prefix(5).map(\.id))
+        trend = byDay.compactMap { key, speeds -> TrendPoint? in
+            guard let place = dayOf[key], charted.contains(place.model), let speed = Stats.percentile(speeds, 0.5) else { return nil }
+            return TrendPoint(day: place.day, model: place.model, speed: speed)
+        }.sorted { ($0.day, $0.model) < ($1.day, $1.model) }
+
+        // Each model's cached tokens at its own reading speed; a model never timed uses the overall speed.
+        var saved = 0.0, any = false
+        for model in models where model.cached > 0 {
+            guard let speed = model.overallRead ?? all.overallRead else { continue }
+            saved += Double(model.cached) / speed
+            any = true
+        }
+        cacheSavedSeconds = any ? saved : nil
+    }
+}

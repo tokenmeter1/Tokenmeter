@@ -1,0 +1,90 @@
+# Development
+
+## Layout
+
+| Path | What |
+|---|---|
+| `App/` | The Mac app (SwiftUI and Swift Charts, no dependencies). Files that need no AppKit or SwiftUI are shared with Linux. |
+| `Linux/` | The Linux service's own Swift files, the KDE app and widget (`Linux/kde`), the installer and the Flatpak. See [Linux/README.md](../../Linux/README.md). |
+| `agents/` | Coding-agent reporters. See [agents/README.md](../../agents/README.md). |
+| `Tests/` | Checks for parsers and rules |
+| `icon/` | The app icon |
+| `scripts/` | Packaging and test scripts |
+
+## Building the Mac app
+
+Needs Xcode 26 or later.
+
+```sh
+./build-library-app.sh     # builds Tokenmeter.app
+scripts/package.sh         # makes dist/Tokenmeter-<version>.dmg
+pkill -x Tokenmeter        # quit a running copy before opening a new build
+```
+
+### Signing and notarizing
+
+To share the app without Gatekeeper warnings, sign and notarize it with a Developer ID Application certificate:
+
+```sh
+SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=kapitsa-notary scripts/package.sh
+```
+
+The header of `scripts/package.sh` explains the one-time notary setup.
+
+## Building for Linux
+
+`Package.swift` builds the `tokenmeter` service from the shared files in `App/` plus `Linux/*.swift`. A file in `App/` joins the Linux build when it is listed in `Package.swift`.
+
+```sh
+swift build -c release            # .build/release/tokenmeter
+scripts/package-linux.sh          # dist/Tokenmeter-<version>-linux-<arch>.tar.gz
+scripts/package-flatpak.sh        # then dist/Tokenmeter-<version>-linux-<arch>.flatpak (needs flatpak-builder)
+```
+
+No Swift on your machine? Build in Docker:
+
+```sh
+docker run --rm -v "$PWD":/src -w /src swift:6.2-noble swift build -c release
+```
+
+To work on the QML pages without a running service, use the sample answers in `Linux/kde/mock`:
+
+```sh
+cd Linux/kde
+QML_XHR_ALLOW_FILE_READ=1 qml6 app/main.qml -- --mock "file://$PWD/mock" --page usage
+```
+
+## Tests
+
+```sh
+scripts/test.sh      # builds the parsers and rules with the checks in Tests/ and runs them
+```
+
+CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds the Linux download and Flatpak, and runs the service against a stand-in llama.cpp server (`Linux/tests/fake_llama.py`). `Linux/tests/machines.sh` checks sharing the endpoint and watching another machine, with a second service standing in for it; it runs by hand against a service on port 7733 too.
+
+## Releases
+
+Pushing a tag such as `v0.2.0` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarball and the Flatpak.
+
+## Adding an engine
+
+Engines plug in through one protocol in `App/Engine.swift`:
+
+```swift
+@MainActor
+protocol InferenceEngine: AnyObject {
+    var id: String { get }           // "llamacpp"
+    var displayName: String { get }  // "llama.cpp"
+    func poll() async                // refresh; called every two seconds
+    var snapshots: [ServerSnapshot] { get }
+}
+```
+
+`ServerSnapshot` is the engine-neutral picture of one server (status, port, model, live and total tokens, requests, slots, memory, context, cache). Fill in what the engine reports and leave the rest `nil`.
+
+Most engines speak HTTP and only need to subclass `HTTPEngine` (`App/HTTPEngine.swift`), which handles finding servers, saved servers, polling, rates and Usage; the subclass reads the server's endpoints into an `EngineReading`. `App/LlamaCppEngine.swift` and `App/SplashEngine.swift` are short examples. Then:
+
+1. Add a case to `EngineKind` (`App/EngineConfig.swift`) so it can be added under Engines.
+2. Register the engine in `EngineMonitor` (`App/EngineMonitor.swift`).
+3. For Linux, list the new file in `Package.swift`.
+4. An engine that does not subclass `HTTPEngine` calls `RequestLogStore.shared.add` next to `UsageStore.shared.record`, so its finished requests reach the Performance page.

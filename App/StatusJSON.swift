@@ -1,0 +1,341 @@
+import Foundation
+
+/// What Tokenmeter says about itself to other programs: the status endpoint's JSON (`GET /status`), which the
+/// `tokenmeter` command, another Mac's Tokenmeter and the Linux service's clients all read. Foundation only,
+/// so every platform encodes the same thing.
+///
+/// Schema 1. Fields may be added; a field is never renamed or removed without raising `schema`. A figure an
+/// engine doesn't report is left out rather than sent as null or zero. Times are ISO 8601 in UTC.
+struct StatusReport: Codable, Equatable {
+    static let currentSchema = 1
+    /// The port the status endpoint listens on unless told otherwise.
+    static let defaultPort = 7733
+
+    struct Totals: Codable, Equatable {
+        var online = 0
+        var servers = 0
+        /// Generation tokens per second, every server together.
+        var throughput = 0.0
+        var tokensGenerated = 0
+        var promptTokens = 0
+        var activeRequests = 0
+        var deferredRequests = 0
+    }
+
+    struct System: Codable, Equatable {
+        var memoryTotalGB = 0.0
+        var memoryAvailableGB = 0.0
+        /// 1 normal, 2 elevated, 4 critical; 0 when unknown.
+        var memoryPressure = 0
+        var swapUsedGB = 0.0
+        /// 0 to 100.
+        var gpuPercent: Double?
+        var gpuMemoryGB: Double?
+        /// What the processor and graphics draw now, in watts, and each one's part; left out where the
+        /// machine doesn't say.
+        var powerWatts: Double?
+        var cpuWatts: Double?
+        var gpuWatts: Double?
+    }
+
+    /// Tokens counted so far today, in the machine's time zone.
+    struct Today: Codable, Equatable {
+        var requests = 0
+        /// Every prompt token, cached ones included.
+        var prompt = 0
+        var cached = 0
+        var output = 0
+        /// Days in a row with use, ending today or yesterday.
+        var streak: Int?
+    }
+
+    struct Server: Codable, Equatable, Identifiable {
+        var id: String
+        var engine: String
+        var model: String
+        var host: String
+        var port: Int
+        /// "online", "loading", "stopping", "offline" or "failed".
+        var status: String
+        var generationTPS: Double?
+        var promptTPS: Double?
+        var activeRequests: Int?
+        var deferredRequests: Int?
+        var slots: Int?
+        var requestsServed: Int?
+        var tokensGenerated: Int?
+        var promptTokens: Int?
+        var cachedTokens: Int?
+        var cacheHitRate: Double?
+        var memoryUsedGB: Double?
+        var memoryBudgetGB: Double?
+        var contextTokens: Int?
+        var usableContext: Int?
+        var contextUsedFraction: Double?
+        var version: String?
+        var startedAt: Date?
+        var warning: String?
+        /// Tokens written per second, averaged since the server started.
+        var averageGenerationTPS: Double?
+        /// One line about the process, such as "kapitsa · PID 123 · CPU 40% · RAM 20 GiB".
+        var processDetail: String?
+        /// Why, when `status` is "failed".
+        var failure: String?
+
+        var isUp: Bool { status == "online" }
+    }
+
+    /// An engine saved on this machine (added under Engines), as another machine's Tokenmeter lists it: what it
+    /// is and where it listens, never its API key or data folder.
+    struct Engine: Codable, Equatable, Identifiable {
+        var id: String
+        /// The engine kind's raw name ("llamacpp", "omlx"…) and what the app calls it ("llama.cpp", "oMLX").
+        var kind: String
+        var kindName: String
+        var name: String
+        /// As it was saved, so "127.0.0.1" for a server on the machine itself.
+        var host: String
+        var port: Int
+    }
+
+    struct Sample: Codable, Equatable {
+        var time: Date
+        var gpuPercent: Double?
+        var gpuMemoryGB: Double?
+        var memoryPercent: Double
+        /// Generation tokens per second by server `id`.
+        var throughput: [String: Double]
+    }
+
+    var schema = StatusReport.currentSchema
+    var app = "Tokenmeter"
+    var version: String?
+    /// The machine's name and chip, such as "studio" and "Apple M3 Ultra".
+    var host: String
+    var chip: String?
+    var time: Date
+    var totals = Totals()
+    var system = System()
+    var today = Today()
+    var servers: [Server] = []
+    /// The engines saved on this machine; left out when there are none.
+    var engines: [Engine]?
+    /// The last five minutes, oldest first; only when asked for (`GET /status?history=1`).
+    var history: [Sample]?
+
+    // MARK: Building one
+
+    static func server(_ snapshot: ServerSnapshot) -> Server {
+        let status: String
+        var failure: String?
+        switch snapshot.status {
+        case .online: status = "online"
+        case .loading: status = "loading"
+        case .stopping: status = "stopping"
+        case .offline: status = "offline"
+        case .failed(let reason): status = "failed"; failure = reason
+        }
+        return Server(id: snapshot.id, engine: snapshot.engine, model: snapshot.model, host: snapshot.host, port: snapshot.port,
+                      status: status, generationTPS: snapshot.generationTPS, promptTPS: snapshot.promptTPS,
+                      activeRequests: snapshot.activeRequests, deferredRequests: snapshot.deferredRequests, slots: snapshot.slots,
+                      requestsServed: snapshot.requestsServed, tokensGenerated: snapshot.tokensGenerated,
+                      promptTokens: snapshot.promptTokens, cachedTokens: snapshot.cachedTokens, cacheHitRate: snapshot.cacheHitRate,
+                      memoryUsedGB: snapshot.memoryUsedGB, memoryBudgetGB: snapshot.memoryBudgetGB,
+                      contextTokens: snapshot.contextTokens, usableContext: snapshot.usableContext,
+                      contextUsedFraction: snapshot.contextUsedFraction, version: snapshot.version, startedAt: snapshot.startedAt,
+                      warning: snapshot.warning, averageGenerationTPS: snapshot.averageGenerationTPS,
+                      processDetail: snapshot.processDetail, failure: failure)
+    }
+
+    /// The totals over a list of servers, as the Monitor's summary bar counts them.
+    static func totals(_ servers: [Server]) -> Totals {
+        var totals = Totals()
+        totals.servers = servers.count
+        totals.online = servers.filter(\.isUp).count
+        for server in servers {
+            totals.throughput += server.generationTPS ?? 0
+            totals.tokensGenerated += server.tokensGenerated ?? 0
+            totals.promptTokens += server.promptTokens ?? 0
+            totals.activeRequests += server.activeRequests ?? 0
+            totals.deferredRequests += server.deferredRequests ?? 0
+        }
+        return totals
+    }
+
+    // MARK: JSON
+
+    static var encoder: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        return encoder
+    }
+
+    static var decoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+
+    func json(pretty: Bool = false) -> Data {
+        let encoder = Self.encoder
+        if pretty { encoder.outputFormatting = [.sortedKeys, .prettyPrinted] }
+        return (try? encoder.encode(self)) ?? Data("{}".utf8)
+    }
+
+    // MARK: Prometheus
+
+    /// The same figures in the Prometheus text format (`GET /metrics`), for Grafana and the like.
+    func prometheus() -> String {
+        var lines: [String] = []
+        func gauge(_ name: String, _ help: String, _ values: [(labels: String, value: Double)], type: String = "gauge") {
+            guard !values.isEmpty else { return }
+            lines.append("# HELP tokenmeter_\(name) \(help)")
+            lines.append("# TYPE tokenmeter_\(name) \(type)")
+            for entry in values { lines.append("tokenmeter_\(name)\(entry.labels) \(Self.number(entry.value))") }
+        }
+        func escape(_ value: String) -> String {
+            value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+                .replacingOccurrences(of: "\n", with: "\\n")
+        }
+        func labels(_ server: Server) -> String {
+            "{engine=\"\(escape(server.engine))\",model=\"\(escape(server.model))\",host=\"\(escape(server.host))\",port=\"\(server.port)\"}"
+        }
+        func each(_ value: (Server) -> Double?) -> [(labels: String, value: Double)] {
+            servers.compactMap { server in value(server).map { (labels(server), $0) } }
+        }
+        gauge("servers_online", "Servers answering now.", [("", Double(totals.online))])
+        gauge("server_up", "1 while the server is online.", each { $0.isUp ? 1 : 0 })
+        gauge("generation_tokens_per_second", "Tokens being written per second.", each(\.generationTPS))
+        gauge("prompt_tokens_per_second", "Prompt tokens being read per second.", each(\.promptTPS))
+        gauge("active_requests", "Requests being served.", each { $0.activeRequests.map { Double($0) } })
+        gauge("deferred_requests", "Requests waiting for a slot.", each { $0.deferredRequests.map { Double($0) } })
+        gauge("tokens_generated_total", "Tokens written since the server started.", each { $0.tokensGenerated.map { Double($0) } }, type: "counter")
+        gauge("prompt_tokens_total", "Prompt tokens read since the server started.", each { $0.promptTokens.map { Double($0) } }, type: "counter")
+        gauge("requests_total", "Requests served since the server started.", each { $0.requestsServed.map { Double($0) } }, type: "counter")
+        gauge("model_memory_gigabytes", "Memory the model uses.", each(\.memoryUsedGB))
+        gauge("context_used_ratio", "Share of the usable context in use, 0 to 1.", each(\.contextUsedFraction))
+        gauge("gpu_utilization_percent", "GPU load, 0 to 100.", system.gpuPercent.map { [("", $0)] } ?? [])
+        gauge("gpu_memory_gigabytes", "Memory in use by the GPU.", system.gpuMemoryGB.map { [("", $0)] } ?? [])
+        gauge("power_watts", "What the processor and graphics draw now.", system.powerWatts.map { [("", $0)] } ?? [])
+        gauge("memory_available_gigabytes", "Memory the system can hand out without swapping.", [("", system.memoryAvailableGB)])
+        gauge("memory_total_gigabytes", "Physical memory.", [("", system.memoryTotalGB)])
+        gauge("memory_pressure_level", "1 normal, 2 elevated, 4 critical.", [("", Double(system.memoryPressure))])
+        gauge("swap_used_gigabytes", "Swap in use.", [("", system.swapUsedGB)])
+        gauge("today_tokens", "Tokens counted today, prompt and output.", [("{kind=\"prompt\"}", Double(today.prompt)),
+                                                                           ("{kind=\"cached\"}", Double(today.cached)),
+                                                                           ("{kind=\"output\"}", Double(today.output))])
+        gauge("today_requests", "Requests counted today.", [("", Double(today.requests))])
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    private static func number(_ value: Double) -> String {
+        value == value.rounded() && abs(value) < 1e15 ? String(Int64(value)) : String(value)
+    }
+
+    // MARK: Text
+
+    /// A few lines for a terminal: the machine, then a row per server.
+    func text() -> String {
+        var lines = ["\(host)\(chip.map { " · \($0)" } ?? "")"]
+        var system = String(format: "%.1f tok/s · %d of %d servers online", totals.throughput, totals.online, totals.servers)
+        if let gpu = self.system.gpuPercent { system += String(format: " · GPU %.0f%%", gpu) }
+        system += String(format: " · %.1f of %.0f GB free", self.system.memoryAvailableGB, self.system.memoryTotalGB)
+        lines.append(system)
+        lines.append("today: \(today.prompt + today.output) tokens in \(today.requests) requests")
+        if !servers.isEmpty { lines.append("") }
+        let width = min(48, servers.map(\.model.count).max() ?? 0)
+        for server in servers {
+            let name = server.model.count > width ? String(server.model.prefix(width - 1)) + "…" : server.model
+            let speed = server.isUp ? (server.generationTPS.map { String(format: "%.1f tok/s", $0) } ?? "online") : server.status
+            let local = server.host == "127.0.0.1" || server.host == "localhost"
+            lines.append("\(name.padding(toLength: width, withPad: " ", startingAt: 0))  \(speed.padding(toLength: 12, withPad: " ", startingAt: 0))  \(server.engine) \(local ? "" : server.host):\(server.port)")
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+}
+
+// MARK: - A machine's saved engines
+
+extension StatusReport {
+    /// The servers in this report that a saved engine stands for: the same port on the same host, where every
+    /// name for "this machine" counts as one host.
+    func servers(for engine: Engine) -> [Server] {
+        servers.filter { server in
+            server.port == engine.port && (server.host == engine.host || (OMLX.isLoopback(server.host) && OMLX.isLoopback(engine.host)))
+        }
+    }
+
+    /// Where the engine listens as another machine would say it: "studio:8080" for one on the machine itself.
+    func address(of engine: Engine) -> String {
+        "\(OMLX.isLoopback(engine.host) ? host : engine.host):\(engine.port)"
+    }
+}
+
+// MARK: - This machine's report
+
+extension StatusReport {
+    /// This machine's figures now, from the monitor and the usage history.
+    @MainActor static func current(history: Bool) -> StatusReport {
+        let monitor = EngineMonitor.shared
+        var report = StatusReport(host: machineName, time: Date())
+        report.version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        report.chip = GPUStats.chipName
+        report.servers = monitor.servers.map(StatusReport.server)
+        report.totals = StatusReport.totals(report.servers)
+        report.system = StatusReport.System(memoryTotalGB: SystemMemory.totalGB, memoryAvailableGB: SystemMemory.availableGB(),
+                                            memoryPressure: SystemMemory.pressure(), swapUsedGB: SystemMemory.swapUsedGB(),
+                                            gpuPercent: monitor.gpu.utilization, gpuMemoryGB: monitor.gpu.memoryInUseGB)
+        if let power = monitor.power {
+            report.system.powerWatts = power.watts
+            report.system.cpuWatts = power.cpu
+            report.system.gpuWatts = power.gpu
+        }
+        if let today = UsageStore.shared.usage(on: Date()) {
+            report.today = StatusReport.Today(requests: today.requests, prompt: today.prompt, cached: today.cached, output: today.output)
+        }
+        report.today.streak = UsageStore.shared.currentStreak
+        let saved = EngineConfigStore.shared.engines.map {
+            StatusReport.Engine(id: $0.id.uuidString, kind: $0.kind.rawValue, kindName: $0.kind.displayName,
+                                name: $0.name, host: $0.server, port: $0.port)
+        }
+        if !saved.isEmpty { report.engines = saved }
+        if history {
+            report.history = monitor.history.map {
+                StatusReport.Sample(time: $0.time, gpuPercent: $0.gpuPercent, gpuMemoryGB: $0.gpuMemoryGB,
+                                    memoryPercent: $0.memoryPercent, throughput: $0.throughput)
+            }
+        }
+        return report
+    }
+
+    /// "studio", from the host name without its domain.
+    static let machineName: String = {
+        var buffer = [CChar](repeating: 0, count: 256)
+        let name = gethostname(&buffer, buffer.count) == 0 ? String(cString: buffer) : ""
+        return name.split(separator: ".").first.map(String.init) ?? "This computer"
+    }()
+}
+
+/// One request to the local server.
+struct LocalRequest {
+    let method: String
+    let path: String
+    /// What follows the "?", undecoded.
+    let query: String
+    /// Header names are lowercased.
+    let headers: [String: String]
+    let body: Data
+
+    func has(query item: String) -> Bool { query.split(separator: "&").contains { $0 == item } }
+}
+
+struct LocalResponse {
+    var code = 200
+    var type = "application/json"
+    var body = Data()
+
+    static func text(_ text: String, code: Int = 200) -> LocalResponse {
+        LocalResponse(code: code, type: "text/plain; charset=utf-8", body: Data(text.utf8))
+    }
+}

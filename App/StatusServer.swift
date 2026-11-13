@@ -1,0 +1,158 @@
+import Foundation
+import Network
+
+/// The status endpoint: a small local HTTP server other programs ask for Tokenmeter's figures. Other parts of
+/// the app add their own routes to it with `route`, so the app opens one port.
+///
+/// - `GET /status`: the `StatusReport` JSON (`?history=1` adds the last five minutes of samples).
+/// - `GET /metrics`: the same figures in the Prometheus text format.
+/// - `GET /`: a line saying what this is.
+/// - `GET /shared/history`: the Usage and Performance history, only while Share Usage History is on (`SharedHistory`).
+///
+/// Off until switched on in Settings. It listens on this Mac only unless "Let Other Machines Read It" is on, which
+/// another Mac's Tokenmeter needs to show this one. It has no key: anyone who can reach the port can read the
+/// model names, speeds and token counts, and nothing else.
+@MainActor
+final class StatusEndpoint: ObservableObject {
+    static let shared = StatusEndpoint()
+
+    enum Key {
+        static let enabled = "statusEndpoint"
+        static let network = "statusEndpointNetwork"
+        static let port = "statusEndpointPort"
+    }
+
+    /// Why the endpoint isn't listening, when it should be.
+    @Published private(set) var problem: String?
+    @Published private(set) var listening = false
+    private var listener: NWListener?
+    private let queue = DispatchQueue(label: "tokenmeter.status")
+
+    typealias Handler = @MainActor (LocalRequest) -> LocalResponse
+    private var routes: [String: Handler] = [:]
+
+    private init() {
+        route("GET", "/status") { request in
+            LocalResponse(body: StatusEndpoint.report(history: request.has(query: "history=1") || request.has(query: "history=true")).json())
+        }
+        route("GET", "/metrics") { _ in
+            LocalResponse(type: "text/plain; version=0.0.4; charset=utf-8", body: Data(StatusEndpoint.report(history: false).prometheus().utf8))
+        }
+        route("GET", "/") { _ in
+            .text("Tokenmeter status endpoint. GET /status for JSON (add ?history=1 for the last five minutes), GET /metrics for Prometheus.\n")
+        }
+    }
+
+    /// Adds a route to the local server, such as `route("POST", "/v1/agent-reports") { request in … }`.
+    func route(_ method: String, _ path: String, _ handler: @escaping Handler) {
+        routes["\(method.uppercased()) \(path)"] = handler
+    }
+
+    func respond(to request: LocalRequest) -> LocalResponse {
+        if let handler = routes["\(request.method.uppercased()) \(request.path)"] { return handler(request) }
+        let known = routes.keys.contains { $0.hasSuffix(" " + request.path) }
+        return known ? .text("That method isn't answered here.\n", code: 405) : .text("Not found. Try /status or /metrics.\n", code: 404)
+    }
+
+    static var port: Int {
+        let saved = Prefs.defaults.integer(forKey: Key.port)
+        return (1...65535).contains(saved) ? saved : StatusReport.defaultPort
+    }
+
+    /// Starts, restarts or stops the listener to match the settings.
+    func apply() {
+        listener?.cancel()
+        listener = nil
+        listening = false
+        problem = nil
+        guard Prefs.defaults.bool(forKey: Key.enabled), let port = NWEndpoint.Port(rawValue: UInt16(Self.port)) else { return }
+        do {
+            let parameters = NWParameters.tcp
+            parameters.allowLocalEndpointReuse = true
+            let listener: NWListener
+            if Prefs.defaults.bool(forKey: Key.network) {
+                listener = try NWListener(using: parameters, on: port)
+            } else {
+                parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port)
+                listener = try NWListener(using: parameters)
+            }
+            listener.stateUpdateHandler = { [weak self] state in
+                Task { @MainActor in
+                    guard let self, self.listener === listener else { return }
+                    switch state {
+                    case .ready: self.listening = true
+                    case .failed(let error):
+                        self.listening = false
+                        self.problem = "Port \(Self.port) can't be opened: \(error.localizedDescription)"
+                    default: break
+                    }
+                }
+            }
+            listener.newConnectionHandler = { [queue] connection in
+                connection.start(queue: queue)
+                StatusHTTP.receive(connection, buffer: Data())
+            }
+            listener.start(queue: queue)
+            self.listener = listener
+        } catch {
+            problem = "Port \(Self.port) can't be opened: \(error.localizedDescription)"
+        }
+    }
+
+    /// This Mac's figures now.
+    static func report(history: Bool) -> StatusReport { StatusReport.current(history: history) }
+    static var machineName: String { StatusReport.machineName }
+}
+
+/// Just enough HTTP for the local server: reads one request (with its body, up to 1 MB), answers, and closes.
+enum StatusHTTP {
+    static let bodyLimit = 1_048_576
+
+    static func receive(_ connection: NWConnection, buffer: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, finished, error in
+            var buffer = buffer
+            if let data { buffer.append(data) }
+            if let end = buffer.range(of: Data("\r\n\r\n".utf8)) {
+                let head = String(decoding: buffer[..<end.lowerBound], as: UTF8.self)
+                let lines = head.split(separator: "\r\n")
+                var headers: [String: String] = [:]
+                for line in lines.dropFirst() {
+                    guard let colon = line.firstIndex(of: ":") else { continue }
+                    headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                }
+                let length = Int(headers["content-length"] ?? "") ?? 0
+                guard length <= bodyLimit else { return send(connection, .text("Too large.\n", code: 413)) }
+                let body = buffer[end.upperBound...]
+                if body.count >= length {
+                    answer(connection, line: String(lines.first ?? ""), headers: headers, body: Data(body.prefix(length)))
+                } else if error != nil || finished {
+                    connection.cancel()
+                } else {
+                    receive(connection, buffer: buffer)
+                }
+            } else if error != nil || finished || buffer.count > 65_536 {
+                connection.cancel()
+            } else {
+                receive(connection, buffer: buffer)
+            }
+        }
+    }
+
+    private static func answer(_ connection: NWConnection, line: String, headers: [String: String], body: Data) {
+        let parts = line.split(separator: " ")
+        guard parts.count >= 2 else { return send(connection, .text("Bad request\n", code: 400)) }
+        let target = String(parts[1])
+        let question = target.firstIndex(of: "?")
+        let request = LocalRequest(method: String(parts[0]), path: question.map { String(target[..<$0]) } ?? target,
+                                   query: question.map { String(target[target.index(after: $0)...]) } ?? "",
+                                   headers: headers, body: body)
+        Task { @MainActor in send(connection, StatusEndpoint.shared.respond(to: request)) }
+    }
+
+    private static func send(_ connection: NWConnection, _ response: LocalResponse) {
+        let reasons = [200: "OK", 204: "No Content", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 500: "Internal Server Error", 405: "Method Not Allowed", 413: "Payload Too Large"]
+        var data = Data("HTTP/1.1 \(response.code) \(reasons[response.code] ?? "OK")\r\nContent-Type: \(response.type)\r\nContent-Length: \(response.body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".utf8)
+        data.append(response.body)
+        connection.send(content: data, completion: .contentProcessed { _ in connection.cancel() })
+    }
+}

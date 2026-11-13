@@ -1,0 +1,376 @@
+import Foundation
+#if canImport(SwiftUI)
+import AppKit
+import SwiftUI
+#endif
+
+/// The kinds of inference engine the user can add. Add a case when another engine gets an `InferenceEngine`.
+enum EngineKind: String, Codable, CaseIterable, Identifiable {
+    case kapitsa
+    case omlx
+    case mtplx
+    case splash
+    case vllm
+    case llamacpp
+    case lmstudio
+    case ollama
+    case lemonade
+    case ninfer
+
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .kapitsa: return "Kapitsa"
+        case .omlx: return "oMLX"
+        case .mtplx: return "MTPLX"
+        case .splash: return "Splash"
+        case .vllm: return "vLLM"
+        case .llamacpp: return "llama.cpp"
+        case .lmstudio: return "LM Studio"
+        case .ollama: return "Ollama"
+        case .lemonade: return "Lemonade"
+        case .ninfer: return "NInfer"
+        }
+    }
+    /// The port the engine serves on unless told otherwise.
+    var defaultPort: Int {
+        switch self {
+        case .kapitsa, .llamacpp, .ninfer: return 8080
+        case .omlx, .mtplx, .splash, .vllm: return 8000
+        case .lmstudio: return 1234
+        case .ollama: return 11434
+        case .lemonade: return 13305
+        }
+    }
+    /// Whether the server may need an API key: oMLX for its admin API, Kapitsa to ask an older server its model,
+    /// the others when they were started with one.
+    var usesAPIKey: Bool { true }
+    /// Whether the engine runs only on Apple silicon Macs. On Linux it is added by the Mac's address and read over
+    /// the network; what it finds through files and processes on its own machine isn't there.
+    var appleSiliconOnly: Bool { [.kapitsa, .omlx, .mtplx, .splash].contains(self) }
+    /// Whether the engine keeps its state in a data folder on this Mac (Kapitsa's KAPITSA_HOME).
+    var usesDataFolder: Bool { self == .kapitsa }
+    /// What the Add/Edit Engine sheet says under the fields about where the figures come from.
+    var note: String? {
+        switch self {
+        case .kapitsa:
+            #if os(macOS)
+            return nil
+            #else
+            return "Over the network Kapitsa says only which model it serves. For live speed, requests and totals, also run Tokenmeter on that Mac with its status endpoint on and Let Other Machines Read It switched on (port 7733)."
+            #endif
+        case .omlx:
+            return "Live speed comes from oMLX's admin API, which needs the server's main API key. Without it the card shows totals, requests and memory."
+        case .mtplx:
+            return "Figures come from MTPLX's dashboard snapshot (/v1/mtplx/snapshot). Add the API key if the server was started with --api-key."
+        case .splash:
+            return "Figures come from Splash's /status. Add the API key if the server has one (SPLASH_API_KEY, or the Splash app's key)."
+        case .vllm:
+            return "Works with vLLM (its Prometheus /metrics) and vllm-mlx (its /v1/status). Add the API key if the server was started with --api-key."
+        case .llamacpp:
+            return "Start llama-server with --metrics for speed and token totals; without it the card shows the model, slots and requests from /props and /slots."
+        case .lmstudio:
+            return "Figures come from LM Studio's /api/v1/models: the loaded model, its context and parallel slots. LM Studio reports no live speed. Add the API token if \"Require authentication\" is on."
+        case .ollama:
+            return "Figures come from Ollama's /api/ps: the models in memory, their size, context and how much is on the GPU. Ollama reports no live speed or token counts. It needs no key unless a proxy in front of it asks for one."
+        case .lemonade:
+            return "Figures come from Lemonade's /api/v1/health, /stats and /system-stats: the loaded model, live speed, totals and the GPU's memory. Lemonade before its 2026 releases listened on 8000 and reports no totals. Add the key if LEMONADE_API_KEY is set."
+        case .ninfer:
+            #if os(macOS)
+            return "NInfer runs on Linux with an NVIDIA GPU: add it by that machine's address (start ninfer-serve with --host 0.0.0.0). Figures come from its /metrics and /monitor/info. Add the API key if it was started with --api-key."
+            #else
+            return "Figures come from ninfer-serve's /metrics and /monitor/info. Add the API key if it was started with --api-key (or server.api_key in its config)."
+            #endif
+        }
+    }
+}
+
+/// One inference engine the user added in the sidebar's Engines section.
+struct EngineConfig: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var kind: EngineKind
+    var name: String
+    var server: String
+    var port: Int
+    /// The key the server expects, for engines that need one; nil when none is set.
+    var apiKey: String?
+    /// Kapitsa's data folder (KAPITSA_HOME) when it isn't the default; nil for the default or other engines.
+    var dataFolder: String?
+
+    var address: String { "\(server):\(port)" }
+    /// The key this server's use is recorded under in `UsageStore`.
+    var usageKey: String { UsageStore.serverKey(host: server, port: port) }
+}
+
+/// The user's saved engines, kept in UserDefaults as JSON.
+@MainActor
+final class EngineConfigStore: ObservableObject {
+    static let shared = EngineConfigStore()
+    nonisolated static let key = "engineConfigs"
+
+    @Published private(set) var engines: [EngineConfig] = []
+    #if canImport(SwiftUI)
+    /// The Add/Edit Engine sheet being shown, and the engine awaiting delete confirmation.
+    @Published var editing: EngineEditor.Draft?
+    @Published var deleting: EngineConfig?
+    #endif
+
+    private init() {
+        if let data = Prefs.defaults.data(forKey: Self.key),
+           let saved = try? JSONDecoder().decode([EngineConfig].self, from: data) {
+            engines = saved
+        }
+    }
+
+    /// Adds the engine, or replaces the saved one with the same id.
+    func save(_ engine: EngineConfig) {
+        if let index = engines.firstIndex(where: { $0.id == engine.id }) {
+            engines[index] = engine
+        } else {
+            engines.append(engine)
+        }
+        persist()
+    }
+
+    func delete(_ engine: EngineConfig) {
+        engines.removeAll { $0.id == engine.id }
+        #if canImport(SwiftUI)
+        if AppStore.shared.engine == engine.id { AppStore.shared.engine = nil }
+        #endif
+        persist()
+    }
+
+    private func persist() {
+        if let data = try? JSONEncoder().encode(engines) { Prefs.defaults.set(data, forKey: Self.key) }
+        #if os(Linux)
+        // The Linux service can be stopped at any moment, and its Foundation writes settings out only when asked.
+        Prefs.defaults.synchronize()
+        #endif
+    }
+}
+
+#if canImport(SwiftUI)
+// MARK: - Sidebar
+
+/// The sidebar's Engines section: a + in the header and one row per saved engine with edit and delete on
+/// hover, then the engines saved on other machines' Tokenmeters, marked as theirs and without either. The
+/// sheet and the delete confirmation they open are attached outside the list by `engineSheets()`.
+struct EnginesSection: View {
+    @ObservedObject var store = EngineConfigStore.shared
+    @ObservedObject var fleet = FleetStore.shared
+
+    var body: some View {
+        Section {
+            if store.engines.isEmpty && fleet.sharedEngines.isEmpty {
+                Text("No engines yet").font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(store.engines) { engine in
+                // The tag must stay the outermost modifier, or the row can't be selected (see MainWindow.row).
+                EngineRow(engine: engine,
+                          onEdit: { store.editing = .init(original: engine) },
+                          onDelete: { store.deleting = engine })
+                    .tag(SidebarItem.engine(engine.id))
+            }
+            // The engines saved on the other machines watched from here: listed, never edited or deleted here.
+            ForEach(fleet.sharedEngines) { shared in
+                RemoteEngineRow(shared: shared)
+                    .tag(SidebarItem.remoteEngine(machine: shared.machine, id: shared.engine.id))
+            }
+        } header: {
+            HStack {
+                Text("Engines")
+                Spacer()
+                Button { store.editing = .init(original: nil) } label: { Image(systemName: "plus") }
+                    .buttonStyle(.borderless)
+                    .help("Add Engine")
+                    .accessibilityLabel("Add Engine")
+            }
+        }
+    }
+}
+
+/// Presents the Add/Edit Engine sheet and the delete confirmation. Attach it outside the sidebar `List`:
+/// modifiers on a list `Section` are applied to each of its rows, which presented the sheet more than once.
+private struct EngineSheets: ViewModifier {
+    @ObservedObject var store = EngineConfigStore.shared
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $store.editing) { draft in
+                EngineEditor(original: draft.original) { store.save($0) }
+            }
+            .alert("Are you sure you want to delete “\(store.deleting?.name ?? "")”?",
+                   isPresented: Binding(get: { store.deleting != nil }, set: { if !$0 { store.deleting = nil } }),
+                   presenting: store.deleting) { engine in
+                Button("Delete", role: .destructive) { store.delete(engine) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("It will be removed from Tokenmeter. The server itself is not affected.")
+            }
+    }
+}
+
+extension View {
+    func engineSheets() -> some View { modifier(EngineSheets()) }
+}
+
+private struct EngineRow: View {
+    let engine: EngineConfig
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Label(engine.name, systemImage: "cpu").lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 4)
+            if hovering {
+                Button(action: onEdit) { Image(systemName: "pencil") }
+                    .help("Edit")
+                    .accessibilityLabel("Edit \(engine.name)")
+                Button(action: onDelete) { Image(systemName: "trash") }
+                    .help("Delete")
+                    .accessibilityLabel("Delete \(engine.name)")
+            }
+        }
+        .buttonStyle(.borderless)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .help("\(engine.kind.displayName) · \(engine.address)")
+        .contextMenu {
+            Button("Edit…", action: onEdit)
+            Button("Delete…", role: .destructive, action: onDelete)
+        }
+        .accessibilityAction(named: "Edit", onEdit)
+        .accessibilityAction(named: "Delete", onDelete)
+    }
+}
+
+/// An engine saved on another machine's Tokenmeter: its name with a mark saying whose it is. It has no edit or
+/// delete, here or in a menu, because it isn't this Mac's to change.
+private struct RemoteEngineRow: View {
+    let shared: FleetStore.SharedEngine
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Label(shared.engine.name, systemImage: "cpu").lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 4)
+            Image(systemName: "network").font(.caption).foregroundStyle(.secondary)
+                .accessibilityLabel("From \(shared.machineName)’s Tokenmeter")
+        }
+        .contentShape(Rectangle())
+        .help("\(shared.engine.kindName) · \(shared.address) · from \(shared.machineName)’s Tokenmeter. Edit or remove it on that machine.")
+    }
+}
+
+// MARK: - Add / Edit sheet
+
+struct EngineEditor: View {
+    /// What the sheet opens on: a saved engine to edit, or nil to add one.
+    struct Draft: Identifiable {
+        let id = UUID()
+        let original: EngineConfig?
+    }
+
+    let original: EngineConfig?
+    let onSave: (EngineConfig) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var kind: EngineKind
+    @State private var name: String
+    @State private var server: String
+    @State private var port: String
+    @State private var apiKey: String
+    @State private var dataFolder: String
+
+    init(original: EngineConfig?, onSave: @escaping (EngineConfig) -> Void) {
+        self.original = original
+        self.onSave = onSave
+        _kind = State(initialValue: original?.kind ?? .kapitsa)
+        _name = State(initialValue: original?.name ?? "")
+        _server = State(initialValue: original?.server ?? "")
+        _port = State(initialValue: original.map { String($0.port) } ?? "")
+        _apiKey = State(initialValue: original?.apiKey ?? "")
+        _dataFolder = State(initialValue: original?.dataFolder ?? "")
+    }
+
+    private var portNumber: Int? {
+        guard let value = Int(port.trimmingCharacters(in: .whitespaces)), (1...65535).contains(value) else { return nil }
+        return value
+    }
+
+    private var canSave: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty
+            && !server.trimmingCharacters(in: .whitespaces).isEmpty
+            && portNumber != nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(original == nil ? "Add Engine" : "Edit Engine").font(.headline)
+                Text(original == nil ? "Connect Tokenmeter to an inference engine server."
+                                     : "Change how Tokenmeter reaches this engine.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Form {
+                Picker("Engine", selection: $kind) {
+                    ForEach(EngineKind.allCases) { Text($0.displayName).tag($0) }
+                }
+                TextField("Name", text: $name, prompt: Text("e.g. Studio Mac"))
+                TextField("Server", text: $server, prompt: Text("127.0.0.1 or hostname"))
+                TextField("Port", text: $port, prompt: Text(String(kind.defaultPort)))
+                if kind.usesAPIKey {
+                    SecureField("API Key", text: $apiKey, prompt: Text("Optional"))
+                }
+                if kind.usesDataFolder {
+                    LabeledContent("Data Folder") {
+                        HStack {
+                            Text(dataFolder.isEmpty ? "~/.cache/kapitsa (default)" : dataFolder)
+                                .lineLimit(1).truncationMode(.middle)
+                            Spacer(minLength: 4)
+                            Button("Choose…") {
+                                let panel = NSOpenPanel()
+                                panel.canChooseDirectories = true
+                                panel.canChooseFiles = false
+                                if panel.runModal() == .OK, let url = panel.url { dataFolder = url.path }
+                            }
+                            if !dataFolder.isEmpty { Button("Reset") { dataFolder = "" } }
+                        }
+                    }
+                }
+            }
+            .formStyle(.columns)
+            if kind == .kapitsa {
+                Text("Kapitsa servers on this Mac are found through the run/ and logs/ folders in the data folder; change it only if you set KAPITSA_HOME. The API key is used only to ask an older Kapitsa (no control socket) which model it serves.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if let note = kind.note {
+                Text(note)
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    guard let portNumber else { return }
+                    var engine = original ?? EngineConfig(kind: kind, name: "", server: "", port: portNumber)
+                    engine.kind = kind
+                    engine.name = name.trimmingCharacters(in: .whitespaces)
+                    engine.server = server.trimmingCharacters(in: .whitespaces)
+                    engine.port = portNumber
+                    let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                    engine.apiKey = kind.usesAPIKey && !key.isEmpty ? key : nil
+                    engine.dataFolder = kind.usesDataFolder && !dataFolder.isEmpty ? dataFolder : nil
+                    onSave(engine)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canSave)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+    }
+}
+#endif

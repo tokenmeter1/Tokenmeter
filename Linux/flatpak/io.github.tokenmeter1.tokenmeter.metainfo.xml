@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.tokenmeter1.tokenmeter</id>
+  <name>Tokenmeter</name>
+  <summary>Watch the local inference servers on this computer</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.tokenmeter1">
+    <name>tokenmeter1</name>
+  </developer>
+  <description>
+    <p>
+      Tokenmeter watches the language-model servers running on this computer (llama.cpp, Ollama, vLLM,
+      LM Studio and others) and shows their speed, the tokens they read and write, and the GPU and memory they use.
+    </p>
+    <p>
+      It also keeps a history of usage by day, compares it with what cloud models would have cost, and can raise
+      alerts when a server goes down. A Plasma widget shows the same figures in the system tray.
+    </p>
+    <p>
+      To find the servers, Tokenmeter runs a small service outside the sandbox, started as a systemd user service
+      the first time the window opens. Run "flatpak run io.github.tokenmeter1.tokenmeter --remove-host" before
+      uninstalling to remove it.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.tokenmeter1.tokenmeter.desktop</launchable>
+  <url type="homepage">https://github.com/tokenmeter1/Tokenmeter</url>
+  <url type="bugtracker">https://github.com/tokenmeter1/Tokenmeter/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

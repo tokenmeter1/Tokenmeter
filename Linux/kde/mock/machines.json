@@ -1,0 +1,88 @@
+{
+  "machines": [
+    {
+      "address": "studio.local",
+      "online": true,
+      "seen": "2026-11-13T19:00:00Z",
+      "report": {
+        "schema": 1,
+        "app": "Tokenmeter",
+        "version": "0.9.0",
+        "host": "studio",
+        "chip": "Apple M3 Ultra",
+        "time": "2026-11-13T19:00:00Z",
+        "totals": {
+          "online": 2,
+          "servers": 2,
+          "throughput": 96.4,
+          "tokensGenerated": 812000,
+          "promptTokens": 9200000,
+          "activeRequests": 2,
+          "deferredRequests": 0
+        },
+        "system": {
+          "memoryTotalGB": 192,
+          "memoryAvailableGB": 61,
+          "memoryPressure": 1,
+          "swapUsedGB": 0,
+          "gpuPercent": 78,
+          "gpuMemoryGB": 112
+        },
+        "today": {
+          "requests": 418,
+          "prompt": 7400000,
+          "cached": 5100000,
+          "output": 612000,
+          "streak": 12
+        },
+        "servers": [
+          {
+            "id": "kapitsa:a:8000",
+            "engine": "Kapitsa",
+            "model": "Qwen3-235B-A22B-4bit",
+            "host": "127.0.0.1",
+            "port": 8000,
+            "status": "online",
+            "generationTPS": 61.2
+          },
+          {
+            "id": "omlx:local:8001",
+            "engine": "oMLX",
+            "model": "gemma-3-27b-it-qat",
+            "host": "127.0.0.1",
+            "port": 8001,
+            "status": "online",
+            "generationTPS": 35.2
+          }
+        ],
+        "engines": [
+          {
+            "id": "5B1E0B0C-6C1B-4B55-9B5E-0D6B0F6A1C11",
+            "kind": "kapitsa",
+            "kindName": "Kapitsa",
+            "name": "Kapitsa on the Studio",
+            "host": "127.0.0.1",
+            "port": 8000
+          },
+          {
+            "id": "9D2F7A44-1E0A-4C3B-8F5D-2A7C4E9B3D22",
+            "kind": "llamacpp",
+            "kindName": "llama.cpp",
+            "name": "Coder (llama.cpp)",
+            "host": "127.0.0.1",
+            "port": 8081
+          }
+        ]
+      },
+      "sharesHistory": true,
+      "cards": [
+        "kapitsa:a:8000",
+        "omlx:local:8001"
+      ]
+    },
+    {
+      "address": "192.168.1.44:7733",
+      "online": false
+    }
+  ]
+}

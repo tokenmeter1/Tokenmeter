@@ -1,0 +1,148 @@
+{
+ "servers": [
+  {
+   "id": "llamacpp:local:8080",
+   "place": "llamacpp:8080",
+   "apiURL": "http://127.0.0.1:8080/v1",
+   "firstToken": 0.38,
+   "firstTokenSlow": 1.9,
+   "averagePromptTPS": 1790,
+   "finishReasons": {
+    "stop": 182,
+    "length": 11,
+    "abort": 3
+   },
+   "batchUnit": "",
+   "peakContext": 31200,
+   "requests": [
+    {
+     "time": 1763059993,
+     "client": "opencode",
+     "prompt": 18240,
+     "cached": 16780,
+     "output": 412,
+     "firstMs": 380,
+     "readSpeed": 1840,
+     "speed": 41.8,
+     "finish": "stop"
+    },
+    {
+     "time": 1763059953,
+     "client": "Open WebUI",
+     "prompt": 6120,
+     "cached": 2448,
+     "output": 96,
+     "firstMs": 1240,
+     "readSpeed": 1612,
+     "speed": 44.2,
+     "finish": "stop"
+    },
+    {
+     "time": 1763059913,
+     "client": "opencode",
+     "prompt": 31200,
+     "cached": 30264,
+     "output": 1280,
+     "firstMs": 210,
+     "readSpeed": 2210,
+     "speed": 38.6,
+     "finish": "length"
+    },
+    {
+     "time": 1763059873,
+     "client": "curl",
+     "prompt": 2210,
+     "cached": 0,
+     "output": 58,
+     "firstMs": 640,
+     "readSpeed": 1490,
+     "speed": 45.1,
+     "finish": "stop"
+    },
+    {
+     "time": 1763059833,
+     "client": "opencode",
+     "prompt": 12800,
+     "cached": 11264,
+     "output": 730,
+     "firstMs": 290,
+     "readSpeed": 1905,
+     "speed": 40.3,
+     "finish": "stop"
+    },
+    {
+     "time": 1763059793,
+     "client": "Open WebUI",
+     "prompt": 940,
+     "cached": 94,
+     "output": 22,
+     "firstMs": 95,
+     "readSpeed": 1700,
+     "speed": 46.0,
+     "finish": "stop"
+    }
+   ]
+  },
+  {
+   "id": "vllm:local:8000",
+   "place": "vllm:8000",
+   "apiURL": "http://127.0.0.1:8000/v1",
+   "firstToken": 0.21,
+   "firstTokenSlow": 0.74,
+   "queueWait": 0.04,
+   "averagePromptTPS": 5210,
+   "finishReasons": {
+    "stop": 940,
+    "length": 38
+   },
+   "preemptions": 2,
+   "batchSize": 3.4,
+   "batchUnit": "slots/step",
+   "requests": []
+  },
+  {
+   "id": "lmstudio:local:1234:qwen3",
+   "place": "lmstudio:1234:qwen3",
+   "apiURL": "http://127.0.0.1:1234/v1",
+   "finishReasons": {},
+   "batchUnit": "",
+   "requests": []
+  }
+ ],
+ "named": [
+  {
+   "time": 1763059988,
+   "client": "opencode",
+   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+   "prompt": 18240,
+   "cached": 16780,
+   "output": 412,
+   "firstMs": 380,
+   "speed": 41.8
+  },
+  {
+   "time": 1763059905,
+   "client": "Zed",
+   "model": "qwen3-8b",
+   "prompt": 2210,
+   "cached": 0,
+   "output": 58,
+   "firstMs": 640,
+   "speed": 88.2
+  },
+  {
+   "time": 1763059740,
+   "client": "Open WebUI",
+   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+   "prompt": 6120,
+   "cached": 2448,
+   "output": 96,
+   "firstMs": 1240,
+   "speed": 44.2
+  }
+ ],
+ "order": [
+  "vllm:8000",
+  "llamacpp:8080"
+ ]
+}

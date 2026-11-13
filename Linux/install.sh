@@ -1,0 +1,170 @@
+#!/bin/sh
+# Installs Tokenmeter for this user on Linux: the `tokenmeter` service (started at login), the app, and the
+# Plasma widget. Nothing is installed system-wide and no root is needed.
+#
+#   Linux/install.sh              install or update
+#   Linux/install.sh --uninstall  remove everything but the usage history
+#
+# The service is taken from a `tokenmeter` binary next to this script (as in a release download), else built
+# from source with `swift build`, which needs the Swift toolchain (https://www.swift.org/install/linux).
+# SWIFT=/path/to/swift picks a toolchain when the `swift` in your PATH is something else.
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+bin="$HOME/.local/bin"
+share="${XDG_DATA_HOME:-$HOME/.local/share}"
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+applet=io.github.tokenmeter1.tokenmeter
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# Sets $swift to a Swift toolchain that can build packages. A command named `swift` is not always one: the
+# OpenStack Swift client (python-swiftclient) installs the same name, so every candidate is asked for its
+# package manager. $SWIFT names a toolchain to use; $impostor is a `swift` that turned out to be something else.
+swift=""
+impostor=""
+find_swift() {
+  candidates="${SWIFT:-}"
+  old_ifs=$IFS; IFS=:
+  for dir in $PATH; do candidates="$candidates:${dir:-.}/swift"; done
+  candidates="$candidates:${SWIFTLY_BIN_DIR:-$share/swiftly/bin}/swift:$HOME/.swiftly/bin/swift:/usr/libexec/swift/bin/swift:/opt/swift/usr/bin/swift:/usr/local/swift/usr/bin/swift"
+  for candidate in $candidates; do
+    [ -n "$candidate" ] && [ -x "$candidate" ] && [ ! -d "$candidate" ] || continue
+    if "$candidate" build --version 2>/dev/null | grep -q "Swift Package Manager"; then
+      swift=$candidate; IFS=$old_ifs; return 0
+    fi
+    [ -n "$impostor" ] || impostor=$candidate
+  done
+  IFS=$old_ifs
+  return 1
+}
+
+if [ "${1:-}" = "--uninstall" ]; then
+  if have systemctl; then systemctl --user disable --now tokenmeter.service 2>/dev/null || true; fi
+  if have kpackagetool6; then kpackagetool6 -t Plasma/Applet -r "$applet" 2>/dev/null || true; fi
+  rm -f "$bin/tokenmeter" "$bin/tokenmeter-app" "$bin/tokenmeter-window" "$config/systemd/user/tokenmeter.service" \
+        "$share/applications/tokenmeter.desktop" "$share/icons/hicolor/scalable/apps/tokenmeter.svg"
+  rm -rf "$share/tokenmeter-kde" "${XDG_CACHE_HOME:-$HOME/.cache}/tokenmeter-window"
+  echo "Tokenmeter is removed. Your usage history is kept in $share/Tokenmeter."
+  exit 0
+fi
+
+# The service.
+mkdir -p "$bin"
+if [ -x "$here/tokenmeter" ]; then
+  built="$here/tokenmeter"
+elif find_swift; then
+  echo "Building the tokenmeter service with $swift…"
+  (cd "$here/.." && "$swift" build -c release --static-swift-stdlib)
+  built="$here/../.build/release/tokenmeter"
+else
+  echo "There is no tokenmeter binary next to this script and no Swift toolchain to build one." >&2
+  if [ -n "$impostor" ]; then
+    if "$impostor" --version 2>&1 | grep -qi swiftclient; then
+      echo "$impostor is not the Swift compiler: it is the OpenStack Swift client (python-swiftclient), which has the same name." >&2
+    else
+      echo "$impostor is not a Swift toolchain that can build packages (it has no \`swift build\`)." >&2
+    fi
+  fi
+  echo "Download a Linux release from https://github.com/tokenmeter1/Tokenmeter/releases, or install Swift and run this again:" >&2
+  if have dnf; then
+    echo "  Fedora: sudo dnf install swift-lang, or swiftly from https://www.swift.org/install/linux" >&2
+  else
+    echo "  https://www.swift.org/install/linux" >&2
+  fi
+  echo "If Swift is installed somewhere this script did not look, name it: SWIFT=/path/to/swift Linux/install.sh" >&2
+  exit 1
+fi
+if have systemctl; then systemctl --user stop tokenmeter.service 2>/dev/null || true; fi
+install -m 755 "$built" "$bin/tokenmeter"
+
+# The app: its pages, a launcher, a menu entry and the icon.
+rm -rf "$share/tokenmeter-kde"
+mkdir -p "$share/tokenmeter-kde" "$share/applications" "$share/icons/hicolor/scalable/apps"
+cp -R "$here/kde/ui" "$here/kde/app" "$share/tokenmeter-kde/"
+cp "$here/kde/tokenmeter.svg" "$share/icons/hicolor/scalable/apps/tokenmeter.svg"
+# The menu entry names the launcher by its full path, since ~/.local/bin is not in every session's PATH.
+sed "s|^Exec=.*|Exec=$bin/tokenmeter-app|" "$here/kde/tokenmeter.desktop" > "$share/applications/tokenmeter.desktop"
+# The window: a small Qt program (Linux/flatpak/window) when this computer can compile it, because it names its
+# window after tokenmeter.desktop and Plasma then shows Tokenmeter's icon in the task bar. Otherwise Qt's `qml` tool
+# opens the pages, which works the same but calls its window "org.qt-project.qml", so the task bar icon is generic.
+window=""
+rm -f "$bin/tokenmeter-window"
+for dir in "$here/window" "$here/flatpak/window"; do
+  if [ -f "$dir/main.cpp" ]; then window_src=$dir; break; fi
+done
+if [ -n "${window_src:-}" ] && have cmake && { have c++ || have g++ || have clang++; }; then
+  build="${XDG_CACHE_HOME:-$HOME/.cache}/tokenmeter-window"
+  rm -rf "$build"
+  mkdir -p "$build"
+  echo "Building the Tokenmeter window…"
+  if cmake -S "$window_src" -B "$build" -DCMAKE_BUILD_TYPE=Release -DTOKENMETER_ID=tokenmeter \
+       -DTOKENMETER_QML_PATH="$share/tokenmeter-kde/app/main.qml" >"$build/log.txt" 2>&1 \
+     && cmake --build "$build" >>"$build/log.txt" 2>&1; then
+    install -m 755 "$build/tokenmeter-window" "$bin/tokenmeter-window"
+    window=built
+  fi
+fi
+cat > "$bin/tokenmeter-app" <<LAUNCHER
+#!/bin/sh
+# Opens the Tokenmeter window: the compiled one if install.sh built it, else with Qt's QML runtime.
+if [ -x "$bin/tokenmeter-window" ]; then
+  exec "$bin/tokenmeter-window" "\$@"
+fi
+for qml in qml6 qml-qt6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml; do
+  if command -v "\$qml" >/dev/null 2>&1; then
+    exec "\$qml" "$share/tokenmeter-kde/app/main.qml" -- "\$@"
+  fi
+done
+message="Tokenmeter needs Qt 6's QML runtime. Install qt6-declarative (Arch), qml-qt6 (Debian, Ubuntu, KDE neon), qt6-qtdeclarative-devel (Fedora) or qt6-declarative-tools (openSUSE)."
+echo "\$message" >&2
+command -v kdialog >/dev/null 2>&1 && kdialog --title Tokenmeter --error "\$message"
+exit 1
+LAUNCHER
+chmod 755 "$bin/tokenmeter-app"
+# Plasma reads the new menu entry and icon now rather than at the next login.
+if have kbuildsycoca6; then kbuildsycoca6 >/dev/null 2>&1 || true; fi
+
+# The service starts at login and now.
+if have systemctl && systemctl --user show-environment >/dev/null 2>&1; then
+  mkdir -p "$config/systemd/user"
+  cp "$here/tokenmeter.service" "$config/systemd/user/tokenmeter.service"
+  systemctl --user daemon-reload
+  systemctl --user enable --now tokenmeter.service
+  started="The service is running and starts at login (systemctl --user status tokenmeter)."
+else
+  started="This system has no systemd user session, so start the service yourself: tokenmeter serve"
+fi
+
+# The Plasma widget, with its own copy of the shared pages.
+widget="No Plasma 6 found (kpackagetool6), so the tray widget was not installed."
+if have kpackagetool6; then
+  package=$(mktemp -d)
+  cp -R "$here/kde/plasmoid/." "$package/"
+  cp -R "$here/kde/ui" "$package/contents/ui/shared"
+  if kpackagetool6 -t Plasma/Applet -u "$package" >/dev/null 2>&1 || kpackagetool6 -t Plasma/Applet -i "$package" >/dev/null 2>&1; then
+    widget="The widget is installed: right-click the system tray › Configure System Tray › Entries, or add \"Tokenmeter\" to a panel. After an update, log out and in (or run: systemctl --user restart plasma-plasmashell)."
+  else
+    widget="The tray widget could not be installed with kpackagetool6."
+  fi
+  rm -rf "$package"
+fi
+
+echo
+echo "Tokenmeter is installed."
+echo "  $started"
+echo "  Open the app from the menu, or run: tokenmeter-app"
+if [ -z "$window" ]; then
+  echo "  The window opens with Qt's qml tool, so the task bar shows a generic icon for it. To get Tokenmeter's icon,"
+  echo "  install CMake, a C++ compiler and Qt 6's development files, then run this script again:"
+  if have dnf; then echo "    sudo dnf install cmake gcc-c++ qt6-qtdeclarative-devel"
+  elif have pacman; then echo "    sudo pacman -S --needed cmake gcc qt6-declarative"
+  elif have apt-get; then echo "    sudo apt install cmake g++ qt6-declarative-dev qt6-base-dev"
+  elif have zypper; then echo "    sudo zypper install cmake gcc-c++ qt6-declarative-devel"
+  fi
+  if [ -f "${XDG_CACHE_HOME:-$HOME/.cache}/tokenmeter-window/log.txt" ]; then
+    echo "    (why the last attempt failed: ${XDG_CACHE_HOME:-$HOME/.cache}/tokenmeter-window/log.txt)"
+  fi
+fi
+echo "  $widget"
+case ":$PATH:" in *":$bin:"*) ;; *) echo "  $bin is not in your PATH; add it to use the tokenmeter command by name." ;; esac

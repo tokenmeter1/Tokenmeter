@@ -1,0 +1,42 @@
+#!/bin/bash
+# Opens Tokenmeter from the Flatpak, after making sure the tokenmeter service runs on the computer itself.
+#
+# The service can't do its job inside the sandbox: it finds inference servers by their processes, and a Flatpak
+# sees only its own. So the Flatpak carries the service and starts it outside the sandbox (flatpak-spawn --host),
+# where host-setup.sh installs it as a systemd user service, as Linux/install.sh does, and adds the Plasma widget.
+#
+#   tokenmeter-app [--page usage]   open the window (on a page)
+#   tokenmeter-app --remove-host    stop the service and remove the widget, before `flatpak uninstall`
+#
+# TOKENMETER_NO_SERVICE=1 opens the window without touching the service.
+
+version=@VERSION@
+
+# Where this Flatpak's files are seen from outside the sandbox. app-path names this exact build
+# (…/app/<id>/<arch>/<branch>/<commit>/files); its "active" sibling follows updates, so the service started from
+# it is the newest after an update.
+host_files() {
+    local path
+    path=$(sed -n 's/^app-path=//p' /.flatpak-info 2>/dev/null)
+    [ -n "$path" ] && echo "${path%/*/files}/active/files"
+}
+
+host_setup() {
+    local files
+    files=$(host_files) || return 1
+    flatpak-spawn --host sh "$files/share/tokenmeter/host-setup.sh" "$@" "$files" "$version"
+}
+
+if [ "${1:-}" = "--remove-host" ]; then
+    host_setup --remove
+    exit
+fi
+
+if [ -z "${TOKENMETER_NO_SERVICE:-}" ]; then
+    if ! host_setup; then
+        echo "Tokenmeter could not start its service outside the sandbox, so the window will show no servers." >&2
+        echo "It needs to talk to org.freedesktop.Flatpak (check the app's permissions, for example in Flatseal)." >&2
+    fi
+fi
+
+exec tokenmeter-window "$@"

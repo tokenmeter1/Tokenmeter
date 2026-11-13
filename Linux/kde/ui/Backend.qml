@@ -1,0 +1,287 @@
+import QtQuick
+
+// Reads the tokenmeter service's live state on a timer: the status endpoint's JSON, schema 1 (StatusReport in
+// App/StatusJSON.swift), the same JSON the Mac app serves. Every page and the tray widget
+// bind to one of these.
+QtObject {
+    id: backend
+
+    // Where the service answers. `mock` instead names a folder of sample answers (status.json, usage.json,
+    // engines.json), for working on the pages without a service.
+    property string base: "http://127.0.0.1:7733"
+    property string mock: ""
+    readonly property string url: mock ? mock + "/status.json" : base + "/status?history=1"
+    property int interval: 2000
+    property bool running: true
+    // Whether to also read the usage history and the saved engines; the tray widget shows neither.
+    property bool detailed: true
+
+    // The last answer, parsed; null until the service answers.
+    property var snapshot: null
+    property bool connected: false
+    property string error: ""
+
+    readonly property var servers: snapshot && snapshot.servers ? snapshot.servers : []
+    readonly property var history: snapshot && snapshot.history ? snapshot.history : []
+    // Memory, GPU and power: memoryTotalGB, memoryAvailableGB, memoryPressure, swapUsedGB, gpuPercent,
+    // gpuMemoryGB, and powerWatts, cpuWatts and gpuWatts where the machine says what it draws.
+    readonly property var system: snapshot && snapshot.system ? snapshot.system : ({})
+    // Today's tokens: requests, prompt (cached included), cached, output.
+    readonly property var today: snapshot && snapshot.today ? snapshot.today : ({})
+    readonly property int todayTokens: (today.prompt || 0) + (today.output || 0)
+    readonly property string hostName: snapshot ? (snapshot.chip || snapshot.host || "") : ""
+    readonly property var online: servers.filter(function (s) { return s.status === "online" })
+    readonly property real totalThroughput: sum("generationTPS")
+    // Every server id in the history, so a chart line keeps its colour and name after its server stops.
+    readonly property var seenIds: {
+        var ids = {}
+        for (var i = 0; i < history.length; i++) for (var id in history[i].throughput) ids[id] = true
+        for (var j = 0; j < servers.length; j++) ids[servers[j].id] = true
+        return Object.keys(ids)
+    }
+
+    // Tokens by day ("yyyy-MM-dd"), every server together and per server ("host:port"); see `GET /usage`.
+    property var usage: ({ days: {}, servers: {}, streak: 0 })
+    // The servers added by hand, and the kinds of engine that can be added; see `GET /engines`.
+    property var engines: []
+    property var kinds: []
+
+    function get(path, done) {
+        var request = new XMLHttpRequest()
+        request.onreadystatechange = function () {
+            if (request.readyState !== XMLHttpRequest.DONE) return
+            if (request.status !== 200 && !(request.status === 0 && request.responseText.length > 0)) return
+            try { done(JSON.parse(request.responseText)) } catch (e) {}
+        }
+        // A sample answer is the same whatever the query asks for.
+        request.open("GET", mock ? mock + path.split("?")[0] + ".json" : base + path)
+        request.send()
+    }
+
+    // Asks the service to change something. `done(error, answer)` gets "" and the parsed answer when it worked.
+    function send(method, path, body, done) {
+        if (mock) { if (done) done("Sample data can't be changed.", null); return }
+        var request = new XMLHttpRequest()
+        request.onreadystatechange = function () {
+            if (request.readyState !== XMLHttpRequest.DONE) return
+            var ok = request.status === 200 || request.status === 204
+            var answer = null
+            if (ok && request.responseText) { try { answer = JSON.parse(request.responseText) } catch (e) {} }
+            if (done) done(ok ? "" : (request.responseText.trim() || "The Tokenmeter service isn't running."), answer)
+        }
+        request.open(method, base + path)
+        request.send(typeof body === "string" ? body : JSON.stringify(body))
+    }
+
+    // What coding agents reported lately, and the agents that can be taught to report; see `GET /agents`.
+    property var agents: ({ reporters: [], folder: "", waiting: [], replies: [] })
+    function refreshAgents() { get("/agents", function (answer) { backend.agents = answer }) }
+
+    // What the status report leaves out about the Monitor's servers: each one's extra figures and latest
+    // requests, named requests, and the order the cards were arranged in; see `GET /monitor`.
+    property var details: ({ servers: [], named: [], order: [] })
+    function refreshDetails() { get("/monitor", function (answer) { backend.details = answer }) }
+    function detail(id) {
+        var list = details.servers || []
+        for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]
+        return null
+    }
+    // The card's place: what its order is saved under, and what the hour and day charts file its speed under.
+    function place(server) {
+        var found = detail(server.id)
+        return found ? found.place : server.id
+    }
+    // The servers in the order the cards were arranged; one not placed yet comes after the rest.
+    readonly property var orderedServers: {
+        var order = details.order || []
+        function rank(server) {
+            var index = order.indexOf(backend.place(server))
+            return index < 0 ? order.length : index
+        }
+        return servers.map(function (server, index) { return { server: server, rank: rank(server), index: index } })
+            .sort(function (a, b) { return a.rank !== b.rank ? a.rank - b.rank : a.index - b.index })
+            .map(function (entry) { return entry.server })
+    }
+    // Puts the card at `from` where the card at `to` is and saves the order. Places of servers that aren't
+    // running keep their turn, so a card comes back where it was.
+    function moveCard(from, to) {
+        var saved = (details.order || []).slice()
+        var keys = saved.concat(orderedServers.map(place).filter(function (key) { return saved.indexOf(key) < 0 }))
+        var a = keys.indexOf(from), b = keys.indexOf(to)
+        if (from === to || a < 0 || b < 0) return
+        keys.splice(a, 1)
+        keys.splice(b, 0, from)
+        // Shown at once; the service's answer then says the same.
+        backend.details = { servers: details.servers || [], named: details.named || [], order: keys }
+        send("POST", "/monitor", { order: keys }, function (error, answer) { if (answer) backend.details = answer })
+    }
+
+    // Other machines running Tokenmeter, added in Settings, each with its last status report; see `GET /machines`.
+    property var machines: []
+    function refreshMachines() { get("/machines", function (answer) { backend.machines = answer.machines || [] }) }
+
+    // The engines saved on those machines, which each lists in its status report (without any API key): shown
+    // beside this machine's own, marked as remote, and never edited or removed from here. Each is { key,
+    // machine (the address it was added by), machineName, online, engine { id, kind, kindName, name, host,
+    // port }, address ("studio:8080"), servers (that machine's servers the engine stands for) }.
+    readonly property var sharedEngines: {
+        var local = ["127.0.0.1", "localhost", "::1"], list = []
+        for (var i = 0; i < machines.length; i++) {
+            var machine = machines[i], report = machine.report
+            if (!report || !report.engines) continue
+            for (var j = 0; j < report.engines.length; j++) {
+                var engine = report.engines[j], here = local.indexOf(engine.host) >= 0
+                var servers = (report.servers || []).filter(function (server) {
+                    return server.port === engine.port && (server.host === engine.host || (here && local.indexOf(server.host) >= 0))
+                }).map(function (server) {
+                    // The report's times are written out; the cards count in seconds.
+                    var copy = Object.assign({}, server)
+                    if (typeof copy.startedAt === "string") copy.startedAt = Date.parse(copy.startedAt) / 1000
+                    return copy
+                })
+                list.push({ key: "remote:" + machine.address + "/" + engine.id, machine: machine.address, machineName: report.host || machine.address,
+                            online: machine.online === true, engine: engine, address: (here ? report.host : engine.host) + ":" + engine.port, servers: servers })
+            }
+        }
+        return list
+    }
+
+    // The charts' last hour or day, one point a minute, with the name of each line; see `GET /history`.
+    function readHistory(span, done) { get("/history?span=" + span, done) }
+
+    // Whose history the Usage and Performance pages show: "all" (this computer and every machine that shares
+    // its usage history, with nothing counted twice), "here", or one machine's address.
+    property string machine: "all"
+    // The machines that share their usage history, each { address, name }.
+    readonly property var sharers: machines.filter(function (m) { return m.sharesHistory === true }).map(function (m) {
+        return { address: m.address, name: m.report && m.report.host ? m.report.host : m.address }
+    })
+    // `machine` as it can be shown now: a machine that stopped sharing reads as all of them.
+    readonly property string machineScope: machine === "all" || machine === "here"
+        || sharers.some(function (s) { return s.address === machine }) ? machine : "all"
+    onMachineScopeChanged: refreshUsage()
+    // The count of machines sharing changes what "all" adds up.
+    readonly property int sharing: sharers.length
+    onSharingChanged: refreshUsage()
+
+    // The other machines' servers, for cards on the Monitor next to this computer's: each { key, machineName,
+    // server }. A server this computer watches itself is left out (the service says which, in `cards`).
+    readonly property var remoteCards: {
+        var list = []
+        for (var i = 0; i < machines.length; i++) {
+            var machine = machines[i], report = machine.report
+            if (!report || machine.online !== true) continue
+            var cards = machine.cards || []
+            for (var j = 0; j < (report.servers || []).length; j++) {
+                var server = report.servers[j]
+                if (cards.indexOf(server.id) < 0) continue
+                var copy = Object.assign({}, server)
+                if (typeof copy.startedAt === "string") copy.startedAt = Date.parse(copy.startedAt) / 1000
+                list.push({ key: machine.address + "/" + server.id, machineName: report.host || machine.address, server: copy })
+            }
+        }
+        return list
+    }
+
+    function refreshUsage() { get("/usage?machine=" + encodeURIComponent(machineScope), function (answer) { backend.usage = answer }) }
+
+    function refreshEngines() {
+        get("/engines", function (answer) { backend.engines = answer.engines || []; backend.kinds = answer.kinds || [] })
+    }
+
+    // Adds an engine, or changes the one with `engine.id`. `done(error)` gets "" when it worked.
+    function saveEngine(engine, done) { change("POST", "/engines", JSON.stringify(engine), done) }
+    function deleteEngine(id, done) { change("DELETE", "/engines?id=" + id, "", done) }
+
+    function change(method, path, body, done) {
+        send(method, path, body, function (error) {
+            if (error === "") { refreshEngines(); refresh() }
+            if (done) done(error)
+        })
+    }
+
+    // The speed now against the fastest in the last five minutes, 0 to 1, for the gauge's needle.
+    readonly property real level: {
+        var peak = 0
+        for (var i = 0; i < history.length; i++) {
+            var total = 0
+            for (var id in history[i].throughput) total += history[i].throughput[id]
+            peak = Math.max(peak, total)
+        }
+        return peak > 0 ? Math.min(1, totalThroughput / peak) : 0
+    }
+
+    function sum(field) {
+        var total = 0
+        for (var i = 0; i < servers.length; i++) total += servers[i][field] || 0
+        return total
+    }
+
+    function slots() {
+        var busy = 0, total = 0
+        for (var i = 0; i < online.length; i++) {
+            var s = online[i]
+            if (s.slots === undefined || s.slots === null) continue
+            busy += Math.min(s.slots, s.activeRequests || 0)
+            total += s.slots
+        }
+        return { busy: busy, total: total }
+    }
+
+    // Seconds since 1970 from the report's ISO 8601 times, so the pages do arithmetic on plain numbers.
+    function seconds(iso) { return iso === undefined || iso === null ? undefined : Date.parse(iso) / 1000 }
+
+    function normalized(report) {
+        var servers = report.servers || []
+        for (var i = 0; i < servers.length; i++) servers[i].startedAt = seconds(servers[i].startedAt)
+        var history = report.history || []
+        for (var j = 0; j < history.length; j++) history[j].time = seconds(history[j].time)
+        return report
+    }
+
+    function refresh() {
+        var request = new XMLHttpRequest()
+        request.onreadystatechange = function () {
+            if (request.readyState !== XMLHttpRequest.DONE) return
+            if (request.status === 200 || (request.status === 0 && request.responseText.length > 0)) {
+                try {
+                    backend.snapshot = normalized(JSON.parse(request.responseText))
+                    backend.connected = true
+                    backend.error = ""
+                    return
+                } catch (e) { backend.error = "The Tokenmeter service sent something unreadable." }
+            } else {
+                backend.error = "The Tokenmeter service isn't running."
+            }
+            backend.connected = false
+        }
+        request.open("GET", backend.url)
+        request.send()
+    }
+
+    // Usage and engines change slowly; a look every half minute keeps the pages current.
+    property Timer slowTimer: Timer {
+        interval: 30000
+        running: backend.running && backend.detailed
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: { backend.refreshUsage(); backend.refreshEngines() }
+    }
+
+    // A request an agent is waiting on should show soon after it starts, and a finished one in its table.
+    property Timer agentTimer: Timer {
+        interval: 5000
+        running: backend.running && backend.detailed
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: { backend.refreshAgents(); backend.refreshDetails(); backend.refreshMachines() }
+    }
+
+    property Timer timer: Timer {
+        interval: backend.interval
+        running: backend.running
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: backend.refresh()
+    }
+}

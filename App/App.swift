@@ -1,0 +1,307 @@
+import AppKit
+import Charts
+import SwiftUI
+
+struct MainWindow: View {
+    @ObservedObject var store = AppStore.shared
+    @ObservedObject var monitor = EngineMonitor.shared
+    @ObservedObject var engines = EngineConfigStore.shared
+
+    /// The sidebar's selection: a page, a saved engine, whose row opens that engine's Usage, or an engine saved
+    /// on another machine, whose row opens what that machine says about it.
+    private var selection: Binding<SidebarItem?> {
+        Binding(get: {
+                    if let remote = store.remoteEngine { return .remoteEngine(machine: remote.machine, id: remote.id) }
+                    return store.engine.map { .engine($0) } ?? .page(store.page)
+                },
+                set: { item in
+                    switch item {
+                    case .page(let page): store.page = page
+                    case .engine(let id): store.engine = id
+                    case .remoteEngine(let machine, let id):
+                        store.engine = nil
+                        store.remoteEngine = AppStore.RemoteEngine(machine: machine, id: id)
+                    case nil: break
+                    }
+                })
+    }
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: selection) {
+                ForEach(Page.allCases.filter { $0.section == nil }, id: \.self) { row($0) }
+                EnginesSection()
+                ForEach(Page.sections, id: \.self) { section in
+                    Section(section) {
+                        ForEach(Page.allCases.filter { $0.section == section }, id: \.self) { row($0) }
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom) { sidebarFooter }
+            .engineSheets()
+            .navigationSplitViewColumnWidth(min: 200, ideal: 215, max: 260)
+        } detail: {
+            VStack(spacing: 0) {
+                Group {
+                    if let remote = store.remoteEngine {
+                        RemoteEngineView(remote: remote).id(remote)
+                    } else if let id = store.engine, let engine = engines.engines.first(where: { $0.id == id }) {
+                        UsageView(engine: engine).id(engine.id)
+                    } else {
+                        switch store.page {
+                        case .home: HomeView()
+                        case .usage: UsageView()
+                        case .performance: PerformanceView()
+                        case .gizmo: GizmoView()
+                        case .settings: SettingsPage()
+                        }
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                if !store.notice.isEmpty {
+                    Divider()
+                    HStack {
+                        Text(store.notice).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        Spacer()
+                        Button { store.notice = "" } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).font(.caption)
+                    }.padding(.horizontal, 16).padding(.vertical, 8)
+                }
+            }
+        }
+        .frame(minWidth: 1000, minHeight: 680)
+        .alert("Tokenmeter", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
+            Button("OK") { store.errorMessage = nil }
+        } message: { Text(store.errorMessage ?? "") }
+    }
+
+    /// The tag must be the outermost modifier: a list matches rows to its selection by it, and a modifier
+    /// applied after it (such as a badge) hides it, which leaves every row unclickable.
+    private func row(_ page: Page) -> some View {
+        Label(page.title, systemImage: page.symbol).tag(SidebarItem.page(page))
+    }
+
+    private var sidebarFooter: some View {
+        let online = monitor.servers.filter(\.isUp)
+        return HStack(spacing: 8) {
+            Circle().fill(online.isEmpty ? Color.secondary.opacity(0.5) : .green).frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(online.count == 1 ? online[0].model : online.isEmpty ? "No Server Running" : "\(online.count) Servers Online")
+                    .font(.caption.weight(.medium)).lineLimit(1)
+                Text(online.isEmpty ? "Watching for servers" : String(format: "%.1f tok/s", monitor.totalThroughput))
+                    .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+            }
+            Spacer()
+        }.padding(12)
+    }
+}
+
+// MARK: - Menu bar
+
+/// The panel under the menu bar gauge: every server with its speed over the last minutes, then Gizmo.
+struct MenuBarPanel: View {
+    @ObservedObject var store = AppStore.shared
+    @ObservedObject var monitor = EngineMonitor.shared
+    @Environment(\.openWindow) private var openWindow
+    /// Rows shown before the rest are summed up in one line.
+    private static let limit = 8
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Tokenmeter").font(.headline)
+                Spacer()
+                Text(String(format: "%.1f tok/s", monitor.totalThroughput)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            if monitor.servers.isEmpty {
+                Text("No Server Running").font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(monitor.servers.prefix(Self.limit)) { server in
+                MenuBarServerRow(server: server, history: monitor.history) {
+                    store.copy(server.apiURL, "API URL copied.")
+                }
+            }
+            if monitor.servers.count > Self.limit {
+                Text("and \(monitor.servers.count - Self.limit) more").font(.caption).foregroundStyle(.secondary)
+            }
+            GizmoMenuSection()
+            Divider()
+            HStack(spacing: 12) {
+                Button("Open Monitor") { store.page = .home; openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
+                OpenSettingsButton()
+                Spacer()
+                Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            }.controlSize(.small)
+        }
+        .padding(14)
+        .frame(width: 340)
+    }
+}
+
+/// One server in the menu bar panel: its colour, model, engine and port, speed now and over time.
+private struct MenuBarServerRow: View {
+    let server: ServerSnapshot
+    let history: [EngineMonitor.Sample]
+    let copy: () -> Void
+
+    var body: some View {
+        let color = ServerPalette.color(for: server.placeKey)
+        HStack(spacing: 8) {
+            Circle().fill(server.isUp ? color : Color.secondary.opacity(0.4)).frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(server.model).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                Text("\(server.engine)  ·  :\(String(server.port))").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            if server.isUp, server.generationTPS != nil {
+                Chart(history) { sample in
+                    LineMark(x: .value("Time", sample.time), y: .value("tok/s", sample.throughput[server.id] ?? 0))
+                        .foregroundStyle(color).interpolationMethod(.monotone)
+                }
+                .chartXAxis(.hidden).chartYAxis(.hidden)
+                .frame(width: 64, height: 20)
+            }
+            Text(server.isUp ? (server.generationTPS.map { String(format: "%.0f tok/s", $0) } ?? "Online") : server.status.label)
+                .font(.caption.monospacedDigit()).foregroundStyle(server.isUp ? .primary : .secondary)
+                .frame(minWidth: 58, alignment: .trailing)
+            Button(action: copy) { Image(systemName: "doc.on.doc") }
+                .buttonStyle(.borderless).font(.caption).disabled(!server.isUp)
+                .help("Copy \(server.apiURL)")
+        }
+    }
+}
+
+/// The menu bar item: the gauge, and the speed of every server together when that is switched on in Settings.
+struct MenuBarLabel: View {
+    @ObservedObject var monitor = EngineMonitor.shared
+    @AppStorage("menuBarSpeed", store: Prefs.defaults) private var showSpeed = false
+
+    var body: some View {
+        let active = monitor.servers.contains(where: \.isUp)
+        if showSpeed, active, monitor.totalThroughput >= 0.5 {
+            Label { Text(String(format: "%.0f tok/s", monitor.totalThroughput)).monospacedDigit() }
+                icon: { Image(nsImage: MenuBarIcon.image(active: true)) }
+                .labelStyle(.titleAndIcon)
+        } else {
+            Image(nsImage: MenuBarIcon.image(active: active))
+        }
+    }
+}
+
+/// Gizmo in the menu bar: its latest line, today's stars and mission progress.
+struct GizmoMenuSection: View {
+    @ObservedObject private var gizmo = GizmoStore.shared
+    @ObservedObject private var store = AppStore.shared
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        let rewards = gizmo.todayRewards
+        Divider()
+        VStack(alignment: .leading, spacing: 4) {
+            if let speech = gizmo.state.speech {
+                Text("Gizmo: “\(speech.text)”").font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+            Text("\(rewards.blue + rewards.purple) stars · \(rewards.gold + gizmo.missionGoldToday) gold today")
+                .font(.caption).foregroundStyle(.secondary)
+            if let board = gizmo.board {
+                ForEach(board.missions) { mission in
+                    Text(mission.completedAt != nil ? "✓ \(mission.title)"
+                         : "\(mission.title): \(Int(mission.fraction(gizmo.missionInputs) * 100))%")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Button("Open Gizmo") { store.page = .gizmo; openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
+                .buttonStyle(.link).font(.caption)
+        }
+    }
+}
+
+/// The app icon's gauge as an 18-point menu bar template glyph: the needle rests at zero while idle and swings up,
+/// with the value arc filled, while a model is running.
+enum MenuBarIcon {
+    static func image(active: Bool) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            let center = NSPoint(x: 9, y: 9.8), start: CGFloat = 135, sweep: CGFloat = 270
+            let needle = start + sweep * (active ? 0.72 : 0)
+            NSColor.black.set()
+            let dial = NSBezierPath()
+            dial.appendArc(withCenter: center, radius: 7, startAngle: start, endAngle: start + sweep)
+            dial.lineWidth = 1.8; dial.lineCapStyle = .round
+            dial.stroke()
+            if active {
+                let fill = NSBezierPath()
+                fill.appendArc(withCenter: center, radius: 7, startAngle: start, endAngle: needle)
+                fill.lineWidth = 3.2; fill.lineCapStyle = .round
+                fill.stroke()
+            }
+            let angle = needle * .pi / 180
+            let hand = NSBezierPath()
+            hand.move(to: center)
+            hand.line(to: NSPoint(x: center.x + 5.2 * cos(angle), y: center.y + 5.2 * sin(angle)))
+            hand.lineWidth = 1.8; hand.lineCapStyle = .round
+            hand.stroke()
+            NSBezierPath(ovalIn: NSRect(x: center.x - 1.6, y: center.y - 1.6, width: 3.2, height: 3.2)).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+}
+
+// MARK: - App
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Task { @MainActor in AppStore.shared.bootstrap() }
+    }
+
+    /// Usage is saved a few seconds after each request; whatever is still waiting is saved before quitting.
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            UsageStore.shared.save(wait: true)
+            EngineMonitor.shared.saveMinutes(wait: true)
+            RequestLogStore.shared.flush(wait: true)
+            ActivityStore.shared.save(wait: true)
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+
+/// Run with a command (`tokenmeter status`), the binary answers in the terminal and exits; otherwise it is the app.
+#if !TESTING
+@main
+#endif
+enum Launch {
+    @MainActor static func main() {
+        if CommandLineTool.handles(CommandLine.arguments) { exit(CommandLineTool.run(CommandLine.arguments)) }
+        TokenmeterApp.main()
+    }
+}
+
+struct TokenmeterApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @ObservedObject private var monitor = EngineMonitor.shared
+
+    var body: some Scene {
+        Window("Tokenmeter", id: "main") {
+            MainWindow().tint(Color(red: 0.29, green: 0.55, blue: 0.76))
+        }
+        .defaultSize(width: 1180, height: 800)
+        .windowResizability(.contentMinSize)
+        .commands {
+            // Settings is a page of the main window, so ⌘, opens it there.
+            CommandGroup(replacing: .appSettings) { OpenSettingsButton() }
+            CommandMenu("Go") {
+                ForEach(Array(Page.allCases.enumerated()), id: \.element) { index, page in
+                    Button(page.title) { AppStore.shared.page = page }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+                }
+            }
+        }
+        MenuBarExtra {
+            MenuBarPanel()
+        } label: {
+            MenuBarLabel()
+        }
+        .menuBarExtraStyle(.window)
+    }
+}

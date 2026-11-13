@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "io.github.tokenmeter1.tokenmeter",
+        "Name": "Tokenmeter",
+        "Description": "Tokens per second, GPU and memory of the local inference servers on this computer",
+        "Icon": "tokenmeter",
+        "Category": "System Information",
+        "License": "Apache-2.0",
+        "Version": "0.1.0",
+        "Website": "https://github.com/tokenmeter1/Tokenmeter"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "SystemServices"
+}

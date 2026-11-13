@@ -1,0 +1,361 @@
+#if os(Linux)
+import Foundation
+import Glibc
+
+/// The `tokenmeter` command on Linux. `tokenmeter serve` watches the inference servers on this machine with the
+/// same engine code as the Mac app and answers the status endpoint (`GET /status`, `GET /metrics`), which the
+/// KDE app and tray widget read. Every other command asks a running service and prints the answer, as on the Mac.
+@main
+enum TokenmeterService {
+    static let usage = """
+    usage: tokenmeter serve [--port <n>] [--network]
+           tokenmeter <status|tps|metrics> [--host <name>] [--port <n>]
+
+      serve             watch this machine's inference servers and answer the status endpoint
+                        (port \(StatusReport.defaultPort) on this machine only; --network lets other machines read it,
+                        as "Let Other Machines Read It" in the app's Settings does)
+      status [--json]   the machine, then a line per server (or the status JSON)
+      tps               tokens per second now, as a bare number
+      metrics           the figures in the Prometheus text format
+
+    The service also answers what the KDE app's pages ask: /usage, /engines, /settings, /proxies, /agents,
+    /performance, /costs, /gizmo, /monitor, /history, /reading and /machines. Coding agents can post their reports to /v1/agent-reports.
+    """
+
+    @MainActor static func main() async {
+        let arguments = CommandLine.arguments
+        guard arguments.count > 1, arguments[1] == "serve" else {
+            if arguments.count > 1, !["help", "--help", "-h"].contains(arguments[1]), CommandLineTool.handles(arguments) {
+                exit(CommandLineTool.run(arguments))
+            }
+            print(usage)
+            exit(arguments.count > 1 && ["help", "--help", "-h"].contains(arguments[1]) ? 0 : 2)
+        }
+
+        // Lines reach the journal as they are printed, not when a buffer fills.
+        setlinebuf(stdout)
+        var port = StatusReport.defaultPort, network = false
+        var index = 2
+        while index < arguments.count {
+            switch arguments[index] {
+            case "--network": network = true
+            case "--port" where index + 1 < arguments.count:
+                index += 1
+                guard let value = Int(arguments[index]), (1...65535).contains(value) else { fail("--port takes a number from 1 to 65535.") }
+                port = value
+            default: fail("Unknown option \(arguments[index]).\n\n\(usage)")
+            }
+            index += 1
+        }
+
+        // Saves what is counted before stopping, as the Mac app does when it quits.
+        for number in [SIGINT, SIGTERM] {
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+            source.setEventHandler {
+                MainActor.assumeIsolated {
+                    UsageStore.shared.save(wait: true)
+                    EngineMonitor.shared.saveMinutes(wait: true)
+                    RequestLogStore.shared.flush(wait: true)
+                    ActivityStore.shared.save(wait: true)
+                    Prefs.defaults.synchronize()
+                }
+                exit(0)
+            }
+            source.resume()
+            signalSources.append(source)
+        }
+
+        registerRoutes()
+        networkFlag = network
+        statusPort = port
+        let server = LocalServer { request in await StatusEndpoint.shared.respond(to: request) }
+        do {
+            try server.start(port: port, network: sharing)
+        } catch {
+            fail("Port \(port) can't be opened: \(error.localizedDescription) Is another tokenmeter already serving?")
+        }
+        statusServer = server
+        print("Tokenmeter is watching this machine. Status: http://\(sharing ? StatusReport.machineName : "127.0.0.1"):\(port)/status")
+        EngineMonitor.shared.start()
+        AlertCenter.shared.start()
+        ProxyStore.shared.start()
+        AgentReportStore.shared.start()
+        FleetStore.shared.start()
+        // Gizmo listens from the start, so it can react to requests while its page is closed.
+        _ = GizmoStore.shared
+        while true { try? await Task.sleep(nanoseconds: 3_600_000_000_000) }
+    }
+
+    @MainActor private static var signalSources: [DispatchSourceSignal] = []
+
+    // MARK: Letting other machines read the status endpoint
+
+    /// The setting the Mac app keeps under the same name ("Let Other Machines Read It").
+    static let sharingKey = "statusEndpointNetwork"
+    @MainActor private static var statusServer: LocalServer?
+    @MainActor private(set) static var statusPort = StatusReport.defaultPort
+    /// `--network` on the command line: open to other machines whatever the setting says.
+    @MainActor private(set) static var networkFlag = false
+    /// Why the port couldn't be opened the way the setting asks, when it couldn't.
+    @MainActor private(set) static var sharingProblem: String?
+
+    /// Whether other machines can read the status endpoint.
+    @MainActor static var sharing: Bool { networkFlag || Prefs.defaults.bool(forKey: sharingKey) }
+
+    /// Saves the setting and opens the port again the new way: on every address, or on this machine only.
+    /// The answer to the request that asked for this still goes out; only the listening socket changes.
+    @MainActor static func setSharing(_ on: Bool) {
+        let before = sharing
+        Prefs.defaults.set(on, forKey: sharingKey)
+        Prefs.defaults.synchronize()
+        sharingProblem = nil
+        guard let server = statusServer, sharing != before else { return }
+        server.stop()
+        do {
+            try server.start(port: statusPort, network: sharing)
+            print("The status endpoint now answers \(sharing ? "other machines too" : "this machine only").")
+        } catch {
+            sharingProblem = "Port \(statusPort) couldn't be opened again: \(error.localizedDescription)"
+            Prefs.defaults.set(before, forKey: sharingKey)
+            Prefs.defaults.synchronize()
+            // Back to how it was, so the app can still reach the service.
+            try? server.start(port: statusPort, network: before)
+        }
+    }
+
+    /// The routes every client reads, then the ones behind the KDE app's pages (Linux/Endpoints.swift). Shared
+    /// code adds its own, as `AgentReportStore` does for `POST /v1/agent-reports`.
+    @MainActor static func registerRoutes() {
+        let endpoint = StatusEndpoint.shared
+        endpoint.route("GET", "/status") { request in
+            LocalResponse(body: StatusReport.current(history: request.has(query: "history=1") || request.has(query: "history=true")).json())
+        }
+        endpoint.route("GET", "/metrics") { _ in
+            LocalResponse(type: "text/plain; version=0.0.4; charset=utf-8", body: Data(StatusReport.current(history: false).prometheus().utf8))
+        }
+        endpoint.route("GET", "/") { _ in
+            .text("Tokenmeter status endpoint. GET /status for JSON (add ?history=1 for the last five minutes), GET /metrics for Prometheus.\n")
+        }
+        // `?machine=` is whose use to answer with: "all" (this machine and every machine that shares its history,
+        // the default), "here", or another machine's address. Servers are this machine's own either way.
+        endpoint.route("GET", "/usage") { request in
+            let history = FleetStore.shared.usage(MachineScope(request.value("machine")))
+            return json(UsageAnswer(days: history.days, servers: UsageStore.shared.servers, streak: history.currentStreak))
+        }
+        SharedHistory.register()
+        endpoint.route("GET", "/engines") { _ in
+            json(EnginesAnswer(engines: EngineConfigStore.shared.engines.map(SavedEngine.init), kinds: kinds.map(KindAnswer.init)))
+        }
+        endpoint.route("POST", "/engines") { request in saveEngine(request) }
+        endpoint.route("DELETE", "/engines") { request in deleteEngine(request) }
+        registerFeatureRoutes()
+        registerMonitorRoutes()
+    }
+
+    // MARK: Usage and engines, for the KDE app
+
+    /// The engines that can be added, in the order the Add Engine sheet lists them: the ones that run on Linux,
+    /// then the ones that run on Apple silicon only, which are watched on a Mac over the network.
+    static let kinds: [EngineKind] = [.llamacpp, .ollama, .vllm, .lmstudio, .lemonade, .ninfer, .kapitsa, .omlx, .mtplx, .splash]
+
+    /// `GET /usage?machine=<all|here|address>`: every day's tokens, all servers together and, for this machine,
+    /// per server (keyed "host:port").
+    private struct UsageAnswer: Encodable {
+        let days: [String: DayUsage]
+        let servers: [String: [String: DayUsage]]
+        let streak: Int
+    }
+
+    /// A saved engine as `GET /engines` lists it: everything but the key itself.
+    private struct SavedEngine: Encodable {
+        let id: String, kind: String, name: String, server: String
+        let port: Int
+        let hasAPIKey: Bool
+        /// What its use is filed under in `GET /usage`'s `servers`.
+        let usageKey: String
+
+        init(_ engine: EngineConfig) {
+            id = engine.id.uuidString; kind = engine.kind.rawValue; name = engine.name; server = engine.server
+            port = engine.port; hasAPIKey = !(engine.apiKey ?? "").isEmpty; usageKey = engine.usageKey
+        }
+    }
+
+    private struct KindAnswer: Encodable {
+        let id: String, name: String
+        let defaultPort: Int
+        let note: String?
+        /// Runs on Apple silicon only, so it is added by a Mac's address, never this machine's.
+        let remoteOnly: Bool
+
+        init(_ kind: EngineKind) {
+            id = kind.rawValue; name = kind.displayName; defaultPort = kind.defaultPort; note = kind.note
+            remoteOnly = kind.appleSiliconOnly
+        }
+    }
+
+    private struct EnginesAnswer: Encodable {
+        let engines: [SavedEngine]
+        let kinds: [KindAnswer]
+    }
+
+    /// What `POST /engines` takes. With an `id` it replaces that engine; a missing `apiKey` then keeps the saved one.
+    private struct EngineInput: Decodable {
+        var id: String?
+        var kind: String
+        var name: String?
+        var server: String?
+        var port: Int?
+        var apiKey: String?
+    }
+
+    static func json<T: Encodable>(_ value: T, code: Int = 200) -> LocalResponse {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return LocalResponse(code: code, body: (try? encoder.encode(value)) ?? Data("{}".utf8))
+    }
+
+    /// Saved engines can hold API keys, and settings decide what this machine asks and opens, so only programs
+    /// on this machine change them.
+    static func refusal(_ request: LocalRequest) -> LocalResponse? {
+        request.headers[LocalServer.peerHeader] == "local" ? nil : .text("This can be changed from this machine only.\n", code: 403)
+    }
+
+    @MainActor private static func saveEngine(_ request: LocalRequest) -> LocalResponse {
+        if let refusal = refusal(request) { return refusal }
+        guard let input = try? JSONDecoder().decode(EngineInput.self, from: request.body), let kind = EngineKind(rawValue: input.kind) else {
+            return .text("Send JSON with a kind (\(kinds.map(\.rawValue).joined(separator: ", "))) and optionally name, server, port and apiKey.\n", code: 400)
+        }
+        let port = input.port ?? kind.defaultPort
+        guard (1...65535).contains(port) else { return .text("The port must be from 1 to 65535.\n", code: 400) }
+        let server = (input.server ?? "").trimmingCharacters(in: .whitespaces)
+        let name = (input.name ?? "").trimmingCharacters(in: .whitespaces)
+        if kind.appleSiliconOnly, server.isEmpty || OMLX.isLoopback(server) {
+            return .text("\(kind.displayName) runs on Apple silicon Macs only. Enter the Mac's address, such as studio.local or 192.168.1.20.\n", code: 400)
+        }
+        let existing = input.id.flatMap { id in EngineConfigStore.shared.engines.first { $0.id.uuidString == id } }
+        if input.id != nil, existing == nil { return .text("No engine has that id.\n", code: 404) }
+        var engine = existing ?? EngineConfig(kind: kind, name: "", server: "", port: port)
+        engine.kind = kind
+        engine.name = name.isEmpty ? kind.displayName : name
+        engine.server = server.isEmpty ? "127.0.0.1" : server
+        engine.port = port
+        if let key = input.apiKey { engine.apiKey = key.isEmpty ? nil : key }
+        EngineConfigStore.shared.save(engine)
+        return json(SavedEngine(engine))
+    }
+
+    @MainActor private static func deleteEngine(_ request: LocalRequest) -> LocalResponse {
+        if let refusal = refusal(request) { return refusal }
+        let id = request.query.split(separator: "&").first { $0.hasPrefix("id=") }.map { String($0.dropFirst(3)) } ?? ""
+        guard let engine = EngineConfigStore.shared.engines.first(where: { $0.id.uuidString == id }) else {
+            return .text("No engine has that id.\n", code: 404)
+        }
+        EngineConfigStore.shared.delete(engine)
+        return LocalResponse(code: 204, type: "text/plain; charset=utf-8")
+    }
+
+    private static func fail(_ message: String) -> Never {
+        FileHandle.standardError.write(Data((message + "\n").utf8))
+        exit(1)
+    }
+}
+
+/// Just enough HTTP for the status endpoint, on plain sockets (the Mac app uses Network.framework): reads one
+/// request (with its body, up to 1 MB), answers, and closes.
+final class LocalServer: @unchecked Sendable {
+    static let bodyLimit = 1_048_576
+    /// Set on every request to "local" or "remote" by where the connection came from; a client can't set it.
+    static let peerHeader = "x-tokenmeter-peer"
+
+    private let handler: @Sendable (LocalRequest) async -> LocalResponse
+    /// Closes the listening socket and waits for its thread to end. Used from the main actor only.
+    private var stopListening: (() -> Void)?
+
+    init(handler: @escaping @Sendable (LocalRequest) async -> LocalResponse) { self.handler = handler }
+
+    func start(port: Int, network: Bool) throws {
+        let fd = try SocketListener.open(port: port, network: network)
+        let ended = DispatchSemaphore(value: 0)
+        let thread = Thread { [self] in
+            while let (client, local) = SocketListener.accept(fd) {
+                Task.detached { await self.serve(client, local: local) }
+            }
+            close(fd)
+            ended.signal()
+        }
+        thread.name = "tokenmeter.status"
+        thread.start()
+        stopListening = {
+            // Shutting a listening socket down wakes the thread waiting in accept, which then closes it and
+            // frees the port. Requests already accepted are answered on their own sockets.
+            shutdown(fd, Int32(SHUT_RDWR))
+            _ = ended.wait(timeout: .now() + 2)
+        }
+    }
+
+    /// Stops accepting connections, so the port can be opened again another way.
+    func stop() {
+        stopListening?()
+        stopListening = nil
+    }
+
+    private func serve(_ client: Int32, local: Bool) async {
+        defer { close(client) }
+        var wait = timeval(tv_sec: 5, tv_usec: 0)
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+        setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+
+        var buffer = Data()
+        var chunk = [UInt8](repeating: 0, count: 65_536)
+        let separator = Data("\r\n\r\n".utf8)
+        var request: LocalRequest?
+        while request == nil {
+            if let end = buffer.range(of: separator) {
+                let head = String(decoding: buffer[..<end.lowerBound], as: UTF8.self)
+                let lines = head.components(separatedBy: "\r\n")
+                var headers: [String: String] = [:]
+                for line in lines.dropFirst() {
+                    guard let colon = line.firstIndex(of: ":") else { continue }
+                    headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                }
+                headers[Self.peerHeader] = local ? "local" : "remote"
+                let length = Int(headers["content-length"] ?? "") ?? 0
+                guard length <= Self.bodyLimit else { return send(client, .text("Too large.\n", code: 413)) }
+                let body = buffer[end.upperBound...]
+                if body.count >= length {
+                    let parts = (lines.first ?? "").split(separator: " ")
+                    guard parts.count >= 2 else { return send(client, .text("Bad request\n", code: 400)) }
+                    let target = String(parts[1])
+                    let question = target.firstIndex(of: "?")
+                    request = LocalRequest(method: String(parts[0]), path: question.map { String(target[..<$0]) } ?? target,
+                                           query: question.map { String(target[target.index(after: $0)...]) } ?? "",
+                                           headers: headers, body: Data(body.prefix(length)))
+                    break
+                }
+            } else if buffer.count > 65_536 {
+                return
+            }
+            let count = recv(client, &chunk, chunk.count, 0)
+            if count <= 0 { return }
+            buffer.append(chunk, count: count)
+        }
+        guard let request else { return }
+        send(client, await handler(request))
+    }
+
+    private func send(_ client: Int32, _ response: LocalResponse) {
+        let reasons = [200: "OK", 204: "No Content", 400: "Bad Request", 404: "Not Found", 403: "Forbidden", 405: "Method Not Allowed", 413: "Payload Too Large"]
+        var data = Data("HTTP/1.1 \(response.code) \(reasons[response.code] ?? "OK")\r\nContent-Type: \(response.type)\r\nContent-Length: \(response.body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".utf8)
+        data.append(response.body)
+        data.withUnsafeBytes { bytes in
+            var sent = 0
+            while sent < bytes.count {
+                let count = Glibc.send(client, bytes.baseAddress! + sent, bytes.count - sent, Int32(MSG_NOSIGNAL))
+                if count <= 0 { break }
+                sent += count
+            }
+        }
+    }
+}
+#endif

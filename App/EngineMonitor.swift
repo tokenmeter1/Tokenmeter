@@ -1,0 +1,310 @@
+import Foundation
+#if canImport(IOKit)
+import IOKit
+#endif
+
+/// Polls every registered engine on a fixed interval, keeps the latest snapshot of every server, and a short
+/// history of throughput and GPU load for the charts.
+@MainActor
+final class EngineMonitor: ObservableObject {
+    static let shared = EngineMonitor()
+
+    /// The engines watched. Add another engine's instance here to monitor it.
+    let engines: [any InferenceEngine]
+    private let kapitsa = KapitsaEngine()
+    private let omlx = OMLXEngine()
+    /// The engines read over HTTP, in the order they claim ports on this Mac. Several default to port 8000
+    /// (oMLX, MTPLX, Splash, vLLM, and Lemonade before 2026), llama.cpp and NInfer share 8080 with Kapitsa, LM Studio uses
+    /// 1234, Ollama 11434 and Lemonade 13305; each identifies its own server by how it answers, and a port one
+    /// engine claimed is skipped by the ones after it. Lemonade comes before llama.cpp because it claims the ports
+    /// of the `llama-server` processes it runs for its models.
+    /// Kapitsa, oMLX, MTPLX and Splash run on Apple silicon only: off a Mac they find nothing locally and read the
+    /// Macs added as engines. `KapitsaRemoteEngine` reads Kapitsa servers on other machines, and has no local ports.
+    private let http: [HTTPEngine] = [MTPLXEngine(), SplashEngine(), VLLMEngine(), LemonadeEngine(), NinferEngine(), LlamaCppEngine(), LMStudioEngine(), OllamaEngine(),
+                                      KapitsaRemoteEngine()]
+
+    init() { engines = [kapitsa, omlx] + http }
+    /// Seconds between refreshes while a server is up or the window is on screen.
+    static let interval: TimeInterval = 2
+    /// Seconds between refreshes while nothing is running and nobody is looking: enough to notice a server starting.
+    static let idleInterval: TimeInterval = 10
+    /// How far back the charts go, in seconds.
+    static let historySpan: TimeInterval = 300
+    /// How far back the one-a-minute history goes, in seconds: a day.
+    static let minutesSpan: TimeInterval = 86_400
+
+    struct Sample: Identifiable, Codable {
+        let id: Date
+        var time: Date { id }
+        /// GPU utilization, 0–100; nil when macOS doesn't report it.
+        let gpuPercent: Double?
+        /// Memory in use by the GPU, in GB.
+        let gpuMemoryGB: Double?
+        /// Share of physical memory in use, 0–100.
+        let memoryPercent: Double
+        /// Generation tokens per second by server id (by card `placeKey` in the one-a-minute history, so a
+        /// server keeps its line across restarts).
+        let throughput: [String: Double]
+    }
+
+    /// What a chart series is called and which card it belongs to.
+    struct Series: Equatable, Codable {
+        var model: String
+        var port: Int
+        /// The card's `placeKey`, which its colour is saved under.
+        var place: String
+    }
+
+    @Published private(set) var servers: [ServerSnapshot] = []
+    @Published private(set) var history: [Sample] = []
+    @Published private(set) var gpu = GPUStats.Reading()
+    /// The last day, one sample a minute (each the average of that minute), kept across launches.
+    @Published private(set) var minutes: [Sample] = []
+    /// The samples of the minute in progress, with throughput by card `placeKey`.
+    private var minute: (start: Date, samples: [Sample])?
+    private var unsavedMinutes = 0
+    /// What the chip draws now; nil where macOS doesn't say (see `PowerMeter`).
+    @Published private(set) var power: PowerMeter.Reading?
+    /// The last sample's time and each server's token total then, to count up time, energy and tokens between samples.
+    private var tracked: (at: Date, tokens: [String: Int])?
+    private var tasks: [Task<Void, Never>] = []
+    /// The servers seen in the history, by id, so a series keeps its name and colour after its server stops.
+    private(set) var series: [String: Series] = [:]
+    /// Whether the main window is on screen; set by the app. The monitor slows down when it isn't and no server is up.
+    var isWatched: () -> Bool = { true }
+
+    /// The gap between refreshes now.
+    var currentInterval: TimeInterval {
+        servers.contains(where: \.isUp) || isWatched() ? Self.interval : Self.idleInterval
+    }
+
+    /// Each engine refreshes on its own, so one that waits on a busy or silent server doesn't hold up the others
+    /// or the charts; a sampler collects their latest snapshots.
+    func start() {
+        guard tasks.isEmpty else { return }
+        loadMinutes()
+        for engine in engines {
+            tasks.append(Task { [weak self] in
+                while !Task.isCancelled {
+                    guard let self else { return }
+                    self.claimPorts(for: engine)
+                    await engine.poll()
+                    self.collect()
+                    await self.pause()
+                }
+            })
+        }
+        tasks.append(Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.sample()
+                await self.pause()
+            }
+        })
+    }
+
+    /// Waits one interval, in short steps so the monitor speeds up at once when the window opens.
+    private func pause() async {
+        let started = Date()
+        while !Task.isCancelled, Date().timeIntervalSince(started) < currentInterval {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+    }
+
+    /// Tells an engine which ports on this Mac the others hold, before it polls. Several engines share default
+    /// ports; each identifies its own server by how it answers, and skips ports claimed by Kapitsa (which can
+    /// take seconds to answer anything while generating) and by the engines ahead of it.
+    private func claimPorts(for engine: any InferenceEngine) {
+        if engine === kapitsa {
+            // Kapitsa doesn't list another engine's server on its watched port.
+            kapitsa.foreignPorts = http.reduce(omlx.localPorts) { $0.union($1.localPorts) }.subtracting(kapitsa.ownPorts)
+        } else if let index = http.firstIndex(where: { $0 === engine }) {
+            http[index].foreignPorts = http[..<index].reduce(kapitsa.ownPorts.union(omlx.localPorts)) { $0.union($1.localPorts) }
+        }
+    }
+
+    /// The engines' latest snapshots, published when they changed.
+    private func collect() {
+        let latest = engines.flatMap(\.snapshots)
+        if latest != servers { servers = latest }
+    }
+
+    private func sample() async {
+        collect()
+        gpu = await Task.detached { GPUStats.read() }.value
+        power = await Task.detached { PowerMeter.shared.read() }.value
+        let now = Date()
+        track(now)
+        let memory = max(0, min(100, (SystemMemory.totalGB - SystemMemory.availableGB()) / SystemMemory.totalGB * 100))
+        let throughput = Dictionary(servers.filter(\.isUp).map { ($0.id, $0.generationTPS ?? 0) }, uniquingKeysWith: max)
+        history.append(Sample(id: now, gpuPercent: gpu.utilization, gpuMemoryGB: gpu.memoryInUseGB,
+                              memoryPercent: memory, throughput: throughput))
+        if let first = history.firstIndex(where: { now.timeIntervalSince($0.time) <= Self.historySpan }), first > 0 {
+            history.removeFirst(first)
+        }
+        for server in servers {
+            let entry = Series(model: server.model, port: server.port, place: server.placeKey)
+            series[server.id] = entry
+            series[server.placeKey] = entry
+        }
+        addToMinute(Sample(id: now, gpuPercent: gpu.utilization, gpuMemoryGB: gpu.memoryInUseGB, memoryPercent: memory,
+                           throughput: Dictionary(servers.filter(\.isUp).map { ($0.placeKey, $0.generationTPS ?? 0) }, uniquingKeysWith: +)))
+        // Forget servers that have left the charts.
+        let charted = Set(history.flatMap { $0.throughput.keys }).union(minutes.flatMap { $0.throughput.keys })
+            .union(servers.map(\.id)).union(servers.map(\.placeKey))
+        series = series.filter { charted.contains($0.key) }
+    }
+
+    // MARK: The last day, a sample a minute
+
+    private struct Saved: Codable {
+        var minutes: [Sample]
+        var series: [String: Series]
+    }
+
+    private static var minutesURL: URL { AppPaths.support.appendingPathComponent("history.json") }
+    private static let writer = DispatchQueue(label: "tokenmeter.history.save", qos: .utility)
+
+    /// Adds a sample to the minute in progress; when a new minute starts, the finished one joins the history
+    /// as one averaged sample.
+    private func addToMinute(_ sample: Sample) {
+        let start = Date(timeIntervalSince1970: (sample.time.timeIntervalSince1970 / 60).rounded(.down) * 60)
+        if let current = minute, current.start != start {
+            minutes.append(Self.average(current.samples, at: current.start))
+            if let first = minutes.firstIndex(where: { sample.time.timeIntervalSince($0.time) <= Self.minutesSpan }), first > 0 {
+                minutes.removeFirst(first)
+            }
+            minute = nil
+            // On disk every five minutes, and when the app quits.
+            unsavedMinutes += 1
+            if unsavedMinutes >= 5 { saveMinutes(wait: false) }
+        }
+        minute = (start, (minute?.samples ?? []) + [sample])
+    }
+
+    /// One sample standing for several: the mean of each figure. A server absent from part of the minute
+    /// counts as zero for that part.
+    static func average(_ samples: [Sample], at time: Date) -> Sample {
+        let count = Double(max(1, samples.count))
+        let gpu = samples.compactMap(\.gpuPercent), gpuMemory = samples.compactMap(\.gpuMemoryGB)
+        var throughput: [String: Double] = [:]
+        for sample in samples { for (key, value) in sample.throughput { throughput[key, default: 0] += value / count } }
+        return Sample(id: time, gpuPercent: gpu.isEmpty ? nil : gpu.reduce(0, +) / Double(gpu.count),
+                      gpuMemoryGB: gpuMemory.isEmpty ? nil : gpuMemory.reduce(0, +) / Double(gpuMemory.count),
+                      memoryPercent: samples.map(\.memoryPercent).reduce(0, +) / count, throughput: throughput)
+    }
+
+    private func loadMinutes() {
+        guard let data = try? Data(contentsOf: Self.minutesURL),
+              let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
+        let now = Date()
+        minutes = saved.minutes.filter { now.timeIntervalSince($0.time) <= Self.minutesSpan && $0.time <= now }
+        let kept = Set(minutes.flatMap { $0.throughput.keys })
+        for (key, entry) in saved.series where kept.contains(key) { series[key] = entry }
+    }
+
+    /// Writes the one-a-minute history. With `wait`, returns once it is on disk (when the app quits).
+    func saveMinutes(wait: Bool) {
+        unsavedMinutes = 0
+        let kept = Set(minutes.flatMap { $0.throughput.keys })
+        guard let data = try? JSONEncoder().encode(Saved(minutes: minutes, series: series.filter { kept.contains($0.key) })) else { return }
+        let url = Self.minutesURL
+        let write: @Sendable () -> Void = { _ = try? data.write(to: url, options: .atomic) }
+        if wait { Self.writer.sync(execute: write) } else { Self.writer.async(execute: write) }
+    }
+
+    /// Adds the stretch since the last sample to each online server's record: its time up, whether it was
+    /// serving a request, its share of the energy the chip drew meanwhile, and the tokens it wrote.
+    private func track(_ now: Date) {
+        let up = servers.filter(\.isUp)
+        defer {
+            tracked = (now, Dictionary(up.compactMap { server in server.tokensGenerated.map { (server.id, $0) } },
+                                       uniquingKeysWith: max))
+        }
+        // A long gap is the Mac asleep, not a server at work.
+        guard let tracked, now.timeIntervalSince(tracked.at) > 0, now.timeIntervalSince(tracked.at) < 60 else { return }
+        let seconds = now.timeIntervalSince(tracked.at)
+        let busy = Set(up.filter { ($0.activeRequests ?? 0) > 0 || ($0.generationTPS ?? 0) > 0.5 || ($0.promptTPS ?? 0) > 0.5 }.map(\.id))
+        let share = (power?.joules ?? 0) / 3600 / Double(max(1, busy.count))
+        for server in up {
+            var tokens = 0
+            if let total = server.tokensGenerated, let before = tracked.tokens[server.id], total > before { tokens = total - before }
+            ActivityStore.shared.note(server, seconds: seconds, busy: busy.contains(server.id),
+                                      wattHours: busy.contains(server.id) ? share : 0, tokens: tokens, at: now)
+        }
+    }
+
+    // MARK: Totals for the summary bar
+
+    var online: Int { servers.filter(\.isUp).count }
+    var totalThroughput: Double { servers.compactMap(\.generationTPS).reduce(0, +) }
+    var tokensGenerated: Int { servers.compactMap(\.tokensGenerated).reduce(0, +) }
+    var promptTokens: Int { servers.compactMap(\.promptTokens).reduce(0, +) }
+    var activeRequests: Int { servers.compactMap(\.activeRequests).reduce(0, +) }
+    var deferredRequests: Int { servers.compactMap(\.deferredRequests).reduce(0, +) }
+    /// Slots busy and slots known, over servers that state a slot count.
+    var slots: (busy: Int, total: Int) {
+        var busy = 0, total = 0
+        for server in servers where server.isUp {
+            guard let slots = server.slots else { continue }
+            busy += min(slots, server.activeRequests ?? 0)
+            total += slots
+        }
+        return (busy, total)
+    }
+}
+
+/// GPU figures macOS publishes in the I/O Registry, the same ones Activity Monitor's GPU History reads.
+/// No elevated rights needed. Power draw comes from `PowerMeter`.
+enum GPUStats {
+    struct Reading: Equatable {
+        var utilization: Double?
+        var memoryInUseGB: Double?
+        var name: String?
+    }
+
+    #if os(macOS)
+    static func read() -> Reading {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS else {
+            return Reading()
+        }
+        defer { IOObjectRelease(iterator) }
+        var reading = Reading()
+        var entry = IOIteratorNext(iterator)
+        while entry != 0 {
+            defer { IOObjectRelease(entry); entry = IOIteratorNext(iterator) }
+            var properties: Unmanaged<CFMutableDictionary>?
+            guard IORegistryEntryCreateCFProperties(entry, &properties, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+                  let dictionary = properties?.takeRetainedValue() as? [String: Any],
+                  let performance = dictionary["PerformanceStatistics"] as? [String: Any] else { continue }
+            if let value = (performance["Device Utilization %"] as? NSNumber)?.doubleValue {
+                reading.utilization = max(reading.utilization ?? 0, value)
+            }
+            if let bytes = (performance["In use system memory"] as? NSNumber)?.doubleValue {
+                reading.memoryInUseGB = (reading.memoryInUseGB ?? 0) + bytes / 1_073_741_824
+            }
+            if reading.name == nil { reading.name = dictionary["model"] as? String }
+        }
+        return reading
+    }
+
+    /// "Apple M3 Ultra", from the CPU brand string.
+    static var chipName: String {
+        var size = 0
+        guard sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0) == 0, size > 0 else { return "This Mac" }
+        var buffer = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("machdep.cpu.brand_string", &buffer, &size, nil, 0) == 0 else { return "This Mac" }
+        return String(cString: buffer)
+    }
+    #else
+    /// On Linux: NVIDIA from `nvidia-smi`, AMD and other drivers from sysfs (`LinuxSystem.gpu`).
+    static func read() -> Reading {
+        let gpu = LinuxSystem.gpu()
+        return Reading(utilization: gpu.utilization, memoryInUseGB: gpu.memoryInUseGB, name: gpu.name)
+    }
+
+    /// The processor's name, and the graphics card's once one has been read.
+    static var chipName: String { LinuxSystem.cpuName }
+    #endif
+}

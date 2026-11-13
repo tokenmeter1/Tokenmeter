@@ -1,0 +1,216 @@
+import Charts
+import SwiftUI
+
+/// The Performance page: how fast the servers answer, worked out from every finished request in the request
+/// log and from how long each server was busy. Speeds are given as the middle request ("typical") and a slow
+/// one, rather than averages a single long request can skew.
+struct PerformanceView: View {
+    @ObservedObject private var log = RequestLogStore.shared
+    @ObservedObject private var activity = ActivityStore.shared
+    @AppStorage("performanceRange") private var range: UsageRange = .last30Days
+    @ObservedObject private var fleet = FleetStore.shared
+    /// Whose requests to count when other machines share theirs; the Usage page's choice.
+    @AppStorage("historyMachine") private var machine = "all"
+
+    var body: some View {
+        let scope = MachineScope(machine)
+        let rows = fleet.requests(scope)
+        let analysis = RequestAnalysis(rows: rows, activity: fleet.activity(scope), since: range.start())
+        PageScaffold(title: "Performance",
+                     subtitle: "How fast your models answer, from every request Tokenmeter has seen finish. Kept on this Mac for \(RequestLogStore.keepDays) days, and only sent to another machine if you share your usage history in Settings.") {
+            if rows.isEmpty {
+                // The way back from a machine that has logged nothing yet.
+                if !fleet.sharers.isEmpty { HStack { Spacer(minLength: 0); MachinePicker(selection: $machine) } }
+                ContentUnavailableView("No Requests Yet", systemImage: "speedometer",
+                                       description: Text("Send a model a request from any client. Each one that finishes while Tokenmeter runs is timed here from now on."))
+                    .frame(maxWidth: .infinity).padding(.vertical, 40).card()
+            } else {
+                rangeBar(analysis)
+                if analysis.rows == 0 {
+                    ContentUnavailableView("No Requests \(range.title)", systemImage: "calendar",
+                                           description: Text("Nothing finished \(range.phrase). Pick a longer range."))
+                        .frame(maxWidth: .infinity).padding(.vertical, 24).card()
+                } else {
+                    tiles(analysis)
+                    HStack(alignment: .top, spacing: 14) {
+                        SpeedTrendChart(points: analysis.trend).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).card()
+                        PromptLengthChart(buckets: analysis.buckets).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).card()
+                    }.fixedSize(horizontal: false, vertical: true)
+                    modelsCard(analysis).card()
+                    if analysis.clients.count > 1 || analysis.clients.first?.id != DayUsage.unidentified {
+                        clientsCard(analysis).card()
+                    }
+                }
+                if !analysis.servers.isEmpty { serversCard(analysis).card() }
+                if analysis.batchedRows > 0 {
+                    Text("Kapitsa and MTPLX report each request, so their figures are exact. Other engines report totals, so requests that finish within the same few seconds are timed together as one, and time to first token shows only where the engine measures it.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func rangeBar(_ analysis: RequestAnalysis) -> some View {
+        HStack(spacing: 12) {
+            Picker("Time Range", selection: $range) {
+                ForEach(UsageRange.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            Spacer(minLength: 0)
+            Text("\(analysis.all.requests.formatted()) requests").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            MachinePicker(selection: $machine)
+        }
+    }
+
+    private func tiles(_ analysis: RequestAnalysis) -> some View {
+        let all = analysis.all
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 14)], spacing: 14) {
+            Tile("First Token", all.typicalFirstToken.map(shortDuration),
+                 all.slowFirstToken.map { "slow ones wait \(shortDuration($0))" } ?? "typical wait")
+                .help("How long a request waits for its first token: the middle request, and one in twenty waits longer than the slow figure.").card()
+            Tile("Writing Speed", all.typicalWrite.map { String(format: "%.1f tok/s", $0) },
+                 all.slowWrite.map { String(format: "slow ones %.1f tok/s", $0) } ?? "typical request")
+                .help("Tokens written per second: the middle request, and one in twenty is slower than the slow figure.").card()
+            Tile("Reading Speed", (all.typicalRead ?? all.overallRead).map { String(format: "%.0f tok/s", $0) }, "prompt tokens per second")
+                .help("How fast prompts are read, leaving out tokens the cache already held.").card()
+            Tile("Prompt and Reply", all.averagePrompt.map { compactTokens(Int($0)) + " → " + compactTokens(Int(all.averageReply ?? 0)) },
+                 all.promptPerReply.map { String(format: "%.0f read per token written", $0) } ?? "average request")
+                .help("The average prompt and reply in tokens, and how many tokens are read for each one written.").card()
+            Tile("Cache Saved", analysis.cacheSavedSeconds.map(shortDuration),
+                 "\(compactTokens(all.cached)) tokens not read again")
+                .help("The time reading the cached prompt tokens would have taken at each model's reading speed.").card()
+            if let efficiency = analysis.tokensPerWattHour {
+                Tile("Energy", compactTokens(Int(efficiency)) + " tok/Wh", String(format: "%.1f Wh while writing", analysis.wattHours))
+                    .help("Tokens written for each watt-hour the chip (CPU, GPU and neural engine) drew while a server was busy. The display, memory and drives are not counted.").card()
+            }
+        }
+    }
+
+    // MARK: Tables
+
+    private func speed(_ value: Double?, _ format: String = "%.1f") -> String { value.map { String(format: format, $0) } ?? "—" }
+
+    private func modelsCard(_ analysis: RequestAnalysis) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Models Compared", systemImage: "cpu").font(.headline)
+            Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 8) {
+                GridRow {
+                    Text("Model").gridColumnAlignment(.leading)
+                    Text("Requests"); Text("Write tok/s"); Text("Slow"); Text("Read tok/s"); Text("First Token"); Text("Slow")
+                    Text("Cache"); Text("Prompt → Reply"); Text("Tok/Wh")
+                }.foregroundStyle(.secondary)
+                ForEach(analysis.models.prefix(12)) { model in
+                    GridRow {
+                        Text(model.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: 220, alignment: .leading)
+                        Text(model.requests.formatted())
+                        Text(speed(model.typicalWrite)).fontWeight(.semibold)
+                        Text(speed(model.slowWrite))
+                        Text(speed(model.typicalRead ?? model.overallRead, "%.0f"))
+                        Text(model.typicalFirstToken.map(shortDuration) ?? "—")
+                        Text(model.slowFirstToken.map(shortDuration) ?? "—")
+                        Text(model.cacheRate.map { String(format: "%.0f%%", $0 * 100) } ?? "—")
+                        Text(model.averagePrompt.map { compactTokens(Int($0)) + " → " + compactTokens(Int(model.averageReply ?? 0)) } ?? "—")
+                        Text(model.tokensPerWattHour.map { compactTokens(Int($0)) } ?? "—")
+                    }
+                }
+            }.font(.callout.monospacedDigit())
+            Text("Write and read speeds and first token are the middle request; Slow is the one request in twenty at the bad end. Prompt → Reply is the average tokens read and written per request.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func clientsCard(_ analysis: RequestAnalysis) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("By Client", systemImage: "terminal").font(.headline)
+            Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 8) {
+                GridRow {
+                    Text("Client").gridColumnAlignment(.leading)
+                    Text("Requests"); Text("Avg. Prompt"); Text("Avg. Reply"); Text("Read per Written"); Text("Cache"); Text("Write tok/s")
+                }.foregroundStyle(.secondary)
+                ForEach(analysis.clients.prefix(10)) { client in
+                    GridRow {
+                        Text(client.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: 220, alignment: .leading)
+                        Text(client.requests.formatted())
+                        Text(client.averagePrompt.map { compactTokens(Int($0)) } ?? "—")
+                        Text(client.averageReply.map { compactTokens(Int($0)) } ?? "—")
+                        Text(client.promptPerReply.map { String(format: "%.0f : 1", $0) } ?? "—")
+                        Text(client.cacheRate.map { String(format: "%.0f%%", $0 * 100) } ?? "—")
+                        Text(speed(client.typicalWrite))
+                    }
+                }
+            }.font(.callout.monospacedDigit())
+        }
+    }
+
+    private func serversCard(_ analysis: RequestAnalysis) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Server Activity", systemImage: "server.rack").font(.headline)
+            Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 8) {
+                GridRow {
+                    Text("Server").gridColumnAlignment(.leading)
+                    Text("Online"); Text("Busy"); Text("Busy Share"); Text("Energy"); Text("Tok/Wh")
+                }.foregroundStyle(.secondary)
+                ForEach(analysis.servers.prefix(12)) { server in
+                    GridRow {
+                        Text("\(server.activity.model)  ·  \(server.activity.engine) :\(String(server.activity.port))")
+                            .lineLimit(1).truncationMode(.middle).frame(maxWidth: 320, alignment: .leading)
+                        Text(shortDuration(server.activity.up))
+                        Text(shortDuration(server.activity.busy))
+                        Text(server.busyShare.map { String(format: $0 > 0 && $0 < 0.01 ? "<1%%" : "%.0f%%", $0 * 100) } ?? "—")
+                        Text(server.activity.wattHours > 0.01 ? String(format: "%.1f Wh", server.activity.wattHours) : "—")
+                        Text(server.tokensPerWattHour.map { compactTokens(Int($0)) } ?? "—")
+                    }
+                }
+            }.font(.callout.monospacedDigit())
+            Text("Counted while Tokenmeter runs. Busy is the time a server had a request in hand; Energy is what the chip drew in that time.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// The middle writing speed of each model, day by day: a drop after an update or a new setting shows here.
+private struct SpeedTrendChart: View {
+    let points: [RequestAnalysis.TrendPoint]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Writing Speed by Day (tok/s)").font(.headline)
+            Chart(points) { point in
+                LineMark(x: .value("Day", point.day, unit: .day), y: .value("tok/s", point.speed), series: .value("Model", point.model))
+                    .foregroundStyle(by: .value("Model", point.model))
+                    .interpolationMethod(.monotone)
+                PointMark(x: .value("Day", point.day, unit: .day), y: .value("tok/s", point.speed))
+                    .foregroundStyle(by: .value("Model", point.model))
+                    .symbolSize(24)
+            }
+            .chartLegend(position: .bottom)
+            .frame(height: 200)
+            .overlay { if points.isEmpty { Text("No timed requests yet").font(.caption).foregroundStyle(.secondary) } }
+            Text("The typical request of each day, for the five most used models.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Writing speed against prompt length: speed falls as the context fills, and this shows by how much.
+private struct PromptLengthChart: View {
+    let buckets: [RequestAnalysis.Bucket]
+
+    var body: some View {
+        let timed = buckets.filter { $0.group.typicalWrite != nil }
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Writing Speed by Prompt Length (tok/s)").font(.headline)
+            Chart(timed) { bucket in
+                BarMark(x: .value("Prompt", bucket.label), y: .value("tok/s", bucket.group.typicalWrite ?? 0))
+                    .foregroundStyle(Color.accentColor.opacity(0.7))
+                    .annotation(position: .top) {
+                        Text(bucket.group.typicalFirstToken.map { "first token " + shortDuration($0) } ?? "")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+            }
+            .chartXScale(domain: timed.map(\.label))
+            .frame(height: 200)
+            .overlay { if timed.isEmpty { Text("No timed requests yet").font(.caption).foregroundStyle(.secondary) } }
+            Text("The typical request in each range of prompt tokens, with its wait for the first token.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}

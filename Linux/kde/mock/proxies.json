@@ -1,0 +1,18 @@
+{
+ "proxies": [
+  {
+   "id": "5B0B6C0E-2A53-4C0B-9A61-0C1A4E0B7A11",
+   "listenPort": 9000,
+   "target": "127.0.0.1:8080",
+   "clientURL": "http://127.0.0.1:9000/v1",
+   "problem": null
+  },
+  {
+   "id": "9D1F1E52-7C0A-4B7E-8B43-2F5F3E8A6C22",
+   "listenPort": 9001,
+   "target": "127.0.0.1:11434",
+   "clientURL": "http://127.0.0.1:9001/v1",
+   "problem": "Port 9001 can't be opened: Address already in use."
+  }
+ ]
+}

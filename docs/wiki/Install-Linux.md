@@ -1,0 +1,116 @@
+# Install on Linux
+
+On Linux, Tokenmeter has three parts:
+
+- **The `tokenmeter` service** watches the servers, counts tokens and answers on `http://127.0.0.1:7733`. It runs as a systemd user unit and starts at login.
+- **The app**, a window with the Monitor, Usage, Performance, Gizmo, Engines and Settings pages. It follows your Plasma colour scheme.
+- **The Plasma 6 widget**, a gauge for the system tray or a panel.
+
+![The Linux app](../images/linux-monitor.png)
+
+There are two ways to install: the **Flatpak** (simplest, brings its own Qt) or the **install script** (from a release tarball or a clone). Neither needs root; both install for your user only.
+
+## Option 1: Flatpak
+
+Download `Tokenmeter-<version>-linux-x86_64.flatpak` from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases) and open it in Discover, or from a terminal:
+
+```sh
+flatpak install --user Tokenmeter-*-linux-x86_64.flatpak
+flatpak run io.github.tokenmeter1.tokenmeter
+```
+
+Flatpak fetches the KDE runtime from Flathub the first time.
+
+**Why it asks to talk to `org.freedesktop.Flatpak`:** the service finds servers by their processes, which a sandboxed app can't see. So the first time the window opens, Tokenmeter sets up the service *outside* the sandbox (a systemd user unit at `~/.config/systemd/user/tokenmeter.service` running the binary the Flatpak carries) and installs the Plasma widget. Both follow Flatpak updates the next time the window opens. If you already installed with `install.sh`, that service is used and left alone.
+
+## Option 2: The install script
+
+### 1. Install Qt's QML runtime
+
+| Distribution | Command |
+|---|---|
+| Fedora | `sudo dnf install qt6-qtdeclarative-devel` |
+| Arch, Manjaro | `sudo pacman -S qt6-declarative` |
+| Debian, Ubuntu, KDE neon | `sudo apt install qml-qt6 qml6-module-qtquick-controls qml6-module-qtquick-layouts` |
+| openSUSE | `sudo zypper install qt6-declarative-tools` |
+
+**For Tokenmeter's icon in the task bar,** also install CMake and a C++ compiler (`cmake gcc-c++` on Fedora, `cmake gcc` on Arch, `cmake g++ qt6-declarative-dev qt6-base-dev` on Debian and Ubuntu). `install.sh` then compiles a small Qt window that names itself after Tokenmeter's menu entry. Without them the window opens with Qt's `qml` tool, which works the same but shows a generic icon in the task bar.
+
+For alerts you also need `notify-send` (`libnotify` on Fedora and Arch, `libnotify-bin` on Debian and Ubuntu; Plasma usually has it).
+
+### 2a. From a release download
+
+```sh
+tar -xzf Tokenmeter-*-linux-x86_64.tar.gz
+cd Tokenmeter-*-linux-x86_64
+./install.sh
+```
+
+### 2b. From source
+
+Building needs the [Swift toolchain](https://www.swift.org/install/linux) (6.x).
+
+```sh
+git clone https://github.com/tokenmeter1/Tokenmeter.git
+cd Tokenmeter
+Linux/install.sh
+```
+
+**Fedora.** `swift` may already be a different program: the OpenStack client (`python-swiftclient`) uses the same name. `swift --version` tells them apart (the compiler answers `Swift version …`). Install the compiler with either:
+
+```sh
+sudo dnf install swift-lang      # Fedora's package, where your release has it
+
+# or swift.org's installer, which keeps the toolchain in ~/.local/share/swiftly:
+sudo dnf install binutils gcc git unzip glibc-static libstdc++-static libcurl-devel libedit-devel \
+  libicu-devel libuuid-devel libxml2-devel sqlite-devel python3-devel
+curl -O https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz
+tar -zxf swiftly-$(uname -m).tar.gz && ./swiftly init
+```
+
+The installer looks past a `swift` that isn't the compiler, so the OpenStack client can stay. If your toolchain is somewhere unusual: `SWIFT=/path/to/swift Linux/install.sh`.
+
+**Arch.** Install Swift with swift.org's `swiftly` installer as above (Arch's own dependencies: `sudo pacman -S base-devel git unzip curl libedit icu libxml2 sqlite python`), or from the AUR (`swift-bin`).
+
+### What the script installs
+
+- `tokenmeter` and `tokenmeter-app` in `~/.local/bin`
+- the service as a systemd user unit, started now and at login
+- Tokenmeter in the application menu
+- the Plasma widget
+
+Run it again to update. To remove it, see [Uninstall](Uninstall.md).
+
+## After installing
+
+- **Open the app** from the application menu, or run `tokenmeter-app`.
+- **Add the widget:** right-click the system tray › **Configure System Tray…** › switch on Tokenmeter under Entries. Or right-click a panel › **Add Widgets…** and drag Tokenmeter onto it. After updating, log out and back in so Plasma loads the new widget.
+
+![The Plasma widget](../images/linux-widget.png)
+
+- **Check the service:**
+
+```sh
+systemctl --user status tokenmeter
+systemctl --user restart tokenmeter
+journalctl --user -u tokenmeter
+```
+
+Usage history lives in `~/.local/share/Tokenmeter`. Tokens are counted while the service runs.
+
+## Where the figures come from on Linux
+
+- **GPU:** NVIDIA through `nvidia-smi`; AMD through `/sys/class/drm`. Other cards show no GPU load.
+- **Memory:** `/proc/meminfo`, with pressure from `/proc/pressure/memory`.
+- **Processes:** `/proc`. Only your own processes are visible, so a server run by another user or in a container shows without its CPU and RAM line.
+- **Power:** see [Power readings](Power.md).
+
+## Differences from the Mac app
+
+The Linux app has every page and card the Mac app has. Two things work differently: starting at login is set up by the installer rather than a switch in Settings (`systemctl --user disable tokenmeter` turns it off), and showing the speed next to the tray icon is in the widget's own settings (right-click the widget › **Configure Tokenmeter…**).
+
+## Next
+
+- [Engines](Engines.md): servers on other ports, and Kapitsa, oMLX, MTPLX or Splash running on a Mac
+- [Status endpoint](Status-Endpoint.md#linux-let-other-machines-read-this-one): let other machines read this one
+- [Other machines](Engines.md#showing-a-whole-other-machine): show another computer's Tokenmeter on the Monitor

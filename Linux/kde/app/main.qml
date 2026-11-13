@@ -1,0 +1,132 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "../ui"
+
+// The Tokenmeter window: a sidebar of pages and saved engines, like the Mac app's. It shows what the tokenmeter
+// service reports, so the service must be running (see Linux/README.md).
+ApplicationWindow {
+    id: window
+    width: 1180; height: 800
+    minimumWidth: 760; minimumHeight: 520
+    visible: true
+    title: "Tokenmeter"
+
+    // "monitor", "usage", "performance", "gizmo", "engines", "settings", a saved engine's id for that engine's
+    // own Usage page, or the key of an engine saved on another machine ("remote:<machine>/<id>").
+    property string current: {
+        // `--page usage` (or any other page's name) opens on that page.
+        var index = Qt.application.arguments.indexOf("--page")
+        return index >= 0 && index + 1 < Qt.application.arguments.length ? Qt.application.arguments[index + 1] : "monitor"
+    }
+    readonly property var engine: backend.engines.find(function (e) { return e.id === current }) || null
+    readonly property bool remote: current.indexOf("remote:") === 0
+    readonly property var shared: backend.sharedEngines.find(function (e) { return e.key === current }) || null
+
+    Backend {
+        id: backend
+        // `--mock <folder>` shows sample answers instead of a running service.
+        mock: {
+            var index = Qt.application.arguments.indexOf("--mock")
+            return index >= 0 && index + 1 < Qt.application.arguments.length ? Qt.application.arguments[index + 1] : ""
+        }
+    }
+
+    component SidebarRow: ItemDelegate {
+        property string page
+        width: ListView.view ? ListView.view.width : parent.width
+        highlighted: window.current === page
+        onClicked: window.current = page
+        leftPadding: 16
+        background: Rectangle {
+            color: parent.highlighted ? palette.highlight : parent.hovered ? Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.06) : "transparent"
+        }
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        Rectangle {
+            Layout.fillHeight: true
+            Layout.preferredWidth: 215
+            color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.03)
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.topMargin: 10
+                spacing: 0
+
+                SidebarRow { Layout.fillWidth: true; page: "monitor"; text: "Monitor" }
+                SidebarRow { Layout.fillWidth: true; page: "usage"; text: "Usage" }
+                SidebarRow { Layout.fillWidth: true; page: "performance"; text: "Performance" }
+                SidebarRow { Layout.fillWidth: true; page: "gizmo"; text: "Gizmo" }
+                SidebarRow { Layout.fillWidth: true; page: "engines"; text: "Engines" }
+                SidebarRow { Layout.fillWidth: true; page: "settings"; text: "Settings" }
+
+                Label {
+                    text: "ENGINES"; font.pixelSize: 10; font.weight: Font.DemiBold; opacity: 0.5
+                    Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
+                    visible: backend.engines.length + backend.sharedEngines.length > 0
+                }
+                Repeater {
+                    model: backend.engines
+                    SidebarRow { Layout.fillWidth: true; page: modelData.id; text: modelData.name }
+                }
+                // Engines saved on other machines' Tokenmeters: marked, and only to look at.
+                Repeater {
+                    model: backend.sharedEngines
+                    SidebarRow {
+                        id: row
+                        Layout.fillWidth: true; page: modelData.key; text: modelData.engine.name
+                        rightPadding: 34
+                        RemoteMark {
+                            anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                            from: modelData.machineName
+                            tint: row.highlighted ? palette.highlightedText : palette.text
+                        }
+                    }
+                }
+                Item { Layout.fillHeight: true }
+
+                RowLayout {
+                    Layout.margins: 14
+                    spacing: 8
+                    Rectangle { width: 8; height: 8; radius: 4; color: backend.online.length > 0 ? "#3fb950" : "#8b8b8b" }
+                    ColumnLayout {
+                        spacing: 1
+                        Label {
+                            Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 11; font.weight: Font.Medium
+                            text: !backend.connected ? "Service Not Running"
+                                : backend.online.length === 1 ? backend.online[0].model
+                                : backend.online.length === 0 ? "No Server Running" : backend.online.length + " Servers Online"
+                        }
+                        Label {
+                            font.pixelSize: 10; opacity: 0.6
+                            text: backend.online.length === 0 ? "Watching for servers" : backend.totalThroughput.toFixed(1) + " tok/s"
+                        }
+                    }
+                }
+            }
+            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.1) }
+        }
+
+        StackLayout {
+            Layout.fillWidth: true; Layout.fillHeight: true
+            // A saved engine's id shows that engine's Usage.
+            readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
+            currentIndex: window.remote ? 6 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            MonitorPage { backend: backend; onUsageRequested: window.current = "usage" }
+            UsagePage { backend: backend; engine: window.engine; active: StackLayout.isCurrentItem }
+            EnginesPage {
+                backend: backend
+                onUsageRequested: function (engine) { window.current = engine.id }
+                onRemoteRequested: function (shared) { window.current = shared.key }
+            }
+            PerformancePage { backend: backend; active: StackLayout.isCurrentItem }
+            GizmoPage { backend: backend; active: StackLayout.isCurrentItem }
+            SettingsPage { backend: backend; active: StackLayout.isCurrentItem }
+            RemoteEnginePage { backend: backend; shared: window.shared }
+        }
+    }
+}

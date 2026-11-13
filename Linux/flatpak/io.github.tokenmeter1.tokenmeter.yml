@@ -1,0 +1,58 @@
+# The Tokenmeter Flatpak. scripts/package-flatpak.sh builds it, after scripts/package-linux.sh has built the
+# `tokenmeter` service: it gathers the files named below into one folder and runs flatpak-builder there.
+id: io.github.tokenmeter1.tokenmeter
+runtime: org.kde.Platform
+runtime-version: '6.9'
+sdk: org.kde.Sdk
+command: tokenmeter-app
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # The window reads the service at 127.0.0.1:7733.
+  - --share=network
+  # Starts the service outside the sandbox, where it can see the inference servers' processes (see tokenmeter-app).
+  - --talk-name=org.freedesktop.Flatpak
+
+modules:
+  - name: tokenmeter-window
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+    sources:
+      - type: dir
+        path: window
+
+  - name: tokenmeter
+    buildsystem: simple
+    build-commands:
+      # The service, built by scripts/package-linux.sh with Swift's runtime linked in. It runs outside the sandbox.
+      - install -Dm755 tokenmeter /app/bin/tokenmeter
+      - install -Dm755 tokenmeter-app /app/bin/tokenmeter-app
+      - install -Dm644 host-setup.sh /app/share/tokenmeter/host-setup.sh
+      # The window's pages.
+      - mkdir -p /app/share/tokenmeter
+      - cp -R kde/ui kde/app /app/share/tokenmeter/
+      # The widget, packed the way kpackagetool6 takes it, with its own copy of the pages.
+      - cp -R kde/plasmoid /app/share/tokenmeter/plasmoid
+      - cp -R kde/ui /app/share/tokenmeter/plasmoid/contents/ui/shared
+      - install -Dm644 kde/tokenmeter.svg /app/share/icons/hicolor/scalable/apps/io.github.tokenmeter1.tokenmeter.svg
+      - >-
+        sed -e 's|^Exec=.*|Exec=tokenmeter-app|' -e 's|^Icon=.*|Icon=io.github.tokenmeter1.tokenmeter|'
+        -e 's|^StartupWMClass=.*|StartupWMClass=io.github.tokenmeter1.tokenmeter|'
+        kde/tokenmeter.desktop > tokenmeter.desktop
+      - install -Dm644 tokenmeter.desktop /app/share/applications/io.github.tokenmeter1.tokenmeter.desktop
+      - install -Dm644 io.github.tokenmeter1.tokenmeter.metainfo.xml /app/share/metainfo/io.github.tokenmeter1.tokenmeter.metainfo.xml
+    sources:
+      - type: file
+        path: tokenmeter
+      - type: file
+        path: tokenmeter-app
+      - type: file
+        path: host-setup.sh
+      - type: file
+        path: io.github.tokenmeter1.tokenmeter.metainfo.xml
+      - type: dir
+        path: kde
+        dest: kde

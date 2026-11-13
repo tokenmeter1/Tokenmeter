@@ -1,0 +1,418 @@
+#if canImport(Combine)
+import Combine
+#endif
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+#if canImport(SwiftUI)
+import SwiftUI
+#endif
+
+/// Other machines running Tokenmeter (or the Linux service), read through their status endpoints and shown on
+/// the Monitor next to this one. A machine is added by address in Settings; it must have its status endpoint
+/// on and open to the network. The Linux service keeps the same list for the KDE app (`GET /machines`).
+@MainActor
+final class FleetStore: ObservableObject {
+    static let shared = FleetStore()
+    private static let key = "fleetPeers"
+
+    struct Peer: Identifiable, Equatable {
+        /// The address as the user typed it: "studio.local" or "studio.local:7733".
+        let address: String
+        var report: StatusReport?
+        /// When it last answered.
+        var seen: Date?
+        var id: String { address }
+        /// Answered within the last half minute.
+        var isOnline: Bool { seen.map { Date().timeIntervalSince($0) < 30 } ?? false }
+    }
+
+    @Published private(set) var peers: [Peer]
+    private var task: Task<Void, Never>?
+    private var backoff = PollBackoff()
+
+    /// The usage and request history of the machines that share it (see `SharedHistory`), by address. Kept in
+    /// memory only and dropped when a machine stops sharing or is removed. `historyVersion` changes when any
+    /// of it does.
+    private(set) var histories: [String: SharedHistory] = [:]
+    /// Machines that answered that they don't share their history.
+    private(set) var historyRefused: Set<String> = []
+    @Published private(set) var historyVersion = 0
+    private var historyAsked = Date.distantPast
+    /// Seconds between two looks at the machines' histories.
+    private static let historyInterval = 30.0
+
+    private init() {
+        peers = (Prefs.defaults.stringArray(forKey: Self.key) ?? []).map { Peer(address: $0) }
+    }
+
+    /// Adds a machine by host name or address, with an optional ":port". Returns false when it isn't one.
+    @discardableResult
+    func add(_ address: String) -> Bool {
+        let address = address.trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: "http://", with: "").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !address.isEmpty, Self.url(for: address) != nil, !peers.contains(where: { $0.address == address }) else { return false }
+        peers.append(Peer(address: address))
+        save()
+        return true
+    }
+
+    func remove(_ address: String) {
+        peers.removeAll { $0.address == address }
+        historyRefused.remove(address)
+        if histories.removeValue(forKey: address) != nil { historyVersion += 1 }
+        save()
+    }
+
+    /// An engine saved on one of the machines, with whose it is.
+    struct SharedEngine: Identifiable, Equatable {
+        /// The machine's address as it was added, and the name it gives itself.
+        let machine: String
+        let machineName: String
+        let engine: StatusReport.Engine
+        /// Where the engine listens, as this machine would reach it ("studio:8080").
+        let address: String
+        var id: String { machine + "/" + engine.id }
+    }
+
+    /// The engines saved on every machine that has answered, in the machines' order. A machine that has stopped
+    /// answering keeps the ones it last sent.
+    var sharedEngines: [SharedEngine] {
+        peers.flatMap { peer -> [SharedEngine] in
+            guard let report = peer.report else { return [] }
+            return (report.engines ?? []).map {
+                SharedEngine(machine: peer.address, machineName: report.host, engine: $0, address: report.address(of: $0))
+            }
+        }
+    }
+
+    private func save() {
+        Prefs.defaults.set(peers.map(\.address), forKey: Self.key)
+        Prefs.defaults.synchronize()
+    }
+
+    /// "host", "host:port" or "[v6]:port" to the machine's status URL.
+    nonisolated static func url(for address: String) -> URL? {
+        var host = address, port = StatusReport.defaultPort
+        if let colon = address.lastIndex(of: ":"), !address[colon...].contains("]"),
+           address.hasPrefix("[") || address.filter({ $0 == ":" }).count == 1 {
+            guard let value = Int(address[address.index(after: colon)...]), (1...65535).contains(value) else { return nil }
+            host = String(address[..<colon])
+            port = value
+        }
+        if host.contains(":") && !host.hasPrefix("[") { host = "[\(host)]" }
+        guard !host.isEmpty, !host.contains(" "), !host.contains("/") else { return nil }
+        return URL(string: "http://\(host):\(port)/status")
+    }
+
+    func start() {
+        guard task == nil else { return }
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.poll()
+                await self?.pollHistories()
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+        }
+    }
+
+    /// Asks every machine at once. One that keeps not answering is asked less often.
+    private func poll() async {
+        let addresses = peers.map(\.address)
+        backoff.keep(Set(addresses))
+        let due = addresses.filter { backoff.isDue($0) }
+        guard !due.isEmpty else { return }
+        let found = await withTaskGroup(of: (String, StatusReport?).self) { group in
+            for address in due { group.addTask { (address, await FleetStore.fetch(address)) } }
+            var found: [String: StatusReport] = [:]
+            for await (address, report) in group { if let report { found[address] = report } }
+            return found
+        }
+        for address in due { backoff.note(address, answered: found[address] != nil) }
+        var updated = peers
+        for index in updated.indices {
+            if let report = found[updated[index].address] {
+                updated[index].report = report
+                updated[index].seen = Date()
+            }
+        }
+        // The list may have changed while the machines were asked.
+        let current = Set(peers.map(\.address))
+        peers = updated.filter { current.contains($0.address) } + peers.filter { peer in !updated.contains { $0.address == peer.address } }
+    }
+
+    /// Asks the machines that are answering for their history: every half minute, and at once a machine that
+    /// has just come up. One that has sent its history is asked only for the requests since.
+    private func pollHistories() async {
+        let online = peers.filter(\.isOnline).map(\.address)
+        let everyone = Date().timeIntervalSince(historyAsked) >= Self.historyInterval
+        let due = everyone ? online : online.filter { histories[$0] == nil && !historyRefused.contains($0) }
+        guard !due.isEmpty else { return }
+        if everyone { historyAsked = Date() }
+        let asks = due.map { ($0, histories[$0]?.rows.last?.time ?? 0) }
+        let answers = await withTaskGroup(of: (String, HistoryAnswer).self) { group in
+            for (address, since) in asks { group.addTask { (address, await FleetStore.fetchHistory(address, since: since)) } }
+            var answers: [(String, HistoryAnswer)] = []
+            for await answer in group { answers.append(answer) }
+            return answers
+        }
+        let listed = Set(peers.map(\.address))
+        var changed = false
+        for (address, answer) in answers where listed.contains(address) {
+            switch answer {
+            case .shared(var history):
+                // The answer holds the requests since the last one; the earlier ones are kept, for as long as
+                // that machine keeps them itself.
+                if let before = histories[address], let last = before.rows.last?.time {
+                    history.rows = before.rows + history.rows.filter { $0.time > last }
+                }
+                let earliest = Date().timeIntervalSince1970 - Double(RequestLogStore.keepDays) * 86_400
+                if let first = history.rows.first, first.time < earliest { history.rows.removeAll { $0.time < earliest } }
+                if history.rows.count > RequestLogStore.limit { history.rows.removeFirst(history.rows.count - RequestLogStore.limit) }
+                histories[address] = history
+                historyRefused.remove(address)
+                changed = true
+            case .refused:
+                historyRefused.insert(address)
+                if histories.removeValue(forKey: address) != nil { changed = true }
+            case .silent: break
+            }
+        }
+        if changed { historyVersion += 1 }
+    }
+
+    private enum HistoryAnswer {
+        case shared(SharedHistory)
+        /// The machine answered that it doesn't share its history, or is a version that can't.
+        case refused
+        case silent
+    }
+
+    private nonisolated static func fetchHistory(_ address: String, since: Double) async -> HistoryAnswer {
+        guard let status = url(for: address), var parts = URLComponents(url: status, resolvingAgainstBaseURL: false) else { return .silent }
+        parts.path = SharedHistory.path
+        parts.queryItems = [URLQueryItem(name: "since", value: String(format: "%.3f", since))]
+        guard let url = parts.url else { return .silent }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        guard let (data, response) = try? await URLSession.shared.data(for: request), let http = response as? HTTPURLResponse else { return .silent }
+        if http.statusCode == 200, let history = try? SharedHistory.decoder.decode(SharedHistory.self, from: data) { return .shared(history) }
+        return http.statusCode == 403 || http.statusCode == 404 ? .refused : .silent
+    }
+
+    private nonisolated static func fetch(_ address: String) async -> StatusReport? {
+        guard let url = url(for: address) else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 3
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? StatusReport.decoder.decode(StatusReport.self, from: data)
+    }
+}
+
+#if canImport(SwiftUI)
+/// The Monitor's "Other Machines" section: one card per machine, with its GPU, memory, speed and servers.
+struct FleetSection: View {
+    @ObservedObject var fleet = FleetStore.shared
+
+    var body: some View {
+        if !fleet.peers.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: "Other Machines", detail: "Read from each machine's Tokenmeter status endpoint")
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
+                    ForEach(fleet.peers) { PeerCard(peer: $0) }
+                }
+            }
+        }
+    }
+}
+
+private struct PeerCard: View {
+    let peer: FleetStore.Peer
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(peer.report?.host ?? peer.address).font(.headline).lineLimit(1)
+                    Text([peer.report?.chip, peer.report?.host == nil ? nil : peer.address].compactMap { $0 }.joined(separator: "  ·  "))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Text(peer.isOnline ? "Online" : "No Answer").font(.caption.weight(.semibold))
+                    .padding(.horizontal, 9).padding(.vertical, 3)
+                    .background(Capsule().fill((peer.isOnline ? Color.green : Color.gray).opacity(0.85))).foregroundStyle(.white)
+            }
+            if let report = peer.report, peer.isOnline {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(String(format: "%.1f", report.totals.throughput)).font(.system(size: 22, weight: .semibold, design: .monospaced))
+                    Text("tok/s").font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(report.totals.online)/\(report.totals.servers) servers").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                if let gpu = report.system.gpuPercent {
+                    meter("GPU", gpu / 100, String(format: "%.0f%%", gpu), tint: .orange)
+                }
+                if report.system.memoryTotalGB > 0 {
+                    let used = report.system.memoryTotalGB - report.system.memoryAvailableGB
+                    meter("Memory", used / report.system.memoryTotalGB,
+                          String(format: "%.0f of %.0f GB", used, report.system.memoryTotalGB),
+                          tint: report.system.memoryPressure >= 4 ? .red : report.system.memoryPressure >= 2 ? .orange : .purple)
+                }
+                ForEach(report.servers.prefix(6)) { server in
+                    HStack(spacing: 6) {
+                        Circle().fill(server.isUp ? Color.green : Color.secondary.opacity(0.4)).frame(width: 7, height: 7)
+                        Text(server.model).font(.caption).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 6)
+                        Text(server.isUp ? (server.generationTPS.map { String(format: "%.0f tok/s", $0) } ?? server.engine) : server.status.capitalized)
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                }
+                if report.servers.count > 6 {
+                    Text("and \(report.servers.count - 6) more").font(.caption2).foregroundStyle(.secondary)
+                }
+                Text("Today: \(compactTokens(report.today.prompt + report.today.output)) tokens in \(report.today.requests) requests")
+                    .font(.caption2).foregroundStyle(.tertiary)
+            } else {
+                Text(peer.seen == nil
+                     ? "Nothing from \(peer.address) yet. On that machine, switch on the status endpoint and \"Let Other Machines Read It\" in Tokenmeter's settings."
+                     : "No answer from \(peer.address) since \(peer.seen!.formatted(date: .omitted, time: .shortened)).")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .card()
+    }
+
+    private func meter(_ title: String, _ fraction: Double, _ value: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                ProgressView(value: max(0, min(1, fraction))).tint(tint)
+                Text(value).font(.caption.monospacedDigit()).fixedSize()
+            }
+        }
+    }
+}
+
+/// What another machine's Tokenmeter says about an engine saved there: the server or servers it stands for,
+/// with their figures. Read-only: the engine is edited and removed on its own machine.
+struct RemoteEngineView: View {
+    let remote: AppStore.RemoteEngine
+    @ObservedObject var fleet = FleetStore.shared
+
+    var body: some View {
+        let peer = fleet.peers.first { $0.address == remote.machine }
+        let shared = fleet.sharedEngines.first { $0.machine == remote.machine && $0.engine.id == remote.id }
+        PageScaffold(title: shared?.engine.name ?? "Engine", subtitle: subtitle(shared)) {
+            Label("This engine is saved on \(shared?.machineName ?? remote.machine)’s Tokenmeter and shown here as that machine reports it. Edit or remove it there.",
+                  systemImage: "network")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let peer, let report = peer.report, let shared {
+                let servers = report.servers(for: shared.engine)
+                if !peer.isOnline {
+                    notice("No Answer", "\(remote.machine) has stopped answering, so its figures can't be shown.")
+                } else if servers.isEmpty {
+                    notice("Not Running", "\(shared.machineName) finds no server at \(shared.address).")
+                } else {
+                    ForEach(servers) { RemoteServerCard(server: $0) }
+                }
+            } else {
+                notice("No Longer Shared", "\(remote.machine) no longer lists this engine. It may have been removed there.")
+            }
+        }
+    }
+
+    private func subtitle(_ shared: FleetStore.SharedEngine?) -> String {
+        guard let shared else { return remote.machine }
+        return "\(shared.engine.kindName) · \(shared.address) · from \(shared.machineName)’s Tokenmeter"
+    }
+
+    private func notice(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline)
+            Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }.card()
+    }
+}
+
+/// Whose history Usage and Performance show: every machine's together, this Mac's, or one of the machines that
+/// share theirs. `selection` is "all", "here" or a machine's address. Shows nothing until a machine shares.
+struct MachinePicker: View {
+    @Binding var selection: String
+    @ObservedObject var fleet = FleetStore.shared
+
+    var body: some View {
+        if !fleet.sharers.isEmpty {
+            Picker("Machine", selection: Binding(get: { fleet.resolved(MachineScope(selection)).text }, set: { selection = $0 })) {
+                Text("All Machines").tag("all")
+                Text("This Mac").tag("here")
+                Divider()
+                ForEach(fleet.sharers) { Text($0.name).tag($0.address) }
+            }
+            .labelsHidden().fixedSize()
+            .help("All Machines adds up this Mac and the machines that share their usage history. A server two machines both watch is counted once.")
+        }
+    }
+}
+
+/// One server from another machine's status report, with the figures that report carries. On the Monitor it
+/// also says which machine reports it.
+struct RemoteServerCard: View {
+    let server: StatusReport.Server
+    /// The name of the machine that reports it, for a badge; nil where the page already says.
+    var machine: String? = nil
+
+    /// The figures the report has for this server, in the order a server card shows them.
+    private var figures: [(title: String, value: String)] {
+        var figures: [(title: String, value: String)] = []
+        if let speed = server.generationTPS { figures.append(("Generation", String(format: "%.1f tok/s", speed))) }
+        if let speed = server.promptTPS { figures.append(("Prompt", String(format: "%.1f tok/s", speed))) }
+        if let count = server.activeRequests { figures.append(("Active Req.", "\(count)")) }
+        if let count = server.deferredRequests { figures.append(("Deferred Req.", "\(count)")) }
+        if let count = server.tokensGenerated { figures.append(("Tokens Gen.", compactTokens(count))) }
+        if let count = server.promptTokens { figures.append(("Prompt Tokens", compactTokens(count))) }
+        if let count = server.requestsServed { figures.append(("Requests", "\(count)")) }
+        if let speed = server.averageGenerationTPS { figures.append(("Avg. Generation", String(format: "%.1f tok/s", speed))) }
+        if let used = server.memoryUsedGB { figures.append(("Memory", String(format: "%.1f GB", used))) }
+        if let context = server.usableContext ?? server.contextTokens { figures.append(("Context", shortTokens(context))) }
+        if let rate = server.cacheHitRate { figures.append(("Cache Hit Rate", String(format: "%.1f%%", rate * 100))) }
+        return figures
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(server.model).font(.headline).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 8)
+                Text(server.status.capitalized).font(.caption.weight(.semibold))
+                    .padding(.horizontal, 9).padding(.vertical, 3)
+                    .background(Capsule().fill((server.isUp ? Color.green : Color.gray).opacity(0.85))).foregroundStyle(.white)
+            }
+            HStack(spacing: 6) {
+                if let machine { Badge(text: machine, color: .blue, symbol: "network").help("Reported by \(machine)’s Tokenmeter") }
+                Badge(text: ":\(String(server.port))")
+                Badge(text: server.engine)
+                if let version = server.version { Badge(text: "v\(version)") }
+            }
+            let figures = self.figures
+            if !figures.isEmpty {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 20, alignment: .leading)], alignment: .leading, spacing: 12) {
+                    ForEach(figures, id: \.title) { figure in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(figure.title).font(.caption).foregroundStyle(.secondary)
+                            Text(figure.value).font(.system(.callout, design: .monospaced).weight(.semibold))
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            if let warning = server.warning {
+                Text(warning).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+            if let failure = server.failure {
+                Text(failure).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+        }.card()
+    }
+}
+#endif

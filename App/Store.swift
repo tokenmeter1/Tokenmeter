@@ -1,0 +1,85 @@
+import AppKit
+import SwiftUI
+
+enum Page: String, CaseIterable, Identifiable {
+    case home, usage, performance, gizmo, settings
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .home: return "Monitor"
+        case .usage: return "Usage"
+        case .performance: return "Performance"
+        case .gizmo: return "Gizmo"
+        case .settings: return "Settings"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .home: return "waveform.path.ecg"
+        case .usage: return "chart.bar.xaxis"
+        case .performance: return "speedometer"
+        case .gizmo: return "star.circle"
+        case .settings: return "gearshape"
+        }
+    }
+    /// The sidebar group; nil for the pages at the top.
+    var section: String? { self == .settings ? "App" : nil }
+    static let sections = ["App"]
+}
+
+/// A row of the main window's sidebar.
+enum SidebarItem: Hashable {
+    case page(Page)
+    case engine(UUID)
+    /// An engine saved on another machine's Tokenmeter: that machine's address as it was added, and the
+    /// engine's id there.
+    case remoteEngine(machine: String, id: String)
+}
+
+/// App-wide state shared by the main window and the menu bar.
+@MainActor
+final class AppStore: ObservableObject {
+    static let shared = AppStore()
+
+    /// Choosing a page, from the sidebar, the Go menu or a link, leaves any engine's page.
+    @Published var page = Page.home { didSet { engine = nil; remoteEngine = nil } }
+    /// The saved engine whose Usage the main window shows instead of `page`; nil for none.
+    @Published var engine: UUID? { didSet { if engine != nil { remoteEngine = nil } } }
+    /// An engine saved on another machine, whose read-only page the main window shows instead; nil for none.
+    @Published var remoteEngine: RemoteEngine?
+
+    struct RemoteEngine: Hashable {
+        /// The machine's address as it was added under Other Machines, and the engine's id on that machine.
+        let machine: String
+        let id: String
+    }
+    @Published var notice = ""
+    @Published var errorMessage: String?
+    private var booted = false
+
+    private init() {}
+
+    func bootstrap() {
+        guard !booted else { return }
+        booted = true
+        // The monitor refreshes less often while its window is closed, minimized or covered and no server is up.
+        EngineMonitor.shared.isWatched = {
+            NSApp.windows.contains { $0.canBecomeMain && $0.isVisible && $0.occlusionState.contains(.visible) }
+        }
+        EngineMonitor.shared.start()
+        AlertCenter.shared.start()
+        SharedHistory.register()
+        StatusEndpoint.shared.apply()
+        FleetStore.shared.start()
+        ProxyStore.shared.start()
+        AgentReportStore.shared.start()
+        // Gizmo listens from launch, so it can react to requests while its page is closed.
+        _ = GizmoStore.shared
+    }
+
+    func copy(_ text: String, _ message: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        notice = message
+    }
+}

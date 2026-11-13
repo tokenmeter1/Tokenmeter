@@ -1,0 +1,440 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "Format.js" as Format
+
+// The live monitor: totals across every server, GPU and throughput over time, a card per server, each server's
+// latest requests, named requests, coding agents, other machines, then memory and today's tokens. The same
+// layout as the Mac app's Monitor page.
+Flickable {
+    id: page
+    property Backend backend
+    signal usageRequested()
+
+    contentWidth: width
+    contentHeight: column.height + 48
+    clip: true
+    ScrollBar.vertical: ScrollBar {}
+
+    readonly property real columnWidth: Math.min(1100, width - 48)
+    readonly property int tiles: Math.max(1, Math.floor((columnWidth + 14) / 314))
+
+    // How far back the two charts go: "minutes" (the last five, every refresh), "hour" or "day" (one point a
+    // minute, each the average of that minute, kept by the service across restarts).
+    property string span: "minutes"
+    property var longHistory: ({ samples: [], series: {} })
+    function loadHistory() {
+        if (span === "minutes") return
+        var asked = span
+        backend.readHistory(asked, function (answer) { if (page.span === asked) page.longHistory = answer })
+    }
+    onSpanChanged: { longHistory = { samples: [], series: {} }; loadHistory() }
+    Timer { interval: 60000; running: page.span !== "minutes"; repeat: true; onTriggered: page.loadHistory() }
+
+    // The colour of a card's line in the hour and day charts: the card's own when its server is running.
+    function placeColor(key, index) {
+        for (var i = 0; i < backend.servers.length; i++)
+            if (backend.place(backend.servers[i]) === key) return Format.serverColor(backend.servers[i].id, backend.seenIds)
+        return Format.palette[(index + 4) % Format.palette.length]
+    }
+    readonly property var gpuSeries: {
+        if (span === "minutes") return [
+            { name: "GPU", color: "#f59e0b", points: backend.history.filter(function (s) { return Format.has(s.gpuPercent) })
+                .map(function (s) { return { t: s.time, v: s.gpuPercent } }) },
+            { name: "Memory", color: "#a855f7", points: backend.history.map(function (s) { return { t: s.time, v: s.memoryPercent } }) }
+        ]
+        var samples = longHistory.samples || []
+        return [
+            { name: "GPU", color: "#f59e0b", points: samples.filter(function (s) { return Format.has(s.gpuPercent) })
+                .map(function (s) { return { t: s.time, v: s.gpuPercent } }) },
+            { name: "Memory", color: "#a855f7", points: samples.map(function (s) { return { t: s.time, v: s.memoryPercent } }) }
+        ]
+    }
+    readonly property var speedSeries: {
+        if (span === "minutes") return backend.seenIds.map(function (id) {
+            var server = backend.servers.find(function (s) { return s.id === id })
+            return {
+                name: server ? server.model : id,
+                color: Format.serverColor(id, backend.seenIds),
+                points: backend.history.filter(function (s) { return id in s.throughput })
+                    .map(function (s) { return { t: s.time, v: s.throughput[id] } })
+            }
+        })
+        var samples = longHistory.samples || [], names = longHistory.series || {}, keys = {}
+        for (var i = 0; i < samples.length; i++) for (var key in samples[i].throughput) keys[key] = true
+        return Object.keys(keys).sort().map(function (key, index) {
+            return {
+                name: names[key] ? names[key].model : key,
+                color: page.placeColor(key, index),
+                points: samples.filter(function (s) { return key in s.throughput }).map(function (s) { return { t: s.time, v: s.throughput[key] } })
+            }
+        })
+    }
+
+    // The card being dragged to a new place, by its place key; "" when none is.
+    property string dragging: ""
+    // The servers with finished requests to list, in the cards' order.
+    readonly property var listed: backend.orderedServers.filter(function (server) {
+        var detail = backend.detail(server.id)
+        return detail !== null && detail.requests && detail.requests.length > 0
+    })
+    function wait(ms) { return Format.has(ms) ? (ms >= 1000 ? (ms / 1000).toFixed(1) + "s" : ms.toFixed(0) + "ms") : "—" }
+    function cache(prompt, cached) { return prompt > 0 ? (cached / prompt * 100).toFixed(0) + "%" : "—" }
+
+    ColumnLayout {
+        id: column
+        x: (page.width - width) / 2; y: 24
+        width: page.columnWidth
+        spacing: 14
+
+        ColumnLayout {
+            spacing: 2
+            Label { text: "Tokenmeter"; font.pixelSize: 26; font.bold: true }
+            Label {
+                opacity: 0.6
+                text: (backend.hostName ? backend.hostName + "  ·  " : "")
+                      + (backend.servers.length === 1 ? "1 server" : backend.servers.length + " servers")
+                      + "  ·  auto-refresh " + Math.round(backend.interval / 1000) + "s"
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: !backend.connected
+            accent: "#f59e0b"
+            Label {
+                width: parent.width; wrapMode: Text.Wrap
+                text: (backend.error || "Connecting to the Tokenmeter service…") + " Start it with `tokenmeter serve`, or enable it at login with `systemctl --user enable --now tokenmeter`."
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            padding: 22
+            Flow {
+                width: parent.width
+                spacing: 28
+                Stat { title: "Servers Online"; valueSize: 22; value: backend.online.length + "/" + backend.servers.length; tint: backend.online.length > 0 ? "#3fb950" : palette.text }
+                Stat { title: "Total Throughput"; valueSize: 22; value: backend.totalThroughput.toFixed(1); unit: "tok/s" }
+                Stat { title: "Tokens Generated"; valueSize: 22; value: Format.compactTokens(backend.sum("tokensGenerated")) }
+                Stat { title: "Prompt Tokens"; valueSize: 22; value: Format.compactTokens(backend.sum("promptTokens")) }
+                Stat { title: "Active Requests"; valueSize: 22; value: String(backend.sum("activeRequests")) }
+                Stat { title: "Deferred Requests"; valueSize: 22; value: String(backend.sum("deferredRequests")) }
+                Meter {
+                    width: 150
+                    property var slots: backend.slots()
+                    title: slots.total > 0 ? "Slots (" + slots.busy + "/" + slots.total + ")" : "Slots (automatic)"
+                    fraction: slots.total > 0 ? slots.busy / slots.total : 0
+                }
+                Meter {
+                    width: 210
+                    title: "GPU"; fraction: (backend.system.gpuPercent || 0) / 100
+                    value: (Format.has(backend.system.gpuPercent) ? backend.system.gpuPercent.toFixed(0) + "%" : "—")
+                           + (Format.has(backend.system.gpuMemoryGB) ? " / " + backend.system.gpuMemoryGB.toFixed(1) + " GB" : "")
+                }
+                Stat {
+                    id: power
+                    // Only where the machine says what it draws (see the README's power section).
+                    visible: Format.has(backend.system.powerWatts)
+                    readonly property real watts: backend.system.powerWatts || 0
+                    title: "Power"; valueSize: 22
+                    value: watts.toFixed(1)
+                    unit: "W" + (backend.totalThroughput >= 0.5 && watts > 0.5 ? "  " + Format.compactTokens(backend.totalThroughput / watts * 3600) + " tok/Wh" : "")
+                    HoverHandler { id: powerHover }
+                    ToolTip.visible: powerHover.hovered
+                    ToolTip.text: "What the processor and graphics cards draw now: CPU " + (backend.system.cpuWatts || 0).toFixed(1)
+                                  + " W, GPU " + (backend.system.gpuWatts || 0).toFixed(1) + " W. The display, memory and drives are not counted."
+                }
+            }
+        }
+
+        Row {
+            spacing: 0
+            Repeater {
+                model: [{ id: "minutes", title: "5 Minutes" }, { id: "hour", title: "1 Hour" }, { id: "day", title: "24 Hours" }]
+                Button {
+                    text: modelData.title
+                    checkable: true; autoExclusive: true
+                    checked: page.span === modelData.id
+                    onClicked: page.span = modelData.id
+                }
+            }
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: page.columnWidth > 700 ? 2 : 1
+            columnSpacing: 14; rowSpacing: 14
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: 1
+                Column {
+                    width: parent.width; spacing: 12
+                    Label { text: "GPU Load Over Time"; font.bold: true }
+                    LineChart {
+                        width: parent.width
+                        maximum: 100; suffix: "%"; placeholder: page.span === "minutes" ? "Collecting…" : "One point a minute: collecting…"
+                        series: page.gpuSeries
+                        coarse: page.span !== "minutes"
+                    }
+                }
+            }
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: 1
+                Column {
+                    width: parent.width; spacing: 12
+                    Label { text: "Throughput Over Time (tok/s)"; font.bold: true }
+                    LineChart {
+                        width: parent.width
+                        placeholder: page.span === "minutes" ? "No server online" : "One point a minute: collecting…"
+                        series: page.speedSeries
+                        coarse: page.span !== "minutes"
+                    }
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: backend.connected && backend.servers.length + backend.remoteCards.length === 0
+            Column {
+                width: parent.width; spacing: 6; topPadding: 20; bottomPadding: 20
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No Server Running"; font.pixelSize: 18; font.bold: true }
+                Label {
+                    width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
+                    text: "Start one with `llama-server`, `vllm serve`, `ollama serve`, `lemonade-server serve`, `ninfer-serve` or LM Studio. Servers on this computer show here on their usual ports, however they were started; add servers on other ports or machines under Engines."
+                }
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: grid.implicitHeight
+            visible: backend.servers.length + backend.remoteCards.length > 0
+            GridLayout {
+                id: grid
+                width: parent.width
+                columns: page.tiles
+                columnSpacing: 14; rowSpacing: 14
+                Repeater {
+                    model: backend.orderedServers
+                    ServerCard {
+                        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
+                        server: modelData
+                        detail: backend.detail(modelData.id)
+                        history: backend.history
+                        tint: Format.serverColor(modelData.id, backend.seenIds)
+                        opacity: page.dragging !== "" && page.dragging === place ? 0.55 : 1
+                    }
+                }
+                // The servers of the other machines added in Settings, after this computer's, each with the
+                // name of the machine that reports it. They keep that machine's order.
+                Repeater {
+                    model: backend.remoteCards
+                    ServerCard {
+                        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
+                        server: modelData.server
+                        machine: modelData.machineName
+                        chart: false
+                        tint: "#3b82f6"
+                    }
+                }
+            }
+            // Dragging a card over another puts it there, and the order is saved. One area over the whole grid,
+            // since the cards themselves are made again each time the order changes.
+            MouseArea {
+                anchors.fill: grid
+                enabled: backend.servers.length > 1
+                preventStealing: true
+                cursorShape: page.dragging !== "" ? Qt.ClosedHandCursor : Qt.ArrowCursor
+                function cardAt(x, y) {
+                    var item = grid.childAt(x, y)
+                    return item && item.place ? item.place : ""
+                }
+                onPressed: function (mouse) { page.dragging = cardAt(mouse.x, mouse.y) }
+                onPositionChanged: function (mouse) {
+                    if (page.dragging === "") return
+                    var over = cardAt(mouse.x, mouse.y)
+                    if (over !== "" && over !== page.dragging) backend.moveCard(page.dragging, over)
+                }
+                onReleased: page.dragging = ""
+                onCanceled: page.dragging = ""
+            }
+        }
+        Label {
+            visible: backend.servers.length > 1
+            text: "Drag a card to reorder the servers."; font.pixelSize: 11; opacity: 0.5
+        }
+
+        Repeater {
+            model: page.listed
+            Card {
+                id: requests
+                Layout.fillWidth: true
+                readonly property var rows: backend.detail(modelData.id).requests
+                Column {
+                    width: parent.width; spacing: 12
+                    RowLayout {
+                        width: parent.width
+                        Label { text: "Recent Requests"; font.bold: true }
+                        Item { Layout.fillWidth: true }
+                        Label { text: modelData.model + "  ·  :" + modelData.port; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideMiddle; Layout.maximumWidth: parent.width * 0.6 }
+                    }
+                    Table {
+                        width: parent.width
+                        columns: [
+                            { title: "Time", weight: 1.2 }, { title: "Client", weight: 1.6 }, { title: "Prompt", weight: 1, right: true },
+                            { title: "Cache", weight: 0.8, right: true }, { title: "First", weight: 0.9, right: true }, { title: "Read/s", weight: 0.9, right: true },
+                            { title: "Out", weight: 0.9, right: true }, { title: "Tok/s", weight: 0.9, right: true, bold: true },
+                            { title: "Step", weight: 0.7, right: true }, { title: "Finish", weight: 0.9 }
+                        ]
+                        rows: requests.rows.map(function (r) {
+                            return [Format.clock(r.time), r.client || "—", Format.grouped(r.prompt), page.cache(r.prompt, r.cached), page.wait(r.firstMs),
+                                    Format.has(r.readSpeed) ? r.readSpeed.toFixed(0) : "—", Format.grouped(r.output),
+                                    Format.has(r.speed) ? r.speed.toFixed(1) : "—", Format.has(r.step) ? r.step.toFixed(2) : "—", r.finish || "—"]
+                        })
+                    }
+                }
+            }
+        }
+
+        Card {
+            id: named
+            Layout.fillWidth: true
+            readonly property var rows: backend.details.named || []
+            visible: rows.length > 0
+            Column {
+                width: parent.width; spacing: 12
+                RowLayout {
+                    width: parent.width
+                    Label { text: "Named Requests"; font.bold: true }
+                    Item { Layout.fillWidth: true }
+                    Label { text: "Requests that came through the proxy or were reported by an agent"; font.pixelSize: 11; opacity: 0.6 }
+                }
+                Table {
+                    width: parent.width
+                    columns: [
+                        { title: "Time", weight: 1.1 }, { title: "Client", weight: 1.6 }, { title: "Model", weight: 3 },
+                        { title: "Prompt", weight: 1, right: true }, { title: "Cache", weight: 0.8, right: true }, { title: "First", weight: 0.9, right: true },
+                        { title: "Out", weight: 0.9, right: true }, { title: "Tok/s", weight: 0.9, right: true, bold: true }
+                    ]
+                    rows: named.rows.map(function (r) {
+                        return [Format.clock(r.time), r.client, r.model || "—", r.prompt > 0 ? Format.grouped(r.prompt) : "—", page.cache(r.prompt, r.cached),
+                                page.wait(r.firstMs), r.output > 0 ? Format.grouped(r.output) : "—", Format.has(r.speed) ? r.speed.toFixed(1) : "—"]
+                    })
+                }
+            }
+        }
+
+        Card {
+            id: agents
+            Layout.fillWidth: true
+            // What coding agents reported about the servers watched here (Settings has how to set one up).
+            readonly property var waiting: backend.agents.waiting || []
+            readonly property var replies: backend.agents.replies || []
+            visible: waiting.length > 0 || replies.length > 0
+            function caller(report) { return report.project ? report.agent + " in " + report.project : report.agent }
+            Column {
+                width: parent.width; spacing: 12
+                RowLayout {
+                    width: parent.width
+                    Label { text: "Coding Agents"; font.bold: true }
+                    Item { Layout.fillWidth: true }
+                    Label { text: "Requests as the agents that sent them saw them"; font.pixelSize: 11; opacity: 0.6 }
+                }
+                Repeater {
+                    model: agents.waiting
+                    Row {
+                        spacing: 8
+                        BusyIndicator { running: true; width: 16; height: 16; padding: 0; anchors.verticalCenter: parent.verticalCenter }
+                        Label { text: agents.caller(modelData) + " is waiting on " + modelData.model + " at " + modelData.place }
+                    }
+                }
+                Table {
+                    width: parent.width
+                    visible: agents.replies.length > 0
+                    columns: [
+                        { title: "Time", weight: 1.1 }, { title: "Agent", weight: 1.4 }, { title: "Project", weight: 1.4 },
+                        { title: "Model", weight: 2.6 }, { title: "Server", weight: 1 }, { title: "First", weight: 1, right: true },
+                        { title: "Tok/s", weight: 1, right: true, bold: true }, { title: "Finish", weight: 1 }
+                    ]
+                    rows: agents.replies.map(function (r) {
+                        return [Format.clock(r.time), r.agent, r.project || "—", r.model, r.place,
+                                Format.has(r.firstTokenMs) ? (r.firstTokenMs >= 1000 ? (r.firstTokenMs / 1000).toFixed(1) + "s" : r.firstTokenMs.toFixed(0) + "ms") : "—",
+                                Format.has(r.tokensPerSecond) ? r.tokensPerSecond.toFixed(1) : "—",
+                                r.error ? { text: "error", color: "#ef4444" } : (r.finish || "—")]
+                    })
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true; Layout.topMargin: 10
+            visible: backend.machines.length > 0
+            Label { text: "Other Machines"; font.pixelSize: 16; font.bold: true }
+            Item { Layout.fillWidth: true }
+            Label { text: "Read from each machine's Tokenmeter status endpoint"; font.pixelSize: 11; opacity: 0.6 }
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            visible: backend.machines.length > 0
+            columns: page.tiles
+            columnSpacing: 14; rowSpacing: 14
+            Repeater {
+                model: backend.machines
+                MachineCard { Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; machine: modelData }
+            }
+        }
+
+        Label { text: "System"; font.pixelSize: 16; font.bold: true; Layout.topMargin: 10 }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: page.columnWidth > 700 ? 2 : 1
+            columnSpacing: 14; rowSpacing: 14
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
+                Column {
+                    id: memory
+                    width: parent.width; spacing: 8
+                    property real total: backend.system.memoryTotalGB || 0
+                    property real free: backend.system.memoryAvailableGB || 0
+                    property int pressure: backend.system.memoryPressure || 0
+                    property color tone: pressure >= 4 ? "#ef4444" : pressure >= 2 ? "#f59e0b" : "#3fb950"
+                    RowLayout {
+                        width: parent.width
+                        Label { text: "Memory"; font.bold: true; Layout.fillWidth: true }
+                        Label { text: memory.pressure >= 4 ? "Critical" : memory.pressure >= 2 ? "Elevated" : "Normal"; color: memory.tone; font.pixelSize: 11; font.weight: Font.Medium }
+                    }
+                    Meter { width: parent.width; title: ""; fraction: memory.total > 0 ? (memory.total - memory.free) / memory.total : 0; tint: memory.pressure >= 2 ? memory.tone : palette.highlight }
+                    Row {
+                        spacing: 6
+                        Label { id: freeLabel; text: memory.free.toFixed(0) + " GB"; font.pixelSize: 26; font.weight: Font.DemiBold }
+                        Label { text: "available of " + memory.total.toFixed(0) + " GB"; opacity: 0.6; anchors.baseline: freeLabel.baseline }
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        text: (backend.system.swapUsedGB || 0) > 0.05 ? backend.system.swapUsedGB.toFixed(1) + " GB of swap in use. Swapping slows inference sharply." : "No swap in use."
+                    }
+                }
+            }
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
+                Column {
+                    width: parent.width; spacing: 10
+                    Label { text: "Today"; font.bold: true }
+                    Row {
+                        spacing: 6
+                        Label { id: todayTokens; text: Format.compactTokens(backend.todayTokens); font.pixelSize: 28; font.bold: true }
+                        Label { text: "tokens"; opacity: 0.6; anchors.baseline: todayTokens.baseline }
+                    }
+                    Label { text: (backend.today.requests || 0) + " requests" + (Format.has(backend.today.streak) ? "  ·  " + backend.today.streak + "-day streak" : ""); font.pixelSize: 11; opacity: 0.6 }
+                    Label {
+                        text: "<a href='usage'>View Usage</a>"; linkColor: palette.highlight
+                        onLinkActivated: page.usageRequested()
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,324 @@
+{
+ "range": "last30Days",
+ "keepDays": 90,
+ "logged": 4210,
+ "rows": 3184,
+ "batchedRows": 2900,
+ "all": {
+  "name": "All",
+  "requests": 3184,
+  "prompt": 61400000,
+  "cached": 44900000,
+  "output": 2950000,
+  "typicalWrite": 52.4,
+  "slowWrite": 21.7,
+  "typicalRead": 1840,
+  "typicalFirstToken": 0.62,
+  "slowFirstToken": 4.9,
+  "averagePrompt": 19283.91959798995,
+  "averageReply": 926.5075376884422,
+  "promptPerReply": 20.8135593220339,
+  "cacheRate": 0.7312703583061889
+ },
+ "models": [
+  {
+   "name": "qwen3-coder-30b-q4",
+   "requests": 2210,
+   "prompt": 48000000,
+   "cached": 38100000,
+   "output": 2100000,
+   "typicalWrite": 57.9,
+   "slowWrite": 30.2,
+   "typicalRead": 2010,
+   "typicalFirstToken": 0.48,
+   "slowFirstToken": 3.7,
+   "averagePrompt": 21719.45701357466,
+   "averageReply": 950.2262443438914,
+   "promptPerReply": 22.857142857142858,
+   "cacheRate": 0.79375,
+   "tokensPerWattHour": 41200
+  },
+  {
+   "name": "gemma-3-27b-it-q5",
+   "requests": 640,
+   "prompt": 9100000,
+   "cached": 5200000,
+   "output": 610000,
+   "typicalWrite": 32.1,
+   "slowWrite": 18.4,
+   "typicalRead": 1490,
+   "typicalFirstToken": 0.81,
+   "slowFirstToken": 5.2,
+   "averagePrompt": 14218.75,
+   "averageReply": 953.125,
+   "promptPerReply": 14.918032786885245,
+   "cacheRate": 0.5714285714285714,
+   "tokensPerWattHour": 23800
+  },
+  {
+   "name": "llama3.3:70b",
+   "requests": 334,
+   "prompt": 4300000,
+   "cached": 1600000,
+   "output": 240000,
+   "typicalWrite": 15.2,
+   "slowWrite": 9.8,
+   "typicalRead": 760,
+   "typicalFirstToken": 1.94,
+   "slowFirstToken": 9.6,
+   "averagePrompt": 12874.251497005987,
+   "averageReply": 718.562874251497,
+   "promptPerReply": 17.916666666666668,
+   "cacheRate": 0.37209302325581395,
+   "tokensPerWattHour": 9100
+  }
+ ],
+ "clients": [
+  {
+   "name": "oh-my-pi",
+   "requests": 1820,
+   "prompt": 44000000,
+   "cached": 36000000,
+   "output": 1700000,
+   "typicalWrite": 56.2,
+   "slowWrite": 28.0,
+   "typicalRead": 1990,
+   "typicalFirstToken": 0.5,
+   "slowFirstToken": 3.9,
+   "averagePrompt": 24175.824175824175,
+   "averageReply": 934.065934065934,
+   "promptPerReply": 25.88235294117647,
+   "cacheRate": 0.8181818181818182
+  },
+  {
+   "name": "Open WebUI",
+   "requests": 590,
+   "prompt": 6200000,
+   "cached": 2900000,
+   "output": 640000,
+   "typicalWrite": 33.0,
+   "slowWrite": 17.9,
+   "typicalRead": 1500,
+   "typicalFirstToken": 0.8,
+   "slowFirstToken": 5.0,
+   "averagePrompt": 10508.474576271186,
+   "averageReply": 1084.7457627118645,
+   "promptPerReply": 9.6875,
+   "cacheRate": 0.46774193548387094
+  },
+  {
+   "name": "Unidentified",
+   "requests": 774,
+   "prompt": 11200000,
+   "cached": 6000000,
+   "output": 610000,
+   "typicalWrite": 41.0,
+   "slowWrite": 12.0,
+   "typicalRead": 1300,
+   "typicalFirstToken": 0.9,
+   "slowFirstToken": 6.1,
+   "averagePrompt": 14470.284237726099,
+   "averageReply": 788.1136950904393,
+   "promptPerReply": 18.360655737704917,
+   "cacheRate": 0.5357142857142857
+  }
+ ],
+ "trend": [
+  {
+   "day": "2026-10-31",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 55.0
+  },
+  {
+   "day": "2026-10-31",
+   "model": "gemma-3-27b-it-q5",
+   "speed": 31.0
+  },
+  {
+   "day": "2026-11-01",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 56.7
+  },
+  {
+   "day": "2026-11-02",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 58.4
+  },
+  {
+   "day": "2026-11-02",
+   "model": "gemma-3-27b-it-q5",
+   "speed": 33.4
+  },
+  {
+   "day": "2026-11-03",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 60.1
+  },
+  {
+   "day": "2026-11-04",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 61.8
+  },
+  {
+   "day": "2026-11-04",
+   "model": "gemma-3-27b-it-q5",
+   "speed": 32.2
+  },
+  {
+   "day": "2026-11-05",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 55.0
+  },
+  {
+   "day": "2026-11-06",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 56.7
+  },
+  {
+   "day": "2026-11-06",
+   "model": "gemma-3-27b-it-q5",
+   "speed": 31.0
+  },
+  {
+   "day": "2026-11-07",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 58.4
+  },
+  {
+   "day": "2026-11-07",
+   "model": "llama3.3:70b",
+   "speed": 15.8
+  },
+  {
+   "day": "2026-11-08",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 60.1
+  },
+  {
+   "day": "2026-11-08",
+   "model": "gemma-3-27b-it-q5",
+   "speed": 33.4
+  },
+  {
+   "day": "2026-11-08",
+   "model": "llama3.3:70b",
+   "speed": 14.0
+  },
+  {
+   "day": "2026-11-09",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 55.8
+  },
+  {
+   "day": "2026-11-09",
+   "model": "llama3.3:70b",
+   "speed": 14.6
+  },
+  {
+   "day": "2026-11-10",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 55.0
+  },
+  {
+   "day": "2026-11-10",
+   "model": "gemma-3-27b-it-q5",
+   "speed": 32.2
+  },
+  {
+   "day": "2026-11-10",
+   "model": "llama3.3:70b",
+   "speed": 15.2
+  },
+  {
+   "day": "2026-11-11",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 56.7
+  },
+  {
+   "day": "2026-11-11",
+   "model": "llama3.3:70b",
+   "speed": 15.8
+  },
+  {
+   "day": "2026-11-12",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 58.4
+  },
+  {
+   "day": "2026-11-12",
+   "model": "gemma-3-27b-it-q5",
+   "speed": 31.0
+  },
+  {
+   "day": "2026-11-12",
+   "model": "llama3.3:70b",
+   "speed": 14.0
+  },
+  {
+   "day": "2026-11-13",
+   "model": "qwen3-coder-30b-q4",
+   "speed": 60.1
+  },
+  {
+   "day": "2026-11-13",
+   "model": "llama3.3:70b",
+   "speed": 14.6
+  }
+ ],
+ "buckets": [
+  {
+   "label": "under 1K",
+   "typicalWrite": 61.2,
+   "typicalFirstToken": 0.21
+  },
+  {
+   "label": "1K–4K",
+   "typicalWrite": 58.4,
+   "typicalFirstToken": 0.44
+  },
+  {
+   "label": "4K–16K",
+   "typicalWrite": 53.0,
+   "typicalFirstToken": 0.93
+  },
+  {
+   "label": "16K–64K",
+   "typicalWrite": 44.7,
+   "typicalFirstToken": 3.4
+  },
+  {
+   "label": "over 64K",
+   "typicalWrite": 31.9,
+   "typicalFirstToken": 11.8
+  }
+ ],
+ "servers": [
+  {
+   "name": "qwen3-coder-30b-q4  ·  llama.cpp :8080",
+   "up": 412000,
+   "busy": 39800,
+   "busyShare": 0.0966,
+   "wattHours": 51.0,
+   "tokensPerWattHour": 41200
+  },
+  {
+   "name": "gemma-3-27b-it-q5  ·  vLLM :8000",
+   "up": 186000,
+   "busy": 19000,
+   "busyShare": 0.102,
+   "wattHours": 25.6,
+   "tokensPerWattHour": 23800
+  },
+  {
+   "name": "llama3.3:70b  ·  Ollama :11434",
+   "up": 90000,
+   "busy": 600,
+   "busyShare": 0.0067,
+   "wattHours": 0,
+   "tokensPerWattHour": null
+  }
+ ],
+ "cacheSavedSeconds": 24400,
+ "wattHours": 76.6,
+ "tokensPerWattHour": 35400
+}

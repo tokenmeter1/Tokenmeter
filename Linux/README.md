@@ -1,0 +1,74 @@
+# Working on Tokenmeter for Linux
+
+How to install and use it is in the wiki: [Install on Linux](../docs/wiki/Install-Linux.md). This is for changing it.
+
+## What is where
+
+| Path | What |
+|---|---|
+| `../Package.swift` | Builds the `tokenmeter` service from the shared files in `App/` and the Swift files here |
+| `LinuxSystem.swift` | Memory, processes, listening ports, GPU and power from `/proc`, `/sys` and `nvidia-smi` |
+| `CombineShim.swift` | Stand-ins for `ObservableObject`, `@Published` and `sink`, which Linux lacks |
+| `Service.swift` | The command's entry point, the HTTP listener, and the routes every client reads |
+| `Endpoints.swift` | The routes behind the app's Settings, Performance, Usage and Gizmo pages |
+| `MonitorRoutes.swift` | The routes behind the Monitor's details, chart history and card order, "That's Like Reading" and other machines |
+| `Sockets.swift` | Plain-socket listener and connection (the proxy's client side), and desktop notifications |
+| `kde/ui` | The pages, in plain Qt Quick, shared by the app and the widget |
+| `kde/app` | The app's window |
+| `kde/plasmoid` | The Plasma 6 widget; `install.sh` copies `kde/ui` into it as `contents/ui/shared` |
+| `kde/mock` | Sample answers from the service, for working on the pages |
+| `tests/fake_llama.py` | A stand-in llama.cpp server, used by CI and handy by hand |
+| `tests/machines.sh` | Checks sharing the endpoint, watching another machine and its engines, and the Monitor's routes against a running service |
+| `install.sh`, `tokenmeter.service` | The per-user installer and the systemd user unit |
+| `flatpak/` | The Flatpak: its manifest, a small Qt window that opens `kde/app/main.qml` (install.sh compiles it too when it can, so Plasma shows Tokenmeter's task bar icon), `tokenmeter-app` (its command) and `host-setup.sh`, which installs the service and widget outside the sandbox |
+
+## The service
+
+    swift build -c release
+    .build/release/tokenmeter serve        # then, in another terminal:
+    .build/release/tokenmeter status
+    python3 Linux/tests/fake_llama.py      # a pretend llama-server on port 8080
+
+Besides the routes the Mac app answers (`/status`, `/metrics`, `POST /v1/agent-reports`), the service answers
+what the app's pages ask. Anything that changes a setting is accepted from this machine only, and once the
+endpoint is open to the network other machines can read `/`, `/status` and `/metrics`, plus `/shared/history` once Share Usage History is on, and nothing else.
+
+| Route | What |
+|---|---|
+| `GET /usage?machine=` | Tokens by day, all servers together and per server. `machine` is `all` (with the machines that share their history, the default), `here` or a machine's address |
+| `GET`, `POST`, `DELETE /engines` | Servers added by hand |
+| `GET`, `POST /settings` | Which alerts are on, and whether other machines can read the status endpoint (`shareStatus`) |
+| `GET`, `POST /monitor` | What the status report leaves out about each server (extra figures, latest requests), named requests, and the order of the cards (`POST` saves `order`) |
+| `GET /history?span=hour\|day` | The charts' last hour or day, one sample a minute |
+| `GET /reading?prompt=&output=` | The Usage page's "That's Like Reading" comparison for that many tokens |
+| `GET`, `POST`, `DELETE /machines` | Other machines running Tokenmeter, each with its last status report, whether its usage history is here (`sharesHistory`) and which of its servers get a Monitor card (`cards`) |
+| `GET /shared/history` | This machine's usage and request history for another Tokenmeter, only while `shareHistory` is on in `/settings`; the one history route other machines can read |
+| `GET`, `POST`, `DELETE /proxies` | Proxy routes |
+| `GET`, `POST /agents` | Coding-agent reporters (install, remove) and the latest reports |
+| `GET /performance?range=&machine=` | The Performance page's figures |
+| `GET /costs?range=&server=&machine=`, `GET /costs/models?q=`, `POST /costs` | Cloud prices: the comparison, searching models, choosing one or fetching prices again |
+| `GET`, `POST /gizmo` | The Gizmo page, and its actions (`open`, `close`, `seen`, `wear`, `preset`, `recalibrate`, `humor`, `notify`, `reset`) |
+
+The rewards, missions, proxy, alerts and analysis are the Mac app's own code (`App/Gizmo*.swift`, `App/Proxy.swift`,
+`App/Alerts.swift`, `App/RequestLog.swift`), so a change there changes both. The Gizmo answer carries its
+sentences already written; the page only draws Gizmo (`kde/ui/GizmoAvatar.qml`, a port of `App/GizmoAvatar.swift`)
+and lays the cards out.
+
+## The pages
+
+They run without a service on the sample answers in `kde/mock`:
+
+    cd Linux/kde
+    QML_XHR_ALLOW_FILE_READ=1 qml6 app/main.qml -- --mock "file://$PWD/mock"
+    QML_XHR_ALLOW_FILE_READ=1 qml6 app/main.qml -- --mock "file://$PWD/mock" --page usage
+
+`--page` takes `monitor`, `usage`, `performance`, `gizmo`, `engines` or `settings`. Each sample file is named
+after its route (`mock/gizmo.json` for `GET /gizmo`); sample data can't be changed, so switches and buttons that
+change a setting do nothing there.
+
+(`qml6` is `qml-qt6` or `/usr/lib/qt6/bin/qml` on some distributions.) The pages use only Qt Quick and Qt Quick
+Controls and take their colours from the palette, so they follow the Plasma colour scheme in the app and the
+Plasma theme in the widget.
+
+To try the widget without installing it, copy `kde/ui` to `kde/plasmoid/contents/ui/shared` and run
+`plasmoidviewer -a kde/plasmoid` (from the `plasma-sdk` package).

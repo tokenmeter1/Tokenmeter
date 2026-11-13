@@ -1,0 +1,72 @@
+# What each page shows
+
+Each engine fills in what it reports, and a card or table leaves out what its engine doesn't. Linux shows the same pages unless noted.
+
+## Monitor
+
+![Monitor](../images/mac-monitor.png)
+
+- **Summary bar:** servers online, total throughput, tokens generated, prompt tokens, active and deferred requests, GPU load and memory, and power where it can be read.
+- **Charts:** GPU load and throughput per server over the last five minutes (refreshed every two seconds), the last hour or the last 24 hours (one point a minute, kept across launches). Hover to read the values at a moment.
+- **A card per server:** generation and prompt speed, active and waiting requests, tokens generated and read, uptime, requests served, a throughput sparkline, slots, Metal memory against its budget, KV cache in use and prompt-cache hit rate. Each server keeps its own colour, shared with its line in the throughput chart. Drag cards to reorder them; the order is remembered.
+- **More on a card, where the engine measures it:** time to first token (typical and slow), queue wait, average prompt speed, batch size, draft acceptance, preemptions, peak context, how requests ended, and the engine's own memory and heat warnings.
+- **Recent requests** (Kapitsa): prompt, cache, time to first token, read and write speed, finish reason and the client that sent it.
+- **Named requests:** the requests the [proxy](Proxy-Mode.md) and [coding agents](Coding-Agents.md) put a name to.
+- **Other machines:** a card for each machine added in Settings, with its GPU, memory, speed and servers. Its servers get cards in the grid with a badge naming the machine, and its saved engines join the Engines list, marked as remote and read-only. See [Engines](Engines.md#showing-a-whole-other-machine).
+- **System:** available memory, memory pressure and swap.
+
+## Usage
+
+![Usage](../images/linux-usage.png)
+
+Every token read and written, by day, hour, model, client and server.
+
+- **Ranges:** All, This Month, Last 30 Days, Last 7 Days, Last 3 Days and Today.
+- **Activity grid**, and **tiles** for tokens, requests, prompt-cache hit rate, streak and busiest day.
+- **Cloud cost:** what the same tokens would have cost on a cloud model you pick, at live OpenRouter prices, and each local model priced at the cheapest OpenRouter host of the same model.
+- **That's like reading:** your tokens measured against a ladder of 21 well-known books, with progress to the next one.
+- **Per engine:** click an engine in the sidebar for the same page with only that server.
+- **All your machines:** when another machine shares its usage history, pick All Machines, this machine or that one. The same menu is on Performance. See [Engines](Engines.md#one-usage-and-performance-for-all-your-machines).
+
+## Performance
+
+![Performance](../images/linux-performance.png)
+
+How fast your models answer, from every request Tokenmeter has seen finish. Speeds are the typical (middle) request and a slow one (one in twenty), not averages.
+
+- **Tiles:** time to first token, writing and reading speed, average prompt and reply, time the prompt cache saved, tokens per watt-hour.
+- **Writing speed by day** (spot a slowdown after an update) and **by prompt length**.
+- **Models compared** side by side, **by client**, and **server activity** (time online and busy, and energy used).
+
+Kapitsa and MTPLX report each request, so their figures are exact. Other engines report totals, so requests that finish within the same few seconds are timed together.
+
+## Gizmo
+
+A mascot that turns token use into rewards. See [Gizmo](Gizmo.md).
+
+## Menu bar (Mac) and widget (Linux)
+
+![Menu bar](../images/mac-menubar.png)
+
+A gauge whose needle rises while a model runs, with the total tokens per second beside it if you switch that on in Settings. Click it for each server with its model, engine, port, a speed chart and a button that copies its API URL, then Gizmo's latest line and today's missions.
+
+The Plasma widget shows the same in the tray or a panel. See [Install on Linux](Install-Linux.md#after-installing).
+
+## Engines
+
+Servers added by hand, with buttons to see their usage, edit or remove them. See [Engines](Engines.md).
+
+![Engines page on Linux](../images/linux-engines.png)
+
+## Settings
+
+| Mac tab | What's there |
+|---|---|
+| General | Open at login, speed in the menu bar, [alerts](Alerts.md), the [status endpoint](Status-Endpoint.md), other machines, and [proxies](Proxy-Mode.md) |
+| Agents | Install or remove [coding-agent reporters](Coding-Agents.md), and the reports folder |
+| Gizmo | Star economy, humor, notifications and reset |
+| About | Version and project link |
+
+On Linux these are one Settings page:
+
+![Settings on Linux](../images/linux-settings.png)

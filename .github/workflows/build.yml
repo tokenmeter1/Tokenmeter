@@ -1,0 +1,225 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  compile:
+    # Compiles the app's Swift sources the way build-library-app.sh does, without bundling the Kapitsa engine.
+    # macos-26 has Xcode 26, whose SDK the app's macOS 26 scroll-edge API needs.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Agent reporters are embedded as they are in agents/
+        run: scripts/embed-agents.sh && git diff --exit-code App/AgentReporterSources.swift
+      - name: Compile
+        run: |
+          mkdir -p build
+          xcrun swiftc -swift-version 5 -parse-as-library -O \
+            -target arm64-apple-macosx14.0 \
+            -framework SwiftUI -framework AppKit -framework Charts -framework IOKit -framework Network \
+            App/*.swift -o build/Tokenmeter
+
+  test:
+    # Builds the parsers and rules with the checks in Tests/ in place of the app's entry point, and runs them.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: scripts/test.sh
+
+  linux:
+    # Builds the Linux `tokenmeter` service (Package.swift): the engine, usage and status code shared with the
+    # Mac app, plus the Linux pieces in Linux/. Then starts it and asks its status endpoint.
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        # The same build a release ships: the service with Swift's runtime linked in, packed with the KDE app.
+        run: scripts/package-linux.sh
+      - name: Serve and ask
+        run: |
+          .build/release/tokenmeter serve --port 7733 &
+          service=$!
+          sleep 6
+          .build/release/tokenmeter status
+          .build/release/tokenmeter status --json | head -c 2000
+          .build/release/tokenmeter metrics | head -20
+          apt-get update -qq && apt-get install -y -qq curl python3 > /dev/null
+          curl -sf localhost:7733/usage | head -c 300; echo
+          # A saved engine is listed, kept across a restart, shown offline on the Monitor, and can be removed.
+          curl -sf -X POST localhost:7733/engines -d '{"kind":"llamacpp","name":"Test","port":18080,"apiKey":"secret"}'; echo
+          curl -sf localhost:7733/engines | grep -q '"name":"Test"'
+          if curl -sf localhost:7733/engines | grep -q secret; then echo "The key was given out"; exit 1; fi
+          kill $service; sleep 2
+          .build/release/tokenmeter serve --port 7733 &
+          sleep 8
+          curl -sf localhost:7733/engines | grep -q '"name":"Test"'
+          .build/release/tokenmeter status --json | grep -q '"port" : 18080'
+          id=$(curl -sf localhost:7733/engines | python3 -c 'import json,sys; print(json.load(sys.stdin)["engines"][0]["id"])')
+          curl -sf -X DELETE "localhost:7733/engines?id=$id"
+          curl -sf localhost:7733/engines | grep -q '"engines":\[\]'
+          # Engines that run on Apple silicon only are offered, take a Mac's address, and refuse this machine's.
+          curl -sf localhost:7733/engines | grep -q '"id":"kapitsa"'
+          if curl -sf -X POST localhost:7733/engines -d '{"kind":"mtplx","server":"127.0.0.1"}'; then echo "A Mac-only engine took this machine"; exit 1; fi
+      - name: Read a llama.cpp server
+        # A stand-in that answers the way llama-server does, to see the service find it and read its figures.
+        run: |
+          python3 Linux/tests/fake_llama.py 8080 &
+          sleep 12
+          .build/release/tokenmeter status
+          .build/release/tokenmeter status --json | grep -q '"engine" : "llama.cpp"'
+          .build/release/tokenmeter status --json | grep -q '"model" : "test-model'
+          # A Kapitsa server on another machine: its model from /v1/models (the stand-in answers on this machine's
+          # own network address, which isn't loopback).
+          address=$(python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(("10.255.255.255", 1)); print(s.getsockname()[0])')
+          echo "This machine's address: $address"
+          curl -sf -X POST localhost:7733/engines -d '{"kind":"kapitsa","name":"Studio","server":"'"$address"'","port":8080}' | grep -q '"kind":"kapitsa"'
+          sleep 8
+          .build/release/tokenmeter status --json | grep -q '"engine" : "Kapitsa"'
+          .build/release/tokenmeter status --json | python3 -c 'import json,sys; s=[s for s in json.load(sys.stdin)["servers"] if s["engine"]=="Kapitsa"]; print(s); assert s[0]["status"]=="online" and s[0]["model"].startswith("test-model")'
+          id=$(curl -sf localhost:7733/engines | python3 -c 'import json,sys; print([e for e in json.load(sys.stdin)["engines"] if e["kind"]=="kapitsa"][0]["id"])')
+          curl -sf -X DELETE "localhost:7733/engines?id=$id"
+      - name: Read a NInfer server on another machine
+        # A stand-in that answers the way ninfer-serve does, with an API key, added by this machine's address.
+        run: |
+          python3 Linux/tests/fake_ninfer.py 8090 secret &
+          address=$(python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(("10.255.255.255", 1)); print(s.getsockname()[0])')
+          curl -sf -X POST localhost:7733/engines -d '{"kind":"ninfer","name":"Spark","server":"'"$address"'","port":8090,"apiKey":"secret"}' | grep -q '"kind":"ninfer"'
+          sleep 10
+          .build/release/tokenmeter status --json | python3 -c 'import json,sys; s=[s for s in json.load(sys.stdin)["servers"] if s["engine"]=="NInfer"]; print(s); assert s[0]["status"]=="online" and s[0]["model"]=="qwen3.8-27b" and s[0]["tokensGenerated"] > 0 and s[0]["slots"] == 4'
+      - name: Settings, proxy, agent reports, Performance, cloud prices and Gizmo
+        # What the KDE app's other pages ask the service, against the same stand-in server.
+        run: |
+          # An alert switched on stays on.
+          curl -sf -X POST localhost:7733/settings -d '{"alertServerDown":true}' | grep -q '"alertServerDown":true'
+          curl -sf localhost:7733/settings | grep -q '"alertMemoryPressure":false'
+          # A proxy passes a request on, streams the answer back, and names the client that sent it.
+          curl -sf -X POST localhost:7733/proxies -d '{"listenPort":18181,"target":"127.0.0.1:8080"}' | grep -q '"listenPort":18181'
+          if curl -sf -X POST localhost:7733/proxies -d '{"listenPort":18181,"target":"127.0.0.1:8080"}'; then echo "A port took two proxies"; exit 1; fi
+          sleep 1
+          curl -sf localhost:18181/health | grep -q '"status"'
+          curl -sfN -A "opencode/1.0" -H 'Content-Type: application/json' localhost:18181/v1/chat/completions \
+            -d '{"model":"test-model-q4","stream":true,"messages":[{"role":"user","content":"hi"}]}' | grep -q 'DONE'
+          curl -sf -A "opencode/1.0" -H 'Content-Type: application/json' localhost:18181/v1/chat/completions \
+            -d '{"model":"test-model-q4","messages":[{"role":"user","content":"hi"}]}' | grep -q 'stand-in'
+          for try in 1 2 3 4 5 6 7 8 9 10; do curl -sf localhost:7733/usage | grep -q opencode && break; sleep 3; done
+          curl -sf localhost:7733/usage | grep -q opencode
+          id=$(curl -sf localhost:7733/proxies | python3 -c 'import json,sys; print(json.load(sys.stdin)["proxies"][0]["id"])')
+          curl -sf -X DELETE "localhost:7733/proxies?id=$id" | grep -q '"proxies":\[\]'
+          sleep 1
+          if curl -sf -m 3 localhost:18181/health; then echo "The removed proxy still answers"; exit 1; fi
+          # A coding agent's report, posted and written to the reports folder, is listed for the watched server.
+          now=$(python3 -c 'import time; print(int(time.time() * 1000))')
+          report='{"v":1,"event":"reply","agent":"test-agent","baseUrl":"http://127.0.0.1:8080/v1","model":"test-model-q4","project":"/tmp/demo","promptTokens":100,"outputTokens":20,"durationMs":900,"ttftMs":200,"stop":"stop","time":'$now'}'
+          curl -sf -X POST localhost:7733/v1/agent-reports -d "$report" | grep -q '"accepted":1'
+          folder=$(curl -sf localhost:7733/agents | python3 -c 'import json,sys; print(json.load(sys.stdin)["folder"])')
+          mkdir -p "$folder"
+          echo "$report" | sed 's/test-agent/file-agent/' >> "$folder/file-agent.jsonl"
+          sleep 4
+          curl -sf localhost:7733/agents | grep -q '"agent":"test-agent"'
+          curl -sf localhost:7733/agents | grep -q '"agent":"file-agent"'
+          curl -sf localhost:7733/agents | grep -q '"id":"oh-my-pi"'
+          # The other pages answer.
+          curl -sf "localhost:7733/performance?range=today" | grep -q '"range":"today"'
+          curl -sf "localhost:7733/costs?range=all" | grep -q '"twins"'
+          curl -sf localhost:7733/costs/models | grep -q '"models"'
+          curl -sf -X POST localhost:7733/gizmo -d '{"action":"open"}' | grep -q '"speech"'
+          curl -sf -X POST localhost:7733/gizmo -d '{"action":"humor","value":"wholesome"}' | grep -q '"humor":"wholesome"'
+          curl -sf localhost:7733/gizmo | grep -q '"tiles"'
+          curl -sf localhost:7733/gizmo | python3 -c 'import json,sys; g=json.load(sys.stdin); print(g["speech"]); print(g["heroDetail"]); print([t["value"] for t in g["tiles"]])'
+      - name: Read a Lemonade server
+        # A stand-in that answers the way Lemonade Server does: one on its usual port, found by itself, and one on
+        # another machine's address that wants a key, added as an engine.
+        run: |
+          python3 Linux/tests/fake_lemonade.py 13305 &
+          address=$(python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(("10.255.255.255", 1)); print(s.getsockname()[0])')
+          python3 Linux/tests/fake_lemonade.py 13399 lemon-key &
+          curl -sf -X POST localhost:7733/engines -d '{"kind":"lemonade","name":"Strix","server":"'"$address"'","port":13399,"apiKey":"lemon-key"}' | grep -q '"kind":"lemonade"'
+          curl -sf localhost:7733/engines | grep -q '"id":"lemonade"'
+          sleep 14
+          .build/release/tokenmeter status
+          .build/release/tokenmeter status --json | python3 -c '
+          import json, sys
+          servers = [s for s in json.load(sys.stdin)["servers"] if s["engine"] == "Lemonade"]
+          print(json.dumps(servers, indent=1)[:3000])
+          assert len(servers) == 2, "a local and a remote Lemonade"
+          for s in servers:
+              assert s["status"] == "online", s["status"]
+              assert s["model"] == "Qwen3-8B-GGUF", s["model"]
+              assert s.get("usableContext") == 16384, s.get("usableContext")
+              assert s.get("slots") == 2 and s.get("memoryBudgetGB") == 96 and s.get("generationTPS") == 58, s
+          '
+          id=$(curl -sf localhost:7733/engines | python3 -c 'import json,sys; print([e for e in json.load(sys.stdin)["engines"] if e["kind"]=="lemonade"][0]["id"])')
+          curl -sf -X DELETE "localhost:7733/engines?id=$id"
+      - name: Other machines, sharing the endpoint, and the Monitor's details
+        # A second service stands in for another machine: shared from its settings, then watched from the first.
+        run: sh Linux/tests/machines.sh .build/release/tokenmeter
+      - name: Install from the download
+        # The packed download installs with no Swift on the machine: the service, the app's pages and its launcher.
+        run: |
+          mkdir /tmp/download && tar -C /tmp/download -xzf dist/Tokenmeter-*-linux-*.tar.gz
+          HOME=/tmp/home sh /tmp/download/Tokenmeter-*/install.sh
+          /tmp/home/.local/bin/tokenmeter status
+          test -f /tmp/home/.local/share/tokenmeter-kde/app/main.qml
+          test -x /tmp/home/.local/bin/tokenmeter-app
+      - name: Install from source past another `swift`
+        # Fedora and others can have the OpenStack Swift client as `swift`. The installer must look past it to the
+        # real toolchain, and say what is wrong when there is none.
+        run: |
+          mkdir /tmp/other && printf '#!/bin/sh\necho "python-swiftclient 4.11.0"\nexit 2\n' > /tmp/other/swift && chmod +x /tmp/other/swift
+          HOME=/tmp/home2 PATH=/tmp/other:$PATH sh Linux/install.sh
+          /tmp/home2/.local/bin/tokenmeter status
+          mkdir /tmp/tools && for tool in dirname grep mkdir; do ln -s "$(command -v $tool)" /tmp/tools/; done
+          if env HOME=/tmp/home3 PATH=/tmp/other:/tmp/tools /bin/sh Linux/install.sh 2> /tmp/refusal; then echo "Installed without a toolchain"; exit 1; fi
+          cat /tmp/refusal; grep -q "OpenStack Swift client" /tmp/refusal
+      - uses: actions/upload-artifact@v4
+        # A convenience for trying a pull request's build; it is skipped when the account's artifact storage is full.
+        continue-on-error: true
+        with:
+          name: tokenmeter-linux
+          path: dist/Tokenmeter-*-linux-*.tar.gz
+
+
+  flatpak:
+    # Builds the Flatpak the way a release does (the service in the Swift container, then flatpak-builder), installs
+    # it, opens the window, and has the setup script that runs outside the sandbox start the service it carries.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the service
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src swift:6.2-noble scripts/package-linux.sh
+          sudo chown -R "$(id -u):$(id -g)" .
+      - name: Install Flatpak
+        run: scripts/ci-install-flatpak.sh
+      - name: Build the Flatpak
+        run: scripts/package-flatpak.sh
+      - name: Install and open
+        run: |
+          id=io.github.tokenmeter1.tokenmeter
+          flatpak install --user -y --noninteractive dist/Tokenmeter-*-linux-*.flatpak
+          flatpak info --user $id
+          flatpak run --command=tokenmeter $id help
+          flatpak run --command=sh $id -c 'test -f /app/share/tokenmeter/app/main.qml && test -f /app/share/tokenmeter/plasmoid/contents/ui/shared/Backend.qml'
+          # The window opens and stays open (timeout ends it), rather than failing to load its pages.
+          set +e
+          QT_QPA_PLATFORM=offscreen TOKENMETER_NO_SERVICE=1 timeout 15 dbus-run-session -- \
+            flatpak run --env=QT_QPA_PLATFORM=offscreen --env=TOKENMETER_NO_SERVICE=1 $id 2> window.log
+          code=$?
+          set -e
+          cat window.log
+          if grep -q "QQmlApplicationEngine failed\|is not a type\|module .* is not installed" window.log; then exit 1; fi
+          test $code = 124
+      - name: Start the service outside the sandbox
+        # What tokenmeter-app has flatpak-spawn run on the computer, here with no systemd user session.
+        run: |
+          files=$(flatpak info --user --show-location io.github.tokenmeter1.tokenmeter)/files
+          sh "$files/share/tokenmeter/host-setup.sh" "$files" 0.1.0
+          "$files/bin/tokenmeter" status
+          sh "$files/share/tokenmeter/host-setup.sh" --remove "$files" 0.1.0
+          sleep 2
+          if "$files/bin/tokenmeter" status; then echo "The service still runs after --remove"; exit 1; fi

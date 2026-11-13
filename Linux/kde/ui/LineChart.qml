@@ -1,0 +1,109 @@
+import QtQuick
+import QtQuick.Controls
+import "Format.js" as Format
+
+// Lines over time on a canvas. `series` is [{ name, color, points: [{ t, v }] }], t in Unix seconds.
+Item {
+    id: chart
+    property var series: []
+    property real maximum: 0          // 0 scales to the data
+    property string suffix: ""
+    property bool axes: true
+    property string placeholder: ""
+    // The time axis reads as days ("Nov 12") rather than times of day, and each point gets a dot.
+    property bool days: false
+    // Times of day to the minute rather than the second, for an hour or a day of points.
+    property bool coarse: false
+    implicitHeight: 180
+
+    onSeriesChanged: canvas.requestPaint()
+    onWidthChanged: canvas.requestPaint()
+
+    Canvas {
+        id: canvas
+        anchors.fill: parent
+        anchors.bottomMargin: legend.visible ? legend.height + 6 : 0
+        property color ink: palette.text
+
+        onPaint: {
+            var ctx = getContext("2d")
+            ctx.reset()
+            var left = chart.axes ? 40 : 0, bottom = chart.axes ? 18 : 0
+            var w = width - left, h = height - bottom - 4, top = 4
+            var t0 = Infinity, t1 = -Infinity, peak = chart.maximum
+            for (var i = 0; i < chart.series.length; i++) {
+                var points = chart.series[i].points
+                for (var j = 0; j < points.length; j++) {
+                    t0 = Math.min(t0, points[j].t); t1 = Math.max(t1, points[j].t)
+                    if (chart.maximum === 0) peak = Math.max(peak, points[j].v)
+                }
+            }
+            if (peak <= 0) peak = 1
+            if (chart.maximum === 0) peak *= 1.1
+            if (t1 <= t0) t1 = t0 + 1
+
+            if (chart.axes) {
+                ctx.font = "10px sans-serif"
+                ctx.lineWidth = 1
+                for (var g = 0; g <= 4; g++) {
+                    var y = top + h - h * g / 4
+                    ctx.strokeStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.1)
+                    ctx.beginPath(); ctx.moveTo(left, y + 0.5); ctx.lineTo(left + w, y + 0.5); ctx.stroke()
+                    ctx.fillStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.55)
+                    ctx.textAlign = "right"
+                    var mark = peak * g / 4
+                    ctx.fillText((mark >= 10 || mark === 0 ? mark.toFixed(0) : mark.toFixed(1)) + chart.suffix, left - 6, y + 3)
+                }
+                if (isFinite(t0)) {
+                    for (var x = 0; x <= 3; x++) {
+                        ctx.textAlign = x === 0 ? "left" : x === 3 ? "right" : "center"
+                        var at = t0 + (t1 - t0) * x / 3
+                        ctx.fillText(chart.days ? Format.day(at) : chart.coarse ? Format.clock(at).slice(0, 5) : Format.clock(at), left + w * x / 3, height - 3)
+                    }
+                }
+            }
+            for (var s = 0; s < chart.series.length; s++) {
+                var line = chart.series[s].points
+                if (line.length === 0) continue
+                ctx.strokeStyle = chart.series[s].color
+                ctx.lineWidth = 2
+                ctx.lineJoin = "round"
+                ctx.beginPath()
+                for (var p = 0; p < line.length; p++) {
+                    var px = left + (line[p].t - t0) / (t1 - t0) * w
+                    var py = top + h - Math.min(1, line[p].v / peak) * h
+                    if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
+                }
+                ctx.stroke()
+                if (!chart.days) continue
+                ctx.fillStyle = chart.series[s].color
+                for (var d = 0; d < line.length; d++) {
+                    ctx.beginPath()
+                    ctx.arc(left + (line[d].t - t0) / (t1 - t0) * w, top + h - Math.min(1, line[d].v / peak) * h, 3, 0, Math.PI * 2)
+                    ctx.fill()
+                }
+            }
+        }
+    }
+
+    Label {
+        anchors.centerIn: canvas
+        text: chart.placeholder; font.pixelSize: 11; opacity: 0.6
+        visible: chart.series.every(function (s) { return s.points.length === 0 })
+    }
+
+    Flow {
+        id: legend
+        visible: chart.axes && chart.series.length > 0
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 40 }
+        spacing: 14
+        Repeater {
+            model: chart.series
+            Row {
+                spacing: 5
+                Rectangle { width: 8; height: 8; radius: 4; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
+                Label { text: modelData.name; font.pixelSize: 11; opacity: 0.75 }
+            }
+        }
+    }
+}

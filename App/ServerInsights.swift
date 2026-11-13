@@ -1,0 +1,147 @@
+import SwiftUI
+
+/// "0.42s", "12.3s", "2m 05s": a wait, short or long.
+func shortDuration(_ seconds: Double) -> String {
+    if seconds < 0.995 { return String(format: "%.0fms", seconds * 1000) }
+    if seconds < 60 { return String(format: seconds < 10 ? "%.2fs" : "%.1fs", seconds) }
+    if seconds < 3600 { return "\(Int(seconds) / 60)m \(String(format: "%02d", Int(seconds) % 60))s" }
+    return "\(Int(seconds) / 3600)h \(String(format: "%02d", Int(seconds) % 3600 / 60))m"
+}
+
+/// The part of a server card for what only some engines measure: time to first token, queue wait, average
+/// reading speed, batching, draft acceptance, preemptions, how requests ended, and memory or heat pressure.
+/// Shows nothing for an engine that reports none of it.
+struct ServerInsights: View {
+    let extras: EngineExtras
+
+    private struct Item: Identifiable {
+        let id: String
+        let value: String
+        var unit: String?
+        var help: String
+    }
+
+    private var items: [Item] {
+        var items: [Item] = []
+        if let time = extras.firstToken {
+            items.append(Item(id: "First Token", value: shortDuration(time),
+                              help: "How long a typical request waits for its first token (the median)."))
+        }
+        if let time = extras.firstTokenSlow {
+            items.append(Item(id: "First Token, Slow", value: shortDuration(time),
+                              help: "One request in twenty waits longer than this for its first token (the 95th percentile)."))
+        }
+        if let wait = extras.queueWait {
+            items.append(Item(id: "Queue Wait", value: shortDuration(wait),
+                              help: "How long requests wait before the engine starts on them."))
+        }
+        if let speed = extras.averagePromptTPS {
+            items.append(Item(id: "Avg. Prompt", value: String(format: "%.0f", speed), unit: "tok/s",
+                              help: "Prompt tokens read per second, over the requests finished so far."))
+        }
+        if let batch = extras.batchSize {
+            items.append(Item(id: "Batch", value: String(format: "%.1f", batch), unit: extras.batchUnit.isEmpty ? nil : extras.batchUnit,
+                              help: "How much the engine works on in one step. Close to 1 slot means extra slots sit idle."))
+        }
+        if let share = extras.draftAcceptance {
+            items.append(Item(id: "Draft Accepted", value: String(format: "%.0f%%", share * 100),
+                              help: "Share of the drafter's tokens the main model kept."))
+        }
+        if let count = extras.preemptions {
+            items.append(Item(id: "Preemptions", value: "\(count)",
+                              help: "Requests pushed aside to free KV cache. More than a few means the cache is too small for the load."))
+        }
+        if let tokens = extras.peakContext {
+            items.append(Item(id: "Peak Context", value: shortTokens(tokens),
+                              help: "The longest context the server has held at once."))
+        }
+        for figure in extras.figures {
+            items.append(Item(id: figure.id, value: figure.value, unit: figure.unit, help: figure.help))
+        }
+        return items
+    }
+
+    /// "stop 92%  ·  length 6%  ·  abort 2%", most common first.
+    private var finishes: String? {
+        let total = extras.finishReasons.values.reduce(0, +)
+        guard total > 0 else { return nil }
+        return extras.finishReasons.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(4).map { reason, count in
+            let share = Double(count) / Double(total) * 100
+            return "\(reason) \(share > 0 && share < 1 ? "<1" : String(format: "%.0f", share))%"
+        }.joined(separator: "  ·  ")
+    }
+
+    var body: some View {
+        let items = self.items
+        let finishes = self.finishes
+        if !items.isEmpty || finishes != nil || extras.memoryPressure != nil || extras.thermalState != nil {
+            VStack(alignment: .leading, spacing: 12) {
+                if !items.isEmpty {
+                    Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 12) {
+                        ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { index in
+                            GridRow {
+                                cell(items[index])
+                                if index + 1 < items.count {
+                                    cell(items[index + 1])
+                                } else {
+                                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                                }
+                            }
+                        }
+                    }
+                }
+                if let finishes {
+                    (Text("Finished ").foregroundColor(.secondary) + Text(finishes))
+                        .font(.caption.monospacedDigit()).lineLimit(2)
+                        .help("How this server's requests ended. Many ending on \"length\" means replies are being cut off by the token limit.")
+                }
+                if extras.memoryPressure != nil || extras.thermalState != nil {
+                    HStack(spacing: 6) {
+                        if let pressure = extras.memoryPressure {
+                            Badge(text: "Memory pressure: \(pressure)", color: pressure == "critical" ? .red : .orange, symbol: "memorychip")
+                        }
+                        if let thermal = extras.thermalState {
+                            Badge(text: "Heat: \(thermal)", color: thermal == "critical" || thermal == "serious" ? .red : .orange, symbol: "thermometer.medium")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func cell(_ item: Item) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(item.id).font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(item.value).font(.system(.callout, design: .monospaced).weight(.semibold))
+                if let unit = item.unit { Text(unit).font(.caption2.monospaced()).foregroundStyle(.secondary) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .help(item.help)
+    }
+}
+
+/// The chip's power in the summary bar, with the tokens each watt-hour buys while a model is writing.
+struct PowerFigure: View {
+    let power: PowerMeter.Reading
+    let throughput: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Power").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(String(format: "%.1f", power.watts)).font(.system(size: 22, weight: .semibold, design: .monospaced))
+                    .contentTransition(.numericText())
+                Text("W").font(.caption.monospaced()).foregroundStyle(.secondary)
+                if throughput >= 0.5, power.watts > 0.5 {
+                    Text(compactTokens(Int(throughput / power.watts * 3600)) + " tok/Wh")
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .fixedSize()
+        .help(String(format: "What the chip draws now: CPU %.1f W, GPU %.1f W, neural engine %.1f W. The display, memory and drives are not counted.",
+                     power.cpu, power.gpu, power.neuralEngine))
+    }
+}

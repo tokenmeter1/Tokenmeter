@@ -1,0 +1,103 @@
+{
+ "engines": [
+  {
+   "id": "6F1E0A5C-2B1D-4C59-9C65-0D3A6B8E2A11",
+   "kind": "llamacpp",
+   "name": "Coder",
+   "server": "127.0.0.1",
+   "port": 8080,
+   "hasAPIKey": false,
+   "usageKey": "localhost:8080"
+  },
+  {
+   "id": "A2D9C3F0-7E44-4B7B-8A10-55C1D2E3F405",
+   "kind": "vllm",
+   "name": "Rack box",
+   "server": "192.168.1.40",
+   "port": 8000,
+   "hasAPIKey": true,
+   "usageKey": "192.168.1.40:8000"
+  },
+  {
+   "id": "C7B1E2A4-3D5F-4E60-9A1B-2C3D4E5F6A70",
+   "kind": "kapitsa",
+   "name": "Studio",
+   "server": "studio.local",
+   "port": 8080,
+   "hasAPIKey": false,
+   "usageKey": "studio.local:8080"
+  }
+ ],
+ "kinds": [
+  {
+   "id": "llamacpp",
+   "name": "llama.cpp",
+   "defaultPort": 8080,
+   "note": "Start llama-server with --metrics for speed and token totals; without it the card shows the model, slots and requests from /props and /slots.",
+   "remoteOnly": false
+  },
+  {
+   "id": "ollama",
+   "name": "Ollama",
+   "defaultPort": 11434,
+   "note": "Figures come from Ollama's /api/ps: the models in memory, their size, context and how much is on the GPU. Ollama reports no live speed or token counts.",
+   "remoteOnly": false
+  },
+  {
+   "id": "vllm",
+   "name": "vLLM",
+   "defaultPort": 8000,
+   "note": "Works with vLLM (its Prometheus /metrics). Add the API key if the server was started with --api-key.",
+   "remoteOnly": false
+  },
+  {
+   "id": "lmstudio",
+   "name": "LM Studio",
+   "defaultPort": 1234,
+   "note": "Figures come from LM Studio's /api/v1/models: the loaded model, its context and parallel slots. LM Studio reports no live speed.",
+   "remoteOnly": false
+  },
+  {
+   "id": "lemonade",
+   "name": "Lemonade",
+   "defaultPort": 13305,
+   "note": "Figures come from Lemonade's /api/v1/health, /stats and /system-stats: the loaded model, live speed, totals and the GPU's memory. Lemonade before its 2026 releases listened on 8000 and reports no totals. Add the key if LEMONADE_API_KEY is set.",
+   "remoteOnly": false
+  },
+  {
+   "id": "ninfer",
+   "name": "NInfer",
+   "defaultPort": 8080,
+   "note": "Figures come from ninfer-serve's /metrics and /monitor/info. Add the API key if it was started with --api-key (or server.api_key in its config).",
+   "remoteOnly": false
+  },
+  {
+   "id": "kapitsa",
+   "name": "Kapitsa",
+   "defaultPort": 8080,
+   "remoteOnly": true,
+   "note": "Over the network Kapitsa says only which model it serves. For live speed, requests and totals, also run Tokenmeter on that Mac with its status endpoint on and Let Other Machines Read It switched on (port 7733)."
+  },
+  {
+   "id": "omlx",
+   "name": "oMLX",
+   "defaultPort": 8000,
+   "remoteOnly": true,
+   "note": "Live speed comes from oMLX's admin API, which needs the server's main API key. Without it the card shows totals, requests and memory."
+  },
+  {
+   "id": "mtplx",
+   "name": "MTPLX",
+   "defaultPort": 8000,
+   "remoteOnly": true,
+   "note": "Figures come from MTPLX's dashboard snapshot (/v1/mtplx/snapshot). Add the API key if the server was started with --api-key."
+  },
+  {
+   "id": "splash",
+   "name": "Splash",
+   "defaultPort": 8000,
+   "remoteOnly": true,
+   "note": "Figures come from Splash's /status. Add the API key if the server has one (SPLASH_API_KEY, or the Splash app's key)."
+  }
+ ]
+}

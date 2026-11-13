@@ -1,0 +1,318 @@
+import Foundation
+#if canImport(SwiftUI)
+import SwiftUI
+#endif
+
+/// One event a coding agent (oh-my-pi, or any agent that writes the same lines) reported about a model request
+/// it made: that it started, or that the reply finished with these tokens and timings. The agent knows what no
+/// server tells: who asked, for which project, and how long the first token took to arrive. The line format is
+/// in agents/README.md.
+struct AgentReport: Identifiable, Equatable {
+    enum Event: String { case start, reply }
+
+    /// Given by the store, in the order reports arrive.
+    var id = 0
+    let event: Event
+    /// The agent's name, such as "oh-my-pi"; the client its tokens are counted under.
+    let agent: String
+    var session = ""
+    /// The folder the agent works in.
+    var project = ""
+    /// When the request started (`start`) or the reply finished (`reply`).
+    let time: Date
+    /// The server the request went to, from the agent's base URL.
+    let host: String
+    let port: Int
+    var provider = ""
+    let model: String
+    /// Every prompt token, cached ones included; then how many of them were cached, and the tokens written.
+    var prompt = 0
+    var cached = 0
+    var output = 0
+    /// The whole request, and the wait for the first token, in milliseconds.
+    var durationMs: Double?
+    var ttftMs: Double?
+    var stop = ""
+    var error = ""
+
+    /// The server's key in `UsageStore`, such as "localhost:8080".
+    var server: String { UsageStore.serverKey(host: host, port: port) }
+    var projectName: String { project.isEmpty ? "" : (project as NSString).lastPathComponent }
+
+    /// Output tokens per second once the first token arrived, as the agent saw it.
+    var tokensPerSecond: Double? {
+        guard output > 0, let durationMs else { return nil }
+        let writing = durationMs - (ttftMs ?? 0)
+        return writing > 0 ? Double(output) * 1000 / writing : nil
+    }
+
+    /// Whether `other` is about the same conversation with the same model on the same server.
+    func sameCaller(as other: AgentReport) -> Bool {
+        agent == other.agent && session == other.session && model == other.model && port == other.port
+            && server == other.server
+    }
+
+    /// The host and port a base URL such as "http://127.0.0.1:8080/v1" names.
+    static func endpoint(of baseURL: String) -> (host: String, port: Int)? {
+        let text = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let parts = URLComponents(string: text.contains("://") ? text : "http://" + text),
+              let host = parts.host, !host.isEmpty else { return nil }
+        return (host, parts.port ?? (parts.scheme?.lowercased() == "https" ? 443 : 80))
+    }
+
+    /// Reads one line; nil when it isn't a report this version understands.
+    static func parse(_ line: Data, now: Date = Date()) -> AgentReport? {
+        guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+              (JSONValue.int(object["v"]) ?? 1) == 1,
+              let event = (object["event"] as? String).flatMap({ Event(rawValue: $0) }),
+              let agent = text(object["agent"]), let model = text(object["model"]),
+              let address = (object["baseUrl"] as? String).flatMap({ endpoint(of: $0) }) else { return nil }
+        // Times are milliseconds since 1970; a missing or future one counts as now.
+        let time = JSONValue.double(object["time"]).map { Date(timeIntervalSince1970: $0 / 1000) } ?? now
+        var report = AgentReport(event: event, agent: agent, time: min(time, now), host: address.host,
+                                 port: address.port, model: model)
+        report.session = text(object["session"]) ?? ""
+        report.project = text(object["project"]) ?? ""
+        report.provider = text(object["provider"]) ?? ""
+        report.prompt = max(0, JSONValue.int(object["promptTokens"]) ?? 0)
+        report.cached = min(report.prompt, max(0, JSONValue.int(object["cachedTokens"]) ?? 0))
+        report.output = max(0, JSONValue.int(object["outputTokens"]) ?? 0)
+        report.durationMs = JSONValue.double(object["durationMs"]).flatMap { $0 > 0 ? $0 : nil }
+        report.ttftMs = JSONValue.double(object["ttftMs"]).flatMap { $0 > 0 ? $0 : nil }
+        report.stop = text(object["stop"]) ?? ""
+        report.error = text(object["error"]) ?? ""
+        return report
+    }
+
+    private static func text(_ value: Any?) -> String? {
+        guard let string = value as? String else { return nil }
+        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : String(trimmed.prefix(300))
+    }
+}
+
+/// Collects what coding agents report. Agents append lines to a file each in the reports folder, which works
+/// whether or not this app is running and needs no port; the same lines can be posted to the local status
+/// endpoint when that is on. Replies about a server this app watches are shown on the Monitor page and passed
+/// to `RequestLedger`, which names the agent as the client of those tokens.
+@MainActor
+final class AgentReportStore: ObservableObject {
+    static let shared = AgentReportStore()
+
+    /// Where agents write: `~/.tokenmeter/reports/<agent>.jsonl`. A dot folder in the home folder, so an
+    /// agent finds it the same way on any system.
+    nonisolated static var folder: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokenmeter/reports", isDirectory: true)
+    }
+
+    /// Finished replies, oldest first, about any server; the Monitor page shows those about watched servers.
+    @Published private(set) var replies: [AgentReport] = []
+    /// Requests that started and have not finished yet.
+    @Published private(set) var waiting: [AgentReport] = []
+
+    /// How far into each file has been read, by file name; saved so a restart doesn't count a reply twice.
+    private var offsets: [String: Int]
+    private var nextID = 1
+    private var task: Task<Void, Never>?
+
+    private static let offsetsKey = "agentReportOffsets"
+    /// A request that started this long ago without a reply is taken as abandoned.
+    private static let waitLimit: TimeInterval = 600
+    /// Replies older than this are shown but not counted: the app was not watching when they happened.
+    private static let countLimit: TimeInterval = 120
+    private static let shownLimit: TimeInterval = 86_400
+    private static let kept = 200
+
+    private init() {
+        offsets = (Prefs.defaults.dictionary(forKey: Self.offsetsKey) as? [String: Int]) ?? [:]
+    }
+
+    func start() {
+        guard task == nil else { return }
+        // The same lines, posted: for agents that can't write a file, or run in a container.
+        StatusEndpoint.shared.route("POST", "/v1/agent-reports") { request in
+            let accepted = AgentReportStore.shared.ingest(request.body)
+            return LocalResponse(code: 200, type: "application/json", body: Data("{\"accepted\":\(accepted)}\n".utf8))
+        }
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.readSpool()
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+        }
+    }
+
+    // MARK: Reading the reports folder
+
+    struct SpoolRead: Sendable {
+        var offsets: [String: Int] = [:]
+        var chunks: [Data] = []
+    }
+
+    private func readSpool() async {
+        let folder = Self.folder, known = offsets
+        let read = await Task.detached(priority: .utility) { AgentReportStore.readNew(in: folder, offsets: known) }.value
+        if read.offsets != offsets {
+            offsets = read.offsets
+            Prefs.defaults.set(read.offsets, forKey: Self.offsetsKey)
+        }
+        for chunk in read.chunks { ingest(chunk) }
+        let now = Date()
+        if waiting.contains(where: { now.timeIntervalSince($0.time) >= Self.waitLimit }) {
+            waiting.removeAll { now.timeIntervalSince($0.time) >= Self.waitLimit }
+        }
+    }
+
+    /// The whole lines added to each `.jsonl` file since `offsets`, and the offsets after them. A file seen
+    /// for the first time is read from near its end; one that was fully read, has grown large and is idle is
+    /// emptied, so the folder never grows without bound.
+    nonisolated static func readNew(in folder: URL, offsets: [String: Int], firstRead: Int = 262_144,
+                                    most: Int = 1_048_576, emptyAbove: Int = 2_097_152, now: Date = Date()) -> SpoolRead {
+        let files = FileManager.default
+        var result = SpoolRead()
+        guard let names = try? files.contentsOfDirectory(atPath: folder.path) else { return result }
+        for name in names.sorted() where name.hasSuffix(".jsonl") {
+            let url = folder.appendingPathComponent(name)
+            guard let attributes = try? files.attributesOfItem(atPath: url.path),
+                  let size = (attributes[.size] as? NSNumber)?.intValue else { continue }
+            var offset = offsets[name] ?? max(0, size - firstRead)
+            // Shorter than what was read: the file was emptied or replaced.
+            if offset > size { offset = 0 }
+            if size - offset > most { offset = size - most }
+            if size > offset, let handle = try? FileHandle(forReadingFrom: url) {
+                if (try? handle.seek(toOffset: UInt64(offset))) != nil,
+                   let data = try? handle.read(upToCount: size - offset), !data.isEmpty {
+                    if let end = data.lastIndex(of: 0x0A) {
+                        // Whole lines only: a line still being written is read next time.
+                        let whole = Data(data[data.startIndex...end])
+                        result.chunks.append(whole)
+                        offset += whole.count
+                    } else if data.count >= most {
+                        // No line is this long: skip it rather than read it again forever.
+                        offset += data.count
+                    }
+                }
+                try? handle.close()
+            }
+            if offset == size, size > emptyAbove, let modified = attributes[.modificationDate] as? Date,
+               now.timeIntervalSince(modified) > 60, let handle = try? FileHandle(forWritingTo: url) {
+                if (try? handle.truncate(atOffset: 0)) != nil { offset = 0 }
+                try? handle.close()
+            }
+            result.offsets[name] = offset
+        }
+        return result
+    }
+
+    // MARK: Taking reports in
+
+    /// Takes in report lines, from a file or a post; returns how many were understood.
+    @discardableResult
+    func ingest(_ lines: Data, now: Date = Date()) -> Int {
+        var accepted = 0
+        var replies = self.replies, waiting = self.waiting
+        let watched = Self.watchedServers(EngineMonitor.shared.servers, EngineConfigStore.shared.engines)
+        for line in lines.split(separator: 0x0A) where !line.isEmpty {
+            guard var report = AgentReport.parse(Data(line), now: now) else { continue }
+            accepted += 1
+            report.id = nextID
+            nextID += 1
+            let age = now.timeIntervalSince(report.time)
+            switch report.event {
+            case .start:
+                guard age < Self.waitLimit else { continue }
+                waiting.removeAll { $0.sameCaller(as: report) }
+                waiting.append(report)
+            case .reply:
+                waiting.removeAll { $0.sameCaller(as: report) && $0.time <= report.time }
+                guard age < Self.shownLimit else { continue }
+                replies.append(report)
+                // Only tokens of a server this app watches are its to count, and only as they happen.
+                if age < Self.countLimit, report.prompt + report.output > 0, watched.contains(report.server) {
+                    RequestLedger.shared.note(RequestNote(server: report.server, model: report.model, client: report.agent,
+                                                          prompt: report.prompt, cached: report.cached, output: report.output,
+                                                          ttftMs: report.ttftMs, durationMs: report.durationMs, at: report.time))
+                }
+            }
+        }
+        if replies.count > Self.kept { replies.removeFirst(replies.count - Self.kept) }
+        if replies != self.replies { self.replies = replies.sorted { ($0.time, $0.id) < ($1.time, $1.id) } }
+        if waiting != self.waiting { self.waiting = waiting }
+        return accepted
+    }
+
+    /// The `UsageStore` keys of the servers on the Monitor page and of every saved engine. An agent also talks
+    /// to servers this app doesn't watch (cloud providers, say); their reports are left out.
+    static func watchedServers(_ servers: [ServerSnapshot], _ configs: [EngineConfig]) -> Set<String> {
+        var keys = Set(configs.map(\.usageKey))
+        for server in servers {
+            // A saved engine's snapshot id carries its UUID ("vllm:<uuid>"); any other server is on this Mac.
+            let parts = server.id.split(separator: ":")
+            if parts.count > 1, configs.contains(where: { $0.id.uuidString == parts[1] }) { continue }
+            keys.insert(UsageStore.serverKey(host: "localhost", port: server.port))
+        }
+        return keys
+    }
+}
+
+#if canImport(SwiftUI)
+/// The Monitor page's card of what coding agents reported about the watched servers: who is waiting on a
+/// reply now, and the latest finished replies with their project and the wait for the first token as the
+/// agent saw it. Token counts are on the ledger's own card, which lists named requests from every source.
+struct AgentActivityCard: View {
+    @ObservedObject var agents = AgentReportStore.shared
+    @ObservedObject var monitor = EngineMonitor.shared
+    @ObservedObject var configs = EngineConfigStore.shared
+
+    var body: some View {
+        let watched = AgentReportStore.watchedServers(monitor.servers, configs.engines)
+        let waiting = agents.waiting.filter { watched.contains($0.server) }
+        let replies = Array(agents.replies.filter { watched.contains($0.server) }.suffix(8).reversed())
+        if !waiting.isEmpty || !replies.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Coding Agents", detail: "Requests as the agents that sent them saw them")
+                ForEach(waiting) { report in
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("\(Self.caller(report)) is waiting on \(report.model) at \(Self.place(report))")
+                            .font(.callout).lineLimit(1)
+                    }
+                }
+                if !replies.isEmpty {
+                    Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
+                        GridRow {
+                            ForEach(["Time", "Agent", "Project", "Model", "Server", "First", "Tok/s", "Finish"], id: \.self) {
+                                Text($0).foregroundStyle(.secondary)
+                            }
+                        }
+                        ForEach(replies) { r in
+                            GridRow {
+                                Text(r.time.formatted(date: .omitted, time: .standard)).gridColumnAlignment(.leading)
+                                Text(r.agent).lineLimit(1).gridColumnAlignment(.leading)
+                                Text(r.projectName.isEmpty ? "—" : r.projectName).lineLimit(1).gridColumnAlignment(.leading)
+                                Text(r.model).lineLimit(1).truncationMode(.middle).gridColumnAlignment(.leading)
+                                Text(Self.place(r)).lineLimit(1).gridColumnAlignment(.leading)
+                                Text(r.ttftMs.map { $0 >= 1000 ? String(format: "%.1fs", $0 / 1000) : String(format: "%.0fms", $0) } ?? "—")
+                                Text(r.tokensPerSecond.map { String(format: "%.1f", $0) } ?? "—").fontWeight(.semibold)
+                                Text(r.error.isEmpty ? (r.stop.isEmpty ? "—" : r.stop) : "error").lineLimit(1)
+                                    .foregroundStyle(r.error.isEmpty ? Color.primary : Color.red)
+                                    .help(r.error).gridColumnAlignment(.leading)
+                            }
+                        }
+                    }.font(.caption.monospacedDigit())
+                }
+            }.card()
+        }
+    }
+
+    private static func caller(_ report: AgentReport) -> String {
+        report.projectName.isEmpty ? report.agent : "\(report.agent) in \(report.projectName)"
+    }
+
+    /// ":8080" for a server on this Mac, "studio.local:8080" for another.
+    private static func place(_ report: AgentReport) -> String {
+        report.server.hasPrefix("localhost:") ? ":\(String(report.port))" : report.server
+    }
+}
+#endif

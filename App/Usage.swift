@@ -1,0 +1,501 @@
+#if canImport(Combine)
+import Combine
+#endif
+import Foundation
+
+/// Tokens the local models read and wrote, by day, kept on this Mac only.
+struct DayUsage: Codable, Equatable {
+    var requests = 0
+    var prompt = 0      // every prompt token, cached ones included
+    var cached = 0
+    var output = 0
+    var models: [String: Int] = [:]
+    /// Each model's tokens split into prompt, cached and output, for pricing it in the cloud. Recorded since
+    /// cloud prices came in, so a model's older tokens are only in `models`.
+    var modelTokens: [String: TokenSplit] = [:]
+    var clients: [String: Int] = [:]
+    /// Tokens by hour of the day, 0 to 23, in the user's time zone. Recorded since the Usage page zoomed in
+    /// to hours, so it is empty for older days.
+    var hours: [Int] = []
+    var total: Int { prompt + output }
+    /// Requests whose app the dashboard didn't name.
+    static let unidentified = "Unidentified"
+
+    private enum CodingKeys: String, CodingKey { case requests, prompt, cached, output, models, modelTokens, clients, hours }
+
+    init() {}
+
+    /// Tolerates missing fields, so a file from an older or newer version still loads.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        requests = try c.decodeIfPresent(Int.self, forKey: .requests) ?? 0
+        prompt = try c.decodeIfPresent(Int.self, forKey: .prompt) ?? 0
+        cached = try c.decodeIfPresent(Int.self, forKey: .cached) ?? 0
+        output = try c.decodeIfPresent(Int.self, forKey: .output) ?? 0
+        models = try c.decodeIfPresent([String: Int].self, forKey: .models) ?? [:]
+        modelTokens = try c.decodeIfPresent([String: TokenSplit].self, forKey: .modelTokens) ?? [:]
+        // Older builds called unidentified requests "Other".
+        var clients = try c.decodeIfPresent([String: Int].self, forKey: .clients) ?? [:]
+        if let other = clients.removeValue(forKey: "Other") { clients[Self.unidentified, default: 0] += other }
+        self.clients = clients
+        let hours = try c.decodeIfPresent([Int].self, forKey: .hours) ?? []
+        self.hours = hours.count == 24 ? hours : []
+    }
+
+    /// Adds `tokens` to an hour of the day (0 to 23).
+    mutating func add(_ tokens: Int, hour: Int) {
+        guard (0..<24).contains(hour) else { return }
+        if hours.count != 24 { hours = Array(repeating: 0, count: 24) }
+        hours[hour] += tokens
+    }
+
+    /// This day's use and another's together.
+    func adding(_ other: DayUsage) -> DayUsage {
+        var sum = self
+        sum.requests += other.requests; sum.prompt += other.prompt; sum.cached += other.cached; sum.output += other.output
+        for (name, tokens) in other.models { sum.models[name, default: 0] += tokens }
+        for (name, split) in other.modelTokens { sum.modelTokens[name, default: TokenSplit()] += split }
+        for (name, tokens) in other.clients { sum.clients[name, default: 0] += tokens }
+        for (hour, tokens) in other.hours.enumerated() { sum.add(tokens, hour: hour) }
+        return sum
+    }
+}
+
+/// One counted request, or a batch of them from an engine that reports totals.
+struct UsageEvent {
+    let prompt: Int
+    let output: Int
+    let requests: Int
+    let model: String
+    let date: Date
+    /// The day had no use before this.
+    let firstOfDay: Bool
+}
+
+/// Prompt (cached included), cached and output tokens.
+struct TokenSplit: Codable, Equatable {
+    var prompt = 0
+    var cached = 0
+    var output = 0
+    var total: Int { prompt + output }
+
+    static func += (lhs: inout TokenSplit, rhs: TokenSplit) {
+        lhs.prompt += rhs.prompt; lhs.cached += rhs.cached; lhs.output += rhs.output
+    }
+}
+
+/// A run of days of use, summed and summarized for the Usage page: everything, or one server's share.
+struct UsageHistory: Equatable {
+    /// Keyed "yyyy-MM-dd" in the user's time zone.
+    var days: [String: DayUsage] = [:]
+
+    var all: DayUsage {
+        days.values.reduce(into: DayUsage()) { sum, day in
+            sum.requests += day.requests; sum.prompt += day.prompt; sum.cached += day.cached; sum.output += day.output
+            for (name, tokens) in day.models { sum.models[name, default: 0] += tokens }
+            for (name, split) in day.modelTokens { sum.modelTokens[name, default: TokenSplit()] += split }
+            for (name, tokens) in day.clients { sum.clients[name, default: 0] += tokens }
+        }
+    }
+
+    func usage(on date: Date) -> DayUsage? { days[UsageStore.dayFormat.string(from: date)] }
+
+    var activeDays: Int { days.values.filter { $0.total > 0 }.count }
+
+    /// Consecutive days with use, ending today (or yesterday, so a streak survives until the day is over).
+    var currentStreak: Int {
+        let calendar = Calendar.current
+        var day = calendar.startOfDay(for: Date())
+        if (usage(on: day)?.total ?? 0) == 0 { day = calendar.date(byAdding: .day, value: -1, to: day)! }
+        var count = 0
+        while let used = usage(on: day), used.total > 0 {
+            count += 1
+            day = calendar.date(byAdding: .day, value: -1, to: day)!
+        }
+        return count
+    }
+
+    var longestStreak: Int {
+        let dates = days.filter { $0.value.total > 0 }.keys.compactMap { UsageStore.dayFormat.date(from: $0) }.sorted()
+        var longest = 0, run = 0
+        var previous: Date?
+        for date in dates {
+            if let previous, Calendar.current.dateComponents([.day], from: previous, to: date).day == 1 { run += 1 } else { run = 1 }
+            longest = max(longest, run)
+            previous = date
+        }
+        return longest
+    }
+
+    var busiestDay: (date: Date, usage: DayUsage)? {
+        days.filter { $0.value.total > 0 }.max { $0.value.total < $1.value.total }.flatMap { key, usage in UsageStore.dayFormat.date(from: key).map { ($0, usage) } }
+    }
+
+    /// The first day with any use.
+    var firstDay: Date? {
+        days.filter { $0.value.total > 0 }.keys.min().flatMap { UsageStore.dayFormat.date(from: $0) }
+    }
+
+    /// Only the days in `range`.
+    func within(_ range: UsageRange, now: Date = Date()) -> UsageHistory {
+        guard let start = range.start(now: now) else { return self }
+        // "yyyy-MM-dd" keys sort as dates do.
+        let first = UsageStore.dayFormat.string(from: start)
+        return UsageHistory(days: days.filter { $0.key >= first })
+    }
+}
+
+/// The span of days the Usage page counts.
+enum UsageRange: String, CaseIterable, Identifiable {
+    case all, thisMonth, last30Days, last7Days, last3Days, today
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: return "All"
+        case .thisMonth: return "This Month"
+        case .last30Days: return "Last 30 Days"
+        case .last7Days: return "Last 7 Days"
+        case .last3Days: return "Last 3 Days"
+        case .today: return "Today"
+        }
+    }
+
+    /// "in the last 7 days", for sentences.
+    var phrase: String {
+        switch self {
+        case .all: return "yet"
+        case .thisMonth: return "this month"
+        case .last30Days: return "in the last 30 days"
+        case .last7Days: return "in the last 7 days"
+        case .last3Days: return "in the last 3 days"
+        case .today: return "today"
+        }
+    }
+
+    /// The first day in the range, at midnight; nil for all time. "Last 7 Days" is today and the six before it.
+    func start(now: Date = Date(), calendar: Calendar = .current) -> Date? {
+        let today = calendar.startOfDay(for: now)
+        switch self {
+        case .all: return nil
+        case .thisMonth: return calendar.dateInterval(of: .month, for: today)?.start ?? today
+        case .last30Days: return calendar.date(byAdding: .day, value: -29, to: today)
+        case .last7Days: return calendar.date(byAdding: .day, value: -6, to: today)
+        case .last3Days: return calendar.date(byAdding: .day, value: -2, to: today)
+        case .today: return today
+        }
+    }
+}
+
+@MainActor
+final class UsageStore: ObservableObject {
+    static let shared = UsageStore()
+    /// Every server's use together, keyed "yyyy-MM-dd" in the user's time zone.
+    @Published private(set) var days: [String: DayUsage] = [:]
+    /// The same, per server (keyed by `serverKey`), for each engine's own Usage page. Kept in its own file so
+    /// usage.json keeps the format older builds read. Requests from before servers were told apart are only in `days`.
+    @Published private(set) var servers: [String: [String: DayUsage]] = [:]
+
+    /// Every request as it is counted, for Gizmo's reactions. Engines that report totals send one event per batch.
+    let counted = PassthroughSubject<UsageEvent, Never>()
+
+    private static var url: URL { AppPaths.support.appendingPathComponent("usage.json") }
+    private static var serversURL: URL { AppPaths.support.appendingPathComponent("usage-servers.json") }
+
+    /// Read from any thread: DateFormatter is safe to share, and this one is never changed after it is set up.
+    nonisolated static let dayFormat: DateFormatter = {
+        let format = DateFormatter()
+        format.calendar = Calendar(identifier: .gregorian)
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        return format
+    }()
+
+    /// Names one server across engines and restarts: "localhost:8080". Only one server listens on a host and
+    /// port, so the engine kind is left out: a saved engine then matches its server even when another engine's
+    /// reader is the one that recognized it. Loopback names and this Mac's own names and addresses all become
+    /// "localhost", so a saved engine at 127.0.0.1, studio.local or 192.168.1.20 matches the server found here.
+    nonisolated static func serverKey(host: String, port: Int) -> String {
+        "\(LocalHost.isThisMac(host) ? "localhost" : host.trimmingCharacters(in: .whitespaces).lowercased()):\(port)"
+    }
+
+    private init() {
+        if let saved: [String: DayUsage] = Self.load(Self.url) { days = saved }
+        if let saved: [String: [String: DayUsage]] = Self.load(Self.serversURL) {
+            servers = Self.migrated(saved)
+        }
+    }
+
+    /// Earlier builds keyed servers "kind:host:port"; folds those into "host:port", adding up days kept under
+    /// two kinds for the same server.
+    private static func migrated(_ saved: [String: [String: DayUsage]]) -> [String: [String: DayUsage]] {
+        var result: [String: [String: DayUsage]] = [:]
+        for (key, days) in saved {
+            var parts = key.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+            if parts.count >= 3, EngineKind(rawValue: parts[0]) != nil { parts.removeFirst() }
+            guard let port = parts.last.flatMap({ Int($0) }) else { result[key] = days; continue }
+            let newKey = serverKey(host: parts.dropLast().joined(separator: ":"), port: port)
+            for (day, usage) in days {
+                if let existing = result[newKey]?[day] {
+                    result[newKey]![day] = existing.adding(usage)
+                } else {
+                    result[newKey, default: [:]][day] = usage
+                }
+            }
+        }
+        return result
+    }
+
+    private static func load<T: Decodable>(_ url: URL) -> T? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        if let saved = try? JSONDecoder().decode(T.self, from: data) { return saved }
+        // Unreadable: set it aside rather than overwrite the history with the next request.
+        let backup = url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).json")
+        try? FileManager.default.moveItem(at: url, to: backup)
+        return nil
+    }
+
+    /// Adds one finished request, served by the server `server` names (see `serverKey`).
+    /// `requests` is how many requests the tokens cover, for engines that report totals rather than single requests.
+    /// An engine that doesn't know who asked passes "—"; the request ledger then names whoever the proxy or an
+    /// agent report said it was. `fromLedger` marks usage the ledger records itself, for servers no engine counts.
+    func record(prompt: Int, cached: Int, output: Int, model: String, client: String, server: String,
+                requests: Int = 1, on date: Date = Date(), fromLedger: Bool = false) {
+        let prompt = max(0, prompt), output = max(0, output), cached = min(max(0, cached), prompt)
+        guard prompt + output > 0 else { return }
+        let key = Self.dayFormat.string(from: date)
+        let client = client.isEmpty || client == "—" ? DayUsage.unidentified : client
+        let hour = Calendar.current.component(.hour, from: date)
+        let tokens = prompt + output
+        var shares = [(client: client, tokens: tokens)]
+        if !fromLedger {
+            RequestLedger.shared.engineCounted(server)
+            if client == DayUsage.unidentified { shares = RequestLedger.shared.split(tokens: tokens, server: server, at: date) }
+        }
+        func add(_ day: inout DayUsage) {
+            day.requests += max(1, requests)
+            day.prompt += prompt
+            day.cached += cached
+            day.output += output
+            if !model.isEmpty {
+                day.models[model, default: 0] += tokens
+                day.modelTokens[model, default: TokenSplit()] += TokenSplit(prompt: prompt, cached: cached, output: output)
+            }
+            for share in shares { day.clients[share.client, default: 0] += share.tokens }
+            day.add(tokens, hour: hour)
+        }
+        let firstOfDay = (days[key]?.total ?? 0) == 0
+        add(&days[key, default: DayUsage()])
+        add(&servers[server, default: [:]][key, default: DayUsage()])
+        counted.send(UsageEvent(prompt: prompt, output: output, requests: max(1, requests), model: model,
+                                date: date, firstOfDay: firstOfDay))
+        scheduleSave()
+    }
+
+    /// Credits `tokens` already counted as unidentified to the client that turned out to have sent them.
+    func rename(tokens: Int, to client: String, server: String, on date: Date) {
+        let key = Self.dayFormat.string(from: date)
+        func move(_ day: inout DayUsage) {
+            let moved = min(tokens, day.clients[DayUsage.unidentified] ?? 0)
+            guard moved > 0 else { return }
+            day.clients[DayUsage.unidentified] = (day.clients[DayUsage.unidentified] ?? 0) - moved
+            if day.clients[DayUsage.unidentified] == 0 { day.clients[DayUsage.unidentified] = nil }
+            day.clients[client, default: 0] += moved
+        }
+        if days[key] != nil { move(&days[key]!) }
+        if servers[server]?[key] != nil { move(&servers[server]![key]!) }
+        scheduleSave()
+    }
+
+    // MARK: Saving
+
+    /// Seconds a request may wait before it is on disk: requests that finish close together share one save.
+    private static let saveDelay: UInt64 = 5
+    private var pendingSave: Task<Void, Never>?
+    /// Writes happen one at a time, off the main thread.
+    private static let writer = DispatchQueue(label: "tokenmeter.usage.save", qos: .utility)
+
+    private func scheduleSave() {
+        guard pendingSave == nil else { return }
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: Self.saveDelay * 1_000_000_000)
+            self?.save(wait: false)
+        }
+    }
+
+    /// Writes any use not saved yet. With `wait`, returns once it is on disk (when the app quits).
+    func save(wait: Bool) {
+        guard pendingSave != nil else { return }
+        pendingSave?.cancel()
+        pendingSave = nil
+        let allData = try? JSONEncoder().encode(days), serverData = try? JSONEncoder().encode(servers)
+        let url = Self.url, serversURL = Self.serversURL
+        let write: @Sendable () -> Void = {
+            if let allData { try? allData.write(to: url, options: .atomic) }
+            if let serverData { try? serverData.write(to: serversURL, options: .atomic) }
+        }
+        if wait { Self.writer.sync(execute: write) } else { Self.writer.async(execute: write) }
+    }
+
+    // MARK: Summaries
+
+    /// Every server's use.
+    var history: UsageHistory { UsageHistory(days: days) }
+    /// One server's use, since servers were told apart.
+    func history(server: String) -> UsageHistory { UsageHistory(days: servers[server] ?? [:]) }
+
+    func usage(on date: Date) -> DayUsage? { history.usage(on: date) }
+    var currentStreak: Int { history.currentStreak }
+}
+
+/// Well-known texts to measure token counts against, spaced about 2 to 3× apart so there is always one near
+/// any total. Word counts are the commonly cited figures, rounded; English runs at about 1.3 tokens per word,
+/// so every comparison is an approximation. Training sets are published in tokens and are used as given.
+enum TokenComparisons {
+    static let tokensPerWord = 1.3
+    /// Average silent reading speed, in words per minute.
+    static let wordsPerMinute = 250.0
+
+    struct Work {
+        let name: String
+        let tokens: Double
+        init(_ name: String, words: Double) { self.name = name; tokens = words * TokenComparisons.tokensPerWord }
+        init(_ name: String, tokens: Double) { self.name = name; self.tokens = tokens }
+    }
+
+    /// Smallest first.
+    static let works: [Work] = [
+        Work("the Declaration of Independence", words: 1_460),
+        Work("the US Constitution", words: 7_600),
+        Work("The Old Man and the Sea", words: 26_600),
+        Work("The Great Gatsby", words: 47_000),
+        Work("The Hobbit", words: 95_000),
+        Work("Pride and Prejudice", words: 122_000),
+        Work("Dune", words: 188_000),
+        Work("Ulysses", words: 265_000),
+        Work("The Lord of the Rings", words: 480_000),
+        Work("the King James Bible", words: 783_000),
+        Work("all seven Harry Potter books", words: 1_084_000),
+        Work("In Search of Lost Time", words: 1_270_000),
+        Work("A Song of Ice and Fire", words: 1_770_000),
+        Work("The Wheel of Time", words: 4_410_000),
+        Work("the Encyclopaedia Britannica", words: 44_000_000),
+        Work("the Oxford English Dictionary", words: 59_000_000),
+        Work("a lifetime of reading (3,000 books)", words: 240_000_000),
+        Work("everything a person says in a lifetime", words: 470_000_000),
+        Work("the whole English Wikipedia", words: 4_500_000_000),
+        Work("GPT-3’s training data", tokens: 300_000_000_000),
+        Work("Llama 3’s training data", tokens: 15_000_000_000_000),
+    ]
+
+    /// The largest work the total covers at least once, else the smallest.
+    private static func closest(_ total: Double) -> Work {
+        works.last { total >= $0.tokens } ?? works[0]
+    }
+
+    /// "about 8.8× all seven Harry Potter books", or "about 40% of The Hobbit".
+    static func phrase(_ total: Int) -> String {
+        let total = Double(total), work = closest(total), ratio = total / work.tokens
+        return "about " + (ratio < 1 ? percent(ratio) + " of " : times(ratio) + " ") + work.name
+    }
+
+    /// The headline: the whole total against the closest work.
+    static func headline(_ total: Int) -> String { phrase(total) }
+
+    /// The next work the total hasn't reached yet, and how much of it the total already is.
+    static func next(_ total: Int) -> (work: Work, progress: Double)? {
+        let total = Double(total)
+        guard let work = works.first(where: { total < $0.tokens }) else { return nil }
+        return (work, total / work.tokens)
+    }
+
+    /// "about 3 days of nonstop reading", at 250 words a minute.
+    static func readingTime(_ total: Int) -> String {
+        let minutes = Double(total) / tokensPerWord / wordsPerMinute
+        let (value, unit): (Double, String) =
+            minutes < 60 ? (minutes, "minute") :
+            minutes < 60 * 24 ? (minutes / 60, "hour") :
+            minutes < 60 * 24 * 365 ? (minutes / (60 * 24), "day") : (minutes / (60 * 24 * 365), "year")
+        let amount = value >= 10 ? Int(value.rounded()).formatted() : String(format: "%.1f", value).replacingOccurrences(of: ".0", with: "")
+        let plural = amount == "1" ? unit : unit + "s"
+        return "\(amount) \(plural) of nonstop reading"
+    }
+
+    /// 1% to 99%: a share just under a whole one reads as 99%, not 100%.
+    static func percent(_ ratio: Double) -> String {
+        "\(min(99, max(1, Int((ratio * 100).rounded()))))%"
+    }
+
+    private static func times(_ ratio: Double) -> String {
+        ratio >= 100 ? "\(Int(ratio.rounded()).formatted())×" : ratio >= 10 ? String(format: "%.0f×", ratio) : String(format: "%.1f×", ratio)
+    }
+}
+
+/// "845K", "12.4M", "1.2B".
+func compactTokens(_ count: Int) -> String {
+    let value = Double(max(0, count))
+    // Each unit is chosen after rounding, so 999,999 reads 1M rather than 1000K.
+    if value < 1_000 { return "\(Int(value))" }
+    if (value / 1_000).rounded() < 1_000 { return String(format: "%.0fK", value / 1_000) }
+    if (value / 1_000_000 * 10).rounded() / 10 < 1_000 {
+        return String(format: "%.1fM", value / 1_000_000).replacingOccurrences(of: ".0M", with: "M")
+    }
+    if (value / 1_000_000_000 * 10).rounded() / 10 < 1_000 {
+        return String(format: "%.1fB", value / 1_000_000_000).replacingOccurrences(of: ".0B", with: "B")
+    }
+    return String(format: "%.1fT", value / 1_000_000_000_000).replacingOccurrences(of: ".0T", with: "T")
+}
+
+/// "1 day", "3 days".
+func days(_ count: Int) -> String { count == 1 ? "1 day" : "\(count) days" }
+
+/// How dark a day is drawn in the activity grid.
+enum Heatmap {
+    /// 0 for no use, else 1–4 by rank among the days with use in view (sorted), like GitHub's quartiles: a few
+    /// heavy days don't wash out the rest, the busiest day is always the darkest, and equal days look alike.
+    static func level(_ total: Int, among used: [Int]) -> Int {
+        guard total > 0, !used.isEmpty else { return 0 }
+        guard used.count > 1 else { return 4 }
+        // Days at or below this one, as a share of the others: 0 for the quietest, 1 for the busiest.
+        var low = 0, high = used.count
+        while low < high { let mid = (low + high) / 2; if used[mid] <= total { low = mid + 1 } else { high = mid } }
+        let rank = Double(low - 1) / Double(used.count - 1)
+        return 1 + min(3, Int(rank * 3.999))
+    }
+}
+
+/// Whether a host name or address is this Mac, for matching a saved engine to the server found here.
+enum LocalHost {
+    static func isThisMac(_ host: String) -> Bool {
+        let host = host.trimmingCharacters(in: .whitespaces).lowercased()
+        return OMLX.isLoopback(host) || names.contains(host)
+    }
+
+    /// This Mac's host names and the addresses of its network interfaces, read once.
+    private static let names: Set<String> = {
+        var names: Set<String> = []
+        // gethostname rather than ProcessInfo.hostName, which can wait on DNS.
+        var nameBuffer = [CChar](repeating: 0, count: 256)
+        let hostName = gethostname(&nameBuffer, nameBuffer.count) == 0 ? String(cString: nameBuffer).lowercased() : ""
+        if let short = hostName.split(separator: ".").first.map(String.init), !short.isEmpty {
+            names.formUnion([hostName, short, short + ".local"])
+        }
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return names }
+        defer { freeifaddrs(list) }
+        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            guard let address = entry.pointee.ifa_addr else { continue }
+            let family = Int32(address.pointee.sa_family)
+            guard family == AF_INET || family == AF_INET6 else { continue }
+            var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            let length = socklen_t(family == AF_INET ? MemoryLayout<sockaddr_in>.size : MemoryLayout<sockaddr_in6>.size)
+            if getnameinfo(address, length, &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 {
+                // Drop an IPv6 scope ("fe80::1%en0").
+                let text = String(cString: buffer).split(separator: "%").first.map(String.init) ?? ""
+                if !text.isEmpty { names.insert(text.lowercased()); names.insert("[\(text.lowercased())]") }
+            }
+        }
+        return names
+    }()
+}

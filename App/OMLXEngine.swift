@@ -1,0 +1,511 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// oMLX (github.com/jundot/omlx), the MLX inference server for Apple Silicon. It watches:
+///
+/// - the oMLX server on this Mac, found from oMLX's own settings (`~/.omlx/settings.json`, default port 8000), and
+/// - every oMLX server added in the sidebar's Engines section, on this Mac or another one.
+///
+/// One oMLX server can hold several models at once, so each loaded model gets its own card. Four HTTP
+/// endpoints, all in oMLX releases since 0.7:
+///
+/// - `GET /health` (no key): whether the server is up or still loading its pinned models.
+/// - `GET /api/status` (API key when one is set): version, uptime, loaded models, requests in progress and waiting,
+///   totals since the server started (requests, prompt, completion and cached tokens, average speeds) and
+///   model memory against its ceiling.
+/// - `GET /admin/api/activity` (the main API key): each loaded model with its size, requests in progress (with
+///   their generation speed) and prompts being read (with their prefill speed).
+/// - `GET /admin/api/stats?model=…` (the main API key): one model's totals, asked only when several are loaded.
+///
+/// Without the main key a card shows everything but live speed, and with several models loaded the server's
+/// totals show on the first model's card.
+@MainActor
+final class OMLXEngine: InferenceEngine {
+    let id = "omlx"
+    let displayName = "oMLX"
+    private(set) var snapshots: [ServerSnapshot] = []
+    /// Ports on this Mac where this engine found an oMLX server, so another engine doesn't claim them too.
+    private(set) var localPorts: Set<Int> = []
+
+    private struct State {
+        var totals: OMLX.Status?
+        /// Each model's totals at the last poll that read them, to split new use between models.
+        var modelTotals: [String: OMLX.Status] = [:]
+        /// When the activity endpoint last refused the key; it's asked again after a while.
+        var activityDenied: Date?
+        var detail: String?
+    }
+
+    private var states: [String: State] = [:]
+    private var local: (port: Int, apiKey: String, read: Date)?
+    private var polls = 0
+    private var backoff = PollBackoff()
+
+    func poll() async {
+        polls += 1
+        let targets = currentTargets()
+        let previous = states
+        states = states.filter { key, _ in targets.contains { $0.key == key } }
+
+        // Every server at once, so a slow remote host doesn't hold up the rest.
+        // A saved server that keeps not answering is asked less often; meanwhile it shows as not answering.
+        func backoffKey(_ target: OMLX.Target) -> String { "\(target.key)@\(target.address)" }
+        backoff.keep(Set(targets.map(backoffKey)))
+        let due = targets.filter { $0.key == "local" || backoff.isDue(backoffKey($0)) }
+        var results = await withTaskGroup(of: (String, OMLX.Reading).self) { group in
+            for target in due {
+                let askActivity = previous[target.key]?.activityDenied.map { Date().timeIntervalSince($0) > 30 } ?? true
+                group.addTask { (target.key, await OMLX.read(target, activity: askActivity)) }
+            }
+            var results: [String: OMLX.Reading] = [:]
+            for await (key, reading) in group { results[key] = reading }
+            return results
+        }
+        for target in targets where target.key != "local" {
+            if let reading = results[target.key] {
+                backoff.note(backoffKey(target), answered: reading.reachable)
+            } else {
+                results[target.key] = OMLX.Reading()
+            }
+        }
+
+        // The process behind each local server, for its CPU and RAM, every other poll.
+        if polls % 2 == 1 {
+            let local = targets.filter { $0.isLocal && results[$0.key]?.isOMLX == true }
+            let found = await Task.detached { () -> [String: String] in
+                var found: [String: String] = [:]
+                for target in local {
+                    let pid = SystemProcess.listener(target.port)
+                    if pid != 0 { found[target.key] = SystemProcess.usage(pid) }
+                }
+                return found
+            }.value
+            for target in local { states[target.key, default: State()].detail = found[target.key] }
+        }
+
+        var result: [ServerSnapshot] = []
+        var ports: Set<Int> = []
+        for target in targets {
+            guard let reading = results[target.key] else { continue }
+            // The server found on this Mac shows only while it answers like oMLX; saved ones show offline too.
+            if target.key == "local" && !reading.isOMLX { continue }
+            if target.isLocal && reading.isOMLX { ports.insert(target.port) }
+            if reading.activityDenied {
+                states[target.key, default: State()].activityDenied = Date()
+            } else if reading.activity != nil {
+                states[target.key, default: State()].activityDenied = nil
+            }
+            recordUsage(reading, for: target)
+            result += snapshots(for: target, reading: reading)
+        }
+        localPorts = ports
+        // By server, then each server's models in the order oMLX lists them.
+        snapshots = result.enumerated().sorted { ($0.element.port, $0.offset) < ($1.element.port, $1.offset) }.map(\.element)
+    }
+
+    /// The saved oMLX engines, plus the one this Mac's oMLX settings point at unless a saved one already covers it.
+    private func currentTargets() -> [OMLX.Target] {
+        if local == nil || Date().timeIntervalSince(local!.read) > 30 {
+            let settings = OMLX.localSettings()
+            local = (settings.port, settings.apiKey, Date())
+        }
+        var targets = EngineConfigStore.shared.engines.filter { $0.kind == .omlx }.map { config -> OMLX.Target in
+            var key = config.apiKey ?? ""
+            // A saved server on this Mac without a key uses the one in this Mac's oMLX settings.
+            if key.isEmpty, OMLX.isLoopback(config.server), config.port == local?.port { key = local?.apiKey ?? "" }
+            return OMLX.Target(key: config.id.uuidString, name: config.name, host: config.server, port: config.port, apiKey: key)
+        }
+        // oMLX runs on Apple silicon only, so elsewhere only the saved servers (on Macs) are watched.
+        #if os(macOS)
+        if let local, !targets.contains(where: { $0.isLocal && $0.port == local.port }) {
+            targets.append(OMLX.Target(key: "local", name: nil, host: "127.0.0.1", port: local.port, apiKey: local.apiKey))
+        }
+        #endif
+        return targets
+    }
+
+    /// One card per model the server has loaded or is loading; one card for the server when it has none, or
+    /// doesn't answer.
+    private func snapshots(for target: OMLX.Target, reading: OMLX.Reading) -> [ServerSnapshot] {
+        let state = states[target.key]
+        let status = reading.status
+        var server = ServerSnapshot(id: "\(id):\(target.key)", engine: displayName,
+                                    model: status?.defaultModel ?? target.name ?? "oMLX", port: target.port, status: .offline)
+        let place = [target.name, target.isLocal ? nil : target.address].compactMap { $0 }.joined(separator: " · ")
+        server.host = target.host
+
+        guard reading.reachable else {
+            server.model = target.name ?? target.address
+            server.warning = "No answer from \(target.address)."
+            server.processDetail = place.isEmpty ? nil : place
+            return [server]
+        }
+        guard reading.isOMLX else {
+            server.model = target.name ?? target.address
+            server.status = .failed("Something answers on \(target.address), but it doesn't look like oMLX.")
+            return [server]
+        }
+        server.status = reading.loading ? .loading : .online
+        server.detailed = reading.activity != nil
+        server.version = status?.version
+        if let status { server.startedAt = Date().addingTimeInterval(-status.uptime) }
+        let process = state?.detail.flatMap { $0.isEmpty ? nil : $0 }
+        let detail = [place.isEmpty ? nil : place, process].compactMap { $0 }.joined(separator: " · ")
+        server.processDetail = detail.isEmpty ? nil : detail
+
+        // The memory ceiling and pressure are the server's, whichever model's card shows them.
+        let budget = (reading.activity?.memoryMax).flatMap { $0 > 0 ? $0 : nil } ?? status?.memoryMax.flatMap { $0 > 0 ? $0 : nil }
+        server.memoryBudgetGB = budget.map { $0 / 1_073_741_824 }
+        var warning: String?
+        if let pressure = reading.activity?.pressure, pressure != "ok" {
+            server.extras.memoryPressure = pressure
+            warning = "Memory pressure is \(pressure): oMLX may unload idle models."
+        } else if status == nil, reading.statusDenied {
+            warning = "\(target.address) wants an API key. Add the server's key to this engine to see its figures."
+        } else if status != nil, reading.activity == nil, reading.activityDenied || state?.activityDenied != nil {
+            warning = "Live speed needs the server's main API key\(target.key == "local" ? " (oMLX settings → API key)" : ""). Totals still show."
+        }
+        server.warning = warning
+
+        let models = reading.models
+        guard !models.isEmpty else {
+            // Nothing loaded: the server's own figures on one card.
+            fillTotals(&server, status, reading: reading)
+            return [server]
+        }
+
+        // The server's totals go on each model's card only when oMLX gave each model's own; otherwise on the first
+        // card alone, so the summary bar doesn't count them once per model.
+        let perModel = models.count == 1 || models.allSatisfy { reading.modelStatus[$0] != nil }
+        return models.enumerated().map { entry -> ServerSnapshot in
+            let (index, model) = entry
+            var card = server
+            card.id = "\(id):\(target.key):\(model)"
+            card.model = model
+            card.cardKey = model
+            let activity = reading.activity?.models[model]
+            if activity?.loading == true { card.status = .loading }
+            if models.count == 1 {
+                fillTotals(&card, status, reading: reading)
+            } else if perModel, let own = reading.modelStatus[model] {
+                fillTotals(&card, own, reading: nil)
+            } else if index == 0 && !perModel && status != nil {
+                fillTotals(&card, status, reading: reading)
+                if reading.activity?.pressure.map({ $0 != "ok" }) != true {
+                    card.warning = "Figures for all \(models.count) models on this server." +
+                        (reading.activity == nil ? " Each model's own, and live speed, need the server's main API key." : "")
+                }
+            }
+            if let activity, models.count > 1 {
+                card.generationTPS = activity.generationTPS
+                card.promptTPS = activity.prefillTPS
+                card.activeRequests = activity.active
+                card.deferredRequests = activity.waiting
+                card.contextUsedFraction = activity.contextUsedFraction
+                if activity.size > 0 { card.memoryUsedGB = activity.size / 1_073_741_824 }
+            }
+            return card
+        }
+    }
+
+    /// The figures in `status` (a server's or one model's), plus the server's live ones when `reading` is given.
+    private func fillTotals(_ snapshot: inout ServerSnapshot, _ status: OMLX.Status?, reading: OMLX.Reading?) {
+        if let status {
+            snapshot.requestsServed = status.requests
+            snapshot.tokensGenerated = status.completionTokens
+            snapshot.promptTokens = status.promptTokens
+            snapshot.cachedTokens = status.cachedTokens
+            snapshot.cacheHitRate = status.promptTokens > 0 ? status.cacheEfficiency / 100 : nil
+            snapshot.averageGenerationTPS = status.averageGenerationTPS > 0 ? status.averageGenerationTPS : nil
+            if reading != nil {
+                snapshot.activeRequests = status.activeRequests
+                snapshot.deferredRequests = status.waitingRequests
+                if status.memoryUsed > 0 { snapshot.memoryUsedGB = status.memoryUsed / 1_073_741_824 }
+            }
+        }
+        if let activity = reading?.activity {
+            snapshot.generationTPS = activity.generationTPS
+            snapshot.promptTPS = activity.prefillTPS
+            snapshot.activeRequests = activity.active
+            snapshot.deferredRequests = activity.waiting
+            if activity.memoryUsed > 0 { snapshot.memoryUsedGB = activity.memoryUsed / 1_073_741_824 }
+            snapshot.contextUsedFraction = activity.contextUsedFraction
+        }
+    }
+
+    /// Adds what a server served since the last poll to Usage, under the model that served it. oMLX reports
+    /// totals, not single requests, so a poll that saw several requests finish records them together.
+    private func recordUsage(_ reading: OMLX.Reading, for target: OMLX.Target) {
+        guard let status = reading.status else { return }
+        let before = states[target.key]?.totals
+        let beforeModels = states[target.key]?.modelTotals ?? [:]
+        states[target.key, default: State()].totals = status
+        states[target.key, default: State()].modelTotals = beforeModels.merging(reading.modelStatus) { $1 }
+        // The first reading is the baseline; totals that drop mean the server restarted or its stats were cleared.
+        guard let before, status.requests >= before.requests, status.promptTokens >= before.promptTokens,
+              status.completionTokens >= before.completionTokens else {
+            states[target.key, default: State()].modelTotals = reading.modelStatus
+            return
+        }
+        var left = (requests: status.requests - before.requests,
+                    prompt: status.promptTokens - before.promptTokens,
+                    cached: max(0, status.cachedTokens - before.cachedTokens),
+                    output: status.completionTokens - before.completionTokens)
+        guard left.requests > 0 else { return }
+        let server = UsageStore.serverKey(host: target.host, port: target.port)
+
+        // Each model whose own totals oMLX gave, then whatever is left under the server's model.
+        for (model, now) in reading.modelStatus.sorted(by: { $0.key < $1.key }) {
+            guard let then = beforeModels[model], now.requests >= then.requests else { continue }
+            let requests = min(left.requests, now.requests - then.requests)
+            guard requests > 0 else { continue }
+            let prompt = min(left.prompt, max(0, now.promptTokens - then.promptTokens))
+            let cached = min(left.cached, max(0, now.cachedTokens - then.cachedTokens))
+            let output = min(left.output, max(0, now.completionTokens - then.completionTokens))
+            UsageStore.shared.record(prompt: prompt, cached: cached, output: output, model: model, client: "—",
+                                     server: server, requests: requests)
+            RequestLogStore.shared.add(LoggedRequest(server: server, engine: displayName, model: model, requests: requests,
+                                                     prompt: prompt, cached: cached, output: output))
+            left = (left.requests - requests, left.prompt - prompt, left.cached - cached, left.output - output)
+        }
+        guard left.requests > 0 else { return }
+        let model = status.loadedModels.count == 1 ? status.loadedModels[0] : (status.defaultModel ?? "oMLX")
+        UsageStore.shared.record(prompt: left.prompt, cached: left.cached, output: left.output,
+                                 model: model, client: "—", server: server, requests: left.requests)
+        RequestLogStore.shared.add(LoggedRequest(server: server, engine: displayName, model: model, requests: left.requests,
+                                                 prompt: left.prompt, cached: left.cached, output: left.output))
+    }
+}
+
+enum OMLX {
+    /// One server to watch.
+    struct Target: Equatable {
+        /// "local" for the server found on this Mac, else the saved engine's id.
+        let key: String
+        /// The name the user gave it, for saved engines.
+        let name: String?
+        let host: String
+        let port: Int
+        let apiKey: String
+
+        var isLocal: Bool { OMLX.isLoopback(host) }
+        var address: String { "\(host):\(port)" }
+    }
+
+    struct Status: Equatable {
+        var version: String?
+        var uptime: TimeInterval = 0
+        var defaultModel: String?
+        var loadedModels: [String] = []
+        var activeRequests = 0
+        var waitingRequests = 0
+        var requests = 0
+        var promptTokens = 0
+        var completionTokens = 0
+        var cachedTokens = 0
+        /// Percent of prompt tokens served from the cache.
+        var cacheEfficiency = 0.0
+        var averageGenerationTPS = 0.0
+        var memoryUsed = 0.0
+        var memoryMax: Double?
+    }
+
+    /// One loaded (or loading) model's share of the activity endpoint.
+    struct ModelActivity: Equatable {
+        var generationTPS = 0.0
+        var prefillTPS = 0.0
+        var active = 0
+        var waiting = 0
+        /// Bytes the model takes in memory, as loaded or as oMLX estimates it.
+        var size = 0.0
+        var loading = false
+        var contextUsedFraction: Double?
+    }
+
+    struct Activity: Equatable {
+        /// Each model by id, in the order oMLX lists them.
+        var models: [String: ModelActivity] = [:]
+        var modelOrder: [String] = []
+        var generationTPS = 0.0
+        var prefillTPS = 0.0
+        var active = 0
+        var waiting = 0
+        var memoryUsed = 0.0
+        var memoryMax = 0.0
+        /// The furthest prompt being read, as a share of its length; nil when none is.
+        var contextUsedFraction: Double?
+        var pressure: String?
+    }
+
+    struct Reading {
+        var reachable = false
+        var isOMLX = false
+        var loading = false
+        var status: Status?
+        var statusDenied = false
+        var activity: Activity?
+        var activityDenied = false
+        /// Each loaded model's own totals, read only when several are loaded and the key allows it.
+        var modelStatus: [String: Status] = [:]
+
+        /// The models loaded or loading: those `/api/status` lists, then any only the activity endpoint shows.
+        var models: [String] {
+            let loaded = status?.loadedModels ?? []
+            return loaded + (activity?.modelOrder ?? []).filter { !loaded.contains($0) }
+        }
+    }
+
+    static func isLoopback(_ host: String) -> Bool {
+        ["127.0.0.1", "localhost", "::1", "[::1]", "0.0.0.0"].contains(host.lowercased())
+    }
+
+    static func read(_ target: OMLX.Target, activity askActivity: Bool) async -> Reading {
+        var reading = Reading()
+        guard let health = await get(target, "/health", key: "", timeout: target.isLocal ? 1.5 : 3) else { return reading }
+        reading.reachable = true
+        // oMLX's /health answers {"status": "healthy" | "loading", "default_model", "engine_pool", "mcp"}.
+        guard let object = health.json, object["engine_pool"] != nil, object["status"] as? String != nil else { return reading }
+        reading.isOMLX = true
+        reading.loading = health.code == 503 || object["status"] as? String == "loading"
+
+        async let statusResponse = get(target, "/api/status", key: target.apiKey, timeout: 3)
+        async let activityResponse = activity(target, ask: askActivity)
+        if let response = await statusResponse {
+            if response.code == 200, let json = response.json { reading.status = status(from: json) }
+            reading.statusDenied = response.code == 401 || response.code == 403
+        }
+        if let response = await activityResponse {
+            if response.code == 200, let json = response.json { reading.activity = activity(from: json) }
+            reading.activityDenied = response.code == 401 || response.code == 403
+        }
+
+        // With several models loaded, each one's own totals, from the endpoint oMLX's own dashboard uses.
+        let models = reading.models
+        if models.count > 1, reading.activity != nil {
+            reading.modelStatus = await withTaskGroup(of: (String, Status?).self) { group in
+                for model in models {
+                    group.addTask {
+                        var query = CharacterSet.urlQueryAllowed
+                        query.remove(charactersIn: "&+=?#")
+                        let id = model.addingPercentEncoding(withAllowedCharacters: query) ?? model
+                        guard let response = await get(target, "/admin/api/stats?model=\(id)", key: target.apiKey, timeout: 3),
+                              response.code == 200, let json = response.json, json["total_requests"] != nil else { return (model, nil) }
+                        return (model, status(from: json))
+                    }
+                }
+                var found: [String: Status] = [:]
+                for await (model, status) in group { if let status { found[model] = status } }
+                return found
+            }
+        }
+        return reading
+    }
+
+    private static func activity(_ target: Target, ask: Bool) async -> (code: Int, json: [String: Any]?)? {
+        guard ask else { return nil }
+        return await get(target, "/admin/api/activity", key: target.apiKey, timeout: 3)
+    }
+
+    private static func status(from json: [String: Any]) -> Status {
+        var status = Status()
+        status.version = json["version"] as? String
+        status.uptime = double(json["uptime_seconds"])
+        status.defaultModel = (json["default_model"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        status.loadedModels = json["loaded_models"] as? [String] ?? []
+        status.activeRequests = int(json["active_requests"])
+        status.waitingRequests = int(json["waiting_requests"])
+        status.requests = int(json["total_requests"])
+        status.promptTokens = int(json["total_prompt_tokens"])
+        status.completionTokens = int(json["total_completion_tokens"])
+        status.cachedTokens = int(json["total_cached_tokens"])
+        status.cacheEfficiency = double(json["cache_efficiency"])
+        status.averageGenerationTPS = double(json["avg_generation_tps"])
+        status.memoryUsed = double(json["model_memory_used"])
+        status.memoryMax = json["model_memory_max"].map(double)
+        return status
+    }
+
+    private static func activity(from json: [String: Any]) -> Activity? {
+        guard let models = json["active_models"] as? [String: Any] else { return nil }
+        var activity = Activity()
+        activity.active = int(models["total_active_requests"])
+        activity.waiting = int(models["total_waiting_requests"])
+        activity.memoryUsed = double(models["model_memory_used"])
+        activity.memoryMax = double(models["model_memory_max"])
+        if let pressure = models["memory_pressure"] as? [String: Any], pressure["enabled"] as? Bool == true {
+            activity.pressure = pressure["pressure_level"] as? String
+        }
+        for model in models["models"] as? [[String: Any]] ?? [] {
+            var one = ModelActivity()
+            one.active = int(model["active_requests"])
+            one.waiting = int(model["waiting_requests"])
+            one.loading = model["is_loading"] as? Bool == true
+            one.size = double(model["actual_size"]) > 0 ? double(model["actual_size"]) : double(model["estimated_size"])
+            for request in model["generating"] as? [[String: Any]] ?? [] {
+                one.generationTPS += double(request["tokens_per_second"])
+            }
+            for request in model["prefilling"] as? [[String: Any]] ?? [] {
+                one.prefillTPS += double(request["speed"])
+                let total = double(request["total"])
+                if total > 0 {
+                    one.contextUsedFraction = max(one.contextUsedFraction ?? 0, min(1, double(request["processed"]) / total))
+                }
+            }
+            activity.generationTPS += one.generationTPS
+            activity.prefillTPS += one.prefillTPS
+            if let fraction = one.contextUsedFraction {
+                activity.contextUsedFraction = max(activity.contextUsedFraction ?? 0, fraction)
+            }
+            if let id = model["id"] as? String, !id.isEmpty, activity.models[id] == nil {
+                activity.models[id] = one
+                activity.modelOrder.append(id)
+            }
+        }
+        return activity
+    }
+
+    private static func get(_ target: OMLX.Target, _ path: String, key: String,
+                            timeout: TimeInterval) async -> (code: Int, json: [String: Any]?)? {
+        let host = target.host.contains(":") && !target.host.hasPrefix("[") ? "[\(target.host)]" : target.host
+        guard let url = URL(string: "http://\(host):\(target.port)\(path)") else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = timeout
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse else { return nil }
+        return (http.statusCode, try? JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    private static func int(_ value: Any?) -> Int { (value as? NSNumber)?.intValue ?? 0 }
+    private static func double(_ value: Any?) -> Double { (value as? NSNumber)?.doubleValue ?? 0 }
+
+    // MARK: Settings on this Mac
+
+    /// Where oMLX keeps settings.json: `OMLX_BASE_PATH`, else the folder the oMLX app moved it to, else ~/.omlx.
+    static var basePath: URL {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        if let env = ProcessInfo.processInfo.environment["OMLX_BASE_PATH"], !env.isEmpty {
+            return URL(fileURLWithPath: (env as NSString).expandingTildeInPath)
+        }
+        let bootstrap = home.appendingPathComponent("Library/Application Support/oMLX/base-path")
+        if let raw = try? String(contentsOf: bootstrap, encoding: .utf8) {
+            let path = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !path.isEmpty { return URL(fileURLWithPath: (path as NSString).expandingTildeInPath) }
+        }
+        return home.appendingPathComponent(".omlx")
+    }
+
+    /// The port and main API key in this Mac's oMLX settings; port 8000 and no key when there are none.
+    static func localSettings() -> (port: Int, apiKey: String) {
+        let url = basePath.appendingPathComponent("settings.json")
+        guard let data = try? Data(contentsOf: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return (8000, "") }
+        let server = json["server"] as? [String: Any]
+        let port = int(server?["port"])
+        let auth = json["auth"] as? [String: Any]
+        return ((1...65535).contains(port) ? port : 8000, auth?["api_key"] as? String ?? "")
+    }
+}

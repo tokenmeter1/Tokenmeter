@@ -1,0 +1,50 @@
+name: Release
+
+# Pushing a tag such as v0.2.0 builds Tokenmeter at that version, packs it in a DMG and publishes a GitHub
+# release with the DMG and the Linux downloads (a tarball and a Flatpak) attached. The app is ad-hoc signed: other Macs open it with right-click → Open.
+# For a signed and notarized DMG, run scripts/package.sh on a Mac with a Developer ID (see its header).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: scripts/test.sh
+      - name: Package
+        run: |
+          export APP_VERSION="${GITHUB_REF_NAME#v}"
+          export APP_BUILD="${GITHUB_RUN_NUMBER}"
+          scripts/package.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/Tokenmeter-*.dmg \
+            --title "Tokenmeter ${GITHUB_REF_NAME#v}" --generate-notes
+
+  linux:
+    # The Linux downloads, added to the release: the tarball (the tokenmeter service, the KDE app and widget, and
+    # install.sh) and the Flatpak. The service is built in the Swift container, then packed both ways.
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package
+        run: |
+          docker run --rm -e APP_VERSION="${GITHUB_REF_NAME#v}" -v "$PWD:/src" -w /src swift:6.2-noble scripts/package-linux.sh
+          sudo chown -R "$(id -u):$(id -g)" .
+      - name: Flatpak
+        run: |
+          scripts/ci-install-flatpak.sh
+          APP_VERSION="${GITHUB_REF_NAME#v}" scripts/package-flatpak.sh
+      - name: Add to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/Tokenmeter-*-linux-*.tar.gz dist/Tokenmeter-*-linux-*.flatpak
