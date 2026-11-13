@@ -59,6 +59,8 @@ curl -sf $here/machines | field 'd["machines"][0]["online"], d["machines"][0]["r
 # network from /machine/history, which other machines may read like /status.
 curl -sf $here/servers | field '[s["id"] for s in d["servers"]][0], d["servers"][0]["local"], d["servers"][0]["supported"]' | grep -q "('here', True, True)" || fail "/servers didn't list this machine first"
 curl -sf "$here/server?id=here&span=minutes" | field 'd["stats"]["memory"]["totalGB"] > 0, len(d["stats"]["cpu"]["cores"]) > 0, len(d["points"]) > 0, len(d["engines"]) > 0' | grep -q "(True, True, True, True)" || fail "this machine's Servers page"
+curl -sf "$here/server?id=here&span=minutes" | field '"memoryGB" in d["stats"]["headroom"], type(d["stats"]["processes"]).__name__, d["todayOutput"] >= 0, d["cloudOutput"] > 0, "tps" in d["points"][-1]' | grep -q "(True, 'list', True, True, True)" || fail "tokens per watt, headroom or processes on this machine's page"
+curl -sf "$here/server?id=here&span=minutes" | field '[p["port"] for p in d["stats"]["processes"]]' | grep -q 8080 || fail "the engine's process wasn't in the process table"
 curl -sf -m 3 "http://$address:7744/machine/history?since=0" | field 'sorted(d)' | grep -q "'minutes', 'recent'" || fail "/machine/history wasn't shared"
 for try in 1 2 3 4 5 6; do
   sleep 3

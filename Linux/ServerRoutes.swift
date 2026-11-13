@@ -86,6 +86,7 @@ extension TokenmeterService {
             let watts: Double?, cpuWatts: Double?, gpuWatts: Double?
             let cpuTemp: Double?, gpuTemp: Double?
             let read: Double?, write: Double?, received: Double?, sent: Double?
+            let tps: Double?, requests: Double?
 
             init(_ sample: MachineSample) {
                 t = sample.time.timeIntervalSince1970
@@ -93,6 +94,7 @@ extension TokenmeterService {
                 watts = sample.watts; cpuWatts = sample.cpuWatts; gpuWatts = sample.gpuWatts
                 cpuTemp = sample.cpuTemp; gpuTemp = sample.gpuTemp
                 read = sample.read; write = sample.write; received = sample.received; sent = sample.sent
+                tps = sample.tps; requests = sample.requests
             }
         }
         /// An inference server on the machine, with its share of the memory (0 to 1) and of the power (watts).
@@ -114,6 +116,12 @@ extension TokenmeterService {
         let engines: [Engine]
         let rate: Double
         let currency: String
+        /// Tokens written and read today on that machine, for tokens per watt-hour over the day.
+        let todayOutput: Int
+        let todayPrompt: Int
+        /// The cloud model chosen on the Usage page and what a million of its output tokens cost, in dollars.
+        let cloudModel: String
+        let cloudOutput: Double
 
         @MainActor init?(id: String, span: String) {
             let servers: [StatusReport.Server]
@@ -128,6 +136,9 @@ extension TokenmeterService {
                 stats = MachineMonitor.shared.current
                 history = MachineMonitor.shared.history
                 servers = EngineMonitor.shared.servers.map(StatusReport.server)
+                let today = UsageStore.shared.usage(on: Date())
+                todayOutput = today?.output ?? 0
+                todayPrompt = today?.prompt ?? 0
             } else {
                 guard let peer = FleetStore.shared.peers.first(where: { $0.address == id }) else { return nil }
                 name = peer.report?.host ?? peer.address
@@ -138,6 +149,8 @@ extension TokenmeterService {
                 stats = peer.report?.machine
                 history = FleetStore.shared.machineHistories[peer.address]
                 servers = peer.report?.servers ?? []
+                todayOutput = peer.report?.today.output ?? 0
+                todayPrompt = peer.report?.today.prompt ?? 0
             }
             supported = stats != nil
             points = (history?.samples(span) ?? []).map(Point.init)
@@ -145,6 +158,9 @@ extension TokenmeterService {
                 .map { Engine(server: $0.server, memory: $0.memory, watts: $0.watts) }
             rate = ElectricityRate.perKWh
             currency = ElectricityRate.currency
+            let cloud = CloudPrices.shared.model(Prefs.defaults.string(forKey: TokenmeterService.costModelKey) ?? "sonnet")
+            cloudModel = cloud.name
+            cloudOutput = cloud.output
         }
     }
 }

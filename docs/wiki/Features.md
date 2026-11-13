@@ -28,10 +28,13 @@ Under Engines in the sidebar: this computer first ("This Mac" or "This PC"), the
 - **Memory:** in use, split into apps, wired, compressed and cached files, memory pressure, swap and a chart.
 - **Thermals:** CPU and GPU temperature and whether the processor is being throttled for heat (macOS's thermal state on the Mac).
 - **Disk and network:** free space where your home folder is, disk read and write speed, and network traffic.
-- **Engines on this server:** each inference server on the machine, its speed, its share of the memory, and the power put down to it while it works.
+- **Tokens per watt:** tokens written per watt-hour right now and over today (idle time included), what a million tokens costs in electricity, and the price of a million output tokens from the cloud model picked on the Usage page.
+- **Headroom:** about how much more memory a model could take without swapping, keeping 2 GB for everything else. On a Mac it also stays under the GPU's wired-memory limit; on Linux it shows the graphics card's free memory.
+- **Timeline:** throughput and requests over power and GPU use on one time axis, to see what a load costs.
+- **Engines on this server:** each inference server on the machine, its speed, its share of the memory, and the power put down to it while it works, with a table of their processes: PID, port, CPU, memory and (NVIDIA) graphics memory.
 - **Machine:** model, processor and cores, memory, graphics, system, when it started, and battery.
 
-The charts use the Monitor's spans (5 minutes, 1 hour, 24 hours). Another machine's page shows what its own Tokenmeter reports, so that machine needs this version too.
+The charts use the Monitor's spans (5 minutes, 1 hour, 24 hours). Another machine's page shows what its own Tokenmeter reports, so that machine needs this version too. [Alerts](Alerts.md) can tell you when a machine runs hot or throttles, its disk is nearly full, or it stops answering.
 
 ## Usage
 

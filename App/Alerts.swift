@@ -11,6 +11,7 @@ final class AlertCenter {
 
     enum Key: String, CaseIterable {
         case serverDown = "alertServerDown", memoryPressure = "alertMemoryPressure", swapGrowth = "alertSwapGrowth"
+        case tooHot = "alertTooHot", diskFull = "alertDiskFull", machineOffline = "alertMachineOffline"
     }
 
     private var rules = AlertRules()
@@ -24,7 +25,10 @@ final class AlertCenter {
         let defaults = Prefs.defaults
         return AlertRules.Options(serverDown: defaults.bool(forKey: Key.serverDown.rawValue),
                                   memoryPressure: defaults.bool(forKey: Key.memoryPressure.rawValue),
-                                  swapGrowth: defaults.bool(forKey: Key.swapGrowth.rawValue))
+                                  swapGrowth: defaults.bool(forKey: Key.swapGrowth.rawValue),
+                                  tooHot: defaults.bool(forKey: Key.tooHot.rawValue),
+                                  diskFull: defaults.bool(forKey: Key.diskFull.rawValue),
+                                  machineOffline: defaults.bool(forKey: Key.machineOffline.rawValue))
     }
 
     func start() {
@@ -44,6 +48,13 @@ final class AlertCenter {
         let alerts = rules.check(servers: EngineMonitor.shared.servers, pressure: SystemMemory.pressure(),
                                  availableGB: SystemMemory.availableGB(), swapGB: SystemMemory.swapUsedGB(), options: options)
         for alert in alerts { post(alert) }
+        let name = StatusReport.machineName
+        var machines = [AlertRules.Machine(id: "here", name: name, online: true, stats: MachineMonitor.shared.current)]
+        for peer in FleetStore.shared.peers {
+            machines.append(AlertRules.Machine(id: peer.address, name: peer.report?.host ?? peer.address, online: peer.isOnline,
+                                               stats: peer.report?.machine))
+        }
+        for alert in rules.check(machines: machines, options: options) { post(alert) }
     }
 
     #if canImport(UserNotifications)

@@ -150,8 +150,15 @@ enum LinuxSystem {
     /// call (since the process started, on the first); RAM is its resident memory, which leaves out a model
     /// held in GPU memory.
     static func usage(_ pid: Int32) -> String {
+        guard let stats = stats(pid) else { return "" }
+        let name = self.name(of: pid)
+        return "\(name.isEmpty ? "process" : name) · PID \(pid) · CPU \(String(format: "%.1f", stats.cpu))% · RAM \(String(format: "%.1f", stats.memoryGB)) GiB"
+    }
+
+    /// A process's CPU (share of one core since the last call) and resident memory in GiB.
+    static func stats(_ pid: Int32) -> (cpu: Double, memoryGB: Double)? {
         // Fields 14 and 15, utime and stime, in clock ticks.
-        guard let fields = stat(pid), fields.count > 19, let user = Double(fields[11]), let system = Double(fields[12]) else { return "" }
+        guard let fields = stat(pid), fields.count > 19, let user = Double(fields[11]), let system = Double(fields[12]) else { return nil }
         let now = Date()
         let seconds = (user + system) / ticksPerSecond
         lock.lock()
@@ -169,8 +176,22 @@ enum LinuxSystem {
         for line in (text("/proc/\(pid)/status") ?? "").split(separator: "\n") where line.hasPrefix("VmRSS:") {
             rssKB = Double(line.dropFirst(6).split(separator: " ").first ?? "") ?? 0
         }
-        let name = self.name(of: pid)
-        return "\(name.isEmpty ? "process" : name) · PID \(pid) · CPU \(String(format: "%.1f", percent))% · RAM \(String(format: "%.1f", rssKB / 1_048_576)) GiB"
+        return (percent, rssKB / 1_048_576)
+    }
+
+    /// Graphics card memory each process holds, in GB, from `nvidia-smi`; empty without an NVIDIA card.
+    static func gpuMemoryByProcess() -> [Int32: Double] {
+        let candidates = ["/usr/bin/nvidia-smi", "/usr/local/bin/nvidia-smi", "/run/current-system/sw/bin/nvidia-smi"]
+        guard let smi = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
+              let result = try? Kapitsa.runSync(smi, ["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], timeout: 3),
+              result.code == 0 else { return [:] }
+        var table: [Int32: Double] = [:]
+        for line in result.output.split(separator: "\n") {
+            let fields = line.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            guard fields.count == 2, let pid = Int32(fields[0]), let mib = Double(fields[1]) else { continue }
+            table[pid, default: 0] += mib / 1024
+        }
+        return table
     }
 
     // MARK: GPU and CPU

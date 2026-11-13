@@ -259,9 +259,16 @@ enum SystemProcess {
     /// (since the process started, on the first); RAM is the memory footprint Activity Monitor shows, which
     /// counts the model's GPU memory too.
     static func usage(_ pid: Int32) -> String {
+        guard let stats = stats(pid) else { return "" }
+        let name = self.name(of: pid)
+        return "\(name.isEmpty ? "process" : name) · PID \(pid) · CPU \(String(format: "%.1f", stats.cpu))% · RAM \(String(format: "%.1f", stats.memoryGB)) GiB"
+    }
+
+    /// A process's CPU (share of one core since the last call) and memory footprint in GiB.
+    static func stats(_ pid: Int32) -> (cpu: Double, memoryGB: Double)? {
         var task = proc_taskinfo()
         let size = Int32(MemoryLayout<proc_taskinfo>.size)
-        guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &task, size) == size else { return "" }
+        guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &task, size) == size else { return nil }
         let now = Date()
         let ticks = task.pti_total_user + task.pti_total_system
         lock.lock()
@@ -281,8 +288,7 @@ enum SystemProcess {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V2, $0) }
         }
         if read == 0, rusage.ri_phys_footprint > 0 { bytes = Double(rusage.ri_phys_footprint) }
-        let name = self.name(of: pid)
-        return "\(name.isEmpty ? "process" : name) · PID \(pid) · CPU \(String(format: "%.1f", percent))% · RAM \(String(format: "%.1f", bytes / 1_073_741_824)) GiB"
+        return (percent, bytes / 1_073_741_824)
     }
 
     /// CPU time the kernel counts in Mach time units, in seconds.
@@ -309,6 +315,7 @@ enum SystemProcess {
     static func listener(_ port: Int) -> Int32 { listeners()[port] ?? 0 }
     static func openPaths(_ pid: Int32) -> [String] { LinuxSystem.openPaths(pid) }
     static func usage(_ pid: Int32) -> String { LinuxSystem.usage(pid) }
+    static func stats(_ pid: Int32) -> (cpu: Double, memoryGB: Double)? { LinuxSystem.stats(pid) }
     static func startTime(of pid: Int32) -> Date? { LinuxSystem.startTime(of: pid) }
     #endif
 }

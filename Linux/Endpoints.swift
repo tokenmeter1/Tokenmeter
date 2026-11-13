@@ -170,6 +170,7 @@ extension TokenmeterService {
     /// endpoint.
     private struct SettingsAnswer: Encodable {
         let alertServerDown: Bool, alertMemoryPressure: Bool, alertSwapGrowth: Bool
+        let alertTooHot: Bool, alertDiskFull: Bool, alertMachineOffline: Bool
         /// False where `notify-send` isn't installed: alerts then only reach the service's journal.
         let notifications: Bool
         /// Whether other machines can read the status endpoint, and whether that was set on the command line
@@ -189,6 +190,9 @@ extension TokenmeterService {
             alertServerDown = options.serverDown
             alertMemoryPressure = options.memoryPressure
             alertSwapGrowth = options.swapGrowth
+            alertTooHot = options.tooHot
+            alertDiskFull = options.diskFull
+            alertMachineOffline = options.machineOffline
             notifications = DesktopNotification.available
             shareStatus = TokenmeterService.sharing
             shareHistory = SharedHistory.isShared
@@ -197,7 +201,7 @@ extension TokenmeterService {
             host = StatusReport.machineName
             addresses = TokenmeterService.networkAddresses
             statusProblem = TokenmeterService.sharingProblem
-            version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            version = StatusReport.appVersion
         }
     }
 

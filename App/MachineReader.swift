@@ -21,7 +21,8 @@ final class MachineReader: @unchecked Sendable {
     /// What doesn't change while the machine runs, read once.
     private var fixed: MachineStats.Info?
 
-    func read(gpu: GPUStats.Reading) -> MachineStats {
+    /// `servers` are the inference servers on this machine, by port, for the process table.
+    func read(gpu: GPUStats.Reading, servers: [(port: Int, server: String)] = []) -> MachineStats {
         lock.lock()
         defer { lock.unlock() }
         let now = Date()
@@ -42,7 +43,54 @@ final class MachineReader: @unchecked Sendable {
         if stats.thermals.gpu == nil { stats.thermals.gpu = gpu.temperature }
         stats.disk = diskStats(now)
         stats.network = networkStats(now)
+        stats.headroom = Self.headroom(memory: stats.memory, gpu: gpu)
+        let processes = self.processes(servers, now: now)
+        if !processes.isEmpty { stats.processes = processes }
         return stats
+    }
+
+    /// A margin left for the system and other programs when saying how much more could be loaded.
+    static let headroomMarginGB = 2.0
+
+    private static func headroom(memory: MachineStats.Memory, gpu: GPUStats.Reading) -> MachineStats.Headroom {
+        let available = max(0, memory.totalGB - memory.usedGB - headroomMarginGB)
+        var result = MachineStats.Headroom(memoryGB: available)
+        #if os(macOS)
+        // Apple silicon: the GPU may wire only part of memory, by default about two thirds (three quarters on
+        // Macs with more than 36 GB), or what `iogpu.wired_limit_mb` was set to.
+        var limitMB: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        let set = sysctlbyname("iogpu.wired_limit_mb", &limitMB, &size, nil, 0) == 0 && limitMB > 0
+        let limit = set ? Double(limitMB) / 1024 : memory.totalGB * (memory.totalGB > 36 ? 0.75 : 2.0 / 3.0)
+        result.gpuLimitGB = limit
+        result.memoryGB = max(0, min(available, limit - (gpu.memoryInUseGB ?? 0)))
+        #else
+        if let total = gpu.memoryTotalGB, total > 0 { result.gpuFreeGB = max(0, total - (gpu.memoryInUseGB ?? 0)) }
+        #endif
+        return result
+    }
+
+    private var gpuByProcess: (table: [Int32: Double], at: Date)?
+
+    /// The process behind each server, found by the port it listens on.
+    private func processes(_ servers: [(port: Int, server: String)], now: Date) -> [MachineStats.Process] {
+        guard !servers.isEmpty else { return [] }
+        let listening = SystemProcess.listeners()
+        #if os(Linux)
+        // Asked of nvidia-smi at most every ten seconds.
+        if gpuByProcess == nil || now.timeIntervalSince(gpuByProcess!.at) >= 10 { gpuByProcess = (LinuxSystem.gpuMemoryByProcess(), now) }
+        #endif
+        var seen = Set<Int32>()
+        var rows: [MachineStats.Process] = []
+        for entry in servers.sorted(by: { $0.port < $1.port }) {
+            guard let pid = listening[entry.port], pid > 0, !seen.contains(pid), let usage = SystemProcess.stats(pid) else { continue }
+            seen.insert(pid)
+            let name = SystemProcess.name(of: pid)
+            rows.append(MachineStats.Process(pid: Int(pid), name: name.isEmpty ? "process" : name, port: entry.port, server: entry.server,
+                                             cpu: usage.cpu.isFinite ? usage.cpu : 0, memoryGB: usage.memoryGB,
+                                             gpuMemoryGB: gpuByProcess?.table[pid]))
+        }
+        return rows
     }
 
     /// The share of each core busy since the last read.

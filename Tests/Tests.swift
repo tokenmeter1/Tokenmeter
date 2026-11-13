@@ -234,6 +234,27 @@ enum Tests {
         // With an alert switched off, nothing is sent.
         var off = AlertRules()
         expect(off.check(servers: [], pressure: 4, availableGB: 1, swapGB: 0, options: AlertRules.Options(), now: start).isEmpty, "switched off")
+
+        // The Servers section's machines: hot once until it cools, a nearly full disk once, a machine that stops answering once.
+        let machineOptions = AlertRules.Options(tooHot: true, diskFull: true, machineOffline: true)
+        func machine(_ id: String, online: Bool = true, cpu: Double? = 60, throttling: Bool = false, freeGB: Double = 500) -> AlertRules.Machine {
+            var stats = MachineStats(time: start)
+            stats.thermals.cpu = cpu
+            stats.thermals.throttling = throttling
+            stats.disk = MachineStats.Disk(path: "/Users/j", freeGB: freeGB, totalGB: 1000)
+            return AlertRules.Machine(id: id, name: id, online: online, stats: stats)
+        }
+        var machines = AlertRules()
+        expect(machines.check(machines: [machine("here"), machine("studio")], options: machineOptions).isEmpty, "all well")
+        equal(machines.check(machines: [machine("here", cpu: 97)], options: machineOptions).map(\.id), ["hot:here"], "too hot")
+        expect(machines.check(machines: [machine("here", cpu: 90)], options: machineOptions).isEmpty, "still warm: quiet")
+        expect(machines.check(machines: [machine("here", cpu: 70)], options: machineOptions).isEmpty, "cooled")
+        equal(machines.check(machines: [machine("here", throttling: true)], options: machineOptions).count, 1, "throttling after cooling")
+        equal(machines.check(machines: [machine("here", freeGB: 20)], options: machineOptions).map(\.id), ["disk:here"], "disk nearly full")
+        expect(machines.check(machines: [machine("here", freeGB: 30)], options: machineOptions).isEmpty, "said once")
+        equal(machines.check(machines: [machine("studio", online: false)], options: machineOptions).map(\.id), ["offline:studio"], "stopped answering")
+        expect(machines.check(machines: [machine("studio", online: false)], options: machineOptions).isEmpty, "said once")
+        expect(machines.check(machines: [machine("never", online: false)], options: machineOptions).isEmpty, "never answered: quiet")
     }
 
     static func statusReport() {
