@@ -81,6 +81,11 @@ struct StatusReport: Codable, Equatable {
         var processDetail: String?
         /// Why, when `status` is "failed".
         var failure: String?
+        /// What only some engines measure (time to first token, speculative decoding, cache detail, tool-call
+        /// parsing, named figures); left out when the engine reports none of it.
+        var extras: EngineExtras?
+        /// The latest finished requests the engine listed, newest last; left out when it lists none.
+        var requests: [RequestStat]?
 
         var isUp: Bool { status == "online" }
     }
@@ -135,7 +140,7 @@ struct StatusReport: Codable, Equatable {
         case .offline: status = "offline"
         case .failed(let reason): status = "failed"; failure = reason
         }
-        return Server(id: snapshot.id, engine: snapshot.engine, model: snapshot.model, host: snapshot.host, port: snapshot.port,
+        var server = Server(id: snapshot.id, engine: snapshot.engine, model: snapshot.model, host: snapshot.host, port: snapshot.port,
                       status: status, generationTPS: snapshot.generationTPS, promptTPS: snapshot.promptTPS,
                       activeRequests: snapshot.activeRequests, deferredRequests: snapshot.deferredRequests, slots: snapshot.slots,
                       requestsServed: snapshot.requestsServed, tokensGenerated: snapshot.tokensGenerated,
@@ -145,6 +150,9 @@ struct StatusReport: Codable, Equatable {
                       contextUsedFraction: snapshot.contextUsedFraction, version: snapshot.version, startedAt: snapshot.startedAt,
                       warning: snapshot.warning, averageGenerationTPS: snapshot.averageGenerationTPS,
                       processDetail: snapshot.processDetail, failure: failure)
+        if snapshot.extras != EngineExtras() { server.extras = snapshot.extras }
+        if !snapshot.recentRequests.isEmpty { server.requests = Array(snapshot.recentRequests.suffix(32)) }
+        return server
     }
 
     /// The totals over a list of servers, as the Monitor's summary bar counts them.
@@ -213,6 +221,8 @@ struct StatusReport: Codable, Equatable {
         gauge("tokens_generated_total", "Tokens written since the server started.", each { $0.tokensGenerated.map { Double($0) } }, type: "counter")
         gauge("prompt_tokens_total", "Prompt tokens read since the server started.", each { $0.promptTokens.map { Double($0) } }, type: "counter")
         gauge("requests_total", "Requests served since the server started.", each { $0.requestsServed.map { Double($0) } }, type: "counter")
+        gauge("first_token_seconds", "Typical (median) seconds from a request's arrival to its first token.", each { $0.extras?.firstToken })
+        gauge("draft_acceptance_ratio", "Share of drafted tokens the main model accepted (speculative decoding).", each { $0.extras?.draftAcceptance })
         gauge("model_memory_gigabytes", "Memory the model uses.", each(\.memoryUsedGB))
         gauge("context_used_ratio", "Share of the usable context in use, 0 to 1.", each(\.contextUsedFraction))
         gauge("gpu_utilization_percent", "GPU load, 0 to 100.", system.gpuPercent.map { [("", $0)] } ?? [])

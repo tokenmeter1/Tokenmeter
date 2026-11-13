@@ -70,6 +70,37 @@ final class VLLMEngine: HTTPEngine {
             if let drafted = metrics.sum("vllm:spec_decode_num_draft_tokens_total"), drafted > 0 {
                 reading.extras.draftAcceptance = min(1, accepted / drafted)
             }
+            reading.extras.speculation = EngineExtras.Speculation.counters(
+                drafts: drafts, drafted: metrics.sum("vllm:spec_decode_num_draft_tokens_total"), accepted: accepted,
+                byPosition: metrics.byLabel("position", of: "vllm:spec_decode_num_accepted_tokens_per_pos_total"))
+        }
+        // The gap between two tokens of a reply, and a request's whole time from arrival to its last token.
+        reading.extras.interTokenLatency = metrics.quantile(0.5, of: "vllm:inter_token_latency_seconds")
+            ?? metrics.quantile(0.5, of: "vllm:time_per_output_token_seconds")
+            ?? metrics.quantile(0.5, of: "vllm:request_time_per_output_token_seconds")
+        reading.extras.requestLatency = metrics.quantile(0.5, of: "vllm:e2e_request_latency_seconds")
+        // KV cache size in tokens, prompts that found their prefix in an offloaded (CPU or disk) cache, and
+        // requests turned away or held back.
+        if let blocks = metrics.label("num_gpu_blocks", of: "vllm:cache_config_info").flatMap(Double.init),
+           let size = metrics.label("block_size", of: "vllm:cache_config_info").flatMap(Double.init), blocks * size > 0 {
+            reading.extras.figures.append(EngineFigure(id: "KV Capacity", value: compactTokens(Int(blocks * size)),
+                                                       help: "Tokens vLLM's KV cache holds across every request at once."))
+        }
+        if let queries = metrics.sum("vllm:external_prefix_cache_queries_total"), queries > 0 {
+            let hits = metrics.sum("vllm:external_prefix_cache_hits_total") ?? 0
+            reading.extras.figures.append(EngineFigure(id: "Offload Cache Hit", value: String(format: "%.0f", hits / queries * 100), unit: "%",
+                                                       help: "Share of prompt tokens found in the offloaded (CPU or disk) KV cache."))
+        }
+        if let rejected = metrics.sum("vllm:admission_rejections_total"), rejected > 0 {
+            reading.extras.figures.append(EngineFigure(id: "Rejected", value: "\(Int(rejected))",
+                                                       help: "Requests vLLM turned away at admission."))
+        }
+        if let corrupted = metrics.sum("vllm:corrupted_requests_total"), corrupted > 0 {
+            reading.extras.figures.append(EngineFigure(id: "Corrupted", value: "\(Int(corrupted))",
+                                                       help: "Requests that produced NaN or otherwise corrupted output."))
+        }
+        if let asleep = metrics.sum("vllm:engine_sleep_state"), asleep > 0 {
+            reading.warning = reading.warning ?? "vLLM's engine is asleep: its weights or KV cache are offloaded until it wakes."
         }
 
         // Latency histograms: time to first token, time in the queue, and the engine's reading and writing clocks.

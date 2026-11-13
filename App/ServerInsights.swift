@@ -1,13 +1,5 @@
 import SwiftUI
 
-/// "0.42s", "12.3s", "2m 05s": a wait, short or long.
-func shortDuration(_ seconds: Double) -> String {
-    if seconds < 0.995 { return String(format: "%.0fms", seconds * 1000) }
-    if seconds < 60 { return String(format: seconds < 10 ? "%.2fs" : "%.1fs", seconds) }
-    if seconds < 3600 { return "\(Int(seconds) / 60)m \(String(format: "%02d", Int(seconds) % 60))s" }
-    return "\(Int(seconds) / 3600)h \(String(format: "%02d", Int(seconds) % 3600 / 60))m"
-}
-
 /// The part of a server card for what only some engines measure: time to first token, queue wait, average
 /// reading speed, batching, draft acceptance, preemptions, how requests ended, and memory or heat pressure.
 /// Shows nothing for an engine that reports none of it.
@@ -30,6 +22,14 @@ struct ServerInsights: View {
         if let time = extras.firstTokenSlow {
             items.append(Item(id: "First Token, Slow", value: shortDuration(time),
                               help: "One request in twenty waits longer than this for its first token (the 95th percentile)."))
+        }
+        if let gap = extras.interTokenLatency {
+            items.append(Item(id: "Between Tokens", value: shortDuration(gap),
+                              help: "The typical gap between two tokens of a reply (the median inter-token latency)."))
+        }
+        if let time = extras.requestLatency {
+            items.append(Item(id: "Request Time", value: shortDuration(time),
+                              help: "How long a typical request takes from arrival to its last token (the median)."))
         }
         if let wait = extras.queueWait {
             items.append(Item(id: "Queue Wait", value: shortDuration(wait),

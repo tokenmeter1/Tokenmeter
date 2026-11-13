@@ -140,6 +140,24 @@ final class LemonadeEngine: HTTPEngine {
             }
             // The last request's time to its first token, as the backend timed it.
             reading.extras.firstToken = JSONValue.double(stats["time_to_first_token"]).flatMap { $0 > 0 ? $0 : nil }
+            // The last request's writing speed and size.
+            if let speed = JSONValue.double(stats["tokens_per_second"]), speed > 0 {
+                reading.extras.figures.append(EngineFigure(id: "Last Request", value: String(format: "%.1f", speed), unit: "tok/s",
+                                                           help: "How fast Lemonade wrote its latest reply."))
+            }
+            if let input = JSONValue.int(stats["input_tokens"]), let output = JSONValue.int(stats["output_tokens"]), input + output > 0 {
+                reading.extras.figures.append(EngineFigure(id: "Last In → Out", value: "\(compactTokens(input)) → \(compactTokens(output))",
+                                                           help: "Prompt tokens read and tokens written by the latest request."))
+            }
+        }
+        if let shown {
+            // Which backend runs the model and on what device (llama.cpp on Vulkan or ROCm, ONNX on the NPU…).
+            if let recipe = shown["recipe"] as? String, !recipe.isEmpty {
+                reading.extras.figures.append(EngineFigure(id: "Backend", value: recipe, help: "The Lemonade recipe that runs the model."))
+            }
+            if let device = shown["device"] as? String, !device.isEmpty {
+                reading.extras.figures.append(EngineFigure(id: "Device", value: device.uppercased(), help: "Where the model runs: GPU, NPU or CPU."))
+            }
         }
 
         if let system {

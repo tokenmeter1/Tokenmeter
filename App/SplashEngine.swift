@@ -100,6 +100,7 @@ final class SplashEngine: HTTPEngine {
         for (reason, key) in [("completed", "requests.completed"), ("cancelled", "requests.cancelled"), ("failed", "requests.failed")] {
             if let count = JSONValue.int(JSONValue.at(json, key)), count > 0 { reading.extras.finishReasons[reason] = count }
         }
+        Self.details(&reading, json: json)
         if let pressure = json["memory_pressure"] as? String, pressure != "normal" { reading.extras.memoryPressure = pressure }
         if let thermal = json["thermal_state"] as? String, thermal != "nominal" { reading.extras.thermalState = thermal }
 
@@ -116,5 +117,50 @@ final class SplashEngine: HTTPEngine {
             reading.warning = "macOS reports critical memory pressure; Splash holds new requests until it lifts."
         }
         return reading
+    }
+
+    /// The rest of Splash's /status: draft totals, its prefix cache (hits, cold misses, RAM state and the SSD
+    /// tier), the longest decode stall, KV pages in use, peak memory, and failures.
+    private nonisolated static func details(_ reading: inout EngineReading, json: [String: Any]) {
+        let metrics = json["metrics"] as? [String: Any]
+        if let drafted = JSONValue.int(metrics?["drafted_tokens"]), drafted > 0 {
+            var speculation = EngineExtras.Speculation()
+            speculation.scope = "since start"
+            speculation.drafted = drafted
+            speculation.accepted = JSONValue.int(metrics?["accepted_draft_tokens"])
+            reading.extras.speculation = speculation
+        }
+        if let cache = json["cache"] as? [String: Any] {
+            var detail = EngineExtras.CacheDetail()
+            detail.hits = JSONValue.int(cache["hits"])
+            detail.misses = JSONValue.int(cache["cold_misses"])
+            detail.entries = JSONValue.int(JSONValue.at(json, "state.entries"))
+            detail.memoryBytes = JSONValue.double(JSONValue.at(json, "state.bytes"))
+            detail.diskBytes = JSONValue.double(JSONValue.at(json, "disk.used_bytes"))
+            detail.diskLimitBytes = JSONValue.double(JSONValue.at(json, "disk.limit_bytes")).flatMap { $0 > 0 ? $0 : nil }
+            if detail != EngineExtras.CacheDetail() { reading.extras.cache = detail }
+        }
+        if let stall = JSONValue.double(JSONValue.at(json, "metrics.decode_gap_ms.max")), stall > 0 {
+            reading.extras.figures.append(EngineFigure(id: "Longest Stall", value: shortDuration(stall / 1000),
+                                                       help: "The longest gap between two decode steps, as Splash measured it."))
+        }
+        if let active = JSONValue.double(JSONValue.at(json, "kv.pages_active")),
+           let allocated = JSONValue.double(JSONValue.at(json, "kv.pages_allocated")), allocated > 0 {
+            reading.extras.figures.append(EngineFigure(id: "KV Pages", value: String(format: "%.0f", active / allocated * 100), unit: "%",
+                                                       help: "KV cache pages in use by requests, of the pages Splash has allocated."))
+        }
+        if let peak = JSONValue.double(JSONValue.at(json, "memory_actual.peak_bytes")), peak > 0 {
+            reading.extras.figures.append(EngineFigure(id: "Peak Memory", value: String(format: "%.1f", peak / 1_073_741_824), unit: "GB",
+                                                       help: "The most memory Splash has held since it started."))
+        }
+        if let waiting = JSONValue.int(JSONValue.at(json, "admission.waiting_memory")), waiting > 0 {
+            reading.extras.figures.append(EngineFigure(id: "Waiting on Memory", value: "\(waiting)",
+                                                       help: "Requests Splash holds back until there is memory for them."))
+        }
+        let failures = (JSONValue.int(metrics?["capacity_failures"]) ?? 0) + (JSONValue.int(metrics?["metal_failures"]) ?? 0)
+        if failures > 0 {
+            reading.extras.figures.append(EngineFigure(id: "Engine Failures", value: "\(failures)",
+                                                       help: "Requests that failed for lack of capacity or a Metal error."))
+        }
     }
 }

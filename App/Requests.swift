@@ -1,7 +1,7 @@
 import Foundation
 
 /// One completed request, from Kapitsa's per-request log summary (the rows of its Requests table).
-struct RequestStat: Identifiable, Equatable {
+struct RequestStat: Identifiable, Equatable, Codable {
     let id: Int
     var time = Date()
     var client = ""
@@ -13,6 +13,22 @@ struct RequestStat: Identifiable, Equatable {
     let tokensPerSecond: Double
     let finish: String
     let draftYield: Double?
+    // What only some engines say about a request (MTPLX lists them all), nil where they don't.
+    /// Milliseconds from arrival to the first token, as the engine measures it (it can include a queue wait and
+    /// cache restore the prompt time leaves out).
+    var firstTokenMs: Double?
+    /// Milliseconds from arrival to the last token.
+    var totalMs: Double?
+    /// Share of drafted tokens the main model accepted (speculative decoding), 0–1.
+    var acceptance: Double?
+    /// Tool calls the reply made.
+    var toolCalls: Int?
+    /// Messages in the conversation the request carried.
+    var messages: Int?
+    /// Tokens spent thinking before the answer.
+    var thinkingTokens: Int?
+    /// The engine's name for the conversation (its cache session), shortened.
+    var session: String?
 
     var promptSpeed: Double? {
         guard let prefillMs, prefillMs > 0 else { return nil }

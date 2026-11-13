@@ -82,6 +82,32 @@ final class OllamaEngine: HTTPEngine {
                 card.warning = "\(Int((onGPU / size * 100).rounded()))% of this model is on the GPU; the rest runs on the CPU, which is slower."
             }
         }
+        // What /api/ps says about the model besides: its quantisation and size, how much sits in GPU memory, and
+        // when Ollama will unload it.
+        let details = model["details"] as? [String: Any]
+        if let parameters = details?["parameter_size"] as? String, !parameters.isEmpty {
+            card.extras.figures.append(EngineFigure(id: "Parameters", value: parameters, help: "The model's parameter count, as Ollama names it."))
+        }
+        if let quantization = details?["quantization_level"] as? String, !quantization.isEmpty {
+            card.extras.figures.append(EngineFigure(id: "Quantization", value: quantization, help: "How the model's weights are stored."))
+        }
+        if size > 0, let onGPU = JSONValue.double(model["size_vram"]) {
+            card.extras.figures.append(EngineFigure(id: "On GPU", value: String(format: "%.0f", min(1, onGPU / size) * 100), unit: "%",
+                                                    help: "Share of the model held in GPU memory; the rest runs on the CPU."))
+        }
+        if let text = model["expires_at"] as? String, let date = Self.date(text) {
+            let left = date.timeIntervalSinceNow
+            // Ollama sets a date far in the future for a model kept loaded for good (keep_alive -1).
+            let value = left > 365 * 86_400 ? "never" : shortDuration(max(0, left))
+            card.extras.figures.append(EngineFigure(id: "Unloads In", value: value,
+                                                    help: "When Ollama will unload the model if no request comes (its keep_alive)."))
+        }
         return card
+    }
+
+    nonisolated static func date(_ text: String) -> Date? {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return fractional.date(from: text) ?? ISO8601DateFormatter().date(from: text)
     }
 }
