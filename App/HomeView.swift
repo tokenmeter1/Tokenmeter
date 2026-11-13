@@ -46,7 +46,7 @@ struct HomeView: View {
                                                                             move: moveCard))
                     }
                     ForEach(remote) { card in
-                        RemoteServerCard(server: card.server, machine: card.machineName)
+                        RemoteServerCard(server: card.server, machine: card.machineName, foldKey: "server:" + card.id)
                     }
                 }
                 .onDrop(of: [.text], delegate: CardDropDelegate(target: nil, dragging: $dragging, move: { _, _ in }))
@@ -68,6 +68,26 @@ struct HomeView: View {
                         }
                         if let detail = server.processDetail {
                             Text(detail + (server.version.map { "  ·  \(server.engine) \($0)" } ?? "")).font(.caption2).foregroundStyle(.tertiary)
+                        }
+                    }
+                }.card()
+            }
+            // The same for the other machines' servers, from what their status reports carry.
+            ForEach(fleet.remoteCards.filter { EngineDetails.hasDetail($0.server) }) { card in
+                let foldKey = "details:" + card.id
+                let folded = CollapsedCards.contains(collapsedCards, foldKey)
+                let server = card.server
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: "\(server.engine) Details",
+                                  detail: "\(card.machineName)  ·  \(server.model)  ·  :\(String(server.port))") {
+                        CollapseButton(collapsed: folded) {
+                            withAnimation(.snappy) { collapsedCards = CollapsedCards.toggled(collapsedCards, foldKey) }
+                        }
+                    }
+                    if !folded {
+                        EngineDetails(server: server)
+                        if let requests = server.requests, !requests.isEmpty {
+                            RequestsTable(requests: Array(requests.reversed()))
                         }
                     }
                 }.card()

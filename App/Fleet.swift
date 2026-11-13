@@ -362,6 +362,11 @@ struct RemoteServerCard: View {
     let server: StatusReport.Server
     /// The name of the machine that reports it, for a badge; nil where the page already says.
     var machine: String? = nil
+    /// The name the card is folded under on the Monitor; nil leaves it unfoldable.
+    var foldKey: String? = nil
+    @AppStorage(CollapsedCards.key, store: Prefs.defaults) private var collapsedCards = ""
+
+    private var folded: Bool { foldKey.map { CollapsedCards.contains(collapsedCards, $0) } ?? false }
 
     /// The figures the report has for this server, in the order a server card shows them.
     private var figures: [(title: String, value: String)] {
@@ -388,6 +393,11 @@ struct RemoteServerCard: View {
                 Text(server.status.capitalized).font(.caption.weight(.semibold))
                     .padding(.horizontal, 9).padding(.vertical, 3)
                     .background(Capsule().fill((server.isUp ? Color.green : Color.gray).opacity(0.85))).foregroundStyle(.white)
+                if let foldKey {
+                    CollapseButton(collapsed: folded) {
+                        withAnimation(.snappy) { collapsedCards = CollapsedCards.toggled(collapsedCards, foldKey) }
+                    }
+                }
             }
             HStack(spacing: 6) {
                 if let machine { Badge(text: machine, color: .blue, symbol: "network").help("Reported by \(machine)’s Tokenmeter") }
@@ -395,24 +405,30 @@ struct RemoteServerCard: View {
                 Badge(text: server.engine)
                 if let version = server.version { Badge(text: "v\(version)") }
             }
-            let figures = self.figures
-            if !figures.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 20, alignment: .leading)], alignment: .leading, spacing: 12) {
-                    ForEach(figures, id: \.title) { figure in
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(figure.title).font(.caption).foregroundStyle(.secondary)
-                            Text(figure.value).font(.system(.callout, design: .monospaced).weight(.semibold))
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                    }
+            if !folded { content }
+        }.card()
+    }
+
+    /// Everything under the header and badges, which a folded card hides.
+    @ViewBuilder private var content: some View {
+        let figures = self.figures
+        if !figures.isEmpty {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 20, alignment: .leading)], alignment: .leading, spacing: 12) {
+                ForEach(figures, id: \.title) { figure in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(figure.title).font(.caption).foregroundStyle(.secondary)
+                        Text(figure.value).font(.system(.callout, design: .monospaced).weight(.semibold))
+                    }.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            if let warning = server.warning {
-                Text(warning).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            }
-            if let failure = server.failure {
-                Text(failure).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-            }
-        }.card()
+        }
+        if let extras = server.extras { ServerInsights(extras: extras) }
+        if let warning = server.warning {
+            Text(warning).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+        }
+        if let failure = server.failure {
+            Text(failure).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 #endif

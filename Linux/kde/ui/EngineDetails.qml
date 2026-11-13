@@ -12,7 +12,11 @@ Card {
     property var server
     // Where the folded cards are kept; without one the card can't fold.
     property var backend: null
-    readonly property bool folded: backend ? backend.isFolded("details:" + server.id) : false
+    // The name the card is folded under, as on ServerCard.
+    property string foldKey: "details:" + (server ? server.id : "")
+    // The machine that reports this server, for a badge; "" for one this computer watches.
+    property string machine: ""
+    readonly property bool folded: backend ? backend.isFolded(foldKey) : false
     readonly property var extras: server.extras || {}
     readonly property var requests: server.requests || []
     readonly property var latest: requests.length > 0 ? requests[requests.length - 1] : null
@@ -62,11 +66,14 @@ Card {
             Layout.fillWidth: true
             Label { text: server.engine + " Details"; font.bold: true }
             Item { Layout.fillWidth: true }
-            Label { text: server.model + "  ·  :" + server.port; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideMiddle }
+            Label {
+                text: (details.machine !== "" ? details.machine + "  ·  " : "") + server.model + "  ·  :" + server.port
+                font.pixelSize: 11; opacity: 0.6; elide: Text.ElideMiddle
+            }
             FoldButton {
                 visible: !!details.backend
                 folded: details.folded
-                onToggled: details.backend.toggleFold("details:" + details.server.id)
+                onToggled: details.backend.toggleFold(details.foldKey)
             }
         }
 

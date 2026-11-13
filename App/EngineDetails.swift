@@ -5,34 +5,59 @@ import SwiftUI
 /// depth, the latest request (speeds, time to first token, context window), where decoding time went, the prompt
 /// cache, and tool-call parsing. Each panel shows only when the engine reports its figures.
 struct EngineDetails: View {
-    let snapshot: ServerSnapshot
+    let extras: EngineExtras
+    /// The latest finished requests, newest last.
+    let requests: [RequestStat]
+    /// The context window the model was loaded with, for the latest request's share of it.
+    let usableContext: Int?
+
+    init(snapshot: ServerSnapshot) {
+        self.init(extras: snapshot.extras, requests: snapshot.recentRequests, usableContext: snapshot.usableContext)
+    }
+
+    /// A server another machine reports, from its status report.
+    init(server: StatusReport.Server) {
+        self.init(extras: server.extras ?? EngineExtras(), requests: server.requests ?? [], usableContext: server.usableContext)
+    }
+
+    init(extras: EngineExtras, requests: [RequestStat], usableContext: Int?) {
+        self.extras = extras
+        self.requests = requests
+        self.usableContext = usableContext
+    }
 
     static func hasDetail(_ snapshot: ServerSnapshot) -> Bool {
-        let extras = snapshot.extras
-        return extras.speculation != nil || !extras.decodeBreakdown.isEmpty || extras.cache != nil
-            || extras.toolParsing != nil || !snapshot.recentRequests.isEmpty
+        hasDetail(extras: snapshot.extras, requests: snapshot.recentRequests)
+    }
+
+    static func hasDetail(_ server: StatusReport.Server) -> Bool {
+        hasDetail(extras: server.extras ?? EngineExtras(), requests: server.requests ?? [])
+    }
+
+    static func hasDetail(extras: EngineExtras, requests: [RequestStat]) -> Bool {
+        extras.speculation != nil || !extras.decodeBreakdown.isEmpty || extras.cache != nil
+            || extras.toolParsing != nil || !requests.isEmpty
     }
 
     var body: some View {
-        let extras = snapshot.extras
         VStack(alignment: .leading, spacing: 14) {
             if let speculation = extras.speculation { SpeculationPanel(speculation: speculation).detailPanel() }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 14, alignment: .top)], spacing: 14) {
-                if snapshot.recentRequests.contains(where: { $0.tokensPerSecond > 0 }) {
-                    RequestTrend(title: "Decode Throughput", unit: "tok/s", values: snapshot.recentRequests.map(\.tokensPerSecond),
+                if requests.contains(where: { $0.tokensPerSecond > 0 }) {
+                    RequestTrend(title: "Decode Throughput", unit: "tok/s", values: requests.map(\.tokensPerSecond),
                                  format: { String(format: "%.1f", $0) }).detailPanel()
                 }
-                let reads = snapshot.recentRequests.compactMap(\.promptSpeed)
+                let reads = requests.compactMap(\.promptSpeed)
                 if !reads.isEmpty {
                     RequestTrend(title: "Prefill Throughput", unit: "tok/s", values: reads, format: { String(format: "%.0f", $0) }).detailPanel()
                 }
-                let waits = snapshot.recentRequests.compactMap { $0.firstTokenMs ?? $0.prefillMs }.map { $0 / 1000 }
-                if !waits.isEmpty, let latest = snapshot.recentRequests.last {
+                let waits = requests.compactMap { $0.firstTokenMs ?? $0.prefillMs }.map { $0 / 1000 }
+                if !waits.isEmpty, let latest = requests.last {
                     RequestTrend(title: "Time to First Token", unit: nil, values: waits, format: shortDuration,
                                  rows: [("Decode elapsed", latest.decodeMs > 0 ? shortDuration(latest.decodeMs / 1000) : nil),
                                         ("Request total", latest.totalMs.map { shortDuration($0 / 1000) })]).detailPanel()
                 }
-                if let latest = snapshot.recentRequests.last, let window = snapshot.usableContext, window > 0, latest.prompt > 0 {
+                if let latest = requests.last, let window = usableContext, window > 0, latest.prompt > 0 {
                     ContextWindowPanel(request: latest, window: window).detailPanel()
                 }
                 if !extras.decodeBreakdown.isEmpty { DecodeBreakdownPanel(shares: extras.decodeBreakdown).detailPanel() }

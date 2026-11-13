@@ -73,6 +73,11 @@ Flickable {
 
     // The card being dragged to a new place, by its place key; "" when none is.
     property string dragging: ""
+    // Whether a server reports anything for an Engine Details card.
+    function hasDetails(s) {
+        var e = s.extras || {}
+        return !!e.speculation || !!e.cache || !!e.toolParsing || (e.decodeBreakdown || []).length > 0 || (s.requests || []).length > 0
+    }
     function wait(ms) { return Format.has(ms) ? (ms >= 1000 ? (ms / 1000).toFixed(1) + "s" : ms.toFixed(0) + "ms") : "—" }
     function cache(prompt, cached) { return prompt > 0 ? (cached / prompt * 100).toFixed(0) + "%" : "—" }
 
@@ -231,6 +236,8 @@ Flickable {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
                         server: modelData.server
                         machine: modelData.machineName
+                        backend: page.backend
+                        foldKey: "server:" + modelData.key
                         chart: false
                         tint: "#3b82f6"
                     }
@@ -265,11 +272,20 @@ Flickable {
         Repeater {
             // What an engine says beyond its card: speculative decoding, the latest requests and their trends,
             // the context window, where decoding time went, the cache, tool calls. In the cards' order.
-            model: backend.orderedServers.filter(function (s) {
-                var e = s.extras || {}
-                return !!e.speculation || !!e.cache || !!e.toolParsing || (e.decodeBreakdown || []).length > 0 || (s.requests || []).length > 0
-            })
+            model: backend.orderedServers.filter(page.hasDetails)
             EngineDetails { Layout.fillWidth: true; server: modelData; backend: page.backend }
+        }
+
+        Repeater {
+            // The same for the other machines' servers, after this computer's.
+            model: backend.remoteCards.filter(function (card) { return page.hasDetails(card.server) })
+            EngineDetails {
+                Layout.fillWidth: true
+                server: modelData.server
+                machine: modelData.machineName
+                backend: page.backend
+                foldKey: "details:" + modelData.key
+            }
         }
 
         Card {

@@ -194,6 +194,11 @@ QtObject {
                 if (cards.indexOf(server.id) < 0) continue
                 var copy = Object.assign({}, server)
                 if (typeof copy.startedAt === "string") copy.startedAt = Date.parse(copy.startedAt) / 1000
+                copy.requests = (copy.requests || []).map(function (row) {
+                    var request = Object.assign({}, row)
+                    request.time = seconds(request.time)
+                    return request
+                })
                 list.push({ key: machine.address + "/" + server.id, machineName: report.host || machine.address, server: copy })
             }
         }

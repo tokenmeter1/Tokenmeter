@@ -15,9 +15,12 @@ Card {
     property color tint: "#3fb950"
     // What only some engines measure, from `GET /monitor`; null when the service hasn't said.
     property var detail: null
-    // Where the folded cards are kept; null (as for another machine's server) leaves the card unfoldable.
+    // Where the folded cards are kept; without one the card can't fold.
     property var backend: null
-    readonly property bool folded: backend ? backend.isFolded("server:" + server.id) : false
+    // The name the card is folded under; another machine's server adds that machine, so it doesn't share a
+    // name with a server of the same id here.
+    property string foldKey: "server:" + (server ? server.id : "")
+    readonly property bool folded: backend ? backend.isFolded(foldKey) : false
     // What the card's place in the order is saved under.
     readonly property string place: detail ? detail.place : (server ? server.id : "")
     accent: tint
@@ -81,7 +84,7 @@ Card {
             FoldButton {
                 visible: !!card.backend
                 folded: card.folded
-                onToggled: card.backend.toggleFold("server:" + card.server.id)
+                onToggled: card.backend.toggleFold(card.foldKey)
             }
         }
         Row {
