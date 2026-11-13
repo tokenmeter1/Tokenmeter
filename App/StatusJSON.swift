@@ -292,7 +292,7 @@ extension StatusReport {
     @MainActor static func current(history: Bool) -> StatusReport {
         let monitor = EngineMonitor.shared
         var report = StatusReport(host: machineName, time: Date())
-        report.version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        report.version = StatusReport.appVersion
         report.chip = GPUStats.chipName
         report.servers = monitor.servers.map(StatusReport.server)
         report.totals = StatusReport.totals(report.servers)
@@ -351,5 +351,14 @@ struct LocalResponse {
 
     static func text(_ text: String, code: Int = 200) -> LocalResponse {
         LocalResponse(code: code, type: "text/plain; charset=utf-8", body: Data(text.utf8))
+    }
+}
+
+extension StatusReport {
+    /// Tokenmeter's version. The Mac app reads it from its Info.plist, which build-library-app.sh writes; the
+    /// Linux service has no Info.plist, so it uses `releaseVersion`. Keep that in step with the build scripts.
+    static let releaseVersion = "0.1.5"
+    static var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? releaseVersion
     }
 }

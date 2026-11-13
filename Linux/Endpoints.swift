@@ -201,7 +201,7 @@ extension TokenmeterService {
             host = StatusReport.machineName
             addresses = TokenmeterService.networkAddresses
             statusProblem = TokenmeterService.sharingProblem
-            version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            version = StatusReport.appVersion
         }
     }
 
