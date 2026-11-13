@@ -31,6 +31,8 @@ let sources = [
     "App/LMStudioEngine.swift",
     "App/LemonadeEngine.swift",
     "App/LlamaCppEngine.swift",
+    "App/MachineReader.swift",
+    "App/MachineStats.swift",
     "App/MTPLXEngine.swift",
     "App/Memory.swift",
     "App/NinferEngine.swift",
@@ -51,6 +53,7 @@ let sources = [
     "Linux/Endpoints.swift",
     "Linux/LinuxSystem.swift",
     "Linux/MonitorRoutes.swift",
+    "Linux/ServerRoutes.swift",
     "Linux/Service.swift",
     "Linux/Sockets.swift",
 ]

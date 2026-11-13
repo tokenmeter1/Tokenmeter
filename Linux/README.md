@@ -12,6 +12,7 @@ How to install and use it is in the wiki: [Install on Linux](../docs/wiki/Instal
 | `Service.swift` | The command's entry point, the HTTP listener, and the routes every client reads |
 | `Endpoints.swift` | The routes behind the app's Settings, Performance, Usage and Gizmo pages |
 | `MonitorRoutes.swift` | The routes behind the Monitor's details, chart history and card order, "That's Like Reading" and other machines |
+| `ServerRoutes.swift` | The routes behind the Servers section: the list of machines and each one's page |
 | `Sockets.swift` | Plain-socket listener and connection (the proxy's client side), and desktop notifications |
 | `kde/ui` | The pages, in plain Qt Quick, shared by the app and the widget |
 | `kde/app` | The app's window |
@@ -31,7 +32,7 @@ How to install and use it is in the wiki: [Install on Linux](../docs/wiki/Instal
 
 Besides the routes the Mac app answers (`/status`, `/metrics`, `POST /v1/agent-reports`), the service answers
 what the app's pages ask. Anything that changes a setting is accepted from this machine only, and once the
-endpoint is open to the network other machines can read `/`, `/status` and `/metrics`, plus `/shared/history` once Share Usage History is on, and nothing else.
+endpoint is open to the network other machines can read `/`, `/status`, `/metrics` and `/machine/history`, plus `/shared/history` once Share Usage History is on, and nothing else.
 
 | Route | What |
 |---|---|
@@ -42,6 +43,9 @@ endpoint is open to the network other machines can read `/`, `/status` and `/met
 | `GET /history?span=hour\|day` | The charts' last hour or day, one sample a minute |
 | `GET /reading?prompt=&output=` | The Usage page's "That's Like Reading" comparison for that many tokens |
 | `GET`, `POST`, `DELETE /machines` | Other machines running Tokenmeter, each with its last status report, whether its usage history is here (`sharesHistory`) and which of its servers get a Monitor card (`cards`) |
+| `GET /servers`, `POST /servers` | The Servers section: this machine (`here`) then every other machine, each with whether it answers and its power, CPU, GPU and memory now; `POST` sets the electricity price (`rate` per kWh, `currency`) |
+| `GET /server?id=&span=` | One machine's Servers page: its `MachineStats`, chart points over `minutes`, `hour` or `day`, and its inference servers with their share of memory and power |
+| `GET /machine/history` | This machine's Servers charts for another Tokenmeter; other machines can read it like `/status` |
 | `GET /shared/history` | This machine's usage and request history for another Tokenmeter, only while `shareHistory` is on in `/settings`; the one history route other machines can read |
 | `GET`, `POST`, `DELETE /proxies` | Proxy routes |
 | `GET`, `POST /agents` | Coding-agent reporters (install, remove) and the latest reports |

@@ -1,0 +1,40 @@
+{
+ "servers": [
+  {
+   "id": "here",
+   "name": "forge",
+   "chip": "AMD Ryzen 9 7950X 16-Core Processor",
+   "address": "",
+   "local": true,
+   "online": true,
+   "supported": true,
+   "watts": 331.4,
+   "cpu": 41,
+   "gpu": 87,
+   "memory": 63
+  },
+  {
+   "id": "studio.local",
+   "name": "studio",
+   "chip": "Apple M3 Ultra",
+   "address": "studio.local",
+   "local": false,
+   "online": true,
+   "supported": true,
+   "watts": 88,
+   "cpu": 22,
+   "gpu": 78,
+   "memory": 68
+  },
+  {
+   "id": "192.168.1.40",
+   "name": "192.168.1.40",
+   "address": "192.168.1.40",
+   "local": false,
+   "online": false,
+   "supported": false
+  }
+ ],
+ "rate": 0.31,
+ "currency": "$"
+}

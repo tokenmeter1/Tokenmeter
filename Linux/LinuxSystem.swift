@@ -182,6 +182,10 @@ enum LinuxSystem {
         var name: String?
         /// What the GPUs draw now, in watts, where the driver says.
         var watts: Double?
+        /// The hottest card's temperature in °C, the busiest card's clock in MHz and the fastest fan, 0 to 100.
+        var temperature: Double?
+        var mhz: Double?
+        var fanPercent: Double?
     }
 
     /// What the GPUs drew at the last `gpu()` reading, for `PowerMeter`, which reads right after it.
@@ -201,8 +205,12 @@ enum LinuxSystem {
             lastGPUWatts = reading.watts
             lock.unlock()
         }
-        func add(utilization: Double?, usedGB: Double?, totalGB: Double?, name: String?, watts: Double?) {
+        func add(utilization: Double?, usedGB: Double?, totalGB: Double?, name: String?, watts: Double?,
+                 temperature: Double? = nil, mhz: Double? = nil, fan: Double? = nil) {
             if let watts, watts >= 0 { reading.watts = (reading.watts ?? 0) + watts }
+            if let temperature, temperature > 0, temperature < 150 { reading.temperature = max(reading.temperature ?? 0, temperature) }
+            if let mhz, mhz > 0, (utilization ?? 0) >= (reading.utilization ?? 0) || reading.mhz == nil { reading.mhz = mhz }
+            if let fan, fan >= 0, fan <= 100 { reading.fanPercent = max(reading.fanPercent ?? 0, fan) }
             if let utilization { reading.utilization = max(reading.utilization ?? 0, utilization) }
             if let usedGB { reading.memoryInUseGB = (reading.memoryInUseGB ?? 0) + usedGB }
             if let totalGB { reading.memoryTotalGB = (reading.memoryTotalGB ?? 0) + totalGB }
@@ -211,14 +219,16 @@ enum LinuxSystem {
 
         let candidates = ["/usr/bin/nvidia-smi", "/usr/local/bin/nvidia-smi", "/run/current-system/sw/bin/nvidia-smi"]
         if let smi = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
-           let result = try? Kapitsa.runSync(smi, ["--query-gpu=utilization.gpu,memory.used,memory.total,power.draw,name",
+           let result = try? Kapitsa.runSync(smi, ["--query-gpu=utilization.gpu,memory.used,memory.total,power.draw,temperature.gpu,clocks.gr,fan.speed,name",
                                                    "--format=csv,noheader,nounits"], timeout: 3), result.code == 0 {
             for line in result.output.split(separator: "\n") {
-                let fields = line.split(separator: ",", maxSplits: 4).map { $0.trimmingCharacters(in: .whitespaces) }
-                guard fields.count == 5 else { continue }
-                // Memory is in MiB, power in watts ("[N/A]" where the card doesn't say).
+                let fields = line.split(separator: ",", maxSplits: 7).map { $0.trimmingCharacters(in: .whitespaces) }
+                guard fields.count == 8 else { continue }
+                // Memory is in MiB, power in watts, the clock in MHz, the fan in percent ("[N/A]" where the card
+                // doesn't say).
                 add(utilization: Double(fields[0]), usedGB: Double(fields[1]).map { $0 / 1024 },
-                    totalGB: Double(fields[2]).map { $0 / 1024 }, name: fields[4], watts: Double(fields[3]))
+                    totalGB: Double(fields[2]).map { $0 / 1024 }, name: fields[7], watts: Double(fields[3]),
+                    temperature: Double(fields[4]), mhz: Double(fields[5]), fan: Double(fields[6]))
             }
             if reading.utilization != nil || reading.memoryInUseGB != nil { return reading }
         }
@@ -234,12 +244,17 @@ enum LinuxSystem {
             let used = number("mem_info_vram_used").map { $0 / 1_073_741_824 }
             guard busy != nil || used != nil else { continue }
             // The card's power sensor, in microwatts: the average where the driver keeps one, else the reading now.
-            var watts: Double?
-            for sensor in ((try? FileManager.default.contentsOfDirectory(atPath: "\(device)/hwmon")) ?? []).sorted() where watts == nil {
-                watts = (number("hwmon/\(sensor)/power1_average") ?? number("hwmon/\(sensor)/power1_input")).map { $0 / 1_000_000 }
+            // Its sensors: temperature in millidegrees, the graphics clock in Hz, the fan as 0 to 255.
+            var watts: Double?, temperature: Double?, mhz: Double?, fan: Double?
+            for sensor in ((try? FileManager.default.contentsOfDirectory(atPath: "\(device)/hwmon")) ?? []).sorted() {
+                if watts == nil { watts = (number("hwmon/\(sensor)/power1_average") ?? number("hwmon/\(sensor)/power1_input")).map { $0 / 1_000_000 } }
+                if temperature == nil { temperature = number("hwmon/\(sensor)/temp1_input").map { $0 / 1000 } }
+                if mhz == nil { mhz = number("hwmon/\(sensor)/freq1_input").map { $0 / 1_000_000 } }
+                if fan == nil, let pwm = number("hwmon/\(sensor)/pwm1") { fan = pwm / 255 * 100 }
             }
             add(utilization: busy, usedGB: used, totalGB: number("mem_info_vram_total").map { $0 / 1_073_741_824 },
-                name: text("\(device)/product_name")?.trimmingCharacters(in: .whitespacesAndNewlines), watts: watts)
+                name: text("\(device)/product_name")?.trimmingCharacters(in: .whitespacesAndNewlines), watts: watts,
+                temperature: temperature, mhz: mhz, fan: fan)
         }
         return reading
     }

@@ -15,6 +15,24 @@ Each engine fills in what it reports, and a card or table leaves out what its en
 - **Other machines:** a card for each machine added in Settings, with its GPU, memory, speed and servers. Its servers get cards in the grid with a badge naming the machine, and its saved engines join the Engines list, marked as remote and read-only. See [Engines](Engines.md#showing-a-whole-other-machine).
 - **System:** available memory, memory pressure and swap.
 
+## Servers
+
+![Servers](../images/linux-servers.png)
+
+Under Engines in the sidebar: this computer first ("This Mac" or "This PC"), then each machine added under Other Machines, with a green dot while it answers. Click one for its page:
+
+- **At a glance:** power, CPU, GPU, memory, temperature and free disk.
+- **Power:** watts now, split into CPU, GPU and (on Apple silicon) Neural Engine, a chart, energy today and on each of the last seven days, and its cost once you enter what a kilowatt-hour costs you.
+- **CPU:** usage over time, a bar per core (efficiency cores lighter on Apple silicon), load average and clock (Linux).
+- **GPU:** usage, memory in use against the card's (or, on Apple silicon, the shared memory), and on Linux its temperature, clock and fan.
+- **Memory:** in use, split into apps, wired, compressed and cached files, memory pressure, swap and a chart.
+- **Thermals:** CPU and GPU temperature and whether the processor is being throttled for heat (macOS's thermal state on the Mac).
+- **Disk and network:** free space where your home folder is, disk read and write speed, and network traffic.
+- **Engines on this server:** each inference server on the machine, its speed, its share of the memory, and the power put down to it while it works.
+- **Machine:** model, processor and cores, memory, graphics, system, when it started, and battery.
+
+The charts use the Monitor's spans (5 minutes, 1 hour, 24 hours). Another machine's page shows what its own Tokenmeter reports, so that machine needs this version too.
+
 ## Usage
 
 ![Usage](../images/linux-usage.png)

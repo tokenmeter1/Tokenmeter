@@ -133,6 +133,7 @@ final class EngineMonitor: ObservableObject {
         collect()
         gpu = await Task.detached { GPUStats.read() }.value
         power = await Task.detached { PowerMeter.shared.read() }.value
+        await MachineMonitor.shared.sample(power: power, gpu: gpu)
         let now = Date()
         track(now)
         let memory = max(0, min(100, (SystemMemory.totalGB - SystemMemory.availableGB()) / SystemMemory.totalGB * 100))
@@ -257,10 +258,16 @@ final class EngineMonitor: ObservableObject {
 /// GPU figures macOS publishes in the I/O Registry, the same ones Activity Monitor's GPU History reads.
 /// No elevated rights needed. Power draw comes from `PowerMeter`.
 enum GPUStats {
-    struct Reading: Equatable {
+    struct Reading: Equatable, Sendable {
         var utilization: Double?
         var memoryInUseGB: Double?
         var name: String?
+        /// What only a separate graphics card reports (Linux): its own memory, temperature in °C, clock in MHz
+        /// and fan speed 0 to 100.
+        var memoryTotalGB: Double?
+        var temperature: Double?
+        var mhz: Double?
+        var fanPercent: Double?
     }
 
     #if os(macOS)
@@ -301,7 +308,8 @@ enum GPUStats {
     /// On Linux: NVIDIA from `nvidia-smi`, AMD and other drivers from sysfs (`LinuxSystem.gpu`).
     static func read() -> Reading {
         let gpu = LinuxSystem.gpu()
-        return Reading(utilization: gpu.utilization, memoryInUseGB: gpu.memoryInUseGB, name: gpu.name)
+        return Reading(utilization: gpu.utilization, memoryInUseGB: gpu.memoryInUseGB, name: gpu.name,
+                       memoryTotalGB: gpu.memoryTotalGB, temperature: gpu.temperature, mhz: gpu.mhz, fanPercent: gpu.fanPercent)
     }
 
     /// The processor's name, and the graphics card's once one has been read.

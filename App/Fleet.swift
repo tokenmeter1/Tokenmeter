@@ -43,6 +43,10 @@ final class FleetStore: ObservableObject {
     /// Seconds between two looks at the machines' histories.
     private static let historyInterval = 30.0
 
+    /// Each machine's charts for the Servers page (`MachineHistory`), by address: fetched with its status, only
+    /// what is new each time, and kept in memory only.
+    @Published private(set) var machineHistories: [String: MachineHistory] = [:]
+
     private init() {
         peers = (Prefs.defaults.stringArray(forKey: Self.key) ?? []).map { Peer(address: $0) }
     }
@@ -62,6 +66,7 @@ final class FleetStore: ObservableObject {
         peers.removeAll { $0.address == address }
         historyRefused.remove(address)
         if histories.removeValue(forKey: address) != nil { historyVersion += 1 }
+        machineHistories.removeValue(forKey: address)
         save()
     }
 
@@ -111,6 +116,7 @@ final class FleetStore: ObservableObject {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.poll()
+                await self?.pollMachines()
                 await self?.pollHistories()
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
             }
@@ -180,6 +186,45 @@ final class FleetStore: ObservableObject {
             }
         }
         if changed { historyVersion += 1 }
+    }
+
+    /// Asks each machine that answers, and reports its own figures, for its charts since the last answer.
+    private func pollMachines() async {
+        let due = peers.filter { $0.isOnline && $0.report?.machine != nil }.map(\.address)
+        guard !due.isEmpty else { return }
+        let asks = due.map { address -> (String, Double, Double) in
+            let known = machineHistories[address]
+            return (address, known?.recent.last?.time.timeIntervalSince1970 ?? 0, known?.minutes.last?.time.timeIntervalSince1970 ?? 0)
+        }
+        let answers = await withTaskGroup(of: (String, MachineHistory?).self) { group in
+            for (address, since, minutesSince) in asks {
+                group.addTask { (address, await FleetStore.fetchMachine(address, since: since, minutesSince: minutesSince)) }
+            }
+            var answers: [String: MachineHistory] = [:]
+            for await (address, history) in group { if let history { answers[address] = history } }
+            return answers
+        }
+        let listed = Set(peers.map(\.address))
+        var updated = machineHistories.filter { listed.contains($0.key) }
+        for (address, newer) in answers where listed.contains(address) {
+            var history = updated[address] ?? MachineHistory()
+            history.merge(newer)
+            updated[address] = history
+        }
+        if updated != machineHistories { machineHistories = updated }
+    }
+
+    private nonisolated static func fetchMachine(_ address: String, since: Double, minutesSince: Double) async -> MachineHistory? {
+        guard let status = url(for: address), var parts = URLComponents(url: status, resolvingAgainstBaseURL: false) else { return nil }
+        parts.path = MachineHistory.path
+        parts.queryItems = [URLQueryItem(name: "since", value: String(format: "%.3f", since)),
+                            URLQueryItem(name: "minutesSince", value: String(format: "%.3f", minutesSince))]
+        guard let url = parts.url else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 5
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? StatusReport.decoder.decode(MachineHistory.self, from: data)
     }
 
     private enum HistoryAnswer {

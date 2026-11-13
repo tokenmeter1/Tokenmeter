@@ -21,7 +21,7 @@ final class StatusEndpoint {
     /// What another machine may read once the endpoint is open to the network: the figures, as on the Mac.
     /// The usage history is answered only once it is shared in Settings (`SharedHistory`); the rest (saved
     /// engines' keys, settings, agents' projects) stays on this machine.
-    static let sharedPaths: Set<String> = ["/", "/status", "/metrics", SharedHistory.path]
+    static let sharedPaths: Set<String> = ["/", "/status", "/metrics", SharedHistory.path, MachineHistory.path]
 
     func respond(to request: LocalRequest) -> LocalResponse {
         if request.method.uppercased() == "GET", request.headers[LocalServer.peerHeader] != "local", !Self.sharedPaths.contains(request.path) {

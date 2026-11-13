@@ -147,6 +147,17 @@ QtObject {
         send("POST", "/monitor", { order: keys }, function (error, answer) { if (answer) backend.details = answer })
     }
 
+    // The Servers section's machines: this one first ("here"), then every other machine added in Settings, each
+    // { id, name, chip, address, local, online, supported, watts, cpu, gpu, memory }; see `GET /servers`.
+    property var serverList: []
+    function refreshServers() { get("/servers", function (answer) { backend.serverList = answer.servers || [] }) }
+    // The sidebar's rows go over these keys, so they are kept from one refresh to the next.
+    property StableKeys serverKeys: StableKeys { values: backend.serverList.length > 0 ? backend.serverList.map(function (s) { return s.id }) : ["here"] }
+    function serverRow(id) {
+        for (var i = 0; i < serverList.length; i++) if (serverList[i].id === id) return serverList[i]
+        return { id: id, name: "", address: id === "here" ? "" : id, local: id === "here", online: id === "here" && connected }
+    }
+
     // Other machines running Tokenmeter, added in Settings, each with its last status report; see `GET /machines`.
     property var machines: []
     function refreshMachines() { get("/machines", function (answer) { backend.machines = answer.machines || [] }) }
@@ -314,7 +325,7 @@ QtObject {
         running: backend.running && backend.detailed
         repeat: true
         triggeredOnStart: true
-        onTriggered: { backend.refreshAgents(); backend.refreshDetails(); backend.refreshMachines() }
+        onTriggered: { backend.refreshAgents(); backend.refreshDetails(); backend.refreshMachines(); backend.refreshServers() }
     }
 
     property Timer timer: Timer {

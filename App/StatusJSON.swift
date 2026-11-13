@@ -127,6 +127,9 @@ struct StatusReport: Codable, Equatable {
     var engines: [Engine]?
     /// The last five minutes, oldest first; only when asked for (`GET /status?history=1`).
     var history: [Sample]?
+    /// The machine itself: processor, graphics, memory, thermals, power, disk and network, for the Servers
+    /// page. Left out by versions before it; its charts' history is at `GET /machine/history`.
+    var machine: MachineStats?
 
     // MARK: Building one
 
@@ -310,6 +313,7 @@ extension StatusReport {
                                 name: $0.name, host: $0.server, port: $0.port)
         }
         if !saved.isEmpty { report.engines = saved }
+        report.machine = MachineMonitor.shared.current
         if history {
             report.history = monitor.history.map {
                 StatusReport.Sample(time: $0.time, gpuPercent: $0.gpuPercent, gpuMemoryGB: $0.gpuMemoryGB,
