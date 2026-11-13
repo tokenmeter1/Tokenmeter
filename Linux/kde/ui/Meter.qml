@@ -9,6 +9,13 @@ Column {
     property string value: ""
     property color tint: palette.highlight
     spacing: 5
+    // The share drawn, which glides to a new value. It is the share and not the bar's width that moves, so
+    // a layout change (the window resized, a card added beside) redraws the bar at once rather than sliding,
+    // and a meter shows its first value without growing from zero.
+    property real shown: Math.max(0, Math.min(1, fraction))
+    property bool ready: false
+    Behavior on shown { enabled: meter.ready; NumberAnimation { duration: 250 } }
+    Component.onCompleted: ready = true
 
     Label { text: meter.title; font.pixelSize: 11; opacity: 0.6 }
     Row {
@@ -21,9 +28,8 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12)
             Rectangle {
-                width: Math.max(0, Math.min(1, meter.fraction)) * parent.width
+                width: meter.shown * parent.width
                 height: parent.height; radius: 3; color: meter.tint
-                Behavior on width { NumberAnimation { duration: 250 } }
             }
         }
         Label { id: detail; text: meter.value; visible: text !== ""; font.pixelSize: 11; font.family: "monospace" }
