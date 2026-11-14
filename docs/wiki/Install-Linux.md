@@ -100,7 +100,7 @@ Usage history lives in `~/.local/share/Tokenmeter`. Tokens are counted while the
 
 ## Where the figures come from on Linux
 
-- **GPU:** NVIDIA through `nvidia-smi`; AMD through `/sys/class/drm`. Other cards show no GPU load.
+- **GPU:** NVIDIA through its driver's library (`libnvidia-ml`) or `nvidia-smi`; AMD through `/sys/class/drm`. When the computer has an NVIDIA card or a discrete AMD card, the processor's integrated graphics are left out. Other cards show no GPU load.
 - **Memory:** `/proc/meminfo`, with pressure from `/proc/pressure/memory`.
 - **Processes:** `/proc`. Only your own processes are visible, so a server run by another user or in a container shows without its CPU and RAM line.
 - **Power:** see [Power readings](Power.md).

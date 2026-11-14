@@ -305,7 +305,8 @@ enum GPUStats {
         return String(cString: buffer)
     }
     #else
-    /// On Linux: NVIDIA from `nvidia-smi`, AMD and other drivers from sysfs (`LinuxSystem.gpu`).
+    /// On Linux: NVIDIA from its library or `nvidia-smi`, else AMD and other drivers from sysfs, integrated graphics
+    /// left out next to a discrete card (`LinuxSystem.gpu`).
     static func read() -> Reading {
         let gpu = LinuxSystem.gpu()
         return Reading(utilization: gpu.utilization, memoryInUseGB: gpu.memoryInUseGB, name: gpu.name,

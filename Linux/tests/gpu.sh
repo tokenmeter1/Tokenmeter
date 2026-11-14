@@ -1,0 +1,105 @@
+#!/bin/sh
+# Checks which graphics card the service reports, against made-up computers: a fake /sys and /proc
+# (TOKENMETER_HW_ROOT), a fake nvidia-smi (TOKENMETER_NVIDIA_SMI) and, where a C compiler is at hand, a fake
+# NVIDIA management library (TOKENMETER_NVML). Starts its own services on port 7755.
+#
+#   Linux/tests/gpu.sh [path to the tokenmeter binary]
+set -eu
+
+tokenmeter=$(realpath "${1:-.build/release/tokenmeter}")
+work=$(mktemp -d)
+service=
+trap '[ -n "$service" ] && kill $service 2>/dev/null; wait 2>/dev/null; rm -rf "$work"' EXIT
+fail() { echo "FAILED: $1" >&2; exit 1; }
+GB=1073741824
+
+# A card under <root>/sys/class/drm/<card>, its device a link to a PCI slot as on a real system.
+card() { # root card slot vendor
+    mkdir -p "$1/sys/devices/pci0000:00/$3" "$1/sys/class/drm/$2"
+    echo "$4" > "$1/sys/devices/pci0000:00/$3/vendor"
+    ln -s "../../../devices/pci0000:00/$3" "$1/sys/class/drm/$2/device"
+}
+amd() { # root card slot busy used total [vendor-of-memory]
+    card "$1" "$2" "$3" 0x1002
+    d="$1/sys/devices/pci0000:00/$3"
+    echo "$4" > "$d/gpu_busy_percent"; echo $(($5 * GB)) > "$d/mem_info_vram_used"; echo $(($6 * GB)) > "$d/mem_info_vram_total"
+    [ -z "${7:-}" ] || echo "$7" > "$d/mem_info_vram_vendor"
+}
+
+# Runs the service on a made-up computer and prints the GPU its Servers page reports (name, load, used, total),
+# then checks the status report (Monitor bar, tray, widget) says the same memory.
+reading() { # root [env...]
+    root=$1; shift
+    home=$work/home.$$.$(date +%s%N)
+    mkdir -p "$home"
+    env HOME=$home XDG_DATA_HOME=$home/share XDG_CONFIG_HOME=$home/config TOKENMETER_HW_ROOT=$root \
+        TOKENMETER_NVIDIA_SMI=none TOKENMETER_NVML=none "$@" "$tokenmeter" serve --port 7755 >"$work/log" 2>&1 &
+    service=$!
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+        out=$(curl -sf "http://127.0.0.1:7755/server?id=here" 2>/dev/null | python3 -c '
+import json, sys
+s = json.load(sys.stdin)["stats"]
+info, gpu = s.get("info", {}), s.get("gpu") or {}
+print(info.get("gpuName"), gpu.get("percent"), gpu.get("memoryUsedGB"), gpu.get("memoryTotalGB"))
+' 2>/dev/null) && [ -n "$out" ] && [ "${out#None None}" = "$out" ] && break
+        sleep 1
+    done
+    status=$(curl -sf http://127.0.0.1:7755/status | python3 -c 'import json,sys; print(json.load(sys.stdin)["system"].get("gpuMemoryGB"))')
+    kill $service; wait $service 2>/dev/null || true; service=
+    used=$(echo "$out" | awk '{print $(NF-1)}')
+    [ "$status" = "$used" ] || fail "the status report's GPU memory ($status) differs from the Servers page's ($used)"
+    echo "$out"
+}
+expect() { # what got expected
+    case "$2" in "$3") echo "ok: $1 ($2)" ;; *) fail "$1: got '$2', wanted '$3'" ;; esac
+}
+
+# 1. Ryzen with a 2 GB APU and an NVIDIA card, nvidia-smi answering: only the NVIDIA card.
+r=$work/nv-smi; amd "$r" card0 0000:0c:00.0 7 1 2; card "$r" card1 0000:01:00.0 0x10de
+cat > "$work/nvidia-smi" <<'SMI'
+#!/bin/sh
+case "$*" in
+  *query-gpu*) echo "63, 9216, 24564, 251.30, 64, 2520, 41, NVIDIA GeForce RTX 4090" ;;
+  *query-compute-apps*) echo "1234, 9000" ;;
+  *) exit 1 ;;
+esac
+SMI
+chmod +x "$work/nvidia-smi"
+expect "APU + NVIDIA through nvidia-smi" "$(reading "$r" TOKENMETER_NVIDIA_SMI="$work/nvidia-smi")" "NVIDIA GeForce RTX 4090 63 9 23.98828125"
+
+# 2. The same computer without nvidia-smi: the NVIDIA card's name from the driver, never the APU's 2 GB.
+mkdir -p "$r/proc/driver/nvidia/gpus/0000:01:00.0"
+printf 'Model: \t\t NVIDIA GeForce RTX 4070\nIRQ: 150\n' > "$r/proc/driver/nvidia/gpus/0000:01:00.0/information"
+expect "APU + NVIDIA, no nvidia-smi" "$(reading "$r")" "NVIDIA GeForce RTX 4070 None None None"
+
+# 3. nvidia-smi failing (as when the driver and its tools disagree after an update): still not the APU.
+printf '#!/bin/sh\necho "Failed to initialize NVML: Driver/library version mismatch"; exit 18\n' > "$work/broken-smi"
+chmod +x "$work/broken-smi"
+expect "APU + NVIDIA, nvidia-smi failing" "$(reading "$r" TOKENMETER_NVIDIA_SMI="$work/broken-smi")" "NVIDIA GeForce RTX 4070 None None None"
+
+# 4. NVIDIA's library, where a C compiler can build a stand-in: read without starting nvidia-smi.
+if command -v cc >/dev/null; then
+    cat > "$work/nvml.c" <<'C'
+#include <string.h>
+typedef struct { unsigned long long total, free, used; } mem;
+typedef struct { unsigned int gpu, memory; } util;
+int nvmlInit_v2(void) { return 0; }
+int nvmlDeviceGetCount_v2(unsigned int *n) { *n = 2; return 0; }
+int nvmlDeviceGetHandleByIndex_v2(unsigned int i, void **d) { *d = (void *)(long)(i + 1); return 0; }
+int nvmlDeviceGetMemoryInfo(void *d, mem *m) { m->total = 24ULL << 30; m->used = (long)d == 1 ? 6ULL << 30 : 2ULL << 30; m->free = m->total - m->used; return 0; }
+int nvmlDeviceGetUtilizationRates(void *d, util *u) { u->gpu = (long)d == 1 ? 80 : 20; u->memory = 5; return 0; }
+int nvmlDeviceGetName(void *d, char *s, unsigned int n) { strncpy(s, "NVIDIA GeForce RTX 3090", n); return 0; }
+int nvmlDeviceGetTemperature(void *d, unsigned int k, unsigned int *v) { *v = 70; return 0; }
+int nvmlDeviceGetPowerUsage(void *d, unsigned int *v) { *v = 300000; return 0; }
+C
+    cc -shared -fPIC -o "$work/libnvidia-ml.so.1" "$work/nvml.c"
+    expect "APU + two NVIDIA cards through NVML" "$(reading "$r" TOKENMETER_NVML="$work/libnvidia-ml.so.1")" "2 × NVIDIA GeForce RTX 3090 80 8 48"
+fi
+
+# 5. No NVIDIA: an AMD APU next to an AMD card with its own memory: only the card.
+r=$work/amd; amd "$r" card0 0000:0c:00.0 7 1 2; amd "$r" card1 0000:03:00.0 55 10 16 samsung
+expect "APU + AMD card" "$(reading "$r")" "None 55 10 16"
+
+# 6. The APU alone still shows.
+r=$work/apu; amd "$r" card0 0000:0c:00.0 7 1 2
+expect "APU alone" "$(reading "$r")" "None 7 1 2"

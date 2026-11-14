@@ -173,6 +173,9 @@ jobs:
           '
           id=$(curl -sf localhost:7733/engines | python3 -c 'import json,sys; print([e for e in json.load(sys.stdin)["engines"] if e["kind"]=="lemonade"][0]["id"])')
           curl -sf -X DELETE "localhost:7733/engines?id=$id"
+      - name: Graphics cards
+        # Made-up computers: integrated graphics next to an NVIDIA or AMD card, with and without NVIDIA's tools.
+        run: sh Linux/tests/gpu.sh .build/release/tokenmeter
       - name: Other machines, sharing the endpoint, and the Monitor's details
         # A second service stands in for another machine: shared from its settings, then watched from the first.
         run: sh Linux/tests/machines.sh .build/release/tokenmeter
