@@ -109,7 +109,8 @@ extension TokenmeterService {
 
         endpoint.route("GET", "/performance") { request in
             let range = request.value("range").flatMap(UsageRange.init(rawValue:)) ?? .last30Days
-            return json(PerformanceAnswer(range: range, scope: MachineScope(request.value("machine"))))
+            return json(PerformanceAnswer(range: range, scope: MachineScope(request.value("machine")),
+                                          server: request.value("server").flatMap { $0.isEmpty ? nil : $0 }))
         }
 
         endpoint.route("GET", "/costs") { request in
@@ -283,8 +284,9 @@ extension TokenmeterService {
 
     // MARK: Performance
 
-    /// `GET /performance?range=<all|thisMonth|last30Days|last7Days|last3Days|today>`: what the Mac app's
-    /// Performance page shows, worked out by the same `RequestAnalysis`. Waits are in seconds.
+    /// `GET /performance?range=<all|thisMonth|last30Days|last7Days|last3Days|today>&server=<key>`: what the Mac
+    /// app's Performance page shows, worked out by the same `RequestAnalysis`, for every server or one of
+    /// `servers`. Waits are in seconds.
     private struct PerformanceAnswer: Encodable {
         struct Group: Encodable {
             let name: String
@@ -323,8 +325,15 @@ extension TokenmeterService {
             let tokensPerWattHour: Double?
         }
 
+        struct ServerChoice: Encodable {
+            let id: String, name: String
+        }
+
         let range: String
         let keepDays: Int
+        /// The servers requests came from, for the menu, and the one shown (nil: all of them together).
+        let serverChoices: [ServerChoice]
+        let server: String?
         /// Requests ever logged, and in the range.
         let logged: Int, rows: Int
         let batchedRows: Int
@@ -338,10 +347,15 @@ extension TokenmeterService {
         let tokensPerWattHour: Double?
 
         /// `scope` is whose requests to count: every machine's that shares its history, this one's, or one other's.
-        @MainActor init(range: UsageRange, scope: MachineScope) {
+        @MainActor init(range: UsageRange, scope: MachineScope, server: String?) {
             let fleet = FleetStore.shared
-            let log = fleet.requests(scope)
-            let analysis = RequestAnalysis(rows: log, activity: fleet.activity(scope), since: range.start())
+            var log = fleet.requests(scope), activity = fleet.activity(scope)
+            let choices = RequestServers.choices(log)
+            serverChoices = choices.map { ServerChoice(id: $0.id, name: $0.name) }
+            // A server no longer in the log reads as all of them.
+            self.server = server.flatMap { key in choices.contains { $0.id == key } ? key : nil }
+            if let server = self.server { (log, activity) = RequestServers.only(server, rows: log, activity: activity) }
+            let analysis = RequestAnalysis(rows: log, activity: activity, since: range.start())
             self.range = range.rawValue
             keepDays = RequestLogStore.keepDays
             logged = log.count

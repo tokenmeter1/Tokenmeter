@@ -18,6 +18,9 @@ import FoundationNetworking
 /// - `GET /admin/api/activity` (the main API key): each loaded model with its size, requests in progress (with
 ///   their generation speed) and prompts being read (with their prefill speed).
 /// - `GET /admin/api/stats?model=…` (the main API key): one model's totals, asked only when several are loaded.
+/// - `GET /admin/api/usage?range=today` (the main API key, oMLX releases with usage history): each model's totals
+///   for the day with the seconds spent reading prompts and writing replies, read while requests finish so the
+///   Performance page can time them.
 ///
 /// Without the main key a card shows everything but live speed, and with several models loaded the server's
 /// totals show on the first model's card.
@@ -36,6 +39,12 @@ final class OMLXEngine: InferenceEngine {
         /// When the activity endpoint last refused the key; it's asked again after a while.
         var activityDenied: Date?
         var detail: String?
+        /// The usage history's totals at the last poll that read them, to time the requests finished since.
+        var served: OMLX.Served?
+        /// Requests finished lately, so the usage history is read until then: oMLX writes it every 5 seconds.
+        var servedUntil: Date?
+        /// When the server last said it keeps no usage history; it's asked again after a while.
+        var servedMissing: Date?
     }
 
     private var states: [String: State] = [:]
@@ -56,8 +65,18 @@ final class OMLXEngine: InferenceEngine {
         let due = targets.filter { $0.key == "local" || backoff.isDue(backoffKey($0)) }
         var results = await withTaskGroup(of: (String, OMLX.Reading).self) { group in
             for target in due {
-                let askActivity = previous[target.key]?.activityDenied.map { Date().timeIntervalSince($0) > 30 } ?? true
-                group.addTask { (target.key, await OMLX.read(target, activity: askActivity)) }
+                let state = previous[target.key]
+                let askActivity = state?.activityDenied.map { Date().timeIntervalSince($0) > 30 } ?? true
+                // The usage history is read for a baseline, then while requests finish, unless the server keeps none.
+                let askServed: OMLX.ServedAsk
+                if let missing = state?.servedMissing, Date().timeIntervalSince(missing) < 600 {
+                    askServed = .never
+                } else if state?.served == nil || (state?.servedUntil.map { $0 > Date() } ?? false) {
+                    askServed = .always
+                } else {
+                    askServed = .ifRequestsChangedFrom(state?.totals?.requests)
+                }
+                group.addTask { (target.key, await OMLX.read(target, activity: askActivity, served: askServed)) }
             }
             var results: [String: OMLX.Reading] = [:]
             for await (key, reading) in group { results[key] = reading }
@@ -248,6 +267,9 @@ final class OMLXEngine: InferenceEngine {
     /// totals, not single requests, so a poll that saw several requests finish records them together.
     private func recordUsage(_ reading: OMLX.Reading, for target: OMLX.Target) {
         guard let status = reading.status else { return }
+        let server = UsageStore.serverKey(host: target.host, port: target.port)
+        // With the usage history, the request log gets timed rows from it, and the totals below go only to Usage.
+        let timed = recordTimings(reading, for: target, server: server)
         let before = states[target.key]?.totals
         let beforeModels = states[target.key]?.modelTotals ?? [:]
         states[target.key, default: State()].totals = status
@@ -263,7 +285,6 @@ final class OMLXEngine: InferenceEngine {
                     cached: max(0, status.cachedTokens - before.cachedTokens),
                     output: status.completionTokens - before.completionTokens)
         guard left.requests > 0 else { return }
-        let server = UsageStore.serverKey(host: target.host, port: target.port)
 
         // Each model whose own totals oMLX gave, then whatever is left under the server's model.
         for (model, now) in reading.modelStatus.sorted(by: { $0.key < $1.key }) {
@@ -275,16 +296,46 @@ final class OMLXEngine: InferenceEngine {
             let output = min(left.output, max(0, now.completionTokens - then.completionTokens))
             UsageStore.shared.record(prompt: prompt, cached: cached, output: output, model: model, client: "—",
                                      server: server, requests: requests)
-            RequestLogStore.shared.add(LoggedRequest(server: server, engine: displayName, model: model, requests: requests,
-                                                     prompt: prompt, cached: cached, output: output))
+            if !timed {
+                RequestLogStore.shared.add(LoggedRequest(server: server, engine: displayName, model: model, requests: requests,
+                                                         prompt: prompt, cached: cached, output: output))
+            }
             left = (left.requests - requests, left.prompt - prompt, left.cached - cached, left.output - output)
         }
         guard left.requests > 0 else { return }
         let model = status.loadedModels.count == 1 ? status.loadedModels[0] : (status.defaultModel ?? "oMLX")
         UsageStore.shared.record(prompt: left.prompt, cached: left.cached, output: left.output,
                                  model: model, client: "—", server: server, requests: left.requests)
-        RequestLogStore.shared.add(LoggedRequest(server: server, engine: displayName, model: model, requests: left.requests,
-                                                 prompt: left.prompt, cached: left.cached, output: left.output))
+        if !timed {
+            RequestLogStore.shared.add(LoggedRequest(server: server, engine: displayName, model: model, requests: left.requests,
+                                                     prompt: left.prompt, cached: left.cached, output: left.output))
+        }
+    }
+
+    /// Logs the requests the usage history counted since the last time it was read, model by model, with the
+    /// time they spent reading their prompts and writing. Returns whether the history is used: false when the
+    /// server keeps none (an older oMLX, or history turned off), or hasn't answered yet.
+    private func recordTimings(_ reading: OMLX.Reading, for target: OMLX.Target, server: String) -> Bool {
+        let key = target.key
+        if reading.servedMissing {
+            states[key, default: State()].servedMissing = Date()
+            states[key, default: State()].served = nil
+            return false
+        }
+        if let status = reading.status, let before = states[key]?.totals, status.requests != before.requests {
+            states[key, default: State()].servedUntil = Date().addingTimeInterval(20)
+        }
+        // Not read this poll: the requests show up in the next reading that is.
+        guard let now = reading.served else { return states[key]?.served != nil }
+        states[key, default: State()].servedMissing = nil
+        let before = states[key]?.served
+        states[key, default: State()].served = now
+        // The first reading is the baseline, and a new day starts the history's totals again.
+        guard let before, before.day == now.day else { return true }
+        for row in OMLX.timedRows(from: before, to: now, server: server, engine: displayName) {
+            RequestLogStore.shared.add(row)
+        }
+        return true
     }
 }
 
@@ -365,6 +416,9 @@ enum OMLX {
         var activityDenied = false
         /// Each loaded model's own totals, read only when several are loaded and the key allows it.
         var modelStatus: [String: Status] = [:]
+        /// Today's usage history, when it was asked for and answered; whether the server said it keeps none.
+        var served: Served?
+        var servedMissing = false
 
         /// The models loaded or loading: those `/api/status` lists, then any only the activity endpoint shows.
         var models: [String] {
@@ -377,7 +431,67 @@ enum OMLX {
         ["127.0.0.1", "localhost", "::1", "[::1]", "0.0.0.0"].contains(host.lowercased())
     }
 
-    static func read(_ target: OMLX.Target, activity askActivity: Bool) async -> Reading {
+    /// What one model served on a day, from oMLX's usage history: requests, tokens, and the seconds spent.
+    struct ServedModel: Equatable {
+        var requests = 0
+        var prompt = 0
+        var cached = 0
+        var output = 0
+        var prefillSeconds = 0.0
+        var generationSeconds = 0.0
+    }
+
+    /// The usage history's totals for one day (the day's start, as oMLX gives it), by model.
+    struct Served: Equatable {
+        var day: String
+        var models: [String: ServedModel] = [:]
+    }
+
+    /// When to read the usage history.
+    enum ServedAsk: Equatable {
+        case never, always
+        /// Only when the server's request count isn't this one (nil: always).
+        case ifRequestsChangedFrom(Int?)
+    }
+
+    /// The rows for what each model served between two readings of the usage history, timed. A model whose
+    /// totals went down (history cleared) is skipped.
+    static func timedRows(from before: Served, to now: Served, server: String, engine: String,
+                          at date: Date = Date()) -> [LoggedRequest] {
+        var rows: [LoggedRequest] = []
+        for (model, after) in now.models.sorted(by: { $0.key < $1.key }) {
+            let then = before.models[model] ?? ServedModel()
+            guard after.requests > then.requests, after.prompt >= then.prompt, after.output >= then.output,
+                  after.cached >= then.cached else { continue }
+            var row = LoggedRequest(server: server, engine: engine, model: model, requests: after.requests - then.requests,
+                                    prompt: after.prompt - then.prompt, cached: after.cached - then.cached,
+                                    output: after.output - then.output, at: date)
+            let prefill = after.prefillSeconds - then.prefillSeconds
+            let generation = after.generationSeconds - then.generationSeconds
+            if prefill > 0 { row.prefillMs = prefill * 1000 }
+            if generation > 0 { row.decodeMs = generation * 1000 }
+            rows.append(row)
+        }
+        return rows
+    }
+
+    /// Today's usage history from `GET /admin/api/usage?range=today`: nil when it isn't kept (turned off, or
+    /// unavailable).
+    static func served(from json: [String: Any]) -> Served? {
+        guard json["enabled"] as? Bool != false, json["available"] as? Bool != false,
+              let models = json["models"] as? [[String: Any]] else { return nil }
+        var served = Served(day: json["start"] as? String ?? "")
+        for model in models {
+            guard let id = model["model_id"] as? String, !id.isEmpty else { continue }
+            served.models[id] = ServedModel(requests: int(model["requests"]), prompt: int(model["prompt_tokens"]),
+                                            cached: int(model["cached_tokens"]), output: int(model["completion_tokens"]),
+                                            prefillSeconds: double(model["prefill_seconds"]),
+                                            generationSeconds: double(model["generation_seconds"]))
+        }
+        return served
+    }
+
+    static func read(_ target: OMLX.Target, activity askActivity: Bool, served askServed: ServedAsk = .never) async -> Reading {
         var reading = Reading()
         guard let health = await get(target, "/health", key: "", timeout: target.isLocal ? 1.5 : 3) else { return reading }
         reading.reachable = true
@@ -395,6 +509,19 @@ enum OMLX {
         if let response = await activityResponse {
             if response.code == 200, let json = response.json { reading.activity = activity(from: json) }
             reading.activityDenied = response.code == 401 || response.code == 403
+        }
+
+        // Today's usage history, for timing the requests that finished.
+        let readServed: Bool
+        switch askServed {
+        case .never: readServed = false
+        case .always: readServed = true
+        case .ifRequestsChangedFrom(let requests): readServed = requests == nil || reading.status?.requests != requests
+        }
+        if readServed, let response = await get(target, "/admin/api/usage?range=today", key: target.apiKey, timeout: 3) {
+            // Anything but the history (an older oMLX, history off, a key that isn't the main one) means none.
+            reading.served = response.code == 200 ? response.json.flatMap(served(from:)) : nil
+            reading.servedMissing = reading.served == nil
         }
 
         // With several models loaded, each one's own totals, from the endpoint oMLX's own dashboard uses.

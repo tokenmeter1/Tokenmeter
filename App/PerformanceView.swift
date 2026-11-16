@@ -11,11 +11,18 @@ struct PerformanceView: View {
     @ObservedObject private var fleet = FleetStore.shared
     /// Whose requests to count when other machines share theirs; the Usage page's choice.
     @AppStorage("historyMachine") private var machine = "all"
+    /// One server's requests (its key), or "" for every server's together.
+    @AppStorage("performanceServer") private var server = ""
 
     var body: some View {
         let scope = MachineScope(machine)
         let rows = fleet.requests(scope)
-        let analysis = RequestAnalysis(rows: rows, activity: fleet.activity(scope), since: range.start())
+        let choices = RequestServers.choices(rows)
+        // A server no longer in the log reads as all of them.
+        let shown = choices.contains { $0.id == server } ? server : ""
+        let picked = shown.isEmpty ? (rows: rows, activity: fleet.activity(scope))
+            : RequestServers.only(shown, rows: rows, activity: fleet.activity(scope))
+        let analysis = RequestAnalysis(rows: picked.rows, activity: picked.activity, since: range.start())
         PageScaffold(title: "Performance",
                      subtitle: "How fast your models answer, from every request Tokenmeter has seen finish. Kept on this Mac for \(RequestLogStore.keepDays) days, and only sent to another machine if you share your usage history in Settings.") {
             if rows.isEmpty {
@@ -25,7 +32,7 @@ struct PerformanceView: View {
                                        description: Text("Send a model a request from any client. Each one that finishes while Tokenmeter runs is timed here from now on."))
                     .frame(maxWidth: .infinity).padding(.vertical, 40).card()
             } else {
-                rangeBar(analysis)
+                rangeBar(analysis, servers: choices, shown: shown)
                 if analysis.rows == 0 {
                     ContentUnavailableView("No Requests \(range.title)", systemImage: "calendar",
                                            description: Text("Nothing finished \(range.phrase). Pick a longer range."))
@@ -50,7 +57,7 @@ struct PerformanceView: View {
         }
     }
 
-    private func rangeBar(_ analysis: RequestAnalysis) -> some View {
+    private func rangeBar(_ analysis: RequestAnalysis, servers: [RequestServers.Choice], shown: String) -> some View {
         HStack(spacing: 12) {
             Picker("Time Range", selection: $range) {
                 ForEach(UsageRange.allCases) { Text($0.title).tag($0) }
@@ -58,6 +65,14 @@ struct PerformanceView: View {
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             Spacer(minLength: 0)
             Text("\(analysis.all.requests.formatted()) requests").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            if !servers.isEmpty {
+                Picker("Server", selection: Binding(get: { shown }, set: { server = $0 })) {
+                    Text("All Servers").tag("")
+                    ForEach(servers) { Text($0.name).tag($0.id) }
+                }
+                .labelsHidden().fixedSize()
+                .help("All Servers puts every server's requests together; pick one to see only how fast it answers.")
+            }
             MachinePicker(selection: $machine)
         }
     }
