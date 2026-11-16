@@ -31,6 +31,38 @@ Flickable {
     onSpanChanged: { longHistory = { samples: [], series: {} }; loadHistory() }
     Timer { interval: 60000; running: page.span !== "minutes"; repeat: true; onTriggered: page.loadHistory() }
 
+    // Every card, this computer's servers then the other machines', each { key, keys, name, server }: `keys`
+    // are the card's lines in the charts (its id for the last five minutes, its place for the hour and day).
+    readonly property var cards: backend.servers.map(function (s) {
+        return { key: s.id, keys: [s.id, backend.place(s)], name: s.model + "  ·  " + s.engine + " :" + s.port, server: s }
+    }).concat(backend.remoteCards.map(function (c) {
+        return { key: c.key, keys: [c.key], name: c.server.model + "  ·  " + c.machineName + " :" + c.server.port, server: c.server }
+    }))
+    // The card the summary and throughput chart follow, or "" for every card together. A card that has gone
+    // reads as all of them.
+    property string picked: ""
+    readonly property string shown: cards.some(function (c) { return c.key === picked }) ? picked : ""
+    readonly property var chosen: shown === "" ? cards : cards.filter(function (c) { return c.key === shown })
+    readonly property var chartKeys: shown === "" ? null : chosen[0].keys
+    function charted(key) { return chartKeys === null || chartKeys.indexOf(key) >= 0 }
+    function total(field) {
+        var sum = 0
+        for (var i = 0; i < chosen.length; i++) sum += chosen[i].server[field] || 0
+        return sum
+    }
+    readonly property var chosenOnline: chosen.filter(function (c) { return c.server.status === "online" })
+    readonly property real throughput: total("generationTPS")
+    readonly property var slots: {
+        var busy = 0, all = 0
+        for (var i = 0; i < chosenOnline.length; i++) {
+            var s = chosenOnline[i].server
+            if (s.slots === undefined || s.slots === null) continue
+            busy += Math.min(s.slots, s.activeRequests || 0)
+            all += s.slots
+        }
+        return { busy: busy, total: all }
+    }
+
     // The colour of a card's line in the hour and day charts: the card's own when its server is running.
     function placeColor(key, index) {
         for (var i = 0; i < backend.servers.length; i++)
@@ -51,10 +83,10 @@ Flickable {
         ]
     }
     readonly property var speedSeries: {
-        if (span === "minutes") return backend.seenIds.map(function (id) {
-            var server = backend.servers.find(function (s) { return s.id === id })
+        if (span === "minutes") return backend.seenIds.filter(page.charted).map(function (id) {
+            var card = page.cards.find(function (c) { return c.key === id })
             return {
-                name: server ? server.model : id,
+                name: card ? card.server.model : id,
                 color: Format.serverColor(id, backend.seenIds),
                 points: backend.history.filter(function (s) { return id in s.throughput })
                     .map(function (s) { return { t: s.time, v: s.throughput[id] } })
@@ -62,7 +94,7 @@ Flickable {
         })
         var samples = longHistory.samples || [], names = longHistory.series || {}, keys = {}
         for (var i = 0; i < samples.length; i++) for (var key in samples[i].throughput) keys[key] = true
-        return Object.keys(keys).sort().map(function (key, index) {
+        return Object.keys(keys).filter(page.charted).sort().map(function (key, index) {
             return {
                 name: names[key] ? names[key].model : key,
                 color: page.placeColor(key, index),
@@ -104,7 +136,7 @@ Flickable {
             Label {
                 opacity: 0.6
                 text: (backend.hostName ? backend.hostName + "  ·  " : "")
-                      + (backend.servers.length === 1 ? "1 server" : backend.servers.length + " servers")
+                      + (page.cards.length === 1 ? "1 server" : page.cards.length + " servers")
                       + "  ·  auto-refresh " + Math.round(backend.interval / 1000) + "s"
             }
         }
@@ -125,15 +157,15 @@ Flickable {
             Flow {
                 width: parent.width
                 spacing: 28
-                Stat { title: "Servers Online"; valueSize: 22; value: backend.online.length + "/" + backend.servers.length; tint: backend.online.length > 0 ? "#3fb950" : palette.text }
-                Stat { title: "Total Throughput"; valueSize: 22; value: backend.totalThroughput.toFixed(1); unit: "tok/s" }
-                Stat { title: "Tokens Generated"; valueSize: 22; value: Format.compactTokens(backend.sum("tokensGenerated")) }
-                Stat { title: "Prompt Tokens"; valueSize: 22; value: Format.compactTokens(backend.sum("promptTokens")) }
-                Stat { title: "Active Requests"; valueSize: 22; value: String(backend.sum("activeRequests")) }
-                Stat { title: "Deferred Requests"; valueSize: 22; value: String(backend.sum("deferredRequests")) }
+                Stat { title: "Servers Online"; valueSize: 22; value: page.chosenOnline.length + "/" + page.chosen.length; tint: page.chosenOnline.length > 0 ? "#3fb950" : palette.text }
+                Stat { title: "Total Throughput"; valueSize: 22; value: page.throughput.toFixed(1); unit: "tok/s" }
+                Stat { title: "Tokens Generated"; valueSize: 22; value: Format.compactTokens(page.total("tokensGenerated")) }
+                Stat { title: "Prompt Tokens"; valueSize: 22; value: Format.compactTokens(page.total("promptTokens")) }
+                Stat { title: "Active Requests"; valueSize: 22; value: String(page.total("activeRequests")) }
+                Stat { title: "Deferred Requests"; valueSize: 22; value: String(page.total("deferredRequests")) }
                 Meter {
                     width: 150
-                    property var slots: backend.slots()
+                    property var slots: page.slots
                     title: slots.total > 0 ? "Slots (" + slots.busy + "/" + slots.total + ")" : "Slots (automatic)"
                     fraction: slots.total > 0 ? slots.busy / slots.total : 0
                 }
@@ -159,7 +191,8 @@ Flickable {
             }
         }
 
-        Row {
+        RowLayout {
+            Layout.fillWidth: true
             spacing: 0
             Repeater {
                 model: [{ id: "minutes", title: "5 Minutes" }, { id: "hour", title: "1 Hour" }, { id: "day", title: "24 Hours" }]
@@ -169,6 +202,20 @@ Flickable {
                     checked: page.span === modelData.id
                     onClicked: page.span = modelData.id
                 }
+            }
+            Item { Layout.fillWidth: true }
+            ComboBox {
+                // Every card together, or one server: the summary and the throughput chart follow it.
+                readonly property var choices: [{ key: "", name: "All Servers" }].concat(page.cards.map(function (c) { return { key: c.key, name: c.name } }))
+                visible: page.cards.length > 0
+                model: choices
+                textRole: "name"
+                implicitWidth: 300
+                currentIndex: Math.max(0, choices.findIndex(function (choice) { return choice.key === page.shown }))
+                onActivated: function (index) { page.picked = choices[index].key }
+                ToolTip.visible: hovered && !popup.visible
+                ToolTip.delay: 600
+                ToolTip.text: "All Servers adds up every card, this computer's and the other machines'; pick one to follow only that server."
             }
         }
 

@@ -13,19 +13,36 @@ struct HomeView: View {
     @State private var dragging: String?
     /// How far back the two charts go, remembered across launches.
     @AppStorage("chartSpan", store: Prefs.defaults) private var span: ChartSpan = .minutes
+    /// The server the summary and throughput chart follow (a card's id), or "" for every server together.
+    @AppStorage("monitorServer", store: Prefs.defaults) private var pickedServer = ""
     private static let chip = GPUStats.chipName
 
     var body: some View {
         PageScaffold(title: "Tokenmeter", subtitle: subtitle) {
-            SummaryBar(monitor: monitor)
+            let choices = serverChoices
+            // A server that has gone reads as all of them.
+            let shown = choices.contains { $0.id == pickedServer } ? pickedServer : ""
+            SummaryBar(monitor: monitor, totals: totals(shown))
             VStack(alignment: .leading, spacing: 10) {
-                Picker("Charts", selection: $span) {
-                    ForEach(ChartSpan.allCases) { Text($0.title).tag($0) }
-                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                HStack(spacing: 12) {
+                    Picker("Charts", selection: $span) {
+                        ForEach(ChartSpan.allCases) { Text($0.title).tag($0) }
+                    }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                    Spacer(minLength: 0)
+                    if !choices.isEmpty {
+                        Picker("Server", selection: Binding(get: { shown }, set: { pickedServer = $0 })) {
+                            Text("All Servers").tag("")
+                            ForEach(choices) { Text($0.name).tag($0.id) }
+                        }
+                        .labelsHidden().fixedSize()
+                        .help("All Servers adds up every card, this Mac's and the other machines'; pick one to follow only that server.")
+                    }
+                }
                 let samples = span.samples(from: monitor)
                 HStack(alignment: .top, spacing: 14) {
                     GPULoadChart(history: samples, span: span).frame(maxWidth: .infinity).card()
-                    ThroughputChart(history: samples, series: monitor.series, span: span).frame(maxWidth: .infinity).card()
+                    ThroughputChart(history: samples, series: monitor.series, span: span, only: chartKeys(shown))
+                        .frame(maxWidth: .infinity).card()
                 }.fixedSize(horizontal: false, vertical: true)
             }
             // The other machines' servers, after this Mac's: live from each machine's status report.
@@ -126,8 +143,29 @@ struct HomeView: View {
         withAnimation(.snappy) { savedOrder = keys.joined(separator: "\n") }
     }
 
+    /// Every card for the server menu: this Mac's servers, then the other machines'.
+    private var serverChoices: [RequestServers.Choice] {
+        orderedServers.map { RequestServers.Choice(id: $0.id, name: "\($0.model)  ·  \($0.engine) :\($0.port)") }
+            + fleet.remoteCards.map { RequestServers.Choice(id: $0.id, name: "\($0.server.model)  ·  \($0.machineName) :\($0.server.port)") }
+    }
+
+    /// The summary bar's totals: every card's, or the picked one's.
+    private func totals(_ shown: String) -> MonitorTotals {
+        let local = monitor.servers.filter { shown.isEmpty || $0.id == shown }.map(MonitorTotals.Figures.init)
+        let remote = fleet.remoteCards.filter { shown.isEmpty || $0.id == shown }.map { MonitorTotals.Figures($0.server) }
+        return MonitorTotals(local + remote)
+    }
+
+    /// The throughput chart's lines for the picked server: its id in the last five minutes, its place in the
+    /// hour and day charts (a remote card's id in both). Nil for every line.
+    private func chartKeys(_ shown: String) -> Set<String>? {
+        guard !shown.isEmpty else { return nil }
+        if let server = monitor.servers.first(where: { $0.id == shown }) { return [server.id, server.placeKey] }
+        return [shown]
+    }
+
     private var subtitle: String {
-        let count = monitor.servers.count
+        let count = monitor.servers.count + fleet.remoteCards.count
         return "\(Self.chip)  ·  \(count == 1 ? "1 server" : "\(count) servers")  ·  auto-refresh \(Int(EngineMonitor.interval))s"
     }
 }
@@ -204,9 +242,10 @@ enum ServerPalette {
 
 private struct SummaryBar: View {
     @ObservedObject var monitor: EngineMonitor
+    let totals: MonitorTotals
 
     var body: some View {
-        let slots = monitor.slots
+        let slots = totals.slots
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 28) { figures; Spacer(minLength: 0); gauges(slots) }
             VStack(alignment: .leading, spacing: 16) {
@@ -217,13 +256,13 @@ private struct SummaryBar: View {
     }
 
     @ViewBuilder private var figures: some View {
-        Figure(title: "Servers Online", value: "\(monitor.online)/\(monitor.servers.count)",
-               tint: monitor.online > 0 ? .green : .secondary)
-        Figure(title: "Total Throughput", value: String(format: "%.1f", monitor.totalThroughput), unit: "tok/s")
-        Figure(title: "Tokens Generated", value: compactTokens(monitor.tokensGenerated))
-        Figure(title: "Prompt Tokens", value: compactTokens(monitor.promptTokens))
-        Figure(title: "Active Requests", value: "\(monitor.activeRequests)")
-        Figure(title: "Deferred Requests", value: "\(monitor.deferredRequests)")
+        Figure(title: "Servers Online", value: "\(totals.online)/\(totals.servers)",
+               tint: totals.online > 0 ? .green : .secondary)
+        Figure(title: "Total Throughput", value: String(format: "%.1f", totals.throughput), unit: "tok/s")
+        Figure(title: "Tokens Generated", value: compactTokens(totals.tokensGenerated))
+        Figure(title: "Prompt Tokens", value: compactTokens(totals.promptTokens))
+        Figure(title: "Active Requests", value: "\(totals.activeRequests)")
+        Figure(title: "Deferred Requests", value: "\(totals.deferredRequests)")
     }
 
     @ViewBuilder private func gauges(_ slots: (busy: Int, total: Int)) -> some View {
@@ -233,6 +272,7 @@ private struct SummaryBar: View {
               detail: [monitor.gpu.utilization.map { String(format: "%.0f%%", $0) } ?? "—",
                        monitor.gpu.memoryInUseGB.map { String(format: "%.1f GB", $0) }].compactMap { $0 }.joined(separator: " / "))
         if let power = monitor.power {
+            // This Mac's draw, against what this Mac's own servers write.
             PowerFigure(power: power, throughput: monitor.totalThroughput)
         }
     }
@@ -342,6 +382,8 @@ private struct ThroughputChart: View {
     let history: [EngineMonitor.Sample]
     let series: [String: EngineMonitor.Series]
     let span: ChartSpan
+    /// The lines to draw, by key; nil for all of them.
+    var only: Set<String>?
     @State private var hovered: Date?
 
     private struct Point: Identifiable {
@@ -360,7 +402,7 @@ private struct ThroughputChart: View {
     var body: some View {
         let labels = self.labels
         let points = history.flatMap { sample in
-            sample.throughput.map { Point(id: "\($0.key)-\(sample.time.timeIntervalSince1970)", time: sample.time,
+            sample.throughput.filter { only?.contains($0.key) ?? true }.map { Point(id: "\($0.key)-\(sample.time.timeIntervalSince1970)", time: sample.time,
                                           series: labels[$0.key] ?? $0.key, value: $0.value) }
         }
         // Each line in its card's colour.
@@ -368,7 +410,7 @@ private struct ThroughputChart: View {
         for (id, label) in labels { colors[label] = series[id].map { ServerPalette.color(for: $0.place) } }
         let palette = colors
         let picked = nearest(history, to: hovered)
-        let readout = (picked?.throughput ?? [:]).map { (labels[$0.key] ?? $0.key, $0.value) }.sorted { $0.0 < $1.0 }
+        let readout = (picked?.throughput ?? [:]).filter { only?.contains($0.key) ?? true }.map { (labels[$0.key] ?? $0.key, $0.value) }.sorted { $0.0 < $1.0 }
             .map { "\($0.0) \(String(format: "%.1f", $0.1))" }.joined(separator: "  ")
         return VStack(alignment: .leading, spacing: 12) {
             ChartHeader(title: "Throughput Over Time (tok/s)", time: picked?.time, readout: readout.isEmpty ? "no server online" : readout)
