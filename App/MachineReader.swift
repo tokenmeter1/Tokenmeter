@@ -318,7 +318,7 @@ final class MachineReader: @unchecked Sendable {
     #else
     // MARK: Linux
 
-    private static func text(_ path: String) -> String? { try? String(contentsOfFile: path, encoding: .utf8) }
+    private static func text(_ path: String) -> String? { SystemFile.text(path) }
     private static func number(_ path: String) -> Double? {
         text(path).flatMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }

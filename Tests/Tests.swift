@@ -42,8 +42,40 @@ enum Tests {
         omlxTimings()
         requestServers()
         gizmoSync()
+        systemFiles()
         print(failures == 0 ? "\(checks) checks passed." : "\(failures) of \(checks) checks failed.")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    /// /proc files report a length of 0 and change while read; SystemFile reads them in chunks to the end.
+    static func systemFiles() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tokenmeter-systemfile-\(getpid())")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let big = String(repeating: "cpu0 1 2 3 4 5 6 7 8 9 10\n", count: 5000)
+        let file = folder.appendingPathComponent("stat").path
+        try? big.write(toFile: file, atomically: true, encoding: .utf8)
+        equal(SystemFile.text(file), big, "a file larger than one chunk is read whole")
+        let empty = folder.appendingPathComponent("empty").path
+        FileManager.default.createFile(atPath: empty, contents: Data())
+        equal(SystemFile.text(empty), "", "an empty file is empty text")
+        expect(SystemFile.text(folder.appendingPathComponent("missing").path) == nil, "a missing file is nil")
+        try? Data([0x63, 0x70, 0x75, 0xFF, 0x0A]).write(to: URL(fileURLWithPath: empty))
+        equal(SystemFile.text(empty), "cpu\u{FFFD}\n", "bad UTF-8 is replaced, not a failure")
+        #if os(Linux)
+        // Many threads reading /proc/stat at once, as the samplers do: every read has the per-core lines.
+        let reads = 64
+        let lock = NSLock()
+        var good = 0
+        DispatchQueue.concurrentPerform(iterations: reads) { _ in
+            for _ in 0..<20 {
+                let text = SystemFile.text("/proc/stat") ?? ""
+                if text.hasPrefix("cpu ") && text.contains("\ncpu0 ") { lock.lock(); good += 1; lock.unlock() }
+            }
+        }
+        equal(good, reads * 20, "concurrent /proc/stat reads")
+        expect((SystemFile.text("/proc/self/status") ?? "").contains("Name:"), "/proc/self/status")
+        #endif
     }
 
     static func prometheus() {
