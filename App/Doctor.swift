@@ -1,0 +1,328 @@
+import Foundation
+
+/// One thing the Doctor found that is slowing inference down, or is about to: what it is, the figures that
+/// show it, and one thing to try. Sent in the status report (`StatusReport.doctor`), so a machine watched from
+/// another one shows its own findings there.
+struct DoctorFinding: Codable, Equatable, Identifiable {
+    /// Stable while the problem lasts: the kind, and the server and model it is about, if any.
+    var id: String
+    /// "thermal", "memory", "gpuMemory", "queue", "cache", "prompts", "slower", "draft", "context" or "busy".
+    var kind: String
+    /// 1 worth knowing, 2 slowing things down now, 3 serious.
+    var severity: Int
+    var title: String
+    var evidence: String
+    var advice: String
+    /// The model (or server) it is about; nil for the machine as a whole.
+    var subject: String?
+
+    /// What to try, without the explanation after it: the advice's first sentence.
+    var fix: String {
+        advice.range(of: ". ").map { String(advice[..<$0.lowerBound]) + "." } ?? advice
+    }
+}
+
+/// "Why is my server slow?": plain rules over what Tokenmeter already measures. No model is asked, so an answer
+/// is always the same for the same figures, and each finding says which figures it rests on.
+enum Doctor {
+    struct Input {
+        var stats: MachineStats?
+        /// The machine's last five minutes (every refresh) and last day (a point a minute).
+        var recent: [MachineSample] = []
+        var minutes: [MachineSample] = []
+        var servers: [StatusReport.Server] = []
+        /// Finished requests of the last `baselineDays` days.
+        var rows: [LoggedRequest] = []
+        var now = Date()
+    }
+
+    /// What "lately" and "usually" mean for a server's requests.
+    static let lately: TimeInterval = 3600
+    static let baselineDays = 7.0
+    /// Requests needed lately, and before, for a comparison to mean something.
+    static let fewLately = 5
+    static let fewBefore = 20
+    /// Slower than this share of the usual speed counts as slower.
+    static let slowShare = 0.75
+    /// What the Doctor looks at, for the card when it finds nothing.
+    static let checks = "heat and throttling, memory and swap, graphics memory, other programs, waiting requests, "
+        + "the prompt cache, prompt sizes, each model's speed against its last week, draft models and full contexts"
+
+    static func diagnose(_ input: Input) -> [DoctorFinding] {
+        var findings: [DoctorFinding] = []
+        let up = input.servers.filter(\.isUp)
+        let working = up.contains { ($0.activeRequests ?? 0) > 0 || ($0.generationTPS ?? 0) > 0.5 || ($0.promptTPS ?? 0) > 0.5 }
+        if let stats = input.stats {
+            findings += machine(stats, input: input, working: working, serving: !up.isEmpty)
+        }
+        for server in up { findings += live(server) }
+        findings += history(input, pressed: findings.contains { $0.kind == "thermal" || $0.kind == "memory" || $0.kind == "gpuMemory" })
+        // Most serious first; the order found otherwise.
+        return findings.enumerated().sorted { ($1.element.severity, $0.offset) < ($0.element.severity, $1.offset) }.map(\.element)
+    }
+
+    // MARK: The machine
+
+    private static func machine(_ stats: MachineStats, input: Input, working: Bool, serving: Bool) -> [DoctorFinding] {
+        var findings: [DoctorFinding] = []
+
+        // Heat.
+        let thermals = stats.thermals
+        let cpu = thermals.cpu ?? 0, gpu = thermals.gpu ?? stats.gpu?.temperature ?? 0
+        let critical = thermals.state == "critical"
+        let throttled = thermals.throttling == true || critical || thermals.state == "serious"
+        if throttled || cpu >= AlertRules.hotCPU || gpu >= AlertRules.hotGPU {
+            var parts: [String] = []
+            if cpu > 0 { parts.append(String(format: "CPU %.0f °C", cpu)) }
+            if gpu > 0 { parts.append(String(format: "GPU %.0f °C", gpu)) }
+            if let state = thermals.state, state != "nominal" { parts.append("thermal state \(state)") }
+            var evidence = parts.joined(separator: ", ")
+            if let drop = speedDrop(input) {
+                evidence += (evidence.isEmpty ? "" : ". ") + String(format: "Writing at %.0f tok/s now against %.0f tok/s typical today", drop.now, drop.typical)
+            }
+            findings.append(DoctorFinding(
+                id: "thermal", kind: "thermal", severity: critical ? 3 : throttled ? 2 : 1,
+                title: throttled ? "Slowing down to cool off" : "Close to overheating",
+                evidence: evidence.isEmpty ? "The system reports it is throttling" : evidence + ".",
+                advice: "Give it air: clear the vents, lift it off the desk or raise the fan speed. Running fewer requests at once also lets it cool."))
+        }
+
+        // Memory.
+        let memory = stats.memory
+        let full = memory.totalGB > 0 ? memory.usedGB / memory.totalGB : 0
+        if memory.pressure >= 4 || (memory.swapUsedGB >= 2 && full >= 0.9) {
+            var evidence = String(format: "%.1f of %.0f GB in use, %.1f GB swapped out", memory.usedGB, memory.totalGB, memory.swapUsedGB)
+            if let biggest = stats.processes?.max(by: { $0.memoryGB < $1.memoryGB }), biggest.memoryGB >= 1 {
+                evidence += String(format: ". %@ holds %.1f GB", biggest.name, biggest.memoryGB)
+            }
+            findings.append(DoctorFinding(
+                id: "memory", kind: "memory", severity: memory.pressure >= 4 ? 3 : 2,
+                title: memory.pressure >= 4 ? "Out of memory" : "Memory is nearly full and swapping",
+                evidence: evidence + ".",
+                advice: "Unload a model, pick a smaller quantization or a shorter context, or close other apps. A model that gets swapped out runs many times slower."))
+        }
+
+        // A graphics card's own memory.
+        if serving, let card = stats.gpu, let total = card.memoryTotalGB, total > 0, let used = card.memoryUsedGB {
+            let free = stats.headroom?.gpuFreeGB ?? (total - used)
+            if free < max(0.3, total * 0.03) {
+                findings.append(DoctorFinding(
+                    id: "gpuMemory", kind: "gpuMemory", severity: 2, title: "Graphics memory is full",
+                    evidence: String(format: "%.1f of %.1f GB of graphics memory in use.", used, total),
+                    advice: "Use a smaller quantization, shorten the context or unload another model. What doesn't fit on the card runs on the processor, far slower."))
+            }
+        }
+
+        // The processor busy with something that isn't an inference server.
+        if let processes = stats.processes, stats.info.cores > 0, stats.cpu.percent >= 85 {
+            let engines = processes.map(\.cpu).reduce(0, +) / Double(stats.info.cores)
+            if stats.cpu.percent - engines >= 50 {
+                findings.append(DoctorFinding(
+                    id: "busy", kind: "busy", severity: working ? 2 : 1, title: "Something else is using the processor",
+                    evidence: String(format: "The processor is %.0f%% busy, and the inference servers account for %.0f points of that.", stats.cpu.percent, engines),
+                    advice: "Look for a build, an indexer or a browser tab running alongside, and pause it while the model works."))
+            }
+        }
+        return findings
+    }
+
+    /// Tokens written per second while working in the last five minutes, when clearly under today's typical.
+    private static func speedDrop(_ input: Input) -> (now: Double, typical: Double)? {
+        let now = input.recent.compactMap(\.tps).filter { $0 > 0.5 }
+        let before = input.minutes.filter { input.now.timeIntervalSince($0.time) > 600 }.compactMap(\.tps).filter { $0 > 0.5 }
+        guard now.count >= 5, before.count >= 10, let typical = Stats.percentile(before, 0.5) else { return nil }
+        let mean = now.reduce(0, +) / Double(now.count)
+        return mean < typical * 0.8 ? (mean, typical) : nil
+    }
+
+    // MARK: A server now
+
+    private static func live(_ server: StatusReport.Server) -> [DoctorFinding] {
+        var findings: [DoctorFinding] = []
+        let name = server.model.isEmpty ? server.engine : server.model
+        let key = "\(server.id)"
+
+        let waiting = server.deferredRequests ?? 0, wait = server.extras?.queueWait ?? 0
+        if waiting > 0 || wait >= 1 {
+            var parts: [String] = []
+            if waiting > 0 {
+                var line = "\(waiting) \(waiting == 1 ? "request is" : "requests are") waiting"
+                if let active = server.activeRequests, active > 0 { line += " behind \(active) being answered" }
+                if let slots = server.slots, slots > 0 { line += " (\(slots) \(slots == 1 ? "slot" : "slots"))" }
+                parts.append(line)
+            }
+            if wait >= 1 { parts.append("Requests wait about \(shortDuration(wait)) before the server starts on them") }
+            findings.append(DoctorFinding(
+                id: "queue:\(key)", kind: "queue", severity: wait >= 5 || waiting >= 3 ? 2 : 1, title: "Requests are waiting in line",
+                evidence: parts.joined(separator: ". ") + ".",
+                advice: "Give the server more parallel slots if memory allows, or send some of the work to another server. The model isn't slow, it is busy.",
+                subject: name))
+        }
+
+        if let used = server.contextUsedFraction, used >= 0.9 {
+            var evidence = String(format: "The latest prompt filled %.0f%% of the context", min(1, used) * 100)
+            if let context = server.usableContext ?? server.contextTokens, context > 0 { evidence += " (\(compactTokens(context)) tokens)" }
+            findings.append(DoctorFinding(
+                id: "context:\(key)", kind: "context", severity: 1, title: "Context is nearly full",
+                evidence: evidence + ".",
+                advice: "Start a fresh conversation or raise the context size. Once it overflows, the start of the conversation is cut and the whole prompt is read again, without the cache.",
+                subject: name))
+        }
+
+        if let acceptance = server.extras?.draftAcceptance, acceptance < 0.35, (server.extras?.speculation?.drafted ?? 200) >= 200 {
+            findings.append(DoctorFinding(
+                id: "draft:\(key)", kind: "draft", severity: 1, title: "The draft model keeps guessing wrong",
+                evidence: String(format: "Only %.0f%% of the tokens drafted ahead are accepted.", acceptance * 100),
+                advice: "Try another draft model, or switch drafting off for this kind of work. A draft that misses this often costs more time than it saves.",
+                subject: name))
+        }
+        return findings
+    }
+
+    // MARK: A model against its own last week
+
+    private struct Window {
+        var requests = 0
+        var prompt = 0
+        var cached = 0
+        var write: [Double] = []
+        var read: [Double] = []
+        var firstToken: [Double] = []
+        var fresh: [Double] = []
+
+        mutating func add(_ row: LoggedRequest) {
+            requests += row.requests
+            prompt += row.prompt
+            cached += row.cached
+            if let speed = row.writeSpeed { write.append(speed) }
+            if let speed = row.readSpeed { read.append(speed) }
+            if let wait = row.firstToken { firstToken.append(wait) }
+            fresh.append(Double(row.prompt - row.cached) / Double(max(1, row.requests)))
+        }
+
+        var cachedShare: Double { prompt > 0 ? Double(cached) / Double(prompt) : 0 }
+    }
+
+    private static func history(_ input: Input, pressed: Bool) -> [DoctorFinding] {
+        struct Key: Hashable { var server: String; var model: String }
+        let now = input.now.timeIntervalSince1970
+        var lately: [Key: Window] = [:], before: [Key: Window] = [:]
+        var order: [Key] = []
+        for row in input.rows where row.time <= now && row.time >= now - baselineDays * 86_400 {
+            let key = Key(server: row.server, model: row.model)
+            if row.time >= now - Self.lately {
+                if lately[key] == nil { order.append(key) }
+                lately[key, default: Window()].add(row)
+            } else {
+                before[key, default: Window()].add(row)
+            }
+        }
+
+        var findings: [DoctorFinding] = []
+        for key in order {
+            guard let new = lately[key], let old = before[key], new.requests >= fewLately, old.requests >= fewBefore else { continue }
+            let name = key.model.isEmpty ? key.server : key.model
+            let id = "\(key.server):\(key.model)"
+
+            // The cache stopped helping.
+            var cacheLost = false
+            if new.prompt >= 20_000, old.prompt >= 100_000, old.cachedShare >= 0.4, new.cachedShare <= old.cachedShare - 0.25 {
+                cacheLost = true
+                findings.append(DoctorFinding(
+                    id: "cache:\(id)", kind: "cache", severity: 2, title: "The prompt cache stopped helping",
+                    evidence: String(format: "%.0f%% of the last hour's input came from the cache, against %.0f%% over the last week.",
+                                     new.cachedShare * 100, old.cachedShare * 100),
+                    advice: "Keep the system prompt and tool list unchanged at the top of every request, and avoid hopping between conversations or models on one server. The cache only helps while a prompt starts the same way as the one before.",
+                    subject: name))
+            }
+
+            // Prompts got longer, so the first token takes longer.
+            let wait = median(new.firstToken, atLeast: fewLately), usualWait = median(old.firstToken, atLeast: fewBefore)
+            let fresh = median(new.fresh, atLeast: fewLately) ?? 0, usualFresh = median(old.fresh, atLeast: fewBefore) ?? 0
+            var longer = false
+            if !cacheLost, let wait, let usualWait, wait >= 2, wait >= usualWait * 1.5, usualFresh > 0, fresh >= usualFresh * 1.5 {
+                longer = true
+                findings.append(DoctorFinding(
+                    id: "prompts:\(id)", kind: "prompts", severity: wait >= 10 ? 2 : 1, title: "Prompts got longer",
+                    evidence: "The first token takes \(shortDuration(wait)) against \(shortDuration(usualWait)) usually. Each request now brings "
+                        + "\(compactTokens(Int(fresh))) tokens the cache doesn't hold, against \(compactTokens(Int(usualFresh))).",
+                    advice: "Trim what is sent each turn (old tool results, whole files), or summarize long conversations. The model reads all of it before it writes a word.",
+                    subject: name))
+            }
+
+            // The model itself reads or writes slower than it did.
+            var parts: [String] = []
+            if let speed = median(new.write, atLeast: fewLately), let usual = median(old.write, atLeast: fewBefore), speed < usual * slowShare {
+                parts.append(String(format: "Writing at %.1f tok/s against %.1f tok/s over the last week", speed, usual))
+            }
+            if !longer, let speed = median(new.read, atLeast: fewLately), let usual = median(old.read, atLeast: fewBefore), speed < usual * slowShare {
+                parts.append(String(format: "Reading prompts at %.0f tok/s against %.0f tok/s", speed, usual))
+            }
+            if !parts.isEmpty {
+                findings.append(DoctorFinding(
+                    id: "slower:\(id)", kind: "slower", severity: 2, title: "\(name) is slower than usual",
+                    evidence: parts.joined(separator: ". ") + ".",
+                    advice: pressed ? "Fix the machine findings here first, then see if the speed comes back."
+                        : "Check the load and the server's settings. The machine itself looks fine, but several requests at once share the speed between them, and a changed context size, quantization or draft model slows it too.",
+                    subject: name))
+            }
+        }
+        return findings
+    }
+
+    private static func median(_ values: [Double], atLeast count: Int) -> Double? {
+        values.count >= count ? Stats.percentile(values, 0.5) : nil
+    }
+}
+
+/// This machine's findings, worked out again at most every `every` seconds: the status report, the Servers page
+/// and Gizmo all ask.
+@MainActor
+final class DoctorStore {
+    static let shared = DoctorStore()
+    static let every: TimeInterval = 20
+
+    private var at = Date.distantPast
+    private var latest: [DoctorFinding] = []
+
+    private init() {}
+
+    var findings: [DoctorFinding] {
+        let now = Date()
+        guard now.timeIntervalSince(at) >= Self.every else { return latest }
+        at = now
+        let machine = MachineMonitor.shared
+        let earliest = now.timeIntervalSince1970 - Doctor.baselineDays * 86_400
+        // The log is oldest first, so the last week is at its end.
+        let rows = RequestLogStore.shared.rows
+        let first = rows.lastIndex { $0.time < earliest }.map { $0 + 1 } ?? 0
+        latest = Doctor.diagnose(Doctor.Input(stats: machine.current, recent: machine.history.recent, minutes: machine.history.minutes,
+                                              servers: EngineMonitor.shared.servers.map(StatusReport.server),
+                                              rows: Array(rows[first...]), now: now))
+        return latest
+    }
+}
+
+/// A finding with where it was found, for a page that shows several machines' findings together (Gizmo).
+struct PlacedFinding: Equatable {
+    var finding: DoctorFinding
+    /// The other machine's name; nil for this one.
+    var machine: String?
+
+    /// This machine's findings, then the connected machines', most serious first.
+    @MainActor static var all: [PlacedFinding] {
+        var found = DoctorStore.shared.findings.map { PlacedFinding(finding: $0, machine: nil) }
+        for peer in FleetStore.shared.peers where peer.isOnline {
+            found += (peer.report?.doctor ?? []).map { PlacedFinding(finding: $0, machine: peer.report?.host ?? peer.address) }
+        }
+        return found.enumerated().sorted { ($1.element.finding.severity, $0.offset) < ($0.element.finding.severity, $1.offset) }.map(\.element)
+    }
+
+    /// "Slowing down to cool off", with the model and the machine it is about: "… (qwen3) on studio".
+    var sentence: String {
+        var text = finding.title
+        if let subject = finding.subject, !text.contains(subject) { text += " (\(subject))" }
+        if let machine { text += " on \(machine)" }
+        return text
+    }
+}

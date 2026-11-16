@@ -219,12 +219,48 @@ final class GizmoStore: ObservableObject {
         if var speech = state.speech, !speech.shown, !speech.expired, speech.trigger.priority > Trigger.inactivity.priority {
             speech.shown = true
             state.speech = speech
+        } else if let worst = PlacedFinding.all.first {
+            // Something is wrong right now: that comes before small talk.
+            say(.diagnosis, force: true) { Self.describe(worst, in: &$0) }
         } else {
             let quiet = state.lastActivity.map { Date().timeIntervalSince($0) > Self.quiet } ?? false
             say(quiet && Bool.random() ? .inactivity : .pageOpen, force: true)
         }
         pickAnnouncement()
         save()
+    }
+
+    // MARK: The mechanic
+
+    /// Findings Gizmo has already spoken up about, and when, so one that lasts isn't announced over and over.
+    private var diagnosed: [String: Date] = [:]
+    /// A lasting finding is brought up again on its own after this long.
+    static let diagnosisQuiet: TimeInterval = 6 * 3600
+
+    /// Looks at what the Doctor found, here and on the connected machines. Gizmo speaks up by itself about a new
+    /// finding that is slowing things down, and stops talking about one that has gone. Called as the monitor samples.
+    func checkDiagnosis() {
+        let found = PlacedFinding.all
+        if found.isEmpty {
+            if state.speech?.trigger == .diagnosis {
+                state.speech = nil
+                save()
+            }
+            return
+        }
+        let now = Date()
+        diagnosed = diagnosed.filter { now.timeIntervalSince($0.value) < Self.diagnosisQuiet }
+        guard let news = found.first(where: { $0.finding.severity >= 2 && diagnosed[Self.diagnosisKey($0)] == nil }) else { return }
+        diagnosed[Self.diagnosisKey(news)] = now
+        say(.diagnosis) { Self.describe(news, in: &$0) }
+        save()
+    }
+
+    private static func diagnosisKey(_ found: PlacedFinding) -> String { "\(found.machine ?? "")/\(found.finding.id)" }
+
+    private static func describe(_ found: PlacedFinding, in context: inout GizmoPersonality.Context) {
+        context.problem = found.sentence
+        context.fix = found.finding.fix
     }
 
     func pageClosed() {

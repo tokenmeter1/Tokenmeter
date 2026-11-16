@@ -85,6 +85,9 @@ Flickable {
     function perMillion(perWh) { return perWh && report && report.rate > 0 ? 1000000 / perWh / 1000 * report.rate : null }
     function money(value) { return value === null || value === undefined ? "—" : (report ? report.currency : "$") + (value >= 10 ? value.toFixed(0) : value >= 0.1 ? value.toFixed(2) : value.toFixed(3)) }
     readonly property var headroom: stats && stats.headroom ? stats.headroom : null
+    // What the Doctor found; null when that machine's Tokenmeter doesn't say.
+    readonly property var findings: report && report.doctor !== undefined && report.doctor !== null ? report.doctor : null
+    readonly property int worst: (findings || []).reduce(function (most, f) { return Math.max(most, f.severity) }, 0)
     readonly property var processes: stats && stats.processes ? stats.processes : []
 
     readonly property string pressureText: memory.pressure >= 4 ? "Critical" : memory.pressure >= 2 ? "Elevated" : memory.pressure >= 1 ? "Normal" : "Unknown"
@@ -206,6 +209,51 @@ Flickable {
                         Label { text: modelData.title; font.pixelSize: 11; opacity: 0.6 }
                         Label { text: modelData.value; font.pixelSize: 20; font.weight: Font.DemiBold; font.family: "monospace" }
                         Label { width: parent.width; text: modelData.detail; font.pixelSize: 10; opacity: 0.55; elide: Text.ElideRight }
+                    }
+                }
+            }
+        }
+
+        // The Doctor: what is slowing this machine's servers down, with the figures that show it and what to try.
+        Card {
+            Layout.fillWidth: true
+            visible: page.live && page.findings !== null
+            accent: page.worst >= 3 ? "#ef4444" : page.worst >= 2 ? "#f59e0b" : "transparent"
+            ColumnLayout {
+                width: parent.width; spacing: 12
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 8
+                    Label { text: "Why Is It Slow?"; font.bold: true; font.pixelSize: 14 }
+                    Item { Layout.fillWidth: true }
+                    Label {
+                        font.pixelSize: 11; opacity: 0.6
+                        text: page.findings === null || page.findings.length === 0 ? "Nothing found"
+                            : page.findings.length === 1 ? "1 finding" : page.findings.length + " findings"
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.7
+                    visible: page.findings !== null && page.findings.length === 0
+                    text: "Nothing here is slowing inference down right now. Checked: " + (page.report ? page.report.doctorChecks || "" : "") + "."
+                }
+                Repeater {
+                    model: page.findings || []
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 10
+                        Rectangle {
+                            Layout.alignment: Qt.AlignTop; Layout.topMargin: 5
+                            implicitWidth: 8; implicitHeight: 8; radius: 4
+                            color: modelData.severity >= 3 ? "#ef4444" : modelData.severity >= 2 ? "#f59e0b" : "#8b8b8b"
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 2
+                            Label {
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13; font.weight: Font.DemiBold
+                                text: modelData.title + (modelData.subject && modelData.title.indexOf(modelData.subject) < 0 ? " · " + modelData.subject : "")
+                            }
+                            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; text: modelData.evidence }
+                            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.65; text: modelData.advice }
+                        }
                     }
                 }
             }
