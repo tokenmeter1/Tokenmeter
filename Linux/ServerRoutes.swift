@@ -28,7 +28,7 @@ extension TokenmeterService {
 
     /// With the status report's encoder, so dates read as in `GET /status`.
     private static func encoded<T: Encodable>(_ value: T) -> LocalResponse {
-        LocalResponse(body: (try? StatusReport.encoder.encode(value)) ?? Data("{}".utf8))
+        LocalResponse(body: (try? StatusReport.encode(value)) ?? Data("{}".utf8))
     }
 
     /// One row of the sidebar's Servers list.
@@ -111,6 +111,8 @@ extension TokenmeterService {
         let online: Bool
         let supported: Bool
         let seen: Date?
+        /// Why that machine isn't answering, from its last ask.
+        let problem: String?
         let stats: MachineStats?
         let points: [Point]
         let engines: [Engine]
@@ -133,6 +135,7 @@ extension TokenmeterService {
                 local = true
                 online = true
                 seen = Date()
+                problem = nil
                 stats = MachineMonitor.shared.current
                 history = MachineMonitor.shared.history
                 servers = EngineMonitor.shared.servers.map(StatusReport.server)
@@ -146,6 +149,7 @@ extension TokenmeterService {
                 local = false
                 online = peer.isOnline
                 seen = peer.seen
+                problem = peer.problem
                 stats = peer.report?.machine
                 history = FleetStore.shared.machineHistories[peer.address]
                 servers = peer.report?.servers ?? []

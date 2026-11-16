@@ -23,13 +23,15 @@ final class FleetStore: ObservableObject {
         var report: StatusReport?
         /// When it last answered.
         var seen: Date?
+        /// Why the last ask got no report, in a few words ("No answer in 6 seconds"); nil when it got one.
+        var problem: String?
         var id: String { address }
         /// Answered within the last half minute.
         var isOnline: Bool { seen.map { Date().timeIntervalSince($0) < 30 } ?? false }
     }
 
     @Published private(set) var peers: [Peer]
-    private var task: Task<Void, Never>?
+    private var tasks: [Task<Void, Never>] = []
     private var backoff = PollBackoff()
 
     /// The usage and request history of the machines that share it (see `SharedHistory`), by address. Kept in
@@ -111,15 +113,21 @@ final class FleetStore: ObservableObject {
         return URL(string: "http://\(host):\(port)/status")
     }
 
+    /// Asks the machines for their reports, their charts and their histories, each on its own clock: a slow
+    /// answer to one (a long usage history over Wi-Fi) must never hold up the others, or the machines would go
+    /// unasked for longer than `Peer.isOnline` allows and show as not answering though they do.
     func start() {
-        guard task == nil else { return }
-        task = Task { [weak self] in
-            while !Task.isCancelled {
-                await self?.poll()
-                await self?.pollMachines()
-                await self?.pollHistories()
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-            }
+        guard tasks.isEmpty else { return }
+        for step in [{ (store: FleetStore) in await store.poll() },
+                     { (store: FleetStore) in await store.pollMachines() },
+                     { (store: FleetStore) in await store.pollHistories() }] {
+            tasks.append(Task { [weak self] in
+                while !Task.isCancelled {
+                    guard let self else { return }
+                    await step(self)
+                    try? await Task.sleep(nanoseconds: 5_000_000_000)
+                }
+            })
         }
     }
 
@@ -129,16 +137,31 @@ final class FleetStore: ObservableObject {
         backoff.keep(Set(addresses))
         let due = addresses.filter { backoff.isDue($0) }
         guard !due.isEmpty else { return }
-        let found = await withTaskGroup(of: (String, StatusReport?).self) { group in
+        let answers = await withTaskGroup(of: (String, Fetched).self) { group in
             for address in due { group.addTask { (address, await FleetStore.fetch(address)) } }
-            var found: [String: StatusReport] = [:]
-            for await (address, report) in group { if let report { found[address] = report } }
-            return found
+            var answers: [String: Fetched] = [:]
+            for await (address, answer) in group { answers[address] = answer }
+            return answers
+        }
+        var found: [String: StatusReport] = [:]
+        var problems: [String: String] = [:]
+        for (address, answer) in answers {
+            switch answer {
+            case .report(let report, let problem):
+                found[address] = report
+                if let problem { problems[address] = problem }
+            case .failed(let problem): problems[address] = problem
+            }
         }
         for address in due { backoff.note(address, answered: found[address] != nil) }
+        for (address, problem) in problems where problem != peers.first(where: { $0.address == address })?.problem {
+            FleetStore.log("\(address): \(problem)")
+        }
         var updated = peers
-        for index in updated.indices {
-            if let report = found[updated[index].address] {
+        for index in updated.indices where answers[updated[index].address] != nil {
+            let address = updated[index].address
+            updated[index].problem = problems[address]
+            if let report = found[address] {
                 updated[index].report = report
                 updated[index].seen = Date()
             }
@@ -246,13 +269,121 @@ final class FleetStore: ObservableObject {
         return http.statusCode == 403 || http.statusCode == 404 ? .refused : .silent
     }
 
-    private nonisolated static func fetch(_ address: String) async -> StatusReport? {
-        guard let url = url(for: address) else { return nil }
+    /// Seconds to wait for a machine's report. A Mac whose app is busy drawing can take a moment to answer.
+    private nonisolated static let timeout = 6.0
+
+    enum Fetched {
+        /// A report, with what had to be left out of it when part of it couldn't be read.
+        case report(StatusReport, problem: String?)
+        case failed(String)
+    }
+
+    private nonisolated static func fetch(_ address: String) async -> Fetched {
+        guard let url = url(for: address) else { return .failed("Not an address") }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 3
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return try? StatusReport.decoder.decode(StatusReport.self, from: data)
+        request.timeoutInterval = timeout
+        let data: Data, response: URLResponse
+        do {
+            let asked = request
+            (data, response) = try await withDeadline(timeout + 2) { try await URLSession.shared.data(for: asked) }
+        } catch {
+            return .failed(describe(error))
+        }
+        guard let http = response as? HTTPURLResponse else { return .failed("Not an HTTP answer") }
+        guard http.statusCode == 200 else {
+            return .failed(http.statusCode == 404 ? "Answered 404: not a Tokenmeter status endpoint on that port"
+                                                  : "Answered HTTP \(http.statusCode)")
+        }
+        return decode(data)
+    }
+
+    /// The report in a status answer. When only the machine's own figures (the Servers page) can't be read,
+    /// which a newer or older version can cause, the rest is kept rather than the whole machine shown as down.
+    nonisolated static func decode(_ data: Data) -> Fetched {
+        do {
+            return .report(try StatusReport.decoder.decode(StatusReport.self, from: data), problem: nil)
+        } catch {
+            let reason = describe(decoding: error)
+            if var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+                if let message = object["error"] as? String, object["host"] == nil { return .failed(message) }
+                if object.isEmpty { return .failed("Sent an empty report: update Tokenmeter on that machine") }
+                if object.removeValue(forKey: "machine") != nil,
+                   let trimmed = try? JSONSerialization.data(withJSONObject: object),
+                   let report = try? StatusReport.decoder.decode(StatusReport.self, from: trimmed) {
+                    return .report(report, problem: "Its machine figures couldn't be read (\(reason))")
+                }
+            }
+            return .failed("Sent a report this version can't read (\(reason))")
+        }
+    }
+
+    private nonisolated static func describe(_ error: Error) -> String {
+        guard let error = error as? URLError else { return error.localizedDescription }
+        switch error.code {
+        case .timedOut: return "No answer in \(Int(timeout)) seconds"
+        case .cannotConnectToHost: return "Connection refused: the status endpoint there is off or closed to the network"
+        case .cannotFindHost: return "Host not found"
+        case .notConnectedToInternet, .networkConnectionLost: return "Network unreachable"
+        default: return error.localizedDescription
+        }
+    }
+
+    /// `work`, given up after `seconds` even if the request's own timeout never fires, so one stuck connection
+    /// can't hold a machine's polling up for good.
+    private nonisolated static func withDeadline<Value: Sendable>(_ seconds: Double, _ work: @escaping @Sendable () async throws -> Value) async throws -> Value {
+        // Not a task group: that would wait for the stuck request at its end. Whichever finishes first answers.
+        let once = Once()
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Value, Error>) in
+            let worker = Task {
+                do {
+                    let value = try await work()
+                    if once.claim() { continuation.resume(returning: value) }
+                } catch {
+                    if once.claim() { continuation.resume(throwing: error) }
+                }
+            }
+            Task {
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                if once.claim() {
+                    worker.cancel()
+                    continuation.resume(throwing: URLError(.timedOut))
+                }
+            }
+        }
+    }
+
+    /// True for the first caller only.
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+        func claim() -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            if done { return false }
+            done = true
+            return true
+        }
+    }
+
+    /// Where a report didn't decode: "servers[0].port: expected a number".
+    private nonisolated static func describe(decoding error: Error) -> String {
+        func path(_ context: DecodingError.Context) -> String {
+            context.codingPath.map { $0.intValue.map { "[\($0)]" } ?? "." + $0.stringValue }.joined()
+                .trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        }
+        switch error as? DecodingError {
+        case .keyNotFound(let key, let context)?:
+            let at = path(context)
+            return "\(at.isEmpty ? "" : at + ".")\(key.stringValue) missing"
+        case .typeMismatch(_, let context)?, .valueNotFound(_, let context)?: return "\(path(context)): \(context.debugDescription)"
+        case .dataCorrupted(let context)?: return "\(path(context).isEmpty ? "not JSON" : path(context)): \(context.debugDescription)"
+        default: return error.localizedDescription
+        }
+    }
+
+    /// One line on the service's or app's standard error, so `journalctl --user -u tokenmeter` shows it.
+    private nonisolated static func log(_ line: String) {
+        FileHandle.standardError.write(Data("Other machines: \(line)\n".utf8))
     }
 }
 
@@ -320,9 +451,10 @@ private struct PeerCard: View {
                 Text("Today: \(compactTokens(report.today.prompt + report.today.output)) tokens in \(report.today.requests) requests")
                     .font(.caption2).foregroundStyle(.tertiary)
             } else {
-                Text(peer.seen == nil
+                Text((peer.seen == nil
                      ? "Nothing from \(peer.address) yet. On that machine, switch on the status endpoint and \"Let Other Machines Read It\" in Tokenmeter's settings."
                      : "No answer from \(peer.address) since \(peer.seen!.formatted(date: .omitted, time: .shortened)).")
+                     + (peer.problem.map { "\n\($0)." } ?? ""))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }

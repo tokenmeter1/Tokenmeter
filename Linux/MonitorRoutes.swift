@@ -228,6 +228,8 @@ extension TokenmeterService {
             /// Answered within the last half minute.
             let online: Bool
             let seen: Date?
+            /// Why the last ask got no report, or what of it couldn't be read.
+            let problem: String?
             let report: StatusReport?
             /// Whether its usage history is here to show: it shares it and has sent it.
             let sharesHistory: Bool
@@ -243,12 +245,13 @@ extension TokenmeterService {
         let cards = fleet.remoteCards
         var list: [MachinesAnswer.Machine] = []
         for peer in fleet.peers {
-            list.append(MachinesAnswer.Machine(address: peer.address, online: peer.isOnline, seen: peer.seen, report: peer.report,
+            list.append(MachinesAnswer.Machine(address: peer.address, online: peer.isOnline, seen: peer.seen, problem: peer.problem,
+                                               report: peer.report,
                                                sharesHistory: fleet.histories[peer.address] != nil,
                                                cards: cards.filter { $0.machine == peer.address }.map(\.server.id)))
         }
         // The status report's own encoder, so its times read the same as in `GET /status`.
-        let data = try? StatusReport.encoder.encode(MachinesAnswer(machines: list))
+        let data = try? StatusReport.encode(MachinesAnswer(machines: list))
         return LocalResponse(body: data ?? Data("{}".utf8))
     }
 }

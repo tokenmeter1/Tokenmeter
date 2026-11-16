@@ -388,7 +388,7 @@ final class MachineMonitor: ObservableObject {
                 return .distantPast
             }
             let answer = MachineMonitor.shared.history(since: time("since"), minutesSince: time("minutesSince"))
-            guard let data = try? StatusReport.encoder.encode(answer) else { return .text("The history couldn't be written out.\n", code: 500) }
+            guard let data = try? StatusReport.encode(answer) else { return .text("The history couldn't be written out.\n", code: 500) }
             return LocalResponse(body: data)
         }
     }
