@@ -124,6 +124,10 @@ extension TokenmeterService {
         /// The cloud model chosen on the Usage page and what a million of its output tokens cost, in dollars.
         let cloudModel: String
         let cloudOutput: Double
+        /// What the Doctor found slowing that machine's servers down, most serious first; left out when that
+        /// machine's Tokenmeter is from before the Doctor. `doctorChecks` says what it looks at.
+        let doctor: [DoctorFinding]?
+        let doctorChecks: String
 
         @MainActor init?(id: String, span: String) {
             let servers: [StatusReport.Server]
@@ -142,6 +146,7 @@ extension TokenmeterService {
                 let today = UsageStore.shared.usage(on: Date())
                 todayOutput = today?.output ?? 0
                 todayPrompt = today?.prompt ?? 0
+                doctor = DoctorStore.shared.findings
             } else {
                 guard let peer = FleetStore.shared.peers.first(where: { $0.address == id }) else { return nil }
                 name = peer.report?.host ?? peer.address
@@ -155,7 +160,9 @@ extension TokenmeterService {
                 servers = peer.report?.servers ?? []
                 todayOutput = peer.report?.today.output ?? 0
                 todayPrompt = peer.report?.today.prompt ?? 0
+                doctor = peer.isOnline ? peer.report?.doctor : nil
             }
+            doctorChecks = Doctor.checks
             supported = stats != nil
             points = (history?.samples(span) ?? []).map(Point.init)
             engines = EngineShare.shares(servers, memoryTotalGB: stats?.memory.totalGB ?? 0, watts: online ? stats?.power?.watts : nil)

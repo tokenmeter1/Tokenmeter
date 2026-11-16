@@ -33,7 +33,7 @@ enum GizmoPersonality {
     /// a lower one waits for the next time the page opens.
     enum Trigger: String, Codable, CaseIterable {
         case pageOpen, inactivity, announcement, lateNight, streakKept, returnAfterGap, firstOfDay, streakBroken
-        case inputSpike, hugeOutput, softCap, missionDone, boardCleared, recalibration, dailyRecord, milestone
+        case inputSpike, hugeOutput, softCap, diagnosis, missionDone, boardCleared, recalibration, dailyRecord, milestone
 
         var priority: Int { Self.allCases.firstIndex(of: self) ?? 0 }
         /// Event reactions stay up this long before Gizmo goes back to small talk.
@@ -52,6 +52,9 @@ enum GizmoPersonality {
         var hours: Int?
         var stars: Int?
         var next: String?
+        /// What the Doctor found, as a sentence without its full stop, and what to try.
+        var problem: String?
+        var fix: String?
 
         func value(_ name: String) -> String? {
             switch name {
@@ -65,6 +68,8 @@ enum GizmoPersonality {
             case "hours": return hours.map { String($0) }
             case "stars": return stars.map { String($0) }
             case "next": return next
+            case "problem": return problem
+            case "fix": return fix
             default: return nil
             }
         }

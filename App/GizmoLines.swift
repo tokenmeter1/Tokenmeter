@@ -1,5 +1,6 @@
 // Gizmo's lines, by trigger and humor mode. Placeholders in braces are filled in by `GizmoPersonality.fill`:
-// {tokens} {input} {output} {streak} {record} {comparison} {model} {hours} {stars} {next}.
+// {tokens} {input} {output} {streak} {record} {comparison} {model} {hours} {stars} {next}, and for what the
+// Doctor found {problem} (a sentence without its full stop) and {fix} (a full sentence).
 // A line is identified by trigger, mode and position, so add new lines at the end of their list to keep
 // "recently shown" pointing at the right ones.
 
@@ -319,6 +320,40 @@ extension GizmoPersonality {
             .corporate: [
                 #"Year-to-date, your output is equivalent to {comparison}. Publishing rights retained by the company."#,
                 #"Today's deliverables total {comparison}. A summary has been requested."#,
+            ],
+        ],
+        .diagnosis: [
+            .sarcastic: [
+                #"I put down the token counter and picked up a wrench. Diagnosis: {problem}. {fix}"#,
+                #"You were going to ask why it's slow. I already looked. {problem}."#,
+                #"Mechanic's note, free of charge: {problem}. {fix}"#,
+                #"It's not the model being lazy. {problem}. I checked so you don't have to."#,
+                #"Found it. {problem}. No, turning it off and on again wasn't the answer this time."#,
+                #"I've been under the hood. {problem}. {fix}"#,
+            ],
+            .wholesome: [
+                #"I had a little look around for you. {problem}. {fix}"#,
+                #"Nothing to worry about, but worth knowing: {problem}. {fix}"#,
+                #"I found why things feel slow! {problem}. We can fix this together."#,
+                #"Gentle heads-up from your mechanic: {problem}. {fix}"#,
+                #"The machines are doing their best. {problem}. {fix}"#,
+                #"I checked every gauge twice. {problem}. You've got this."#,
+            ],
+            .unhinged: [
+                #"I CRAWLED INSIDE THE MACHINE AND I SAW IT. {problem}."#,
+                #"The gauges whispered to me. They said: {problem}. {fix}"#,
+                #"WRENCH IN HAND. GOGGLES ON. {problem}. THIS IS WHAT I WAS BUILT FOR."#,
+                #"I smelled something. It was this: {problem}. {fix}"#,
+                #"EVERYBODY STAY CALM. {problem}. I SAID STAY CALM."#,
+                #"I asked the server where it hurts. {problem}. It was very brave."#,
+            ],
+            .corporate: [
+                #"Root cause analysis complete. Finding: {problem}. Recommended action: {fix}"#,
+                #"Facilities has flagged an efficiency opportunity: {problem}. {fix}"#,
+                #"Per the maintenance audit: {problem}. A ticket has been opened in your name."#,
+                #"Incident report, severity pending: {problem}. {fix}"#,
+                #"Operations wishes to escalate the following: {problem}. Please action at your earliest convenience."#,
+                #"Our mechanic (also me) has completed an inspection. {problem}. {fix}"#,
             ],
         ],
     ]

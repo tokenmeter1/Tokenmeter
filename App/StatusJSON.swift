@@ -130,6 +130,9 @@ struct StatusReport: Codable, Equatable {
     /// The machine itself: processor, graphics, memory, thermals, power, disk and network, for the Servers
     /// page. Left out by versions before it; its charts' history is at `GET /machine/history`.
     var machine: MachineStats?
+    /// What the Doctor finds slowing this machine's servers down, most serious first; empty when nothing is.
+    /// Left out by versions before it.
+    var doctor: [DoctorFinding]?
 
     // MARK: Building one
 
@@ -342,6 +345,7 @@ extension StatusReport {
         }
         if !saved.isEmpty { report.engines = saved }
         report.machine = MachineMonitor.shared.current
+        report.doctor = DoctorStore.shared.findings
         if history {
             report.history = monitor.history.map {
                 StatusReport.Sample(time: $0.time, gpuPercent: $0.gpuPercent, gpuMemoryGB: $0.gpuMemoryGB,
