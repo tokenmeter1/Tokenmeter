@@ -5,7 +5,7 @@ import Glibc
 /// What the Mac build reads from Mach, IOKit, lsof and ps, read on Linux from /proc and /sys. Everything here
 /// works without elevated rights; a process owned by another user is simply not seen.
 enum LinuxSystem {
-    private static func text(_ path: String) -> String? { try? String(contentsOfFile: path, encoding: .utf8) }
+    private static func text(_ path: String) -> String? { SystemFile.text(path) }
 
     // MARK: Memory
 

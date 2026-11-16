@@ -230,7 +230,7 @@ enum GPUReader {
         return names.isEmpty ? Array(repeating: "NVIDIA GPU", count: count) : names
     }
 
-    private static func text(_ path: String) -> String? { try? String(contentsOfFile: path, encoding: .utf8) }
+    private static func text(_ path: String) -> String? { SystemFile.text(path) }
     private static func trimmed(_ value: String?) -> String? {
         guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
         return value

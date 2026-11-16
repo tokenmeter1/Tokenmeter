@@ -285,7 +285,7 @@ final class NinferEngine: HTTPEngine {
     #if os(Linux)
     /// The key a running ninfer-serve was started with: `--api-key`, or `server.api_key` in its `--config` file.
     nonisolated static func apiKey(ofProcess pid: Int32) -> String {
-        guard let data = FileManager.default.contents(atPath: "/proc/\(pid)/cmdline") else { return "" }
+        guard let data = SystemFile.data("/proc/\(pid)/cmdline") else { return "" }
         let arguments = data.split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
         func option(_ name: String) -> String? {
             for (index, argument) in arguments.enumerated() {

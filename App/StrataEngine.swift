@@ -331,11 +331,11 @@ enum StrataFamily {
         #if os(Linux)
         var found: [LocalCandidate] = []
         for (port, pid) in SystemProcess.listeners() {
-            guard let data = FileManager.default.contents(atPath: "/proc/\(pid)/cmdline") else { continue }
+            guard let data = SystemFile.data("/proc/\(pid)/cmdline") else { continue }
             let arguments = data.split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
             guard isServer(arguments, named: name) else { continue }
             var key = apiKey(in: arguments) ?? ""
-            if key.isEmpty, let keyVariable, let environment = FileManager.default.contents(atPath: "/proc/\(pid)/environ") {
+            if key.isEmpty, let keyVariable, let environment = SystemFile.data("/proc/\(pid)/environ") {
                 for entry in environment.split(separator: 0) {
                     let text = String(decoding: entry, as: UTF8.self)
                     if text.hasPrefix(keyVariable + "=") { key = String(text.dropFirst(keyVariable.count + 1)) }
