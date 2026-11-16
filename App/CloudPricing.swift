@@ -202,18 +202,25 @@ final class CloudPrices: ObservableObject {
     /// file suffixes dropped. Of several hosts, the cheapest paid one.
     func twin(of local: String) -> CloudModel? { match(for: local)?.model }
 
-    /// Like `twin(of:)`, and when no host has the exact model, the closest one: trailing name parts the cloud
-    /// doesn't know ("oq4e", "mtp", a fine-tune's tag) are dropped one at a time, never past the model's size.
+    /// Like `twin(of:)`, and when no host has the exact model, the closest one (see the static version).
     /// `closest` says the second kind was used.
-    func match(for local: String) -> (model: CloudModel, closest: Bool)? {
+    func match(for local: String) -> (model: CloudModel, closest: Bool)? { Self.match(for: local, in: models) }
+
+    /// The hosted twin of `local` among `models`. When no host has the exact model, the closest: the cloud model
+    /// whose name is the longest run of the local name's parts, so a fine-tune's tag before the name
+    /// ("swift1.5-"), build tags after it ("oq8e", "fp16", "mtp") or both are skipped, but never the model's
+    /// size: "Swift1.5-Qwen3.8-Flash-Next-oQ8e-fp16-mtp" finds "qwen/qwen3.8-flash-next", and
+    /// "qwen3.6-27b-oQ4e-MTP" finds "qwen3.6-27b" but never "qwen3.6-35b".
+    nonisolated static func match(for local: String, in models: [CloudModel]) -> (model: CloudModel, closest: Bool)? {
         let key = ModelNames.normalize(local)
         guard !key.isEmpty else { return nil }
         let loose = ModelNames.loosen(key)
+        func names(_ model: CloudModel) -> [String] {
+            [model.huggingFaceID, model.id.split(separator: ":").first.map(String.init)].compactMap { $0 }
+                .map(ModelNames.normalize)
+        }
         func candidates(_ match: (String) -> Bool) -> [CloudModel] {
-            models.filter { model in
-                let names = [model.huggingFaceID, model.id.split(separator: ":").first.map(String.init)].compactMap { $0 }
-                return names.contains { match(ModelNames.normalize($0)) }
-            }
+            models.filter { names($0).contains(where: match) }
         }
         func cheapest(_ found: [CloudModel]) -> CloudModel? {
             let paid = found.filter { !$0.id.hasSuffix(":free") && $0.input + $0.output > 0 }
@@ -222,10 +229,15 @@ final class CloudPrices: ObservableObject {
         var found = candidates { $0 == key }
         if found.isEmpty { found = candidates { ModelNames.loosen($0) == loose } }
         if let exact = cheapest(found) { return (exact, false) }
-        for shorter in ModelNames.shortenings(loose) {
-            if let near = cheapest(candidates { ModelNames.loosen($0) == shorter }) { return (near, true) }
+
+        let parts = ModelNames.parts(loose)
+        var best = 0
+        var nearest: [CloudModel] = []
+        for model in models {
+            let length = names(model).map { ModelNames.runLength(ModelNames.parts(ModelNames.loosen($0)), in: parts) }.max() ?? 0
+            if length > best { best = length; nearest = [model] } else if length > 0, length == best { nearest.append(model) }
         }
-        return nil
+        return cheapest(nearest).map { ($0, true) }
     }
 }
 
@@ -253,19 +265,26 @@ enum ModelNames {
             .joined(separator: "-")
     }
 
-    /// A loosened name with its trailing parts dropped one at a time, longest first, stopping at the parameter
-    /// size so a different size of the model never matches: "qwen3-6-27b-oq4e-mtp" gives "qwen3-6-27b-oq4e"
-    /// then "qwen3-6-27b". A name without a size keeps at least two parts.
-    static func shortenings(_ loose: String) -> [String] {
-        var parts = loose.split(separator: "-").map(String.init)
-        let size = parts.lastIndex { $0.range(of: "^a?\\d+(\\.\\d+)?[bm]$|^\\d+x\\d+b$", options: .regularExpression) != nil }
-        let keep = max(size.map { $0 + 1 } ?? 2, 1)
-        var result: [String] = []
-        while parts.count > keep {
-            parts.removeLast()
-            result.append(parts.joined(separator: "-"))
+    static func parts(_ loose: String) -> [String] { loose.split(separator: "-").map(String.init) }
+
+    /// A parameter size, such as "27b", "a3b", "1.5b", "135m" or "8x7b".
+    static func isSize(_ part: String) -> Bool {
+        part.range(of: "^a?\\d+(\\.\\d+)?[bm]$|^\\d+x\\d+b$", options: .regularExpression) != nil
+    }
+
+    /// How many parts `run` has when it appears, part for part, somewhere in the local name `parts` and could be
+    /// the model itself; 0 when it can't. It needs two parts or more, starts with a name rather than a number,
+    /// and covers every size in the local name, so a different size of the model never matches:
+    /// ["qwen3", "8", "flash", "next"] is a run of 4 in "swift1-5-qwen3-8-flash-next-oq8e-fp16-mtp".
+    static func runLength(_ run: [String], in parts: [String]) -> Int {
+        guard run.count >= 2, run.count <= parts.count,
+              run[0].contains(where: \.isLetter) else { return 0 }
+        let sizes = parts.indices.filter { isSize(parts[$0]) }
+        for start in 0...(parts.count - run.count) where Array(parts[start..<start + run.count]) == run {
+            let covered = start..<start + run.count
+            if sizes.allSatisfy(covered.contains) { return run.count }
         }
-        return result
+        return 0
     }
 }
 
