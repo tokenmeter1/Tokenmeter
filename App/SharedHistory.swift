@@ -205,23 +205,48 @@ extension FleetStore {
         }
     }
 
-    /// The logged requests, the same way.
+    /// The logged requests, the same way. Another machine's rows name their server as this machine knows it
+    /// (its own "localhost" becomes its address), so one server reads the same from either machine.
     func requests(_ scope: MachineScope) -> [LoggedRequest] {
         switch resolved(scope) {
         case .here: return RequestLogStore.shared.rows
-        case .machine(let address): return histories[address]?.rows ?? []
+        case .machine(let address): return renamed(histories[address]?.rows ?? [], from: address)
         case .all:
             var rows = RequestLogStore.shared.rows
             let twice = countedTwice()
             for peer in peers {
                 guard let history = histories[peer.address] else { continue }
-                guard let taken = twice[peer.address], !taken.isEmpty else { rows += history.rows; continue }
-                rows += history.rows.filter { row in
+                guard let taken = twice[peer.address], !taken.isEmpty else {
+                    rows += renamed(history.rows, from: peer.address)
+                    continue
+                }
+                rows += renamed(history.rows.filter { row in
                     guard let days = taken[row.server] else { return true }
                     return !days.contains(UsageStore.dayFormat.string(from: row.date))
-                }
+                }, from: peer.address)
             }
             return rows
+        }
+    }
+
+    /// Another machine's rows with each server named the way this machine knows it: the name this machine
+    /// counts the server under if it watches it too, else the machine's address with the server's port.
+    private func renamed(_ rows: [LoggedRequest], from address: String) -> [LoggedRequest] {
+        guard let peer = peers.first(where: { $0.address == address }) else { return rows }
+        let host = peer.report?.host ?? histories[address]?.host ?? address
+        let known = UsageStore.shared.servers
+        var names: [String: String] = [:]
+        return rows.map { row in
+            var row = row
+            if let name = names[row.server] {
+                row.server = name
+            } else {
+                let choices = self.names(for: row.server, on: peer, called: host)
+                let name = choices.first { known[$0] != nil } ?? choices.first ?? row.server
+                names[row.server] = name
+                row.server = name
+            }
+            return row
         }
     }
 

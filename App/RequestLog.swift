@@ -424,3 +424,42 @@ struct RequestAnalysis {
         cacheSavedSeconds = any ? saved : nil
     }
 }
+
+// MARK: - One server
+
+/// The Performance page's server menu: each server requests came from, and the rows and activity of one.
+enum RequestServers {
+    struct Choice: Identifiable, Hashable {
+        /// The server's key, as `LoggedRequest.server` names it.
+        let id: String
+        /// The engine and where it runs, such as "oMLX · 192.168.1.242:8000".
+        let name: String
+    }
+
+    /// Every server in `rows`, the busiest first.
+    static func choices(_ rows: [LoggedRequest]) -> [Choice] {
+        var count: [String: Int] = [:], engine: [String: String] = [:]
+        for row in rows {
+            count[row.server, default: 0] += row.requests
+            engine[row.server] = row.engine
+        }
+        return count.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map { key, _ in
+            let place = key.hasPrefix("localhost:") ? "this computer :" + key.dropFirst("localhost:".count) : key
+            return Choice(id: key, name: [engine[key], place].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+        }
+    }
+
+    /// The rows of one server, and the busy time of the servers on its port that served its models.
+    static func only(_ server: String, rows: [LoggedRequest], activity: [String: [String: ServerActivity]])
+        -> (rows: [LoggedRequest], activity: [String: [String: ServerActivity]]) {
+        let kept = rows.filter { $0.server == server }
+        let models = Set(kept.map(\.model))
+        let port = server.split(separator: ":").last.flatMap { Int($0) }
+        var days: [String: [String: ServerActivity]] = [:]
+        for (day, entries) in activity {
+            let matching = entries.filter { $0.value.port == port && models.contains($0.value.model) }
+            if !matching.isEmpty { days[day] = matching }
+        }
+        return (kept, days)
+    }
+}

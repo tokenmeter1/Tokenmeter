@@ -12,15 +12,19 @@ Flickable {
     property Backend backend
     property bool active: false
     property string range: "last30Days"
+    // One server's requests (its key, as the service lists it in `serverChoices`), or "" for every server's.
+    property string server: ""
     // The service's answer; null until it comes.
     property var report: null
 
     function load() {
-        backend.get("/performance?range=" + range + "&machine=" + encodeURIComponent(backend.machineScope), function (answer) { page.report = answer })
+        backend.get("/performance?range=" + range + "&machine=" + encodeURIComponent(backend.machineScope)
+                    + "&server=" + encodeURIComponent(server), function (answer) { page.report = answer })
     }
     Connections { target: backend; function onMachineScopeChanged() { page.load() } }
     onActiveChanged: if (active) load()
     onRangeChanged: load()
+    onServerChanged: load()
     Component.onCompleted: load()
     Timer { interval: 15000; running: page.active; repeat: true; onTriggered: page.load() }
 
@@ -86,6 +90,20 @@ Flickable {
             }
             Item { Layout.fillWidth: true }
             Label { text: Format.grouped(page.all.requests || 0) + " requests"; font.pixelSize: 11; opacity: 0.6; rightPadding: 10 }
+            ComboBox {
+                id: serverPicker
+                // Every server's requests together, or one server's, like the Usage page's choice of machine.
+                readonly property var choices: [{ id: "", name: "All Servers" }].concat(page.report ? page.report.serverChoices || [] : [])
+                visible: choices.length > 1
+                model: choices
+                textRole: "name"
+                implicitWidth: 240
+                currentIndex: Math.max(0, choices.findIndex(function (choice) { return choice.id === (page.report ? page.report.server || "" : page.server) }))
+                onActivated: function (index) { page.server = choices[index].id }
+                ToolTip.visible: hovered && !popup.visible
+                ToolTip.delay: 600
+                ToolTip.text: "All Servers puts every server's requests together; pick one to see only how fast it answers."
+            }
             MachinePicker { backend: page.backend }
         }
 

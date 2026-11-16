@@ -39,6 +39,8 @@ enum Tests {
         ledger()
         agentReports()
         cloudMatch()
+        omlxTimings()
+        requestServers()
         print(failures == 0 ? "\(checks) checks passed." : "\(failures) of \(checks) checks failed.")
         exit(failures == 0 ? 0 : 1)
     }
@@ -591,6 +593,49 @@ enum Tests {
         equal(average.memoryPercent, 50, "memory mean")
         equal(average.throughput["a"], 20, "throughput mean")
         equal(average.throughput["b"], 10, "a server absent from a sample counts as zero there")
+    }
+
+    static func omlxTimings() {
+        let answer = #"""
+        {"range": "today", "start": "2026-11-16T00:00:00+09:00", "enabled": true, "available": true,
+         "models": [{"model_id": "Qwen3.8-Flash-Next-oQ6e-mtp", "requests": 10, "prompt_tokens": 50000,
+                     "completion_tokens": 2000, "cached_tokens": 45000, "prefill_seconds": 4.0,
+                     "generation_seconds": 40.0, "request_seconds": 46.0, "timed_requests": 10}]}
+        """#
+        let json = try! JSONSerialization.jsonObject(with: Data(answer.utf8)) as! [String: Any]
+        guard let before = OMLX.served(from: json) else { return expect(false, "usage history read") }
+        equal(before.day, "2026-11-16T00:00:00+09:00", "day")
+        equal(before.models["Qwen3.8-Flash-Next-oQ6e-mtp"]?.generationSeconds, 40, "generation seconds")
+        var after = before
+        after.models["Qwen3.8-Flash-Next-oQ6e-mtp"] = OMLX.ServedModel(requests: 11, prompt: 60000, cached: 54000, output: 2500,
+                                                                       prefillSeconds: 6.0, generationSeconds: 50.0)
+        after.models["other"] = OMLX.ServedModel(requests: 1, prompt: 100, cached: 0, output: 10, prefillSeconds: 0, generationSeconds: 0.5)
+        let rows = OMLX.timedRows(from: before, to: after, server: "mac:8000", engine: "oMLX")
+        equal(rows.count, 2, "a row per model that served")
+        let row = rows.first { $0.model == "Qwen3.8-Flash-Next-oQ6e-mtp" }
+        equal(row?.requests, 1, "requests since")
+        equal(row?.output, 500, "tokens written since")
+        equal(row?.writeSpeed, 50, "500 tokens in 10 s")
+        equal(row?.readSpeed, 500, "1,000 uncached tokens in 2 s")
+        equal(row?.firstToken, 2, "first token after reading the prompt")
+        equal(rows.first { $0.model == "other" }?.prefillMs, nil, "no prefill time when none was spent")
+        var off = json
+        off["enabled"] = false
+        expect(OMLX.served(from: off) == nil, "history turned off reads as none")
+    }
+
+    static func requestServers() {
+        var a = LoggedRequest(server: "localhost:8000", engine: "oMLX", model: "m1", requests: 3, prompt: 10, cached: 0, output: 5)
+        a.decodeMs = 1000
+        let b = LoggedRequest(server: "192.168.1.242:8000", engine: "oMLX", model: "m2", requests: 1, prompt: 10, cached: 0, output: 5)
+        let choices = RequestServers.choices([a, b])
+        equal(choices.map(\.id), ["localhost:8000", "192.168.1.242:8000"], "busiest server first")
+        equal(choices.first?.name, "oMLX · this computer :8000", "this computer named")
+        let activity = ["2026-11-16": ["omlx:x:8000": ServerActivity(engine: "oMLX", model: "m2", port: 8000, up: 60, busy: 5),
+                                       "omlx:y:8000": ServerActivity(engine: "oMLX", model: "m1", port: 8000, up: 60, busy: 5)]]
+        let one = RequestServers.only("192.168.1.242:8000", rows: [a, b], activity: activity)
+        equal(one.rows.map(\.model), ["m2"], "only that server's rows")
+        equal(one.activity["2026-11-16"]?.keys.sorted(), ["omlx:x:8000"], "only its models' activity")
     }
 
     static func cloudMatch() {
