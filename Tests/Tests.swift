@@ -41,6 +41,7 @@ enum Tests {
         cloudMatch()
         omlxTimings()
         requestServers()
+        monitorTotals()
         gizmoSync()
         systemFiles()
         print(failures == 0 ? "\(checks) checks passed." : "\(failures) of \(checks) checks failed.")
@@ -655,6 +656,19 @@ enum Tests {
         var off = json
         off["enabled"] = false
         expect(OMLX.served(from: off) == nil, "history turned off reads as none")
+    }
+
+    static func monitorTotals() {
+        let totals = MonitorTotals([
+            .init(online: true, throughput: 110.9, tokensGenerated: 100, promptTokens: 1000, activeRequests: 3, deferredRequests: 1, slots: 2),
+            .init(online: false, throughput: nil, tokensGenerated: 5, promptTokens: nil, activeRequests: nil, deferredRequests: nil, slots: 4),
+        ])
+        equal(totals.servers, 2, "every card counted")
+        equal(totals.online, 1, "online ones")
+        equal(totals.throughput, 110.9, "throughput added up")
+        equal(totals.tokensGenerated, 105, "tokens added up")
+        equal(totals.slots.busy, 2, "busy slots capped at the slots")
+        equal(totals.slots.total, 2, "an offline server's slots left out")
     }
 
     static func requestServers() {

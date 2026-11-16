@@ -139,7 +139,11 @@ final class EngineMonitor: ObservableObject {
         let now = Date()
         track(now)
         let memory = max(0, min(100, (SystemMemory.totalGB - SystemMemory.availableGB()) / SystemMemory.totalGB * 100))
-        let throughput = Dictionary(servers.filter(\.isUp).map { ($0.id, $0.generationTPS ?? 0) }, uniquingKeysWith: max)
+        // Other machines' servers that have a card here are charted too, under the card's key ("address/id"),
+        // so the throughput chart and its totals match the cards.
+        let remote = FleetStore.shared.remoteCards.filter { $0.server.status == "online" }
+        var throughput = Dictionary(servers.filter(\.isUp).map { ($0.id, $0.generationTPS ?? 0) }, uniquingKeysWith: max)
+        for card in remote { throughput[card.id] = card.server.generationTPS ?? 0 }
         history.append(Sample(id: now, gpuPercent: gpu.utilization, gpuMemoryGB: gpu.memoryInUseGB,
                               memoryPercent: memory, throughput: throughput))
         if let first = history.firstIndex(where: { now.timeIntervalSince($0.time) <= Self.historySpan }), first > 0 {
@@ -150,11 +154,14 @@ final class EngineMonitor: ObservableObject {
             series[server.id] = entry
             series[server.placeKey] = entry
         }
+        for card in remote { series[card.id] = Series(model: card.server.model, port: card.server.port, place: card.id) }
+        var placed = Dictionary(servers.filter(\.isUp).map { ($0.placeKey, $0.generationTPS ?? 0) }, uniquingKeysWith: +)
+        for card in remote { placed[card.id] = card.server.generationTPS ?? 0 }
         addToMinute(Sample(id: now, gpuPercent: gpu.utilization, gpuMemoryGB: gpu.memoryInUseGB, memoryPercent: memory,
-                           throughput: Dictionary(servers.filter(\.isUp).map { ($0.placeKey, $0.generationTPS ?? 0) }, uniquingKeysWith: +)))
+                           throughput: placed))
         // Forget servers that have left the charts.
         let charted = Set(history.flatMap { $0.throughput.keys }).union(minutes.flatMap { $0.throughput.keys })
-            .union(servers.map(\.id)).union(servers.map(\.placeKey))
+            .union(servers.map(\.id)).union(servers.map(\.placeKey)).union(remote.map(\.id))
         series = series.filter { charted.contains($0.key) }
     }
 
@@ -254,6 +261,60 @@ final class EngineMonitor: ObservableObject {
             total += slots
         }
         return (busy, total)
+    }
+}
+
+/// The Monitor's summary bar: totals over this machine's servers and the other machines' servers that have a
+/// card here, or over the one server picked. The status report keeps to this machine's own servers, so a
+/// machine reading it doesn't count another's twice.
+struct MonitorTotals {
+    struct Figures: Equatable {
+        var online = false
+        var throughput: Double?
+        var tokensGenerated: Int?
+        var promptTokens: Int?
+        var activeRequests: Int?
+        var deferredRequests: Int?
+        var slots: Int?
+    }
+
+    var servers = 0
+    var online = 0
+    var throughput = 0.0
+    var tokensGenerated = 0
+    var promptTokens = 0
+    var activeRequests = 0
+    var deferredRequests = 0
+    var slots: (busy: Int, total: Int) = (0, 0)
+
+    init(_ figures: [Figures]) {
+        servers = figures.count
+        for server in figures {
+            if server.online { online += 1 }
+            throughput += server.throughput ?? 0
+            tokensGenerated += server.tokensGenerated ?? 0
+            promptTokens += server.promptTokens ?? 0
+            activeRequests += server.activeRequests ?? 0
+            deferredRequests += server.deferredRequests ?? 0
+            if server.online, let count = server.slots {
+                slots.busy += min(count, server.activeRequests ?? 0)
+                slots.total += count
+            }
+        }
+    }
+}
+
+extension MonitorTotals.Figures {
+    init(_ server: ServerSnapshot) {
+        self.init(online: server.isUp, throughput: server.generationTPS, tokensGenerated: server.tokensGenerated,
+                  promptTokens: server.promptTokens, activeRequests: server.activeRequests,
+                  deferredRequests: server.deferredRequests, slots: server.slots)
+    }
+
+    init(_ server: StatusReport.Server) {
+        self.init(online: server.status == "online", throughput: server.generationTPS, tokensGenerated: server.tokensGenerated,
+                  promptTokens: server.promptTokens, activeRequests: server.activeRequests,
+                  deferredRequests: server.deferredRequests, slots: server.slots)
     }
 }
 
