@@ -37,6 +37,7 @@ enum Tests {
         averages()
         ledger()
         agentReports()
+        cloudMatch()
         print(failures == 0 ? "\(checks) checks passed." : "\(failures) of \(checks) checks failed.")
         exit(failures == 0 ? 0 : 1)
     }
@@ -362,6 +363,8 @@ enum Tests {
         let empty = LemonadeEngine.reading(health: ["status": "ok", "model_loaded": NSNull(), "all_models_loaded": [Any]()], stats: nil, system: nil)
         equal(empty.model, "No model loaded", "nothing loaded")
         equal(LemonadeEngine.flag(["-c"], in: ["x", "-c"]), nil, "flag without a value")
+    }
+
     static func ninfer() {
         let metrics = """
         # HELP ninfer_engine_ready Whether Engine can accept work.
@@ -475,6 +478,32 @@ enum Tests {
         equal(average.memoryPercent, 50, "memory mean")
         equal(average.throughput["a"], 20, "throughput mean")
         equal(average.throughput["b"], 10, "a server absent from a sample counts as zero there")
+    }
+
+    static func cloudMatch() {
+        func model(_ id: String, _ input: Double = 1, hf: String? = nil) -> CloudModel {
+            CloudModel(id: id, name: id, input: input, cachedInput: nil, output: input, huggingFaceID: hf)
+        }
+        let models = [
+            model("qwen/qwen3.8-flash-next"), model("qwen/qwen3.8-flash"), model("qwen/qwen3.8-flash-next:free", 0),
+            model("qwen/qwen3.6-27b"), model("qwen/qwen3.6-35b"),
+            model("qwen/qwen3-30b-a3b", hf: "Qwen/Qwen3-30B-A3B"), model("meta-llama/llama-3.3-70b-instruct"),
+        ]
+        func found(_ local: String) -> String? { CloudPrices.match(for: local, in: models)?.model.id }
+        func closest(_ local: String) -> Bool? { CloudPrices.match(for: local, in: models)?.closest }
+
+        equal(found("mlx-community/Qwen3-30B-A3B-4bit"), "qwen/qwen3-30b-a3b", "quant suffix dropped")
+        equal(closest("mlx-community/Qwen3-30B-A3B-4bit"), false, "an exact match is not marked closest")
+        equal(found("Llama-3.3-70B-Instruct-Q4_K_M.gguf"), "meta-llama/llama-3.3-70b-instruct", "loose match")
+        equal(found("qwen3.6-27b-oQ4e-MTP"), "qwen/qwen3.6-27b", "trailing build tags dropped")
+        equal(closest("qwen3.6-27b-oQ4e-MTP"), true, "a dropped tag is marked closest")
+        equal(found("Swift1.5-Qwen3.8-Flash-Next-oQ8e-fp16-mtp"), "qwen/qwen3.8-flash-next",
+              "a fine-tune's leading tag and build tags in the middle are skipped, the longest name wins")
+        equal(closest("Swift1.5-Qwen3.8-Flash-Next-oQ8e-fp16-mtp"), true, "a fine-tune is marked closest")
+        equal(found("MyTune-Qwen3.6-27B-v2"), "qwen/qwen3.6-27b", "a leading tag before a sized name")
+        equal(found("qwen3.6-120b-oQ4e"), nil, "never a different size of the model")
+        equal(found("Swift1.5-Qwen3.8-oQ8e"), nil, "a name part alone matches nothing")
+        equal(found("totally-unknown-model"), nil, "no match")
     }
 
     @MainActor static func ledger() {
