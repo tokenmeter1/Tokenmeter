@@ -1,6 +1,7 @@
 // Gizmo's lines, by trigger and humor mode. Placeholders in braces are filled in by `GizmoPersonality.fill`:
 // {tokens} {input} {output} {streak} {record} {comparison} {model} {hours} {stars} {next}, and for what the
-// Doctor found {problem} (a sentence without its full stop) and {fix} (a full sentence).
+// Doctor found {problem} (a sentence without its full stop) and {fix} (a full sentence), and {title} for a
+// specialty's title just earned.
 // A line is identified by trigger, mode and position, so add new lines at the end of their list to keep
 // "recently shown" pointing at the right ones.
 
@@ -354,6 +355,32 @@ extension GizmoPersonality {
                 #"Incident report, severity pending: {problem}. {fix}"#,
                 #"Operations wishes to escalate the following: {problem}. Please action at your earliest convenience."#,
                 #"Our mechanic (also me) has completed an inspection. {problem}. {fix}"#,
+            ],
+        ],
+        .specialty: [
+            .sarcastic: [
+                #"You're now a {title}. Earned by doing less, better. I didn't know you had it in you."#,
+                #"New title: {title}. Not a single extra token burned for it. Suspicious, but I'll allow it."#,
+                #"{title}. Put it on a business card. I'll wait."#,
+                #"Congratulations, {title}. Efficiency looks good on you. Unexpected, but good."#,
+            ],
+            .wholesome: [
+                #"You earned a new title: {title}! Not for doing more, for doing it well."#,
+                #"{title}! I'm framing this one. You were kind to the machines and it shows."#,
+                #"Look at that, you're a {title} now. The servers and I are so proud."#,
+                #"New title unlocked: {title}. Careful work, day after day. That's you."#,
+            ],
+            .unhinged: [
+                #"ALL RISE FOR THE {title}. THE MACHINES BOW. I BOW. THE FANS SPIN IN SALUTE."#,
+                #"You are now {title} and I have told every process on this machine."#,
+                #"{title}! I ENGRAVED IT ON THE HEATSINK. IT WAS HOT. WORTH IT."#,
+                #"The prophecy spoke of a {title}. It's you. It was always you."#,
+            ],
+            .corporate: [
+                #"HR is pleased to confirm your promotion to {title}, effective immediately. Compensation unchanged."#,
+                #"Your efficiency KPIs have triggered a title change: {title}. Please update your email signature."#,
+                #"In recognition of doing more with less, you are hereby designated {title}."#,
+                #"New certification on file: {title}. A badge will be issued pending procurement."#,
             ],
         ],
     ]

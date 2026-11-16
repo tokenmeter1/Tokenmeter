@@ -144,7 +144,7 @@ extension TokenmeterService {
             case "close": gizmo.pageClosed()
             case "seen": gizmo.markAllSeen()
             case "wear":
-                guard let accessory = GizmoAccessory(rawValue: value), gizmo.ledger.accessories.contains(value) else {
+                guard let accessory = GizmoAccessory(rawValue: value), gizmo.unlockedAccessories.contains(value) else {
                     return .text("That accessory isn't unlocked.\n", code: 400)
                 }
                 gizmo.toggle(accessory)
@@ -516,6 +516,18 @@ extension TokenmeterService {
         struct Choice: Encodable {
             let id: String, title: String
         }
+        /// An efficiency specialty: the title held (or the first one to earn), what counts toward it and how far along.
+        struct Specialty: Encodable {
+            let id: String
+            let title: String
+            /// Titles earned, 0 to 3.
+            let tier: Int
+            let rule: String
+            let detail: String
+            let fraction: Double
+            /// "Today counts so far", "Today doesn't count yet" or "".
+            let today: String
+        }
         struct Settings: Encodable {
             let preset: String
             let presets: [Choice]
@@ -557,6 +569,8 @@ extension TokenmeterService {
         let announcement: String
         let wardrobeDetail: String
         let wardrobe: [Accessory]
+        let specialtiesNote: String
+        let specialties: [Specialty]
         let settings: Settings
 
         @MainActor init() {
@@ -613,7 +627,7 @@ extension TokenmeterService {
                         : missionGoldToday > 0 ? "\(rewards.gold) from stars, \(missionGoldToday) from missions"
                         : "1 for every \(GizmoEconomy.starsPerGold) stars", star: "gold"),
                 Tile(title: "LIFETIME", value: compactTokens(ledger.lifetime),
-                     detail: "\(TokenmeterService.grouped(ledger.gold + gizmo.missionGold)) gold · \(ledger.trophies) \(ledger.trophies == 1 ? "trophy" : "trophies")",
+                     detail: "\(TokenmeterService.grouped(ledger.gold + gizmo.missionGold + gizmo.specialtyGold)) gold · \(ledger.trophies) \(ledger.trophies == 1 ? "trophy" : "trophies")",
                      star: ""),
             ]
 
@@ -671,12 +685,17 @@ extension TokenmeterService {
             self.locked = locked
             announcement = gizmo.announcement
 
-            let unlocked = Set(ledger.accessories)
+            let unlocked = Set(gizmo.unlockedAccessories)
+            specialtiesNote = GizmoSpecialtyText.note
+            specialties = gizmo.specialties.map {
+                Specialty(id: $0.specialty.rawValue, title: $0.title ?? $0.specialty.titles[0], tier: $0.tier, rule: $0.specialty.rule,
+                          detail: GizmoSpecialtyText.detail($0), fraction: $0.fraction, today: GizmoSpecialtyText.today($0))
+            }
             wardrobeDetail = "\(unlocked.count) of \(GizmoAccessory.allCases.count) unlocked · one per slot"
             wardrobe = GizmoAccessory.allCases.map { accessory in
                 let owned = unlocked.contains(accessory.rawValue), worn = outfit.contains(accessory)
                 return Accessory(name: accessory.rawValue, slot: accessory.slot.rawValue, owned: owned, wearing: worn,
-                                 detail: owned ? (worn ? "Wearing" : "In the closet") : "Level \(accessory.level)")
+                                 detail: owned ? (worn ? "Wearing" : "In the closet") : accessory.unlockedBy)
             }
 
             let set = gizmo.state.economy

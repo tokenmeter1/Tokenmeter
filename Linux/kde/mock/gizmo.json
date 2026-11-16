@@ -5,7 +5,9 @@
  "wearing": [
   "Spare Antenna",
   "Studio Headphones",
-  "Racing Scarf"
+  "Racing Scarf",
+  "Wizard Hat",
+  "Night Lantern"
  ],
  "heroDetail": "Stage 2 of 4 · Gizmo Mk II · wearing the Racing Scarf",
  "speech": "Oh good. More tokens. I was getting bored.",
@@ -175,7 +177,7 @@
   }
  ],
  "announcement": "Today your models wrote about as much as a long magazine feature. Nobody asked them to. Well. You did.",
- "wardrobeDetail": "4 of 10 unlocked · one per slot",
+ "wardrobeDetail": "6 of 15 unlocked · one per slot",
  "wardrobe": [
   {
    "name": "Spare Antenna",
@@ -246,6 +248,41 @@
    "owned": false,
    "wearing": false,
    "detail": "Level 13"
+  },
+  {
+   "name": "Wizard Hat",
+   "slot": "head",
+   "owned": true,
+   "wearing": true,
+   "detail": "Wearing"
+  },
+  {
+   "name": "Leaf Sprout",
+   "slot": "antenna",
+   "owned": false,
+   "wearing": false,
+   "detail": "Green Knight"
+  },
+  {
+   "name": "Slayer's Sword",
+   "slot": "back",
+   "owned": false,
+   "wearing": false,
+   "detail": "Idle Hunter"
+  },
+  {
+   "name": "Night Lantern",
+   "slot": "hand",
+   "owned": true,
+   "wearing": true,
+   "detail": "Wearing"
+  },
+  {
+   "name": "Trusty Wrench",
+   "slot": "hand",
+   "owned": false,
+   "wearing": false,
+   "detail": "Mechanic"
   }
  ],
  "settings": {
@@ -303,5 +340,53 @@
   ],
   "humorNote": "Rotate daily switches between Sarcastic, Wholesome, Unhinged and Corporate parody each day. Gizmo doesn’t repeat any of the last 50 lines it said.",
   "notify": false
- }
+ },
+ "specialtiesNote": "Titles for working well, not for working more. Only finished days count, and each needs a real day's work first. Stars and missions are unchanged.",
+ "specialties": [
+  {
+   "id": "cache",
+   "title": "Cache Whisperer",
+   "tier": 2,
+   "rule": "A day with at least half of the input served from the prompt cache",
+   "detail": "14 of 30 days · next: Cache Wizard (+10 gold)",
+   "fraction": 0.2,
+   "today": "Today counts so far"
+  },
+  {
+   "id": "green",
+   "title": "Green Thumb",
+   "tier": 1,
+   "rule": "A day with 10% more tokens per watt-hour than your last two weeks",
+   "detail": "4 of 10 days · next: Green Knight (+5 gold, unlocks the Leaf Sprout)",
+   "fraction": 0.14,
+   "today": "Today doesn’t count yet"
+  },
+  {
+   "id": "idle",
+   "title": "Idle Spotter",
+   "tier": 0,
+   "rule": "A day's work with models sitting loaded and unused for under two hours",
+   "detail": "1 of 3 days · next: Idle Spotter (+2 gold)",
+   "fraction": 0.33,
+   "today": ""
+  },
+  {
+   "id": "night",
+   "title": "Night Watch",
+   "tier": 2,
+   "rule": "A day with at least half of the work done between 22:00 and 06:00",
+   "detail": "11 of 30 days · next: Night Shift Operator (+10 gold)",
+   "fraction": 0.05,
+   "today": "Today doesn’t count yet"
+  },
+  {
+   "id": "fixer",
+   "title": "Tinkerer",
+   "tier": 1,
+   "rule": "A slowdown the Doctor saw on three days, gone for a week of work",
+   "detail": "1 of 3 fixes · next: Mechanic (+5 gold, unlocks the Trusty Wrench)",
+   "fraction": 0,
+   "today": ""
+  }
+ ]
 }

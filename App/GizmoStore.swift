@@ -98,6 +98,8 @@ final class GizmoStore: ObservableObject {
     @Published private(set) var typicalDay = 0
     /// The bottom card's line, picked each time the page opens.
     @Published private(set) var announcement = ""
+    /// The efficiency specialties, counted from the histories of every connected machine.
+    @Published private(set) var specialties: [GizmoSpecialtyProgress] = []
 
     /// On first launch, everything earned before Gizmo existed is marked seen except this many of the biggest
     /// awards, which Gizmo presents as a catch-up.
@@ -172,7 +174,14 @@ final class GizmoStore: ObservableObject {
     private var todayKey: String { UsageStore.dayFormat.string(from: Date()) }
 
     /// What Gizmo is wearing.
-    var outfit: [GizmoAccessory] { GizmoAccessory.outfit(unlocked: ledger.accessories, choices: state.outfit) }
+    var outfit: [GizmoAccessory] { GizmoAccessory.outfit(unlocked: unlockedAccessories, choices: state.outfit) }
+
+    /// What levels have unlocked, then what specialties have.
+    var unlockedAccessories: [String] {
+        ledger.accessories + specialties.filter { $0.tier >= GizmoSpecialty.accessoryTier }.map(\.specialty.accessory.rawValue)
+    }
+    /// Gold from specialty titles.
+    var specialtyGold: Int { specialties.map(\.gold).reduce(0, +) }
 
     /// Wears `accessory`, taking off whatever was in its slot; or takes it off if it's already worn.
     func toggle(_ accessory: GizmoAccessory) {
@@ -332,8 +341,18 @@ final class GizmoStore: ObservableObject {
         if typical != typicalDay { typicalDay = typical }
         ensureBoard()
         let finished = checkMissions()
-        guard react else { return }
+        let titles = refreshSpecialties()
+        guard react else {
+            // Titles already earned when Gizmo first counts them are on the page, not announced one by one.
+            if !titles.isEmpty { state.seen.formUnion(titles.map(\.id)); save() }
+            return
+        }
         if let finished { say(finished) }
+        if historiesSettled, let best = titles.max(by: { $0.tier < $1.tier }) {
+            state.seen.formUnion(titles.map(\.id))
+            say(.specialty) { $0.title = best.title }
+            save()
+        }
         // Until the connected machines' histories are in, a new award may only be new because their usage is missing.
         guard historiesSettled else { return }
         let fresh = next.awards.filter { $0.day == todayKey && !before.contains($0.id) }
@@ -344,6 +363,22 @@ final class GizmoStore: ObservableObject {
             let previousBest = days.filter { $0.key < todayKey }.map(\.value.total).max()
             say(.dailyRecord) { $0.record = previousBest }
         }
+    }
+
+    /// Counts the specialties again, and answers the titles nobody has been told about yet.
+    private func refreshSpecialties() -> [(id: String, tier: Int, title: String)] {
+        let next = GizmoSpecialties.progress(GizmoSpecialties.Inputs(
+            history: history, activity: FleetStore.shared.activity(.all), troubles: DoctorLog.shared.troubles,
+            economy: state.economy, today: todayKey))
+        if next != specialties { specialties = next }
+        var fresh: [(id: String, tier: Int, title: String)] = []
+        for progress in next where progress.tier > 0 {
+            for tier in 1...progress.tier {
+                let id = GizmoSpecialtyProgress.awardID(progress.specialty, tier: tier)
+                if !state.seen.contains(id) { fresh.append((id, tier, progress.specialty.titles[tier - 1])) }
+            }
+        }
+        return fresh
     }
 
     // MARK: Other machines

@@ -299,6 +299,7 @@ final class DoctorStore {
         latest = Doctor.diagnose(Doctor.Input(stats: machine.current, recent: machine.history.recent, minutes: machine.history.minutes,
                                               servers: EngineMonitor.shared.servers.map(StatusReport.server),
                                               rows: Array(rows[first...]), now: now))
+        DoctorLog.shared.note(latest, at: now)
         return latest
     }
 }

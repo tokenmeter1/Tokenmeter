@@ -9,6 +9,12 @@ Gizmo is a small mascot that turns your token use into rewards.
 - **Stars:** blue for input tokens, purple for output tokens, and gold for every few of those and for missions.
 - **Levels** on lifetime tokens. Each unlocks an accessory, and Gizmo evolves every third level (four stages in all). The **wardrobe** lets you choose what Gizmo wears.
 - **Daily missions**, a weekly goal, streaks, and a trophy for each record day.
+- **Specialties:** titles for working well, beside the stars for working much. A finished day counts toward one when it had a real day's work and met the specialty's rule; volume alone earns nothing here. Three titles each (at 3, 10 and 30 days), with gold for each and an accessory with the second.
+  - **Cache Apprentice, Cache Whisperer, Cache Wizard:** at least half of the day's input came from the prompt cache. Wizard Hat.
+  - **Green Thumb, Green Knight, Green Baron:** 10% more tokens per watt-hour than your own last two weeks. Leaf Sprout.
+  - **Idle Spotter, Idle Hunter, Idle Slayer:** models sat loaded and unused for under two hours. Slayer's Sword.
+  - **Late Shift, Night Watch, Night Shift Operator:** at least half of the work ran between 22:00 and 06:00. Night Lantern.
+  - **Tinkerer, Mechanic, Master Mechanic** (at 1, 3 and 10 fixes): a slowdown the Doctor saw on three days stayed away for a week of work. Trusty Wrench. Counted on each machine from what its own Doctor saw.
 - **Personality:** Gizmo bobs, blinks and hops when it has something to say, with lines that react to what your servers are doing. Pick a humor mode: Sarcastic, Wholesome, Unhinged, Corporate parody, or a different one each day.
 
 Rewards are worked out from your usage history, so they include the days before Gizmo arrived.

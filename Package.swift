@@ -23,6 +23,7 @@ let sources = [
     "App/GizmoMissions.swift",
     "App/GizmoPersonality.swift",
     "App/GizmoRewards.swift",
+    "App/GizmoSpecialties.swift",
     "App/GizmoStore.swift",
     "App/GizmoSync.swift",
     "App/HTTPEngine.swift",
