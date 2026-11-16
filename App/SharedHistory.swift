@@ -19,6 +19,10 @@ struct SharedHistory: Codable {
     /// The setting that lets other machines read it. Off unless switched on.
     static let key = "shareUsageHistory"
     static let rowLimit = 30_000
+    /// The header a reading machine names itself in.
+    static let readerHeader = "X-Tokenmeter-Host"
+    /// The machines that read this one's history lately, by the name they gave, with when they last did.
+    @MainActor static var readers: [String: Date] = [:]
 
     var schema = 1
     /// The machine's name for itself.
@@ -60,6 +64,9 @@ struct SharedHistory: Codable {
         StatusEndpoint.shared.route("GET", path) { request in
             guard isShared else {
                 return .text("This machine doesn't share its usage history. Switch on Share Usage History in its Tokenmeter settings.\n", code: 403)
+            }
+            if let reader = request.headers[readerHeader.lowercased()]?.trimmingCharacters(in: .whitespaces), !reader.isEmpty {
+                readers[String(reader.prefix(100))] = Date()
             }
             var since = 0.0
             for item in request.query.split(separator: "&") where item.hasPrefix("since=") {
@@ -186,26 +193,53 @@ extension FleetStore {
         return twice
     }
 
+    /// Another machine's history, with its server days this machine or an earlier one counts too (see
+    /// `countedTwice`) and the names this machine would file each of its servers under.
+    struct Shared {
+        let history: SharedHistory
+        let twice: [String: Set<String>]
+        let names: (String) -> [String]
+    }
+
+    /// Every machine's days together. A server day two machines both count is counted once, and the fuller count
+    /// stands: a Linux machine watching a Mac's server over the network only counts while it runs and can see,
+    /// while the Mac running the server counts all of it.
+    static func combined(own: [String: DayUsage], ownServers: [String: [String: DayUsage]], others: [Shared]) -> [String: DayUsage] {
+        var days = own
+        // This machine's server days that gave way to another machine's fuller count.
+        var givenWay: Set<String> = []
+        for other in others {
+            for (day, usage) in other.history.days {
+                var usage = usage
+                for (server, taken) in other.twice where taken.contains(day) {
+                    guard let counted = other.history.servers[server]?[day] else { continue }
+                    let mine = other.names(server).first { ownServers[$0]?[day] != nil }
+                    if let mine, let count = ownServers[mine]?[day], counted.total > count.total {
+                        if givenWay.insert(mine + "|" + day).inserted { days[day] = days[day]?.subtracting(count) }
+                    } else {
+                        usage = usage.subtracting(counted)
+                    }
+                }
+                guard usage.total > 0 else { continue }
+                days[day] = days[day]?.adding(usage) ?? usage
+            }
+        }
+        return days
+    }
+
     /// The tokens counted by day: this machine's, one other machine's, or everyone's with nothing counted twice.
     func usage(_ scope: MachineScope) -> UsageHistory {
         switch resolved(scope) {
         case .here: return UsageStore.shared.history
         case .machine(let address): return UsageHistory(days: histories[address]?.days ?? [:])
         case .all:
-            var days = UsageStore.shared.days
             let twice = countedTwice()
-            for peer in peers {
-                guard let history = histories[peer.address] else { continue }
-                for (day, usage) in history.days {
-                    var usage = usage
-                    for (server, taken) in twice[peer.address] ?? [:] where taken.contains(day) {
-                        if let counted = history.servers[server]?[day] { usage = usage.subtracting(counted) }
-                    }
-                    guard usage.total > 0 else { continue }
-                    days[day] = days[day]?.adding(usage) ?? usage
-                }
+            let others = peers.compactMap { peer -> Shared? in
+                guard let history = histories[peer.address] else { return nil }
+                let host = peer.report?.host ?? history.host
+                return Shared(history: history, twice: twice[peer.address] ?? [:], names: { self.names(for: $0, on: peer, called: host) })
             }
-            return UsageHistory(days: days)
+            return UsageHistory(days: Self.combined(own: UsageStore.shared.days, ownServers: UsageStore.shared.servers, others: others))
         }
     }
 

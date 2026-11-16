@@ -43,6 +43,7 @@ enum Tests {
         requestServers()
         monitorTotals()
         gizmoSync()
+        combinedUsage()
         systemFiles()
         doctor()
         print(failures == 0 ? "\(checks) checks passed." : "\(failures) of \(checks) checks failed.")

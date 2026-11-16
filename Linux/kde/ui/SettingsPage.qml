@@ -355,6 +355,15 @@ Flickable {
         }
 
         Section {
+            title: "Gizmo on Other Machines"
+            visible: page.gizmo !== null && (page.gizmo.settings.sync || []).length > 0
+            Repeater {
+                model: page.gizmo ? (page.gizmo.settings.sync || []) : []
+                Label { width: parent.width; wrapMode: Text.Wrap; text: modelData }
+            }
+        }
+
+        Section {
             title: "About"
             note: "Tokenmeter is independent of the projects whose servers it watches, and everything it counts stays on this computer."
             Line { label: "Tokenmeter"; value: page.settings.version ? "Version " + page.settings.version : "for Linux" }
