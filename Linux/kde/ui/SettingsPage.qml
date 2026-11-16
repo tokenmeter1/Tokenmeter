@@ -327,7 +327,7 @@ Flickable {
         Section {
             title: "Gizmo Personality"
             visible: page.gizmo !== null
-            note: (page.gizmo ? page.gizmo.settings.humorNote : "") + " Notifications are off by default, so only the rare moments interrupt you."
+            note: (page.gizmo ? page.gizmo.settings.humorNote : "") + " Notifications are off by default, so only the rare moments interrupt you. Connected machines that share their usage history show one Gizmo: rewards count all their tokens together, and the economy, humor and outfit last chosen on any of them apply to all. Notifications stay on each machine."
             RowLayout {
                 width: parent.width
                 Label { text: "Humor"; Layout.fillWidth: true }
