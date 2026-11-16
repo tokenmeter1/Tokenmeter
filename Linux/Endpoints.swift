@@ -539,6 +539,8 @@ extension TokenmeterService {
             let humors: [Choice]
             let humorNote: String
             let notify: Bool
+            /// A line per connected machine on whether its Gizmo is in step with this one.
+            let sync: [String]
         }
 
         // The hero card.
@@ -716,7 +718,8 @@ extension TokenmeterService {
                 humor: gizmo.state.humor.rawValue,
                 humors: GizmoPersonality.HumorSetting.allCases.map { Choice(id: $0.rawValue, title: $0.title) },
                 humorNote: "Rotate daily switches between Sarcastic, Wholesome, Unhinged and Corporate parody each day. Gizmo doesn’t repeat any of the last \(GizmoPersonality.memory) lines it said.",
-                notify: gizmo.state.notify)
+                notify: gizmo.state.notify,
+                sync: gizmo.syncStatus)
         }
     }
 }

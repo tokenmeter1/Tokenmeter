@@ -400,6 +400,14 @@ struct GizmoSettings: View {
             } footer: {
                 Text("Off by default, so only the rare moments interrupt you. Connected machines that share their usage history show one Gizmo: rewards count all their tokens together, and the economy, humor and outfit last chosen on any of them apply to all. Notifications stay on each machine.")
             }
+            let sync = gizmo.syncStatus
+            if !sync.isEmpty {
+                Section {
+                    ForEach(sync, id: \.self) { Text($0).font(.callout) }
+                } header: {
+                    Text("Other Machines")
+                }
+            }
             Section {
                 Button("Reset Gizmo…", role: .destructive) { confirmingReset = true }
             } footer: {

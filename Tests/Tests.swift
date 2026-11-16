@@ -43,6 +43,7 @@ enum Tests {
         requestServers()
         monitorTotals()
         gizmoSync()
+        combinedUsage()
         systemFiles()
         doctor()
         specialties()
