@@ -72,6 +72,20 @@
    "remoteOnly": false
   },
   {
+   "id": "basalt",
+   "name": "Basalt",
+   "defaultPort": 8080,
+   "note": "Figures come from Basalt's /health and /metrics: live speed, slots, totals, recent requests, experts in VRAM and on disk, model swaps and the GPUs. Add the API key if it was started with --api-key.",
+   "remoteOnly": false
+  },
+  {
+   "id": "strata",
+   "name": "Strata",
+   "defaultPort": 8095,
+   "note": "Figures come from Strata's /health and /metrics: live speed, slots, totals, recent requests, experts in VRAM and the GPU. `strata serve` uses port 8095, the Strata app 8080. Add the API key if it has one (--api-key, STRATA_API_KEY or \"api_key\" in its config).",
+   "remoteOnly": false
+  },
+  {
    "id": "kapitsa",
    "name": "Kapitsa",
    "defaultPort": 8080,

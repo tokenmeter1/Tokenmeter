@@ -46,6 +46,7 @@ let sources = [
     "App/Requests.swift",
     "App/SharedHistory.swift",
     "App/SplashEngine.swift",
+    "App/StrataEngine.swift",
     "App/StatusJSON.swift",
     "App/Usage.swift",
     "App/VLLMEngine.swift",

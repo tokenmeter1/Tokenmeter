@@ -14,6 +14,8 @@
 | [Ollama](https://ollama.com) | port 11434, or the one in `OLLAMA_HOST` | 11434 | yes |
 | [Lemonade](https://lemonade-server.ai) | the port in Lemonade's `config.json` or `LEMONADE_PORT`, 13305, and 8000 (older versions) | 13305 | yes |
 | [NInfer](https://github.com/Neroued/ninfer) (`ninfer-serve`) | Linux: each running `ninfer-serve` on whatever port it uses, with the API key from its command line or config; also 8080 | 8080 | yes (NVIDIA GPU); Mac watches it over the network |
+| [Basalt](https://github.com/jesdga95/basalt) (`basalt serve`) | Linux: each running Basalt server on whatever port it uses, with the API key from its command line; also 8080 | 8080 | yes (NVIDIA Blackwell GPU); Mac watches it over the network |
+| [Strata](https://github.com/Niko1221/Strata) (`strata serve`, the Strata app) | 8095 and 8080 (with `STRATA_API_KEY`); on Linux also each running Strata server on whatever port it uses, with its API key | 8095 | yes |
 
 Servers on their usual ports are found by themselves, however you started them. Nothing to configure.
 
@@ -44,10 +46,13 @@ These run on Apple silicon only, so on Linux you watch them on a Mac: add one on
 - **oMLX, MTPLX, Splash** give the same figures as on the Mac.
 - **Kapitsa** keeps its live figures in a control socket only its own Mac can read, so over the network it shows only which model it serves. For the rest, also run Tokenmeter on that Mac with **Status Endpoint** and **Let Other Machines Read It** on (Settings › General). The Linux service then takes that server's figures from the Mac's Tokenmeter on port 7733.
 
-### Lemonade and NInfer from a Mac
+### Lemonade, NInfer and Basalt from a Mac
 
 - **Lemonade** usually runs on a Windows or Linux PC with an AMD GPU or NPU. Add it on the Mac by the PC's address, and start Lemonade with `--host 0.0.0.0` so it listens on the network. If `LEMONADE_API_KEY` is set, add the key too.
 - **NInfer** needs an NVIDIA GPU on Linux, so the Mac watches it as a server on another machine added under Engines.
+- **Basalt** needs an NVIDIA Blackwell GPU on Linux or Windows, so the Mac watches it the same way. Start it with `--host 0.0.0.0` (and `--api-key`, which it asks for when it listens on the network), and add the key too.
+
+Strata runs on Macs with Apple silicon as well, so a Mac finds its own Strata by itself, and watches one on a PC when you add it by address.
 
 ### Showing a whole other machine
 
@@ -76,6 +81,7 @@ All Machines adds everything up. A server that two machines both watch is counte
 - **llama.cpp:** `GET /health`, `GET /props`, `GET /slots`, and `GET /metrics` **only when `llama-server` runs with `--metrics`** (without it there is no speed or token count).
 - **LM Studio:** `GET /api/v1/models` (or `/api/v0/models` on 0.3.x): loaded models with context and parallel settings. No live speed or token counts; use [proxy mode](Proxy-Mode.md) to count them.
 - **NInfer:** `GET /health`, `GET /metrics` (Prometheus), `GET /v1/models` and `GET /monitor/info`: requests running, waiting, paused and prefilling; prompt, cached and generated tokens; speculative decoding (MTP or DFlash) acceptance; time to first token, queue wait and request time; preemptions and restores; the KV/State context pool and its prefix cache; GPU allocations against the startup budget; free GPU and system memory; expert and media caches; the model's architecture and KV type; and the GPUs it runs on.
+- **Strata** and **Basalt:** `GET /health` (which names the server, so neither is taken for llama.cpp, whose `/props` and `/slots` they also answer) and `GET /metrics` (JSON, what their own Monitor page shows): the state (reading, generating, idle, loading), requests running and waiting, the batch slots, live decode and prefill speed, request and token totals since start with cache reuse and prompt and decode time, the last finished requests one by one (tokens, cache reuse, prompt and decode time, time to first token, speculative draft acceptance), the KV cache type, experts kept in VRAM and the latest request's expert-cache hit rate and PCIe share, and the GPU's memory, load, temperature and power. Strata also gives drafts offered and accepted since start, its conversation cache and repaired tool calls; Basalt the experts read from the SSD, the models it can switch between and the swap under way, and its best decode and prefill speeds. `/metrics` needs the key when the server has one.
 - **Lemonade:** `GET /api/v1/health` (loaded models, context and device), `GET /api/v1/stats` (live speed, time to first token of the last request, request and token totals since start) and `GET /api/v1/system-stats` (GPU memory in use and its size). All three need the key when `LEMONADE_API_KEY` is set. Lemonade before its 2026 releases reports only its last request, so it shows no totals or live speed. The `llama-server` processes Lemonade starts for its models aren't shown as servers of their own.
 - **Ollama:** `GET /api/ps`, `GET /api/version`: models in memory, size, context and GPU share. No live speed or token counts either; use [proxy mode](Proxy-Mode.md).
 
