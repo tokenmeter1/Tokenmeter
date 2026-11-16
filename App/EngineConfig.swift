@@ -16,6 +16,8 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
     case ollama
     case lemonade
     case ninfer
+    case strata
+    case basalt
 
     var id: String { rawValue }
     var displayName: String {
@@ -30,12 +32,15 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
         case .ollama: return "Ollama"
         case .lemonade: return "Lemonade"
         case .ninfer: return "NInfer"
+        case .strata: return "Strata"
+        case .basalt: return "Basalt"
         }
     }
     /// The port the engine serves on unless told otherwise.
     var defaultPort: Int {
         switch self {
-        case .kapitsa, .llamacpp, .ninfer: return 8080
+        case .kapitsa, .llamacpp, .ninfer, .basalt: return 8080
+        case .strata: return 8095
         case .omlx, .mtplx, .splash, .vllm: return 8000
         case .lmstudio: return 1234
         case .ollama: return 11434
@@ -80,6 +85,14 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
             return "NInfer runs on Linux with an NVIDIA GPU: add it by that machine's address (start ninfer-serve with --host 0.0.0.0). Figures come from its /metrics and /monitor/info. Add the API key if it was started with --api-key."
             #else
             return "Figures come from ninfer-serve's /metrics and /monitor/info. Add the API key if it was started with --api-key (or server.api_key in its config)."
+            #endif
+        case .strata:
+            return "Figures come from Strata's /health and /metrics: live speed, slots, totals, recent requests, experts in VRAM and the GPU. `strata serve` uses port 8095, the Strata app 8080. Add the API key if it has one (--api-key, STRATA_API_KEY or \"api_key\" in its config)."
+        case .basalt:
+            #if os(macOS)
+            return "Basalt runs on Linux or Windows with an NVIDIA Blackwell GPU: add it by that machine's address (start it with --host 0.0.0.0). Figures come from its /health and /metrics. Add the API key if it was started with --api-key."
+            #else
+            return "Figures come from Basalt's /health and /metrics: live speed, slots, totals, recent requests, experts in VRAM and on disk, model swaps and the GPUs. Add the API key if it was started with --api-key."
             #endif
         }
     }

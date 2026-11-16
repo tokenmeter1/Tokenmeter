@@ -33,6 +33,7 @@ enum Tests {
         ollama()
         lemonade()
         ninfer()
+        strata()
         addresses()
         averages()
         ledger()
@@ -447,6 +448,118 @@ enum Tests {
         equal(NinferEngine.apiKey(inConfig: "[model]\napi_key = \"no\"\n[server]\nport = 8080\napi_key = \"local-secret\" # set\n"),
               "local-secret", "key from config")
         equal(NinferEngine.apiKey(inConfig: "[server]\napi_key = \"\"\n"), "", "empty key")
+    }
+
+    static func strata() {
+        // From Strata's serve/server.py metrics() and Basalt's serve/service.py metrics(): their /metrics JSON.
+        let strataHealth: [String: Any] = ["status": "ok", "max_context": 131072, "model": "Qwen3.8-Flash-Next", "service": "strata"]
+        let strata: [String: Any] = [
+            "engine": ["model": "Qwen3.8-Flash-Next", "max_context": 131072, "version": "0.1.50", "kv": "int8",
+                       "expert_slots": 9000, "expert_cache_mib": 20480, "drafting": "mtp"] as [String: Any],
+            "live": ["state": "generating", "queued": 1, "tok_s": 42.5, "prompt_tokens": 1000, "generated": 310,
+                     "parallel": 2, "running": 2, "slots": [["slot": 0, "state": "decoding"], ["slot": 1, "state": "idle"]]] as [String: Any],
+            "requests": [
+                ["id": "b", "time": 1_700_000_100.0, "duration_s": 2.0, "finish": "length", "prompt_tokens": 900, "reused": 400,
+                 "output_tokens": 120, "prompt_ms": 250.0, "decode_ms": 2000.0, "decode_tok_s": 60.0, "first_engine_token_s": 0.3,
+                 "hit_rate": 0.9, "pcie_share": 0.05, "drafts_offered": 100, "drafts_accepted": 75],
+                ["id": "a", "time": 1_700_000_000.0, "duration_s": 1.0, "finish": "stop", "prompt_tokens": 100, "reused": 0,
+                 "output_tokens": 10, "prompt_ms": 50.0, "decode_ms": 500.0, "decode_tok_s": 20.0],
+            ] as [[String: Any]],
+            "totals": ["since": 1_699_999_000.0, "requests": 7, "prompt_tokens": 10000, "reused": 4000, "output_tokens": 3000,
+                       "prompt_ms": 2000.0, "decode_ms": 60000.0, "drafts_offered": 400, "drafts_accepted": 300,
+                       "tool_args_repaired": 2] as [String: Any],
+            "hardware": ["gpu_util": 90, "gpu_mem_used": 21_474_836_480.0, "gpu_mem_total": 25_769_803_776.0, "gpu_temp": 70,
+                         "gpu_power": 320.0, "ram_used": 68_719_476_736.0, "ram_total": 103_079_215_104.0] as [String: Any],
+            "hardware_static": ["gpu_name": "NVIDIA GeForce RTX 4090", "gpu_count": 1] as [String: Any],
+            "conversation_cache": ["enabled": true, "requests": 2, "requests_reused": 1] as [String: Any],
+        ]
+        let reading = StrataFamily.parse(metrics: strata, health: strataHealth)
+        expect(reading.identified && reading.detailed, "identified")
+        equal(reading.model, "Qwen3.8-Flash-Next", "model")
+        equal(reading.version, "0.1.50", "version")
+        equal(reading.usableContext, 131072, "context")
+        equal(reading.slots, 2, "batch slots")
+        equal(reading.active, 2, "running")
+        equal(reading.waiting, 1, "queued")
+        equal(reading.generationTPS, 42.5, "live speed")
+        equal(reading.promptTPS, 0, "not reading a prompt")
+        equal(reading.requests, 7, "requests")
+        equal(reading.promptTokens, 10000, "prompt tokens include reused ones")
+        equal(reading.cachedTokens, 4000, "reused")
+        equal(reading.completionTokens, 3000, "output")
+        equal(reading.cacheHitRate, 0.4, "cache share")
+        equal(reading.promptSeconds, 2, "prompt clock")
+        equal(reading.decodeSeconds, 60, "decode clock")
+        equal(reading.startedAt, Date(timeIntervalSince1970: 1_699_999_000), "started")
+        equal(reading.memoryUsedGB, 20, "GPU memory")
+        equal(reading.memoryBudgetGB, 24, "GPU size")
+        equal(reading.drafter, "MTP", "drafter")
+        equal(reading.extras.draftAcceptance, 0.75, "acceptance since start")
+        equal(reading.recentRequests.map(\.finish), ["stop", "length"], "requests oldest first")
+        let last = reading.recentRequests.last
+        equal(last?.id, 1_700_000_100_000, "request id from its start")
+        equal(last?.firstTokenMs, 300, "first token")
+        equal(last?.totalMs, 2000, "duration")
+        equal(last?.acceptance, 0.75, "request acceptance")
+        equal(last?.prefillMs, 250, "prompt time")
+        var figures = Dictionary(uniqueKeysWithValues: reading.extras.figures.map { ($0.id, $0.value) })
+        equal(figures["KV Cache"], "8-bit", "KV")
+        equal(figures["Experts in VRAM"], "9000 · 20.0 GB", "experts")
+        equal(figures["Expert Hits"], "90.0%", "hit rate of the latest request")
+        equal(figures["GPU"], "NVIDIA GeForce RTX 4090", "GPU")
+        equal(figures["Conversation Cache"], "1 / 2 reused", "conversation cache")
+        equal(figures["Tool Args Repaired"], "2", "repairs")
+
+        // Basalt: its own totals names, a slot summary, several GPUs, models and a swap.
+        let basaltHealth: [String: Any] = ["status": "ok", "max_context": 262144, "model": "/m/Qwen3.8-FN-NVFP4-DQ6_K.basalt",
+                                           "service": "basalt", "loading": false, "swap": NSNull()]
+        let basalt: [String: Any] = [
+            "engine": ["model": "/m/Qwen3.8-FN-NVFP4-DQ6_K.basalt", "max_context": 262144,
+                       "spill": ["experts": 120, "total": 15360, "bytes": 3.0e9] as [String: Any]] as [String: Any],
+            "live": ["state": "reading", "queued": 0, "prefill_tok_s_mean": 1800.0,
+                     "slots": ["total": 4, "active": 1, "queue_depth": 0] as [String: Any]] as [String: Any],
+            "requests": [["time": 1_700_000_000.0, "duration_s": 3.0, "finish": "stop", "prompt_tokens": 500, "reused": 100,
+                          "output_tokens": 200, "prompt_ms": 100.0, "decode_tok_s": 100.0, "ttft_s": 0.2, "draft_len": 2.5,
+                          "drafts_offered": 80, "drafts_accepted": 60, "ssd_share": 0.02]] as [[String: Any]],
+            "totals": ["since": 1_699_999_000, "requests": 3, "prompt": 1500, "reused": 300, "written": 600,
+                       "prompt_ms": 300.0, "decode_ms": 6000.0] as [String: Any],
+            "hardware": ["gpus": [["index": 0, "mem_used": 10_737_418_240.0, "mem_total": 34_359_738_368.0, "temp": 60, "power": 300.0],
+                                  ["index": 1, "mem_used": 10_737_418_240.0, "mem_total": 34_359_738_368.0, "temp": 65, "power": 200.0]]
+                         as [[String: Any]]] as [String: Any],
+            "hardware_static": ["gpus": [["index": 0, "name": "NVIDIA GeForce RTX 5090"]] as [[String: Any]]] as [String: Any],
+            "best": ["decode": ["tok_s": 120.0] as [String: Any]] as [String: Any],
+            "models": [["id": "a", "status": ["value": "loaded"]], ["id": "b", "status": ["value": "unloaded"]]] as [[String: Any]],
+            "swap": ["from": "a", "to": "/m/DeepSeek.basalt", "phase": "unloading"] as [String: Any],
+        ]
+        let b = StrataFamily.parse(metrics: basalt, health: basaltHealth)
+        equal(b.model, "Qwen3.8-FN-NVFP4-DQ6_K", "model file's name")
+        equal(b.slots, 4, "slots")
+        equal(b.active, 1, "active")
+        equal(b.promptTPS, 1800, "reading a prompt")
+        equal(b.generationTPS, 0, "not generating")
+        equal(b.promptTokens, 1500, "prompt total")
+        equal(b.completionTokens, 600, "written")
+        equal(b.memoryUsedGB, 20, "both GPUs' memory")
+        equal(b.memoryBudgetGB, 64, "both GPUs' size")
+        equal(b.extras.speculation?.scope, "recent requests", "drafts from the requests")
+        equal(b.draftYield, 2.5, "tokens per window")
+        equal(b.recentRequests.first?.decodeMs, 2000, "decode time from speed")
+        equal(b.warning, "Switching to DeepSeek (unloading).", "swap")
+        figures = Dictionary(uniqueKeysWithValues: b.extras.figures.map { ($0.id, $0.value) })
+        equal(figures["Experts on SSD"], "120 / 15K", "spill")
+        equal(figures["GPU"], "2 × NVIDIA GeForce RTX 5090", "GPUs")
+        equal(figures["GPU Temp"], "65", "hottest GPU")
+        equal(figures["GPU Power"], "500", "both GPUs' power")
+        equal(figures["Models"], "1 / 2 loaded", "models")
+        equal(figures["Best Decode"], "120.0", "best decode")
+
+        // Without the key: identified from /health, with what it tells.
+        let locked = StrataFamily.parse(metrics: nil, health: strataHealth)
+        expect(locked.identified && !locked.detailed, "health alone")
+        equal(StrataFamily.apiKey(in: ["python", "-m", "serve.server", "--api-key=k1"]), "k1", "key from the command line")
+        expect(StrataFamily.isServer(["python3", "-m", "serve.server", "--engine-bin", "/opt/basalt/bin/basalt"], named: "basalt"), "Basalt's server")
+        expect(StrataFamily.isServer(["/home/j/Strata/.venv/bin/python", "strata.py", "serve"], named: "strata"), "Strata's serve")
+        expect(!StrataFamily.isServer(["python3", "-m", "serve.server"], named: "strata"), "someone else's serve.server")
     }
 
     static func addresses() {
