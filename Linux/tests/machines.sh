@@ -97,7 +97,7 @@ curl -sf $here/machines | field '"engines" in d["machines"][0]["report"]' | grep
 if curl -sf -m 3 "http://$address:7744/shared/history" >/dev/null; then fail "the usage history was readable before it was shared"; fi
 total='sum(day["prompt"] + day["output"] for day in d["days"].values())'
 curl -sf -X POST http://127.0.0.1:7744/settings -d '{"shareHistory":true}' | field 'd["shareHistory"]' | grep -q True || fail "sharing the history wasn't switched on"
-curl -sf -m 5 "http://$address:7744/shared/history?since=0" | field 'sorted(d)' | grep -q "'activity', 'days', 'host', 'rows', 'schema', 'servers'" || fail "the shared history didn't answer"
+curl -sf -m 5 "http://$address:7744/shared/history?since=0" | field 'sorted(d)' | grep -q "'activity', 'days', 'gizmo', 'host', 'rows', 'schema', 'servers'" || fail "the shared history didn't answer"
 if curl -sf -m 3 -X POST http://$address:7744/settings -d '{"shareHistory":false}' >/dev/null; then fail "history sharing was changed from the network"; fi
 for try in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
   sleep 3

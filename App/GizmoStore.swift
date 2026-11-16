@@ -46,8 +46,11 @@ struct GizmoState: Codable, Equatable {
     var weeksDone: [String: Date] = [:]
     /// What Gizmo wears in each slot, by slot: an accessory's name, or "none". A slot left out wears the newest one.
     var outfit: [String: String] = [:]
-    /// Post a notification for trophies, levels and evolutions.
+    /// Post a notification for trophies, levels and evolutions. This machine's alone: never synced.
     var notify = false
+    /// When the economy, humor and outfit were last chosen by hand, here or on a connected machine, so the
+    /// latest choice wins everywhere (see `GizmoShare`).
+    var changed: [String: Date] = [:]
 
     static let sizesKept = 200
     static let boardsKept = 90
@@ -57,7 +60,7 @@ struct GizmoState: Codable, Equatable {
     // Tolerates missing fields, so a file from an older or newer version still loads.
     private enum CodingKeys: String, CodingKey {
         case economy, seen, backfilledAt, humor, recentLines, speech, promptSizes, outputSizes, lastActivity, lastStreak
-        case notedStarDay, notedCapDay, notedLateNight, boards, weeksDone, outfit, notify
+        case notedStarDay, notedCapDay, notedLateNight, boards, weeksDone, outfit, notify, changed
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -78,6 +81,7 @@ struct GizmoState: Codable, Equatable {
         weeksDone = (try? c.decodeIfPresent([String: Date].self, forKey: .weeksDone)) ?? [:]
         outfit = (try? c.decodeIfPresent([String: String].self, forKey: .outfit)) ?? [:]
         notify = (try? c.decodeIfPresent(Bool.self, forKey: .notify)) ?? false
+        changed = (try? c.decodeIfPresent([String: Date].self, forKey: .changed)) ?? [:]
     }
 }
 
@@ -110,6 +114,7 @@ final class GizmoStore: ObservableObject {
     private static var url: URL { AppPaths.support.appendingPathComponent("gizmo.json") }
     private var watching: Set<AnyCancellable> = []
     private var pageVisible = false
+    private let launched = Date()
     #if canImport(Darwin)
     private var idleTimer: Timer?
     #else
@@ -127,10 +132,17 @@ final class GizmoStore: ObservableObject {
             }
         }
         let usage = UsageStore.shared
-        if state.backfilledAt == nil { backfill(usage.days) } else { refresh(usage.days, react: false) }
+        if state.backfilledAt == nil { backfill(history) } else { refresh(history, react: false) }
         // Days first, so the ledger is current when the request's own reactions are worked out.
-        usage.$days.dropFirst().receive(on: RunLoop.main).sink { [weak self] days in self?.refresh(days, react: true) }.store(in: &watching)
+        usage.$days.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+            guard let self else { return }
+            self.refresh(self.history, react: true)
+        }.store(in: &watching)
         usage.counted.receive(on: RunLoop.main).sink { [weak self] event in self?.handle(event) }.store(in: &watching)
+        // Another machine's history (and its Gizmo) came in.
+        FleetStore.shared.$historyVersion.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.historiesChanged()
+        }.store(in: &watching)
         #if canImport(Darwin)
         idleTimer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkQuiet() }
@@ -146,8 +158,15 @@ final class GizmoStore: ObservableObject {
         #endif
     }
 
-    /// Today's use.
-    var today: DayUsage { UsageStore.shared.usage(on: Date()) ?? DayUsage() }
+    /// Every connected machine's use that shares its history, with nothing counted twice, or this machine's alone
+    /// when none does. Gizmo earns from all of it, so every machine shows the same Gizmo.
+    var history: [String: DayUsage] {
+        let fleet = FleetStore.shared
+        return fleet.histories.isEmpty ? UsageStore.shared.days : fleet.usage(.all).days
+    }
+
+    /// Today's use, on every machine.
+    var today: DayUsage { history[todayKey] ?? DayUsage() }
     var todayRewards: GizmoLedger.Day { ledger.days[todayKey] ?? GizmoLedger.Day() }
     var mode: GizmoPersonality.HumorMode { state.humor.mode() }
     private var todayKey: String { UsageStore.dayFormat.string(from: Date()) }
@@ -158,6 +177,7 @@ final class GizmoStore: ObservableObject {
     /// Wears `accessory`, taking off whatever was in its slot; or takes it off if it's already worn.
     func toggle(_ accessory: GizmoAccessory) {
         state.outfit[accessory.slot.rawValue] = outfit.contains(accessory) ? "none" : accessory.rawValue
+        state.changed["outfit"] = Date()
         save()
     }
 
@@ -180,7 +200,7 @@ final class GizmoStore: ObservableObject {
 
     var missionInputs: GizmoMissionInputs {
         let today = self.today, active = todayRewards.active, target = 3
-        let servers = UsageStore.shared.servers.values.filter { ($0[todayKey]?.total ?? 0) > 0 }.count
+        let servers = Self.serversUsed(on: todayKey)
         return GizmoMissionInputs(today: today, starStreak: active ? ledger.currentStreak : min(ledger.currentStreak, target - 1),
                                   serversToday: servers)
     }
@@ -223,8 +243,9 @@ final class GizmoStore: ObservableObject {
 
     /// Picks another economy. Everything is repriced from the history, so stars stay comparable.
     func setPreset(_ preset: GizmoEconomy.Preset) {
-        state.economy = GizmoEconomy.make(preset, from: UsageStore.shared.days)
-        refresh(UsageStore.shared.days, react: false)
+        state.economy = GizmoEconomy.make(preset, from: history)
+        state.changed["economy"] = Date()
+        refresh(history, react: false)
         say(.recalibration)
         save()
     }
@@ -234,6 +255,7 @@ final class GizmoStore: ObservableObject {
 
     func setHumor(_ humor: GizmoPersonality.HumorSetting) {
         state.humor = humor
+        state.changed["humor"] = Date()
         say(.pageOpen, force: true)
         pickAnnouncement()
         save()
@@ -241,10 +263,11 @@ final class GizmoStore: ObservableObject {
 
     /// Forgets what was seen and fills in the history again, as on first launch.
     func reset() {
-        let humor = state.humor
+        let kept = state
         state = GizmoState()
-        state.humor = humor
-        backfill(UsageStore.shared.days)
+        state.humor = kept.humor
+        state.changed = kept.changed
+        backfill(history)
     }
 
     // MARK: Rewards
@@ -275,6 +298,8 @@ final class GizmoStore: ObservableObject {
         let finished = checkMissions()
         guard react else { return }
         if let finished { say(finished) }
+        // Until the connected machines' histories are in, a new award may only be new because their usage is missing.
+        guard historiesSettled else { return }
         let fresh = next.awards.filter { $0.day == todayKey && !before.contains($0.id) }
         defer { notify(fresh) }
         if fresh.contains(where: { $0.kind == .level || $0.kind == .evolution }) {
@@ -285,14 +310,53 @@ final class GizmoStore: ObservableObject {
         }
     }
 
+    // MARK: Other machines
+
+    /// What this machine hands the others with its shared history.
+    var share: GizmoShare { state.share }
+
+    /// Whether every connected machine that shares its history has sent it once, or long enough has passed since
+    /// launch to stop waiting. Gizmo holds back its reactions to new awards until then.
+    private var historiesSettled: Bool {
+        let fleet = FleetStore.shared
+        if Date().timeIntervalSince(launched) > 120 { return true }
+        return fleet.peers.filter(\.isOnline).allSatisfy { fleet.histories[$0.address] != nil || fleet.historyRefused.contains($0.address) }
+    }
+
+    /// Takes in the Gizmo choices the other machines sent and recounts the rewards from everyone's usage. Awards
+    /// earned elsewhere show as new on the page, but Gizmo doesn't react or notify: the machine that earned them did.
+    private func historiesChanged() {
+        let fleet = FleetStore.shared
+        var merged = false
+        for peer in fleet.peers {
+            guard let history = fleet.histories[peer.address], let share = history.gizmo else { continue }
+            if state.merge(share, from: peer.report?.host ?? history.host, here: StatusReport.machineName) { merged = true }
+        }
+        refresh(history, react: false)
+        if merged { save() }
+    }
+
+    /// The servers that counted tokens on `day` (or on any day), on this machine and the ones sharing their history.
+    /// Another machine's own servers are told apart from this one's by its address.
+    private static func serversUsed(on day: String?) -> Int {
+        func used(_ days: [String: DayUsage]) -> Bool { day.map { (days[$0]?.total ?? 0) > 0 } ?? days.values.contains { $0.total > 0 } }
+        var keys = Set(UsageStore.shared.servers.filter { used($0.value) }.keys)
+        let fleet = FleetStore.shared
+        for (address, history) in fleet.histories {
+            for (server, days) in history.servers where used(days) {
+                keys.insert(server.hasPrefix("localhost:") ? address + "/" + server : server)
+            }
+        }
+        return keys.count
+    }
+
     // MARK: Missions
 
     private func ensureBoard() {
         let key = todayKey
         guard state.boards[key] == nil else { return }
-        let usage = UsageStore.shared
-        let servers = usage.servers.values.filter { $0.values.contains { $0.total > 0 } }.count
-        state.boards[key] = GizmoBoard.make(day: key, history: usage.days, servers: servers, economy: state.economy)
+        let servers = Self.serversUsed(on: nil)
+        state.boards[key] = GizmoBoard.make(day: key, history: history, servers: servers, economy: state.economy)
         // Keep the last few months.
         let kept = state.boards.keys.sorted().suffix(GizmoState.boardsKept)
         state.boards = state.boards.filter { kept.contains($0.key) }
