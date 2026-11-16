@@ -82,7 +82,7 @@ struct ServerView: View {
                     }
                 }
                 tiles(stats)
-                if let findings { DoctorCard(findings: findings) }
+                if let findings { DoctorCard(findings: findings, foldKey: "doctor:" + machine) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: 14, alignment: .top)], spacing: 14) {
                     PowerCard(power: stats.power, samples: samples, span: span, rate: $rate, currency: $currency)
                     CPUCard(cpu: stats.cpu, info: stats.info, samples: samples, span: span)
@@ -650,6 +650,10 @@ private struct TokensPerWattCard: View {
 /// The Doctor: what is slowing the machine's servers down, with the figures that show it and what to try.
 private struct DoctorCard: View {
     let findings: [DoctorFinding]
+    /// Names the card among the folded ones, per machine.
+    let foldKey: String
+    @AppStorage(CollapsedCards.key, store: Prefs.defaults) private var collapsedCards = ""
+    private var folded: Bool { CollapsedCards.contains(collapsedCards, foldKey) }
 
     private func tint(_ severity: Int) -> Color { severity >= 3 ? .red : severity >= 2 ? .orange : .secondary }
 
@@ -660,12 +664,15 @@ private struct DoctorCard: View {
                 Spacer()
                 Text(findings.isEmpty ? "Nothing found" : findings.count == 1 ? "1 finding" : "\(findings.count) findings")
                     .font(.caption).foregroundStyle(.secondary)
+                CollapseButton(collapsed: folded) {
+                    withAnimation(.snappy) { collapsedCards = CollapsedCards.toggled(collapsedCards, foldKey) }
+                }
             }
-            if findings.isEmpty {
+            if findings.isEmpty, !folded {
                 Text("Nothing here is slowing inference down right now. Checked: \(Doctor.checks).")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(findings) { finding in
+            ForEach(folded ? [] : findings) { finding in
                 HStack(alignment: .top, spacing: 10) {
                     Circle().fill(tint(finding.severity)).frame(width: 8, height: 8).padding(.top, 5)
                     VStack(alignment: .leading, spacing: 2) {

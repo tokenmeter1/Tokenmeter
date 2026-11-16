@@ -87,6 +87,9 @@ Flickable {
     readonly property var headroom: stats && stats.headroom ? stats.headroom : null
     // What the Doctor found; null when that machine's Tokenmeter doesn't say.
     readonly property var findings: report && report.doctor !== undefined && report.doctor !== null ? report.doctor : null
+    // The card folds to its header, with the count of findings still showing; remembered per machine.
+    readonly property string doctorFoldKey: "doctor:" + serverId
+    readonly property bool doctorFolded: backend ? backend.isFolded(doctorFoldKey) : false
     readonly property int worst: (findings || []).reduce(function (most, f) { return Math.max(most, f.severity) }, 0)
     readonly property var processes: stats && stats.processes ? stats.processes : []
 
@@ -230,14 +233,18 @@ Flickable {
                         text: page.findings === null || page.findings.length === 0 ? "Nothing found"
                             : page.findings.length === 1 ? "1 finding" : page.findings.length + " findings"
                     }
+                    FoldButton {
+                        folded: page.doctorFolded
+                        onToggled: page.backend.toggleFold(page.doctorFoldKey)
+                    }
                 }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.7
-                    visible: page.findings !== null && page.findings.length === 0
+                    visible: !page.doctorFolded && page.findings !== null && page.findings.length === 0
                     text: "Nothing here is slowing inference down right now. Checked: " + (page.report ? page.report.doctorChecks || "" : "") + "."
                 }
                 Repeater {
-                    model: page.findings || []
+                    model: page.doctorFolded ? [] : page.findings || []
                     RowLayout {
                         Layout.fillWidth: true; spacing: 10
                         Rectangle {
