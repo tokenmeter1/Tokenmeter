@@ -179,7 +179,31 @@ struct StatusReport: Codable, Equatable {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
+        // A figure that came out as not-a-number or infinite (a speed over no time, a NaN in an engine's
+        // metrics) would otherwise make the whole report fail to encode, and another machine would get nothing
+        // it can read and show this one as not answering. It is written as a marker here and turned into 0 by
+        // `finite(_:)`, so older readers, which expect a number, still read the rest.
+        encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: nonFinite, negativeInfinity: nonFinite, nan: nonFinite)
         return encoder
+    }
+
+    /// What `encoder` writes in place of a number that isn't finite, before `finite(_:)` replaces it.
+    private static let nonFinite = "tokenmeter:not-a-finite-number"
+
+    /// `value` as JSON from `encoder`, with any number that wasn't finite written as 0.
+    static func encode<Value: Encodable>(_ value: Value, pretty: Bool = false) throws -> Data {
+        let encoder = Self.encoder
+        if pretty { encoder.outputFormatting = [.sortedKeys, .prettyPrinted] }
+        return finite(try encoder.encode(value))
+    }
+
+    /// JSON from `encoder` with its non-finite markers turned into 0.
+    static func finite(_ data: Data) -> Data {
+        let marker = Data("\"\(nonFinite)\"".utf8)
+        guard data.range(of: marker) != nil else { return data }
+        var data = data
+        while let range = data.range(of: marker) { data.replaceSubrange(range, with: Data("0".utf8)) }
+        return data
     }
 
     static var decoder: JSONDecoder {
@@ -189,9 +213,13 @@ struct StatusReport: Codable, Equatable {
     }
 
     func json(pretty: Bool = false) -> Data {
-        let encoder = Self.encoder
-        if pretty { encoder.outputFormatting = [.sortedKeys, .prettyPrinted] }
-        return (try? encoder.encode(self)) ?? Data("{}".utf8)
+        do {
+            return try Self.encode(self, pretty: pretty)
+        } catch {
+            // Never "{}": another machine reading it would only see a report it can't read.
+            let problem = ["error": "The status report couldn't be written out: \(error)"]
+            return (try? JSONEncoder().encode(problem)) ?? Data()
+        }
     }
 
     // MARK: Prometheus

@@ -36,9 +36,10 @@ Card {
         Label {
             Layout.fillWidth: true; visible: !card.online
             wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.7
-            text: card.machine.seen
+            text: (card.machine.seen
                 ? "No answer from " + card.machine.address + " since " + Format.clock(Date.parse(card.machine.seen) / 1000) + "."
-                : "Nothing from " + card.machine.address + " yet. On that machine, switch on \"Let Other Machines Read It\" in Tokenmeter's settings (on a Mac, the status endpoint too)."
+                : "Nothing from " + card.machine.address + " yet. On that machine, switch on \"Let Other Machines Read It\" in Tokenmeter's settings (on a Mac, the status endpoint too).")
+              + (card.machine.problem ? "\n" + card.machine.problem + "." : "")
         }
 
         RowLayout {

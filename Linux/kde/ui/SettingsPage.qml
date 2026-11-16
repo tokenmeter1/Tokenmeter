@@ -190,7 +190,9 @@ Flickable {
                     Label { text: modelData.address; Layout.fillWidth: true; elide: Text.ElideMiddle }
                     Label {
                         font.pixelSize: 11; opacity: 0.6
-                        text: !modelData.online ? "No answer" : (modelData.report ? modelData.report.host : "Online")
+                        Layout.maximumWidth: parent.width * 0.6; elide: Text.ElideRight
+                        text: !modelData.online ? "No answer" + (modelData.problem ? ": " + modelData.problem : "")
+                              : (modelData.report ? modelData.report.host : "Online")
                               + (modelData.sharesHistory === true ? "  ·  shares usage history" : "")
                     }
                     Button {
