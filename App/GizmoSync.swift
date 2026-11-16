@@ -16,6 +16,43 @@ struct GizmoShare: Codable, Equatable {
     var weeksDone: [String: Date]
 }
 
+extension GizmoStore {
+    /// One line for each connected machine on whether its Gizmo and this one's are in step, and what's missing
+    /// when they aren't. Empty when no other machine is involved.
+    var syncStatus: [String] {
+        let fleet = FleetStore.shared
+        let now = Date()
+        /// Machines that read this one's history in the last two minutes.
+        let readers = Set(SharedHistory.readers.filter { now.timeIntervalSince($0.value) < 120 }.keys)
+        var lines: [String] = []
+        var known: Set<String> = []
+        for peer in fleet.peers {
+            let history = fleet.histories[peer.address]
+            let name = peer.report?.host ?? history?.host ?? peer.address
+            known.insert(name)
+            if fleet.historyRefused.contains(peer.address) {
+                lines.append("\(name) doesn’t share its usage history, so its Gizmo isn’t synced. Switch on Share Usage History there.")
+            } else if !peer.isOnline {
+                lines.append("\(name) isn’t answering.")
+            } else if let history {
+                if history.gizmo == nil {
+                    lines.append("\(name) runs an older Tokenmeter: its tokens count, but its outfit and other Gizmo choices don’t come through. Update it.")
+                } else if readers.contains(name) {
+                    lines.append("\(name): in sync both ways.")
+                } else {
+                    lines.append("\(name): its Gizmo comes here, but it doesn’t read this machine, so what you choose here and the tokens counted here don’t reach it. On \(name), add this machine under Other Machines, and switch on Share Usage History here.")
+                }
+            } else {
+                lines.append("\(name): waiting for its usage history.")
+            }
+        }
+        for reader in readers.subtracting(known).sorted() {
+            lines.append("\(reader) reads this machine’s Gizmo, but this machine doesn’t read \(reader)’s, so what you choose there doesn’t reach here. Add \(reader) under Other Machines.")
+        }
+        return lines
+    }
+}
+
 extension GizmoState {
     var share: GizmoShare {
         GizmoShare(economy: economy, humor: humor, outfit: outfit, changed: changed, seen: seen, boards: boards, weeksDone: weeksDone)

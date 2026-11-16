@@ -264,6 +264,8 @@ final class FleetStore: ObservableObject {
         guard let url = parts.url else { return .silent }
         var request = URLRequest(url: url)
         request.timeoutInterval = 10
+        // Says who is reading, so that machine can tell when it doesn't read this one back (see `SharedHistory.readers`).
+        request.setValue(StatusReport.machineName, forHTTPHeaderField: SharedHistory.readerHeader)
         guard let (data, response) = try? await URLSession.shared.data(for: request), let http = response as? HTTPURLResponse else { return .silent }
         if http.statusCode == 200, let history = try? SharedHistory.decoder.decode(SharedHistory.self, from: data) { return .shared(history) }
         return http.statusCode == 403 || http.statusCode == 404 ? .refused : .silent

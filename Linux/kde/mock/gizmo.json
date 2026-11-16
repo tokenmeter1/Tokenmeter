@@ -302,6 +302,9 @@
    }
   ],
   "humorNote": "Rotate daily switches between Sarcastic, Wholesome, Unhinged and Corporate parody each day. Gizmo doesn’t repeat any of the last 50 lines it said.",
-  "notify": false
+  "notify": false,
+  "sync": [
+   "studio: its Gizmo comes here, but it doesn’t read this machine, so what you choose here and the tokens counted here don’t reach it. On studio, add this machine under Other Machines, and switch on Share Usage History here."
+  ]
  }
 }

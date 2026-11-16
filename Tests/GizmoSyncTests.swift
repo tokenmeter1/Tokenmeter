@@ -65,3 +65,27 @@ extension Tests {
         expect(decoded != nil && decoded?.gizmo == nil, "a history without Gizmo still decodes")
     }
 }
+
+extension Tests {
+    /// Two machines counting one server: the fuller count stands, once.
+    @MainActor static func combinedUsage() {
+        func day(_ prompt: Int) -> DayUsage { var d = DayUsage(); d.requests = 1; d.prompt = prompt; return d }
+        let mac = SharedHistory(host: "studio", days: ["2026-11-16": day(1_000_000), "2026-11-10": day(500_000)],
+                                servers: ["localhost:8000": ["2026-11-16": day(1_000_000), "2026-11-10": day(500_000)]],
+                                activity: [:], rows: [])
+        let names: (String) -> [String] = { _ in ["192.168.1.242:8000", "studio:8000"] }
+        // Linux watched the Mac's server over the network for part of the 16th, and has a server of its own.
+        let ownServers = ["192.168.1.242:8000": ["2026-11-16": day(20_000)], "localhost:8080": ["2026-11-16": day(3_000)]]
+        let own = ["2026-11-16": day(23_000)]
+        let twice = ["localhost:8000": Set(["2026-11-16"])]
+        let all = FleetStore.combined(own: own, ownServers: ownServers, others: [FleetStore.Shared(history: mac, twice: twice, names: names)])
+        equal(all["2026-11-16"]?.prompt, 1_003_000, "the Mac's fuller count stands, plus Linux's own server")
+        equal(all["2026-11-10"]?.prompt, 500_000, "a day only the Mac counted")
+
+        // The other way round: this machine's count is the fuller one.
+        let fuller = ["192.168.1.242:8000": ["2026-11-16": day(2_000_000)]]
+        let mine = FleetStore.combined(own: ["2026-11-16": day(2_000_000)], ownServers: fuller,
+                                       others: [FleetStore.Shared(history: mac, twice: twice, names: names)])
+        equal(mine["2026-11-16"]?.prompt, 2_000_000, "this machine's fuller count stands, once")
+    }
+}
