@@ -369,7 +369,7 @@ struct GizmoSettings: View {
             Section {
                 Toggle("Notify Me of Trophies, Levels and Evolutions", isOn: Binding(get: { gizmo.state.notify }, set: { gizmo.setNotify($0) }))
             } footer: {
-                Text("Off by default, so only the rare moments interrupt you.")
+                Text("Off by default, so only the rare moments interrupt you. Connected machines that share their usage history show one Gizmo: rewards count all their tokens together, and the economy, humor and outfit last chosen on any of them apply to all. Notifications stay on each machine.")
             }
             Section {
                 Button("Reset Gizmo…", role: .destructive) { confirmingReset = true }

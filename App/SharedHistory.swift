@@ -9,7 +9,8 @@ import FoundationNetworking
 /// What a machine hands another that shows its Usage and Performance next to its own: the tokens counted by
 /// day, the request log and how long each server was busy. Unlike the status report this is history, so it is
 /// only given once "Share Usage History" is switched on in Settings on the machine it belongs to, and the
-/// machine reading it keeps it in memory, apart from its own, never in its files.
+/// machine reading it keeps it in memory, apart from its own, never in its files. Gizmo's choices ride along
+/// (`GizmoShare`); those the reading machine does merge into its own Gizmo and keep.
 ///
 /// `GET /shared/history?since=<seconds since 1970>` answers with it. `rows` are the logged requests that
 /// finished after `since`, the latest `rowLimit` at most; the rest is sent whole each time.
@@ -27,6 +28,8 @@ struct SharedHistory: Codable {
     var servers: [String: [String: DayUsage]]
     var activity: [String: [String: ServerActivity]]
     var rows: [LoggedRequest]
+    /// Gizmo's choices, seen awards and missions, so connected machines show one Gizmo. Missing from older versions.
+    var gizmo: GizmoShare?
 
     static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -48,7 +51,8 @@ struct SharedHistory: Codable {
         if since > 0 { rows = rows.filter { $0.time > since } }
         if rows.count > rowLimit { rows.removeFirst(rows.count - rowLimit) }
         return SharedHistory(host: StatusReport.machineName, days: UsageStore.shared.days, servers: UsageStore.shared.servers,
-                             activity: ActivityStore.shared.days, rows: rows)
+                             activity: ActivityStore.shared.days, rows: rows,
+                             gizmo: GizmoStore.shared.share)
     }
 
     /// Adds the route to the status endpoint. It refuses everyone until the setting is on.
