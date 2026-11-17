@@ -251,7 +251,7 @@ final class FleetStore: ObservableObject {
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 5
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await HTTPFetch.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? StatusReport.decoder.decode(MachineHistory.self, from: data)
     }
@@ -272,7 +272,7 @@ final class FleetStore: ObservableObject {
         request.timeoutInterval = 10
         // Says who is reading, so that machine can tell when it doesn't read this one back (see `SharedHistory.readers`).
         request.setValue(StatusReport.machineName, forHTTPHeaderField: SharedHistory.readerHeader)
-        guard let (data, response) = try? await URLSession.shared.data(for: request), let http = response as? HTTPURLResponse else { return .silent }
+        guard let (data, response) = try? await HTTPFetch.data(for: request), let http = response as? HTTPURLResponse else { return .silent }
         if http.statusCode == 200, let history = try? SharedHistory.decoder.decode(SharedHistory.self, from: data) { return .shared(history) }
         return http.statusCode == 403 || http.statusCode == 404 ? .refused : .silent
     }
@@ -293,7 +293,7 @@ final class FleetStore: ObservableObject {
         let data: Data, response: URLResponse
         do {
             let asked = request
-            (data, response) = try await withDeadline(timeout + 2) { try await URLSession.shared.data(for: asked) }
+            (data, response) = try await withDeadline(timeout + 2) { try await HTTPFetch.data(for: asked) }
         } catch {
             return .failed(describe(error))
         }

@@ -312,7 +312,7 @@ enum OpenAICompatible {
         var request = URLRequest(url: url)
         request.timeoutInterval = 1.5
         if !apiKey.isEmpty { request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await HTTPFetch.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let models = object["data"] as? [[String: Any]] else { return nil }

@@ -9,6 +9,8 @@
 | [MTPLX](https://github.com/youssofal/mtplx) | the MTPLX app's settings, 8000, and 18083–18085 | 8000 | on a Mac, over the network |
 | [Splash](https://github.com/incoai/splash) | the launcher's port locks | 8000 | on a Mac, over the network |
 | [vLLM](https://github.com/vllm-project/vllm) and [vllm-mlx](https://github.com/waybarrios/vllm-mlx) | port 8000 | 8000 | yes |
+| [SGLang](https://github.com/sgl-project/sglang) (`sglang serve`, `python -m sglang.launch_server`) | Linux: each running SGLang server on whatever port it uses, with the API key from its command line; also 30000 | 30000 | yes (NVIDIA GPU); Mac watches it over the network |
+| [TensorRT-LLM](https://github.com/NVIDIA/TensorRT-LLM) (`trtllm-serve`) | Linux: each running `trtllm-serve` on whatever port it uses; also 8000 and 8355 (NVIDIA's DGX Spark guides) | 8000 | yes (NVIDIA GPU); Mac watches it over the network |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`) | port 8080 | 8080 | yes |
 | [LM Studio](https://lmstudio.ai) | port 1234 | 1234 | yes |
 | [Ollama](https://ollama.com) | port 11434, or the one in `OLLAMA_HOST` | 11434 | yes |
@@ -47,10 +49,11 @@ These run on Apple silicon only, so on Linux you watch them on a Mac: add one on
 - **oMLX, MTPLX, Splash** give the same figures as on the Mac.
 - **Kapitsa** keeps its live figures in a control socket only its own Mac can read, so over the network it shows only which model it serves. For the rest, also run Tokenmeter on that Mac with **Status Endpoint** and **Let Other Machines Read It** on (Settings › General). The Linux service then takes that server's figures from the Mac's Tokenmeter on port 7733.
 
-### Lemonade, NInfer, Basalt and Adamant from a Mac
+### Lemonade, NInfer, SGLang, TensorRT-LLM, Basalt and Adamant from a Mac
 
 - **Lemonade** usually runs on a Windows or Linux PC with an AMD GPU or NPU. Add it on the Mac by the PC's address, and start Lemonade with `--host 0.0.0.0` so it listens on the network. If `LEMONADE_API_KEY` is set, add the key too.
 - **NInfer** needs an NVIDIA GPU on Linux, so the Mac watches it as a server on another machine added under Engines.
+- **SGLang** and **TensorRT-LLM** need an NVIDIA GPU on Linux too (a [DGX Spark](DGX-Spark.md), say). Add them by that machine's address, started with `--host 0.0.0.0`. Better still, run Tokenmeter's service on that machine and add the machine itself (below).
 - **Basalt** needs an NVIDIA Blackwell GPU on Linux or Windows, so the Mac watches it the same way. Start it with `--host 0.0.0.0` (and `--api-key`, which it asks for when it listens on the network), and add the key too.
 - **Adamant** needs an NVIDIA Ada (RTX 40) or Ampere (RTX 30) GPU on Linux or Windows; add it the same way as Basalt.
 

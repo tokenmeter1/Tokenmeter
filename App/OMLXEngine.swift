@@ -636,7 +636,7 @@ enum OMLX {
         request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await HTTPFetch.data(for: request),
               let http = response as? HTTPURLResponse else { return nil }
         return (http.statusCode, try? JSONSerialization.jsonObject(with: data) as? [String: Any])
     }

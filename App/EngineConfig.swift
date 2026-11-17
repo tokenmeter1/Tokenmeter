@@ -19,6 +19,8 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
     case strata
     case basalt
     case adamant
+    case sglang
+    case tensorrt = "trtllm"
 
     var id: String { rawValue }
     var displayName: String {
@@ -36,6 +38,8 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
         case .strata: return "Strata"
         case .basalt: return "Basalt"
         case .adamant: return "Adamant"
+        case .sglang: return "SGLang"
+        case .tensorrt: return "TensorRT-LLM"
         }
     }
     /// The port the engine serves on unless told otherwise.
@@ -43,7 +47,8 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .kapitsa, .llamacpp, .ninfer, .basalt, .adamant: return 8080
         case .strata: return 8095
-        case .omlx, .mtplx, .splash, .vllm: return 8000
+        case .omlx, .mtplx, .splash, .vllm, .tensorrt: return 8000
+        case .sglang: return 30000
         case .lmstudio: return 1234
         case .ollama: return 11434
         case .lemonade: return 13305
@@ -101,6 +106,18 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
             return "Adamant runs on Linux or Windows with an NVIDIA RTX 40 or 30-series (Ada or Ampere) GPU: add it by that machine's address (start it with --host 0.0.0.0). Figures come from its /health and /metrics, as for Basalt. Add the API key if it was started with --api-key."
             #else
             return "Figures come from Adamant's /health and /metrics, as for Basalt: live speed, slots, totals, recent requests, experts in VRAM, on a peer GPU and on disk, model swaps and the GPUs. Add the API key if it was started with --api-key."
+            #endif
+        case .sglang:
+            #if os(macOS)
+            return "SGLang runs on Linux with an NVIDIA GPU (a DGX Spark, say): add it by that machine's address (start it with --host 0.0.0.0, port 30000 unless --port says otherwise). Start it with --enable-metrics for token totals and Usage. Add the API key if it was started with --api-key."
+            #else
+            return "Figures come from SGLang's /model_info and /metrics, which needs --enable-metrics; without it newer releases still give live speed and requests from /v1/loads. Add the API key if it was started with --api-key."
+            #endif
+        case .tensorrt:
+            #if os(macOS)
+            return "TensorRT-LLM runs on Linux with an NVIDIA GPU (a DGX Spark, say): add trtllm-serve by that machine's address (start it with --host 0.0.0.0; NVIDIA's Spark guides use port 8355). For figures, put enable_iter_perf_stats: true and return_perf_metrics: true in its --extra_llm_api_options file."
+            #else
+            return "Figures come from trtllm-serve's /v1/models and /prometheus/metrics. Put enable_iter_perf_stats: true and return_perf_metrics: true in its --extra_llm_api_options file for live speed, token totals and Usage. NVIDIA's DGX Spark guides use port 8355."
             #endif
         }
     }
