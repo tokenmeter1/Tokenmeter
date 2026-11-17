@@ -12,6 +12,9 @@ struct LabView: View {
     @AppStorage(LabProfiles.shareKey, store: Prefs.defaults) private var quietShare = LabProfiles.defaultShare
     @State private var basis = "synthetic"
     @State private var mode = "full"
+    /// The long prompt's size for fixed sizes, in tokens, and the most requests sent at once (0: none).
+    @AppStorage("labPrompt") private var promptTokens = LabShape.synthetic.longPrompt
+    @AppStorage("labConcurrency") private var concurrency = LabMath.defaultConcurrency
     @State private var note = ""
     /// A setting Tokenmeter can't read that you changed, and its new value.
     @State private var stated = ""
@@ -102,9 +105,47 @@ struct LabView: View {
                                 Text("Like Your Traffic").tag("traffic")
                             }
                             .pickerStyle(.segmented).labelsHidden().frame(width: 260)
-                            Text(basis == "synthetic" ? "200 and 8,000 prompt tokens, 64 and 512 written"
+                            Text(basis == "synthetic" ? "200 and \(Self.tokens(sentPrompt(choice))) prompt tokens, 64 and 512 written"
                                  : choice.traffic >= state.minimumTraffic ? "Sized like \(choice.traffic) recent requests; no prompt text is kept"
                                  : "Needs at least \(state.minimumTraffic) logged requests for this model")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    // The long prompt's size: only for fixed sizes; sizes like your traffic take theirs from your requests.
+                    GridRow {
+                        Text("Long prompt").foregroundStyle(basis == "synthetic" ? .secondary : .tertiary)
+                        HStack(spacing: 6) {
+                            TextField("Tokens", value: $promptTokens, format: .number)
+                                .multilineTextAlignment(.trailing).frame(width: 90)
+                                .help("Tokens in the long prompt the Long Prompt tests send. 8,000 is the usual size.")
+                            Text("tokens").font(.caption).foregroundStyle(.secondary)
+                            ForEach(state.promptChoices, id: \.self) { size in
+                                Button(Self.tokens(size)) { promptTokens = size }
+                                    .buttonStyle(.bordered).controlSize(.small)
+                                    .tint(promptTokens == size ? Color.accentColor : nil)
+                                    .help(choice.context.map { size > $0 ? "Larger than this server's context; it will be cut to fit." : "" } ?? "")
+                            }
+                            let sent = sentPrompt(choice)
+                            Text(basis != "synthetic" ? "Taken from your traffic"
+                                 : sent < promptTokens ? "Cut to \(Self.tokens(sent)) to fit this server's \(Self.tokens(choice.context ?? 0)) context"
+                                 : choice.context.map { "This server's context: \(Self.tokens($0))" } ?? "")
+                                .font(.caption).foregroundStyle(basis == "synthetic" && sent < promptTokens ? .orange : .secondary)
+                        }
+                        .disabled(basis != "synthetic")
+                        .opacity(basis == "synthetic" ? 1 : 0.45)
+                    }
+                    GridRow {
+                        Text("At once").foregroundStyle(.secondary)
+                        HStack {
+                            Picker("At once", selection: $concurrency) {
+                                Text("Off").tag(0)
+                                ForEach(state.concurrencyChoices, id: \.self) { Text("\($0)").tag($0) }
+                            }
+                            .pickerStyle(.segmented).labelsHidden().frame(width: 300)
+                            let levels = LabMath.levels(mode: mode, concurrency: concurrency)
+                            Text(levels.isEmpty ? "No requests sent together"
+                                 : levels.count == 1 ? "\(levels[0]) requests sent together"
+                                 : levels.map(String.init).joined(separator: ", ") + " requests sent together, to see where more stops paying")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -116,8 +157,9 @@ struct LabView: View {
                                 Text("Quick").tag("quick")
                             }
                             .pickerStyle(.segmented).labelsHidden().frame(width: 160)
-                            Text(mode == "full" ? "Six tests, five repeats each after a warm-up. A few minutes of full load."
-                                 : "Five tests, three repeats each, without Four at Once.")
+                            let count = LabMath.singleTests.count + LabMath.levels(mode: mode, concurrency: concurrency).count
+                            Text("\(count) tests, " + (mode == "full" ? "five repeats each after a warm-up. A few minutes of full load."
+                                                       : "three repeats each after a warm-up."))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -155,7 +197,8 @@ struct LabView: View {
                 ForEach(choice.checks, id: \.self) { warning($0) }
                 HStack {
                     Button("Run Test") {
-                        problem = lab.start(server: choice.id, basis: basis, mode: mode, note: note, setting: stated, value: statedValue) ?? ""
+                        problem = lab.start(server: choice.id, basis: basis, mode: mode, note: note, setting: stated, value: statedValue,
+                                            prompt: basis == "synthetic" ? promptTokens : nil, concurrency: concurrency) ?? ""
                         if problem.isEmpty { note = ""; stated = ""; statedValue = "" }
                     }
                     .buttonStyle(.borderedProminent)
@@ -171,6 +214,16 @@ struct LabView: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The long prompt a run would send with the fixed sizes: the size picked, cut to fit the server's context.
+    private func sentPrompt(_ choice: LabState.Choice) -> Int {
+        LabShape.synthetic(context: choice.context, prompt: promptTokens).longPrompt
+    }
+
+    /// "4k", "512k" for the quick sizes; other sizes in full.
+    static func tokens(_ count: Int) -> String {
+        count >= 1024 && count % 1024 == 0 ? "\(count / 1024)k" : count.formatted()
     }
 
     /// What a run started now would record, with the setting you name.
@@ -331,10 +384,10 @@ struct LabView: View {
                 Text("Settings from A to B: " + comparison.changes.map(\.sentence).joined(separator: "; ")).font(.callout)
             }
             ForEach(comparison.warnings, id: \.self) { warning($0) }
-            ForEach(LabTest.allCases, id: \.self) { test in
-                let rows = comparison.rows.filter { $0.test == test }
+            ForEach(Self.groups(comparison.rows), id: \.self) { group in
+                let rows = comparison.rows.filter { $0.testTitle == group }
                 if !rows.isEmpty {
-                    Text(test.title).font(.subheadline.bold()).padding(.top, 4)
+                    Text(group).font(.subheadline.bold()).padding(.top, 4)
                     Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
                         ForEach(rows, id: \.key) { row in
                             GridRow {
@@ -355,6 +408,13 @@ struct LabView: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The tests the rows belong to, in their order (the at-once ones by how many were sent).
+    private static func groups(_ rows: [LabComparison.Row]) -> [String] {
+        var groups: [String] = []
+        for row in rows where !groups.contains(row.testTitle) { groups.append(row.testTitle) }
+        return groups
     }
 
     private static func verdict(_ row: LabComparison.Row) -> String {
@@ -388,8 +448,8 @@ struct LabView: View {
                         .font(.callout.monospaced())
                 }
             }
-            ForEach(run.results, id: \.test) { result in
-                Text(result.test.title).font(.subheadline.bold()).padding(.top, 4)
+            ForEach(run.results, id: \.slot) { result in
+                Text(result.title).font(.subheadline.bold()).padding(.top, 4)
                 if let problem = result.problem { Text(problem).font(.callout).foregroundStyle(.red) }
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
                     ForEach(result.figures, id: \.key) { figure in

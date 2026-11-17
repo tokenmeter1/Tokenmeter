@@ -17,6 +17,9 @@ Flickable {
     property string server: ""
     property string basis: "synthetic"
     property string mode: "full"
+    // The long prompt's size for fixed sizes, in tokens, and the most requests sent at once (0: none).
+    property int promptTokens: 8000
+    property int concurrency: 4
     property string error: ""
     // A setting Tokenmeter can't read that you changed, and what a run would record with it (`GET /lab/preview`).
     property string stated: ""
@@ -84,10 +87,30 @@ Flickable {
         for (var i = 0; i < runs.length; i++) if (runs[i].id === id) return runs[i]
         return null
     }
+    // "4k", "512k" for the quick sizes; other sizes in full.
+    function tokensText(n) { return n >= 1024 && n % 1024 === 0 ? (n / 1024) + "k" : Number(n).toLocaleString(Qt.locale("en_US"), "f", 0) }
+    // The long prompt a run would send: cut to fit the server's context, as the service does.
+    readonly property int sentPrompt: {
+        var asked = Math.min(Math.max(promptTokens, 500), lab ? lab.largestPrompt : 1048576)
+        var context = choice && choice.context ? choice.context : 0
+        if (context <= 0) return asked
+        if (promptTokens === 8000) return Math.min(8000, Math.max(500, Math.min(32000, Math.floor(context * 0.7))))
+        return Math.min(asked, Math.max(500, context - 16 - Math.max(256, Math.floor(context / 20))))
+    }
+    // How many requests each at-once test sends: doubling up to the number picked (Full) or that many (Quick).
+    readonly property var levels: {
+        if (concurrency < 2) return []
+        if (mode === "quick") return [concurrency]
+        var out = []
+        for (var n = 2; n < concurrency; n *= 2) out.push(n)
+        out.push(concurrency)
+        return out
+    }
     function start() {
         if (!choice) return
         error = ""
-        backend.send("POST", "/lab/run", { server: choice.id, basis: basis, mode: mode, note: noteField.text, setting: stated, value: statedValue },
+        backend.send("POST", "/lab/run", { server: choice.id, basis: basis, mode: mode, note: noteField.text, setting: stated, value: statedValue,
+                                          prompt: basis === "synthetic" ? promptTokens : null, concurrency: concurrency },
                      function (problem, answer) {
             page.error = problem
             if (!problem) { noteField.text = ""; page.stated = ""; page.statedValue = ""; valueField.text = ""; page.lab = answer; page.load() }
@@ -220,9 +243,9 @@ Flickable {
                     Label { text: "Request sizes"; font.pixelSize: 12; opacity: 0.6 }
                     RowLayout {
                         spacing: 4
-                        Button { text: "Fixed"; checkable: true; checked: page.basis === "synthetic"; onClicked: page.basis = "synthetic"; font.pixelSize: 12 }
+                        Button { text: "Fixed"; checkable: true; highlighted: checked; checked: page.basis === "synthetic"; onClicked: page.basis = "synthetic"; font.pixelSize: 12 }
                         Button {
-                            text: "Like Your Traffic"; checkable: true; checked: page.basis === "traffic"; onClicked: page.basis = "traffic"; font.pixelSize: 12
+                            text: "Like Your Traffic"; checkable: true; highlighted: checked; checked: page.basis === "traffic"; onClicked: page.basis = "traffic"; font.pixelSize: 12
                             enabled: page.choice !== null && page.choice.traffic >= (page.lab ? page.lab.minimumTraffic : 10)
                             ToolTip.visible: hovered; ToolTip.delay: 500
                             ToolTip.text: enabled ? "Prompt and answer sizes taken from this server's logged requests over 14 days. No prompt text is kept; the words are the lab's own."
@@ -230,18 +253,76 @@ Flickable {
                         }
                         Label {
                             leftPadding: 8; font.pixelSize: 11; opacity: 0.55
-                            text: page.basis === "synthetic" ? "200 and 8,000 prompt tokens, 64 and 512 written" : "Sized like " + (page.choice ? page.choice.traffic : 0) + " recent requests"
+                            text: page.basis === "synthetic" ? "200 and " + page.tokensText(page.sentPrompt) + " prompt tokens, 64 and 512 written"
+                                : "Sized like " + (page.choice ? page.choice.traffic : 0) + " recent requests"
+                        }
+                    }
+                    // The long prompt's size: only for fixed sizes; sizes like your traffic take theirs from your requests.
+                    Label { text: "Long prompt"; font.pixelSize: 12; opacity: page.basis === "synthetic" ? 0.6 : 0.3 }
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 4
+                        enabled: page.basis === "synthetic"
+                        opacity: enabled ? 1 : 0.45
+                        TextField {
+                            id: promptField
+                            implicitWidth: 90; font.pixelSize: 12
+                            horizontalAlignment: Text.AlignRight
+                            validator: IntValidator { bottom: 1; top: page.lab ? page.lab.largestPrompt : 1048576 }
+                            text: String(page.promptTokens)
+                            onEditingFinished: { var n = parseInt(text); if (n > 0) page.promptTokens = n; text = String(page.promptTokens) }
+                            ToolTip.visible: hovered; ToolTip.delay: 500
+                            ToolTip.text: "Tokens in the long prompt the Long Prompt tests send. 8,000 is the usual size."
+                        }
+                        Label { text: "tokens"; font.pixelSize: 11; opacity: 0.55; rightPadding: 6 }
+                        Repeater {
+                            model: page.lab ? page.lab.promptChoices || [] : []
+                            Button {
+                                text: page.tokensText(modelData); checkable: true; highlighted: checked; font.pixelSize: 12
+                                implicitWidth: Math.max(46, implicitContentWidth + 16)
+                                checked: page.promptTokens === modelData
+                                onClicked: { page.promptTokens = modelData; promptField.text = String(modelData) }
+                                ToolTip.visible: hovered && page.choice && page.choice.context > 0 && modelData > page.choice.context
+                                ToolTip.text: "Larger than this server's context; it will be cut to fit."
+                            }
+                        }
+                        Label {
+                            Layout.fillWidth: true; leftPadding: 8; font.pixelSize: 11; elide: Text.ElideRight
+                            readonly property bool cut: page.basis === "synthetic" && page.sentPrompt < page.promptTokens
+                            color: cut ? "#f59e0b" : palette.text
+                            opacity: cut ? 1 : 0.55
+                            text: page.basis !== "synthetic" ? "Taken from your traffic"
+                                : page.sentPrompt < page.promptTokens ? "Cut to " + page.tokensText(page.sentPrompt) + " to fit this server's " + page.tokensText(page.choice.context) + " context"
+                                : page.choice && page.choice.context > 0 ? "This server's context: " + page.tokensText(page.choice.context) : ""
+                        }
+                    }
+                    Label { text: "At once"; font.pixelSize: 12; opacity: 0.6 }
+                    RowLayout {
+                        spacing: 4
+                        Repeater {
+                            model: [0].concat(page.lab ? page.lab.concurrencyChoices || [] : [])
+                            Button {
+                                text: modelData === 0 ? "Off" : String(modelData); checkable: true; highlighted: checked; font.pixelSize: 12
+                                implicitWidth: Math.max(40, implicitContentWidth + 16)
+                                checked: page.concurrency === modelData
+                                onClicked: page.concurrency = modelData
+                            }
+                        }
+                        Label {
+                            leftPadding: 8; font.pixelSize: 11; opacity: 0.55
+                            text: page.levels.length === 0 ? "No requests sent together"
+                                : page.levels.length === 1 ? page.levels[0] + " requests sent together"
+                                : page.levels.join(", ") + " requests sent together, to see where more stops paying"
                         }
                     }
                     Label { text: "Length"; font.pixelSize: 12; opacity: 0.6 }
                     RowLayout {
                         spacing: 4
-                        Button { text: "Full"; checkable: true; checked: page.mode === "full"; onClicked: page.mode = "full"; font.pixelSize: 12 }
-                        Button { text: "Quick"; checkable: true; checked: page.mode === "quick"; onClicked: page.mode = "quick"; font.pixelSize: 12 }
+                        Button { text: "Full"; checkable: true; highlighted: checked; checked: page.mode === "full"; onClicked: page.mode = "full"; font.pixelSize: 12 }
+                        Button { text: "Quick"; checkable: true; highlighted: checked; checked: page.mode === "quick"; onClicked: page.mode = "quick"; font.pixelSize: 12 }
                         Label {
                             leftPadding: 8; font.pixelSize: 11; opacity: 0.55
-                            text: page.mode === "full" ? "Six tests, five repeats each after a warm-up. A few minutes of full load."
-                                : "Five tests, three repeats each, without Four at Once."
+                            text: (4 + page.levels.length) + " tests, " + (page.mode === "full" ? "five repeats each after a warm-up. A few minutes of full load."
+                                : "three repeats each after a warm-up.")
                         }
                     }
                     Label { text: "Settings"; font.pixelSize: 12; opacity: 0.6; Layout.alignment: Qt.AlignTop }
@@ -596,9 +677,7 @@ Flickable {
                         id: result
                         Layout.fillWidth: true; Layout.topMargin: 6; spacing: 4
                         readonly property var info: modelData
-                        Label { text: result.info.test === "short" ? "Short Chat" : result.info.test === "cold" ? "Long Prompt, Cold" : result.info.test === "warm" ? "Long Prompt, Warm"
-                                    : result.info.test === "reply" ? "Long Reply" : result.info.test === "two" ? "Two at Once" : "Four at Once"
-                                font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Label { text: result.info.title || ""; font.pixelSize: 12; font.weight: Font.DemiBold }
                         Label {
                             visible: !!result.info.problem; color: "#ef4444"; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap
                             text: result.info.problem || ""

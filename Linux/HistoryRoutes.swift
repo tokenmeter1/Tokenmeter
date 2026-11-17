@@ -66,15 +66,19 @@ extension TokenmeterService {
         endpoint.route("GET", "/lab") { request in
             historyEncoded(LabSource.state(MachineScope(request.value("machine"))))
         }
+        // A whole number from JSON, held to 0...most (so a huge one can't overflow).
+        func count(_ value: Any?, most: Int) -> Int? { JSONValue.double(value).map { Int(min(max($0, 0), Double(most))) } }
         endpoint.route("POST", "/lab/run") { request in
             if let refusal = refusal(request) { return refusal }
             let fields = request.fields
             guard let server = fields["server"] as? String, !server.isEmpty else {
-                return .text("Send JSON with server (an id from GET /lab), and optionally basis (\"synthetic\" or \"traffic\"), mode (\"full\" or \"quick\"), note, and setting and value for a change Tokenmeter can't read.\n", code: 400)
+                return .text("Send JSON with server (an id from GET /lab), and optionally basis (\"synthetic\" or \"traffic\"), mode (\"full\" or \"quick\"), note, setting and value for a change Tokenmeter can't read, prompt (the long prompt's tokens, for fixed sizes) and concurrency (the most requests at once, 0 for none).\n", code: 400)
             }
             if let problem = TuningLab.shared.start(server: server, basis: fields["basis"] as? String ?? "synthetic",
                                                     mode: fields["mode"] as? String ?? "full", note: fields["note"] as? String ?? "",
-                                                    setting: fields["setting"] as? String, value: fields["value"] as? String) {
+                                                    setting: fields["setting"] as? String, value: fields["value"] as? String,
+                                                    prompt: count(fields["prompt"], most: LabShape.largestPrompt),
+                                                    concurrency: count(fields["concurrency"], most: LabMath.mostAtOnce) ?? LabMath.defaultConcurrency) {
                 return .text(problem + "\n", code: 409)
             }
             return historyEncoded(LabSource.state(.all))

@@ -62,7 +62,7 @@ extension Tests {
         equal(together.output, 300, "every request's tokens")
         equal(together.firstToken, 1.0, "middle first token")
         equal(together.total, 6, "until the last one finished")
-        equal(LabMath.figures(.two, [together]).first { $0.key == "throughput" }?.median, 50, "throughput all together")
+        equal(LabMath.figures(.atOnce, [together]).first { $0.key == "throughput" }?.median, 50, "throughput all together")
         let halfFailed = LabMath.together([LabSample(start: t0, firstToken: 1, total: 2, output: 10),
                                            LabSample(start: t0, total: 0, error: "refused")], start: t0)
         expect(halfFailed.failed, "a failed request in the group marks it")
@@ -117,6 +117,74 @@ extension Tests {
 
         labExperiments()
         labProfiles()
+        labChoices()
+    }
+
+    /// The long prompt's size and the number of requests at once, picked for a run; runs from before both read and
+    /// shared the old way.
+    static func labChoices() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        // The long prompt picked, cut to fit the context where it is known.
+        equal(LabShape.promptChoices, [4096, 16_384, 32_768, 65_536, 131_072, 262_144, 524_288], "4k to 512k")
+        equal(LabShape.synthetic(context: nil, prompt: nil), LabShape.synthetic, "nothing picked: the usual sizes")
+        equal(LabShape.synthetic(context: 131_072, prompt: 8000), LabShape.synthetic(context: 131_072), "8,000 picked: the usual sizes")
+        equal(LabShape.synthetic(context: nil, prompt: 524_288).longPrompt, 524_288, "512k without a known context")
+        equal(LabShape.synthetic(context: 262_144, prompt: 131_072).longPrompt, 131_072, "128k inside a 256k context")
+        let cut = LabShape.synthetic(context: 131_072, prompt: 524_288)
+        equal(cut.longPrompt, 131_072 - 16 - 6553, "512k cut to fit a 128k context, with room for the answer")
+        expect(cut.note?.contains("cut to fit") == true, "the cut is said")
+        equal(LabShape.synthetic(context: nil, prompt: 10).longPrompt, 500, "a tiny prompt raised to 500")
+        expect(LabShape.synthetic(context: nil, prompt: 65_536) != LabShape.synthetic, "a different size is a different shape")
+
+        // Requests at once: Full doubles up to the number picked, Quick sends that many only, 0 sends none.
+        equal(LabMath.levels(mode: "full", concurrency: 4), [2, 4], "full, 4: two and four as before")
+        equal(LabMath.levels(mode: "full", concurrency: 16), [2, 4, 8, 16], "full, 16")
+        equal(LabMath.levels(mode: "full", concurrency: 2), [2], "full, 2")
+        equal(LabMath.levels(mode: "full", concurrency: 12), [2, 4, 8, 12], "full, a number between")
+        equal(LabMath.levels(mode: "quick", concurrency: 8), [8], "quick, 8")
+        equal(LabMath.levels(mode: "full", concurrency: 0), [], "none")
+        equal(LabMath.levels(mode: "quick", concurrency: 1000), [LabMath.mostAtOnce], "held to the most")
+        equal(LabTest.atOnceTitle(8), "Eight at Once", "title in words")
+        equal(LabTest.atOnceTitle(16), "16 at Once", "title in digits")
+
+        // Runs from before: "two" and "four" read as the at-once test.
+        let old = #"{"test":"four","samples":[],"figures":[],"failures":0}"#
+        let read = try? JSONDecoder().decode(LabResult.self, from: Data(old.utf8))
+        equal(read?.test, .atOnce, "four read as at once")
+        equal(read?.together, 4, "four requests")
+        equal(read?.title, "Four at Once", "its title")
+        // Written so older versions still read it: "two" or "four", with the count beside.
+        let eight = LabResult(test: .atOnce, count: 8, samples: [], figures: [], failures: 0)
+        let written = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(eight))) as? [String: Any]
+        equal(written?["test"] as? String, "four", "written as four for older versions")
+        equal(written?["count"] as? Int, 8, "with its count")
+        equal(written?["title"] as? String, "Eight at Once", "and title")
+        let again = try? JSONDecoder().decode(LabResult.self, from: JSONEncoder().encode(eight))
+        equal(again, eight, "read back the same")
+        let short = try? JSONDecoder().decode(LabResult.self, from: JSONEncoder().encode(LabResult(test: .short, samples: [], figures: [], failures: 0)))
+        equal(short?.test, .short, "other tests unchanged")
+        equal(short?.count, nil, "no count")
+
+        // Compared by how many were sent at once: four against four, eight on its own.
+        func figure(_ median: Double) -> LabFigure {
+            LabFigure(key: "throughput", title: "Throughput", unit: "tok/s", higherIsBetter: true, median: median, low: median, high: median,
+                      count: 5, grade: "Timed")
+        }
+        func run(_ counts: [Int: Double]) -> LabRun {
+            LabRun(started: t0, finished: t0, server: "localhost:8000", engine: "oMLX", model: "m", mode: "full", repeats: 5,
+                   shape: .synthetic, noisy: [], power: "this machine",
+                   results: counts.keys.sorted().map { LabResult(test: .atOnce, count: $0, samples: [], figures: [figure(counts[$0]!)], failures: 0) })
+        }
+        let before = run([2: 40, 4: 60]), after = run([2: 40, 4: 80, 8: 100])
+        let comparison = LabMath.compare(before, after)
+        equal(comparison.rows.map(\.testTitle), ["Two at Once", "Four at Once", "Eight at Once"], "matched by how many, fewest first")
+        equal(comparison.rows.map(\.verdict), ["same", "better", "unknown"], "eight has nothing to compare with")
+        expect(comparison.warnings.contains { $0.contains("2, 4 against 2, 4, 8") }, "different numbers at once warned")
+        expect(LabMath.compare(before, before).warnings.isEmpty, "same numbers: no warning")
+
+        // Profiles and advice read any number at once.
+        let picked = LabProfiles.pick([before, after], share: 0.8, now: nil).first { $0.key == "throughput" }
+        expect(picked?.why.contains("with 8 requests at once") == true, "best throughput at eight")
     }
 
     /// Guided experiments: the settings each run records, the one-change check, the way back to a run, and what
@@ -174,7 +242,7 @@ extension Tests {
         }
         let results = [LabResult(test: .warm, samples: [], figures: [figure("cached", 5)], failures: 0),
                        LabResult(test: .reply, samples: [], figures: [figure("writeSpeed", 20)], failures: 0),
-                       LabResult(test: .two, samples: [], figures: [figure("throughput", 21)], failures: 0),
+                       LabResult(test: .atOnce, count: 2, samples: [], figures: [figure("throughput", 21)], failures: 0),
                        LabResult(test: .cold, samples: [], figures: [figure("readSpeed", 60)], failures: 0)]
         let traffic = (0..<20).map { _ in
             LoggedRequest(server: "localhost:8080", engine: "llama.cpp", model: "qwen3-8b-q4", requests: 1, prompt: 6000, cached: 0, output: 100, at: t0)
@@ -197,9 +265,9 @@ extension Tests {
         func run(_ id: String, first: Double, two: Double, four: Double?, write: Double, watts: Double, noisy: [String] = [],
                  slots: String = "4") -> LabRun {
             var results = [LabResult(test: .short, samples: [], figures: [figure("firstToken", first)], failures: 0),
-                           LabResult(test: .two, samples: [], figures: [figure("throughput", two)], failures: 0),
+                           LabResult(test: .atOnce, count: 2, samples: [], figures: [figure("throughput", two)], failures: 0),
                            LabResult(test: .reply, samples: [], figures: [figure("writeSpeed", write), figure("watts", watts)], failures: 0)]
-            if let four { results.append(LabResult(test: .four, samples: [], figures: [figure("throughput", four)], failures: 0)) }
+            if let four { results.append(LabResult(test: .atOnce, count: 4, samples: [], figures: [figure("throughput", four)], failures: 0)) }
             var made = LabRun(started: t0, finished: t0.addingTimeInterval(60), server: "localhost:8080", engine: "llama.cpp",
                               model: "qwen3-8b-q4", mode: "full", repeats: 5, shape: .synthetic, noisy: noisy, power: "this machine",
                               results: results, settings: [LabSetting(key: "slots", title: "Parallel Slots", value: slots, source: "read")])

@@ -174,15 +174,18 @@ enum LabAdvice {
                 "The same long prompt sent twice in a row had only \(Int(cached.rounded()))% cached the second time, so every agent turn reads its whole history again.")
         }
         let single = figure(.reply, "writeSpeed")
-        if let two = figure(.two, "throughput"), let single, two < single * 1.1 {
-            let four = figure(.four, "throughput")
+        // The at-once tests, fewest requests first.
+        let together = run.results.filter { $0.test == .atOnce }.sorted { $0.together < $1.together }
+            .compactMap { result in result.figures.first { $0.key == "throughput" }.map { (count: result.together, speed: $0.median) } }
+        if let first = together.first, let single, first.speed < single * 1.1 {
+            let more = together.dropFirst().map { "\($0.count) \(Int($0.speed.rounded()))" }
             add("slots", "Try fewer parallel slots",
-                "Two requests at once wrote \(Int(two.rounded())) tok/s in all against \(Int(single.rounded())) for one alone"
-                + (four.map { ", and four \(Int($0.rounded()))" } ?? "")
+                "\(first.count) requests at once wrote \(Int(first.speed.rounded())) tok/s in all against \(Int(single.rounded())) for one alone"
+                + (more.isEmpty ? "" : ", and " + more.joined(separator: ", "))
                 + ". Running together gains nothing here, and each slot holds its own context in memory.")
-        } else if let two = figure(.two, "throughput"), let single, two > single * 1.5, value("slots") == "1" {
+        } else if let first = together.first, let single, first.speed > single * 1.5, value("slots") == "1" {
             add("slots", "Try more parallel slots",
-                "Two requests at once wrote \(Int(two.rounded())) tok/s in all against \(Int(single.rounded())) for one, with one slot set. If your agents send requests together, more slots should help.")
+                "\(first.count) requests at once wrote \(Int(first.speed.rounded())) tok/s in all against \(Int(single.rounded())) for one, with one slot set. If your agents send requests together, more slots should help.")
         }
         if let context = value("context").flatMap(Int.init), traffic.count >= LabShape.minimumRequests {
             let prompts = traffic.map { Double($0.prompt) / Double(max(1, $0.requests)) }
@@ -282,14 +285,11 @@ enum LabProfiles {
                                  "The first token of a short chat came in \(seconds < 1 ? number(seconds * 1000) + " ms" : number(seconds, 2) + " s"), the quickest of \(fast.count) runs. For sitting and waiting on answers."))
         }
 
+        // The at-once test with the most throughput, and how many requests it sent; the fewer on a tie.
         func together(_ run: LabRun) -> (Double, Int)? {
-            let four = figure(run, .four, "throughput"), two = figure(run, .two, "throughput")
-            switch (two, four) {
-            case let (two?, four?): return four >= two ? (four, 4) : (two, 2)
-            case let (two?, nil): return (two, 2)
-            case let (nil, four?): return (four, 4)
-            default: return nil
-            }
+            run.results.filter { $0.test == .atOnce }.sorted { $0.together < $1.together }
+                .compactMap { result in result.figures.first { $0.key == "throughput" }.map { ($0.median, result.together) } }
+                .reduce(nil) { best, next in best.map { next.0 > $0.0 ? next : $0 } ?? next }
         }
         let busy = candidates { together($0) != nil }
         if let best = busy.max(by: { together($0)!.0 < together($1)!.0 }), let pair = together(best) {

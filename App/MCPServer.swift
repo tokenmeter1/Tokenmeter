@@ -381,7 +381,7 @@ enum MCP {
                 let value = figure.unit == "tok/s" || figure.unit == "J" || figure.unit == "%" ? String(format: "%.0f", figure.median) : String(format: "%.2f", figure.median)
                 return "\(figure.title.lowercased()) \(value) \(figure.unit)"
             }
-            lines.append("- \(result.test.title): " + (figures.isEmpty ? (result.problem ?? "no figures") : figures.joined(separator: ", ")))
+            lines.append("- \(result.title): " + (figures.isEmpty ? (result.problem ?? "no figures") : figures.joined(separator: ", ")))
         }
         if let changes = run.changes, !changes.isEmpty { lines.append("Changed since the run before: " + changes.map(\.sentence).joined(separator: "; ")) }
         for profile in profiles {
