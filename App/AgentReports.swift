@@ -8,7 +8,16 @@ import SwiftUI
 /// server tells: who asked, for which project, and how long the first token took to arrive. The line format is
 /// in agents/README.md.
 struct AgentReport: Identifiable, Equatable {
-    enum Event: String { case start, reply }
+    /// `start` and `reply` are about one model request (format 1). Format 2 adds what the agent did around its
+    /// requests: a task (your prompt to its final answer) starting and ending, a tool running, a retry, and the
+    /// context being compacted. Those carry no server or model.
+    enum Event: String {
+        case start, reply
+        case taskStart = "task_start", taskEnd = "task_end", toolStart = "tool_start", toolEnd = "tool_end", retry, compaction
+
+        /// Whether it is about one model request, which names its server and model.
+        var isRequest: Bool { self == .start || self == .reply }
+    }
 
     /// Given by the store, in the order reports arrive.
     var id = 0
@@ -34,6 +43,14 @@ struct AgentReport: Identifiable, Equatable {
     var ttftMs: Double?
     var stop = ""
     var error = ""
+    /// Format 2: the tool's name and the agent's id for that call, whether it (or a task) went well, which
+    /// retry this is, and the context's size before and after a compaction.
+    var tool = ""
+    var callId = ""
+    var ok: Bool?
+    var attempt: Int?
+    var tokensBefore: Int?
+    var tokensAfter: Int?
 
     /// The server's key in `UsageStore`, such as "localhost:8080".
     var server: String { UsageStore.serverKey(host: host, port: port) }
@@ -63,14 +80,17 @@ struct AgentReport: Identifiable, Equatable {
     /// Reads one line; nil when it isn't a report this version understands.
     static func parse(_ line: Data, now: Date = Date()) -> AgentReport? {
         guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
-              (JSONValue.int(object["v"]) ?? 1) == 1,
+              (1...2).contains(JSONValue.int(object["v"]) ?? 1),
               let event = (object["event"] as? String).flatMap({ Event(rawValue: $0) }),
-              let agent = text(object["agent"]), let model = text(object["model"]),
-              let address = (object["baseUrl"] as? String).flatMap({ endpoint(of: $0) }) else { return nil }
+              let agent = text(object["agent"]) else { return nil }
+        // A request names its server and model; the other events need neither.
+        let model = text(object["model"])
+        let address = (object["baseUrl"] as? String).flatMap({ endpoint(of: $0) })
+        if event.isRequest, model == nil || address == nil { return nil }
         // Times are milliseconds since 1970; a missing or future one counts as now.
         let time = JSONValue.double(object["time"]).map { Date(timeIntervalSince1970: $0 / 1000) } ?? now
-        var report = AgentReport(event: event, agent: agent, time: min(time, now), host: address.host,
-                                 port: address.port, model: model)
+        var report = AgentReport(event: event, agent: agent, time: min(time, now), host: address?.host ?? "",
+                                 port: address?.port ?? 0, model: model ?? "")
         report.session = text(object["session"]) ?? ""
         report.project = text(object["project"]) ?? ""
         report.provider = text(object["provider"]) ?? ""
@@ -81,6 +101,12 @@ struct AgentReport: Identifiable, Equatable {
         report.ttftMs = JSONValue.double(object["ttftMs"]).flatMap { $0 > 0 ? $0 : nil }
         report.stop = text(object["stop"]) ?? ""
         report.error = text(object["error"]) ?? ""
+        report.tool = text(object["tool"]).map { String($0.prefix(80)) } ?? ""
+        report.callId = text(object["callId"]).map { String($0.prefix(80)) } ?? ""
+        report.ok = object["ok"] as? Bool
+        report.attempt = JSONValue.int(object["attempt"])
+        report.tokensBefore = JSONValue.int(object["tokensBefore"]).flatMap { $0 > 0 ? $0 : nil }
+        report.tokensAfter = JSONValue.int(object["tokensAfter"]).flatMap { $0 > 0 ? $0 : nil }
         return report
     }
 
@@ -222,6 +248,9 @@ final class AgentReportStore: ObservableObject {
             nextID += 1
             let age = now.timeIntervalSince(report.time)
             switch report.event {
+            case .taskStart, .taskEnd, .toolStart, .toolEnd, .retry, .compaction:
+                // Kept for the session X-ray only.
+                if age < Self.shownLimit { AgentHistoryStore.shared.add(SavedReply(report)) }
             case .start:
                 guard age < Self.waitLimit else { continue }
                 waiting.removeAll { $0.sameCaller(as: report) }

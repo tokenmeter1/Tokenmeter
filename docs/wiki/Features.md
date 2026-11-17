@@ -73,7 +73,9 @@ Each run of requests told as a story, on Mac and Linux. A session is found from 
 - **Timeline:** every request coloured by model, the gaps between them, task brackets, and the prompt growing request by request with the cached part lighter. Errors, retries, model switches and compactions (the prompt dropping sharply) are marked.
 - **Tasks:** one prompt to the agent's final answer, with its time split into model and tools, its requests and tokens, and its energy: the whole machine's draw above its idle while the model ran, when that machine's power history is here.
 
-Agent replies are kept for 30 days, and shared with connected machines along with the usage history.
+With the oh-my-pi reporter (or any agent sending [format 2 reports](../../agents/README.md#events-around-requests)), tool time is each tool's reported run, tasks start and end where the agent said, and a **Tools Used** table shows which tools took the time and which failed. Without them, tool time and tasks are inferred from why each reply stopped, and the page says so.
+
+Agent replies and events are kept for 30 days, and shared with connected machines along with the usage history.
 
 ## Gizmo
 

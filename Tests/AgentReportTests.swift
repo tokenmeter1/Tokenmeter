@@ -26,7 +26,7 @@ extension Tests {
             expect(!reply.sameCaller(as: start), "another agent and server is another caller")
         }
 
-        expect(AgentReport.parse(Data(#"{"v":2,"event":"reply","agent":"a","baseUrl":"http://h:1","model":"m"}"#.utf8)) == nil, "a newer format is left alone")
+        expect(AgentReport.parse(Data(#"{"v":3,"event":"reply","agent":"a","baseUrl":"http://h:1","model":"m"}"#.utf8)) == nil, "a newer format is left alone")
         expect(AgentReport.parse(Data(#"{"event":"reply","agent":"a","model":"m"}"#.utf8)) == nil, "no server, no report")
         expect(AgentReport.parse(Data(#"{"event":"other","agent":"a","baseUrl":"http://h:1","model":"m"}"#.utf8)) == nil, "an unknown event")
         expect(AgentReport.parse(Data("not json".utf8)) == nil, "not JSON")

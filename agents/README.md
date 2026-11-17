@@ -5,7 +5,8 @@ server reports: which app asked, for which project, and how long the first token
 uses a report to
 
 - count the request's tokens under the agent's name in Usage ("By Client"), and
-- show the agent's requests on the Monitor page, with the wait for the first token and who is waiting now.
+- show the agent's requests on the Monitor page, with the wait for the first token and who is waiting now, and
+- tell each session as a story on the Sessions page: model time, tool time, waiting for you, and each task.
 
 Reports about servers Tokenmeter doesn't watch (a cloud provider, for example) are ignored, so an agent can
 report every request without checking where it went. A report never contains a prompt or a reply.
@@ -45,12 +46,13 @@ EOF
 
 ## Format
 
-Two events. `start` says a request is on its way, so Tokenmeter can show the agent as waiting; it is
-optional. `reply` says the request finished.
+Two events are about a model request. `start` says a request is on its way, so Tokenmeter can show the agent
+as waiting; it is optional. `reply` says the request finished. Format 2 adds optional events about what the
+agent does around its requests, for the Sessions page (see [Events around requests](#events-around-requests)).
 
 | Field | In | Meaning |
 | --- | --- | --- |
-| `v` | both | Format version, `1`. |
+| `v` | both | Format version, `1` or `2`. |
 | `event` | both | `"start"` or `"reply"`. |
 | `agent` | both | The agent's name, such as `"oh-my-pi"`. Tokens are counted under it. |
 | `baseUrl` | both | The server the request went to, such as `"http://127.0.0.1:8080/v1"`. Tokenmeter matches its host and port to a server it watches. |
@@ -68,6 +70,27 @@ optional. `reply` says the request finished.
 | `error` | reply | A short error message when the request failed. Optional. |
 
 Unknown fields are ignored, and a line Tokenmeter can't read is skipped.
+
+### Events around requests
+
+Format 2 (`"v":2`) adds six events. They need `agent`, `time` and `session`, and no `baseUrl` or `model`.
+Without them Tokenmeter still tells a session's story, but infers tool time from the gaps after a reply that
+stopped with `toolUse`, and tasks from replies that ended the turn. With them, tool time is each tool's run and
+tasks start and end where the agent says.
+
+| Event | Fields | Meaning |
+| --- | --- | --- |
+| `task_start` | | You sent a prompt: the agent started working on it. |
+| `task_end` | `stop`, `error`, `ok` | The agent finished with its final answer (`ok: true`), or stopped on an error or an abort (`ok: false`). |
+| `tool_start` | `tool`, `callId` | A tool started. `tool` is its name only; never send its arguments. `callId` pairs it with its end. |
+| `tool_end` | `tool`, `callId`, `ok` | The tool finished; `ok: false` when it failed. |
+| `retry` | `attempt`, `error` | The agent is retrying a failed request by itself. |
+| `compaction` | `tokensBefore`, `tokensAfter`, `stop` | The context was compacted; `stop` may say how. |
+
+```json
+{"v":2,"event":"tool_start","agent":"oh-my-pi","session":"7f3a","time":1794887065123,"tool":"bash","callId":"call_12"}
+{"v":2,"event":"tool_end","agent":"oh-my-pi","session":"7f3a","time":1794887069020,"tool":"bash","callId":"call_12","ok":true}
+```
 
 A shell script or hook can report with one line:
 

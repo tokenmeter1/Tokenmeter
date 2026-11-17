@@ -2,11 +2,13 @@
 
 A coding agent can report the requests it makes, so Tokenmeter knows what no server tells it: which agent asked, for which project, and how long the first token took. Its tokens are then counted under the agent's name in Usage (By Client), and the Monitor lists its latest requests under **Coding Agents** and shows when it is waiting on a reply.
 
-Reports carry the server, model, token counts and timings, never a prompt or reply. Reports about servers Tokenmeter doesn't watch (a cloud provider, say) are ignored, so an agent can report everything.
+The reports also feed the [Sessions](Features.md#sessions) page. The oh-my-pi reporter tells when each task (your prompt to its final answer) starts and ends, each tool's run (by name only), automatic retries and compactions, so tool time and tasks there are as omp reported them rather than guessed.
+
+Reports carry the server, model, token counts and timings, never a prompt, a reply or a tool's arguments or output. Reports about servers Tokenmeter doesn't watch (a cloud provider, say) are ignored, so an agent can report everything.
 
 ## oh-my-pi
 
-Settings › **Agents** › **Install** (on Linux, Settings › Coding Agents). This puts a small extension at `~/.omp/agent/extensions/tokenmeter.ts`. Restart omp afterwards. **Remove** takes it out again.
+Settings › **Agents** › **Install** (on Linux, Settings › Coding Agents). This puts a small extension at `~/.omp/agent/extensions/tokenmeter.ts`. Restart omp afterwards. **Remove** takes it out again. An older copy shows as out of date there; update it to get tool and task reporting.
 
 ## Any other agent, script or hook
 

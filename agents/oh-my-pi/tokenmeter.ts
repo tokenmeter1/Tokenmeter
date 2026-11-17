@@ -5,6 +5,10 @@
 // card and counts the tokens under this agent's name. Requests to servers Tokenmeter doesn't watch (cloud
 // providers, for example) are ignored by Tokenmeter.
 //
+// It also tells what happens around the requests, for Tokenmeter's Sessions page: each task (your prompt to the
+// agent's final answer) starting and ending, each tool running (its name only, never its arguments or output),
+// automatic retries, and the context being compacted.
+//
 // Install: copy this file to ~/.omp/agent/extensions/tokenmeter.ts (Tokenmeter's Settings can do it).
 // It writes one JSON line per event to ~/.tokenmeter/reports/<agent>.jsonl; the format is described in
 // agents/README.md of the Tokenmeter repository. It never reads or sends prompts or replies.
@@ -24,7 +28,7 @@ async function report(event: Record<string, unknown>): Promise<void> {
 	try {
 		ready ??= mkdir(DIR, { recursive: true });
 		await ready;
-		await appendFile(FILE, `${JSON.stringify({ v: 1, agent: AGENT, ...event })}\n`);
+		await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`);
 	} catch {
 		ready = undefined;
 	}
@@ -70,6 +74,78 @@ export default function (pi: any) {
 			baseUrl: model.baseUrl,
 			provider: model.provider,
 			model: model.id,
+			...common(ctx),
+		});
+	});
+
+	// Around the requests (format 2). Every handler only notes the time and never waits for the report.
+
+	/** Whether a task is open, by session, so a loop that continues by itself stays one task. */
+	const openTasks = new Set<string>();
+	function sessionOf(ctx: any): string {
+		const id = common(ctx).session;
+		return typeof id === "string" ? id : "";
+	}
+
+	// The agent loop starts on your prompt: a task begins.
+	pi.on("agent_start", (_event: any, ctx: any) => {
+		const session = sessionOf(ctx);
+		if (openTasks.has(session)) return;
+		openTasks.add(session);
+		void report({ event: "task_start", time: Date.now(), ...common(ctx) });
+	});
+
+	// The loop settled. It is the task's end unless it will continue by itself.
+	pi.on("agent_end", (event: any, ctx: any) => {
+		if (event?.willContinue) return;
+		const session = sessionOf(ctx);
+		if (!openTasks.delete(session)) return;
+		const messages: any[] = Array.isArray(event?.messages) ? event.messages : [];
+		const last = [...messages].reverse().find(message => message?.role === "assistant");
+		void report({
+			event: "task_end",
+			time: Date.now(),
+			stop: last?.stopReason,
+			error: last?.errorMessage ? String(last.errorMessage).slice(0, 200) : undefined,
+			ok: last ? last.stopReason !== "error" && last.stopReason !== "aborted" : undefined,
+			...common(ctx),
+		});
+	});
+
+	pi.on("tool_execution_start", (event: any, ctx: any) => {
+		void report({ event: "tool_start", time: Date.now(), tool: event?.toolName, callId: event?.toolCallId, ...common(ctx) });
+	});
+
+	pi.on("tool_execution_end", (event: any, ctx: any) => {
+		void report({
+			event: "tool_end",
+			time: Date.now(),
+			tool: event?.toolName,
+			callId: event?.toolCallId,
+			ok: event?.isError ? false : true,
+			...common(ctx),
+		});
+	});
+
+	pi.on("auto_retry_start", (event: any, ctx: any) => {
+		void report({
+			event: "retry",
+			time: Date.now(),
+			attempt: count(event?.attempt) || undefined,
+			error: event?.errorMessage ? String(event.errorMessage).slice(0, 200) : undefined,
+			...common(ctx),
+		});
+	});
+
+	pi.on("auto_compaction_end", (event: any, ctx: any) => {
+		if (event?.aborted || event?.skipped || !event?.result) return;
+		const result = event.result;
+		void report({
+			event: "compaction",
+			time: Date.now(),
+			stop: event?.action,
+			tokensBefore: count(result?.tokensBefore) || undefined,
+			tokensAfter: count(result?.tokensAfter) || undefined,
 			...common(ctx),
 		});
 	});

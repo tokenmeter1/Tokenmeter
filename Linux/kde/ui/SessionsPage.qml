@@ -190,7 +190,7 @@ Flickable {
                 model: page.story ? [
                     { title: "Wall Time", value: page.seconds((new Date(page.story.session.end) - new Date(page.story.session.start)) / 1000) },
                     { title: "Model", value: page.seconds(page.story.session.modelSeconds), tint: "#3b82f6" },
-                    { title: "Tools", value: page.seconds(page.story.session.toolSeconds), tint: "#f59e0b" },
+                    { title: page.story.session.toolsMeasured ? "Tools (reported)" : "Tools (inferred)", value: page.seconds(page.story.session.toolSeconds), tint: "#f59e0b" },
                     { title: "Waiting for You", value: page.seconds(page.story.session.idleSeconds) },
                     { title: page.story.session.knowsStops ? "Tasks Finished" : "Tasks", value: page.story.session.knowsStops ? page.story.session.finishedTasks + " of " + page.story.session.tasks : String(page.story.session.tasks) },
                     { title: "Peak Context", value: page.tokens(page.story.session.peakContext) + " tokens" },
@@ -254,6 +254,14 @@ Flickable {
                                 var cx = timeline.xOf(call.start), cw = Math.max(2, timeline.xOf(call.end) - cx)
                                 ctx.fillStyle = page.modelColors[Math.max(0, models.indexOf(call.model)) % page.modelColors.length]
                                 ctx.fillRect(cx, 10, cw, 20)
+                            }
+                            // The tools the agent reported running, over the gaps they filled.
+                            var tools = story.tools || []
+                            for (var r = 0; r < tools.length; r++) {
+                                var run = tools[r]
+                                var rx = timeline.xOf(run.start), rw = Math.max(2, timeline.xOf(run.end) - rx)
+                                ctx.fillStyle = run.ok ? "#f59e0b" : "#ef4444"
+                                ctx.fillRect(rx, 12, rw, 16)
                             }
                             // Tasks as brackets under the lane.
                             ctx.strokeStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.45)
@@ -336,12 +344,18 @@ Flickable {
                         }
                     }
                     Repeater {
-                        model: [{ k: "tool", l: "Tool running" }, { k: "idle", l: "Waiting for you" }, { k: "unknown", l: "Can't tell" }]
+                        model: [{ k: "tool", l: page.story && page.story.session.toolsMeasured ? "Tool time" : "Tool running" },
+                                { k: "idle", l: "Waiting for you" }, { k: "unknown", l: "Can't tell" }]
                         Row {
                             spacing: 5
                             Rectangle { width: 10; height: 10; radius: 2; color: page.gapColors[modelData.k]; opacity: 0.55; anchors.verticalCenter: parent.verticalCenter }
                             Label { text: modelData.l; font.pixelSize: 11 }
                         }
+                    }
+                    Row {
+                        spacing: 5; visible: page.story !== null && page.story.session.toolsMeasured
+                        Rectangle { width: 10; height: 10; radius: 2; color: "#f59e0b"; anchors.verticalCenter: parent.verticalCenter }
+                        Label { text: "A tool's run (failed in red)"; font.pixelSize: 11 }
                     }
                     Row {
                         spacing: 5
@@ -385,6 +399,29 @@ Flickable {
                 Label {
                     width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
                     text: "A task is one prompt from you to the agent's final answer. Prompt is every request's prompt tokens added up, so it grows with each tool call."
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.story !== null && (page.story.toolTotals || []).length > 0
+            Column {
+                width: parent.width; spacing: 10
+                Label { text: "Tools Used"; font.bold: true }
+                Table {
+                    width: parent.width
+                    columns: [{ title: "Tool", weight: 2 }, { title: "Runs", right: true }, { title: "Time", right: true },
+                              { title: "Share of Tool Time", weight: 1.4, right: true }, { title: "Failed", right: true }]
+                    rows: (page.story ? page.story.toolTotals || [] : []).map(function (t) {
+                        var whole = Math.max(0.001, page.story.session.toolSeconds)
+                        return [t.name, String(t.runs), page.seconds(t.seconds), Math.round(t.seconds / whole * 100) + "%",
+                                t.failed > 0 ? { text: String(t.failed), color: "#ef4444" } : "—"]
+                    })
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    text: "As the agent reported each tool starting and ending. Tools that ran at the same time count once in the session's tool time, so the shares can add up to more than 100%."
                 }
             }
         }
