@@ -573,6 +573,8 @@ extension TokenmeterService {
         let wardrobe: [Accessory]
         let specialtiesNote: String
         let specialties: [Specialty]
+        /// The Machine Cup; absent with no other machine connected.
+        let battle: BattleCard?
         let settings: Settings
 
         @MainActor init() {
@@ -689,6 +691,7 @@ extension TokenmeterService {
 
             let unlocked = Set(gizmo.unlockedAccessories)
             specialtiesNote = GizmoSpecialtyText.note
+            battle = gizmo.battle
             specialties = gizmo.specialties.map {
                 Specialty(id: $0.specialty.rawValue, title: $0.title ?? $0.specialty.titles[0], tier: $0.tier, rule: $0.specialty.rule,
                           detail: GizmoSpecialtyText.detail($0), fraction: $0.fraction, today: GizmoSpecialtyText.today($0))

@@ -100,6 +100,9 @@ final class GizmoStore: ObservableObject {
     @Published private(set) var announcement = ""
     /// The efficiency specialties, counted from the histories of every connected machine.
     @Published private(set) var specialties: [GizmoSpecialtyProgress] = []
+    /// The Machine Cup card; nil with no other machine connected.
+    @Published private(set) var battle: BattleCard?
+    private var battleAt = Date.distantPast
 
     /// On first launch, everything earned before Gizmo existed is marked seen except this many of the biggest
     /// awards, which Gizmo presents as a catch-up.
@@ -345,9 +348,17 @@ final class GizmoStore: ObservableObject {
         guard react else {
             // Titles already earned when Gizmo first counts them are on the page, not announced one by one.
             if !titles.isEmpty { state.seen.formUnion(titles.map(\.id)); save() }
+            // So is a cup already decided.
+            if let cup = refreshBattle() { state.seen.insert(cup.id); save() }
             return
         }
         if let finished { say(finished) }
+        // Until the histories are in, last week's result may still change.
+        if let cup = refreshBattle(), historiesSettled, finished == nil, titles.isEmpty {
+            state.seen.insert(cup.id)
+            say(.cup) { $0.machine = cup.machine; $0.score = cup.score }
+            save()
+        }
         if historiesSettled, let best = titles.max(by: { $0.tier < $1.tier }) {
             state.seen.formUnion(titles.map(\.id))
             say(.specialty) { $0.title = best.title }
@@ -379,6 +390,32 @@ final class GizmoStore: ObservableObject {
             }
         }
         return fresh
+    }
+
+    /// Works the Machine Cup out again, at most once a minute, and answers last week's winner when nobody has
+    /// been told yet.
+    private func refreshBattle() -> (id: String, machine: String, score: String)? {
+        let now = Date()
+        guard now.timeIntervalSince(battleAt) >= 60 else { return nil }
+        battleAt = now
+        guard !FleetStore.shared.peers.isEmpty else {
+            if battle != nil { battle = nil }
+            return nil
+        }
+        let machines = GizmoBattles.machines
+        guard machines.count >= 2, let current = GizmoBattles.battle(machines, on: now, now: now, economy: state.economy) else {
+            let waiting = BattleCard.waiting
+            if battle != waiting { battle = waiting }
+            return nil
+        }
+        let past = GizmoBattles.cups(machines, before: now, economy: state.economy)
+        let card = BattleCard.make(current, machines: machines, past: past)
+        if battle != card { battle = card }
+        guard let last = past.last, let winner = last.leader, let name = machines.first(where: { $0.id == winner })?.name else { return nil }
+        let id = "cup-\(last.week)"
+        guard !state.seen.contains(id) else { return nil }
+        let ranked = last.wins.values.sorted(by: >)
+        return (id, name, "\(ranked[0]) to \(ranked.count > 1 ? ranked[1] : 0)")
     }
 
     // MARK: Other machines

@@ -42,6 +42,7 @@ struct GizmoView: View {
                 }
                 announcement(today: today, ledger: ledger).card()
                 if !gizmo.specialties.isEmpty { specialtiesCard(gizmo.specialties).card() }
+                if let battle = gizmo.battle { battleCard(battle).card() }
                 GizmoWardrobe().card()
             }
             .frame(maxWidth: Metrics.column, alignment: .leading)
@@ -112,6 +113,49 @@ struct GizmoView: View {
                     Text(GizmoSpecialtyText.detail(progress)).font(.caption).foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+
+    // MARK: Machine Cup
+
+    /// This machine against the connected ones, a week at a time.
+    private func battleCard(_ battle: BattleCard) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                SectionHeader(title: "Machine Cup")
+                Spacer(minLength: 0)
+                Text(battle.headline).font(.callout.weight(.semibold)).foregroundStyle(GizmoColors.gold)
+            }
+            if !battle.waiting.isEmpty {
+                Text(battle.waiting).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if !battle.machines.isEmpty {
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    ForEach(Array(battle.machines.enumerated()), id: \.offset) { _, name in
+                        Text(name).font(.caption.weight(.semibold)).lineLimit(1).frame(width: 110, alignment: .trailing)
+                    }
+                }
+            }
+            ForEach(Array(battle.rounds.enumerated()), id: \.offset) { _, round in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text(round.title).font(.callout.weight(.semibold)).lineLimit(1)
+                        Spacer(minLength: 0)
+                        ForEach(Array(round.values.enumerated()), id: \.offset) { index, value in
+                            Text((index == round.winner ? "★ " : "") + value)
+                                .font(.callout.weight(index == round.winner ? .semibold : .regular))
+                                .foregroundStyle(index == round.winner ? GizmoColors.gold : Color.secondary)
+                                .frame(width: 110, alignment: .trailing)
+                        }
+                    }
+                    Text(round.rule + (round.note.isEmpty ? "" : ". " + round.note) + ".").font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            let past = [battle.lastWeek, battle.cups].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+            if !past.isEmpty { Text(past).font(.caption) }
+            Text(battle.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 

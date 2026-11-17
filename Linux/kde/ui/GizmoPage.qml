@@ -373,6 +373,61 @@ Flickable {
             }
         }
 
+        // The Machine Cup: this machine against the connected ones, a week at a time.
+        Card {
+            id: cup
+            readonly property var battle: page.gizmo ? page.gizmo.battle || null : null
+            Layout.fillWidth: true
+            visible: battle !== null
+            Column {
+                width: parent.width; spacing: 10
+                RowLayout {
+                    width: parent.width
+                    Label { text: "Machine Cup"; font.bold: true; Layout.fillWidth: true }
+                    Label { text: cup.battle ? cup.battle.headline : ""; font.pixelSize: 12; font.weight: Font.DemiBold; color: page.colors.gold }
+                }
+                Label { text: cup.battle ? cup.battle.waiting : ""; visible: text !== ""; font.pixelSize: 12; opacity: 0.7; width: parent.width; wrapMode: Text.Wrap }
+                RowLayout {
+                    width: parent.width; spacing: 8
+                    visible: cup.battle !== null && cup.battle.machines.length > 0
+                    Item { Layout.fillWidth: true }
+                    Repeater {
+                        model: cup.battle ? cup.battle.machines : []
+                        Label { text: modelData; font.pixelSize: 11; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; Layout.preferredWidth: 110 }
+                    }
+                }
+                Repeater {
+                    model: cup.battle ? cup.battle.rounds : []
+                    Column {
+                        id: round
+                        // The inner repeater's own modelData hides this one.
+                        readonly property int winner: modelData.winner
+                        width: parent.width; spacing: 2
+                        RowLayout {
+                            width: parent.width; spacing: 8
+                            Label { text: modelData.title; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Repeater {
+                                model: modelData.values
+                                Label {
+                                    text: (index === round.winner ? "★ " : "") + modelData
+                                    font.pixelSize: 12; font.weight: index === round.winner ? Font.DemiBold : Font.Normal
+                                    color: index === round.winner ? page.colors.gold : palette.text
+                                    opacity: index === round.winner ? 1 : 0.75
+                                    horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 110
+                                }
+                            }
+                        }
+                        Label { text: modelData.rule + (modelData.note !== "" ? ". " + modelData.note : "") + "."; font.pixelSize: 11; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+                    }
+                }
+                Label {
+                    text: cup.battle ? [cup.battle.lastWeek, cup.battle.cups].filter(function (part) { return part !== "" }).join("  ·  ") : ""
+                    visible: text !== ""; font.pixelSize: 11; width: parent.width; wrapMode: Text.Wrap
+                }
+                Label { text: cup.battle ? cup.battle.note : ""; font.pixelSize: 11; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+            }
+        }
+
         Card {
             Layout.fillWidth: true
             visible: page.gizmo !== null

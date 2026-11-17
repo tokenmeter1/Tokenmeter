@@ -10,6 +10,7 @@ Gizmo is a small mascot that turns your token use into rewards.
 - **Levels** on lifetime tokens. Each unlocks an accessory, and Gizmo evolves every third level (four stages in all). The **wardrobe** lets you choose what Gizmo wears.
 - **Daily missions**, a weekly goal, streaks, and a trophy for each record day.
 - **Specialties:** titles for working well, beside the stars for working much. A finished day counts toward one when it had a real day's work and met the specialty's rule; volume alone earns nothing here. Three titles each (at 3, 10 and 30 days), with gold for each and an accessory with the second.
+- **Machine Cup:** with another machine connected and sharing its usage history, your machines play a cup each week over five rounds: cached share of the input, tokens per watt-hour, typical writing speed and wait for the first token (on the models every machine ran), and hours a model sat loaded and unused. Every round is about how well a machine worked, never how much, and figures within 2% are a draw. The machine with the most rounds takes the week's cup.
   - **Cache Apprentice, Cache Whisperer, Cache Wizard:** at least half of the day's input came from the prompt cache. Wizard Hat.
   - **Green Thumb, Green Knight, Green Baron:** 10% more tokens per watt-hour than your own last two weeks. Leaf Sprout.
   - **Idle Spotter, Idle Hunter, Idle Slayer:** models sat loaded and unused for under two hours. Slayer's Sword.

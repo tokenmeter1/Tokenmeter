@@ -344,6 +344,7 @@
    "studio: its Gizmo comes here, but it doesn’t read this machine, so what you choose here and the tokens counted here don’t reach it. On studio, add this machine under Other Machines, and switch on Share Usage History here."
   ]
  },
+ "battle": {"waiting": "", "machines": ["forge", "studio"], "headline": "studio leads 3 to 1", "rounds": [{"title": "Cache", "rule": "Share of the week's input served from the prompt cache", "values": ["41%", "63%"], "winner": 1, "note": ""}, {"title": "Tokens per Watt-Hour", "rule": "Tokens written per watt-hour drawn while working", "values": ["212 tok/Wh", "1.4K tok/Wh"], "winner": 1, "note": ""}, {"title": "Writing Speed", "rule": "Typical writing speed, on the models every contender ran", "values": ["96.4 tok/s", "58.1 tok/s"], "winner": 0, "note": ""}, {"title": "First Token", "rule": "Typical wait for the first token, on the models every contender ran", "values": ["900ms", "600ms"], "winner": 1, "note": ""}, {"title": "Idle Time", "rule": "Hours a day a model sat loaded and unused", "values": ["3.5 h a day", "—"], "winner": -1, "note": "Needs a day's work on two machines"}], "lastWeek": "Last week: forge won 3 to 2", "cups": "Cups: forge 2 · studio 1", "note": "Rounds are about how well a machine worked, never how much, and each needs a real day's work first. The week is the one in this machine's calendar."},
  "specialtiesNote": "Titles for working well, not for working more. Only finished days count, and each needs a real day's work first. Stars and missions are unchanged.",
  "specialties": [
   {
