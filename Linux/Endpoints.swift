@@ -63,6 +63,7 @@ extension TokenmeterService {
             }
             Prefs.defaults.synchronize()
             if let on = fields["shareStatus"] as? Bool { setSharing(on) }
+            if let days = JSONValue.int(fields["machineHistoryDays"]) { MachineHistoryLength.set(days) }
             if let on = fields["shareHistory"] as? Bool {
                 Prefs.defaults.set(on, forKey: SharedHistory.key)
                 Prefs.defaults.synchronize()
@@ -181,6 +182,9 @@ extension TokenmeterService {
         let shareStatus: Bool, shareForced: Bool
         /// Whether other machines may also read the usage history (`GET /shared/history`).
         let shareHistory: Bool
+        /// Days of one-a-minute machine history kept, and the request log's own length.
+        let machineHistoryDays: Int
+        let requestDays: Int
         let statusPort: Int
         /// This machine's name and its addresses on the network, for the address to give another machine.
         let host: String
@@ -199,6 +203,8 @@ extension TokenmeterService {
             notifications = DesktopNotification.available
             shareStatus = TokenmeterService.sharing
             shareHistory = SharedHistory.isShared
+            machineHistoryDays = MachineHistoryLength.days
+            requestDays = RequestLogStore.keepDays
             shareForced = TokenmeterService.networkFlag
             statusPort = TokenmeterService.statusPort
             host = StatusReport.machineName
@@ -339,6 +345,9 @@ extension TokenmeterService {
         /// Requests ever logged, and in the range.
         let logged: Int, rows: Int
         let batchedRows: Int
+        /// Requests by how their timings were obtained, and whether to suggest the proxy.
+        let coverage: EvidenceCoverage
+        let proxyHint: String?
         let all: Group
         let models: [Group], clients: [Group]
         let trend: [Point]
@@ -363,6 +372,8 @@ extension TokenmeterService {
             logged = log.count
             rows = analysis.rows
             batchedRows = analysis.batchedRows
+            coverage = analysis.coverage
+            proxyHint = analysis.coverage.needsProxyHint ? EvidenceCoverage.proxyHint : nil
             all = Group(analysis.all)
             models = analysis.models.prefix(12).map(Group.init)
             clients = analysis.clients.prefix(10).map(Group.init)

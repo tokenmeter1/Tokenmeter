@@ -171,21 +171,39 @@ struct MachineSample: Codable, Equatable {
     /// Tokens written per second by every server on the machine, and requests being answered.
     var tps: Double?
     var requests: Double?
+    /// Memory pressure (1 normal, 2 elevated, 4 critical; averaged over a minute) and gigabytes swapped out.
+    var pressure: Double?
+    var swap: Double?
+    /// Share of the time the machine was slowing down to cool off, 0 to 1.
+    var throttled: Double?
+    /// Processor use (0 to 100) by everything but the inference servers, where their processes are known.
+    var otherCPU: Double?
 
     init(time: Date, cpu: Double? = nil, gpu: Double? = nil, memory: Double? = nil, watts: Double? = nil, cpuWatts: Double? = nil,
          gpuWatts: Double? = nil, cpuTemp: Double? = nil, gpuTemp: Double? = nil, read: Double? = nil, write: Double? = nil,
-         received: Double? = nil, sent: Double? = nil, tps: Double? = nil, requests: Double? = nil) {
+         received: Double? = nil, sent: Double? = nil, tps: Double? = nil, requests: Double? = nil, pressure: Double? = nil,
+         swap: Double? = nil, throttled: Double? = nil, otherCPU: Double? = nil) {
         self.time = time; self.cpu = cpu; self.gpu = gpu; self.memory = memory; self.watts = watts; self.cpuWatts = cpuWatts
         self.gpuWatts = gpuWatts; self.cpuTemp = cpuTemp; self.gpuTemp = gpuTemp; self.read = read; self.write = write
         self.received = received; self.sent = sent; self.tps = tps; self.requests = requests
+        self.pressure = pressure; self.swap = swap; self.throttled = throttled; self.otherCPU = otherCPU
     }
 
     init(_ stats: MachineStats, tps: Double? = nil, requests: Double? = nil) {
         let memory = stats.memory.totalGB > 0 ? stats.memory.usedGB / stats.memory.totalGB * 100 : nil
+        let state = stats.thermals.state
+        let throttled: Double? = stats.thermals.throttling.map { $0 ? 1 : 0 }
+            ?? state.map { $0 == "serious" || $0 == "critical" ? 1 : 0 }
+        var otherCPU: Double?
+        if let processes = stats.processes, stats.info.cores > 0 {
+            otherCPU = max(0, stats.cpu.percent - processes.map(\.cpu).reduce(0, +) / Double(stats.info.cores))
+        }
         self.init(time: stats.time, cpu: stats.cpu.percent, gpu: stats.gpu?.percent, memory: memory, watts: stats.power?.watts,
                   cpuWatts: stats.power?.cpu, gpuWatts: stats.power?.gpu, cpuTemp: stats.thermals.cpu,
                   gpuTemp: stats.thermals.gpu ?? stats.gpu?.temperature, read: stats.disk?.readMBs, write: stats.disk?.writeMBs,
-                  received: stats.network?.receivedMBs, sent: stats.network?.sentMBs, tps: tps, requests: requests)
+                  received: stats.network?.receivedMBs, sent: stats.network?.sentMBs, tps: tps, requests: requests,
+                  pressure: stats.memory.pressure > 0 ? Double(stats.memory.pressure) : nil, swap: stats.memory.swapUsedGB,
+                  throttled: throttled, otherCPU: otherCPU)
     }
 
     /// One sample standing for several, at `time`: the mean of each figure the samples have.
@@ -197,11 +215,13 @@ struct MachineSample: Codable, Equatable {
         return MachineSample(time: time, cpu: mean(\.cpu), gpu: mean(\.gpu), memory: mean(\.memory), watts: mean(\.watts),
                              cpuWatts: mean(\.cpuWatts), gpuWatts: mean(\.gpuWatts), cpuTemp: mean(\.cpuTemp), gpuTemp: mean(\.gpuTemp),
                              read: mean(\.read), write: mean(\.write), received: mean(\.received), sent: mean(\.sent),
-                             tps: mean(\.tps), requests: mean(\.requests))
+                             tps: mean(\.tps), requests: mean(\.requests), pressure: mean(\.pressure), swap: mean(\.swap),
+                             throttled: mean(\.throttled), otherCPU: mean(\.otherCPU))
     }
 }
 
-/// A machine's chart history: every refresh over the last five minutes, and a point a minute over the last day.
+/// A machine's chart history: every refresh over the last five minutes, and a point a minute over the last
+/// `MachineHistoryLength.days` days.
 /// What `GET /machine/history` answers, with only what is newer than the times asked for.
 struct MachineHistory: Codable, Equatable {
     var recent: [MachineSample] = []
@@ -213,12 +233,14 @@ struct MachineHistory: Codable, Equatable {
         case "hour":
             let now = Date()
             return minutes.filter { now.timeIntervalSince($0.time) <= 3600 }
-        case "day": return minutes
+        case "day":
+            let now = Date()
+            return minutes.filter { now.timeIntervalSince($0.time) <= 86_400 }
         default: return recent
         }
     }
 
-    /// Adds a newer part, as fetched, keeping five minutes and a day.
+    /// Adds a newer part, as fetched, keeping five minutes and the history length.
     mutating func merge(_ newer: MachineHistory, now: Date = Date()) {
         let lastRecent = recent.last?.time ?? .distantPast, lastMinute = minutes.last?.time ?? .distantPast
         recent += newer.recent.filter { $0.time > lastRecent }
@@ -282,16 +304,35 @@ enum ElectricityRate {
     }
 }
 
+/// How many days of one-a-minute machine history are kept, for comparing requests with what the machine was
+/// doing at the time. Set in Settings; 14 days unless changed.
+enum MachineHistoryLength {
+    static let key = "machineHistoryDays"
+    static let standard = 14
+    static let range = 1...90
+
+    static var days: Int {
+        let saved = Prefs.defaults.integer(forKey: key)
+        return saved == 0 ? standard : min(max(saved, range.lowerBound), range.upperBound)
+    }
+
+    static func set(_ days: Int) {
+        Prefs.defaults.set(min(max(days, range.lowerBound), range.upperBound), forKey: key)
+        Prefs.defaults.synchronize()
+    }
+}
+
 // MARK: - This machine, over time
 
 /// Reads this machine's figures each time the monitor samples, and keeps them for the Servers page's charts:
-/// five minutes of every sample and a day of one-a-minute averages (kept across launches), and the energy used
-/// each day.
+/// five minutes of every sample and `MachineHistoryLength.days` days of one-a-minute averages (kept across
+/// launches), and the energy used each day.
 @MainActor
 final class MachineMonitor: ObservableObject {
     static let shared = MachineMonitor()
     nonisolated static let recentSpan: TimeInterval = 300
-    nonisolated static let minutesSpan: TimeInterval = 86_400
+    /// How long the one-a-minute history is kept: `MachineHistoryLength.days`, set in Settings.
+    nonisolated static var minutesSpan: TimeInterval { Double(MachineHistoryLength.days) * 86_400 }
 
     @Published private(set) var current: MachineStats?
     @Published private(set) var history = MachineHistory()
@@ -350,7 +391,8 @@ final class MachineMonitor: ObservableObject {
             history.minutes.removeAll { now.timeIntervalSince($0.time) > Self.minutesSpan }
             minute = nil
             unsaved += 1
-            if unsaved >= 5 { save(wait: false) }
+            // A long history is a few megabytes, so it is written less often (and always when the app quits).
+            if unsaved >= (MachineHistoryLength.days > 1 ? 15 : 5) { save(wait: false) }
         }
         minute = (start, (minute?.samples ?? []) + [point])
     }

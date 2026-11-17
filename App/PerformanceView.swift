@@ -49,10 +49,7 @@ struct PerformanceView: View {
                     }
                 }
                 if !analysis.servers.isEmpty { serversCard(analysis).card() }
-                if analysis.batchedRows > 0 {
-                    Text("Kapitsa and MTPLX report each request, so their figures are exact. Other engines report totals, so requests that finish within the same few seconds are timed together as one, and time to first token shows only where the engine measures it.")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
+                if analysis.coverage.total > 0 { EvidenceCard(coverage: analysis.coverage).card() }
             }
         }
     }
@@ -227,5 +224,40 @@ private struct PromptLengthChart: View {
             .overlay { if timed.isEmpty { Text("No timed requests yet").font(.caption).foregroundStyle(.secondary) } }
             Text("The typical request in each range of prompt tokens, with its wait for the first token.").font(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+/// How the timings on the page were obtained: requests whose own timings the engine reported, that the proxy or
+/// an agent clocked, or that only have averages, with how to get better ones when most are averaged.
+struct EvidenceCard: View {
+    let coverage: EvidenceCoverage
+
+    private var grades: [(Evidence, Int)] {
+        [(.measured, coverage.measured), (.timed, coverage.timed), (.averaged, coverage.averaged),
+         (.inferred, coverage.inferred), (.unknown, coverage.unknown)].filter { $0.1 > 0 }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("How These Timings Were Measured").font(.headline)
+            HStack(alignment: .top, spacing: 18) {
+                ForEach(grades, id: \.0) { grade, count in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(grade.label).font(.caption).foregroundStyle(.secondary)
+                        Text(count.formatted()).font(.title3.weight(.semibold)).monospacedDigit()
+                        Text(String(format: "%.0f%%", Double(count) / Double(max(1, coverage.total)) * 100))
+                            .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    .help(grade.meaning)
+                }
+                Spacer(minLength: 0)
+            }
+            Text("Measured: the engine reported the request's own times. Timed: Tokenmeter's proxy or a coding agent clocked it. Averaged: the engine reports totals, so requests that finished between two readings share them. Inferred: worked out from the prompt time.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if coverage.needsProxyHint {
+                Text(EvidenceCoverage.proxyHint).font(.caption).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

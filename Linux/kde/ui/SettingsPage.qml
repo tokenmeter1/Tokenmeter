@@ -108,6 +108,23 @@ Flickable {
         }
 
         Section {
+            title: "History"
+            note: "A point a minute of memory pressure, swap, heat, power and processor use, so a slow request can be set against what the machine was doing at the time. 14 days take a few megabytes. Finished requests are kept for "
+                  + (page.settings.requestDays || 90) + " days."
+            RowLayout {
+                width: parent.width
+                Label { text: "Keep Machine History (days)"; Layout.fillWidth: true }
+                SpinBox {
+                    from: 1; to: 90
+                    value: page.settings.machineHistoryDays || 14
+                    enabled: backend.connected
+                    onValueModified: backend.send("POST", "/settings", { machineHistoryDays: value },
+                                                  function (error, answer) { if (answer) page.settings = answer; else page.load() })
+                }
+            }
+        }
+
+        Section {
             title: "Alerts"
             note: "Tokenmeter sends a desktop notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free."
                   + (page.settings.notifications === false ? " This desktop has no notify-send command (the libnotify tools), so alerts are only written to the service's log until it is installed." : "")

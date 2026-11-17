@@ -316,6 +316,13 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
                                client: clientName, prompt: sniffer.prompt, cached: min(sniffer.cached, sniffer.prompt), output: output,
                                ttftMs: firstByte.map { $0.timeIntervalSince(started) * 1000 },
                                durationMs: now.timeIntervalSince(started) * 1000, at: now)
-        Task { @MainActor in RequestLedger.shared.note(note) }
+        let timing = OutsideTiming(server: note.server, model: note.model, by: "proxy", session: nil, at: now,
+                                   prompt: note.prompt, cached: note.cached, output: sniffer.output, firstTokenMs: note.ttftMs,
+                                   totalMs: note.durationMs, prefillMs: sniffer.prefillMs, decodeMs: sniffer.decodeMs,
+                                   loadMs: sniffer.loadMs)
+        Task { @MainActor in
+            RequestLedger.shared.note(note)
+            RequestLogStore.shared.addOutside(timing)
+        }
     }
 }

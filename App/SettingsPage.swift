@@ -102,6 +102,7 @@ struct GeneralSettings: View {
     @AppStorage(StatusEndpoint.Key.enabled, store: Prefs.defaults) private var statusEndpoint = false
     @AppStorage(StatusEndpoint.Key.network, store: Prefs.defaults) private var statusNetwork = false
     @AppStorage(SharedHistory.key, store: Prefs.defaults) private var shareHistory = false
+    @AppStorage(MachineHistoryLength.key, store: Prefs.defaults) private var machineHistoryDays = MachineHistoryLength.standard
     @ObservedObject private var endpoint = StatusEndpoint.shared
     @ObservedObject private var fleet = FleetStore.shared
     @State private var newMachine = ""
@@ -125,6 +126,13 @@ struct GeneralSettings: View {
                 Toggle("Show Speed in the Menu Bar", isOn: $menuBarSpeed)
             } footer: {
                 Text("Shows the tokens per second of every server together next to the gauge while a model is writing.")
+            }
+            Section {
+                Stepper(value: $machineHistoryDays, in: MachineHistoryLength.range) {
+                    LabeledContent("Keep Machine History", value: machineHistoryDays == 1 ? "1 day" : "\(machineHistoryDays) days")
+                }
+            } footer: {
+                Text("A point a minute of memory pressure, swap, heat, power and processor use, so a slow request can be set against what the machine was doing at the time. 14 days take a few megabytes. Finished requests are kept for \(RequestLogStore.keepDays) days.")
             }
             Section {
                 Toggle("A Server Stops", isOn: alert($alertServerDown))

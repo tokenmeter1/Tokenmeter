@@ -19,6 +19,8 @@ struct RequestStat: Identifiable, Equatable, Codable {
     var firstTokenMs: Double?
     /// Milliseconds from arrival to the last token.
     var totalMs: Double?
+    /// Milliseconds the request waited in the engine's queue before it started.
+    var queueMs: Double?
     /// Share of drafted tokens the main model accepted (speculative decoding), 0–1.
     var acceptance: Double?
     /// Tool calls the reply made.

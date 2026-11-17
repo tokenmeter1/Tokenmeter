@@ -233,6 +233,11 @@ final class AgentReportStore: ObservableObject {
                     RequestLedger.shared.note(RequestNote(server: report.server, model: report.model, client: report.agent,
                                                           prompt: report.prompt, cached: report.cached, output: report.output,
                                                           ttftMs: report.ttftMs, durationMs: report.durationMs, at: report.time))
+                    RequestLogStore.shared.addOutside(OutsideTiming(
+                        server: report.server, model: report.model, by: report.agent,
+                        session: report.session.isEmpty ? nil : String(report.session.prefix(40)), at: report.time,
+                        prompt: report.prompt, cached: report.cached, output: report.output,
+                        firstTokenMs: report.ttftMs, totalMs: report.durationMs))
                 }
             }
         }

@@ -284,10 +284,48 @@ Flickable {
             }
         }
 
-        Label {
-            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
-            visible: page.report !== null && page.report.batchedRows > 0
-            text: "These engines report totals rather than each request, so requests that finish within the same few seconds are timed together as one, and time to first token shows only where the engine measures it."
+        Card {
+            id: evidenceCard
+            Layout.fillWidth: true
+            readonly property var coverage: page.report && page.report.coverage ? page.report.coverage : null
+            readonly property int total: coverage ? coverage.measured + coverage.timed + coverage.averaged + coverage.inferred + coverage.unknown : 0
+            visible: total > 0
+            Column {
+                width: parent.width; spacing: 10
+                Label { text: "How These Timings Were Measured"; font.bold: true }
+                Row {
+                    spacing: 26
+                    Repeater {
+                        model: [
+                            { key: "measured", label: "Measured", tip: "The engine reported it for this request." },
+                            { key: "timed", label: "Timed", tip: "Clocked from outside the engine, by Tokenmeter's proxy or a coding agent." },
+                            { key: "averaged", label: "Averaged", tip: "The engine's totals between two readings, shared over the requests that finished in between." },
+                            { key: "inferred", label: "Inferred", tip: "Worked out from other figures." },
+                            { key: "unknown", label: "Unknown", tip: "Nothing reports it for this request." }
+                        ]
+                        Column {
+                            readonly property int count: evidenceCard.coverage ? evidenceCard.coverage[modelData.key] : 0
+                            visible: count > 0
+                            spacing: 2
+                            Label { text: modelData.label; font.pixelSize: 11; opacity: 0.6 }
+                            Label { text: Format.grouped(count); font.pixelSize: 18; font.bold: true }
+                            Label { text: Math.round(count / Math.max(1, evidenceCard.total) * 100) + "%"; font.pixelSize: 10; opacity: 0.6 }
+                            ToolTip.text: modelData.tip
+                            ToolTip.visible: tipHover.hovered
+                            HoverHandler { id: tipHover }
+                        }
+                    }
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    text: "Measured: the engine reported the request's own times. Timed: Tokenmeter's proxy or a coding agent clocked it. Averaged: the engine reports totals, so requests that finished between two readings share them. Inferred: worked out from the prompt time."
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11
+                    visible: page.report !== null && !!page.report.proxyHint
+                    text: page.report && page.report.proxyHint ? page.report.proxyHint : ""
+                }
+            }
         }
     }
 }

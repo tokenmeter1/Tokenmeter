@@ -1,5 +1,7 @@
 {
   "alertServerDown": true,
+  "machineHistoryDays": 14,
+  "requestDays": 90,
   "alertMemoryPressure": false,
   "alertSwapGrowth": true,
   "alertTooHot": true,
