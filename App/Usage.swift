@@ -264,6 +264,8 @@ final class UsageStore: ObservableObject {
                 requests: Int = 1, on date: Date = Date(), fromLedger: Bool = false) {
         let prompt = max(0, prompt), output = max(0, output), cached = min(max(0, cached), prompt)
         guard prompt + output > 0 else { return }
+        // The Tuning Lab's own requests aren't use.
+        guard !TuningLab.shared.excludes(server: server) else { return }
         let key = Self.dayFormat.string(from: date)
         let client = client.isEmpty || client == "—" ? DayUsage.unidentified : client
         let hour = Calendar.current.component(.hour, from: date)

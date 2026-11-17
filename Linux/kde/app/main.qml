@@ -66,6 +66,7 @@ ApplicationWindow {
                 SidebarRow { Layout.fillWidth: true; page: "usage"; text: "Usage" }
                 SidebarRow { Layout.fillWidth: true; page: "performance"; text: "Performance" }
                 SidebarRow { Layout.fillWidth: true; page: "sessions"; text: "Sessions" }
+                SidebarRow { Layout.fillWidth: true; page: "lab"; text: "Tuning Lab" }
                 SidebarRow { Layout.fillWidth: true; page: "gizmo"; text: "Gizmo" }
                 SidebarRow { Layout.fillWidth: true; page: "room"; text: "Machine Room" }
                 SidebarRow { Layout.fillWidth: true; page: "engines"; text: "Engines" }
@@ -143,7 +144,7 @@ ApplicationWindow {
             Layout.fillWidth: true; Layout.fillHeight: true
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
-            currentIndex: window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            currentIndex: window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             MonitorPage { backend: backend; onUsageRequested: window.current = "usage" }
             UsagePage { backend: backend; engine: window.engine; active: StackLayout.isCurrentItem }
             EnginesPage {
@@ -167,6 +168,7 @@ ApplicationWindow {
                 onBackRequested: window.current = "server:" + machineId
             }
             SessionsPage { backend: backend; active: StackLayout.isCurrentItem }
+            LabPage { backend: backend; active: StackLayout.isCurrentItem }
         }
     }
 }

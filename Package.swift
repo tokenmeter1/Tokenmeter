@@ -59,6 +59,7 @@ let sources = [
     "App/SplashEngine.swift",
     "App/StrataEngine.swift",
     "App/SystemFile.swift",
+    "App/TuningLab.swift",
     "App/StatusJSON.swift",
     "App/Usage.swift",
     "App/VLLMEngine.swift",

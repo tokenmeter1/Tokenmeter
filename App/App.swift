@@ -61,6 +61,7 @@ struct MainWindow: View {
                         case .usage: UsageView()
                         case .performance: PerformanceView()
                         case .sessions: SessionsView()
+                        case .lab: LabView()
                         case .gizmo: GizmoView()
                         case .room: MachineRoomView()
                         case .settings: SettingsPage()
