@@ -214,6 +214,8 @@ struct CampusScene: Encodable, Equatable {
     var legend: [LegendItem] = []
     /// What Gizmo says: the most serious finding and its fix, or that all is well.
     var mechanic = ""
+    /// Gizmo's rounds: the roads it walks and what it says in front of each tower and building.
+    var guide = CampusGuide()
     var note = Facility.about
     /// The campus's size in tiles, so a painter can fit it to the view.
     var tilesWide = 1.0
@@ -338,6 +340,7 @@ extension CampusScene {
         scene.totals = totals(campus)
         scene.moving = scene.buildings.contains { $0.state == "working" || $0.state == "loading" || $0.queue > 0 }
             || scene.plots.contains { $0.online }
+        scene.guide = CampusGuide.of(scene)
         return scene
     }
 

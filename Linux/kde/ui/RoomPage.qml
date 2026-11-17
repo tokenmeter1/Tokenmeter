@@ -53,6 +53,32 @@ Flickable {
     }
     // Seconds since the page opened, for everything that moves.
     property real clock: 0
+    // Gizmo's rounds on the campus. A click on Gizmo stops it for a moment while it gives the Doctor's finding:
+    // `guideHeld` is when it stopped, `guideUntil` when it walks on, and `guideLag` how long it has stood
+    // still before, so it carries on from where it was.
+    property real guideHeld: 0
+    property real guideUntil: 0
+    property real guideLag: 0
+    readonly property bool guideTelling: page.motion && page.clock < page.guideUntil
+    readonly property real guideClock: !page.motion ? 0
+        : page.clock < page.guideUntil ? page.guideHeld - page.guideLag
+        : page.clock - page.guideLag - (page.guideUntil - page.guideHeld)
+    readonly property var guidePlace: page.scene && page.scene.guide ? Painter.guidePlace(page.scene.guide, page.guideClock) : null
+    // What Gizmo is saying on the campus: the Doctor's finding when it is asked or stands still, else what
+    // it finds at the stop it has reached; "" while it walks.
+    readonly property string guideSays: {
+        if (!page.scene) return ""
+        var place = page.guidePlace
+        if (!page.motion || page.guideTelling || !place || page.scene.guide.route.length < 2) return page.scene.mechanic
+        return place.stop >= 0 ? page.scene.guide.route[place.stop].say : ""
+    }
+    function tell() {
+        if (!page.guideTelling) {
+            page.guideLag += page.guideUntil - page.guideHeld
+            page.guideHeld = page.clock
+        }
+        page.guideUntil = page.clock + Painter.guideHold
+    }
     property bool motion: true
     readonly property bool moving: page.active && page.motion && page.scene !== null && page.lens === "campus"
                                    && (page.scene.moving || page.room !== null)
@@ -255,14 +281,18 @@ Flickable {
                         return
                     }
                     if (!page.scene || !view) return
+                    var guide = page.guidePlace
                     Painter.paint(c, page.scene, view, page.clock, pointer.overBuilding ? pointer.overBuilding.id : "",
-                                  page.opened, page.leaving)
+                                  page.opened, page.leaving,
+                                  guide ? { x: guide.x, y: guide.y, walking: guide.walking, facing: guide.facing,
+                                            speaking: page.guideSays !== "" } : undefined)
                 }
             }
 
-            // Gizmo, and what it has found: on the campus the most serious finding, inside a building the desk
-            // it is standing at.
+            // What Gizmo says: on the campus what it finds at the stop it has reached (nothing while it walks)
+            // or the Doctor's finding when it is asked, inside a building the desk it is standing at.
             Rectangle {
+                visible: page.room !== null || page.guideSays !== ""
                 x: 14; y: page.room ? canvas.height - height - 14 : 12
                 width: Math.min(page.room ? 330 : 300, stage.width - 28)
                 height: said.height + 18
@@ -285,7 +315,7 @@ Flickable {
                     Label {
                         width: parent.width; wrapMode: Text.Wrap; color: page.colors.ink; font.pixelSize: 13
                         text: {
-                            if (!page.room) return page.scene ? page.scene.mechanic : ""
+                            if (!page.room) return page.guideSays
                             if (!page.room.visible || page.room.stations.length === 0) return page.room.say
                             return page.room.stations[Inside.focus(page.room, page.motion ? page.clock : 0, page.pinned)].say
                         }
@@ -326,7 +356,8 @@ Flickable {
             // the pointer, never beneath it. Where a figure came from is in the drawer a click opens.
             Rectangle {
                 id: card
-                readonly property var over: page.room ? pointer.overHit : pointer.overBuilding ? pointer.overBuilding : pointer.overPlot
+                readonly property var over: pointer.onGuide ? pointer.guideCard
+                    : page.room ? pointer.overHit : pointer.overBuilding ? pointer.overBuilding : pointer.overPlot
                 visible: over !== null && over !== undefined && page.opened === ""
                 width: 290
                 height: cardColumn.implicitHeight + 24
@@ -408,7 +439,12 @@ Flickable {
                 property var overPlot: null
                 // Inside a building: the desk, courier or equipment under the pointer, as a card to show.
                 property var overHit: null
-                cursorShape: overBuilding || overPlot || (overHit && overHit.desk >= 0) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                // On the campus: whether Gizmo is under the pointer at this moment. It walks, so this follows
+                // the clock as well as the pointer, and its card goes when it has walked on.
+                readonly property bool onGuide: !page.room && containsMouse && canvas.view !== null
+                                                && Painter.guideHolds(canvas.view, page.guidePlace, mouseX, mouseY)
+                readonly property var guideCard: ({ name: "Gizmo", detail: "Click for the Doctor's latest finding.", rows: [], foot: "" })
+                cursorShape: onGuide || overBuilding || overPlot || (overHit && overHit.desk >= 0) ? Qt.PointingHandCursor : Qt.ArrowCursor
                 function place(mouse) {
                     // The card stands beside the pointer, never under it: on the left when there is no room on
                     // the right. A card under the pointer would cover what is being pointed at.
@@ -433,6 +469,7 @@ Flickable {
                         return
                     }
                     if (!page.scene || !canvas.view) return
+                    overHit = null
                     var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
                     var changed = (found ? found.id : "") !== (overBuilding ? overBuilding.id : "")
                     overBuilding = found
@@ -449,6 +486,8 @@ Flickable {
                         return
                     }
                     if (!page.scene || !canvas.view) return
+                    // A click on Gizmo asks it for the Doctor's finding.
+                    if (onGuide) { page.tell(); return }
                     var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
                     var id = found ? found.id : ""
                     if (id === "") {
@@ -460,6 +499,7 @@ Flickable {
                 // A double-click on a building goes inside it.
                 onDoubleClicked: function (mouse) {
                     if (page.room || !page.scene || !canvas.view) return
+                    if (onGuide) return
                     var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
                     if (found) page.enter(found.id)
                 }
@@ -707,7 +747,7 @@ Flickable {
                     }
                     Label {
                         width: parent.width; wrapMode: Text.Wrap
-                        text: "Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside."
+                        text: "Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Click Gizmo for the Doctor's latest finding."
                         color: page.colors.muted; font.pixelSize: 12
                     }
                 }

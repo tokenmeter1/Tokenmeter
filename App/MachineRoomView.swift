@@ -23,6 +23,12 @@ struct MachineRoomView: View {
     @State private var inside = ""
     /// The desk Gizmo was sent to inside a building; nil while it makes its own rounds.
     @State private var pinned: Int?
+    /// Gizmo's rounds on the campus. A click on Gizmo stops it for a moment while it gives the Doctor's
+    /// finding: `guideHeld` is when it stopped, `guideUntil` when it walks on, and `guideLag` how long it has
+    /// stood still before, so it carries on from where it was. All on the page's clock.
+    @State private var guideHeld = 0.0
+    @State private var guideUntil = 0.0
+    @State private var guideLag = 0.0
     /// Whether the page is the one showing. Nothing is drawn or polled while it isn't.
     @State private var showing = false
     @State private var motion = !Prefs.defaults.bool(forKey: MachineRoomView.stillKey)
@@ -41,6 +47,8 @@ struct MachineRoomView: View {
     private enum Hovered: Equatable {
         case building(CampusScene.Building, at: CGPoint)
         case plot(CampusScene.Plot, at: CGPoint)
+        /// Gizmo, on its rounds, and the size of the stage the pointer found it on.
+        case guide(at: CGPoint, stage: CGSize)
         /// Inside a building: a desk, a courier or a piece of equipment. `desk` is the desk's number when it
         /// is one Gizmo can be sent to, else -1.
         case part(title: String, sub: String, rows: [[String]], foot: String, desk: Int, at: CGPoint)
@@ -211,6 +219,8 @@ struct MachineRoomView: View {
             let view = CampusProjection(scene: scene, width: size.width, height: size.height)
             var painter = CampusPainter(scene: scene, view: view, clock: clock, hovered: hoveredID, opened: opened,
                                         leaving: leaving)
+            painter.guide = scene.guide.place(guideClock(clock))
+            painter.speaking = !guideSays(clock).isEmpty
             for ink in painter.paint() { carry(ink, &context) }
         }
     }
@@ -237,6 +247,11 @@ struct MachineRoomView: View {
         }
         let view = CampusProjection(scene: scene, width: size.width, height: size.height)
         let at = (x: Double(point.x), y: Double(point.y))
+        // Gizmo stands in front of whatever is behind it.
+        if guideUnder(point, stage: size, clock: Date().timeIntervalSince(began)) {
+            hover = .guide(at: point, stage: size)
+            return
+        }
         if let building = view.building(at: at, in: scene) {
             hover = .building(building, at: point)
         } else if let plot = view.plot(at: at, in: scene) {
@@ -248,16 +263,66 @@ struct MachineRoomView: View {
 
     // MARK: Gizmo's line, the legend and the hover card
 
-    /// Gizmo, and what it has found: on the campus the most serious finding, in the stage's top corner; inside
-    /// a building the desk it is standing at, in the bottom corner.
-    private var bubble: some View {
+    /// Where Gizmo is on its rounds at a moment of the page's clock: it stands still while it gives the
+    /// Doctor's finding, and with motion off it stays at its first stop.
+    private func guideClock(_ clock: Double) -> Double {
+        guard moving else { return 0 }
+        return clock < guideUntil ? guideHeld - guideLag : clock - guideLag - (guideUntil - guideHeld)
+    }
+
+    /// What Gizmo is saying on the campus: the Doctor's finding when it is asked or stands still, else what it
+    /// finds at the stop it has reached, and nothing while it walks.
+    private func guideSays(_ clock: Double) -> String {
+        let route = scene.guide.route
+        guard moving, clock >= guideUntil, route.count > 1, let place = scene.guide.place(guideClock(clock)) else {
+            return scene.mechanic
+        }
+        return route.indices.contains(place.stop) ? route[place.stop].say : ""
+    }
+
+    /// Whether Gizmo is under a point of the stage at a moment. It walks, so a pointer that rests where it
+    /// stood is no longer over it.
+    private func guideUnder(_ point: CGPoint, stage: CGSize, clock: Double) -> Bool {
+        guard room == nil, let place = scene.guide.place(guideClock(clock)) else { return false }
+        let box = CampusGuide.bounds(place, view: CampusProjection(scene: scene, width: stage.width, height: stage.height))
+        return Double(point.x) >= box.x0 && Double(point.x) <= box.x1 && Double(point.y) >= box.y0 && Double(point.y) <= box.y1
+    }
+
+    /// A click on Gizmo: it stops and gives the Doctor's latest finding.
+    private func tell() {
+        let clock = Date().timeIntervalSince(began)
+        if clock >= guideUntil {
+            guideLag += guideUntil - guideHeld
+            guideHeld = clock
+        }
+        guideUntil = clock + CampusGuide.hold
+    }
+
+    /// What Gizmo says, in a corner of the stage: on the campus what it finds at the stop it has reached
+    /// (nothing while it walks) or the Doctor's finding when it is asked, in the top corner; inside a building
+    /// the desk it is standing at, in the bottom corner.
+    @ViewBuilder private var bubble: some View {
+        if room != nil {
+            plate { said }
+        } else if moving {
+            TimelineView(.periodic(from: began, by: 0.25)) { timeline in
+                let words = guideSays(timeline.date.timeIntervalSince(began))
+                if !words.isEmpty { plate { line(words) } }
+            }
+            .allowsHitTesting(false)
+        } else {
+            plate { line(scene.mechanic) }
+        }
+    }
+
+    private func plate<Words: View>(@ViewBuilder _ words: () -> Words) -> some View {
         HStack(alignment: .top, spacing: 9) {
             GizmoAvatar(stage: gizmo.ledger.stage, mood: GizmoMood(today: gizmo.today.total, typical: gizmo.typicalDay),
                         accessories: gizmo.outfit)
                 .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text("GIZMO").font(.system(size: 10, weight: .bold)).kerning(0.8).foregroundStyle(RoomColors.green)
-                said
+                words()
             }
             Spacer(minLength: 0)
         }
@@ -336,7 +401,7 @@ struct MachineRoomView: View {
                     }
                 }
             }
-            Text("Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside.")
+            Text("Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Click Gizmo for the Doctor's latest finding.")
                 .font(.system(size: 12)).foregroundStyle(RoomColors.muted)
         }
         .padding(.horizontal, 14).padding(.vertical, 11)
@@ -354,6 +419,15 @@ struct MachineRoomView: View {
                  stageWidth: stageWidth)
         case .part(let title, let sub, let rows, let foot, _, let point):
             partCard(title: title, sub: sub, rows: rows, foot: foot, at: point, stageWidth: stageWidth)
+        case .guide(let point, let stage):
+            // Its card goes when it has walked on from under the pointer.
+            TimelineView(.periodic(from: began, by: 0.25)) { timeline in
+                if guideUnder(point, stage: stage, clock: timeline.date.timeIntervalSince(began)) {
+                    partCard(title: "Gizmo", sub: "Click for the Doctor's latest finding.", rows: [], foot: "", at: point,
+                             stageWidth: stageWidth)
+                }
+            }
+            .allowsHitTesting(false)
         case nil:
             EmptyView()
         }
@@ -466,6 +540,16 @@ struct MachineRoomView: View {
         case .plot(let plot, _): opened = opened == plot.id ? "" : plot.id
         // Inside a building a click on a desk sends Gizmo there, and a second one lets it go.
         case .part(_, _, _, _, let desk, _): if desk >= 0 { pinned = pinned == desk ? nil : desk }
+        // A click on Gizmo asks it for the Doctor's finding.
+        case .guide(let point, let stage):
+            if guideUnder(point, stage: stage, clock: Date().timeIntervalSince(began)) {
+                tell()
+            } else {
+                // It has walked on: the click is for what stands there now.
+                follow(point, size: stage)
+                if case .guide = hover { return }
+                open(what: hover)
+            }
         case nil: if room == nil { opened = "" }
         }
     }

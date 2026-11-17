@@ -93,7 +93,127 @@ function plotAt(scene, view, mx, my) {
 
 // MARK: The painter
 
-function paint(c, scene, view, clock, hovered, opened, leaving) {
+// Gizmo's rounds on the campus. Keep in step with CampusGuide.swift: the route comes with the scene, and
+// where Gizmo is follows from the clock alone.
+var guidePace = 1.5, guidePause = 5, guideHold = 7, guideSize = 1.12
+
+function guidePlace(guide, clock) {
+    var route = guide && guide.route ? guide.route : []
+    if (route.length === 0) return null
+    var first = route[0], count = route.length, i
+    var home = { x: first.x, y: first.y, walking: false, facing: 1, stop: first.say ? 0 : -1 }
+    function stretch(index) {
+        var here = route[index], next = route[(index + 1) % count]
+        return Math.sqrt((next.x - here.x) * (next.x - here.x) + (next.y - here.y) * (next.y - here.y))
+    }
+    function turned(index) {
+        var here = route[index], next = route[(index + 1) % count]
+        return (next.x - here.x) - (next.y - here.y) >= 0 ? 1 : -1
+    }
+    var whole = 0, facing = 1
+    for (i = 0; i < count; i++) {
+        if (route[i].say) whole += guidePause
+        whole += stretch(i) / guidePace
+        if (stretch(i) > 0.0001) facing = turned(i)
+    }
+    if (count < 2 || whole <= 0) return home
+    var left = Math.max(0, clock) % whole
+    for (i = 0; i < count; i++) {
+        var here = route[i], next = route[(i + 1) % count]
+        if (here.say) {
+            if (left < guidePause) return { x: here.x, y: here.y, walking: false, facing: facing, stop: i }
+            left -= guidePause
+        }
+        var length = stretch(i)
+        if (length <= 0.0001) continue
+        facing = turned(i)
+        var time = length / guidePace
+        if (left < time) {
+            var share = left / time
+            return { x: here.x + (next.x - here.x) * share, y: here.y + (next.y - here.y) * share,
+                     walking: true, facing: facing, stop: -1 }
+        }
+        left -= time
+    }
+    return home
+}
+
+// The part of the view Gizmo covers, for the pointer.
+function guideHolds(view, place, mx, my) {
+    if (!place) return false
+    var foot = point(view, place.x, place.y, 0), tall = view.tile * guideSize
+    return mx >= foot[0] - tall * 0.32 && mx <= foot[0] + tall * 0.32 && my >= foot[1] - tall * 1.25 && my <= foot[1] + 4
+}
+
+// Gizmo as an android, standing with its feet at (gx, gy) and `s` pixels tall: on the campus and inside a
+// building alike. Keep in step with CampusPainter.gizmo in RoomInsidePainter.swift.
+function drawGizmo(c, gx, gy, s, clock, walking, facing, speaking) {
+    function line(points, stroke, width) {
+        c.beginPath()
+        for (var i = 0; i < points.length; i++) {
+            if (i === 0) c.moveTo(points[i][0], points[i][1]); else c.lineTo(points[i][0], points[i][1])
+        }
+        c.strokeStyle = stroke; c.lineWidth = width; c.lineCap = "round"
+        c.stroke()
+        c.lineCap = "butt"
+    }
+    function dot(x, y, radius, fill) {
+        c.beginPath(); c.arc(x, y, radius, 0, Math.PI * 2, false); c.closePath()
+        c.fillStyle = fill; c.fill()
+    }
+    function rounded(x, y, w, h, r, fill) {
+        var corners = [[x + w - r, y + r, -Math.PI / 2], [x + w - r, y + h - r, 0], [x + r, y + h - r, Math.PI / 2],
+                       [x + r, y + r, Math.PI]]
+        c.beginPath()
+        for (var i = 0; i < 4; i++) for (var step = 0; step <= 4; step++) {
+            var angle = corners[i][2] + step / 4 * Math.PI / 2
+            var px = corners[i][0] + Math.cos(angle) * r, py = corners[i][1] + Math.sin(angle) * r
+            if (i === 0 && step === 0) c.moveTo(px, py); else c.lineTo(px, py)
+        }
+        c.closePath()
+        c.fillStyle = fill; c.fill()
+    }
+    var stride = walking ? Math.sin(clock * 9) : 0
+    var bob = walking ? Math.abs(stride) * s * 0.03 : Math.sin(clock * 1.6) * s * 0.012
+    c.save(); c.translate(gx, gy); c.scale(1, 0.09 / 0.22)
+    c.beginPath(); c.arc(0, 0, s * 0.22, 0, Math.PI * 2, false); c.closePath()
+    c.restore()
+    c.fillStyle = black(0.35); c.fill()
+    var limb = "#AEB8D4"
+    line([[gx - s * 0.08, gy - s * 0.3], [gx - s * 0.08 + stride * s * 0.09, gy - s * 0.02]], limb, s * 0.085)
+    line([[gx + s * 0.08, gy - s * 0.3], [gx + s * 0.08 - stride * s * 0.09, gy - s * 0.02]], limb, s * 0.085)
+    line([[gx - s * 0.2, gy - s * 0.56 - bob], [gx - s * 0.25 - stride * s * 0.05, gy - s * 0.36 - bob]], limb, s * 0.07)
+    line([[gx + s * 0.2, gy - s * 0.56 - bob], [gx + s * 0.25 + stride * s * 0.05, gy - s * 0.36 - bob]], limb, s * 0.07)
+    rounded(gx - s * 0.18, gy - s * 0.64 - bob, s * 0.36, s * 0.36, s * 0.1, "#E3E8F7")
+    dot(gx, gy - s * 0.47 - bob, s * 0.05, C.violet)
+    var head = gy - s - bob
+    rounded(gx - s * 0.25, head, s * 0.5, s * 0.36, s * 0.13, "#F2F4FB")
+    rounded(gx - s * 0.19 + facing * s * 0.02, head + s * 0.07, s * 0.38, s * 0.22, s * 0.09, "#121829")
+    // Its face is a gauge: a blue dial and an amber needle that drifts.
+    var dialX = gx + facing * s * 0.02, dialY = head + s * 0.25, dial = []
+    for (var step = 0; step <= 8; step++) {
+        var angle = Math.PI + step / 8 * Math.PI
+        dial.push([dialX + Math.cos(angle) * s * 0.12, dialY + Math.sin(angle) * s * 0.12])
+    }
+    line(dial, C.blue, s * 0.035)
+    var needle = Math.PI * (1.25 + 0.5 * (0.5 + 0.5 * Math.sin(clock * 1.1)))
+    line([[dialX, dialY], [dialX + Math.cos(needle) * s * 0.1, dialY + Math.sin(needle) * s * 0.1]], C.amber, s * 0.035)
+    line([[gx, head], [gx, head - s * 0.13]], limb, s * 0.04)
+    var halo = c.createRadialGradient(gx, head - s * 0.15, 0, gx, head - s * 0.15, s * 0.22)
+    halo.addColorStop(0, rgba(C.green, 0.5)); halo.addColorStop(1, rgba(C.green, 0))
+    dot(gx, head - s * 0.15, s * 0.22, halo)
+    dot(gx, head - s * 0.15, s * 0.045, C.green)
+    if (speaking) {
+        rounded(gx + s * 0.2, head - s * 0.5, s * 0.62, s * 0.3, s * 0.15, "rgba(12,17,29,0.9)")
+        for (var bead = 0; bead < 3; bead++) {
+            dot(gx + s * 0.35 + bead * s * 0.16, head - s * 0.35, s * 0.045, rgba(C.green, 0.45 + 0.45 * Math.sin(clock * 5 - bead)))
+        }
+    }
+    return head
+}
+
+// `guide` is where Gizmo is on its rounds ({ x, y, walking, facing, speaking }), or nothing to leave it out.
+function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
     var U = view.tile
 
     function P(x, y, z) { return point(view, x, y, z) }
@@ -509,11 +629,16 @@ function paint(c, scene, view, clock, hovered, opened, leaving) {
     for (i = 0; i < scene.buildings.length; i++) {
         standing.push({ depth: scene.buildings[i].x + scene.buildings[i].y, kind: "building", what: scene.buildings[i] })
     }
+    if (guide) standing.push({ depth: guide.x + guide.y, kind: "guide", what: guide })
     standing.sort(function (a, b) { return a.depth - b.depth })
     for (i = 0; i < standing.length; i++) {
         var item = standing[i]
         if (item.kind === "tower") drawTower(item.what)
         else if (item.kind === "tree") drawTree(item.what, item.dim)
+        else if (item.kind === "guide") {
+            var foot = P(item.what.x, item.what.y, 0)
+            drawGizmo(c, foot[0], foot[1], U * guideSize, clock, item.what.walking, item.what.facing, item.what.speaking)
+        }
         else drawBuilding(item.what)
     }
     labels()
