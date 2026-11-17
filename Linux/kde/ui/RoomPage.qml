@@ -3,11 +3,13 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
 import "CampusPainter.js" as Painter
+import "InsidePainter.js" as Inside
 
 // The Machine Room: an isometric campus. A plot is a machine, with a tower that is the machine itself; a
 // building is one model on one engine. The service says where everything stands and which parts of a building
 // may be drawn (`GET /room/campus`, which the Mac app builds the same way); CampusPainter.js paints it, this
-// page lays the room out around it, and nothing is drawn while it isn't the page showing.
+// page lays the room out around it, and nothing is drawn while it isn't the page showing. A double-click on a
+// building goes inside it (InsidePainter.js), and the Activity lens shows the same state as lanes.
 Flickable {
     id: page
     property Backend backend
@@ -25,10 +27,35 @@ Flickable {
         for (var i = 0; i < page.drawers.length; i++) if (page.drawers[i].id === page.opened) return page.drawers[i]
         return null
     }
+    // The inside of every building and the Activity lens's lanes, as the service built them.
+    property var insides: []
+    property var lanes: []
+    // Which lens is showing: "campus" or "activity".
+    property string lens: "campus"
+    // The building whose inside is showing; "" for the campus.
+    property string inside: ""
+    readonly property var room: {
+        if (page.inside === "") return null
+        for (var i = 0; i < page.insides.length; i++) if (page.insides[i].id === page.inside) return page.insides[i]
+        return null
+    }
+    // The desk Gizmo was sent to inside a building; -1 while it makes its own rounds.
+    property int pinned: -1
+    // The service's clock when the campus last came, and this app's at that moment: the couriers' errands are
+    // timed on the service's clock, so the page follows that one rather than its own.
+    property real serviceClock: 0
+    property real fetchedAt: 0
+    function now() { return page.motion ? page.serviceClock + (Date.now() / 1000 - page.fetchedAt) : 0 }
+    function enter(id) {
+        for (var i = 0; i < page.insides.length; i++) {
+            if (page.insides[i].id === id) { page.opened = ""; page.pinned = -1; page.inside = id; return }
+        }
+    }
     // Seconds since the page opened, for everything that moves.
     property real clock: 0
     property bool motion: true
-    readonly property bool moving: page.active && page.motion && page.scene !== null && page.scene.moving
+    readonly property bool moving: page.active && page.motion && page.scene !== null && page.lens === "campus"
+                                   && (page.scene.moving || page.room !== null)
     // When a finished request left each building, on the page's clock: a parcel rides out along its stream.
     property var leaving: ({})
     property var heard: null
@@ -38,9 +65,14 @@ Flickable {
             page.scene = answer.scene
             page.drawers = answer.drawers !== undefined ? answer.drawers : []
             page.entries = answer.entries !== undefined ? answer.entries : []
+            page.insides = answer.insides !== undefined ? answer.insides : []
+            page.lanes = answer.lanes !== undefined ? answer.lanes : []
+            page.serviceClock = answer.clock !== undefined ? answer.clock : Date.now() / 1000
+            page.fetchedAt = Date.now() / 1000
             page.depart(page.entries)
-            // A building that has gone leaves no drawer behind.
+            // A building that has gone leaves no drawer behind, and nobody stays inside it.
             if (page.opened !== "" && page.openedDrawer === null) page.opened = ""
+            if (page.inside !== "" && page.room === null) page.inside = ""
         })
     }
 
@@ -123,6 +155,32 @@ Flickable {
                     color: page.colors.muted; font.pixelSize: 13
                 }
             }
+            // The lenses: the same campus, looked at another way.
+            Rectangle {
+                implicitWidth: tabs.width + 8; implicitHeight: 34; radius: 10
+                color: page.colors.surface
+                Row {
+                    id: tabs
+                    x: 4; y: 4; spacing: 2
+                    Repeater {
+                        model: [{ id: "campus", name: "Campus" }, { id: "activity", name: "Activity" }]
+                        Rectangle {
+                            width: tabLabel.implicitWidth + 24; height: 26; radius: 7
+                            color: page.lens === modelData.id ? page.alpha(page.colors.ink, 0.12) : "transparent"
+                            Label {
+                                id: tabLabel
+                                anchors.centerIn: parent
+                                text: modelData.name; font.pixelSize: 12
+                                color: page.lens === modelData.id ? page.colors.ink : page.colors.muted
+                            }
+                            MouseArea {
+                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                onClicked: { page.lens = modelData.id; canvas.requestPaint() }
+                            }
+                        }
+                    }
+                }
+            }
             // Stop everything moving.
             Rectangle {
                 implicitWidth: motionLabel.implicitWidth + 24; implicitHeight: 30; radius: 9
@@ -148,6 +206,7 @@ Flickable {
         // The campus itself.
         Rectangle {
             id: stage
+            visible: page.lens === "campus"
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
             implicitHeight: canvas.height + legendBar.height
@@ -172,7 +231,14 @@ Flickable {
                     target: page
                     function onSceneChanged() { canvas.requestPaint() }
                     function onOpenedChanged() { canvas.requestPaint() }
+                    function onInsideChanged() { pointer.overHit = null; canvas.requestPaint() }
+                    function onInsidesChanged() { if (page.room) canvas.requestPaint() }
+                    function onPinnedChanged() { canvas.requestPaint() }
+                    function onMotionChanged() { canvas.requestPaint() }
                 }
+                // What can be hovered inside a building, as the painter last drew it, and the view it drew it in.
+                property var hits: []
+                readonly property var roomView: Inside.projection(width, height, 12)
                 // Tiles of the campus to points in the view: the same arithmetic as CampusProjection on the Mac.
                 readonly property var view: page.scene ? Painter.projection(page.scene, width, height, 24) : null
 
@@ -182,18 +248,23 @@ Flickable {
                     // The stage is lit from above and behind, as in the rendering.
                     var light = c.createRadialGradient(width * 0.6, height * 0.2, 0, width * 0.6, height * 0.2, width * 0.7)
                     light.addColorStop(0, "#182139"); light.addColorStop(1, "#101522")
-                    c.beginPath(); c.roundedRect(1, 1, width - 2, height + 20, 13, 13)
+                    c.beginPath(); c.roundedRect(1, 1, width - 2, height + (page.room ? -2 : 20), 13, 13)
                     c.fillStyle = light; c.fill()
+                    if (page.room) {
+                        hits = Inside.paint(c, page.room, roomView, page.motion ? page.clock : 0, page.now(), page.pinned)
+                        return
+                    }
                     if (!page.scene || !view) return
                     Painter.paint(c, page.scene, view, page.clock, pointer.overBuilding ? pointer.overBuilding.id : "",
                                   page.opened, page.leaving)
                 }
             }
 
-            // Gizmo, and what it has found.
+            // Gizmo, and what it has found: on the campus the most serious finding, inside a building the desk
+            // it is standing at.
             Rectangle {
-                x: 14; y: 12
-                width: Math.min(300, stage.width - 28)
+                x: 14; y: page.room ? canvas.height - height - 14 : 12
+                width: Math.min(page.room ? 330 : 300, stage.width - 28)
                 height: said.height + 18
                 radius: 12
                 color: Qt.rgba(12 / 255, 17 / 255, 29 / 255, 0.9)
@@ -213,8 +284,29 @@ Flickable {
                     Label { text: "GIZMO"; color: page.colors.green; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.8 }
                     Label {
                         width: parent.width; wrapMode: Text.Wrap; color: page.colors.ink; font.pixelSize: 13
-                        text: page.scene ? page.scene.mechanic : ""
+                        text: {
+                            if (!page.room) return page.scene ? page.scene.mechanic : ""
+                            if (!page.room.visible || page.room.stations.length === 0) return page.room.say
+                            return page.room.stations[Inside.focus(page.room, page.motion ? page.clock : 0, page.pinned)].say
+                        }
                     }
+                }
+            }
+
+            // Inside a building: what the room shows, top right.
+            Rectangle {
+                visible: page.room !== null
+                anchors { right: parent.right; top: parent.top; rightMargin: 14; topMargin: 12 }
+                width: Math.min(330, stage.width * 0.4)
+                height: roomNote.implicitHeight + 18
+                radius: 12
+                color: Qt.rgba(12 / 255, 17 / 255, 29 / 255, 0.9)
+                border.color: page.alpha(page.colors.ink, 0.1)
+                Label {
+                    id: roomNote
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 9; leftMargin: 11; rightMargin: 11 }
+                    wrapMode: Text.Wrap; color: page.colors.muted; font.pixelSize: 12
+                    text: page.room ? page.room.note : ""
                 }
             }
 
@@ -234,7 +326,7 @@ Flickable {
             // the pointer, never beneath it. Where a figure came from is in the drawer a click opens.
             Rectangle {
                 id: card
-                readonly property var over: pointer.overBuilding ? pointer.overBuilding : pointer.overPlot
+                readonly property var over: page.room ? pointer.overHit : pointer.overBuilding ? pointer.overBuilding : pointer.overPlot
                 visible: over !== null && over !== undefined && page.opened === ""
                 width: 290
                 height: cardColumn.implicitHeight + 24
@@ -260,7 +352,34 @@ Flickable {
                         text: card.over && card.over.trouble !== undefined ? card.over.trouble : ""
                         color: page.colors.amber; font.pixelSize: 11; font.weight: Font.Medium
                     }
-                    Rectangle { width: parent.width; height: 1; color: page.alpha(page.colors.ink, 0.15) }
+                    Rectangle {
+                        width: parent.width; height: 1; color: page.alpha(page.colors.ink, 0.15)
+                        visible: card.over !== null && card.over !== undefined
+                                 && ((card.over.meters !== undefined && card.over.meters.length > 0)
+                                     || (card.over.rows !== undefined && card.over.rows.length > 0))
+                    }
+                    // Inside a building: a figure, then what it is.
+                    Repeater {
+                        model: card.over && card.over.rows ? card.over.rows : []
+                        Row {
+                            width: cardColumn.width
+                            spacing: 10
+                            Label {
+                                width: 62; horizontalAlignment: Text.AlignRight
+                                text: modelData[0]; color: page.colors.ink; font.pixelSize: 12; font.weight: Font.DemiBold
+                            }
+                            Label {
+                                width: parent.width - 72; wrapMode: Text.Wrap
+                                text: modelData[1]; color: page.alpha(page.colors.ink, 0.65); font.pixelSize: 11
+                            }
+                        }
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap
+                        visible: card.over !== null && card.over !== undefined && card.over.foot !== undefined && card.over.foot !== ""
+                        text: visible ? card.over.foot : ""
+                        color: page.alpha(page.colors.ink, 0.55); font.pixelSize: 11
+                    }
                     Repeater {
                         model: card.over && card.over.meters ? card.over.meters : []
                         RowLayout {
@@ -287,23 +406,48 @@ Flickable {
                 hoverEnabled: true
                 property var overBuilding: null
                 property var overPlot: null
-                cursorShape: overBuilding || overPlot ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onPositionChanged: function (mouse) {
-                    if (!page.scene || !canvas.view) return
-                    var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
-                    var changed = (found ? found.id : "") !== (overBuilding ? overBuilding.id : "")
-                    overBuilding = found
-                    if (changed) canvas.requestPaint()
-                    overPlot = found ? null : Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
+                // Inside a building: the desk, courier or equipment under the pointer, as a card to show.
+                property var overHit: null
+                cursorShape: overBuilding || overPlot || (overHit && overHit.desk >= 0) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                function place(mouse) {
                     // The card stands beside the pointer, never under it: on the left when there is no room on
                     // the right. A card under the pointer would cover what is being pointed at.
                     var right = mouse.x + 16, left = mouse.x - 16 - card.width
                     card.x = right + card.width + 8 <= stage.width || left < 8 ? Math.max(8, right) : left
                     card.y = Math.min(Math.max(8, mouse.y - 40), Math.max(8, canvas.height - card.height - 8))
                 }
-                onExited: { overBuilding = null; overPlot = null; canvas.requestPaint() }
+                onPositionChanged: function (mouse) {
+                    if (page.room) {
+                        var hit = Inside.hitAt(canvas.hits, mouse.x, mouse.y), about = null
+                        if (hit) {
+                            for (var i = 0; i < page.room.tips.length; i++) if (page.room.tips[i].id === hit.tip) about = page.room.tips[i]
+                            if (about) {
+                                about = { name: hit.title !== "" ? hit.title : about.title, detail: hit.sub !== "" ? hit.sub : about.sub,
+                                          rows: about.rows, foot: about.foot,
+                                          desk: hit.id.indexOf("slot") === 0 && page.room.visible ? parseInt(hit.id.substr(4)) : -1 }
+                            }
+                        }
+                        overHit = about
+                        overBuilding = null; overPlot = null
+                        place(mouse)
+                        return
+                    }
+                    if (!page.scene || !canvas.view) return
+                    var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
+                    var changed = (found ? found.id : "") !== (overBuilding ? overBuilding.id : "")
+                    overBuilding = found
+                    if (changed) canvas.requestPaint()
+                    overPlot = found ? null : Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
+                    place(mouse)
+                }
+                onExited: { overBuilding = null; overPlot = null; overHit = null; canvas.requestPaint() }
                 // A click opens the drawer for whatever is under the pointer, and clicking the ground shuts it.
+                // Inside a building, a click on a desk sends Gizmo there, and a second one lets it go.
                 onClicked: function (mouse) {
+                    if (page.room) {
+                        if (overHit && overHit.desk >= 0) page.pinned = page.pinned === overHit.desk ? -1 : overHit.desk
+                        return
+                    }
                     if (!page.scene || !canvas.view) return
                     var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
                     var id = found ? found.id : ""
@@ -312,6 +456,30 @@ Flickable {
                         id = ground ? ground.id : ""
                     }
                     page.opened = (id === "" || id === page.opened) ? "" : id
+                }
+                // A double-click on a building goes inside it.
+                onDoubleClicked: function (mouse) {
+                    if (page.room || !page.scene || !canvas.view) return
+                    var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
+                    if (found) page.enter(found.id)
+                }
+            }
+
+            // The way back out of a building.
+            Rectangle {
+                visible: page.room !== null
+                x: 14; y: 12
+                width: backLabel.implicitWidth + 26; height: 32; radius: 9
+                color: Qt.rgba(12 / 255, 17 / 255, 29 / 255, 0.9)
+                border.color: page.alpha(page.colors.ink, 0.16)
+                Label {
+                    id: backLabel
+                    anchors.centerIn: parent
+                    text: "← Back to campus"; color: page.alpha(page.colors.ink, 0.85); font.pixelSize: 12
+                }
+                MouseArea {
+                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                    onClicked: page.inside = ""
                 }
             }
 
@@ -358,6 +526,26 @@ Flickable {
                         text: drawer.shown ? drawer.shown.state : ""
                         color: drawer.shown ? page.tone(drawer.shown.tone) : page.colors.grey
                         font.pixelSize: 11; font.weight: Font.Medium
+                    }
+                    // A building can be entered: the same as a double-click on it.
+                    Rectangle {
+                        readonly property bool enterable: {
+                            if (!drawer.shown) return false
+                            for (var i = 0; i < page.insides.length; i++) if (page.insides[i].id === drawer.shown.id) return true
+                            return false
+                        }
+                        visible: enterable
+                        width: goInside.implicitWidth + 22; height: visible ? 26 : 0; radius: 8
+                        color: "transparent"; border.color: page.alpha(page.colors.ink, 0.2)
+                        Label {
+                            id: goInside
+                            anchors.centerIn: parent
+                            text: "Go inside"; color: page.alpha(page.colors.ink, 0.85); font.pixelSize: 11; font.weight: Font.Medium
+                        }
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: page.enter(drawer.shown.id)
+                        }
                     }
                     Flow {
                         width: parent.width; spacing: 6
@@ -491,8 +679,10 @@ Flickable {
             // What is exact on the campus, along the bottom of the stage.
             Rectangle {
                 id: legendBar
+                // Inside a building the note says what the room shows, so the legend steps aside.
+                visible: page.room === null
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: legend.height + 22
+                height: visible ? legend.height + 22 : 0
                 color: page.colors.background
                 Rectangle { width: parent.width; height: 1; color: page.alpha(page.colors.ink, 0.08) }
                 Column {
@@ -517,8 +707,112 @@ Flickable {
                     }
                     Label {
                         width: parent.width; wrapMode: Text.Wrap
-                        text: "Hover a building for its figures, click it or a machine's tower for the details."
+                        text: "Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside."
                         color: page.colors.muted; font.pixelSize: 12
+                    }
+                }
+            }
+        }
+
+        // The Activity lens: the same state as lanes, one per building.
+        Rectangle {
+            id: activity
+            visible: page.lens === "activity"
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            implicitHeight: lanesColumn.height + 32
+            radius: 14
+            color: page.colors.surface
+            border.color: page.alpha(page.colors.ink, 0.08)
+            Column {
+                id: lanesColumn
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+                spacing: 0
+                Label { text: "Activity"; color: page.colors.ink; font.pixelSize: 16; font.weight: Font.Bold; bottomPadding: 6 }
+                Label {
+                    width: Math.min(parent.width, 620); wrapMode: Text.Wrap; bottomPadding: 14
+                    color: page.colors.muted; font.pixelSize: 13
+                    text: "The same state as lanes: who is waiting, which workstations are busy, and how fast tokens leave. A building only shows the parts its engine reports."
+                }
+                Label {
+                    visible: page.lanes.length === 0
+                    text: "No engine is running yet."; color: page.colors.muted; font.pixelSize: 12
+                }
+                Repeater {
+                    model: page.lanes
+                    Item {
+                        id: lane
+                        width: lanesColumn.width
+                        height: Math.max(who.height, 44) + 24
+                        // The lane, for the cells inside it, whose own modelData is their number.
+                        readonly property var row: modelData
+                        readonly property real first: Math.max(180, width * 0.22)
+                        readonly property real second: Math.max(120, width * 0.16)
+                        readonly property real third: Math.max(200, width * 0.32)
+                        Rectangle { width: parent.width; height: 1; color: page.alpha(page.colors.ink, 0.08) }
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: { page.lens = "campus"; page.inside = ""; page.open(modelData.id) }
+                        }
+                        Column {
+                            id: who
+                            y: 12; width: lane.first - 14
+                            spacing: 2
+                            Label {
+                                width: parent.width; elide: Text.ElideMiddle
+                                text: modelData.model; color: page.colors.ink; font.pixelSize: 13; font.weight: Font.DemiBold
+                            }
+                            Label { width: parent.width; elide: Text.ElideRight; text: modelData.sub; color: page.colors.muted; font.pixelSize: 11 }
+                            Row {
+                                width: parent.width; spacing: 6
+                                Rectangle { width: 8; height: 8; radius: 4; y: 4; color: page.tone(modelData.tone) }
+                                Label { width: parent.width - 14; elide: Text.ElideRight; text: modelData.status; color: page.colors.muted; font.pixelSize: 11 }
+                            }
+                        }
+                        Column {
+                            x: lane.first; y: 18; width: lane.second - 14
+                            spacing: 5
+                            Label { text: "Waiting"; color: page.colors.muted; font.pixelSize: 11 }
+                            Row {
+                                spacing: 4
+                                visible: modelData.waiting > 0
+                                Repeater {
+                                    model: modelData.waiting
+                                    Rectangle { width: 13; height: 13; radius: 3; color: page.colors.amber }
+                                }
+                                Label { visible: text !== ""; text: modelData.waitingMore; color: page.colors.amber; font.pixelSize: 11 }
+                            }
+                            Label { visible: text !== ""; text: modelData.waitingText; color: page.alpha(page.colors.ink, 0.75); font.pixelSize: 11 }
+                        }
+                        Column {
+                            x: lane.first + lane.second; y: 18; width: lane.third - 14
+                            spacing: 5
+                            Label { text: modelData.desksHead; color: page.colors.muted; font.pixelSize: 11 }
+                            Flow {
+                                width: parent.width; spacing: 4
+                                visible: modelData.desks > 0
+                                Repeater {
+                                    model: modelData.desks
+                                    Rectangle {
+                                        width: 26; height: 18; radius: 5
+                                        color: index < lane.row.busy ? page.colors.violet : page.alpha(page.colors.ink, 0.1)
+                                    }
+                                }
+                            }
+                            Label { visible: text !== ""; text: modelData.desksText; color: page.alpha(page.colors.ink, 0.75); font.pixelSize: 11 }
+                        }
+                        Column {
+                            x: lane.first + lane.second + lane.third; y: 18; width: lane.width - x
+                            spacing: 7
+                            Label { text: modelData.outputHead; color: page.colors.muted; font.pixelSize: 11 }
+                            Rectangle {
+                                visible: modelData.output >= 0
+                                width: parent.width; height: 6; radius: 3
+                                color: page.alpha(page.colors.ink, 0.08)
+                                Rectangle { width: Math.max(modelData.output > 0 ? 6 : 0, parent.width * modelData.output); height: 6; radius: 3; color: page.colors.blue }
+                            }
+                            Label { visible: text !== ""; text: modelData.outputText; color: page.alpha(page.colors.ink, 0.75); font.pixelSize: 11 }
+                        }
                     }
                 }
             }

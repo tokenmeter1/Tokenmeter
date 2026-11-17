@@ -845,6 +845,15 @@ struct CampusProjection: Equatable {
         return max(320, inset * 2 + (down + above + below) * tile)
     }
 
+    /// The view a stretch of ground fits into, with nothing kept free above or below it: the inside of a
+    /// building, whose reach already allows for its walls.
+    init(reach: CampusScene.Reach, width: Double, height: Double, inset: Double = 12) {
+        let across = max(2, reach.right - reach.left), down = max(1, reach.bottom - reach.top)
+        tile = max(Self.least, min((width - inset * 2) / across, (height - inset * 2) / down))
+        originX = (width - across * tile) / 2 - reach.left * tile
+        originY = (height - down * tile) / 2 - reach.top * tile
+    }
+
     func point(_ x: Double, _ y: Double, _ z: Double = 0) -> (x: Double, y: Double) {
         (originX + (x - y) * tile, originY + (x + y) * tile / 2 - z * tile * Self.lift)
     }

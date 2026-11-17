@@ -514,6 +514,14 @@ extension TokenmeterService {
         /// Everything there is to say about each building and plot, for the drawer: one per facility, one per
         /// machine. Built here so the KDE drawer holds the same account as the Mac's.
         let drawers: [RoomDrawer]
+        /// The inside of every building, for the view a double-click opens: desks, errands, the vault, the
+        /// prompt cache and the hover cards, worked out here so the KDE painter only paints.
+        let insides: [RoomInside]
+        /// The Activity lens: one lane per building.
+        let lanes: [RoomLane]
+        /// This machine's clock when the answer was made, in seconds since 1970: the couriers' errands inside
+        /// a building are timed on it, so the app follows this clock rather than its own.
+        let clock: Double
         /// The oldest moment still kept in memory, so the page knows how far back a replay can start without
         /// a file read; the replay route gives the whole recorded span.
         let recordedFrom: Date?
@@ -525,6 +533,9 @@ extension TokenmeterService {
             feed = CampusStore.shared.feed
             entries = RoomEvents.entries(feed)
             drawers = RoomDrawers.current(campus)
+            insides = RoomInside.all(campus, scene: scene, events: feed, frames: RoomRecorder.shared.recent, now: Date())
+            lanes = RoomLane.all(campus, scene: scene)
+            clock = Date().timeIntervalSince1970
             recordedFrom = RoomRecorder.shared.recent.first?.at
         }
     }

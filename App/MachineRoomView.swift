@@ -3,7 +3,8 @@ import SwiftUI
 /// The Machine Room: an isometric campus. A plot is a machine, with a tower that is the machine itself; a
 /// building is one model on one engine. What there is to draw comes from `CampusScene`, which decides which
 /// parts of a building may be shown, and `CampusPainter` turns it into strokes; this lays the room out around
-/// the campus, carries the strokes out, and draws nothing while the page is shut.
+/// the campus, carries the strokes out, and draws nothing while the page is shut. A double-click on a building
+/// goes inside it (`RoomInside`), and the Activity lens shows the same state as lanes (`RoomLane`).
 struct MachineRoomView: View {
     @State private var scene = CampusScene()
     /// Everything there is to say about each building and plot, for the drawer.
@@ -13,6 +14,15 @@ struct MachineRoomView: View {
     /// The building or plot whose drawer is open; empty for none.
     @State private var opened = ""
     @State private var hover: Hovered?
+    /// The inside of every building, and the Activity lens's lanes.
+    @State private var insides: [RoomInside] = []
+    @State private var lanes: [RoomLane] = []
+    /// Which lens is showing: "campus" or "activity".
+    @State private var lens = "campus"
+    /// The building whose inside is showing; empty for the campus.
+    @State private var inside = ""
+    /// The desk Gizmo was sent to inside a building; nil while it makes its own rounds.
+    @State private var pinned: Int?
     /// Whether the page is the one showing. Nothing is drawn or polled while it isn't.
     @State private var showing = false
     @State private var motion = !Prefs.defaults.bool(forKey: MachineRoomView.stillKey)
@@ -31,10 +41,16 @@ struct MachineRoomView: View {
     private enum Hovered: Equatable {
         case building(CampusScene.Building, at: CGPoint)
         case plot(CampusScene.Plot, at: CGPoint)
+        /// Inside a building: a desk, a courier or a piece of equipment. `desk` is the desk's number when it
+        /// is one Gizmo can be sent to, else -1.
+        case part(title: String, sub: String, rows: [[String]], foot: String, desk: Int, at: CGPoint)
     }
 
+    /// The room being looked into, if any.
+    private var room: RoomInside? { inside.isEmpty ? nil : insides.first { $0.id == inside } }
+
     private let refresh = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
-    private var moving: Bool { motion && !reduceMotion && scene.moving }
+    private var moving: Bool { motion && !reduceMotion && lens == "campus" && (scene.moving || room != nil) }
 
     /// The page is as wide as the window lets it be, up to this.
     private static let widest = 1500.0
@@ -50,17 +66,17 @@ struct MachineRoomView: View {
             // Beside the feed the stage is as tall as the window allows, so a large window gives the campus
             // and the drawer its whole height. What is kept back is the line of totals, the legend, the note
             // and the space around them.
-            let room = wide ? Double(page.size.height) - 250 : 0
+            let spare = wide ? Double(page.size.height) - 250 : 0
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     totals
                     if wide {
                         HStack(alignment: .top, spacing: Self.gap) {
-                            stage(width: stageWidth, room: room)
+                            if lens == "activity" { activity.frame(width: stageWidth) } else { stage(width: stageWidth, spare: spare) }
                             feed(lines: 9).frame(width: Self.feedWidth)
                         }
                     } else {
-                        stage(width: stageWidth, room: room)
+                        if lens == "activity" { activity } else { stage(width: stageWidth, spare: spare) }
                         feed(lines: 6)
                     }
                     Text(scene.note).font(.caption).foregroundStyle(RoomColors.muted)
@@ -96,6 +112,7 @@ struct MachineRoomView: View {
                 }
             }
             Spacer(minLength: 0)
+            lenses
             Button(motion ? "Motion: on" : "Motion: off") {
                 motion.toggle()
                 Prefs.defaults.set(!motion, forKey: Self.stillKey)
@@ -109,10 +126,26 @@ struct MachineRoomView: View {
         }
     }
 
+    /// The lenses: the same campus, looked at another way.
+    private var lenses: some View {
+        HStack(spacing: 2) {
+            ForEach([("campus", "Campus"), ("activity", "Activity")], id: \.0) { item in
+                Button(item.1) { lens = item.0 }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(RoomColors.ink.opacity(lens == item.0 ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 7))
+                    .foregroundStyle(lens == item.0 ? RoomColors.ink : RoomColors.muted)
+            }
+        }
+        .padding(4)
+        .background(RoomColors.surface, in: RoundedRectangle(cornerRadius: 10))
+    }
+
     // MARK: The stage
 
-    private func stage(width: Double, room: Double) -> some View {
-        let height = max(min(720, CampusProjection.height(scene: scene, width: width)), room)
+    private func stage(width: Double, spare: Double) -> some View {
+        let height = max(min(720, CampusProjection.height(scene: scene, width: width)), spare)
         return VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 // The stage is lit from above and behind, as in the rendering.
@@ -123,10 +156,11 @@ struct MachineRoomView: View {
                     Group {
                         if moving {
                             TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
-                                canvas(size: size, clock: timeline.date.timeIntervalSince(began))
+                                canvas(size: size, clock: timeline.date.timeIntervalSince(began),
+                                       now: timeline.date.timeIntervalSince1970)
                             }
                         } else {
-                            canvas(size: size, clock: 0)
+                            canvas(size: size, clock: 0, now: 0)
                         }
                     }
                     .onContinuousHover { phase in
@@ -135,10 +169,14 @@ struct MachineRoomView: View {
                         case .ended: hover = nil
                         }
                     }
-                    // A click opens the drawer for whatever the pointer is over, and clicking the ground shuts it.
+                    // A double-click on a building goes inside it. A click opens the drawer for whatever the
+                    // pointer is over, and clicking the ground shuts it; inside a building it sends Gizmo to a desk.
+                    .onTapGesture(count: 2) {
+                        if room == nil, case .building(let building, _) = hover { enter(building.id) }
+                    }
                     .onTapGesture { open(what: hover) }
                 }
-                if scene.buildings.isEmpty {
+                if scene.buildings.isEmpty, room == nil {
                     Text("No engine is running yet. Add one under Engines and a building goes up for it.")
                         .font(.callout).foregroundStyle(RoomColors.muted)
                         .multilineTextAlignment(.center)
@@ -147,11 +185,14 @@ struct MachineRoomView: View {
                         .allowsHitTesting(false)
                 }
                 bubble
+                if let room { roomNote(room) }
                 if opened.isEmpty { hoverCard(stageWidth: width) }
                 drawer
+                if room != nil { back }
             }
             .frame(width: width, height: height)
-            legend
+            // Inside a building the note says what the room shows, so the legend steps aside.
+            if room == nil { legend }
         }
         .frame(width: width)
         .background(RoomColors.background)
@@ -159,8 +200,14 @@ struct MachineRoomView: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(RoomColors.ink.opacity(0.08)))
     }
 
-    private func canvas(size: CGSize, clock: Double) -> some View {
+    private func canvas(size: CGSize, clock: Double, now: Double) -> some View {
         Canvas { context, _ in
+            if let room {
+                let view = CampusProjection(reach: RoomInside.reach, width: Double(size.width), height: Double(size.height))
+                var painter = CampusPainter(view: view, clock: clock)
+                for ink in painter.paint(inside: room, now: now, pinned: pinned) { carry(ink, &context) }
+                return
+            }
             let view = CampusProjection(scene: scene, width: size.width, height: size.height)
             var painter = CampusPainter(scene: scene, view: view, clock: clock, hovered: hoveredID, opened: opened,
                                         leaving: leaving)
@@ -168,7 +215,26 @@ struct MachineRoomView: View {
         }
     }
 
+    /// What the pointer is over inside a building: the painter says where everything is at this moment.
+    private func follow(_ point: CGPoint, size: CGSize, in room: RoomInside) {
+        let view = CampusProjection(reach: RoomInside.reach, width: Double(size.width), height: Double(size.height))
+        var painter = CampusPainter(view: view, clock: moving ? Date().timeIntervalSince(began) : 0)
+        _ = painter.paint(inside: room, now: moving ? Date().timeIntervalSince1970 : 0, pinned: pinned)
+        guard let hit = painter.hits.last(where: { $0.holds(Double(point.x), Double(point.y)) }),
+              let tip = room.tip(hit.tip) else {
+            hover = nil
+            return
+        }
+        let desk = hit.id.hasPrefix("slot") && room.visible ? Int(hit.id.dropFirst(4)) ?? -1 : -1
+        hover = .part(title: hit.title.isEmpty ? tip.title : hit.title, sub: hit.sub.isEmpty ? tip.sub : hit.sub,
+                      rows: tip.rows, foot: tip.foot, desk: desk, at: point)
+    }
+
     private func follow(_ point: CGPoint, size: CGSize) {
+        if let room {
+            follow(point, size: size, in: room)
+            return
+        }
         let view = CampusProjection(scene: scene, width: size.width, height: size.height)
         let at = (x: Double(point.x), y: Double(point.y))
         if let building = view.building(at: at, in: scene) {
@@ -182,7 +248,8 @@ struct MachineRoomView: View {
 
     // MARK: Gizmo's line, the legend and the hover card
 
-    /// Gizmo, and what it has found, in the stage's top corner.
+    /// Gizmo, and what it has found: on the campus the most serious finding, in the stage's top corner; inside
+    /// a building the desk it is standing at, in the bottom corner.
     private var bubble: some View {
         HStack(alignment: .top, spacing: 9) {
             GizmoAvatar(stage: gizmo.ledger.stage, mood: GizmoMood(today: gizmo.today.total, typical: gizmo.typicalDay),
@@ -190,17 +257,71 @@ struct MachineRoomView: View {
                 .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text("GIZMO").font(.system(size: 10, weight: .bold)).kerning(0.8).foregroundStyle(RoomColors.green)
-                Text(scene.mechanic).font(.system(size: 13)).foregroundStyle(RoomColors.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                said
             }
             Spacer(minLength: 0)
         }
         .padding(9)
-        .frame(width: 300, alignment: .leading)
+        .frame(width: room == nil ? 300 : 330, alignment: .leading)
         .background(RoomColors.plate.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(RoomColors.ink.opacity(0.1)))
-        .padding(.leading, 14).padding(.top, 12)
+        .padding(.leading, 14).padding(.top, 12).padding(.bottom, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: room == nil ? .topLeading : .bottomLeading)
         .allowsHitTesting(false)
+    }
+
+    /// Gizmo's line. Inside a building it follows the desk Gizmo stands at, which changes as it walks.
+    @ViewBuilder private var said: some View {
+        if let room, room.visible, !room.stations.isEmpty {
+            TimelineView(.periodic(from: began, by: 0.5)) { timeline in
+                let desk = CampusPainter.focus(room, clock: moving ? timeline.date.timeIntervalSince(began) : 0, pinned: pinned)
+                line(room.stations[min(desk, room.stations.count - 1)].say)
+            }
+        } else {
+            line(room?.say ?? scene.mechanic)
+        }
+    }
+
+    private func line(_ words: String) -> some View {
+        Text(words).font(.system(size: 13)).foregroundStyle(RoomColors.ink).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Inside a building: what the room shows, in the stage's top right corner.
+    private func roomNote(_ room: RoomInside) -> some View {
+        Text(room.note).font(.system(size: 12)).foregroundStyle(RoomColors.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 11).padding(.vertical, 9)
+            .frame(width: 330, alignment: .leading)
+            .background(RoomColors.plate.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(RoomColors.ink.opacity(0.1)))
+            .padding(.trailing, 14).padding(.top, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .allowsHitTesting(false)
+    }
+
+    /// The way back out of a building.
+    private var back: some View {
+        Button("← Back to campus") {
+            inside = ""
+            pinned = nil
+            hover = nil
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 12))
+        .padding(.horizontal, 13).padding(.vertical, 8)
+        .background(RoomColors.plate.opacity(0.9), in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(RoomColors.ink.opacity(0.16)))
+        .foregroundStyle(RoomColors.ink.opacity(0.85))
+        .padding(.leading, 14).padding(.top, 12)
+    }
+
+    /// Goes inside a building, if there is a room for it.
+    private func enter(_ id: String) {
+        guard insides.contains(where: { $0.id == id }) else { return }
+        opened = ""
+        pinned = nil
+        hover = nil
+        inside = id
     }
 
     /// What is exact on the campus, along the bottom of the stage.
@@ -215,7 +336,7 @@ struct MachineRoomView: View {
                     }
                 }
             }
-            Text("Hover a building for its figures, click it or a machine's tower for the details.")
+            Text("Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside.")
                 .font(.system(size: 12)).foregroundStyle(RoomColors.muted)
         }
         .padding(.horizontal, 14).padding(.vertical, 11)
@@ -231,9 +352,43 @@ struct MachineRoomView: View {
         case .plot(let plot, let point):
             card(title: plot.name, subtitle: plot.detail, trouble: plot.trouble, meters: plot.meters, at: point,
                  stageWidth: stageWidth)
+        case .part(let title, let sub, let rows, let foot, _, let point):
+            partCard(title: title, sub: sub, rows: rows, foot: foot, at: point, stageWidth: stageWidth)
         case nil:
             EmptyView()
         }
+    }
+
+    /// The hover card inside a building: what the pointer is over, then each figure and what it is.
+    private func partCard(title: String, sub: String, rows: [[String]], foot: String, at point: CGPoint,
+                          stageWidth: Double) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.callout.weight(.semibold)).foregroundStyle(RoomColors.ink)
+            if !sub.isEmpty {
+                Text(sub).font(.caption).foregroundStyle(RoomColors.ink.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
+            }
+            if !rows.isEmpty { Divider().overlay(RoomColors.ink.opacity(0.15)) }
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(row.first ?? "").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(RoomColors.ink)
+                        .frame(width: 62, alignment: .trailing)
+                    Text(row.count > 1 ? row[1] : "").font(.caption).foregroundStyle(RoomColors.ink.opacity(0.65))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+            }
+            if !foot.isEmpty {
+                Text(foot).font(.caption).foregroundStyle(RoomColors.ink.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(width: 280, alignment: .leading)
+        .padding(12)
+        .background(RoomColors.surface.opacity(0.97), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(RoomColors.ink.opacity(0.12)))
+        // Beside the pointer, never under it: on its left when there is no room on its right.
+        .offset(x: point.x + 16 + 312 <= CGFloat(stageWidth) || point.x - 16 - 304 < 8 ? max(8, point.x + 16) : point.x - 16 - 304,
+                y: max(8, point.y - 40))
+        .allowsHitTesting(false)
     }
 
     private func card(title: String, subtitle: String, trouble: String, meters: [CampusScene.Meter], at point: CGPoint,
@@ -273,8 +428,14 @@ struct MachineRoomView: View {
         let lines = RoomEvents.entries(CampusStore.shared.feed)
         depart(lines)
         if lines != entries { entries = lines }
-        // A building that has gone leaves no drawer behind.
+        let rooms = RoomInside.all(campus, scene: next, events: CampusStore.shared.feed, frames: RoomRecorder.shared.recent,
+                                   now: Date())
+        if rooms != insides { insides = rooms }
+        let rows = RoomLane.all(campus, scene: next)
+        if rows != lanes { lanes = rows }
+        // A building that has gone leaves no drawer behind, and nobody stays inside it.
         if !opened.isEmpty, !found.contains(where: { $0.id == opened }) { opened = "" }
+        if !inside.isEmpty, !rooms.contains(where: { $0.id == inside }) { inside = "" }
     }
 
     /// A parcel for each request the feed says has just finished. The lines already there when the page opens
@@ -303,7 +464,9 @@ struct MachineRoomView: View {
         switch what {
         case .building(let building, _): opened = opened == building.id ? "" : building.id
         case .plot(let plot, _): opened = opened == plot.id ? "" : plot.id
-        case nil: opened = ""
+        // Inside a building a click on a desk sends Gizmo there, and a second one lets it go.
+        case .part(_, _, _, _, let desk, _): if desk >= 0 { pinned = pinned == desk ? nil : desk }
+        case nil: if room == nil { opened = "" }
         }
     }
 
@@ -354,6 +517,15 @@ struct MachineRoomView: View {
                 Text(drawer.subtitle).font(.caption).foregroundStyle(RoomColors.ink.opacity(0.6))
             }
             Text(drawer.state).font(.caption.weight(.medium)).foregroundStyle(RoomColors.of(drawer.tone))
+            // A building can be entered: the same as a double-click on it.
+            if insides.contains(where: { $0.id == drawer.id }) {
+                Button("Go inside") { enter(drawer.id) }
+                    .buttonStyle(.plain)
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(RoomColors.ink.opacity(0.2)))
+                    .foregroundStyle(RoomColors.ink.opacity(0.85))
+            }
             if !drawer.badges.isEmpty {
                 HStack(spacing: 6) {
                     ForEach(drawer.badges, id: \.self) { badge in
@@ -463,6 +635,100 @@ struct MachineRoomView: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(RoomColors.ink.opacity(0.08)))
     }
 
+    // MARK: The Activity lens
+
+    /// The same state as lanes, one per building: who is waiting, which workstations are busy and how fast
+    /// tokens leave, each only when the engine reports it.
+    private var activity: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Activity").font(.system(size: 16, weight: .bold)).foregroundStyle(RoomColors.ink).padding(.bottom, 6)
+            Text("The same state as lanes: who is waiting, which workstations are busy, and how fast tokens leave. A building only shows the parts its engine reports.")
+                .font(.system(size: 13)).foregroundStyle(RoomColors.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 620, alignment: .leading)
+                .padding(.bottom, 14)
+            if lanes.isEmpty {
+                Text("No engine is running yet.").font(.system(size: 12)).foregroundStyle(RoomColors.muted)
+            }
+            ForEach(lanes) { lane in
+                laneRow(lane)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoomColors.surface, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(RoomColors.ink.opacity(0.08)))
+    }
+
+    private func laneRow(_ lane: RoomLane) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(lane.model).font(.system(size: 13, weight: .semibold)).foregroundStyle(RoomColors.ink)
+                    .lineLimit(1).truncationMode(.middle)
+                Text(lane.sub).font(.system(size: 11)).foregroundStyle(RoomColors.muted).lineLimit(1)
+                HStack(spacing: 6) {
+                    Circle().fill(RoomColors.of(lane.tone)).frame(width: 8, height: 8)
+                    Text(lane.status).font(.system(size: 11)).foregroundStyle(RoomColors.muted).lineLimit(1)
+                }
+            }
+            .frame(width: 210, alignment: .leading)
+            laneColumn("Waiting", words: lane.waitingText) {
+                HStack(spacing: 4) {
+                    ForEach(0..<max(0, lane.waiting), id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 3).fill(RoomColors.amber).frame(width: 13, height: 13)
+                    }
+                    if !lane.waitingMore.isEmpty {
+                        Text(lane.waitingMore).font(.system(size: 11)).foregroundStyle(RoomColors.amber)
+                    }
+                }
+            }
+            .frame(width: 150, alignment: .leading)
+            laneColumn(lane.desksHead, words: lane.desksText) {
+                LegendFlow(spacing: 4, lineSpacing: 4) {
+                    ForEach(0..<max(0, lane.desks), id: \.self) { desk in
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(desk < lane.busy ? RoomColors.violet : RoomColors.ink.opacity(0.1))
+                            .frame(width: 26, height: 18)
+                    }
+                }
+            }
+            .frame(width: 280, alignment: .leading)
+            laneColumn(lane.outputHead, words: lane.outputText) {
+                if lane.output >= 0 {
+                    GeometryReader { bar in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(RoomColors.ink.opacity(0.08))
+                            Capsule().fill(RoomColors.blue)
+                                .frame(width: lane.output > 0 ? max(6, bar.size.width * CGFloat(lane.output)) : 0)
+                        }
+                    }
+                    .frame(height: 6)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 12)
+        .overlay(alignment: .top) { Rectangle().fill(RoomColors.ink.opacity(0.08)).frame(height: 1) }
+        .contentShape(Rectangle())
+        // A lane opens its building's drawer on the campus.
+        .onTapGesture {
+            lens = "campus"
+            inside = ""
+            if drawers.contains(where: { $0.id == lane.id }) { opened = lane.id }
+        }
+    }
+
+    /// One part of a lane: a quiet heading, then its cells or bar, then the words when there is nothing to draw.
+    private func laneColumn<Cells: View>(_ head: String, words: String, @ViewBuilder cells: () -> Cells) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(head).font(.system(size: 11)).foregroundStyle(RoomColors.muted)
+            cells()
+            if !words.isEmpty {
+                Text(words).font(.system(size: 11)).foregroundStyle(RoomColors.ink.opacity(0.75))
+            }
+        }
+    }
+
     // MARK: Painting the campus
 
     /// The building the pointer is over, if any.
@@ -538,6 +804,25 @@ struct MachineRoomView: View {
             mark.closeSubpath()
             context.fill(mark, with: .color(RoomColors.amber))
             context.draw(text, at: CGPoint(x: x + 24, y: y + 11), anchor: .leading)
+
+        case .slant(let at, let words, let size, let face, let color, let rise):
+            // Writing on a wall: the same line of text, sheared so its baseline follows the wall.
+            let weight: Font.Weight = face == "title" ? .bold : face == "bold" ? .semibold : .medium
+            let text = Text(words).font(.system(size: CGFloat(size), weight: weight)).foregroundColor(RoomColors.color(color))
+            var wall = context
+            wall.concatenate(CGAffineTransform(a: 1, b: CGFloat(rise), c: 0, d: 1, tx: CGFloat(at.x), ty: CGFloat(at.y)))
+            wall.draw(text, at: CGPoint(x: 0, y: size * 0.26), anchor: .bottomLeading)
+
+        case .tag(let center, let y, let words, let tone, let dim):
+            let text = context.resolve(Text(words).font(.system(size: 11, weight: .semibold))
+                .foregroundColor(dim ? RoomColors.muted : RoomColors.ink))
+            let width = text.measure(in: CGSize(width: 480, height: 30)).width + 26
+            let x = (CGFloat(center) - width / 2).rounded(), top = CGFloat(y).rounded()
+            let plate = Path(roundedRect: CGRect(x: x, y: top, width: width, height: 22), cornerRadius: 7)
+            context.fill(plate, with: .color(RoomColors.plate.opacity(0.88)))
+            context.stroke(plate, with: .color(Color.white.opacity(0.09)), lineWidth: 1)
+            context.fill(Path(ellipseIn: CGRect(x: x + 7.5, y: top + 7.5, width: 7, height: 7)), with: .color(RoomColors.color(tone)))
+            context.draw(text, at: CGPoint(x: x + 19, y: top + 11), anchor: .leading)
         }
     }
 }

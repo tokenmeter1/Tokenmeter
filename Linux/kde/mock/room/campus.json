@@ -4,14 +4,27 @@
     "events" : [
       {
         "at" : "2025-11-17T20:22:15Z",
-        "count" : 4,
+        "count" : 2,
         "facility" : "here|127.0.0.1:8080|llama.cpp",
-        "kind" : "requestStarted",
+        "kind" : "requestFinished",
+        "level" : 4,
         "machine" : "Forge",
         "machineID" : "here",
         "severity" : 0,
         "subject" : "Qwen3-Coder-30B",
-        "text" : "4 requests started"
+        "text" : "2 requests finished"
+      },
+      {
+        "at" : "2025-11-17T20:22:15Z",
+        "count" : 6,
+        "facility" : "here|127.0.0.1:8080|llama.cpp",
+        "kind" : "requestStarted",
+        "level" : 4,
+        "machine" : "Forge",
+        "machineID" : "here",
+        "severity" : 0,
+        "subject" : "Qwen3-Coder-30B",
+        "text" : "6 requests started"
       },
       {
         "at" : "2025-11-17T20:22:15Z",
@@ -40,6 +53,7 @@
         "count" : 2,
         "facility" : "here|127.0.0.1:8000|vLLM",
         "kind" : "requestStarted",
+        "level" : 3,
         "machine" : "Forge",
         "machineID" : "here",
         "severity" : 0,
@@ -61,11 +75,11 @@
         "cacheShare" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "hint" : "Start llama-server with --metrics and it reports this.",
-            "state" : "notEnabled"
+            "state" : "reported"
           },
-          "grade" : "unknown",
-          "source" : "llama.cpp \/metrics"
+          "grade" : "measured",
+          "source" : "llama.cpp \/metrics",
+          "value" : 0.64
         },
         "connection" : "online",
         "contextUsed" : {
@@ -117,11 +131,11 @@
             "cacheShare" : {
               "asOf" : "2025-11-17T20:22:15Z",
               "availability" : {
-                "hint" : "Start llama-server with --metrics and it reports this.",
-                "state" : "notEnabled"
+                "state" : "reported"
               },
-              "grade" : "unknown",
-              "source" : "llama.cpp \/metrics"
+              "grade" : "measured",
+              "source" : "llama.cpp \/metrics",
+              "value" : 0.64
             },
             "context" : {
               "asOf" : "2025-11-17T20:22:15Z",
@@ -180,7 +194,7 @@
           },
           "grade" : "measured",
           "source" : "",
-          "value" : 1284
+          "value" : 1286
         },
         "severity" : 2,
         "throughput" : {
@@ -1214,6 +1228,7 @@
       }
     ]
   },
+  "clock" : 1763410936.2,
   "drawers" : [
     {
       "advice" : "Give llama.cpp more slots. The model isn't slow, there just aren't enough desks.",
@@ -1337,13 +1352,13 @@
               "tone" : "blue"
             },
             {
-              "detail" : "Start llama-server with --metrics and it reports this.",
-              "known" : false,
+              "detail" : "From llama.cpp \/metrics.",
+              "known" : true,
               "name" : "From the cache",
               "opens" : "",
               "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
+              "text" : "64% of the prompt",
+              "tone" : "green"
             }
           ],
           "title" : "Right now"
@@ -1421,7 +1436,7 @@
               "name" : "Finished since it started",
               "opens" : "",
               "pill" : "",
-              "text" : "1284",
+              "text" : "1286",
               "tone" : "green"
             }
           ],
@@ -1589,7 +1604,7 @@
               "name" : "Requests finished",
               "opens" : "",
               "pill" : "Reported",
-              "text" : "1284",
+              "text" : "1286",
               "tone" : "green"
             },
             {
@@ -1611,13 +1626,13 @@
               "tone" : "green"
             },
             {
-              "detail" : "Start llama-server with --metrics and it reports this.",
-              "known" : false,
+              "detail" : "From llama.cpp \/metrics.",
+              "known" : true,
               "name" : "Prompt cache",
               "opens" : "",
-              "pill" : "Not switched on",
-              "text" : "switch it on",
-              "tone" : "blue"
+              "pill" : "Reported",
+              "text" : "64%",
+              "tone" : "green"
             },
             {
               "detail" : "",
@@ -1660,7 +1675,7 @@
               "name" : "Fastest",
               "opens" : "",
               "pill" : "",
-              "text" : "64 tok\/s",
+              "text" : "57 tok\/s",
               "tone" : "blue"
             },
             {
@@ -1669,7 +1684,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "2 of the 2 moments recorded",
+              "text" : "40 of the 40 moments recorded",
               "tone" : "green"
             }
           ],
@@ -2011,7 +2026,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "2 of the 2 moments recorded",
+              "text" : "40 of the 40 moments recorded",
               "tone" : "green"
             }
           ],
@@ -2371,7 +2386,7 @@
               "name" : "Fastest",
               "opens" : "",
               "pill" : "",
-              "text" : "143 tok\/s",
+              "text" : "124 tok\/s",
               "tone" : "blue"
             },
             {
@@ -2380,7 +2395,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "2 of the 2 moments recorded",
+              "text" : "40 of the 40 moments recorded",
               "tone" : "green"
             }
           ],
@@ -2722,7 +2737,7 @@
               "name" : "Fastest",
               "opens" : "",
               "pill" : "",
-              "text" : "40 tok\/s",
+              "text" : "38 tok\/s",
               "tone" : "blue"
             },
             {
@@ -2731,7 +2746,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "2 of the 2 moments recorded",
+              "text" : "40 of the 40 moments recorded",
               "tone" : "green"
             }
           ],
@@ -3090,7 +3105,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "0 of the 2 moments recorded",
+              "text" : "0 of the 40 moments recorded",
               "tone" : "amber"
             }
           ],
@@ -3449,7 +3464,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "2 of the 2 moments recorded",
+              "text" : "40 of the 40 moments recorded",
               "tone" : "green"
             }
           ],
@@ -3800,7 +3815,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "0 of the 2 moments recorded",
+              "text" : "0 of the 40 moments recorded",
               "tone" : "amber"
             }
           ],
@@ -3948,7 +3963,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "2 of the 2 moments recorded",
+              "text" : "40 of the 40 moments recorded",
               "tone" : "green"
             }
           ],
@@ -4096,7 +4111,7 @@
               "name" : "Cooled off",
               "opens" : "",
               "pill" : "",
-              "text" : "in 2 of the 2 moments recorded",
+              "text" : "in 40 of the 40 moments recorded",
               "tone" : "red"
             },
             {
@@ -4105,7 +4120,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "2 of the 2 moments recorded",
+              "text" : "40 of the 40 moments recorded",
               "tone" : "green"
             }
           ],
@@ -4208,7 +4223,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "0 of the 2 moments recorded",
+              "text" : "0 of the 40 moments recorded",
               "tone" : "amber"
             }
           ],
@@ -4261,13 +4276,25 @@
     },
     {
       "at" : "2025-11-17T20:22:15Z",
-      "count" : 4,
+      "count" : 6,
       "facility" : "here|127.0.0.1:8080|llama.cpp",
       "id" : "requestStarted|here|127.0.0.1:8080|llama.cpp|Qwen3-Coder-30B|1763410935.0",
       "kind" : "requestStarted",
       "machineID" : "here",
       "severity" : 0,
-      "text" : "4 requests started · Qwen3-Coder-30B · Forge",
+      "text" : "6 requests started · Qwen3-Coder-30B · Forge",
+      "time" : "20:22:15",
+      "tone" : "violet"
+    },
+    {
+      "at" : "2025-11-17T20:22:15Z",
+      "count" : 2,
+      "facility" : "here|127.0.0.1:8080|llama.cpp",
+      "id" : "requestFinished|here|127.0.0.1:8080|llama.cpp|Qwen3-Coder-30B|1763410935.0",
+      "kind" : "requestFinished",
+      "machineID" : "here",
+      "severity" : 0,
+      "text" : "2 requests finished · Qwen3-Coder-30B · Forge",
       "time" : "20:22:15",
       "tone" : "violet"
     }
@@ -4275,14 +4302,27 @@
   "feed" : [
     {
       "at" : "2025-11-17T20:22:15Z",
-      "count" : 4,
+      "count" : 2,
       "facility" : "here|127.0.0.1:8080|llama.cpp",
-      "kind" : "requestStarted",
+      "kind" : "requestFinished",
+      "level" : 4,
       "machine" : "Forge",
       "machineID" : "here",
       "severity" : 0,
       "subject" : "Qwen3-Coder-30B",
-      "text" : "4 requests started"
+      "text" : "2 requests finished"
+    },
+    {
+      "at" : "2025-11-17T20:22:15Z",
+      "count" : 6,
+      "facility" : "here|127.0.0.1:8080|llama.cpp",
+      "kind" : "requestStarted",
+      "level" : 4,
+      "machine" : "Forge",
+      "machineID" : "here",
+      "severity" : 0,
+      "subject" : "Qwen3-Coder-30B",
+      "text" : "6 requests started"
     },
     {
       "at" : "2025-11-17T20:22:15Z",
@@ -4311,6 +4351,7 @@
       "count" : 2,
       "facility" : "here|127.0.0.1:8000|vLLM",
       "kind" : "requestStarted",
+      "level" : 3,
       "machine" : "Forge",
       "machineID" : "here",
       "severity" : 0,
@@ -4318,7 +4359,2361 @@
       "text" : "2 requests started"
     }
   ],
-  "recordedFrom" : "2025-11-17T20:18:15Z",
+  "insides" : [
+    {
+      "belt" : [
+        1763410937.7772727,
+        1763410937.6386364
+      ],
+      "board" : [
+        "QWEN3-CODER-30B",
+        "llama.cpp · 64.0 tok\/s out",
+        "21.4 GB in memory · context 32k"
+      ],
+      "boardTone" : "amber",
+      "cache" : "64% of prompts reused",
+      "cacheFill" : 0.64,
+      "concurrency" : "4 slots · llama.cpp \/props",
+      "coreActive" : true,
+      "engine" : "llama.cpp",
+      "hot" : false,
+      "id" : "here|127.0.0.1:8080|llama.cpp",
+      "inLabel" : "In · 6 waiting",
+      "machine" : "Forge",
+      "mode" : "full",
+      "model" : "Qwen3-Coder-30B",
+      "note" : "Desks are the engine's parallel slots and stay in place when idle. A courier brings a parcel in for each request llama.cpp says it started, stops at the prompt cache while prompts are being reused from it, and carries each finished answer out. Hover a courier, a desk, a parcel or the equipment for figures. Click a desk to send Gizmo there.",
+      "online" : true,
+      "outLabel" : "Out · 1,286 finished",
+      "queue" : 6,
+      "say" : "",
+      "spark" : [
+        0,
+        0,
+        0,
+        0,
+        0.8062989065095699,
+        0.4267407018809946,
+        0.40614082256313966,
+        0.47587646658106886,
+        0.355675296502139,
+        0.6302541976579052,
+        0.8846453263040239,
+        0.7596195743308882,
+        0.8417146957251278,
+        0.7990539386587835,
+        0.42007366470179586,
+        0.41015299469009214,
+        0.47333751825534365,
+        0.3563057213207179,
+        0.6404918134443851,
+        0.8843492489891884,
+        0.7576692531738415,
+        0.845528459324985,
+        0.7915338431931417,
+        0.4137080698964354,
+        0.41420170892210395,
+        0.4706181258710548,
+        0.3572575473811391,
+        0.6506963049859231,
+        0.8837591808001799,
+        0.7559287170010225,
+        0.8492465936703508,
+        0.7837487176785765,
+        0.4076512970957342,
+        0.4182722151618411,
+        0.4677272156527634,
+        0.3585358745505172,
+        0.6608512088050986,
+        0.8828836295854395,
+        0.7544036144361669,
+        0.8528545000184029,
+        1
+      ],
+      "sparkNote" : "nothing recorded yet",
+      "stations" : [
+        {
+          "busy" : true,
+          "index" : 0,
+          "say" : "Slot 1 is answering a request. The 4 busy desks write 64.0 tokens a second between them. llama.cpp reports how many requests are running and not how far along each one is, so there is no percentage.",
+          "spot" : 4.25,
+          "x" : 3.3,
+          "y" : 3
+        },
+        {
+          "busy" : true,
+          "index" : 1,
+          "say" : "Slot 2 is answering a request. The 4 busy desks write 64.0 tokens a second between them. llama.cpp reports how many requests are running and not how far along each one is, so there is no percentage.",
+          "spot" : 4.25,
+          "x" : 5.449999999999999,
+          "y" : 3
+        },
+        {
+          "busy" : true,
+          "index" : 2,
+          "say" : "Slot 3 is answering a request. The 4 busy desks write 64.0 tokens a second between them. llama.cpp reports how many requests are running and not how far along each one is, so there is no percentage.",
+          "spot" : 4.25,
+          "x" : 7.6,
+          "y" : 3
+        },
+        {
+          "busy" : true,
+          "index" : 3,
+          "say" : "Slot 4 is answering a request. The 4 busy desks write 64.0 tokens a second between them. llama.cpp reports how many requests are running and not how far along each one is, so there is no percentage.",
+          "spot" : 4.25,
+          "x" : 9.75,
+          "y" : 3
+        }
+      ],
+      "stream" : 64,
+      "streamDots" : 14,
+      "streamSpeed" : 1.7000000000000002,
+      "tips" : [
+        {
+          "foot" : "llama.cpp reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
+          "id" : "busy",
+          "rows" : [
+
+          ],
+          "sub" : "Answering a request",
+          "title" : ""
+        },
+        {
+          "foot" : "Takes the next parcel a courier brings.",
+          "id" : "idle",
+          "rows" : [
+
+          ],
+          "sub" : "Idle",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "awaiting",
+          "rows" : [
+
+          ],
+          "sub" : "A request has started; a courier is bringing it",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "ready",
+          "rows" : [
+
+          ],
+          "sub" : "Finished, waiting for a courier",
+          "title" : ""
+        },
+        {
+          "foot" : "llama.cpp doesn't say whether a request is running here.",
+          "id" : "hidden",
+          "rows" : [
+
+          ],
+          "sub" : "Configured, activity not visible",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "courier",
+          "rows" : [
+
+          ],
+          "sub" : "Standing by",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "gizmo",
+          "rows" : [
+
+          ],
+          "sub" : "Click a desk to send Gizmo there.",
+          "title" : "Gizmo"
+        },
+        {
+          "foot" : "",
+          "id" : "parcel",
+          "rows" : [
+            [
+              "–",
+              "Size unknown until a slot opens it"
+            ]
+          ],
+          "sub" : "6 requests are waiting for a slot",
+          "title" : "Waiting request"
+        },
+        {
+          "foot" : "",
+          "id" : "vault",
+          "rows" : [
+            [
+              "21.4 GB",
+              "In memory"
+            ],
+            [
+              "32k",
+              "Context window"
+            ],
+            [
+              "42%",
+              "Of the context in use"
+            ],
+            [
+              "32 GB",
+              "What the four racks stand for when all are lit"
+            ]
+          ],
+          "sub" : "Qwen3-Coder-30B",
+          "title" : "Model vault"
+        },
+        {
+          "foot" : "llama.cpp reports the share for all its requests, not which request used the cache, so every courier stops here while it is in use.",
+          "id" : "cache",
+          "rows" : [
+            [
+              "64%",
+              "Of prompt tokens came from the cache"
+            ]
+          ],
+          "sub" : "Prompt text already read, kept so it need not be read again",
+          "title" : "Prompt cache"
+        },
+        {
+          "foot" : "",
+          "id" : "core",
+          "rows" : [
+            [
+              "78%",
+              "Load"
+            ],
+            [
+              "61°",
+              "Temperature"
+            ],
+            [
+              "412 W",
+              "Power"
+            ]
+          ],
+          "sub" : "Forge · shared by every model on it",
+          "title" : "GPU"
+        },
+        {
+          "foot" : "",
+          "id" : "cool",
+          "rows" : [
+            [
+              "61°",
+              "Temperature"
+            ]
+          ],
+          "sub" : "Forge",
+          "title" : "Cooling"
+        },
+        {
+          "foot" : "",
+          "id" : "in",
+          "rows" : [
+            [
+              "6",
+              "Waiting"
+            ]
+          ],
+          "sub" : "Requests waiting for a slot",
+          "title" : "Inbound"
+        },
+        {
+          "foot" : "",
+          "id" : "out",
+          "rows" : [
+            [
+              "1,286",
+              "Finished since start"
+            ],
+            [
+              "64.0",
+              "Tokens a second out"
+            ]
+          ],
+          "sub" : "Finished answers leaving",
+          "title" : "Outbound"
+        }
+      ],
+      "trips" : [
+        {
+          "courier" : 0,
+          "handover" : 0.9818181818181818,
+          "kind" : "ship",
+          "legs" : [
+            {
+              "carry" : "",
+              "doing" : "Collecting from slot 1",
+              "path" : [
+                {
+                  "x" : 5.12,
+                  "y" : 7.5
+                },
+                {
+                  "x" : 5.12,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 4.05,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 4.05,
+                  "y" : 4.25
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "green",
+              "doing" : "Taking a finished answer out",
+              "path" : [
+                {
+                  "x" : 4.05,
+                  "y" : 4.25
+                },
+                {
+                  "x" : 4.05,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 11.3,
+                  "y" : 4.9
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "",
+              "doing" : "Heading back to its pad",
+              "path" : [
+                {
+                  "x" : 11.3,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 5.12,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 5.12,
+                  "y" : 7.5
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            }
+          ],
+          "length" : 4.772727272727273,
+          "start" : 1763410935,
+          "station" : 0
+        },
+        {
+          "courier" : 1,
+          "handover" : 0.9818181818181818,
+          "kind" : "ship",
+          "legs" : [
+            {
+              "carry" : "",
+              "doing" : "Collecting from slot 2",
+              "path" : [
+                {
+                  "x" : 7.27,
+                  "y" : 7.5
+                },
+                {
+                  "x" : 7.27,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 6.199999999999999,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 6.199999999999999,
+                  "y" : 4.25
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "green",
+              "doing" : "Taking a finished answer out",
+              "path" : [
+                {
+                  "x" : 6.199999999999999,
+                  "y" : 4.25
+                },
+                {
+                  "x" : 6.199999999999999,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 11.3,
+                  "y" : 4.9
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "",
+              "doing" : "Heading back to its pad",
+              "path" : [
+                {
+                  "x" : 11.3,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 7.27,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 7.27,
+                  "y" : 7.5
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            }
+          ],
+          "length" : 3.795454545454546,
+          "start" : 1763410935.35,
+          "station" : 1
+        },
+        {
+          "courier" : 2,
+          "handover" : 7.243181818181817,
+          "kind" : "deliver",
+          "legs" : [
+            {
+              "carry" : "",
+              "doing" : "Fetching the next parcel",
+              "path" : [
+                {
+                  "x" : 9.42,
+                  "y" : 7.5
+                },
+                {
+                  "x" : 2.3,
+                  "y" : 7.5
+                },
+                {
+                  "x" : 2.3,
+                  "y" : 7.55
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "amber",
+              "doing" : "Carrying a request to the prompt cache",
+              "path" : [
+                {
+                  "x" : 2.3,
+                  "y" : 7.55
+                },
+                {
+                  "x" : 2.3,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 1.85,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 1.85,
+                  "y" : 2.05
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "amber",
+              "doing" : "At the prompt cache, collecting the part of the prompt that is already stored",
+              "path" : [
+                {
+                  "x" : 1.85,
+                  "y" : 2.05
+                }
+              ],
+              "pause" : 1.5,
+              "sparks" : true
+            },
+            {
+              "carry" : "blue",
+              "doing" : "Carrying a request to slot 4",
+              "path" : [
+                {
+                  "x" : 1.85,
+                  "y" : 2.05
+                },
+                {
+                  "x" : 1.85,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 10.5,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 10.5,
+                  "y" : 4.25
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "",
+              "doing" : "Heading back to its pad",
+              "path" : [
+                {
+                  "x" : 10.5,
+                  "y" : 4.25
+                },
+                {
+                  "x" : 10.5,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 9.42,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 9.42,
+                  "y" : 7.5
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            }
+          ],
+          "length" : 8.227272727272727,
+          "start" : 1763410935,
+          "station" : 3
+        }
+      ],
+      "vault" : 0.66875,
+      "visible" : true
+    },
+    {
+      "belt" : [
+
+      ],
+      "board" : [
+        "PHI-4-MINI",
+        "LM Studio · Loaded · activity not visible",
+        "3.1 GB in memory · context 16k"
+      ],
+      "boardTone" : "grey",
+      "cache" : "not reported",
+      "cacheFill" : 0,
+      "concurrency" : "not reported by LM Studio",
+      "coreActive" : false,
+      "engine" : "LM Studio",
+      "hot" : false,
+      "id" : "here|127.0.0.1:1234|LM Studio",
+      "inLabel" : "In",
+      "machine" : "Forge",
+      "mode" : "loaded",
+      "model" : "Phi-4-mini",
+      "note" : "This room shows what LM Studio reports and marks the rest as not visible. Hover the equipment for figures.",
+      "online" : true,
+      "outLabel" : "Out",
+      "queue" : -1,
+      "say" : "Phi-4-mini is loaded. LM Studio doesn't say whether any are running, so the desks show as not visible and the couriers stay parked.",
+      "spark" : [
+
+      ],
+      "sparkNote" : "speed not reported by LM Studio",
+      "stations" : [
+        {
+          "busy" : false,
+          "index" : 0,
+          "say" : "",
+          "spot" : 4.25,
+          "x" : 3.3,
+          "y" : 3
+        },
+        {
+          "busy" : false,
+          "index" : 1,
+          "say" : "",
+          "spot" : 4.25,
+          "x" : 5.449999999999999,
+          "y" : 3
+        }
+      ],
+      "stream" : 0,
+      "streamDots" : 0,
+      "streamSpeed" : 0.9,
+      "tips" : [
+        {
+          "foot" : "LM Studio reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
+          "id" : "busy",
+          "rows" : [
+
+          ],
+          "sub" : "Answering a request",
+          "title" : ""
+        },
+        {
+          "foot" : "Takes the next parcel a courier brings.",
+          "id" : "idle",
+          "rows" : [
+
+          ],
+          "sub" : "Idle",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "awaiting",
+          "rows" : [
+
+          ],
+          "sub" : "A request has started; a courier is bringing it",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "ready",
+          "rows" : [
+
+          ],
+          "sub" : "Finished, waiting for a courier",
+          "title" : ""
+        },
+        {
+          "foot" : "LM Studio doesn't say how many requests it answers at once.",
+          "id" : "hidden",
+          "rows" : [
+
+          ],
+          "sub" : "Not reported",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "courier",
+          "rows" : [
+
+          ],
+          "sub" : "Standing by",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "gizmo",
+          "rows" : [
+
+          ],
+          "sub" : "Explaining this room.",
+          "title" : "Gizmo"
+        },
+        {
+          "foot" : "",
+          "id" : "parcel",
+          "rows" : [
+            [
+              "–",
+              "Size unknown until a slot opens it"
+            ]
+          ],
+          "sub" : "0 requests are waiting for a slot",
+          "title" : "Waiting request"
+        },
+        {
+          "foot" : "",
+          "id" : "vault",
+          "rows" : [
+            [
+              "3.1 GB",
+              "In memory"
+            ],
+            [
+              "16k",
+              "Context window"
+            ],
+            [
+              "8 GB",
+              "What the four racks stand for when all are lit"
+            ]
+          ],
+          "sub" : "Phi-4-mini",
+          "title" : "Model vault"
+        },
+        {
+          "foot" : "This engine never reports it.",
+          "id" : "cache",
+          "rows" : [
+            [
+              "–",
+              "Not reported"
+            ]
+          ],
+          "sub" : "Prompt text already read, kept so it need not be read again",
+          "title" : "Prompt cache"
+        },
+        {
+          "foot" : "",
+          "id" : "core",
+          "rows" : [
+            [
+              "78%",
+              "Load"
+            ],
+            [
+              "61°",
+              "Temperature"
+            ],
+            [
+              "412 W",
+              "Power"
+            ]
+          ],
+          "sub" : "Forge · shared by every model on it",
+          "title" : "GPU"
+        },
+        {
+          "foot" : "",
+          "id" : "cool",
+          "rows" : [
+            [
+              "61°",
+              "Temperature"
+            ]
+          ],
+          "sub" : "Forge",
+          "title" : "Cooling"
+        },
+        {
+          "foot" : "This engine never reports it.",
+          "id" : "in",
+          "rows" : [
+            [
+              "–",
+              "Not reported"
+            ]
+          ],
+          "sub" : "Requests waiting for a slot",
+          "title" : "Inbound"
+        },
+        {
+          "foot" : "",
+          "id" : "out",
+          "rows" : [
+            [
+              "–",
+              "Finished since start"
+            ]
+          ],
+          "sub" : "Finished answers leaving",
+          "title" : "Outbound"
+        }
+      ],
+      "trips" : [
+
+      ],
+      "vault" : 0.3875,
+      "visible" : false
+    },
+    {
+      "belt" : [
+
+      ],
+      "board" : [
+        "GEMMA-3-12B",
+        "vLLM · 143.0 tok\/s out",
+        "13.2 GB in memory · context 128k"
+      ],
+      "boardTone" : "violet",
+      "cache" : "33% of prompts reused",
+      "cacheFill" : 0.33,
+      "concurrency" : "8 slots · the engine's slot limit",
+      "coreActive" : true,
+      "engine" : "vLLM",
+      "hot" : false,
+      "id" : "here|127.0.0.1:8000|vLLM",
+      "inLabel" : "In · 0 waiting",
+      "machine" : "Forge",
+      "mode" : "full",
+      "model" : "Gemma-3-12B",
+      "note" : "Desks are the engine's parallel slots and stay in place when idle. A courier brings a parcel in for each request vLLM says it started, stops at the prompt cache while prompts are being reused from it, and carries each finished answer out. Hover a courier, a desk, a parcel or the equipment for figures. Click a desk to send Gizmo there.",
+      "online" : true,
+      "outLabel" : "Out · 5,310 finished",
+      "queue" : 0,
+      "say" : "",
+      "spark" : [
+        0.0711041418215178,
+        0.06968644145927179,
+        0.03789026280869889,
+        0.03503063415037926,
+        0.47351071676163353,
+        0.3380514274108016,
+        0.6032624149621623,
+        0.8660995608342018,
+        0.755471873978091,
+        0.8515936809758912,
+        0.8234282979347658,
+        0.4446373592589025,
+        0.4211083514316442,
+        0.47064120102044815,
+        0.33831217582049666,
+        0.6134964603452094,
+        0.8661503292199788,
+        0.7538418747287204,
+        0.855783844674227,
+        0.8161419517226915,
+        0.4380415850838576,
+        0.42480630703431477,
+        0.4675894088890574,
+        0.3388974828035612,
+        0.623709557097887,
+        0.8659095946679944,
+        0.752420882424454,
+        0.8598800152073081,
+        0.8085808986968825,
+        0.431745963339285,
+        0.4285275829925442,
+        0.46436417462235535,
+        0.33981276278158634,
+        0.6338852122840489,
+        0.8653855826187385,
+        0.7512146677927776,
+        0.863867456086411,
+        0.8007556175930343,
+        0.42575743049565873,
+        0.43225757967529066,
+        1
+      ],
+      "sparkNote" : "nothing recorded yet",
+      "stations" : [
+        {
+          "busy" : true,
+          "index" : 0,
+          "say" : "Slot 1 is answering a request. The 3 busy desks write 143.0 tokens a second between them. vLLM reports how many requests are running and not how far along each one is, so there is no percentage.",
+          "spot" : 4.25,
+          "x" : 3.3,
+          "y" : 3
+        },
+        {
+          "busy" : true,
+          "index" : 1,
+          "say" : "Slot 2 is answering a request. The 3 busy desks write 143.0 tokens a second between them. vLLM reports how many requests are running and not how far along each one is, so there is no percentage.",
+          "spot" : 4.25,
+          "x" : 5.449999999999999,
+          "y" : 3
+        },
+        {
+          "busy" : true,
+          "index" : 2,
+          "say" : "Slot 3 is answering a request. The 3 busy desks write 143.0 tokens a second between them. vLLM reports how many requests are running and not how far along each one is, so there is no percentage.",
+          "spot" : 4.25,
+          "x" : 7.6,
+          "y" : 3
+        },
+        {
+          "busy" : false,
+          "index" : 3,
+          "say" : "Slot 4 is free. Nothing is waiting, so it idles until the next request arrives.",
+          "spot" : 4.25,
+          "x" : 9.75,
+          "y" : 3
+        },
+        {
+          "busy" : false,
+          "index" : 4,
+          "say" : "Slot 5 is free. Nothing is waiting, so it idles until the next request arrives.",
+          "spot" : 5.55,
+          "x" : 3.3,
+          "y" : 6
+        },
+        {
+          "busy" : false,
+          "index" : 5,
+          "say" : "Slot 6 is free. Nothing is waiting, so it idles until the next request arrives.",
+          "spot" : 5.55,
+          "x" : 5.449999999999999,
+          "y" : 6
+        },
+        {
+          "busy" : false,
+          "index" : 6,
+          "say" : "Slot 7 is free. Nothing is waiting, so it idles until the next request arrives.",
+          "spot" : 5.55,
+          "x" : 7.6,
+          "y" : 6
+        },
+        {
+          "busy" : false,
+          "index" : 7,
+          "say" : "Slot 8 is free. Nothing is waiting, so it idles until the next request arrives.",
+          "spot" : 5.55,
+          "x" : 9.75,
+          "y" : 6
+        }
+      ],
+      "stream" : 143,
+      "streamDots" : 16,
+      "streamSpeed" : 2.5,
+      "tips" : [
+        {
+          "foot" : "vLLM reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
+          "id" : "busy",
+          "rows" : [
+
+          ],
+          "sub" : "Answering a request",
+          "title" : ""
+        },
+        {
+          "foot" : "Takes the next parcel a courier brings.",
+          "id" : "idle",
+          "rows" : [
+
+          ],
+          "sub" : "Idle",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "awaiting",
+          "rows" : [
+
+          ],
+          "sub" : "A request has started; a courier is bringing it",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "ready",
+          "rows" : [
+
+          ],
+          "sub" : "Finished, waiting for a courier",
+          "title" : ""
+        },
+        {
+          "foot" : "vLLM doesn't say whether a request is running here.",
+          "id" : "hidden",
+          "rows" : [
+
+          ],
+          "sub" : "Configured, activity not visible",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "courier",
+          "rows" : [
+
+          ],
+          "sub" : "Standing by",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "gizmo",
+          "rows" : [
+
+          ],
+          "sub" : "Click a desk to send Gizmo there.",
+          "title" : "Gizmo"
+        },
+        {
+          "foot" : "",
+          "id" : "parcel",
+          "rows" : [
+            [
+              "–",
+              "Size unknown until a slot opens it"
+            ]
+          ],
+          "sub" : "0 requests are waiting for a slot",
+          "title" : "Waiting request"
+        },
+        {
+          "foot" : "",
+          "id" : "vault",
+          "rows" : [
+            [
+              "13.2 GB",
+              "In memory"
+            ],
+            [
+              "128k",
+              "Context window"
+            ],
+            [
+              "21%",
+              "Of the context in use"
+            ],
+            [
+              "24 GB",
+              "What the four racks stand for when all are lit"
+            ]
+          ],
+          "sub" : "Gemma-3-12B",
+          "title" : "Model vault"
+        },
+        {
+          "foot" : "vLLM reports the share for all its requests, not which request used the cache, so every courier stops here while it is in use.",
+          "id" : "cache",
+          "rows" : [
+            [
+              "33%",
+              "Of prompt tokens came from the cache"
+            ]
+          ],
+          "sub" : "Prompt text already read, kept so it need not be read again",
+          "title" : "Prompt cache"
+        },
+        {
+          "foot" : "",
+          "id" : "core",
+          "rows" : [
+            [
+              "78%",
+              "Load"
+            ],
+            [
+              "61°",
+              "Temperature"
+            ],
+            [
+              "412 W",
+              "Power"
+            ]
+          ],
+          "sub" : "Forge · shared by every model on it",
+          "title" : "GPU"
+        },
+        {
+          "foot" : "",
+          "id" : "cool",
+          "rows" : [
+            [
+              "61°",
+              "Temperature"
+            ]
+          ],
+          "sub" : "Forge",
+          "title" : "Cooling"
+        },
+        {
+          "foot" : "",
+          "id" : "in",
+          "rows" : [
+            [
+              "0",
+              "Waiting"
+            ]
+          ],
+          "sub" : "Requests waiting for a slot",
+          "title" : "Inbound"
+        },
+        {
+          "foot" : "",
+          "id" : "out",
+          "rows" : [
+            [
+              "5,310",
+              "Finished since start"
+            ],
+            [
+              "143.0",
+              "Tokens a second out"
+            ]
+          ],
+          "sub" : "Finished answers leaving",
+          "title" : "Outbound"
+        }
+      ],
+      "trips" : [
+        {
+          "courier" : 2,
+          "handover" : 6.754545454545454,
+          "kind" : "deliver",
+          "legs" : [
+            {
+              "carry" : "",
+              "doing" : "Fetching the next parcel",
+              "path" : [
+                {
+                  "x" : 9.42,
+                  "y" : 7.5
+                },
+                {
+                  "x" : 2.3,
+                  "y" : 7.5
+                },
+                {
+                  "x" : 2.3,
+                  "y" : 7.55
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "amber",
+              "doing" : "Carrying a request to the prompt cache",
+              "path" : [
+                {
+                  "x" : 2.3,
+                  "y" : 7.55
+                },
+                {
+                  "x" : 2.3,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 1.85,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 1.85,
+                  "y" : 2.05
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "amber",
+              "doing" : "At the prompt cache, collecting the part of the prompt that is already stored",
+              "path" : [
+                {
+                  "x" : 1.85,
+                  "y" : 2.05
+                }
+              ],
+              "pause" : 1.5,
+              "sparks" : true
+            },
+            {
+              "carry" : "blue",
+              "doing" : "Carrying a request to slot 3",
+              "path" : [
+                {
+                  "x" : 1.85,
+                  "y" : 2.05
+                },
+                {
+                  "x" : 1.85,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 8.35,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 8.35,
+                  "y" : 4.25
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "",
+              "doing" : "Heading back to its pad",
+              "path" : [
+                {
+                  "x" : 8.35,
+                  "y" : 4.25
+                },
+                {
+                  "x" : 8.35,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 9.42,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 9.42,
+                  "y" : 7.5
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            }
+          ],
+          "length" : 7.736363636363635,
+          "start" : 1763410935,
+          "station" : 2
+        },
+        {
+          "courier" : 1,
+          "handover" : 5.777272727272727,
+          "kind" : "deliver",
+          "legs" : [
+            {
+              "carry" : "",
+              "doing" : "Fetching the next parcel",
+              "path" : [
+                {
+                  "x" : 7.27,
+                  "y" : 7.5
+                },
+                {
+                  "x" : 2.3,
+                  "y" : 7.5
+                },
+                {
+                  "x" : 2.3,
+                  "y" : 7.55
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "amber",
+              "doing" : "Carrying a request to the prompt cache",
+              "path" : [
+                {
+                  "x" : 2.3,
+                  "y" : 7.55
+                },
+                {
+                  "x" : 2.3,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 1.85,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 1.85,
+                  "y" : 2.05
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "amber",
+              "doing" : "At the prompt cache, collecting the part of the prompt that is already stored",
+              "path" : [
+                {
+                  "x" : 1.85,
+                  "y" : 2.05
+                }
+              ],
+              "pause" : 1.5,
+              "sparks" : true
+            },
+            {
+              "carry" : "blue",
+              "doing" : "Carrying a request to slot 2",
+              "path" : [
+                {
+                  "x" : 1.85,
+                  "y" : 2.05
+                },
+                {
+                  "x" : 1.85,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 6.199999999999999,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 6.199999999999999,
+                  "y" : 4.25
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            },
+            {
+              "carry" : "",
+              "doing" : "Heading back to its pad",
+              "path" : [
+                {
+                  "x" : 6.199999999999999,
+                  "y" : 4.25
+                },
+                {
+                  "x" : 6.199999999999999,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 7.27,
+                  "y" : 4.9
+                },
+                {
+                  "x" : 7.27,
+                  "y" : 7.5
+                }
+              ],
+              "pause" : 0,
+              "sparks" : false
+            }
+          ],
+          "length" : 6.759090909090909,
+          "start" : 1763410935.35,
+          "station" : 1
+        }
+      ],
+      "vault" : 0.5499999999999999,
+      "visible" : true
+    },
+    {
+      "belt" : [
+
+      ],
+      "board" : [
+        "DEEPSEEK-R2-70B",
+        "Kapitsa · 39.5 tok\/s out",
+        "44.1 GB in memory · context 64k"
+      ],
+      "boardTone" : "violet",
+      "cache" : "not reported",
+      "cacheFill" : 0,
+      "concurrency" : "not reported by Kapitsa",
+      "coreActive" : true,
+      "engine" : "Kapitsa",
+      "hot" : true,
+      "id" : "studio.local|studio.local:8000|Kapitsa",
+      "inLabel" : "In",
+      "machine" : "Studio",
+      "mode" : "flow",
+      "model" : "DeepSeek-R2-70B",
+      "note" : "This room shows what Kapitsa reports and marks the rest as not visible. Hover the equipment for figures.",
+      "online" : true,
+      "outLabel" : "Out",
+      "queue" : -1,
+      "say" : "DeepSeek-R2-70B is writing at 39.5 tokens a second. Kapitsa only reports the speed here, so I can't say which desks are busy. They stay marked as not visible.",
+      "spark" : [
+        0.6552800020149668,
+        0.5911260887707415,
+        0.2775103888379904,
+        0.390563997476189,
+        0.6064013241171543,
+        0.5682165058253535,
+        0.8224517316288249,
+        0.971224955197095,
+        0.6970912304387478,
+        0.6571643284135833,
+        0.5843933989019843,
+        0.27341876179409125,
+        0.3982328372868883,
+        0.606867481937795,
+        0.5695709032901619,
+        0.8310230413209149,
+        0.9676386137222635,
+        0.6915603367579709,
+        0.6590244647139619,
+        0.5774437406183441,
+        0.2696680412802347,
+        0.40594613909145527,
+        0.6071128484887415,
+        0.5711844761881759,
+        0.8395119016942556,
+        0.9637320758077941,
+        0.6862560587092057,
+        0.6608462370841823,
+        0.5702868620057564,
+        0.26626507698302854,
+        0.41368809353468083,
+        0.6071453258283366,
+        0.5730623482222098,
+        0.8479023073012809,
+        0.9595146033166191,
+        0.6811852649305727,
+        0.6626155520698203,
+        0.5629331275288045,
+        0.26321598753991127,
+        0.4214429642302187,
+        1
+      ],
+      "sparkNote" : "nothing recorded yet",
+      "stations" : [
+        {
+          "busy" : false,
+          "index" : 0,
+          "say" : "",
+          "spot" : 4.25,
+          "x" : 3.3,
+          "y" : 3
+        },
+        {
+          "busy" : false,
+          "index" : 1,
+          "say" : "",
+          "spot" : 4.25,
+          "x" : 5.449999999999999,
+          "y" : 3
+        }
+      ],
+      "stream" : 39.5,
+      "streamDots" : 13,
+      "streamSpeed" : 1.39375,
+      "tips" : [
+        {
+          "foot" : "Kapitsa reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
+          "id" : "busy",
+          "rows" : [
+
+          ],
+          "sub" : "Answering a request",
+          "title" : ""
+        },
+        {
+          "foot" : "Takes the next parcel a courier brings.",
+          "id" : "idle",
+          "rows" : [
+
+          ],
+          "sub" : "Idle",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "awaiting",
+          "rows" : [
+
+          ],
+          "sub" : "A request has started; a courier is bringing it",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "ready",
+          "rows" : [
+
+          ],
+          "sub" : "Finished, waiting for a courier",
+          "title" : ""
+        },
+        {
+          "foot" : "Kapitsa doesn't say how many requests it answers at once.",
+          "id" : "hidden",
+          "rows" : [
+
+          ],
+          "sub" : "Not reported",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "courier",
+          "rows" : [
+
+          ],
+          "sub" : "Standing by",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "gizmo",
+          "rows" : [
+
+          ],
+          "sub" : "Explaining this room.",
+          "title" : "Gizmo"
+        },
+        {
+          "foot" : "",
+          "id" : "parcel",
+          "rows" : [
+            [
+              "–",
+              "Size unknown until a slot opens it"
+            ]
+          ],
+          "sub" : "0 requests are waiting for a slot",
+          "title" : "Waiting request"
+        },
+        {
+          "foot" : "",
+          "id" : "vault",
+          "rows" : [
+            [
+              "44.1 GB",
+              "In memory"
+            ],
+            [
+              "64k",
+              "Context window"
+            ],
+            [
+              "56 GB",
+              "What the four racks stand for when all are lit"
+            ]
+          ],
+          "sub" : "DeepSeek-R2-70B",
+          "title" : "Model vault"
+        },
+        {
+          "foot" : "The engine usually reports it, but didn't answer with it this time.",
+          "id" : "cache",
+          "rows" : [
+            [
+              "–",
+              "Not reported"
+            ]
+          ],
+          "sub" : "Prompt text already read, kept so it need not be read again",
+          "title" : "Prompt cache"
+        },
+        {
+          "foot" : "",
+          "id" : "core",
+          "rows" : [
+            [
+              "93%",
+              "Load"
+            ],
+            [
+              "97°",
+              "Temperature"
+            ],
+            [
+              "148 W",
+              "Power"
+            ]
+          ],
+          "sub" : "Studio · shared by every model on it",
+          "title" : "GPU"
+        },
+        {
+          "foot" : "",
+          "id" : "cool",
+          "rows" : [
+            [
+              "97°",
+              "Hot, the machine is slowing down"
+            ]
+          ],
+          "sub" : "Studio",
+          "title" : "Cooling"
+        },
+        {
+          "foot" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+          "id" : "in",
+          "rows" : [
+            [
+              "–",
+              "Not reported"
+            ]
+          ],
+          "sub" : "Requests waiting for a slot",
+          "title" : "Inbound"
+        },
+        {
+          "foot" : "",
+          "id" : "out",
+          "rows" : [
+            [
+              "–",
+              "Finished since start"
+            ],
+            [
+              "39.5",
+              "Tokens a second out"
+            ]
+          ],
+          "sub" : "Finished answers leaving",
+          "title" : "Outbound"
+        }
+      ],
+      "trips" : [
+
+      ],
+      "vault" : 0.7875,
+      "visible" : false
+    },
+    {
+      "belt" : [
+
+      ],
+      "board" : [
+        "QWEN3.8-FLASH-NEXT",
+        "oMLX · Loading the model",
+        "memory not reported"
+      ],
+      "boardTone" : "blue",
+      "cache" : "unknown",
+      "cacheFill" : 0,
+      "concurrency" : "not reported by oMLX",
+      "coreActive" : true,
+      "engine" : "oMLX",
+      "hot" : true,
+      "id" : "studio.local|studio.local:8010|oMLX",
+      "inLabel" : "In",
+      "machine" : "Studio",
+      "mode" : "loading",
+      "model" : "Qwen3.8-Flash-Next",
+      "note" : "This room shows what oMLX reports and marks the rest as not visible. Hover the equipment for figures.",
+      "online" : true,
+      "outLabel" : "Out",
+      "queue" : -1,
+      "say" : "Qwen3.8-Flash-Next is still being loaded into memory. The desks open once it is in.",
+      "spark" : [
+
+      ],
+      "sparkNote" : "not running",
+      "stations" : [
+        {
+          "busy" : false,
+          "index" : 0,
+          "say" : "",
+          "spot" : 4.25,
+          "x" : 3.3,
+          "y" : 3
+        },
+        {
+          "busy" : false,
+          "index" : 1,
+          "say" : "",
+          "spot" : 4.25,
+          "x" : 5.449999999999999,
+          "y" : 3
+        }
+      ],
+      "stream" : 0,
+      "streamDots" : 0,
+      "streamSpeed" : 0.9,
+      "tips" : [
+        {
+          "foot" : "oMLX reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
+          "id" : "busy",
+          "rows" : [
+
+          ],
+          "sub" : "Answering a request",
+          "title" : ""
+        },
+        {
+          "foot" : "Takes the next parcel a courier brings.",
+          "id" : "idle",
+          "rows" : [
+
+          ],
+          "sub" : "Idle",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "awaiting",
+          "rows" : [
+
+          ],
+          "sub" : "A request has started; a courier is bringing it",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "ready",
+          "rows" : [
+
+          ],
+          "sub" : "Finished, waiting for a courier",
+          "title" : ""
+        },
+        {
+          "foot" : "oMLX doesn't say how many requests it answers at once.",
+          "id" : "hidden",
+          "rows" : [
+
+          ],
+          "sub" : "Not reported",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "courier",
+          "rows" : [
+
+          ],
+          "sub" : "Standing by",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "gizmo",
+          "rows" : [
+
+          ],
+          "sub" : "Explaining this room.",
+          "title" : "Gizmo"
+        },
+        {
+          "foot" : "",
+          "id" : "parcel",
+          "rows" : [
+            [
+              "–",
+              "Size unknown until a slot opens it"
+            ]
+          ],
+          "sub" : "0 requests are waiting for a slot",
+          "title" : "Waiting request"
+        },
+        {
+          "foot" : "The engine usually reports it, but didn't answer with it this time.",
+          "id" : "vault",
+          "rows" : [
+            [
+              "–",
+              "In memory"
+            ]
+          ],
+          "sub" : "Qwen3.8-Flash-Next",
+          "title" : "Model vault"
+        },
+        {
+          "foot" : "The engine usually reports it, but didn't answer with it this time.",
+          "id" : "cache",
+          "rows" : [
+            [
+              "–",
+              "Not reported"
+            ]
+          ],
+          "sub" : "Prompt text already read, kept so it need not be read again",
+          "title" : "Prompt cache"
+        },
+        {
+          "foot" : "",
+          "id" : "core",
+          "rows" : [
+            [
+              "93%",
+              "Load"
+            ],
+            [
+              "97°",
+              "Temperature"
+            ],
+            [
+              "148 W",
+              "Power"
+            ]
+          ],
+          "sub" : "Studio · shared by every model on it",
+          "title" : "GPU"
+        },
+        {
+          "foot" : "",
+          "id" : "cool",
+          "rows" : [
+            [
+              "97°",
+              "Hot, the machine is slowing down"
+            ]
+          ],
+          "sub" : "Studio",
+          "title" : "Cooling"
+        },
+        {
+          "foot" : "The engine usually reports it, but didn't answer with it this time.",
+          "id" : "in",
+          "rows" : [
+            [
+              "–",
+              "Not reported"
+            ]
+          ],
+          "sub" : "Requests waiting for a slot",
+          "title" : "Inbound"
+        },
+        {
+          "foot" : "",
+          "id" : "out",
+          "rows" : [
+            [
+              "–",
+              "Finished since start"
+            ]
+          ],
+          "sub" : "Finished answers leaving",
+          "title" : "Outbound"
+        }
+      ],
+      "trips" : [
+
+      ],
+      "vault" : 0,
+      "visible" : false
+    },
+    {
+      "belt" : [
+
+      ],
+      "board" : [
+        "BGE-M3-MLX-8BIT",
+        "oMLX · Loaded · activity not visible",
+        "1.2 GB in memory · context 8k"
+      ],
+      "boardTone" : "grey",
+      "cache" : "not reported",
+      "cacheFill" : 0,
+      "concurrency" : "not reported by oMLX",
+      "coreActive" : false,
+      "engine" : "oMLX",
+      "hot" : true,
+      "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+      "inLabel" : "In",
+      "machine" : "Studio",
+      "mode" : "loaded",
+      "model" : "bge-m3-mlx-8bit",
+      "note" : "This room shows what oMLX reports and marks the rest as not visible. Hover the equipment for figures.",
+      "online" : true,
+      "outLabel" : "Out · 42 finished",
+      "queue" : -1,
+      "say" : "bge-m3-mlx-8bit is loaded. oMLX doesn't say whether any are running, so the desks show as not visible and the couriers stay parked.",
+      "spark" : [
+
+      ],
+      "sparkNote" : "speed not reported by oMLX",
+      "stations" : [
+        {
+          "busy" : false,
+          "index" : 0,
+          "say" : "",
+          "spot" : 4.25,
+          "x" : 3.3,
+          "y" : 3
+        },
+        {
+          "busy" : false,
+          "index" : 1,
+          "say" : "",
+          "spot" : 4.25,
+          "x" : 5.449999999999999,
+          "y" : 3
+        }
+      ],
+      "stream" : 0,
+      "streamDots" : 0,
+      "streamSpeed" : 0.9,
+      "tips" : [
+        {
+          "foot" : "oMLX reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
+          "id" : "busy",
+          "rows" : [
+
+          ],
+          "sub" : "Answering a request",
+          "title" : ""
+        },
+        {
+          "foot" : "Takes the next parcel a courier brings.",
+          "id" : "idle",
+          "rows" : [
+
+          ],
+          "sub" : "Idle",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "awaiting",
+          "rows" : [
+
+          ],
+          "sub" : "A request has started; a courier is bringing it",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "ready",
+          "rows" : [
+
+          ],
+          "sub" : "Finished, waiting for a courier",
+          "title" : ""
+        },
+        {
+          "foot" : "oMLX doesn't say how many requests it answers at once.",
+          "id" : "hidden",
+          "rows" : [
+
+          ],
+          "sub" : "Not reported",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "courier",
+          "rows" : [
+
+          ],
+          "sub" : "Standing by",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "gizmo",
+          "rows" : [
+
+          ],
+          "sub" : "Explaining this room.",
+          "title" : "Gizmo"
+        },
+        {
+          "foot" : "",
+          "id" : "parcel",
+          "rows" : [
+            [
+              "–",
+              "Size unknown until a slot opens it"
+            ]
+          ],
+          "sub" : "0 requests are waiting for a slot",
+          "title" : "Waiting request"
+        },
+        {
+          "foot" : "",
+          "id" : "vault",
+          "rows" : [
+            [
+              "1.2 GB",
+              "In memory"
+            ],
+            [
+              "8k",
+              "Context window"
+            ],
+            [
+              "8 GB",
+              "What the four racks stand for when all are lit"
+            ]
+          ],
+          "sub" : "bge-m3-mlx-8bit",
+          "title" : "Model vault"
+        },
+        {
+          "foot" : "The engine usually reports it, but didn't answer with it this time.",
+          "id" : "cache",
+          "rows" : [
+            [
+              "–",
+              "Not reported"
+            ]
+          ],
+          "sub" : "Prompt text already read, kept so it need not be read again",
+          "title" : "Prompt cache"
+        },
+        {
+          "foot" : "",
+          "id" : "core",
+          "rows" : [
+            [
+              "93%",
+              "Load"
+            ],
+            [
+              "97°",
+              "Temperature"
+            ],
+            [
+              "148 W",
+              "Power"
+            ]
+          ],
+          "sub" : "Studio · shared by every model on it",
+          "title" : "GPU"
+        },
+        {
+          "foot" : "",
+          "id" : "cool",
+          "rows" : [
+            [
+              "97°",
+              "Hot, the machine is slowing down"
+            ]
+          ],
+          "sub" : "Studio",
+          "title" : "Cooling"
+        },
+        {
+          "foot" : "The engine usually reports it, but didn't answer with it this time.",
+          "id" : "in",
+          "rows" : [
+            [
+              "–",
+              "Not reported"
+            ]
+          ],
+          "sub" : "Requests waiting for a slot",
+          "title" : "Inbound"
+        },
+        {
+          "foot" : "",
+          "id" : "out",
+          "rows" : [
+            [
+              "42",
+              "Finished since start"
+            ]
+          ],
+          "sub" : "Finished answers leaving",
+          "title" : "Outbound"
+        }
+      ],
+      "trips" : [
+
+      ],
+      "vault" : 0.15,
+      "visible" : false
+    },
+    {
+      "belt" : [
+
+      ],
+      "board" : [
+        "CODER",
+        "llama.cpp · Not running · last seen 2 h ago",
+        "memory not reported"
+      ],
+      "boardTone" : "grey",
+      "cache" : "unknown",
+      "cacheFill" : 0,
+      "concurrency" : "not reported by llama.cpp",
+      "coreActive" : false,
+      "engine" : "llama.cpp",
+      "hot" : false,
+      "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+      "inLabel" : "In",
+      "machine" : "Rack box",
+      "mode" : "dark",
+      "model" : "Coder",
+      "note" : "This room shows what llama.cpp reports and marks the rest as not visible. Hover the equipment for figures.",
+      "online" : false,
+      "outLabel" : "Out",
+      "queue" : -1,
+      "say" : "Nobody is answering here. This is the room as it was last seen.",
+      "spark" : [
+
+      ],
+      "sparkNote" : "not running",
+      "stations" : [
+        {
+          "busy" : false,
+          "index" : 0,
+          "say" : "",
+          "spot" : 4.25,
+          "x" : 3.3,
+          "y" : 3
+        },
+        {
+          "busy" : false,
+          "index" : 1,
+          "say" : "",
+          "spot" : 4.25,
+          "x" : 5.449999999999999,
+          "y" : 3
+        }
+      ],
+      "stream" : 0,
+      "streamDots" : 0,
+      "streamSpeed" : 0.9,
+      "tips" : [
+        {
+          "foot" : "llama.cpp reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
+          "id" : "busy",
+          "rows" : [
+
+          ],
+          "sub" : "Answering a request",
+          "title" : ""
+        },
+        {
+          "foot" : "Takes the next parcel a courier brings.",
+          "id" : "idle",
+          "rows" : [
+
+          ],
+          "sub" : "Idle",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "awaiting",
+          "rows" : [
+
+          ],
+          "sub" : "A request has started; a courier is bringing it",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "ready",
+          "rows" : [
+
+          ],
+          "sub" : "Finished, waiting for a courier",
+          "title" : ""
+        },
+        {
+          "foot" : "llama.cpp doesn't say how many requests it answers at once.",
+          "id" : "hidden",
+          "rows" : [
+
+          ],
+          "sub" : "Not reported",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "courier",
+          "rows" : [
+
+          ],
+          "sub" : "Standing by",
+          "title" : ""
+        },
+        {
+          "foot" : "",
+          "id" : "gizmo",
+          "rows" : [
+
+          ],
+          "sub" : "Explaining this room.",
+          "title" : "Gizmo"
+        },
+        {
+          "foot" : "",
+          "id" : "parcel",
+          "rows" : [
+            [
+              "–",
+              "Size unknown until a slot opens it"
+            ]
+          ],
+          "sub" : "0 requests are waiting for a slot",
+          "title" : "Waiting request"
+        },
+        {
+          "foot" : "There is nothing to report here.",
+          "id" : "vault",
+          "rows" : [
+            [
+              "–",
+              "In memory"
+            ]
+          ],
+          "sub" : "Coder",
+          "title" : "Model vault"
+        },
+        {
+          "foot" : "There is nothing to report here.",
+          "id" : "cache",
+          "rows" : [
+            [
+              "–",
+              "Not reported"
+            ]
+          ],
+          "sub" : "Prompt text already read, kept so it need not be read again",
+          "title" : "Prompt cache"
+        },
+        {
+          "foot" : "",
+          "id" : "core",
+          "rows" : [
+            [
+              "–",
+              "Load"
+            ],
+            [
+              "–",
+              "Temperature"
+            ],
+            [
+              "–",
+              "Power"
+            ]
+          ],
+          "sub" : "Rack box · shared by every model on it",
+          "title" : "GPU"
+        },
+        {
+          "foot" : "",
+          "id" : "cool",
+          "rows" : [
+            [
+              "–",
+              "Temperature"
+            ]
+          ],
+          "sub" : "Rack box",
+          "title" : "Cooling"
+        },
+        {
+          "foot" : "There is nothing to report here.",
+          "id" : "in",
+          "rows" : [
+            [
+              "–",
+              "Not reported"
+            ]
+          ],
+          "sub" : "Requests waiting for a slot",
+          "title" : "Inbound"
+        },
+        {
+          "foot" : "",
+          "id" : "out",
+          "rows" : [
+            [
+              "–",
+              "Finished since start"
+            ]
+          ],
+          "sub" : "Finished answers leaving",
+          "title" : "Outbound"
+        }
+      ],
+      "trips" : [
+
+      ],
+      "vault" : 0,
+      "visible" : false
+    }
+  ],
+  "lanes" : [
+    {
+      "busy" : 4,
+      "desks" : 4,
+      "desksHead" : "Workstations",
+      "desksText" : "",
+      "id" : "here|127.0.0.1:8080|llama.cpp",
+      "model" : "Qwen3-Coder-30B",
+      "output" : 0.2,
+      "outputHead" : "Output · 64.0 tok\/s",
+      "outputText" : "",
+      "status" : "4\/4 busy · 6 waiting · 64 tok\/s",
+      "sub" : "llama.cpp · Forge",
+      "tone" : "amber",
+      "waiting" : 6,
+      "waitingMore" : "",
+      "waitingText" : ""
+    },
+    {
+      "busy" : 0,
+      "desks" : 0,
+      "desksHead" : "Workstations",
+      "desksText" : "not reported",
+      "id" : "here|127.0.0.1:1234|LM Studio",
+      "model" : "Phi-4-mini",
+      "output" : -1,
+      "outputHead" : "Output",
+      "outputText" : "not visible",
+      "status" : "Loaded · activity not visible",
+      "sub" : "LM Studio · Forge",
+      "tone" : "grey",
+      "waiting" : 0,
+      "waitingMore" : "",
+      "waitingText" : "not reported"
+    },
+    {
+      "busy" : 3,
+      "desks" : 8,
+      "desksHead" : "Workstations",
+      "desksText" : "",
+      "id" : "here|127.0.0.1:8000|vLLM",
+      "model" : "Gemma-3-12B",
+      "output" : 0.446875,
+      "outputHead" : "Output · 143.0 tok\/s",
+      "outputText" : "",
+      "status" : "3\/8 busy · 143 tok\/s",
+      "sub" : "vLLM · Forge",
+      "tone" : "violet",
+      "waiting" : 0,
+      "waitingMore" : "",
+      "waitingText" : "nobody"
+    },
+    {
+      "busy" : 0,
+      "desks" : 0,
+      "desksHead" : "Workstations",
+      "desksText" : "not reported",
+      "id" : "studio.local|studio.local:8000|Kapitsa",
+      "model" : "DeepSeek-R2-70B",
+      "output" : 0.1234375,
+      "outputHead" : "Output · 39.5 tok\/s",
+      "outputText" : "",
+      "status" : "40 tok\/s · requests not reported",
+      "sub" : "Kapitsa · Studio",
+      "tone" : "violet",
+      "waiting" : 0,
+      "waitingMore" : "",
+      "waitingText" : "not reported"
+    },
+    {
+      "busy" : 0,
+      "desks" : 0,
+      "desksHead" : "Workstations",
+      "desksText" : "not reported",
+      "id" : "studio.local|studio.local:8010|oMLX",
+      "model" : "Qwen3.8-Flash-Next",
+      "output" : -1,
+      "outputHead" : "Output",
+      "outputText" : "loading the model",
+      "status" : "Loading the model",
+      "sub" : "oMLX · Studio",
+      "tone" : "blue",
+      "waiting" : 0,
+      "waitingMore" : "",
+      "waitingText" : "not reported"
+    },
+    {
+      "busy" : 0,
+      "desks" : 0,
+      "desksHead" : "Workstations",
+      "desksText" : "not reported",
+      "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+      "model" : "bge-m3-mlx-8bit",
+      "output" : -1,
+      "outputHead" : "Output",
+      "outputText" : "not visible",
+      "status" : "Loaded · activity not visible",
+      "sub" : "oMLX · Studio",
+      "tone" : "grey",
+      "waiting" : 0,
+      "waitingMore" : "",
+      "waitingText" : "not reported"
+    },
+    {
+      "busy" : 0,
+      "desks" : 0,
+      "desksHead" : "Workstations",
+      "desksText" : "unknown",
+      "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+      "model" : "Coder",
+      "output" : -1,
+      "outputHead" : "Output",
+      "outputText" : "unreachable",
+      "status" : "Not running · last seen 2 h ago",
+      "sub" : "llama.cpp · Rack box",
+      "tone" : "grey",
+      "waiting" : 0,
+      "waitingMore" : "",
+      "waitingText" : "unknown"
+    }
+  ],
+  "recordedFrom" : "2025-11-17T20:12:15Z",
   "scene" : {
     "buildings" : [
       {
@@ -4384,7 +6779,7 @@
             "detail" : "",
             "known" : true,
             "name" : "Finished",
-            "text" : "1284",
+            "text" : "1286",
             "tone" : "green"
           },
           {
@@ -4400,6 +6795,14 @@
             "known" : true,
             "name" : "Context used",
             "text" : "42%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From llama.cpp \/metrics.",
+            "fill" : 0.64,
+            "known" : true,
+            "name" : "From the cache",
+            "text" : "64% of the prompt",
             "tone" : "blue"
           }
         ],
@@ -4965,7 +7368,7 @@
           "y" : 12.2
         },
         "busy" : 0,
-        "caption" : "Not running · last seen 525818 min ago",
+        "caption" : "Not running · last seen 525877 min ago",
         "deskColumns" : 1,
         "desks" : 0,
         "engine" : "llama.cpp",

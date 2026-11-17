@@ -22,6 +22,11 @@ struct RoomColor: Encodable, Equatable {
     }
 
     static func white(_ opacity: Double) -> RoomColor { RoomColor(r: 1, g: 1, b: 1, a: opacity) }
+    /// One colour blended toward another, keeping the first one's opacity.
+    func toward(_ other: RoomColor, _ share: Double) -> RoomColor {
+        let t = min(1, max(0, share))
+        return RoomColor(r: r + (other.r - r) * t, g: g + (other.g - g) * t, b: b + (other.b - b) * t, a: a)
+    }
     static func black(_ opacity: Double) -> RoomColor { RoomColor(r: 0, g: 0, b: 0, a: opacity) }
 
     /// One colour blended toward another: 0 is the first, 1 the second.
@@ -56,6 +61,28 @@ enum RoomInk: Encodable, Equatable {
     case pill(center: Double, y: Double, title: String, line: String, tone: RoomColor, below: Bool)
     /// The amber chip above a machine that is in trouble, centred on a point at its bottom edge.
     case chip(at: RoomPoint, words: String)
+    /// Writing on a wall inside a building: a line of text from a point, leaning with the wall. `rise` is how
+    /// far the baseline climbs for each point it runs: -0.5 on the left wall, 0.5 on the back wall.
+    case slant(at: RoomPoint, words: String, size: Double, face: String, color: RoomColor, rise: Double)
+    /// A desk's tag inside a building: a small dark plate with a state dot and one line, centred on `center`
+    /// with its top at `y`. `dim` writes the line in the quiet colour.
+    case tag(center: Double, y: Double, words: String, tone: RoomColor, dim: Bool)
+}
+
+/// Something under the pointer inside a building: a desk, a courier, a parcel or a piece of equipment, with
+/// the rectangle of the view it covers. `tip` names the hover card in the room's `tips`; `title` and `sub`,
+/// when not empty, replace that card's.
+struct RoomHit: Encodable, Equatable {
+    var id: String
+    var tip: String
+    var title: String
+    var sub: String
+    var x0: Double
+    var y0: Double
+    var x1: Double
+    var y1: Double
+
+    func holds(_ x: Double, _ y: Double) -> Bool { x >= x0 && x <= x1 && y >= y0 && y <= y1 }
 }
 
 /// Draws the campus as a list of strokes: the ground, the links between machines, each plot with its roads,
@@ -72,8 +99,10 @@ struct CampusPainter {
     /// When a finished request left each building, on the same clock: a parcel rides out along the stream.
     var leaving: [String: [Double]] = [:]
 
-    private var inks: [RoomInk] = []
-    private var unit: Double { view.tile }
+    var inks: [RoomInk] = []
+    /// What can be hovered inside a building, in the order it was drawn: the last one a point is in is on top.
+    var hits: [RoomHit] = []
+    var unit: Double { view.tile }
 
     init(scene: CampusScene, view: CampusProjection, clock: Double, hovered: String = "", opened: String = "",
          leaving: [String: [Double]] = [:]) {
@@ -121,32 +150,32 @@ struct CampusPainter {
 
     // MARK: Primitives
 
-    private func at(_ x: Double, _ y: Double, _ z: Double = 0) -> RoomPoint {
+    func at(_ x: Double, _ y: Double, _ z: Double = 0) -> RoomPoint {
         let found = view.point(x, y, z)
         return RoomPoint(x: found.x, y: found.y)
     }
 
-    private mutating func poly(_ points: [RoomPoint], _ fill: RoomColor?, _ stroke: RoomColor? = nil, width: Double = 1,
+    mutating func poly(_ points: [RoomPoint], _ fill: RoomColor?, _ stroke: RoomColor? = nil, width: Double = 1,
                                dash: [Double] = []) {
         inks.append(.shape(points: points, closed: true, fill: fill, stroke: stroke, width: width, dash: dash, phase: 0))
     }
 
-    private mutating func line(_ points: [RoomPoint], _ stroke: RoomColor, width: Double, dash: [Double] = [],
+    mutating func line(_ points: [RoomPoint], _ stroke: RoomColor, width: Double, dash: [Double] = [],
                                phase: Double = 0) {
         inks.append(.shape(points: points, closed: false, fill: nil, stroke: stroke, width: width, dash: dash, phase: phase))
     }
 
-    private mutating func dot(_ center: RoomPoint, _ radius: Double, _ color: RoomColor) {
+    mutating func dot(_ center: RoomPoint, _ radius: Double, _ color: RoomColor) {
         inks.append(.oval(center: center, rx: radius, ry: radius, fill: color, stroke: nil, width: 0))
     }
 
-    private mutating func glow(_ center: RoomPoint, _ radius: Double, _ hex: String, _ opacity: Double) {
+    mutating func glow(_ center: RoomPoint, _ radius: Double, _ hex: String, _ opacity: Double) {
         guard opacity > 0.005, radius > 0.5 else { return }
         inks.append(.glow(center: center, radius: radius, color: RoomColor(hex, opacity)))
     }
 
     /// A box: the two walls that face the viewer, then its top.
-    private mutating func box(_ x: Double, _ y: Double, _ w: Double, _ d: Double, _ z: Double, _ h: Double,
+    mutating func box(_ x: Double, _ y: Double, _ w: Double, _ d: Double, _ z: Double, _ h: Double,
                               top: RoomColor, left: RoomColor, right: RoomColor, stroke: RoomColor? = nil) {
         poly([at(x, y + d, z), at(x + w, y + d, z), at(x + w, y + d, z + h), at(x, y + d, z + h)], left, stroke)
         poly([at(x + w, y, z), at(x + w, y + d, z), at(x + w, y + d, z + h), at(x + w, y, z + h)], right, stroke)
@@ -154,18 +183,18 @@ struct CampusPainter {
     }
 
     /// A rectangle on a box's left-facing wall, by shares of the wall's width and height.
-    private func wallLeft(_ b: CampusScene.Block, _ u0: Double, _ u1: Double, _ v0: Double, _ v1: Double) -> [RoomPoint] {
+    func wallLeft(_ b: CampusScene.Block, _ u0: Double, _ u1: Double, _ v0: Double, _ v1: Double) -> [RoomPoint] {
         [at(b.x + u0 * b.w, b.y + b.d, v0 * b.h), at(b.x + u1 * b.w, b.y + b.d, v0 * b.h),
          at(b.x + u1 * b.w, b.y + b.d, v1 * b.h), at(b.x + u0 * b.w, b.y + b.d, v1 * b.h)]
     }
 
     /// The same on its right-facing wall.
-    private func wallRight(_ b: CampusScene.Block, _ u0: Double, _ u1: Double, _ v0: Double, _ v1: Double) -> [RoomPoint] {
+    func wallRight(_ b: CampusScene.Block, _ u0: Double, _ u1: Double, _ v0: Double, _ v1: Double) -> [RoomPoint] {
         [at(b.x + b.w, b.y + b.d - u0 * b.d, v0 * b.h), at(b.x + b.w, b.y + b.d - u1 * b.d, v0 * b.h),
          at(b.x + b.w, b.y + b.d - u1 * b.d, v1 * b.h), at(b.x + b.w, b.y + b.d - u0 * b.d, v1 * b.h)]
     }
 
-    private func roof(_ b: CampusScene.Block) -> [RoomPoint] {
+    func roof(_ b: CampusScene.Block) -> [RoomPoint] {
         [at(b.x, b.y, b.h), at(b.x + b.w, b.y, b.h), at(b.x + b.w, b.y + b.d, b.h), at(b.x, b.y + b.d, b.h)]
     }
 
@@ -176,12 +205,12 @@ struct CampusPainter {
         glow(at(x, y, z + size / 2), unit * 0.5, hex, 0.3)
     }
 
-    private static func length(_ path: [CampusScene.Spot]) -> Double {
+    static func length(_ path: [CampusScene.Spot]) -> Double {
         zip(path, path.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
     }
 
     /// The point a distance along a path.
-    private static func along(_ path: [CampusScene.Spot], _ distance: Double) -> CampusScene.Spot {
+    static func along(_ path: [CampusScene.Spot], _ distance: Double) -> CampusScene.Spot {
         var left = distance
         for (index, pair) in zip(path, path.dropFirst()).enumerated() {
             let span = hypot(pair.1.x - pair.0.x, pair.1.y - pair.0.y)

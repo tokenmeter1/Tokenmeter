@@ -180,6 +180,28 @@ Click a machine's tower or its ground for the machine's drawer instead: the engi
 
 Beside the campus (under it in a narrow window) is a feed of what changed, newest first: requests starting and finishing, a queue forming or clearing, a model loading or unloading, a server going quiet or coming back, and anything the Doctor finds. The lines use the campus's colours, and clicking one opens the drawer of the building it happened at. Only engines that count their requests raise request lines; for the others the feed says nothing rather than guess. It fills whether the page is open or not.
 
+### Inside a building
+
+![Inside a building](../images/linux-machine-room-inside.png)
+
+Double-click a building, or press **Go inside** in its drawer, and the campus gives way to the room behind its door. **Back to campus** returns.
+
+- **Desks are the engine's parallel slots.** There is one for each request the engine serves at once, and a desk stays in place when it is idle. An engine with no limit has a desk for each request it is running. More than eight slots are drawn as eight, and the plaque gives the real number.
+- **Three couriers, Bolt, Pip and Dot, run the errands.** For each request the engine says it started, one fetches a parcel from the way in, stops at the prompt cache while prompts are being reused from it, and puts the parcel on a desk. For each request it says finished, one carries the answer from the desk to the way out. No parcel ships straight from the cache. With nothing reported, the couriers stay on their pads.
+- **The vault's racks are the model in memory** and the **shelves on the back wall are the prompt cache**, lit by how much of the prompts was reused. The **core and its cooler** are the graphics card: the core works while tokens are written and turns amber, with the fan racing, when the machine is slowing down to cool off.
+- **The board on the back wall** has the model, the engine with its speed, the memory and the context. Beside it are the concurrency plaque (the slots and where the number came from) and a line of tokens a second over the last ten minutes.
+- **The way in** shows the requests waiting as parcels on a belt, and **the way out** carries a stream of tokens and the count of requests finished since the engine started.
+
+Gizmo walks from one busy desk to the next and says what is happening at each. Click a desk to send Gizmo there. Point at a desk, a courier, a parcel or any of the equipment for its figures.
+
+The room claims no more than the engine reports. Engines say how many requests are running, not how far along each one is, so a desk says "Answering" and never a percentage. An engine that reports only its speed has its desks marked "not visible" and its couriers parked, and Gizmo says which part can't be seen and why. With Motion off the room is a still picture of the same state.
+
+### The Activity lens
+
+![The Activity lens](../images/linux-machine-room-activity.png)
+
+The **Campus** and **Activity** tabs above the room switch between two views of the same state. Activity is a lane for each building: who is waiting (a cell for each request, up to nine), which workstations are busy, and how fast tokens leave, as a bar on a scale all the lanes share. A part the engine doesn't report says "not reported", "not visible" or "unknown" in place of a figure. Click a lane's name to open that building on the campus.
+
 ## Menu bar (Mac) and widget (Linux)
 
 ![Menu bar](../images/mac-menubar.png)
