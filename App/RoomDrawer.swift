@@ -64,8 +64,10 @@ enum RoomDrawers {
     static func all(_ campus: CampusState, findings: [DoctorFinding] = [], requests: [LoggedRequest] = [],
                     frames: [RoomFrame] = [], now: Date = Date()) -> [RoomDrawer] {
         let plots = Dictionary(campus.plots.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var drawers = campus.facilities.map {
-            facility($0, on: plots[$0.machineID], findings: findings, requests: requests, frames: frames, now: now)
+        var drawers = campus.facilities.map { one in
+            facility(one, on: plots[one.machineID], findings: findings, requests: requests, frames: frames,
+                     beside: campus.facilities.filter { $0.group == one.group && $0.id != one.id && !one.group.isEmpty },
+                     now: now)
         }
         drawers += campus.plots.map {
             machine($0, facilities: campus.facilities(on: $0.id), findings: findings, frames: frames, now: now)
@@ -76,7 +78,8 @@ enum RoomDrawers {
     // MARK: One engine
 
     static func facility(_ facility: FacilityState, on plot: PlotState?, findings: [DoctorFinding] = [],
-                         requests: [LoggedRequest] = [], frames: [RoomFrame] = [], now: Date = Date()) -> RoomDrawer {
+                         requests: [LoggedRequest] = [], frames: [RoomFrame] = [], beside: [FacilityState] = [],
+                         now: Date = Date()) -> RoomDrawer {
         let table = EngineCapabilities.of(Facility.kind(of: facility.engine))
         let models = facility.modules.map(\.model)
         var drawer = RoomDrawer(id: facility.id, kind: "facility",
@@ -95,9 +98,21 @@ enum RoomDrawers {
             drawer.trouble = facility.trouble
         }
 
-        drawer.sections = [overview(facility), activity(facility), modules(facility), performance(facility, requests, now),
-                           resources(facility, plot), recent(facility, requests, now), telemetry(facility, table),
+        // On a server that holds several models, only the requests this building's model answered are its own.
+        let own = beside.isEmpty ? requests : requests.filter { $0.model == facility.modules.first?.model }
+        drawer.sections = [overview(facility), activity(facility), modules(facility), performance(facility, own, now),
+                           resources(facility, plot), recent(facility, own, now), telemetry(facility, table),
                            trends(facility, frames, now)]
+        // The other models the same server holds, each a building of its own beside this one.
+        if !beside.isEmpty {
+            var section = DrawerSection(id: "server", title: "Also on this server")
+            section.note = "One \(facility.engine) server holds these models. Each has its own building on the shared pad."
+            section.rows = beside.map { other in
+                DrawerRow(name: other.modules.first?.model ?? other.engine, text: line(other), tone: tone(other),
+                          opens: other.id)
+            }
+            drawer.sections.insert(section, at: 3)
+        }
         return drawer
     }
 
@@ -513,13 +528,18 @@ extension RoomEvents {
         var facility: String
         var machineID: String
         var severity: Int
+        /// What happened ("requestFinished", "queueFormed", ...) and to how many requests, for the campus to
+        /// move with: a finished request leaves its building as a parcel on the stream.
+        var kind = ""
+        var count = 1
     }
 
     /// The feed, newest first, at most `limit` lines.
     static func entries(_ events: [RoomEvent], limit: Int = 24) -> [Entry] {
         events.suffix(limit).reversed().map { event in
             Entry(id: event.id, time: RoomDrawers.clock(event.at), at: event.at, text: line(event),
-                  tone: tone(event), facility: event.facility, machineID: event.machineID, severity: event.severity)
+                  tone: tone(event), facility: event.facility, machineID: event.machineID, severity: event.severity,
+                  kind: event.kind, count: event.count)
         }
     }
 

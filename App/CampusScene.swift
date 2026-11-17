@@ -13,6 +13,8 @@ enum RoomPalette {
     static let red = "#FF6378"
     static let grey = "#6C7A94"
     static let ink = "#E8EDF7"
+    /// Second lines and quiet labels.
+    static let muted = "#93A0BA"
 
     /// The colour a tone name stands for.
     static func color(_ tone: String) -> String {
@@ -23,17 +25,47 @@ enum RoomPalette {
         case "amber": return amber
         case "red": return red
         case "ink": return ink
+        case "muted": return muted
         case "surface": return surface
         default: return grey
         }
     }
 }
 
-/// Everything the Machine Room has to draw, with nothing left to either painter to decide: where each plot and
-/// building stands (in tiles of the isometric grid), which parts of a building may be shown, what each label
-/// says and where it goes. The Mac app reads it in process; the KDE app gets it as JSON. Neither invents a
-/// part: a building without a desk count simply has no desks.
+/// Everything the Machine Room has to draw, with nothing left to either painter to decide: where each plot,
+/// tower, road, tree and building stands (in tiles of the isometric grid), which parts of a building may be
+/// shown, what each label says and where it goes. The Mac app reads it in process; the KDE app gets it as
+/// JSON. Neither invents a part: a building whose engine reports no requests has no desks.
 struct CampusScene: Encodable, Equatable {
+    /// A point on the ground, in tiles.
+    struct Spot: Encodable, Equatable {
+        var x: Double
+        var y: Double
+    }
+
+    /// A flat rectangle on the ground: a road, or the pad one server's models stand on.
+    struct Slab: Encodable, Equatable {
+        var x: Double
+        var y: Double
+        var w: Double
+        var d: Double
+    }
+
+    /// A box standing on the ground: its near corner, its footprint and its height, in tiles.
+    struct Block: Encodable, Equatable {
+        var x: Double
+        var y: Double
+        var w: Double
+        var d: Double
+        var h: Double
+
+        var middle: Spot { Spot(x: x + w / 2, y: y + d / 2) }
+        /// Whether a point on the ground is inside the footprint, with room to spare around it.
+        func holds(_ spot: Spot, pad: Double) -> Bool {
+            spot.x > x - pad && spot.x < x + w + pad && spot.y > y - pad && spot.y < y + d + pad
+        }
+    }
+
     /// A figure on a plot's or a building's panel, with the dash where nothing reports it.
     struct Meter: Encodable, Equatable {
         var name: String
@@ -48,7 +80,7 @@ struct CampusScene: Encodable, Equatable {
         var detail: String
     }
 
-    /// One machine: the ground its engines stand on.
+    /// One machine: the ground its engines stand on, and the tower that is the machine itself.
     struct Plot: Encodable, Equatable, Identifiable {
         var id: String
         var name: String
@@ -65,35 +97,59 @@ struct CampusScene: Encodable, Equatable {
         var state: String
         var tone: String
         var trouble: String
-        /// Whether the plot's name goes in front of it (a plot in the near row) or behind it.
-        var labelAhead: Bool
+        /// Where the plot's name goes: "left" (beside its upper left edge), "right" (under its lower right
+        /// edge) or "front" (under its lower left edge), whichever is clear of the plots around it.
+        var label: String
         var meters: [Meter]
+        /// The name as the campus writes it ("FORGE") and the line under it ("This machine · 61° · 412 W").
+        var title = ""
+        var sub = ""
+        /// The machine itself: a tower with its load as bars on one wall and a fan on the roof.
+        var tower = Block(x: 0, y: 0, w: 1.8, d: 1.8, h: 3.2)
+        /// How hard the machine is working, 0 to 1, for the tower's bars and the fan; -1 when it doesn't say.
+        var load = -1.0
+        /// True while the machine is slowing itself down to cool off: the fan races and heat rises off the roof.
+        var hot = false
+        /// The chip above the tower: what is wrong with the machine, when something is.
+        var chip = ""
+        var roads: [Slab] = []
+        /// The ground one server's models share, when it holds several.
+        var pads: [Slab] = []
+        var trees: [Spot] = []
+        var lamps: [Spot] = []
     }
 
-    /// One engine: a facility on its machine's plot.
+    /// One model on one engine: a building on its machine's plot.
     struct Building: Encodable, Equatable, Identifiable {
         var id: String
         var plot: String
         var engine: String
-        /// The model it runs, or the models when it holds several ("qwen3 +2").
+        /// The model it runs.
         var model: String
-        /// "2 of 4 desks · 3 waiting · 48 tok/s", with only the parts the engine reports.
+        /// "2 of 4 desks busy · 3 waiting · 48 tok/s", with only the parts the engine reports: the hover's line.
         var caption: String
-        /// Where it stands, in tiles: the middle of its footprint.
+        /// The label's second line: "llama.cpp · 2/4 busy · 3 waiting · 48 tok/s".
+        var line: String
+        /// The middle of its footprint, in tiles.
         var x: Double
         var y: Double
-        var footprint: Double
-        /// How tall it is drawn, 1 to 4, by how many requests the engine serves at once.
-        var storeys: Int
+        var block: Block
         /// "working", "idle", "loading", "dark" or "failed".
         var state: String
         /// How much of the concept's four modes can be drawn: "full", "flow", "loaded", "loading" or "dark".
         var mode: String
+        /// Which building it is: "desks" (a platform with a workstation per request), "core" (it reports speed
+        /// but not requests), "windows" (it reports what it holds, not the work on it), "gauge" (a model
+        /// loading) or "dark" (not running).
+        var art: String
         var tone: String
-        /// Desks to draw, and how many are taken. Zero desks means the engine never says how many it serves at
-        /// once, so no desks are drawn at all.
+        /// Workstations to draw and how many are lit. Zero when the engine doesn't report its requests.
         var desks: Int
         var busy: Int
+        /// Desks in a row.
+        var deskColumns: Int
+        /// False when the engine never says how many it serves at once, so the desks are the requests seen.
+        var limitKnown: Bool
         /// Requests waiting at the gate; -1 when the engine doesn't report a queue, so none is drawn.
         var queue: Int
         /// Tokens per second leaving the building; 0 draws no stream.
@@ -103,16 +159,37 @@ struct CampusScene: Encodable, Equatable {
         var streamSpeed: Double
         /// How lit the windows are, 0 to 1.
         var lit: Double
-        /// True when the engine says a model is loaded but nothing about the work on it: the building shows a
-        /// "can't see inside" mark instead of empty desks.
+        /// True when the engine says a model is loaded but nothing about the work on it.
         var activityUnknown: Bool
-        /// Whether the building's label goes below it (near row) or above it.
+        /// Whether the building's label goes below it (a building in front of the road) or above it.
         var labelBelow: Bool
+        /// How far to the right of the building's middle its label sits, in tiles, to clear the tower.
+        var labelShift = 0.0
+        /// Where parcels go in, the line on the road they wait in, and the way the tokens leave.
+        var entry: Spot
+        /// True when the door is on a wall that faces the viewer, so it is drawn.
+        var entryFront: Bool
+        var lane: Double
+        var path: [Spot]
         var trouble: String
-        /// Short chips above the roof: "Loading", "Hot", "Needs a key".
+        /// Short chips above the roof: "Loading", "Failed", "Wants a key".
         var badges: [String]
         /// The lines the hover card shows, after the name and caption.
         var meters: [Meter]
+    }
+
+    /// The connection between two machines: a dashed line between their plots, broken when one doesn't answer.
+    struct Link: Encodable, Equatable {
+        var points: [Spot]
+        var ok: Bool
+    }
+
+    /// One figure in the strip above the campus: "7 requests being answered".
+    struct Total: Encodable, Equatable {
+        /// The dot's colour; empty for no dot.
+        var tone: String
+        var figure: String
+        var text: String
     }
 
     struct LegendItem: Encodable, Equatable {
@@ -120,8 +197,20 @@ struct CampusScene: Encodable, Equatable {
         var label: String
     }
 
+    /// How far the campus reaches once it is drawn, in tiles: `left` and `right` are the least and greatest
+    /// x − y of any plot's corner, `top` and `bottom` the least and greatest (x + y) / 2, with the height of
+    /// whatever stands at the back taken off `top`.
+    struct Reach: Encodable, Equatable {
+        var left = Double.infinity
+        var right = -Double.infinity
+        var top = Double.infinity
+        var bottom = -Double.infinity
+    }
+
     var plots: [Plot] = []
     var buildings: [Building] = []
+    var links: [Link] = []
+    var totals: [Total] = []
     var legend: [LegendItem] = []
     /// What Gizmo says: the most serious finding and its fix, or that all is well.
     var mechanic = ""
@@ -129,25 +218,43 @@ struct CampusScene: Encodable, Equatable {
     /// The campus's size in tiles, so a painter can fit it to the view.
     var tilesWide = 1.0
     var tilesDeep = 1.0
+    var reach = Reach()
     /// Whether anything is moving: a painter with nothing to animate can stop its clock.
     var moving = false
 
-    static let legendItems = [LegendItem(tone: "violet", label: "Answering now"),
-                              LegendItem(tone: "green", label: "Healthy, nothing asked"),
-                              LegendItem(tone: "blue", label: "Loading a model"),
-                              LegendItem(tone: "amber", label: "Wants attention"),
-                              LegendItem(tone: "red", label: "Serious"),
-                              LegendItem(tone: "grey", label: "Not running")]
+    /// What is exact on the campus, under the stage.
+    static let legendItems = [LegendItem(tone: "violet", label: "A lit workstation is one request being answered"),
+                              LegendItem(tone: "amber", label: "A parcel on the road is one request waiting"),
+                              LegendItem(tone: "blue", label: "The stream shows speed, not a token count"),
+                              LegendItem(tone: "green", label: "A tower is the machine: its bars are its load"),
+                              LegendItem(tone: "grey", label: "Dashed and dark: not running")]
 
     /// Desks drawn at most; a building with more says the real number in its caption.
     static let mostDesks = 12
     /// Parcels drawn at the gate at most; the rest are a "+3".
-    static let mostParcels = 5
+    static let mostParcels = 6
 }
 
 // MARK: - Laying the campus out
 
 extension CampusScene {
+    /// Where the road runs on a plot, how deep a row of buildings is, and the rest of a plot's plan, in tiles.
+    /// The numbers are the concept rendering's, so a plot with one engine behind the road and two in front
+    /// stands exactly as it does there.
+    private enum Plan {
+        static let road = 3.9
+        static let roadDepth = 0.8
+        /// From one road to the next, on a plot with more engines than two rows hold.
+        static let pitch = 8.2
+        static let gap = 0.9
+        /// The ground between two plots, where the link between the machines runs.
+        static let between = 2.5
+        /// How far in from a plot's right edge the road up its side runs.
+        static let spine = 1.6
+        /// A machine that stands behind another stands at least this far to its right.
+        static let aside = 3.3
+    }
+
     /// The scene for a campus. The layout is worked out here, once, so both painters draw the same place and a
     /// building keeps its spot between polls.
     static func of(_ campus: CampusState, mechanic: String = "") -> CampusScene {
@@ -155,66 +262,297 @@ extension CampusScene {
         scene.mechanic = mechanic
         scene.legend = legendItems
 
-        // Each plot is as big as it needs to be for its buildings: three to a row, three tiles each.
-        let spacing = 3.4, margin = 1.6
-        var sizes: [(plot: PlotState, facilities: [FacilityState], columns: Int, rows: Int, width: Double, depth: Double)] = []
-        for plot in campus.plots {
-            let facilities = campus.facilities(on: plot.id)
-            let columns = max(1, min(3, Int(Double(facilities.count).squareRoot().rounded(.up))))
-            let rows = max(1, (facilities.count + columns - 1) / columns)
-            sizes.append((plot, facilities, columns, rows,
-                          Double(columns) * spacing + margin * 2, Double(rows) * spacing + margin * 2))
+        var planned = campus.plots.enumerated().map { index, plot in
+            plan(plot, campus.facilities(on: plot.id), behind: index % 2 == 1,
+                 leads: index == 0 || index + 1 < campus.plots.count, now: campus.at)
         }
 
-        // Plots stand two to a row, so there is a near row whose labels go in front and a far row whose labels
-        // go behind. The machine itself is always first.
-        let perRow = sizes.count > 4 ? 3 : 2
-        var rowDepths: [Double] = []
-        for (index, size) in sizes.enumerated() {
-            let row = index / perRow
-            if rowDepths.count <= row { rowDepths.append(0) }
-            rowDepths[row] = max(rowDepths[row], size.depth)
-        }
-        var rowOrigins: [Double] = []
-        var depthSoFar = 0.0
-        for depth in rowDepths {
-            rowOrigins.append(depthSoFar)
-            depthSoFar += depth + 2
-        }
-
-        var widthSoFar: [Int: Double] = [:]
-        for (index, size) in sizes.enumerated() {
-            let row = index / perRow
-            let x = widthSoFar[row] ?? 0
-            widthSoFar[row] = x + size.width + 2
-            let y = rowOrigins[row]
-            let nearRow = row == rowDepths.count - 1
-
-            var plot = Plot(id: size.plot.id, name: size.plot.remote ? size.plot.name : "This machine · \(size.plot.name)",
-                            detail: size.plot.chip ?? "", x: x, y: y, width: size.width, depth: size.depth,
-                            remote: size.plot.remote, online: size.plot.online,
-                            state: state(of: size.plot), tone: "grey", trouble: size.plot.trouble,
-                            labelAhead: nearRow, meters: meters(of: size.plot))
-            plot.tone = tone(forState: plot.state)
-            scene.plots.append(plot)
-
-            for (place, facility) in size.facilities.enumerated() {
-                let column = place % size.columns, buildingRow = place / size.columns
-                let bx = x + margin + Double(column) * spacing + spacing / 2
-                let by = y + margin + Double(buildingRow) * spacing + spacing / 2
-                scene.buildings.append(building(facility, at: (bx, by), labelBelow: true))
+        // This machine stands in front. The next stands behind it, where the road up its side leads; the one
+        // after that beside it, along the road across; and so on, two deep.
+        // Plots in front line their roads up, so the link between two of them runs straight.
+        let frontRoad = planned.enumerated().filter { $0.offset % 2 == 0 }.map(\.element.road).max() ?? Plan.road
+        var corners: [Spot] = []
+        var frontEdge = 0.0
+        var behindEdge = -Double.infinity
+        for index in planned.indices {
+            let plot = planned[index].plot
+            if index % 2 == 0 {
+                corners.append(Spot(x: frontEdge, y: frontRoad - planned[index].road))
+                frontEdge += plot.width + Plan.between
+            } else {
+                let front = planned[index - 1].plot
+                let spine = corners[index - 1].x + front.width - Plan.spine
+                // Its road to the front lines up with the road up the side of the machine in front, unless that
+                // would put it straight behind that machine's buildings, where their labels would land on it.
+                let x = max(spine - planned[index].gate, corners[index - 1].x + Plan.aside, behindEdge + Plan.between)
+                corners.append(Spot(x: x, y: corners[index - 1].y - plot.depth - Plan.between))
+                behindEdge = x + plot.width
             }
-            scene.tilesWide = max(scene.tilesWide, x + size.width)
-            scene.tilesDeep = max(scene.tilesDeep, y + size.depth)
         }
+        let shiftX = -(corners.map(\.x).min() ?? 0), shiftY = -(corners.map(\.y).min() ?? 0)
+        for index in planned.indices {
+            planned[index].move(to: corners[index].x + shiftX, corners[index].y + shiftY)
+            planned[index].plot.label = index == 0 ? "left" : index % 2 == 1 ? "right" : "front"
+        }
+
+        // Each machine after the first is linked to the one it stands behind or beside.
+        for index in planned.indices.dropFirst() {
+            let here = planned[index].plot
+            if index % 2 == 1 {
+                let other = planned[index - 1].plot
+                let from = Spot(x: other.x + other.width - Plan.spine, y: other.y)
+                let to = Spot(x: here.x + planned[index].gate, y: here.y + here.depth)
+                let turn = (from.y + to.y) / 2
+                let points = abs(from.x - to.x) < 0.01 ? [from, to]
+                    : [from, Spot(x: from.x, y: turn), Spot(x: to.x, y: turn), to]
+                scene.links.append(Link(points: points, ok: here.online && other.online))
+            } else {
+                let other = planned[index - 2].plot
+                let y = other.y + planned[index - 2].road + Plan.roadDepth / 2
+                scene.links.append(Link(points: [Spot(x: other.x + other.width, y: y), Spot(x: here.x, y: y)],
+                                        ok: here.online && other.online))
+            }
+        }
+
+        // How far the campus reaches on the screen, in tiles, so a painter can fit what is there rather than
+        // the empty corners around it.
+        for plot in planned.map(\.plot) {
+            scene.tilesWide = max(scene.tilesWide, plot.x + plot.width)
+            scene.tilesDeep = max(scene.tilesDeep, plot.y + plot.depth)
+            for corner in [(plot.x, plot.y), (plot.x + plot.width, plot.y), (plot.x, plot.y + plot.depth),
+                           (plot.x + plot.width, plot.y + plot.depth)] {
+                scene.reach.left = min(scene.reach.left, corner.0 - corner.1)
+                scene.reach.right = max(scene.reach.right, corner.0 - corner.1)
+                scene.reach.top = min(scene.reach.top, (corner.0 + corner.1) / 2)
+                scene.reach.bottom = max(scene.reach.bottom, (corner.0 + corner.1) / 2)
+            }
+        }
+        // The roofs at the back of the campus reach higher than the ground they stand on.
+        for block in planned.map(\.plot.tower) + planned.flatMap(\.buildings).map(\.block) {
+            scene.reach.top = min(scene.reach.top, (block.x + block.y) / 2 - block.h * CampusProjection.lift)
+        }
+        if planned.isEmpty { scene.reach = Reach(left: -1, right: 1, top: 0, bottom: 1) }
+
+        scene.plots = planned.map(\.plot)
+        scene.buildings = planned.flatMap(\.buildings)
+        scene.totals = totals(campus)
         scene.moving = scene.buildings.contains { $0.state == "working" || $0.state == "loading" || $0.queue > 0 }
+            || scene.plots.contains { $0.online }
         return scene
+    }
+
+    /// One plot with everything on it, laid out from its own corner; `move` then puts it on the campus.
+    private struct Planned {
+        var plot: Plot
+        var buildings: [Building]
+        /// Where the road to the plot's front edge meets it, from the plot's corner.
+        var gate: Double
+        /// How far from the plot's back edge its first road runs.
+        var road: Double
+
+        mutating func move(to x: Double, _ y: Double) {
+            func moved(_ spot: Spot) -> Spot { Spot(x: spot.x + x, y: spot.y + y) }
+            func moved(_ slab: Slab) -> Slab { Slab(x: slab.x + x, y: slab.y + y, w: slab.w, d: slab.d) }
+            plot.x = x
+            plot.y = y
+            plot.tower.x += x
+            plot.tower.y += y
+            plot.roads = plot.roads.map(moved)
+            plot.pads = plot.pads.map(moved)
+            plot.trees = plot.trees.map(moved)
+            plot.lamps = plot.lamps.map(moved)
+            for index in buildings.indices {
+                buildings[index].block.x += x
+                buildings[index].block.y += y
+                buildings[index].x += x
+                buildings[index].y += y
+                buildings[index].entry = moved(buildings[index].entry)
+                buildings[index].lane += y
+                buildings[index].path = buildings[index].path.map(moved)
+            }
+        }
+    }
+
+    /// How many buildings stand in each row of a plot: the row behind the first road shares it with the
+    /// tower, so it takes fewer.
+    static func rows(_ count: Int) -> [Int] {
+        guard count > 0 else { return [] }
+        if count <= 5 {
+            let back = max(1, count / 2)
+            return count > back ? [back, count - back] : [back]
+        }
+        var rows = [2, 3]
+        var left = count - 5
+        while left > 0 {
+            rows.append(min(3, left))
+            left -= 3
+        }
+        return rows
+    }
+
+    /// The same, without parting one server's models where another split would keep them in one row, so they
+    /// can share a pad.
+    static func rows(groups: [String]) -> [Int] {
+        let count = groups.count
+        let counts = rows(count)
+        guard counts.count == 2 else { return counts }
+        func parts(_ back: Int) -> Bool { !groups[back].isEmpty && groups[back - 1] == groups[back] }
+        let wanted = counts[0]
+        for back in [wanted, wanted - 1, wanted + 1, wanted - 2, wanted + 2]
+        where back >= 1 && back <= min(3, count - 1) && !parts(back) {
+            return [back, count - back]
+        }
+        return counts
+    }
+
+    /// Lays one machine's plot out as the rendering does: the tower in a back corner, a road across, buildings
+    /// on both sides of it with their doors on the road, and trees and lamps on the ground left over. The
+    /// first machine, and any with another behind it, has a road up its side to its back edge; a machine that
+    /// stands behind another has its tower on the other side and a road down to its front edge.
+    private static func plan(_ state: PlotState, _ facilities: [FacilityState], behind standsBehind: Bool = false,
+                             leads: Bool = true, now: Date = Date()) -> Planned {
+        let counts = rows(groups: facilities.map(\.group))
+        let shapes = facilities.map { facility -> (art: String, desks: (drawn: Int, busy: Int, known: Bool), size: (w: Double, d: Double, h: Double)) in
+            let kind = art(facility), desks = workstations(facility)
+            return (kind, desks, size(kind, desks: desks.drawn))
+        }
+        // The road runs just in front of the deepest building behind it.
+        let deepest = shapes.prefix(counts.first ?? 0).map(\.size.d).max() ?? 0
+        let firstRoad = max(2.7, 0.6 + deepest + 0.4)
+        var tower = Block(x: 0.4, y: 0.5, w: 1.8, d: 1.8, h: 3.2)
+        var buildings: [Building] = []
+        var rowEnds: [Double] = []
+        var backEnd = tower.x + tower.w
+        var gate = 3.0
+        var frontDepth = 0.0
+        var next = 0
+        for (row, count) in counts.enumerated() {
+            let road = firstRoad + Double(row / 2) * Plan.pitch
+            let back = row % 2 == 0
+            var cursor = row == 0 ? (standsBehind ? 0.7 : 3.3) : (standsBehind ? 0.5 : 0.8)
+            // The road to the plot's front edge runs past the first building of the last row in front, or past
+            // the last of the models that share its server, so it doesn't cut their pad in two.
+            var gateAfter = 0
+            while gateAfter + 1 < count, !facilities[next].group.isEmpty,
+                  facilities[next + gateAfter + 1].group == facilities[next].group { gateAfter += 1 }
+            for place in 0..<count {
+                let facility = facilities[next], shape = shapes[next]
+                next += 1
+                let size = shape.size
+                let block = Block(x: cursor, y: back ? road - 0.4 - size.d : road + Plan.roadDepth + 0.6,
+                                  w: size.w, d: size.d, h: size.h)
+                let entry = Spot(x: block.x + block.w / 2, y: back ? block.y + block.d : block.y)
+                let lane = road + (back ? 0.2 : 0.6)
+                var found = building(facility, art: shape.art, desks: shape.desks, block: block, behind: back,
+                                     entry: entry, lane: lane, now: now)
+                // The building beside the tower carries its label clear of it.
+                if row == 0, place == 0, !standsBehind { found.labelShift = size.w < 3 ? 2.2 : 1.5 }
+                buildings.append(found)
+                cursor += size.w + Plan.gap
+                if !back, row == counts.count - 1 { frontDepth = max(frontDepth, size.d) }
+                if !back, place == gateAfter, row == counts.count - 1 {
+                    gate = block.x + block.w + 0.5 + Plan.roadDepth / 2
+                    cursor += 1.1
+                }
+            }
+            rowEnds.append(cursor - Plan.gap)
+            if row == 0 {
+                if standsBehind {
+                    tower.x = cursor - Plan.gap + 1.0
+                    backEnd = tower.x + tower.w
+                } else {
+                    backEnd = cursor - Plan.gap
+                }
+            }
+        }
+
+        let frontRow = counts.count % 2 == 0 && !counts.isEmpty
+        let spine = leads && !standsBehind
+        let width = max(5.5, backEnd + (spine ? 2.3 : standsBehind ? 0.4 : 0.7), (rowEnds.max() ?? 0) + 0.6,
+                        frontRow ? gate + 1.0 : 0)
+        let lastRoad = firstRoad + Double(max(0, counts.count - 1) / 2) * Plan.pitch
+        let depth = lastRoad + Plan.roadDepth + (frontRow ? 0.6 + frontDepth + 0.5 : 2.0)
+        gate = min(gate, width - 1.0)
+        for index in buildings.indices {
+            buildings[index].path.append(Spot(x: width, y: buildings[index].lane))
+        }
+
+        var plot = Plot(id: state.id, name: state.remote ? state.name : "This machine · \(state.name)",
+                        detail: state.chip ?? "", x: 0, y: 0, width: width, depth: depth,
+                        remote: state.remote, online: state.online, state: self.state(of: state), tone: "grey",
+                        trouble: state.trouble, label: "left", meters: meters(of: state))
+        plot.tone = tone(forState: plot.state)
+        plot.title = state.name.uppercased()
+        plot.sub = sub(state, now: now)
+        plot.tower = tower
+        plot.load = state.online && state.gpuPercent.known ? min(1, max(0, (state.gpuPercent.value ?? 0) / 100)) : -1
+        plot.hot = state.online && state.throttling
+        plot.chip = !state.online ? "" : state.throttling ? "Slowing down to cool off"
+            : !state.trouble.isEmpty && state.severity >= 2 ? state.trouble : ""
+
+        // Roads: one across the plot for every two rows, one up the side to the back edge, and one down to the
+        // front edge when buildings stand in front of the last road or the plot is reached from there.
+        for pair in 0...max(0, (counts.count - 1) / 2) {
+            plot.roads.append(Slab(x: 0, y: firstRoad + Double(pair) * Plan.pitch, w: width, d: Plan.roadDepth))
+        }
+        if spine {
+            plot.roads.append(Slab(x: width - Plan.spine - Plan.roadDepth / 2, y: 0, w: Plan.roadDepth, d: firstRoad))
+        }
+        if frontRow || standsBehind {
+            plot.roads.append(Slab(x: gate - Plan.roadDepth / 2, y: lastRoad + Plan.roadDepth, w: Plan.roadDepth,
+                                   d: depth - lastRoad - Plan.roadDepth))
+        }
+
+        // One server's models stand on a pad of their own.
+        var groups: [String: [Block]] = [:]
+        var order: [String] = []
+        for (facility, building) in zip(facilities, buildings) {
+            let key = "\(facility.group)|\(building.labelBelow)|\(Int(building.lane))"
+            if groups[key] == nil { order.append(key) }
+            groups[key, default: []].append(building.block)
+        }
+        for key in order {
+            guard let blocks = groups[key], blocks.count > 1,
+                  let left = blocks.map(\.x).min(), let right = blocks.map({ $0.x + $0.w }).max(),
+                  let back = blocks.map(\.y).min(), let front = blocks.map({ $0.y + $0.d }).max() else { continue }
+            plot.pads.append(Slab(x: left - 0.22, y: back - 0.22, w: right - left + 0.44, d: front - back + 0.44))
+        }
+
+        // Lamps along the road, and trees wherever nothing else stands.
+        let roadEnd = lastRoad + Plan.roadDepth
+        if width >= 9 {
+            plot.lamps = [Spot(x: 2.9, y: firstRoad - 0.15), Spot(x: width - 2.25, y: firstRoad - 0.15),
+                          Spot(x: width - 0.4, y: firstRoad + Plan.roadDepth + 0.15)]
+        } else if width >= 6.8 {
+            plot.lamps = [Spot(x: standsBehind ? 1.0 : 2.75, y: firstRoad - 0.15), Spot(x: width - 2.9, y: firstRoad - 0.15)]
+        }
+        var wanted: [Spot] = []
+        if spine {
+            wanted += [Spot(x: width - 0.65, y: 0.9), Spot(x: width - 0.6, y: 2.0), Spot(x: width - 0.8, y: 3.0)]
+        }
+        if frontRow {
+            let clear = (rowEnds.last ?? 0) + 0.9
+            wanted += [Spot(x: 1.1, y: depth - 0.5), Spot(x: 2.3, y: depth - 0.45), Spot(x: gate + 1.0, y: depth - 0.4),
+                       Spot(x: clear, y: roadEnd + 1.1), Spot(x: clear + 1.0, y: roadEnd + 1.8),
+                       Spot(x: clear + 1.6, y: roadEnd + 0.9), Spot(x: clear + 0.4, y: roadEnd + 2.4)]
+        } else {
+            // Nothing stands in front of the road: a few trees there instead.
+            wanted += [Spot(x: 1.0, y: roadEnd + 0.9), Spot(x: width - 1.1, y: roadEnd + 0.7)]
+            if width > 7 { wanted += [Spot(x: width * 0.55, y: roadEnd + 1.2), Spot(x: width * 0.55 + 0.9, y: roadEnd + 0.6)] }
+        }
+        let blocks = buildings.map(\.block) + [plot.tower]
+        plot.trees = wanted.filter { spot in
+            spot.x > 0.3 && spot.x < width - 0.3 && spot.y > 0.3 && spot.y < depth - 0.25
+                && !blocks.contains { $0.holds(spot, pad: 0.2) }
+                && !plot.roads.contains { Block(x: $0.x, y: $0.y, w: $0.w, d: $0.d, h: 0).holds(spot, pad: 0.2) }
+        }
+        return Planned(plot: plot, buildings: buildings, gate: gate, road: firstRoad)
     }
 
     private static func state(of plot: PlotState) -> String {
         guard plot.online else { return "dark" }
         if plot.severity >= 3 || plot.throttling { return "critical" }
-        return plot.severity >= 2 ? "warning" : plot.severity >= 1 ? "warning" : "healthy"
+        return plot.severity >= 1 ? "warning" : "healthy"
     }
 
     private static func tone(forState state: String) -> String {
@@ -228,12 +566,167 @@ extension CampusScene {
         }
     }
 
+    /// The line under a machine's name: where it is, and the heat and power it reports.
+    private static func sub(_ plot: PlotState, now: Date) -> String {
+        var parts = [plot.remote ? (plot.id == plot.name ? "Connected machine" : plot.id) : "This machine"]
+        guard plot.online else {
+            return parts[0] + " · not answering" + (plot.lastSeen.map { ", last seen \(RoomDrawers.ago($0, now: now))" } ?? "")
+        }
+        if plot.hottestCelsius.known, let heat = plot.hottestCelsius.value { parts.append("\(Int(heat.rounded()))°") }
+        if plot.watts.known, let watts = plot.watts.value { parts.append("\(Int(watts.rounded())) W") }
+        if parts.count == 1, plot.gpuPercent.known, let load = plot.gpuPercent.value {
+            parts.append("GPU \(Int(load.rounded()))%")
+        }
+        return parts.joined(separator: " · ")
+    }
+
     /// A machine's panel: load, memory, power and heat, each with the dash where the machine says nothing.
     private static func meters(of plot: PlotState) -> [Meter] {
         [meter("GPU", plot.gpuPercent, tone: "blue", fill: { $0 / 100 }) { percent in "\(Int(percent.rounded()))%" },
          meter("Memory", plot.memoryUsedShare, tone: "violet", fill: { $0 }) { share in "\(Int((share * 100).rounded()))% in use" },
          meter("Power", plot.watts, tone: "amber", fill: nil) { watts in "\(Int(watts.rounded())) W" },
          meter("Hottest", plot.hottestCelsius, tone: "red", fill: nil) { degrees in "\(Int(degrees.rounded()))°C" }]
+    }
+
+    /// The strip above the campus: what is running, in a line.
+    private static func totals(_ campus: CampusState) -> [Total] {
+        var found: [Total] = []
+        let online = campus.plots.filter(\.online).count, away = campus.plots.count - online
+        found.append(Total(tone: online > 0 ? "green" : "grey", figure: "\(online)",
+                           text: (online == 1 ? "machine online" : "machines online")
+                               + (away > 0 ? ", \(away) not answering" : "")))
+        let running = campus.facilities.filter(\.isUp).count
+        found.append(Total(tone: "", figure: "\(campus.facilities.count)",
+                           text: (campus.facilities.count == 1 ? "model" : "models")
+                               + (running < campus.facilities.count ? ", \(running) running" : "")))
+        // Only what engines counted: an engine that reports no requests adds nothing here.
+        let counted = campus.facilities.filter { $0.isUp && $0.active.known }
+        if !counted.isEmpty {
+            let active = counted.reduce(0) { $0 + ($1.active.value ?? 0) }
+            found.append(Total(tone: "violet", figure: "\(active)",
+                               text: active == 1 ? "request being answered" : "requests being answered"))
+        }
+        let queues = campus.facilities.filter { $0.isUp && $0.waiting.known }
+        if !queues.isEmpty {
+            found.append(Total(tone: "amber", figure: "\(queues.reduce(0) { $0 + ($1.waiting.value ?? 0) })", text: "waiting"))
+        }
+        let speeds = campus.facilities.filter { $0.isUp && $0.throughput.known }
+        if !speeds.isEmpty {
+            let flow = speeds.reduce(0.0) { $0 + ($1.throughput.value ?? 0) }
+            found.append(Total(tone: "blue", figure: String(format: "%.0f", flow), text: "tok/s out"))
+        }
+        for plot in campus.plots where plot.online && plot.throttling {
+            found.append(Total(tone: "amber", figure: "", text: "\(plot.name) is hot"))
+        }
+        return found
+    }
+
+    // MARK: A building
+
+    /// Which building an engine's reports allow: desks need its request count, a core its speed, and windows
+    /// are what is left when it says only that a model is loaded.
+    static func art(_ facility: FacilityState) -> String {
+        guard facility.isUp else { return facility.connection == "loading" ? "gauge" : "dark" }
+        if facility.active.known { return "desks" }
+        return facility.throughput.known ? "core" : "windows"
+    }
+
+    /// The workstations a building shows: the engine's limit when it reports one (or the user wrote one, or
+    /// the most requests seen at once), else one for each request being answered, and never none.
+    private static func workstations(_ facility: FacilityState) -> (drawn: Int, busy: Int, known: Bool) {
+        guard facility.isUp, facility.active.known else { return (0, 0, false) }
+        let active = max(0, facility.active.value ?? 0)
+        if facility.desks.known, let limit = facility.desks.value, limit > 0 {
+            let drawn = min(limit, mostDesks)
+            return (drawn, min(active, drawn), true)
+        }
+        let drawn = min(max(active, 1), mostDesks)
+        return (drawn, min(active, drawn), false)
+    }
+
+    /// A building's footprint and height, in tiles, as the concept rendering draws each kind.
+    private static func size(_ art: String, desks: Int) -> (w: Double, d: Double, h: Double) {
+        switch art {
+        case "desks":
+            let columns = min(4, max(1, desks)), rows = (max(1, desks) + columns - 1) / columns
+            return (max(2.6, 1.05 * Double(columns) + 0.2), rows == 2 ? 2.7 : 2.9, 0.55)
+        case "core": return (3.6, 2.2, 2.0)
+        case "windows": return (2.6, 2.4, 1.5)
+        case "gauge": return (2.7, 2.1, 1.7)
+        default: return (2.4, 1.3, 1.3)
+        }
+    }
+
+    /// One model's building: which kind it is, which parts it may show and what its label says.
+    private static func building(_ facility: FacilityState, art: String, desks: (drawn: Int, busy: Int, known: Bool),
+                                 block: Block, behind: Bool, entry: Spot, lane: Double, now: Date) -> Building {
+        let active = facility.active.known ? max(0, facility.active.value ?? 0) : 0
+        let flow = facility.isUp && facility.throughput.known ? max(0, facility.throughput.value ?? 0) : 0
+        // An engine that counts nothing is working whenever tokens flow, and that is all the room claims.
+        let working = facility.isUp && (active > 0 || flow > 0.05)
+        let state = !facility.isUp ? (facility.connection == "failed" ? "failed" : facility.connection == "loading" ? "loading" : "dark")
+            : facility.severity >= 3 ? "failed" : working ? "working" : "idle"
+        var tone = tone(forState: state)
+        if facility.isUp, facility.severity >= 2 { tone = "amber" }
+        if facility.severity >= 3 { tone = "red" }
+        let queue = facility.isUp && facility.waiting.known ? max(0, facility.waiting.value ?? 0) : -1
+        if facility.isUp, queue > 0, tone == "violet" || tone == "green" { tone = "amber" }
+        // Loaded, with nothing known about the work on it: neither busy nor quiet can be claimed.
+        if art == "windows", tone == "green" { tone = "grey" }
+
+        let models = facility.modules.map(\.model)
+        let model = models.isEmpty ? facility.engine
+            : models.count == 1 ? models[0] : "\(models[0]) +\(models.count - 1)"
+
+        var badges: [String] = []
+        if facility.connection == "loading" { badges.append("Loading") }
+        if facility.connection == "failed" { badges.append("Failed") }
+        if let warning = facility.warning, warning.lowercased().contains("key") { badges.append("Wants a key") }
+
+        let words = caption(facility, desks: facility.desks.known ? min(facility.desks.value ?? 0, mostDesks) : 0,
+                            active: active, flow: flow)
+        return Building(id: facility.id, plot: facility.machineID, engine: facility.engine, model: model,
+                        caption: words, line: line(facility, active: active, flow: flow, queue: queue, now: now),
+                        x: block.middle.x, y: block.middle.y, block: block,
+                        state: state, mode: facility.mode, art: art, tone: tone,
+                        desks: desks.drawn, busy: desks.busy, deskColumns: min(4, max(1, desks.drawn)),
+                        limitKnown: desks.known, queue: queue,
+                        stream: flow, streamDots: dots(flow), streamSpeed: speed(flow),
+                        lit: state == "working" ? 1 : state == "idle" ? 0.45 : state == "loading" ? 0.6 : 0.12,
+                        activityUnknown: art == "windows", labelBelow: !behind,
+                        entry: entry, entryFront: behind, lane: lane, path: [entry, Spot(x: entry.x, y: lane)],
+                        trouble: facility.trouble, badges: badges, meters: meters(of: facility))
+    }
+
+    /// The label's second line, as short as the rendering's: the engine, then only what it reports.
+    private static func line(_ facility: FacilityState, active: Int, flow: Double, queue: Int, now: Date) -> String {
+        guard facility.isUp else {
+            switch facility.connection {
+            case "loading": return "\(facility.engine) · Loading the model"
+            case "failed": return "\(facility.engine) · Failed"
+            case "stopping": return "\(facility.engine) · Stopping"
+            default:
+                guard let seen = facility.lastSeen else { return "\(facility.engine) · Not running" }
+                return "\(facility.engine) · Not running · last seen \(RoomDrawers.ago(seen, now: now))"
+            }
+        }
+        var parts = [facility.engine]
+        if facility.active.known {
+            if facility.desks.known, let limit = facility.desks.value, limit > 0 {
+                parts.append("\(active)/\(limit) busy")
+            } else {
+                parts.append(active > 0 ? "\(active) running" : "nothing asked")
+            }
+            if queue > 0 { parts.append("\(queue) waiting") }
+            if facility.throughput.known, flow > 0.05 { parts.append(String(format: "%.0f tok/s", flow)) }
+        } else if facility.throughput.known {
+            parts.append(flow > 0.05 ? String(format: "%.0f tok/s", flow) : "quiet")
+            parts.append("requests not reported")
+        } else {
+            parts.append("Loaded")
+            parts.append("activity not visible")
+        }
+        return parts.joined(separator: " · ")
     }
 
     /// One figure as a meter: its value when it was reported, else a dash and the reason.
@@ -246,42 +739,6 @@ extension CampusScene {
         var detail = reading.source.isEmpty ? "" : "From \(reading.source)."
         if case .stale = reading.availability { detail = reading.availability.detail() }
         return Meter(name: name, text: text(value), fill: fill.map { $0(value) }, tone: tone, known: true, detail: detail)
-    }
-
-    /// One engine's building: how tall it stands, which parts it may show and what its label says.
-    private static func building(_ facility: FacilityState, at place: (x: Double, y: Double), labelBelow: Bool) -> Building {
-        let mode = facility.mode
-        let desks = facility.desks.known ? min(facility.desks.value ?? 0, mostDesks) : 0
-        let active = facility.active.known ? max(0, facility.active.value ?? 0) : 0
-        let flow = facility.throughput.known ? max(0, facility.throughput.value ?? 0) : 0
-        // An engine that counts nothing is working whenever tokens flow, and that is all the room claims.
-        let working = facility.isUp && (active > 0 || flow > 0.05)
-        let state = !facility.isUp ? (facility.connection == "failed" ? "failed" : facility.connection == "loading" ? "loading" : "dark")
-            : facility.severity >= 3 ? "failed" : working ? "working" : "idle"
-        var tone = tone(forState: state)
-        if facility.isUp, facility.severity >= 2 { tone = "amber" }
-        if facility.severity >= 3 { tone = "red" }
-
-        let models = facility.modules.map(\.model)
-        let model = models.isEmpty ? facility.engine
-            : models.count == 1 ? models[0] : "\(models[0]) +\(models.count - 1)"
-
-        var badges: [String] = []
-        if facility.connection == "loading" { badges.append("Loading") }
-        if facility.connection == "failed" { badges.append("Failed") }
-        if let warning = facility.warning, warning.lowercased().contains("key") { badges.append("Wants a key") }
-
-        return Building(id: facility.id, plot: facility.machineID, engine: facility.engine, model: model,
-                        caption: caption(facility, desks: desks, active: active, flow: flow),
-                        x: place.x, y: place.y, footprint: 1.6,
-                        storeys: max(1, min(4, 1 + (desks > 0 ? (desks - 1) / 3 : models.count - 1))),
-                        state: state, mode: mode, tone: tone,
-                        desks: desks, busy: min(active, max(desks, active)),
-                        queue: facility.waiting.known ? max(0, facility.waiting.value ?? 0) : -1,
-                        stream: flow, streamDots: dots(flow), streamSpeed: speed(flow),
-                        lit: state == "working" ? 1 : state == "idle" ? 0.45 : state == "loading" ? 0.6 : 0.12,
-                        activityUnknown: mode == "loaded" && facility.isUp, labelBelow: labelBelow,
-                        trouble: facility.trouble, badges: badges, meters: meters(of: facility))
     }
 
     /// What the building's one line says: only the parts the engine reports, and the real numbers even when
@@ -338,14 +795,14 @@ extension CampusScene {
     /// Dots on the stream: more of them the faster the engine writes, but never a crowd.
     static func dots(_ flow: Double) -> Int {
         guard flow > 0.05 else { return 0 }
-        return max(2, min(8, Int((log(flow + 1) * 1.6).rounded())))
+        return max(4, min(22, Int((3 + log2(1 + flow) * 2.3).rounded())))
     }
 
     /// How fast the stream moves, in tiles a second: it speeds up with the engine but settles, so a fast server
     /// doesn't flicker.
     static func speed(_ flow: Double) -> Double {
         guard flow > 0.05 else { return 0 }
-        return 0.5 + min(1.4, flow / 70)
+        return 0.9 + min(1.8, flow / 80)
     }
 }
 
@@ -358,49 +815,70 @@ struct CampusProjection: Equatable {
     var tile: Double
     var originX: Double
     var originY: Double
-    /// How tall one storey stands, as a share of a tile.
-    static let storey = 0.62
-    /// The height of the flat ground, so a tile's top face is drawn a little above its plot.
+    /// How much of a tile one tile of height is drawn as.
     static let lift = 0.82
+    /// A tile is never drawn larger or smaller than this.
+    static let most = 40.0
+    static let least = 12.0
+    /// Room, in tiles, above the highest roof for its label or chip, and below the campus for the plots' names.
+    static let above = 1.6
+    static let below = 1.6
 
-    /// The view a campus fits into, with room for labels at the top and bottom.
-    init(scene: CampusScene, width: Double, height: Double, inset: Double = 30) {
-        let wide = max(1, scene.tilesWide), deep = max(1, scene.tilesDeep)
-        // The widest point is the far corner; the tallest is the ground's depth plus the tallest building.
-        let spanX = wide + deep, spanY = (wide + deep) / 2 + 3.6
-        let byWidth = (width - inset * 2) / max(1, spanX)
-        let byHeight = (height - inset * 2) / max(1, spanY)
-        tile = max(16, min(52, min(byWidth, byHeight)))
-        originX = width / 2 + (deep - wide) * tile / 2
-        originY = inset + 1.8 * tile
+    /// The view a campus fits into.
+    init(scene: CampusScene, width: Double, height: Double, inset: Double = 24) {
+        let reach = scene.reach
+        let across = max(2, reach.right - reach.left), down = max(1, reach.bottom - reach.top)
+        let tall = down + Self.above + Self.below
+        let byWidth = (width - inset * 2) / across
+        let byHeight = (height - inset * 2) / tall
+        tile = max(Self.least, min(Self.most, min(byWidth, byHeight)))
+        originX = (width - across * tile) / 2 - reach.left * tile
+        originY = max(inset, (height - tall * tile) / 2) + (Self.above - reach.top) * tile
     }
 
     /// How tall the stage should be for a campus this shape at this width, so the view fits the ground
     /// rather than leaving half of it empty.
-    static func height(scene: CampusScene, width: Double, inset: Double = 30) -> Double {
-        let wide = max(1, scene.tilesWide), deep = max(1, scene.tilesDeep)
-        let tile = max(16, min(52, (width - inset * 2) / max(1, wide + deep)))
-        return min(640, max(280, inset * 2 + ((wide + deep) / 2 + 3.6) * tile))
+    static func height(scene: CampusScene, width: Double, inset: Double = 24) -> Double {
+        let reach = scene.reach
+        let across = max(2, reach.right - reach.left), down = max(1, reach.bottom - reach.top)
+        let tile = max(least, min(most, (width - inset * 2) / across))
+        return max(320, inset * 2 + (down + above + below) * tile)
     }
 
     func point(_ x: Double, _ y: Double, _ z: Double = 0) -> (x: Double, y: Double) {
         (originX + (x - y) * tile, originY + (x + y) * tile / 2 - z * tile * Self.lift)
     }
 
+    /// The rectangle of the view a box covers, from its lowest corner to its roof (and `extra` above that).
+    func bounds(_ block: CampusScene.Block, extra: Double = 0) -> (x0: Double, y0: Double, x1: Double, y1: Double) {
+        var found = (x0: Double.infinity, y0: Double.infinity, x1: -Double.infinity, y1: -Double.infinity)
+        for z in [0, block.h + extra] {
+            for corner in [(block.x, block.y), (block.x + block.w, block.y), (block.x, block.y + block.d),
+                           (block.x + block.w, block.y + block.d)] {
+                let at = point(corner.0, corner.1, z)
+                found = (min(found.x0, at.x), min(found.y0, at.y), max(found.x1, at.x), max(found.y1, at.y))
+            }
+        }
+        return found
+    }
+
+    private func holds(_ point: (x: Double, y: Double), _ block: CampusScene.Block, extra: Double = 0) -> Bool {
+        let box = bounds(block, extra: extra)
+        return point.x >= box.x0 && point.x <= box.x1 && point.y >= box.y0 && point.y <= box.y1
+    }
+
     /// Which building a point in the view is over, nearest the front first, so the hover follows what is drawn
     /// on top.
     func building(at point: (x: Double, y: Double), in scene: CampusScene) -> CampusScene.Building? {
         scene.buildings.sorted { $0.x + $0.y > $1.x + $1.y }.first { building in
-            let base = self.point(building.x, building.y)
-            let half = building.footprint * tile
-            let top = Double(building.storeys) * Self.storey * tile * Self.lift
-            return abs(point.x - base.x) <= half && point.y <= base.y + half / 2 && point.y >= base.y - top - half / 2
+            holds(point, building.block, extra: building.art == "desks" ? 0.7 : 0)
         }
     }
 
-    /// Which plot a point in the view is over, when no building is.
+    /// Which plot a point in the view is over, when no building is: its tower, or its ground.
     func plot(at point: (x: Double, y: Double), in scene: CampusScene) -> CampusScene.Plot? {
-        scene.plots.first { plot in
+        if let tower = scene.plots.first(where: { holds(point, $0.tower) }) { return tower }
+        return scene.plots.first { plot in
             // The plot's four corners, as a quadrilateral in view points.
             let corners = [self.point(plot.x, plot.y), self.point(plot.x + plot.width, plot.y),
                            self.point(plot.x + plot.width, plot.y + plot.depth), self.point(plot.x, plot.y + plot.depth)]

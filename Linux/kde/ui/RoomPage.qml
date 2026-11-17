@@ -2,16 +2,17 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "CampusPainter.js" as Painter
 
-// The Machine Room: an isometric campus. A plot is a machine, a building is an engine and the modules inside it
-// are its models. The service says where everything stands and which parts of a building may be drawn
-// (`GET /room/campus`, which the Mac app builds the same way); this page paints it, animates only what is
-// really happening, and draws nothing while it isn't the page showing.
+// The Machine Room: an isometric campus. A plot is a machine, with a tower that is the machine itself; a
+// building is one model on one engine. The service says where everything stands and which parts of a building
+// may be drawn (`GET /room/campus`, which the Mac app builds the same way); CampusPainter.js paints it, this
+// page lays the room out around it, and nothing is drawn while it isn't the page showing.
 Flickable {
     id: page
     property Backend backend
     property bool active: false
-    // The service's answer: the laid-out scene, and Gizmo's looks for the banner. Null until they come.
+    // The service's answer: the laid-out scene, and Gizmo's looks for the bubble. Null until they come.
     property var scene: null
     property var gizmo: null
     // Everything there is to say about each building and plot, and the activity feed, as the service built them.
@@ -28,16 +29,40 @@ Flickable {
     property real clock: 0
     property bool motion: true
     readonly property bool moving: page.active && page.motion && page.scene !== null && page.scene.moving
+    // When a finished request left each building, on the page's clock: a parcel rides out along its stream.
+    property var leaving: ({})
+    property var heard: null
 
     function load() {
         backend.get("/room/campus", function (answer) {
             page.scene = answer.scene
             page.drawers = answer.drawers !== undefined ? answer.drawers : []
             page.entries = answer.entries !== undefined ? answer.entries : []
+            page.depart(page.entries)
             // A building that has gone leaves no drawer behind.
             if (page.opened !== "" && page.openedDrawer === null) page.opened = ""
         })
     }
+
+    // A parcel for each request the feed says has just finished. The lines already there when the page opens
+    // are history, so they launch nothing.
+    function depart(entries) {
+        var first = page.heard === null, heard = first ? ({}) : page.heard, gone = page.leaving, i
+        for (i = 0; i < entries.length; i++) {
+            var entry = entries[i]
+            if (heard[entry.id]) continue
+            heard[entry.id] = true
+            if (first || entry.kind !== "requestFinished" || entry.facility === "") continue
+            var list = gone[entry.facility] !== undefined ? gone[entry.facility] : []
+            for (var n = 0; n < Math.min(3, entry.count); n++) list.push(page.clock + n * 0.35)
+            gone[entry.facility] = list
+        }
+        // A parcel that has left the plot is forgotten.
+        for (var id in gone) gone[id] = gone[id].filter(function (at) { return page.clock - at < 12 })
+        page.heard = heard
+        page.leaving = gone
+    }
+
     onActiveChanged: if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
     Component.onCompleted: if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
     Timer { interval: 2000; running: page.active; repeat: true; onTriggered: page.load() }
@@ -45,367 +70,185 @@ Flickable {
 
     // The room is always dark, whatever the desktop theme, because the campus is lit from inside. The same
     // colours as the Mac's RoomPalette: state, never engine kind.
-    readonly property var colors: ({ background: "#101522", surface: "#1A2334", violet: "#9675FF", blue: "#48B8FF",
-                                     green: "#42D6A4", amber: "#FFB45C", red: "#FF6378", grey: "#6C7A94", ink: "#E8EDF7" })
-    function tone(name) { return page.colors[name] !== undefined ? page.colors[name] : page.colors.grey }
+    readonly property var colors: Painter.C
+    function tone(name) { return Painter.tone(name) }
     function alpha(hex, amount) { var c = Qt.color(hex); return Qt.rgba(c.r, c.g, c.b, amount) }
+    function open(id) {
+        for (var i = 0; i < page.drawers.length; i++) if (page.drawers[i].id === id) { page.opened = id; return }
+    }
 
     contentWidth: width
-    contentHeight: column.height + 48
+    contentHeight: column.height + 40
     clip: true
     ScrollBar.vertical: ScrollBar {}
-    readonly property real columnWidth: Math.min(1100, width - 48)
+    readonly property real columnWidth: Math.min(1500, width - 32)
+    // The feed stands beside the campus when there is room, and under it when there isn't.
+    readonly property bool wide: columnWidth >= 900
+
+    Rectangle { parent: page; anchors.fill: parent; color: page.colors.background; z: -1 }
 
     ColumnLayout {
         id: column
-        x: (page.width - width) / 2; y: 24
+        x: (page.width - width) / 2; y: 20
         width: page.columnWidth
-        spacing: 18
+        spacing: 14
 
-        // Gizmo the mechanic, and what it has found.
-        Rectangle {
+        // What is running, in a line.
+        RowLayout {
             Layout.fillWidth: true
-            implicitHeight: Math.max(96, words.implicitHeight + 40)
-            radius: 16
-            color: page.colors.background
-            GizmoAvatar {
-                id: avatar
-                x: 22; anchors.verticalCenter: parent.verticalCenter
-                width: 72; height: 72
-                stage: page.gizmo ? page.gizmo.stage : 0
-                mood: page.gizmo ? page.gizmo.mood : "content"
-                accessories: page.gizmo ? page.gizmo.wearing : []
-                animated: page.active
-            }
-            Column {
-                id: words
-                anchors { left: avatar.right; leftMargin: 18; right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
-                spacing: 4
-                Label { text: "MACHINE ROOM"; color: page.colors.amber; font.pixelSize: 11; font.weight: Font.Bold }
+            spacing: 12
+            Flow {
+                Layout.fillWidth: true
+                spacing: 22
+                Repeater {
+                    model: page.scene ? page.scene.totals : []
+                    Row {
+                        spacing: 6
+                        Rectangle {
+                            visible: modelData.tone !== ""
+                            width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
+                            color: page.tone(modelData.tone)
+                        }
+                        Label {
+                            visible: modelData.figure !== ""
+                            text: modelData.figure; color: page.colors.ink; font.pixelSize: 13; font.weight: Font.Bold
+                        }
+                        Label { text: modelData.text; color: page.colors.muted; font.pixelSize: 13 }
+                    }
+                }
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; color: "#ffffff"; font.pixelSize: 15
-                    text: page.scene ? "“" + page.scene.mechanic + "”"
-                        : backend.connected ? "Opening the doors…" : "The Tokenmeter service isn't running, so there is nothing to show."
+                    visible: page.scene === null
+                    text: backend.connected ? "Opening the doors…" : "The Tokenmeter service isn't running, so there is nothing to show."
+                    color: page.colors.muted; font.pixelSize: 13
+                }
+            }
+            // Stop everything moving.
+            Rectangle {
+                implicitWidth: motionLabel.implicitWidth + 24; implicitHeight: 30; radius: 9
+                color: "transparent"; border.color: page.alpha(page.colors.ink, 0.16)
+                Label {
+                    id: motionLabel
+                    anchors.centerIn: parent
+                    text: page.motion ? "Motion: on" : "Motion: off"
+                    color: page.alpha(page.colors.ink, page.motion ? 0.85 : 0.55); font.pixelSize: 12
+                }
+                MouseArea {
+                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                    onClicked: { page.motion = !page.motion; canvas.requestPaint() }
                 }
             }
         }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: page.wide ? 2 : 1
+            columnSpacing: 12; rowSpacing: 12
 
         // The campus itself.
         Rectangle {
             id: stage
             Layout.fillWidth: true
-            implicitHeight: {
-                if (!page.scene || width <= 0) return 300
-                var wide = Math.max(1, page.scene.tilesWide), deep = Math.max(1, page.scene.tilesDeep)
-                var tile = Math.max(16, Math.min(52, (width - 60) / Math.max(1, wide + deep)))
-                return Math.min(640, Math.max(280, 60 + ((wide + deep) / 2 + 3.6) * tile))
-            }
-            radius: 18
+            Layout.alignment: Qt.AlignTop
+            implicitHeight: canvas.height + legendBar.height
+            radius: 14
             color: page.colors.background
+            border.color: page.alpha(page.colors.ink, 0.08)
+            clip: true
 
             Canvas {
                 id: canvas
-                anchors.fill: parent
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: page.scene && width > 0 ? Math.min(720, Painter.stageHeight(page.scene, width, 24)) : 320
                 readonly property real tick: page.moving ? page.clock : 0
                 onTickChanged: if (page.active) requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
                 Connections {
                     target: page
                     function onSceneChanged() { canvas.requestPaint() }
                     function onOpenedChanged() { canvas.requestPaint() }
                 }
-
-                // Tiles of the campus to points in the view: the same arithmetic as CampusProjection on the Mac,
-                // so a building stands in the same place on both.
-                readonly property real inset: 30
-                readonly property real storey: 0.62
-                readonly property real lift: 0.82
-                readonly property real tile: {
-                    if (!page.scene) return 30
-                    var wide = Math.max(1, page.scene.tilesWide), deep = Math.max(1, page.scene.tilesDeep)
-                    var byWidth = (width - inset * 2) / Math.max(1, wide + deep)
-                    var byHeight = (height - inset * 2) / Math.max(1, (wide + deep) / 2 + 3.6)
-                    return Math.max(16, Math.min(52, Math.min(byWidth, byHeight)))
-                }
-                readonly property real originX: {
-                    if (!page.scene) return width / 2
-                    return width / 2 + (Math.max(1, page.scene.tilesDeep) - Math.max(1, page.scene.tilesWide)) * tile / 2
-                }
-                readonly property real originY: inset + 1.8 * tile
-
-                function px(x, y, z) { return originX + (x - y) * tile }
-                function py(x, y, z) { return originY + (x + y) * tile / 2 - (z === undefined ? 0 : z) * tile * lift }
-
-                function buildingAt(mx, my) {
-                    if (!page.scene) return null
-                    var sorted = page.scene.buildings.slice().sort(function (a, b) { return (b.x + b.y) - (a.x + a.y) })
-                    for (var i = 0; i < sorted.length; i++) {
-                        var b = sorted[i], bx = px(b.x, b.y, 0), by = py(b.x, b.y, 0)
-                        var half = b.footprint * tile, top = b.storeys * storey * tile * lift
-                        if (Math.abs(mx - bx) <= half && my <= by + half / 2 && my >= by - top - half / 2) return b
-                    }
-                    return null
-                }
-
-                function plotAt(mx, my) {
-                    if (!page.scene) return null
-                    for (var i = 0; i < page.scene.plots.length; i++) {
-                        var p = page.scene.plots[i]
-                        var xs = [px(p.x, p.y), px(p.x + p.width, p.y), px(p.x + p.width, p.y + p.depth), px(p.x, p.y + p.depth)]
-                        var ys = [py(p.x, p.y), py(p.x + p.width, p.y), py(p.x + p.width, p.y + p.depth), py(p.x, p.y + p.depth)]
-                        var inside = false
-                        for (var a = 0, b = 3; a < 4; b = a++) {
-                            if ((ys[a] > my) !== (ys[b] > my)) {
-                                var across = (xs[b] - xs[a]) * (my - ys[a]) / (ys[b] - ys[a]) + xs[a]
-                                if (mx < across) inside = !inside
-                            }
-                        }
-                        if (inside) return p
-                    }
-                    return null
-                }
-
-                // A parcel: a small box with a band across it.
-                function parcel(c, x, y, fill) {
-                    c.fillStyle = fill
-                    c.beginPath(); c.roundedRect(x - 5, y - 5, 10, 10, 2, 2); c.fill()
-                    c.strokeStyle = page.alpha(page.colors.background, 0.5); c.lineWidth = 1
-                    c.beginPath(); c.moveTo(x - 5, y); c.lineTo(x + 5, y); c.stroke()
-                }
-
-                function quad(c, points) {
-                    c.beginPath()
-                    c.moveTo(points[0][0], points[0][1])
-                    for (var i = 1; i < points.length; i++) c.lineTo(points[i][0], points[i][1])
-                    c.closePath()
-                }
-
-                // One machine's ground, with its name and figures beside it.
-                function drawPlot(c, p, t) {
-                    quad(c, [[px(p.x, p.y), py(p.x, p.y)], [px(p.x + p.width, p.y), py(p.x + p.width, p.y)],
-                             [px(p.x + p.width, p.y + p.depth), py(p.x + p.width, p.y + p.depth)],
-                             [px(p.x, p.y + p.depth), py(p.x, p.y + p.depth)]])
-                    c.fillStyle = page.alpha(page.colors.surface, p.online ? 0.9 : 0.55); c.fill()
-                    c.strokeStyle = page.alpha(page.tone(p.tone), p.online ? 0.55 : 0.3); c.lineWidth = 1.5
-                    if (!p.online) c.setLineDash([5, 4])
-                    c.stroke()
-                    c.setLineDash([])
-                    // The machine whose drawer is open.
-                    if (p.id === page.opened) {
-                        c.strokeStyle = page.alpha(page.colors.ink, 0.6); c.lineWidth = 2.5; c.stroke()
-                    }
-                }
-
-                // A machine's name and figures, on the ground in front of its plot (or behind it, for a plot
-                // in the far row), where no building stands.
-                function drawPlotLabel(c, p) {
-                    // Under the plot's lowest corner for a near plot, above its highest for a far one: the one
-                    // piece of ground outside the plot where nothing is ever built.
-                    var cxp = p.labelAhead ? px(p.x + p.width, p.y + p.depth) : px(p.x, p.y)
-                    var cyp = p.labelAhead ? py(p.x + p.width, p.y + p.depth) : py(p.x, p.y)
-                    var figures = []
-                    for (var m = 0; m < p.meters.length; m++) if (p.meters[m].known) figures.push(p.meters[m].name + " " + p.meters[m].text)
-                    var lines = [[p.name + (p.detail !== "" ? " · " + p.detail : ""), page.alpha(page.colors.ink, 0.85), "600 12px sans-serif"]]
-                    var line = p.online ? figures.join("  ·  ") : "Not answering"
-                    if (line !== "") lines.push([line, page.alpha(page.colors.ink, 0.5), "10px sans-serif"])
-                    if (p.trouble !== "") lines.push([p.trouble, page.tone(p.tone), "600 10px sans-serif"])
-                    if (!p.labelAhead) lines.reverse()
-                    c.textAlign = "center"; c.textBaseline = p.labelAhead ? "top" : "bottom"
-                    for (var i = 0; i < lines.length; i++) {
-                        c.fillStyle = lines[i][1]; c.font = lines[i][2]
-                        var step = i * 15 + 8
-                        c.fillText(lines[i][0], cxp, p.labelAhead ? cyp + step : cyp - step)
-                    }
-                }
-
-                // One engine's building: as tall as the requests it serves at once, its desks in front of it,
-                // the queue at the gate and the tokens it writes leaving along the ground.
-                function drawBuilding(c, b, t) {
-                    var colour = page.tone(b.tone), half = b.footprint / 2
-                    var height = b.storeys * storey
-                    function cx(dx, dy, z) { return px(b.x + dx, b.y + dy, z) }
-                    function cy(dx, dy, z) { return py(b.x + dx, b.y + dy, z) }
-
-                    // The building whose drawer is open stands in a ring, so the drawer is clearly about it.
-                    if (b.id === page.opened) {
-                        var edge = half + 0.55
-                        quad(c, [[cx(-edge, -edge), cy(-edge, -edge)], [cx(edge, -edge), cy(edge, -edge)],
-                                 [cx(edge, edge), cy(edge, edge)], [cx(-edge, edge), cy(-edge, edge)]])
-                        c.fillStyle = page.alpha(page.colors.ink, 0.07); c.fill()
-                        c.strokeStyle = page.alpha(page.colors.ink, 0.55); c.lineWidth = 1.5
-                        c.setLineDash([4, 3]); c.stroke(); c.setLineDash([])
-                    }
-
-                    var lit = (b.state === "loading" && t > 0) ? 0.4 + 0.35 * (0.5 + 0.5 * Math.sin(t * 3)) : b.lit
-                    var left = [[cx(-half, half), cy(-half, half)], [cx(half, half), cy(half, half)],
-                                [cx(half, half, height), cy(half, half, height)], [cx(-half, half, height), cy(-half, half, height)]]
-                    var right = [[cx(half, -half), cy(half, -half)], [cx(half, half), cy(half, half)],
-                                 [cx(half, half, height), cy(half, half, height)], [cx(half, -half, height), cy(half, -half, height)]]
-                    var roof = [[cx(-half, -half, height), cy(-half, -half, height)], [cx(half, -half, height), cy(half, -half, height)],
-                                [cx(half, half, height), cy(half, half, height)], [cx(-half, half, height), cy(-half, half, height)]]
-                    quad(c, left); c.fillStyle = page.alpha(page.colors.surface, 0.95); c.fill()
-                    c.strokeStyle = page.alpha(colour, b.state === "dark" ? 0.35 : 0.8); c.lineWidth = 1.2; c.stroke()
-                    quad(c, right); c.fillStyle = page.alpha(page.colors.surface, 0.78); c.fill(); c.stroke()
-                    quad(c, roof); c.fillStyle = page.alpha(colour, 0.18 + 0.5 * lit); c.fill()
-                    c.strokeStyle = page.alpha(colour, 0.9); c.stroke()
-
-                    // Windows: a row per storey, lit as much as the building is working.
-                    c.fillStyle = page.alpha(colour, 0.25 + 0.6 * lit)
-                    for (var s = 0; s < b.storeys; s++) {
-                        var z = height * (s + 0.55) / b.storeys
-                        for (var across = -half + 0.25; across <= half - 0.25; across += 0.45) {
-                            c.beginPath(); c.roundedRect(cx(half, across, z) - 2, cy(half, across, z) - 3.4, 4, 5, 1, 1); c.fill()
-                        }
-                    }
-
-                    // The desks: a filled pip for each request being answered, an outlined one for a desk
-                    // standing empty. A building whose engine never says how many it serves at once has none.
-                    if (b.desks > 0) {
-                        var step = Math.min(0.34, (b.footprint - 0.2) / Math.max(1, b.desks))
-                        for (var d = 0; d < b.desks; d++) {
-                            var dx = -half + 0.1 + d * step
-                            var ox = cx(dx, half + 0.45), oy = cy(dx, half + 0.45)
-                            c.beginPath(); c.roundedRect(ox - 4, oy - 2.8, 8, 5.6, 1.5, 1.5)
-                            if (d < b.busy) { c.fillStyle = page.colors.violet; c.fill() }
-                            else {
-                                c.fillStyle = page.alpha(page.colors.ink, 0.10); c.fill()
-                                c.strokeStyle = page.alpha(page.colors.ink, 0.42); c.lineWidth = 1; c.stroke()
-                            }
-                        }
-                    } else if (b.activityUnknown) {
-                        // The engine says a model is loaded and nothing about the work on it. Saying so beats
-                        // drawing empty desks, which would read as "nothing is happening".
-                        c.fillStyle = page.colors.grey; c.font = "10px sans-serif"
-                        c.textAlign = "center"; c.textBaseline = "top"
-                        c.fillText("activity not reported", cx(0, half + 0.5), cy(0, half + 0.5))
-                    }
-
-                    // The queue at the gate, and a count when the parcels don't all fit.
-                    if (b.queue > 0) {
-                        var shown = Math.min(b.queue, 5)
-                        for (var q = 0; q < shown; q++) {
-                            var wobble = t > 0 ? Math.sin(t * 2.5 + q) * 0.02 : 0
-                            var qx = -half - 0.35 - q * 0.3 + wobble
-                            parcel(c, cx(qx, half + 0.1), cy(qx, half + 0.1), page.colors.amber)
-                        }
-                        if (b.queue > shown) {
-                            var ex = -half - 0.35 - shown * 0.3
-                            c.fillStyle = page.colors.amber; c.font = "bold 10px sans-serif"
-                            c.textAlign = "right"; c.textBaseline = "middle"
-                            c.fillText("+" + (b.queue - shown), cx(ex, half + 0.1) - 6, cy(ex, half + 0.1))
-                        }
-                    }
-
-                    // The tokens being written, leaving along the ground.
-                    if (b.streamDots > 0) {
-                        var span = 1.9
-                        c.fillStyle = page.colors.blue
-                        for (var k = 0; k < b.streamDots; k++) {
-                            var along = t > 0 ? (t * b.streamSpeed / span + k / b.streamDots) % 1 : k / b.streamDots
-                            var sx = half + 0.25 + along * span
-                            c.globalAlpha = Math.min(1, (1 - along) * 2.5)
-                            c.beginPath(); c.arc(cx(sx, -half + 0.3), cy(sx, -half + 0.3), 2.2, 0, Math.PI * 2); c.fill()
-                        }
-                        c.globalAlpha = 1
-                    }
-
-                }
-
-                // A building's name, its one line, its chips and the Doctor's mark, painted after every
-                // building so a name is never hidden behind the roof in front of it.
-                function drawBuildingLabel(c, b, t) {
-                    var half = b.footprint / 2, height = b.storeys * storey
-                    function cx(dx, dy, z) { return px(b.x + dx, b.y + dy, z) }
-                    function cy(dx, dy, z) { return py(b.x + dx, b.y + dy, z) }
-                    // Above the roof: the ground in front of a building holds its desks, its queue and often
-                    // the roof of the building in front, while the air above it is almost always empty.
-                    var ax = cx(0, 0, height + 0.3), ay = cy(0, 0, height + 0.3)
-                    c.textAlign = "center"; c.textBaseline = "bottom"
-                    // A plate behind the name, so a label that lands on a roof is still readable.
-                    c.font = "600 12px sans-serif"
-                    var nameWidth = c.measureText(b.model).width
-                    c.fillStyle = page.alpha(page.colors.background, 0.82)
-                    c.beginPath(); c.roundedRect(ax - nameWidth / 2 - 5, ay - 16, nameWidth + 10, 17, 4, 4); c.fill()
-                    c.fillStyle = b.state === "dark" ? page.colors.grey : page.colors.ink
-                    c.fillText(b.model, ax, ay)
-                    // The figures belong to the pointer: spelling them out under every building at once would
-                    // bury the campus in text.
-                    // The figures belong to the pointer, and to the building whose drawer is open.
-                    var spelled = (pointer.overBuilding && pointer.overBuilding.id === b.id) || b.id === page.opened
-                    if (spelled) {
-                        c.font = "10px sans-serif"
-                        var caption = b.engine + " · " + b.caption
-                        var capWidth = c.measureText(caption).width
-                        c.fillStyle = page.alpha(page.colors.background, 0.82)
-                        c.beginPath(); c.roundedRect(ax - capWidth / 2 - 5, ay - 32, capWidth + 10, 15, 4, 4); c.fill()
-                        c.fillStyle = page.alpha(page.colors.ink, 0.75)
-                        c.fillText(caption, ax, ay - 18)
-                    }
-
-                    c.textBaseline = "middle"
-                    var bx = ax, by = ay - (spelled ? 42 : 24)
-                    c.fillStyle = page.colors.blue; c.font = "500 10px sans-serif"
-                    for (var g = 0; g < b.badges.length; g++) {
-                        c.fillText(b.badges[g], bx, by)
-                        by -= 13
-                    }
-                    if (b.trouble !== "") {
-                        var radius = 8 + (t > 0 ? Math.sin(t * 4) * 0.7 : 0)
-                        var tx = cx(-half, -half, height + 0.2), ty = cy(-half, -half, height + 0.2)
-                        c.fillStyle = page.tone(b.tone)
-                        c.beginPath(); c.arc(tx, ty, radius, 0, Math.PI * 2); c.fill()
-                        c.fillStyle = page.colors.background; c.font = "bold 12px sans-serif"
-                        c.fillText("!", tx, ty)
-                    }
-                }
+                // Tiles of the campus to points in the view: the same arithmetic as CampusProjection on the Mac.
+                readonly property var view: page.scene ? Painter.projection(page.scene, width, height, 24) : null
 
                 onPaint: {
                     var c = getContext("2d")
                     c.reset()
-                    if (!page.scene) return
-                    var t = page.moving ? page.clock : 0
-                    var plots = page.scene.plots.slice().sort(function (a, b) { return (a.x + a.y) - (b.x + b.y) })
-                    for (var i = 0; i < plots.length; i++) drawPlot(c, plots[i], t)
-                    var buildings = page.scene.buildings.slice().sort(function (a, b) { return (a.x + a.y) - (b.x + b.y) })
-                    for (var j = 0; j < buildings.length; j++) drawBuilding(c, buildings[j], t)
-                    // Every label after every building.
-                    for (var k = 0; k < plots.length; k++) drawPlotLabel(c, plots[k])
-                    for (var l = 0; l < buildings.length; l++) drawBuildingLabel(c, buildings[l], t)
+                    // The stage is lit from above and behind, as in the rendering.
+                    var light = c.createRadialGradient(width * 0.6, height * 0.2, 0, width * 0.6, height * 0.2, width * 0.7)
+                    light.addColorStop(0, "#182139"); light.addColorStop(1, "#101522")
+                    c.beginPath(); c.roundedRect(1, 1, width - 2, height + 20, 13, 13)
+                    c.fillStyle = light; c.fill()
+                    if (!page.scene || !view) return
+                    Painter.paint(c, page.scene, view, page.clock, pointer.overBuilding ? pointer.overBuilding.id : "",
+                                  page.opened, page.leaving)
+                }
+            }
+
+            // Gizmo, and what it has found.
+            Rectangle {
+                x: 14; y: 12
+                width: Math.min(300, stage.width - 28)
+                height: said.height + 18
+                radius: 12
+                color: Qt.rgba(12 / 255, 17 / 255, 29 / 255, 0.9)
+                border.color: page.alpha(page.colors.ink, 0.1)
+                GizmoAvatar {
+                    id: avatar
+                    x: 9; y: 9; width: 34; height: 34
+                    stage: page.gizmo ? page.gizmo.stage : 0
+                    mood: page.gizmo ? page.gizmo.mood : "content"
+                    accessories: page.gizmo ? page.gizmo.wearing : []
+                    animated: page.active && page.motion
+                }
+                Column {
+                    id: said
+                    anchors { left: avatar.right; leftMargin: 9; right: parent.right; rightMargin: 11; top: parent.top; topMargin: 9 }
+                    spacing: 2
+                    Label { text: "GIZMO"; color: page.colors.green; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.8 }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; color: page.colors.ink; font.pixelSize: 13
+                        text: page.scene ? page.scene.mechanic : ""
+                    }
                 }
             }
 
             // Nothing to show yet.
             Label {
-                anchors { left: parent.left; top: parent.top; margins: 22 }
-                width: parent.width - 180
+                anchors.centerIn: canvas
+                width: Math.min(420, canvas.width - 60)
                 visible: page.scene !== null && page.scene.buildings.length === 0
-                wrapMode: Text.Wrap
-                color: page.alpha(page.colors.ink, 0.7); font.pixelSize: 13
+                wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
+                color: page.colors.muted; font.pixelSize: 13
                 text: "No engine is running yet. Add one under Engines and a building goes up for it."
             }
 
             // Hover: what the pointer is over, and the figures behind it.
             MouseArea {
                 id: pointer
-                anchors.fill: parent
+                anchors.fill: canvas
                 hoverEnabled: true
                 property var overBuilding: null
                 property var overPlot: null
+                cursorShape: overBuilding || overPlot ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onPositionChanged: function (mouse) {
-                    var found = canvas.buildingAt(mouse.x, mouse.y)
+                    if (!page.scene || !canvas.view) return
+                    var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
                     var changed = (found ? found.id : "") !== (overBuilding ? overBuilding.id : "")
                     overBuilding = found
                     if (changed) canvas.requestPaint()
-                    overPlot = found ? null : canvas.plotAt(mouse.x, mouse.y)
+                    overPlot = found ? null : Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
                     card.x = Math.min(Math.max(8, mouse.x + 16), Math.max(8, stage.width - card.width - 8))
-                    card.y = Math.min(Math.max(8, mouse.y - 40), Math.max(8, stage.height - card.height - 8))
+                    card.y = Math.min(Math.max(8, mouse.y - 40), Math.max(8, canvas.height - card.height - 8))
                 }
                 onExited: { overBuilding = null; overPlot = null; canvas.requestPaint() }
                 // A click opens the drawer for whatever is under the pointer, and clicking the ground shuts it.
                 onClicked: function (mouse) {
-                    var found = canvas.buildingAt(mouse.x, mouse.y)
+                    if (!page.scene || !canvas.view) return
+                    var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
                     var id = found ? found.id : ""
                     if (id === "") {
-                        var ground = canvas.plotAt(mouse.x, mouse.y)
+                        var ground = Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
                         id = ground ? ground.id : ""
                     }
                     page.opened = (id === "" || id === page.opened) ? "" : id
@@ -469,7 +312,7 @@ Flickable {
             Rectangle {
                 id: drawer
                 visible: page.openedDrawer !== null
-                anchors { right: parent.right; top: parent.top; bottom: parent.bottom; topMargin: 44 }
+                anchors { right: parent.right; top: parent.top; bottom: legendBar.top }
                 width: Math.min(360, stage.width - 40)
                 color: page.alpha(page.colors.surface, 0.98)
                 readonly property var shown: page.openedDrawer
@@ -637,96 +480,103 @@ Flickable {
                 }
             }
 
-            // Stop everything moving.
-            Button {
-                anchors { right: parent.right; top: parent.top; margins: 12 }
-                flat: true
-                text: page.motion ? "Motion on" : "Motion off"
-                font.pixelSize: 11
-                opacity: page.motion ? 0.9 : 0.6
-                onClicked: { page.motion = !page.motion; canvas.requestPaint() }
-            }
-        }
-
-        // What the colours mean.
-        Flow {
-            Layout.fillWidth: true
-            spacing: 14
-            Repeater {
-                model: page.scene ? page.scene.legend : []
-                Row {
+            // What is exact on the campus, along the bottom of the stage.
+            Rectangle {
+                id: legendBar
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: legend.height + 22
+                color: page.colors.background
+                Rectangle { width: parent.width; height: 1; color: page.alpha(page.colors.ink, 0.08) }
+                Column {
+                    id: legend
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 11; leftMargin: 14; rightMargin: 14 }
                     spacing: 6
-                    Rectangle {
-                        width: 8; height: 8; radius: 4; y: 4
-                        color: page.tone(modelData.tone)
+                    Flow {
+                        width: parent.width
+                        spacing: 18
+                        Label { text: "What is exact"; color: page.colors.ink; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Repeater {
+                            model: page.scene ? page.scene.legend : []
+                            Row {
+                                spacing: 6
+                                Rectangle {
+                                    width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
+                                    color: page.tone(modelData.tone)
+                                }
+                                Label { text: modelData.label; color: page.colors.muted; font.pixelSize: 12 }
+                            }
+                        }
                     }
-                    Label { text: modelData.label; font.pixelSize: 11; opacity: 0.7 }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap
+                        text: "Hover a building for its figures, click it or a machine's tower for the details."
+                        color: page.colors.muted; font.pixelSize: 12
+                    }
                 }
             }
         }
 
-        // What just happened: the same events that move the campus, in words. Clicking a line opens the drawer
-        // of the building it happened at.
+        // Live activity: the same events that move the campus, in words. Clicking a line opens the drawer of
+        // the building it happened at.
         Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: happened.height + 32
+            Layout.alignment: Qt.AlignTop
+            Layout.fillWidth: !page.wide
+            Layout.preferredWidth: 280
+            implicitHeight: happened.height + 28
             radius: 14
-            color: page.alpha(page.colors.background, 0.6)
+            color: page.colors.surface
+            border.color: page.alpha(page.colors.ink, 0.08)
             Column {
                 id: happened
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
-                spacing: 8
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                spacing: 0
                 Label {
-                    text: "WHAT JUST HAPPENED"
-                    color: page.alpha(page.colors.ink, 0.5); font.pixelSize: 11; font.weight: Font.Bold
+                    text: "LIVE ACTIVITY"; bottomPadding: 8
+                    color: page.colors.muted; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 0.9
                 }
                 Label {
                     width: parent.width; wrapMode: Text.Wrap
                     visible: page.entries.length === 0
                     text: "Nothing yet. A request starting, a queue forming, a model loading or a server going quiet all turn up here."
-                    opacity: 0.6; font.pixelSize: 11
+                    color: page.colors.muted; font.pixelSize: 12
                 }
                 Repeater {
-                    model: page.entries
+                    model: page.entries.slice(0, page.wide ? 9 : 6)
                     Item {
                         width: happened.width
-                        height: Math.max(16, words.implicitHeight + 3)
-                        Label {
-                            id: when
-                            text: modelData.time
-                            color: page.alpha(page.colors.ink, 0.4); font.pixelSize: 10; font.family: "monospace"
-                        }
+                        height: line.height + 17
                         Rectangle {
-                            id: dot
-                            anchors { left: when.right; leftMargin: 10; top: parent.top; topMargin: 4 }
-                            width: 7; height: 7; radius: 4
+                            x: 2; y: 13; width: 8; height: 8; radius: 4
                             color: page.tone(modelData.tone)
                         }
-                        Label {
-                            id: words
-                            anchors { left: dot.right; leftMargin: 8; right: parent.right; top: parent.top }
-                            wrapMode: Text.Wrap
-                            text: modelData.text
-                            color: page.alpha(page.colors.ink, 0.85); font.pixelSize: 11
+                        Column {
+                            id: line
+                            x: 24; y: 8; width: parent.width - 24
+                            spacing: 2
+                            Label {
+                                width: parent.width; wrapMode: Text.Wrap
+                                text: modelData.text; color: page.colors.ink; font.pixelSize: 13
+                            }
+                            Label { text: modelData.time; color: page.colors.muted; font.pixelSize: 11 }
+                        }
+                        Rectangle {
+                            anchors.bottom: parent.bottom; width: parent.width; height: 1
+                            color: page.alpha(page.colors.ink, 0.06)
                         }
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                var id = modelData.facility !== "" ? modelData.facility : modelData.machineID
-                                for (var i = 0; i < page.drawers.length; i++) {
-                                    if (page.drawers[i].id === id) { page.opened = id; return }
-                                }
-                            }
+                            onClicked: page.open(modelData.facility !== "" ? modelData.facility : modelData.machineID)
                         }
                     }
                 }
             }
         }
+        }
 
         Label {
             Layout.fillWidth: true
-            wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+            wrapMode: Text.Wrap; font.pixelSize: 11; color: page.colors.muted
             text: page.scene ? page.scene.note : ""
         }
     }

@@ -247,7 +247,10 @@ final class CampusStore: ObservableObject {
         campus.facilities = Facility.facilities(here, machineID: "here", previous: before, peaks: peaks,
                                                 configured: configuredDesks(here, "here", configured), now: now)
         for other in others {
-            campus.plots.append(Facility.plot(other.report, id: other.id, remote: true, online: other.online, now: now))
+            var plot = Facility.plot(other.report, id: other.id, remote: true, online: other.online, now: now)
+            // A machine that stopped answering keeps the time it last did.
+            if !other.online { plot.lastSeen = state.plots.first { $0.id == other.id }?.lastSeen }
+            campus.plots.append(plot)
             campus.facilities += Facility.facilities(other.report, machineID: other.id, previous: before, peaks: peaks,
                                                      configured: configuredDesks(other.report, other.id, configured), now: now)
         }

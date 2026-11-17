@@ -1,0 +1,520 @@
+.pragma library
+
+// Draws the Machine Room's campus on a canvas: the ground, the links between machines, each plot with its
+// roads, trees, lamps and tower, each building in the form its engine's reports allow, the queues and streams,
+// and the labels. It is the same drawing, stroke for stroke, as App/CampusPainter.swift makes on the Mac, from
+// the same scene, so a change to one belongs in the other.
+
+var C = { background: "#101522", surface: "#1A2334", violet: "#9675FF", blue: "#48B8FF", green: "#42D6A4",
+          amber: "#FFB45C", red: "#FF6378", grey: "#6C7A94", ink: "#E8EDF7", muted: "#93A0BA" }
+
+function tone(name) { return C[name] !== undefined ? C[name] : C.grey }
+function channels(hex) { return [parseInt(hex.substr(1, 2), 16), parseInt(hex.substr(3, 2), 16), parseInt(hex.substr(5, 2), 16)] }
+function rgba(hex, opacity) {
+    var p = channels(hex)
+    return "rgba(" + p[0] + "," + p[1] + "," + p[2] + "," + Math.max(0, Math.min(1, opacity)).toFixed(3) + ")"
+}
+function white(opacity) { return "rgba(255,255,255," + opacity + ")" }
+function black(opacity) { return "rgba(0,0,0," + opacity + ")" }
+// One colour blended toward another: 0 is the first, 1 the second.
+function mix(first, second, share) {
+    var a = channels(first), b = channels(second), t = Math.max(0, Math.min(1, share))
+    return "rgb(" + Math.round(a[0] + (b[0] - a[0]) * t) + "," + Math.round(a[1] + (b[1] - a[1]) * t) + ","
+        + Math.round(a[2] + (b[2] - a[2]) * t) + ")"
+}
+
+// MARK: Tiles to points: the same arithmetic as CampusProjection.
+
+var lift = 0.82, most = 40, least = 12, above = 1.6, below = 1.6
+
+function projection(scene, width, height, inset) {
+    var reach = scene.reach
+    var across = Math.max(2, reach.right - reach.left), down = Math.max(1, reach.bottom - reach.top)
+    var tall = down + above + below
+    var tile = Math.max(least, Math.min(most, Math.min((width - inset * 2) / across, (height - inset * 2) / tall)))
+    return { tile: tile, originX: (width - across * tile) / 2 - reach.left * tile,
+             originY: Math.max(inset, (height - tall * tile) / 2) + (above - reach.top) * tile }
+}
+
+function stageHeight(scene, width, inset) {
+    var reach = scene.reach
+    var across = Math.max(2, reach.right - reach.left), down = Math.max(1, reach.bottom - reach.top)
+    var tile = Math.max(least, Math.min(most, (width - inset * 2) / across))
+    return Math.max(320, inset * 2 + (down + above + below) * tile)
+}
+
+function point(view, x, y, z) {
+    return [view.originX + (x - y) * view.tile, view.originY + (x + y) * view.tile / 2 - (z === undefined ? 0 : z) * view.tile * lift]
+}
+
+function bounds(view, b, extra) {
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
+    var heights = [0, b.h + extra], corners = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.d], [b.x + b.w, b.y + b.d]]
+    for (var i = 0; i < 2; i++) for (var j = 0; j < 4; j++) {
+        var p = point(view, corners[j][0], corners[j][1], heights[i])
+        x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1])
+    }
+    return [x0, y0, x1, y1]
+}
+
+function holds(view, b, extra, mx, my) {
+    var box = bounds(view, b, extra)
+    return mx >= box[0] && mx <= box[2] && my >= box[1] && my <= box[3]
+}
+
+// Which building a point is over, nearest the front first.
+function buildingAt(scene, view, mx, my) {
+    var sorted = scene.buildings.slice().sort(function (a, b) { return (b.x + b.y) - (a.x + a.y) })
+    for (var i = 0; i < sorted.length; i++) {
+        if (holds(view, sorted[i].block, sorted[i].art === "desks" ? 0.7 : 0, mx, my)) return sorted[i]
+    }
+    return null
+}
+
+// Which plot a point is over, when no building is: its tower, or its ground.
+function plotAt(scene, view, mx, my) {
+    var i
+    for (i = 0; i < scene.plots.length; i++) if (holds(view, scene.plots[i].tower, 0, mx, my)) return scene.plots[i]
+    for (i = 0; i < scene.plots.length; i++) {
+        var p = scene.plots[i]
+        var q = [point(view, p.x, p.y), point(view, p.x + p.width, p.y), point(view, p.x + p.width, p.y + p.depth),
+                 point(view, p.x, p.y + p.depth)]
+        var inside = false
+        for (var a = 0, b = 3; a < 4; b = a++) {
+            if ((q[a][1] > my) !== (q[b][1] > my)) {
+                var across = (q[b][0] - q[a][0]) * (my - q[a][1]) / (q[b][1] - q[a][1]) + q[a][0]
+                if (mx < across) inside = !inside
+            }
+        }
+        if (inside) return p
+    }
+    return null
+}
+
+// MARK: The painter
+
+function paint(c, scene, view, clock, hovered, opened, leaving) {
+    var U = view.tile
+
+    function P(x, y, z) { return point(view, x, y, z) }
+    function poly(points, fill, stroke, width, dash) {
+        c.beginPath()
+        for (var i = 0; i < points.length; i++) {
+            if (i === 0) c.moveTo(points[i][0], points[i][1]); else c.lineTo(points[i][0], points[i][1])
+        }
+        c.closePath()
+        if (fill) { c.fillStyle = fill; c.fill() }
+        if (stroke) {
+            c.strokeStyle = stroke; c.lineWidth = width || 1
+            if (dash) c.setLineDash(dash)
+            c.stroke()
+            if (dash) c.setLineDash([])
+        }
+    }
+    function line(points, stroke, width, dash, phase) {
+        c.beginPath()
+        for (var i = 0; i < points.length; i++) {
+            if (i === 0) c.moveTo(points[i][0], points[i][1]); else c.lineTo(points[i][0], points[i][1])
+        }
+        c.strokeStyle = stroke; c.lineWidth = width; c.lineCap = "round"
+        if (dash) { c.setLineDash(dash); c.lineDashOffset = phase || 0 }
+        c.stroke()
+        if (dash) { c.setLineDash([]); c.lineDashOffset = 0 }
+        c.lineCap = "butt"
+    }
+    // An oval by squashing a circle, which every canvas draws the same way.
+    function oval(x, y, rx, ry, fill, stroke, width) {
+        c.save(); c.translate(x, y); c.scale(1, ry / rx)
+        c.beginPath(); c.arc(0, 0, rx, 0, Math.PI * 2, false); c.closePath()
+        c.restore()
+        if (fill) { c.fillStyle = fill; c.fill() }
+        if (stroke) { c.strokeStyle = stroke; c.lineWidth = width || 1; c.stroke() }
+    }
+    function dot(p, radius, fill) {
+        c.beginPath(); c.arc(p[0], p[1], radius, 0, Math.PI * 2, false); c.closePath()
+        c.fillStyle = fill; c.fill()
+    }
+    function glow(p, radius, hex, opacity) {
+        if (opacity <= 0.005 || radius <= 0.5) return
+        var g = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], radius)
+        g.addColorStop(0, rgba(hex, opacity)); g.addColorStop(1, rgba(hex, 0))
+        c.beginPath(); c.arc(p[0], p[1], radius, 0, Math.PI * 2, false); c.closePath()
+        c.fillStyle = g; c.fill()
+    }
+    function plate(x, y, w, h, r) {
+        c.beginPath()
+        if (c.roundedRect) c.roundedRect(x, y, w, h, r, r); else c.roundRect(x, y, w, h, r)
+    }
+    // A box: the two walls that face the viewer, then its top.
+    function box(x, y, w, d, z, h, top, left, right, stroke) {
+        poly([P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)], left, stroke)
+        poly([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)], right, stroke)
+        poly([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)], top, stroke)
+    }
+    // A rectangle on a box's left-facing wall, by shares of the wall's width and height; then its right wall.
+    function wallLeft(b, u0, u1, v0, v1) {
+        return [P(b.x + u0 * b.w, b.y + b.d, v0 * b.h), P(b.x + u1 * b.w, b.y + b.d, v0 * b.h),
+                P(b.x + u1 * b.w, b.y + b.d, v1 * b.h), P(b.x + u0 * b.w, b.y + b.d, v1 * b.h)]
+    }
+    function wallRight(b, u0, u1, v0, v1) {
+        return [P(b.x + b.w, b.y + b.d - u0 * b.d, v0 * b.h), P(b.x + b.w, b.y + b.d - u1 * b.d, v0 * b.h),
+                P(b.x + b.w, b.y + b.d - u1 * b.d, v1 * b.h), P(b.x + b.w, b.y + b.d - u0 * b.d, v1 * b.h)]
+    }
+    function roof(b) { return [P(b.x, b.y, b.h), P(b.x + b.w, b.y, b.h), P(b.x + b.w, b.y + b.d, b.h), P(b.x, b.y + b.d, b.h)] }
+    // A parcel: a small crate with its own light.
+    function parcel(x, y, z, hex, size) {
+        var s = size || 0.26
+        box(x - s / 2, y - s / 2, s, s, z, s * 0.85, hex, mix(hex, C.background, 0.3), mix(hex, C.background, 0.5))
+        glow(P(x, y, z + s / 2), U * 0.5, hex, 0.3)
+    }
+    function pathLength(path) {
+        var total = 0
+        for (var i = 1; i < path.length; i++) total += Math.sqrt(Math.pow(path[i].x - path[i - 1].x, 2) + Math.pow(path[i].y - path[i - 1].y, 2))
+        return total
+    }
+    function along(path, distance) {
+        var left = distance
+        for (var i = 0; i < path.length - 1; i++) {
+            var a = path[i], b = path[i + 1]
+            var span = Math.sqrt(Math.pow(b.x - a.x, 2) + Math.pow(b.y - a.y, 2))
+            if (left <= span || i === path.length - 2) {
+                var share = span > 0 ? Math.min(1, Math.max(0, left / span)) : 0
+                return [a.x + (b.x - a.x) * share, a.y + (b.y - a.y) * share]
+            }
+            left -= span
+        }
+        return [path[path.length - 1].x, path[path.length - 1].y]
+    }
+
+    // A faint grid under everything, so the plots sit on something.
+    function ground() {
+        var wide = scene.tilesWide, deep = scene.tilesDeep, colour = white(0.028)
+        for (var x = -8; x <= wide + 8; x += 2) line([P(x, -8, -0.4), P(x, deep + 8, -0.4)], colour, 1)
+        for (var y = -8; y <= deep + 8; y += 2) line([P(-8, y, -0.4), P(wide + 8, y, -0.4)], colour, 1)
+    }
+
+    // The connection between two machines: dashes that run while both answer, and a cross where one doesn't.
+    function drawLink(link) {
+        var points = []
+        for (var i = 0; i < link.points.length; i++) points.push(P(link.points[i].x, link.points[i].y, -0.4))
+        if (points.length < 2) return
+        line(points, link.ok ? rgba(C.blue, 0.13) : white(0.05), U * 0.3)
+        line(points, link.ok ? rgba(C.blue, 0.85) : rgba(C.grey, 0.7), 2, link.ok ? [6, 9] : [3, 7], link.ok ? -clock * 14 : 0)
+        if (!link.ok) {
+            var half = Math.floor((points.length - 1) / 2)
+            var mx = (points[half][0] + points[half + 1][0]) / 2, my = (points[half][1] + points[half + 1][1]) / 2
+            line([[mx - 5, my - 5], [mx + 5, my + 5]], C.grey, 2)
+            line([[mx + 5, my - 5], [mx - 5, my + 5]], C.grey, 2)
+        }
+    }
+
+    // A machine's slab of ground, with its roads and the pads its servers' models share.
+    function drawGround(p) {
+        var off = !p.online, i
+        box(p.x, p.y, p.width, p.depth, -0.4, 0.4, off ? "#151D30" : "#172138", off ? "#0D1422" : "#0F182B",
+            off ? "#0A101C" : "#0C1424", rgba(p.hot ? C.amber : C.blue, off ? 0.08 : 0.22))
+        for (i = 0; i < p.roads.length; i++) {
+            var r = p.roads[i]
+            poly([P(r.x, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.d), P(r.x, r.y + r.d)], off ? "#171F31" : "#202C47")
+        }
+        for (i = 0; i < p.pads.length; i++) {
+            var pad = p.pads[i]
+            poly([P(pad.x, pad.y), P(pad.x + pad.w, pad.y), P(pad.x + pad.w, pad.y + pad.d), P(pad.x, pad.y + pad.d)],
+                 rgba(C.violet, off ? 0.03 : 0.06), rgba(C.violet, off ? 0.15 : 0.32), 1, [5, 4])
+        }
+        if (p.id === opened) {
+            poly([P(p.x, p.y), P(p.x + p.width, p.y), P(p.x + p.width, p.y + p.depth), P(p.x, p.y + p.depth)],
+                 null, rgba(C.blue, 0.9), 2)
+        }
+    }
+
+    function drawTree(tree, dim) {
+        var b = P(tree.x, tree.y), s = U
+        oval(b[0], b[1], s * 0.26, s * 0.1, black(0.25))
+        poly([[b[0], b[1] - s * 0.95], [b[0] + s * 0.3, b[1] - s * 0.12], [b[0] - s * 0.3, b[1] - s * 0.12]], dim ? "#152B29" : "#16382F")
+        poly([[b[0], b[1] - s * 0.95], [b[0] + s * 0.3, b[1] - s * 0.12], [b[0], b[1] - s * 0.02]], dim ? "#1A3A35" : "#1F5244")
+    }
+
+    function drawLamp(lamp, lit) {
+        var foot = P(lamp.x, lamp.y), head = P(lamp.x, lamp.y, 0.75)
+        line([foot, head], "#3A4868", 1.5)
+        if (!lit) return
+        glow(head, U * 0.7, C.blue, 0.16 + 0.03 * Math.sin(clock * 0.8 + lamp.x))
+        dot(head, 1.8, "#CFE9FF")
+    }
+
+    // The machine itself: a tower whose bars are its load, with a fan on the roof that turns faster the harder
+    // it works, and heat rising off it while it is slowing down to cool.
+    function drawTower(p) {
+        var b = p.tower, off = !p.online, accent = p.hot ? C.amber : C.blue, i
+        box(b.x, b.y, b.w, b.d, 0, b.h, off ? "#1D2740" : "#2A3757", off ? "#182136" : "#222E4B",
+            off ? "#131B2D" : "#19233C", off ? rgba(C.grey, 0.35) : rgba(accent, 0.25))
+        var lit = off || p.load < 0 ? 0 : Math.round(p.load * 8)
+        for (i = 0; i < 8; i++) {
+            var v = 0.1 + i * 0.1
+            poly(wallLeft(b, 0.16, 0.84, v, v + 0.05), i < lit ? rgba(p.hot ? C.amber : C.green, 0.92) : white(0.05))
+        }
+        for (i = 0; i < 4; i++) poly(wallRight(b, 0.2, 0.8, 0.14 + i * 0.2, 0.22 + i * 0.2), black(0.32))
+        var hub = P(b.x + b.w / 2, b.y + b.d / 2, b.h), rx = b.w * U * 0.6, ry = rx / 2
+        oval(hub[0], hub[1], rx, ry, "#0C1322", rgba(accent, off ? 0.12 : 0.6), 1.5)
+        if (!off) {
+            var turn = clock * (p.hot ? 5.2 : 0.8 + 2.4 * Math.max(0, p.load))
+            for (i = 0; i < 3; i++) {
+                var angle = turn + i * 2.094
+                line([hub, [hub[0] + Math.cos(angle) * rx * 0.86, hub[1] + Math.sin(angle) * ry * 0.86]], rgba(C.ink, 0.6), 2.2)
+            }
+        }
+        if (p.hot) {
+            glow(hub, rx * 1.5, C.amber, 0.22)
+            for (i = 0; i < 7; i++) {
+                var rise = (clock * 0.3 + i / 7) % 1
+                glow([hub[0] + Math.sin(i * 2.4 + clock * 0.7) * rx * 0.55, hub[1] - rise * U * 1.9], 3 + rise * 6, C.amber, (1 - rise) * 0.42)
+            }
+        }
+    }
+
+    function windows(b, lit, hex, seed) {
+        for (var row = 0; row < 2; row++) for (var column = 0; column < 3; column++) {
+            var k = row * 3 + column
+            var opacity = lit ? 0.22 + 0.12 * Math.sin(clock * 0.45 + k * 1.7 + seed) : 0.04
+            var u = 0.14 + column * 0.27, v = 0.2 + row * 0.36
+            poly(wallLeft(b, u, u + 0.17, v, v + 0.2), rgba(hex, opacity))
+            poly(wallRight(b, u, u + 0.17, v, v + 0.2), rgba(hex, opacity * 0.8))
+        }
+    }
+
+    // An engine that reports its requests: a platform with a workstation for each one it serves at once, lit
+    // while a request is on it.
+    function desks(f) {
+        var b = f.block
+        var edge = f.tone === "amber" || f.tone === "red" ? tone(f.tone) : C.violet
+        box(b.x, b.y, b.w, b.d, 0, b.h, "#1B2540", "#25314E", "#1C2743", rgba(edge, 0.3))
+        poly(roof(b), rgba(C.violet, f.busy > 0 ? 0.12 : 0.07))
+        if (f.entryFront) {
+            var u = (f.entry.x - b.x) / b.w
+            poly(wallLeft(b, u - 0.07, u + 0.07, 0, 0.86), rgba(f.queue > 0 ? C.amber : C.blue, 0.75))
+        }
+        var count = f.desks, columns = Math.max(1, f.deskColumns)
+        if (count <= 0) return
+        var rows = Math.ceil(count / columns)
+        var size = Math.min(0.74, b.w / columns * 0.6, b.d / rows * 0.56)
+        for (var desk = 0; desk < count; desk++) {
+            var column = desk % columns, row = Math.floor(desk / columns)
+            var x = b.x + b.w * (column + 0.5) / columns, y = b.y + b.d * (row + 0.5) / rows + 0.12
+            var lit = desk < f.busy ? 1 : 0
+            box(x - size / 2, y - size / 2, size, size, b.h, 0.26, mix("#2C3857", C.violet, lit * 0.85),
+                mix("#252F4B", "#6B52C9", lit), mix("#1D2641", "#5540A8", lit))
+            box(x - size * 0.3, y - size * 0.46, size * 0.6, size * 0.12, b.h + 0.26, 0.4, mix("#36435F", "#E4DCFF", lit),
+                mix("#2D3855", "#CFC2FF", lit), mix("#242E48", "#9F8BF5", lit))
+            if (!lit) continue
+            var light = P(x, y, b.h + 0.45)
+            glow(light, U * 0.95, C.violet, 0.3)
+            for (var spark = 0; spark < 3; spark++) {
+                var rise = (clock * 0.55 + spark / 3 + desk * 0.19) % 1
+                dot([light[0] + (spark - 1) * U * 0.12, light[1] - U * 0.25 - rise * U * 0.55], 1.5, rgba("#D9CEFF", (1 - rise) * 0.8))
+            }
+        }
+    }
+
+    // An engine that reports its speed but not its requests: a lit core, brighter while it writes.
+    function core(f) {
+        var b = f.block, writing = f.stream > 0.05
+        var pulse = writing ? 0.5 + 0.22 * Math.sin(clock * 1.3) : 0.16
+        poly(wallLeft(b, 0.4, 0.6, 0.08, 0.92), rgba(C.violet, pulse))
+        poly(wallRight(b, 0.36, 0.64, 0.08, 0.92), rgba(C.violet, pulse * 0.8))
+        var us = [0.1, 0.72]
+        for (var i = 0; i < 2; i++) {
+            poly(wallLeft(b, us[i], us[i] + 0.18, 0.5, 0.75), rgba(C.blue, 0.25))
+            poly(wallLeft(b, us[i], us[i] + 0.18, 0.15, 0.4), rgba(C.blue, 0.18))
+        }
+        var center = P(b.x + b.w / 2, b.y + b.d / 2, b.h), rx = U * 0.9
+        oval(center[0], center[1], rx, rx / 2, rgba(C.violet, writing ? 0.35 + 0.15 * Math.sin(clock * 1.3) : 0.12),
+             rgba("#D9CEFF", writing ? 0.8 : 0.3), 1.5)
+        if (!writing) return
+        glow(center, U * 2, C.violet, 0.26)
+        for (var spark = 0; spark < 6; spark++) {
+            var rise = (clock * 0.4 + spark / 6) % 1
+            dot([center[0] + Math.sin(spark * 1.9 + clock) * rx * 0.5, center[1] - rise * U * 1.3], 1.6, rgba("#D9CEFF", (1 - rise) * 0.75))
+        }
+    }
+
+    // An engine that says a model is loaded and nothing about the work on it: lit windows and a slow beacon.
+    function loaded(f) {
+        var b = f.block
+        windows(b, true, C.blue, 1)
+        var foot = P(b.x + b.w / 2, b.y + b.d / 2, b.h), tip = P(b.x + b.w / 2, b.y + b.d / 2, b.h + 0.6)
+        line([foot, tip], "#44547A", 1.5)
+        var blink = 0.35 + 0.3 * Math.sin(clock * 0.9)
+        glow(tip, U * 0.6, C.muted, blink * 0.5)
+        dot(tip, 2.4, rgba(C.muted, 0.5 + blink * 0.5))
+    }
+
+    // A model being loaded: a gauge that fills, with no figure, because engines don't report how far along.
+    function loading(f) {
+        var b = f.block, level = 0.15 + 0.8 * ((clock * 0.07) % 1)
+        poly(wallLeft(b, 0.4, 0.6, 0.08, 0.92), white(0.05))
+        poly(wallRight(b, 0.36, 0.64, 0.08, 0.92), white(0.04))
+        poly(wallLeft(b, 0.4, 0.6, 0.08, 0.08 + 0.84 * level), rgba(C.blue, 0.75))
+        poly(wallRight(b, 0.36, 0.64, 0.08, 0.08 + 0.84 * level), rgba(C.blue, 0.6))
+        glow(P(b.x + b.w * 0.5, b.y + b.d, b.h * level), U * 1.3, C.blue, 0.25)
+        windows(b, false, C.blue, 2)
+    }
+
+    // One model's building, in the form its engine's reports allow.
+    function drawBuilding(f) {
+        var b = f.block, colour = tone(f.tone)
+        if (f.art === "desks") {
+            desks(f)
+        } else {
+            var dead = f.art === "dark"
+            box(b.x, b.y, b.w, b.d, 0, b.h, dead ? "#1D2740" : "#27334F", dead ? "#182136" : "#202B46",
+                dead ? "#131B2D" : "#182139", dead ? null : rgba(colour, 0.28))
+            if (dead) {
+                // Not running: an outline of where it stood, and nothing lit.
+                var outline = f.state === "failed" ? C.red : C.grey
+                poly(roof(b), null, rgba(outline, 0.6), 1.2, [4, 4])
+                poly(wallLeft(b, 0, 1, 0, 1), null, rgba(outline, 0.35), 1, [4, 4])
+                poly(wallRight(b, 0, 1, 0, 1), null, rgba(outline, 0.35), 1, [4, 4])
+            }
+            if (f.art === "core") core(f)
+            else if (f.art === "windows") loaded(f)
+            else if (f.art === "gauge") loading(f)
+        }
+        if (f.id === opened || f.id === hovered) {
+            poly(roof(b), null, rgba(C.blue, 0.95), 2)
+            line([P(b.x, b.y + b.d), P(b.x + b.w, b.y + b.d), P(b.x + b.w, b.y)], rgba(C.blue, 0.6), 2)
+        }
+    }
+
+    // What moves on the road: the tokens a building writes, a parcel for each request it has just finished,
+    // and the parcels waiting at its door.
+    function flow(f) {
+        if (f.art === "dark" || f.path.length < 2) return
+        var whole = pathLength(f.path), points = [], i
+        for (i = 0; i < f.path.length; i++) points.push(P(f.path[i].x, f.path[i].y, 0.02))
+        line(points, rgba(C.blue, f.stream > 0.05 ? 0.16 : 0.05), U * 0.12)
+        if (f.streamDots > 0 && whole > 0) {
+            for (i = 0; i < f.streamDots; i++) {
+                var travelled = (clock * f.streamSpeed + i * whole / f.streamDots) % whole
+                var spot = along(f.path, travelled)
+                var p = P(spot[0], spot[1], 0.12 + 0.05 * Math.sin(clock * 3 + i))
+                var fade = Math.min(1, travelled * 2.5, (whole - travelled) * 1.2)
+                glow(p, U * 0.26, C.blue, 0.5 * fade)
+                dot(p, 1.7, rgba("#D6EEFF", fade))
+            }
+        }
+        var gone = leaving[f.id] || []
+        for (i = 0; i < gone.length; i++) {
+            var since = clock - gone[i]
+            if (since < 0 || since * 3.2 >= whole) continue
+            var q = along(f.path, since * 3.2)
+            parcel(q[0], q[1], 0.05, C.green, 0.24)
+        }
+        if (f.queue <= 0) return
+        var shown = Math.min(f.queue, 6)
+        for (i = shown - 1; i >= 0; i--) parcel(f.entry.x - 0.6 - 0.46 * i, f.lane, 0.03 + 0.03 * Math.sin(clock * 2 + i), C.amber)
+        if (f.queue > shown) {
+            var at = P(f.entry.x - 0.75 - 0.46 * shown, f.lane, 0.5)
+            c.fillStyle = C.amber; c.font = "600 11px sans-serif"; c.textAlign = "center"; c.textBaseline = "alphabetic"
+            c.fillText("+" + (f.queue - shown), at[0], at[1])
+        }
+    }
+
+    // A building's label: a dark plate with a state dot, the model and what it is doing.
+    function pillWidth(title, second) {
+        c.font = "600 12.5px sans-serif"
+        var first = c.measureText(title).width + 14
+        c.font = "11px sans-serif"
+        return Math.max(first, c.measureText(second).width) + 18
+    }
+    function pill(center, top, width, title, second, colour) {
+        var x = Math.round(center - width / 2), y = Math.round(top)
+        plate(x, y, width, 37, 8)
+        c.fillStyle = "rgba(12,17,29,0.86)"; c.fill()
+        c.strokeStyle = white(0.09); c.lineWidth = 1; c.stroke()
+        dot([x + 13, y + 13], 4, colour)
+        c.textAlign = "left"; c.textBaseline = "middle"
+        c.fillStyle = C.ink; c.font = "600 12.5px sans-serif"; c.fillText(title, x + 23, y + 13.5)
+        c.fillStyle = C.muted; c.font = "11px sans-serif"; c.fillText(second, x + 9, y + 27.5)
+        c.textBaseline = "alphabetic"
+    }
+
+    // Every label after everything that stands, so a name is never hidden behind a roof.
+    function labels() {
+        var plates = [], i
+        for (i = 0; i < scene.buildings.length; i++) {
+            var f = scene.buildings[i], b = f.block
+            var center = P(b.x + b.w / 2, b.y + b.d / 2)[0] + f.labelShift * U
+            var width = pillWidth(f.model, f.line), half = width / 2
+            var top = f.labelBelow ? P(b.x + b.w, b.y + b.d)[1] + 9 : P(b.x, b.y, b.h)[1] - (f.art === "desks" ? 20 : 10) - 37
+            // A label that would land on another moves away from its building until it doesn't.
+            for (var tries = 0; tries < 6; tries++) {
+                var hit = null
+                for (var k = 0; k < plates.length; k++) {
+                    var o = plates[k]
+                    if (center - half < o[2] + 4 && center + half > o[0] - 4 && top < o[3] + 3 && top + 37 > o[1] - 3) { hit = o; break }
+                }
+                if (!hit) break
+                top = f.labelBelow ? hit[3] + 4 : hit[1] - 4 - 37
+            }
+            plates.push([center - half, top, center + half, top + 37])
+            pill(center, top, width, f.model, f.line, tone(f.tone))
+        }
+        for (i = 0; i < scene.plots.length; i++) {
+            var hot = scene.plots[i]
+            if (hot.chip === "") continue
+            var corner = P(hot.tower.x, hot.tower.y, hot.tower.h)
+            c.font = "600 11px sans-serif"
+            var w = c.measureText(hot.chip).width + 30, x = corner[0] - w / 2, y = corner[1] - 34
+            plate(x, y, w, 22, 11)
+            c.fillStyle = "rgba(40,28,12,0.92)"; c.fill()
+            c.strokeStyle = rgba(C.amber, 0.7); c.lineWidth = 1; c.stroke()
+            poly([[x + 14, y + 5.5], [x + 19.5, y + 15.5], [x + 8.5, y + 15.5]], C.amber)
+            c.textAlign = "left"; c.textBaseline = "alphabetic"; c.fillStyle = "#FFE3BD"; c.font = "600 11px sans-serif"
+            c.fillText(hot.chip, x + 24, y + 15)
+        }
+        for (i = 0; i < scene.plots.length; i++) {
+            var p = scene.plots[i]
+            var left = P(p.x, p.y + p.depth), back = P(p.x, p.y), front = P(p.x + p.width, p.y + p.depth), right = P(p.x + p.width, p.y)
+            var lx = left[0], ly = back[1] + 8, align = "left"
+            if (p.label === "right") { lx = (right[0] + front[0]) / 2 - U * 1.1; ly = (right[1] + front[1]) / 2 + U * 1.25 }
+            else if (p.label === "front") { lx = (left[0] + front[0]) / 2 - 10; ly = (left[1] + front[1]) / 2 + 32; align = "right" }
+            c.textAlign = align; c.textBaseline = "alphabetic"
+            c.fillStyle = p.online ? C.ink : C.muted; c.font = "bold 15px sans-serif"
+            c.fillText(p.title, lx, ly)
+            c.fillStyle = C.muted; c.font = "11.5px sans-serif"
+            c.fillText(p.sub, lx, ly + 16)
+        }
+    }
+
+    // The whole campus, in the order the Mac draws it.
+    var i, j
+    ground()
+    for (i = 0; i < scene.links.length; i++) drawLink(scene.links[i])
+    for (i = 0; i < scene.plots.length; i++) drawGround(scene.plots[i])
+    for (i = 0; i < scene.plots.length; i++) {
+        for (j = 0; j < scene.plots[i].lamps.length; j++) drawLamp(scene.plots[i].lamps[j], scene.plots[i].online)
+    }
+    for (i = 0; i < scene.buildings.length; i++) flow(scene.buildings[i])
+
+    // Everything that stands up, from the back of the campus to the front.
+    var standing = []
+    for (i = 0; i < scene.plots.length; i++) {
+        var plot = scene.plots[i], t = plot.tower
+        standing.push({ depth: t.x + t.y + t.w / 2 + t.d / 2, kind: "tower", what: plot })
+        for (j = 0; j < plot.trees.length; j++) {
+            standing.push({ depth: plot.trees[j].x + plot.trees[j].y, kind: "tree", what: plot.trees[j], dim: !plot.online })
+        }
+    }
+    for (i = 0; i < scene.buildings.length; i++) {
+        standing.push({ depth: scene.buildings[i].x + scene.buildings[i].y, kind: "building", what: scene.buildings[i] })
+    }
+    standing.sort(function (a, b) { return a.depth - b.depth })
+    for (i = 0; i < standing.length; i++) {
+        var item = standing[i]
+        if (item.kind === "tower") drawTower(item.what)
+        else if (item.kind === "tree") drawTree(item.what, item.dim)
+        else drawBuilding(item.what)
+    }
+    labels()
+}

@@ -158,6 +158,27 @@ extension Tests {
         equal(all.filter { $0.kind == "machine" }.count, 1, "the machine among them")
         expect(all.allSatisfy { !$0.sections.isEmpty }, "and none of them empty")
 
+        // MARK: A server holding two models: a drawer each, each naming the other and counting only its own requests.
+        var report = StatusReport(host: "forge", time: now)
+        report.servers = [card("oMLX", model: "gemma", port: 8000, tps: 20, active: 1),
+                          card("oMLX", model: "bge-m3", port: 8000, active: 0)]
+        var shared = CampusState(at: now)
+        shared.plots = [plot(report.servers)]
+        shared.facilities = Facility.facilities(report, machineID: "here", now: now)
+        var asked: [LoggedRequest] = []
+        for (index, model) in ["gemma", "gemma", "bge-m3"].enumerated() {
+            asked.append(LoggedRequest(server: "localhost:8000", engine: "oMLX", model: model, requests: 1, prompt: 900,
+                                       cached: 0, output: 300, at: now.addingTimeInterval(-30 * Double(index + 1))))
+        }
+        let pair = RoomDrawers.all(shared, requests: asked, now: now).filter { $0.kind == "facility" }
+        equal(pair.map(\.title), ["gemma", "bge-m3"], "a drawer for each model")
+        equal(section(pair[0], "server").rows.map(\.name), ["bge-m3"], "each names the other model on its server")
+        equal(section(pair[0], "server").rows.first?.opens, pair[1].id, "and a click on it opens that building")
+        equal(section(pair[1], "server").rows.first?.opens, pair[0].id, "both ways")
+        equal(section(pair[0], "requests").rows.count, 2, "a building's recent requests are its own model's")
+        equal(section(pair[1], "requests").rows.count, 1, "not its neighbour's")
+        expect(!all.contains { $0.sections.contains { $0.id == "server" } }, "a server with one model has no such section")
+
         feed()
     }
 
