@@ -28,7 +28,7 @@ Flickable {
         var asked = span
         backend.readHistory(asked, function (answer) { if (page.span === asked) page.longHistory = answer })
     }
-    onSpanChanged: { longHistory = { samples: [], series: {} }; loadHistory() }
+    onSpanChanged: { longHistory = { samples: [], series: {} }; gpuLines = []; loadHistory(); loadGPU() }
     Timer { interval: 60000; running: page.span !== "minutes"; repeat: true; onTriggered: page.loadHistory() }
 
     // Every card, this computer's servers then the other machines', each { key, keys, name, server }: `keys`
@@ -69,18 +69,30 @@ Flickable {
             if (backend.place(backend.servers[i]) === key) return Format.serverColor(backend.servers[i].id, backend.seenIds)
         return Format.palette[(index + 4) % Format.palette.length]
     }
+    // The GPU Load chart's lines: every machine's GPU, this one first, then this machine's memory, each of which
+    // can be switched off in the legend (kept by the backend); see `GET /gpu`.
+    property var gpuLines: []
+    function loadGPU() {
+        var asked = span
+        backend.get("/gpu?span=" + asked, function (answer) { if (page.span === asked) page.gpuLines = answer.lines || [] })
+    }
+    Timer {
+        interval: page.span === "minutes" ? page.backend.interval : 30000
+        running: page.backend.running; repeat: true; triggeredOnStart: true
+        onTriggered: page.loadGPU()
+    }
+    // This machine orange and memory purple, as before there were other machines; the others in turn.
+    readonly property var machineColors: ["#3b82f6", "#14b8a6", "#ec4899", "#3fb950", "#ef4444", "#eab308"]
     readonly property var gpuSeries: {
-        if (span === "minutes") return [
-            { name: "GPU", color: "#f59e0b", points: backend.history.filter(function (s) { return Format.has(s.gpuPercent) })
-                .map(function (s) { return { t: s.time, v: s.gpuPercent } }) },
-            { name: "Memory", color: "#a855f7", points: backend.history.map(function (s) { return { t: s.time, v: s.memoryPercent } }) }
-        ]
-        var samples = longHistory.samples || []
-        return [
-            { name: "GPU", color: "#f59e0b", points: samples.filter(function (s) { return Format.has(s.gpuPercent) })
-                .map(function (s) { return { t: s.time, v: s.gpuPercent } }) },
-            { name: "Memory", color: "#a855f7", points: samples.map(function (s) { return { t: s.time, v: s.memoryPercent } }) }
-        ]
+        var others = 0
+        return gpuLines.map(function (line) {
+            var color = line.memory ? "#a855f7" : line.local ? "#f59e0b" : page.machineColors[others++ % page.machineColors.length]
+            var note = line.memory || line.local ? "" : !line.online ? "not answering" : line.points.length === 0 ? "no GPU reading" : ""
+            return {
+                id: line.id, name: line.name, note: note, color: color, shown: page.backend.gpuLineShown(line.id),
+                points: line.points.map(function (p) { return { t: p.t, v: p.v } })
+            }
+        })
     }
     readonly property var speedSeries: {
         if (span === "minutes") return backend.seenIds.filter(page.charted).map(function (id) {
@@ -230,9 +242,13 @@ Flickable {
                     Label { text: "GPU Load Over Time"; font.bold: true }
                     LineChart {
                         width: parent.width
-                        maximum: 100; suffix: "%"; placeholder: page.span === "minutes" ? "Collecting…" : "One point a minute: collecting…"
+                        maximum: 100; suffix: "%"
+                        placeholder: page.gpuSeries.length > 0 && page.gpuSeries.every(function (s) { return !s.shown }) ? "Every line is switched off"
+                                     : page.span === "minutes" ? "Collecting…" : "One point a minute: collecting…"
                         series: page.gpuSeries
                         coarse: page.span !== "minutes"
+                        checkable: true
+                        onToggled: function (id, shown) { page.backend.setGPULineShown(id, shown) }
                     }
                 }
             }

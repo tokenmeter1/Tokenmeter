@@ -7,6 +7,11 @@ extension TokenmeterService {
     @MainActor static func registerServerRoutes() {
         let endpoint = StatusEndpoint.shared
         endpoint.route("GET", "/servers") { _ in encoded(ServersAnswer()) }
+        // The Monitor's GPU Load chart: a line for every machine, this one first, and this machine's memory.
+        endpoint.route("GET", "/gpu") { request in
+            let span = request.value("span") ?? "minutes"
+            return encoded(GPUAnswer(lines: GPULoad.lines(span: ["minutes", "hour", "day"].contains(span) ? span : "minutes")))
+        }
         endpoint.route("GET", "/server") { request in
             let id = request.value("id") ?? "here"
             guard let answer = ServerAnswer(id: id, span: request.value("span") ?? "minutes") else {
@@ -51,6 +56,11 @@ extension TokenmeterService {
             ElectricityRate.set(rate, currency: fields["currency"] as? String)
             return encoded(ServersAnswer())
         }
+    }
+
+    /// `GET /gpu`: the GPU Load chart's lines.
+    private struct GPUAnswer: Encodable {
+        let lines: [GPULoadLine]
     }
 
     /// `GET /dig`: the requests to pick from.

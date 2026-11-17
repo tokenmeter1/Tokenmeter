@@ -32,6 +32,7 @@ let sources = [
     "App/GizmoSpecialties.swift",
     "App/GizmoStore.swift",
     "App/GizmoSync.swift",
+    "App/GPULoad.swift",
     "App/HTTPEngine.swift",
     "App/Kapitsa.swift",
     "App/KapitsaControl.swift",
