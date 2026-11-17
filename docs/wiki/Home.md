@@ -6,6 +6,7 @@ Tokenmeter watches the LLM inference servers on your computer, shows how fast th
 
 - [Install on macOS](Install-macOS.md): the DMG, or building with the script
 - [Install on Linux](Install-Linux.md): the Flatpak, or `install.sh` on Fedora, Arch, Ubuntu and others
+- [NVIDIA DGX Spark](DGX-Spark.md): the service alone on a Spark (or another machine without a desktop), watched from your Mac or PC
 - [Uninstall](Uninstall.md)
 
 ## Using it

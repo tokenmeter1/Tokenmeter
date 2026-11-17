@@ -103,3 +103,37 @@ expect "APU + AMD card" "$(reading "$r")" "None 55 10 16"
 # 6. The APU alone still shows.
 r=$work/apu; amd "$r" card0 0000:0c:00.0 7 1 2
 expect "APU alone" "$(reading "$r")" "None 7 1 2"
+
+# 7. A DGX Spark: the GB10 shares the computer's 128 GB, so nvidia-smi says "[N/A]" for its memory. Memory in use is
+#    what the GPU's processes hold where nvidia-smi says, else all the memory in use; the size is left out (shared).
+r=$work/spark; card "$r" card0 000f:01:00.0 0x10de
+mkdir -p "$r/proc"
+printf 'MemTotal:       134217728 kB\nMemFree:         8388608 kB\nMemAvailable:   100663296 kB\n' > "$r/proc/meminfo"
+cat > "$work/spark-smi" <<'SMI'
+#!/bin/sh
+case "$*" in
+  *query-gpu*) echo "45, [N/A], [N/A], 38.50, 52, 2405, [N/A], NVIDIA GB10" ;;
+  *query-compute-apps*) echo "4321, [N/A]" ;;
+  *) exit 1 ;;
+esac
+SMI
+chmod +x "$work/spark-smi"
+expect "DGX Spark, memory from the computer" "$(reading "$r" TOKENMETER_NVIDIA_SMI="$work/spark-smi")" "NVIDIA GB10 45 32 None"
+sed -i 's/4321, \[N\/A\]/4321, 20480/' "$work/spark-smi"
+expect "DGX Spark, memory from its processes" "$(reading "$r" TOKENMETER_NVIDIA_SMI="$work/spark-smi")" "NVIDIA GB10 45 20 None"
+
+# 8. The same through NVML, whose memory call answers NVML_ERROR_NOT_SUPPORTED (3).
+if command -v cc >/dev/null; then
+    cat > "$work/nvml-gb10.c" <<'C'
+#include <string.h>
+typedef struct { unsigned int gpu, memory; } util;
+int nvmlInit_v2(void) { return 0; }
+int nvmlDeviceGetCount_v2(unsigned int *n) { *n = 1; return 0; }
+int nvmlDeviceGetHandleByIndex_v2(unsigned int i, void **d) { *d = (void *)1; return 0; }
+int nvmlDeviceGetMemoryInfo(void *d, void *m) { return 3; }
+int nvmlDeviceGetUtilizationRates(void *d, util *u) { u->gpu = 96; u->memory = 0; return 0; }
+int nvmlDeviceGetName(void *d, char *s, unsigned int n) { strncpy(s, "NVIDIA GB10", n); return 0; }
+C
+    cc -shared -fPIC -o "$work/libnvidia-ml-gb10.so.1" "$work/nvml-gb10.c"
+    expect "DGX Spark through NVML" "$(reading "$r" TOKENMETER_NVML="$work/libnvidia-ml-gb10.so.1")" "NVIDIA GB10 96 32 None"
+fi

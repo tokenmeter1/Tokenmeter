@@ -81,6 +81,16 @@ The installer looks past a `swift` that isn't the compiler, so the OpenStack cli
 
 Run it again to update. To remove it, see [Uninstall](Uninstall.md).
 
+### Only the service (no desktop)
+
+On a machine you watch from another computer, such as an [NVIDIA DGX Spark](DGX-Spark.md) or a GPU server without KDE, install the service alone:
+
+```sh
+Linux/install.sh --service-only
+```
+
+It keeps running after you log out, and other machines can read it right away (it switches on **Let Other Machines Read It** and **Share Usage History**; `--local-only` leaves them off). Then add the machine under **Other Machines** on your Mac or desktop. Release downloads come for `x86_64` and `aarch64`.
+
 ## After installing
 
 - **Open the app** from the application menu, or run `tokenmeter-app`.
@@ -100,7 +110,7 @@ Usage history lives in `~/.local/share/Tokenmeter`. Tokens are counted while the
 
 ## Where the figures come from on Linux
 
-- **GPU:** NVIDIA through its driver's library (`libnvidia-ml`) or `nvidia-smi`; AMD through `/sys/class/drm`. When the computer has an NVIDIA card or a discrete AMD card, the processor's integrated graphics are left out. Other cards show no GPU load.
+- **GPU:** NVIDIA through its driver's library (`libnvidia-ml`) or `nvidia-smi`; AMD through `/sys/class/drm`. When the computer has an NVIDIA card or a discrete AMD card, the processor's integrated graphics are left out. Other cards show no GPU load. A chip that shares the computer's memory, such as the DGX Spark's GB10, shows its memory as **Memory in Use by the GPU (shared)**, as on a Mac.
 - **Memory:** `/proc/meminfo`, with pressure from `/proc/pressure/memory`.
 - **Processes:** `/proc`. Only your own processes are visible, so a server run by another user or in a container shows without its CPU and RAM line.
 - **Power:** see [Power readings](Power.md).

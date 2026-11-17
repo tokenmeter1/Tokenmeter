@@ -198,12 +198,45 @@ enum LinuxSystem {
         return zones
     }
 
-    /// "AMD Ryzen 9 7950X 16-Core Processor", from /proc/cpuinfo, read once.
-    static let cpuName: String = {
-        for line in (text("/proc/cpuinfo") ?? "").split(separator: "\n") where line.hasPrefix("model name") {
-            if let value = line.split(separator: ":", maxSplits: 1).last { return value.trimmingCharacters(in: .whitespaces) }
+    /// "AMD Ryzen 9 7950X 16-Core Processor", from /proc/cpuinfo, read once. Arm processors name no model there,
+    /// so theirs is put together from their cores ("10 × Cortex-X925 + 10 × Cortex-A725" on a DGX Spark).
+    static let cpuName: String = cpuName(cpuinfo: text("/proc/cpuinfo") ?? "") ?? "This computer"
+
+    static func cpuName(cpuinfo: String) -> String? {
+        func value(_ line: Substring) -> String? {
+            line.split(separator: ":", maxSplits: 1).last.map { $0.trimmingCharacters(in: .whitespaces) }
         }
-        return "This computer"
-    }()
+        var implementer: String?
+        var parts: [String] = []
+        for line in cpuinfo.split(separator: "\n") {
+            let key = line.split(separator: ":", maxSplits: 1).first?.trimmingCharacters(in: .whitespaces) ?? ""
+            switch key {
+            case "model name": if let name = value(line), !name.isEmpty { return name }
+            case "CPU implementer": implementer = value(line)?.lowercased()
+            case "CPU part": if let part = value(line)?.lowercased() { parts.append("\(implementer ?? ""):\(part)") }
+            default: break
+            }
+        }
+        guard !parts.isEmpty else { return nil }
+        // Each kind of core and how many, in the order /proc/cpuinfo first lists them.
+        var counts: [(name: String, count: Int)] = []
+        for part in parts {
+            let name = armCores[part] ?? "Arm core \(part.split(separator: ":").last ?? "")"
+            if let index = counts.firstIndex(where: { $0.name == name }) { counts[index].count += 1 } else { counts.append((name, 1)) }
+        }
+        return counts.map { $0.count == 1 ? $0.name : "\($0.count) × \($0.name)" }.joined(separator: " + ")
+    }
+
+    /// Arm core names by "implementer:part", as in /proc/cpuinfo (the table lscpu keeps, for the cores found in
+    /// machines that serve models).
+    private static let armCores: [String: String] = [
+        "0x41:0xd0c": "Neoverse-N1", "0x41:0xd40": "Neoverse-V1", "0x41:0xd49": "Neoverse-N2", "0x41:0xd4f": "Neoverse-V2",
+        "0x41:0xd84": "Neoverse-V3", "0x41:0xd8e": "Neoverse-N3",
+        "0x41:0xd08": "Cortex-A72", "0x41:0xd0b": "Cortex-A76", "0x41:0xd41": "Cortex-A78", "0x41:0xd44": "Cortex-X1",
+        "0x41:0xd46": "Cortex-A510", "0x41:0xd47": "Cortex-A710", "0x41:0xd48": "Cortex-X2", "0x41:0xd4d": "Cortex-A715",
+        "0x41:0xd4e": "Cortex-X3", "0x41:0xd80": "Cortex-A520", "0x41:0xd81": "Cortex-A720", "0x41:0xd82": "Cortex-X4",
+        "0x41:0xd85": "Cortex-X925", "0x41:0xd87": "Cortex-A725",
+        "0xc0:0xac3": "Ampere-1", "0xc0:0xac4": "Ampere-1a",
+    ]
 }
 #endif

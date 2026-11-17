@@ -77,7 +77,7 @@ final class KapitsaRemoteEngine: HTTPEngine {
         guard let url = URL(string: "http://\(address):\(StatusReport.defaultPort)/status") else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 2
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await HTTPFetch.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let report = try? StatusReport.decoder.decode(StatusReport.self, from: data) else { return nil }
         return report.servers.first { $0.engine == "Kapitsa" && $0.port == port && OMLX.isLoopback($0.host) }

@@ -60,11 +60,11 @@ QML_XHR_ALLOW_FILE_READ=1 qml6 app/main.qml -- --mock "file://$PWD/mock" --page 
 scripts/test.sh      # builds the parsers and rules with the checks in Tests/ and runs them
 ```
 
-CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds the Linux download and Flatpak, and runs the service against a stand-in llama.cpp server (`Linux/tests/fake_llama.py`). `Linux/tests/machines.sh` checks sharing the endpoint and watching another machine, with a second service standing in for it; it runs by hand against a service on port 7733 too.
+CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds the Linux download and Flatpak, and runs the service against a stand-in llama.cpp server (`Linux/tests/fake_llama.py`). `Linux/tests/gpu.sh` checks the GPU readings against made-up computers (including a DGX Spark's GB10, whose memory is shared), and `Linux/tests/fake_spark_engines.py` stands in for SGLang and TensorRT-LLM. `Linux/tests/machines.sh` checks sharing the endpoint and watching another machine, with a second service standing in for it; it runs by hand against a service on port 7733 too.
 
 ## Releases
 
-The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.3.5 now). Pushing a tag such as `v0.3.5` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarball and the Flatpak.
+The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.3.5 now). Pushing a tag such as `v0.3.5` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
 
 ## Screenshots
 

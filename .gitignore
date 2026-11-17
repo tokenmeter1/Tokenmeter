@@ -33,3 +33,4 @@ vendor/
 # SwiftPM build output (the Linux service)
 .build/
 Linux/kde/plasmoid/contents/ui/shared/
+.build-arm64/

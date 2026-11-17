@@ -90,7 +90,8 @@ enum GPUReader {
         if hasNVIDIA || nvidiaSMI != nil || NVML.shared != nil {
             let fromLibrary = NVML.shared?.read().flatMap { $0.isEmpty ? nil : $0 }
             if let readings = fromLibrary ?? smiReadings(), !readings.isEmpty {
-                let reading = combine(readings)
+                var reading = combine(readings)
+                if sharesMemory(readings) { reading = sharedMemory(reading) }
                 lastNVIDIA = (reading, Date())
                 return reading
             }
@@ -106,6 +107,53 @@ enum GPUReader {
         var reporting = cards.filter { $0.vendor != nvidiaVendor }.compactMap { card in sysfsReading(card).map { (card, $0) } }
         if reporting.contains(where: { !$0.0.integrated }) { reporting.removeAll { $0.0.integrated } }
         return combine(reporting.map(\.1))
+    }
+
+    // MARK: Memory shared with the processor
+
+    /// NVIDIA chips with no memory of their own, such as the GB10 in a DGX Spark (and its OEM versions), which shares
+    /// 128 GB with the processor: their tools answer "not supported" for the GPU's memory. A chip that answers
+    /// with load but no memory is one of them, and so is a GB10 whatever its tools say.
+    static func sharesMemory(name: String?, reportsLoad: Bool, reportsMemory: Bool) -> Bool {
+        if let name, name.range(of: #"\bGB10\b"#, options: .regularExpression) != nil { return true }
+        return reportsLoad && !reportsMemory
+    }
+
+    private static func sharesMemory(_ cards: [CardReading]) -> Bool {
+        cards.contains { sharesMemory(name: $0.name, reportsLoad: $0.utilization != nil, reportsMemory: $0.totalGB != nil) }
+    }
+
+    /// The reading of a GPU that shares the computer's memory, shown the way a Mac's is: memory in use with no size of
+    /// its own (the pages call it "Memory in Use by the GPU (shared)" and measure it against the computer's memory).
+    /// In use is what the GPU's processes hold where nvidia-smi says, else all the memory in use on the computer,
+    /// since the two can't be told apart.
+    private static func sharedMemory(_ reading: LinuxSystem.GPU) -> LinuxSystem.GPU {
+        var reading = reading
+        reading.memoryTotalGB = nil
+        let byProcess = processMemoryGB()
+        reading.memoryInUseGB = byProcess > 0 ? byProcess : systemMemoryInUseGB()
+        return reading
+    }
+
+    /// What the GPU's processes hold, from nvidia-smi, asked at most every 10 seconds (it is a process each time).
+    private static var processMemory: (gb: Double, at: Date)?
+    private static func processMemoryGB() -> Double {
+        if let last = processMemory, Date().timeIntervalSince(last.at) < 10 { return last.gb }
+        let gb = LinuxSystem.gpuMemoryByProcess().values.reduce(0, +)
+        processMemory = (gb, Date())
+        return gb
+    }
+
+    /// The computer's memory in use, in GB: MemTotal less MemAvailable from /proc/meminfo.
+    private static func systemMemoryInUseGB() -> Double? {
+        var total: Double?, available: Double?
+        for line in (text("\(root)/proc/meminfo") ?? "").split(separator: "\n") {
+            let fields = line.split(whereSeparator: { $0 == " " || $0 == ":" })
+            guard fields.count >= 2, let kb = Double(fields[1]) else { continue }
+            if fields[0] == "MemTotal" { total = kb } else if fields[0] == "MemAvailable" { available = kb }
+        }
+        guard let total, let available, total > 0 else { return nil }
+        return max(0, total - available) / 1_048_576
     }
 
     // MARK: Putting cards together

@@ -2,8 +2,12 @@
 # Installs Tokenmeter for this user on Linux: the `tokenmeter` service (started at login), the app, and the
 # Plasma widget. Nothing is installed system-wide and no root is needed.
 #
-#   Linux/install.sh              install or update
-#   Linux/install.sh --uninstall  remove everything but the usage history
+#   Linux/install.sh                 install or update
+#   Linux/install.sh --service-only  only the service, for a machine without a desktop (a DGX Spark, a server):
+#                                    it keeps running after you log out, and other machines' Tokenmeter can read it
+#   Linux/install.sh --uninstall     remove everything but the usage history
+#
+# With --service-only, --local-only keeps the service to this machine (other machines can't read it).
 #
 # The service is taken from a `tokenmeter` binary next to this script (as in a release download), else built
 # from source with `swift build`, which needs the Swift toolchain (https://www.swift.org/install/linux).
@@ -39,7 +43,19 @@ find_swift() {
   return 1
 }
 
-if [ "${1:-}" = "--uninstall" ]; then
+service_only=""
+share=yes
+uninstall=""
+for argument in "$@"; do
+  case "$argument" in
+    --uninstall) uninstall=yes ;;
+    --service-only|--headless) service_only=yes ;;
+    --local-only) share="" ;;
+    *) echo "Unknown option $argument. Use --service-only, --local-only or --uninstall." >&2; exit 2 ;;
+  esac
+done
+
+if [ -n "$uninstall" ]; then
   if have systemctl; then systemctl --user disable --now tokenmeter.service 2>/dev/null || true; fi
   if have kpackagetool6; then kpackagetool6 -t Plasma/Applet -r "$applet" 2>/dev/null || true; fi
   rm -f "$bin/tokenmeter" "$bin/tokenmeter-app" "$bin/tokenmeter-window" "$config/systemd/user/tokenmeter.service" \
@@ -77,6 +93,47 @@ else
 fi
 if have systemctl; then systemctl --user stop tokenmeter.service 2>/dev/null || true; fi
 install -m 755 "$built" "$bin/tokenmeter"
+
+if [ -n "$service_only" ]; then
+  # Only the service: no app, menu entry or widget.
+  if ! have systemctl || ! systemctl --user show-environment >/dev/null 2>&1; then
+    echo "Tokenmeter's service is installed in $bin/tokenmeter, but this system has no systemd user session, so start it yourself:"
+    echo "  $bin/tokenmeter serve --network"
+    exit 0
+  fi
+  mkdir -p "$config/systemd/user"
+  cp "$here/tokenmeter.service" "$config/systemd/user/tokenmeter.service"
+  systemctl --user daemon-reload
+  systemctl --user enable --now tokenmeter.service
+  # A user's services stop when they log out unless systemd keeps their session (lingering).
+  if loginctl show-user "$(id -un)" -p Linger 2>/dev/null | grep -q "=yes" || loginctl enable-linger "$(id -un)" 2>/dev/null; then
+    lingering="It keeps running after you log out and starts when the machine does."
+  else
+    lingering="It stops when you log out. To keep it running, run: sudo loginctl enable-linger $(id -un)"
+  fi
+  shared="Only this machine can read it (--local-only)."
+  if [ -n "$share" ]; then
+    # Switches on Settings › Let Other Machines Read It and Share Usage History, as the app would.
+    shared="Other machines can't read it yet: switch it on with
+    curl -X POST http://127.0.0.1:7733/settings -d '{\"shareStatus\": true, \"shareHistory\": true}'"
+    if have curl; then
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        if curl -sf -X POST http://127.0.0.1:7733/settings -H 'Content-Type: application/json' \
+             -d '{"shareStatus": true, "shareHistory": true}' >/dev/null 2>&1; then
+          shared="Other machines can read it: in Tokenmeter on your Mac (Settings › General) or Linux desktop (Settings), add $(hostname) or its address under Other Machines."
+          break
+        fi
+        sleep 1
+      done
+    fi
+  fi
+  echo
+  echo "Tokenmeter's service is installed and running (systemctl --user status tokenmeter)."
+  echo "  $lingering"
+  echo "  $shared"
+  case ":$PATH:" in *":$bin:"*) ;; *) echo "  $bin is not in your PATH; add it to use the tokenmeter command by name." ;; esac
+  exit 0
+fi
 
 # The app: its pages, a launcher, a menu entry and the icon.
 rm -rf "$share/tokenmeter-kde"

@@ -80,7 +80,7 @@ final class CloudPrices: ObservableObject {
         var request = URLRequest(url: Self.endpoint, timeoutInterval: 20)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await HTTPFetch.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
                 failure = "OpenRouter answered with an error"
                 return

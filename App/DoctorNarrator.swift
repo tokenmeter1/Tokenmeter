@@ -140,7 +140,7 @@ final class DoctorNarrator: ObservableObject {
         request.setValue(client, forHTTPHeaderField: "X-Title")
         if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await HTTPFetch.data(for: request)
             return DoctorNarration.parse(data, code: (response as? HTTPURLResponse)?.statusCode ?? 0)
         } catch {
             return (nil, "The server didn't answer: \(error.localizedDescription)")

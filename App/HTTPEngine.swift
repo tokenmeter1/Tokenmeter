@@ -423,7 +423,7 @@ enum EngineHTTP {
         request.timeoutInterval = timeout ?? (target.isLocal ? 1.5 : 3)
         let key = key ?? target.apiKey
         if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await HTTPFetch.data(for: request),
               let http = response as? HTTPURLResponse else { return nil }
         var headers: [String: String] = [:]
         for (name, value) in http.allHeaderFields {
@@ -439,6 +439,24 @@ enum EngineHTTP {
               let id = first["id"] as? String else { return nil }
         let context = JSONValue.int(first["max_model_len"]) ?? JSONValue.int(first["context_length"])
         return (id, context)
+    }
+}
+
+/// `URLSession.shared.data(for:)`, made safe to cancel on Linux.
+///
+/// On Linux, cancelling a request just as it completes deadlocks Foundation's URLSession: the cancel holds the task's
+/// status lock while it waits for the session's queue, and the queue, finishing the request, waits for that lock. Every
+/// later request then waits on the stuck queue, so the service stops answering. Requests are cancelled more often than
+/// it looks: an `async let` an engine's reader doesn't await (it returned early, finding another engine's server) is
+/// cancelled as the reader returns. Here the request runs in a task of its own, which a cancelled caller doesn't
+/// cancel; it ends at its own timeout.
+enum HTTPFetch {
+    static func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        #if canImport(FoundationNetworking)
+        return try await Task.detached { try await URLSession.shared.data(for: request) }.value
+        #else
+        return try await URLSession.shared.data(for: request)
+        #endif
     }
 }
 
