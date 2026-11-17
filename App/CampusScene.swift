@@ -423,8 +423,11 @@ struct CampusProjection: Equatable {
 extension CampusScene {
     /// The campus as it is now, with Gizmo's line. Built from the store, so the page draws what the recorder
     /// recorded.
-    @MainActor static var current: CampusScene {
-        let campus = CampusStore.shared.current()
+    @MainActor static var current: CampusScene { withMechanic(CampusStore.shared.current()) }
+
+    /// The scene for a campus that has already been built, with Gizmo's line on it: the page needs the campus
+    /// itself for the drawers, so it builds the scene from the state it already has rather than asking twice.
+    @MainActor static func withMechanic(_ campus: CampusState) -> CampusScene {
         let finding = PlacedFinding.all.first { $0.finding.severity >= 2 } ?? PlacedFinding.all.first
         let words: String
         if let finding {

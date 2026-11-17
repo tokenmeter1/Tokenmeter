@@ -54,6 +54,7 @@ enum Tests {
         machineRoom()
         facilities()
         campusScene()
+        roomDrawer()
         traces()
         digDeeper()
         phaseHistory()

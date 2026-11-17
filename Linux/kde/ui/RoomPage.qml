@@ -14,12 +14,30 @@ Flickable {
     // The service's answer: the laid-out scene, and Gizmo's looks for the banner. Null until they come.
     property var scene: null
     property var gizmo: null
+    // Everything there is to say about each building and plot, and the activity feed, as the service built them.
+    property var drawers: []
+    property var entries: []
+    // The building or plot whose drawer is open; "" for none.
+    property string opened: ""
+    readonly property var openedDrawer: {
+        if (page.opened === "") return null
+        for (var i = 0; i < page.drawers.length; i++) if (page.drawers[i].id === page.opened) return page.drawers[i]
+        return null
+    }
     // Seconds since the page opened, for everything that moves.
     property real clock: 0
     property bool motion: true
     readonly property bool moving: page.active && page.motion && page.scene !== null && page.scene.moving
 
-    function load() { backend.get("/room/campus", function (answer) { page.scene = answer.scene }) }
+    function load() {
+        backend.get("/room/campus", function (answer) {
+            page.scene = answer.scene
+            page.drawers = answer.drawers !== undefined ? answer.drawers : []
+            page.entries = answer.entries !== undefined ? answer.entries : []
+            // A building that has gone leaves no drawer behind.
+            if (page.opened !== "" && page.openedDrawer === null) page.opened = ""
+        })
+    }
     onActiveChanged: if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
     Component.onCompleted: if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
     Timer { interval: 2000; running: page.active; repeat: true; onTriggered: page.load() }
@@ -90,7 +108,11 @@ Flickable {
                 anchors.fill: parent
                 readonly property real tick: page.moving ? page.clock : 0
                 onTickChanged: if (page.active) requestPaint()
-                Connections { target: page; function onSceneChanged() { canvas.requestPaint() } }
+                Connections {
+                    target: page
+                    function onSceneChanged() { canvas.requestPaint() }
+                    function onOpenedChanged() { canvas.requestPaint() }
+                }
 
                 // Tiles of the campus to points in the view: the same arithmetic as CampusProjection on the Mac,
                 // so a building stands in the same place on both.
@@ -167,7 +189,10 @@ Flickable {
                     if (!p.online) c.setLineDash([5, 4])
                     c.stroke()
                     c.setLineDash([])
-
+                    // The machine whose drawer is open.
+                    if (p.id === page.opened) {
+                        c.strokeStyle = page.alpha(page.colors.ink, 0.6); c.lineWidth = 2.5; c.stroke()
+                    }
                 }
 
                 // A machine's name and figures, on the ground in front of its plot (or behind it, for a plot
@@ -199,6 +224,16 @@ Flickable {
                     var height = b.storeys * storey
                     function cx(dx, dy, z) { return px(b.x + dx, b.y + dy, z) }
                     function cy(dx, dy, z) { return py(b.x + dx, b.y + dy, z) }
+
+                    // The building whose drawer is open stands in a ring, so the drawer is clearly about it.
+                    if (b.id === page.opened) {
+                        var edge = half + 0.55
+                        quad(c, [[cx(-edge, -edge), cy(-edge, -edge)], [cx(edge, -edge), cy(edge, -edge)],
+                                 [cx(edge, edge), cy(edge, edge)], [cx(-edge, edge), cy(-edge, edge)]])
+                        c.fillStyle = page.alpha(page.colors.ink, 0.07); c.fill()
+                        c.strokeStyle = page.alpha(page.colors.ink, 0.55); c.lineWidth = 1.5
+                        c.setLineDash([4, 3]); c.stroke(); c.setLineDash([])
+                    }
 
                     var lit = (b.state === "loading" && t > 0) ? 0.4 + 0.35 * (0.5 + 0.5 * Math.sin(t * 3)) : b.lit
                     var left = [[cx(-half, half), cy(-half, half)], [cx(half, half), cy(half, half)],
@@ -294,7 +329,9 @@ Flickable {
                     c.fillText(b.model, ax, ay)
                     // The figures belong to the pointer: spelling them out under every building at once would
                     // bury the campus in text.
-                    if (pointer.overBuilding && pointer.overBuilding.id === b.id) {
+                    // The figures belong to the pointer, and to the building whose drawer is open.
+                    var spelled = (pointer.overBuilding && pointer.overBuilding.id === b.id) || b.id === page.opened
+                    if (spelled) {
                         c.font = "10px sans-serif"
                         var caption = b.engine + " · " + b.caption
                         var capWidth = c.measureText(caption).width
@@ -305,7 +342,7 @@ Flickable {
                     }
 
                     c.textBaseline = "middle"
-                    var bx = ax, by = ay - (pointer.overBuilding && pointer.overBuilding.id === b.id ? 42 : 24)
+                    var bx = ax, by = ay - (spelled ? 42 : 24)
                     c.fillStyle = page.colors.blue; c.font = "500 10px sans-serif"
                     for (var g = 0; g < b.badges.length; g++) {
                         c.fillText(b.badges[g], bx, by)
@@ -363,12 +400,22 @@ Flickable {
                     card.y = Math.min(Math.max(8, mouse.y - 40), Math.max(8, stage.height - card.height - 8))
                 }
                 onExited: { overBuilding = null; overPlot = null; canvas.requestPaint() }
+                // A click opens the drawer for whatever is under the pointer, and clicking the ground shuts it.
+                onClicked: function (mouse) {
+                    var found = canvas.buildingAt(mouse.x, mouse.y)
+                    var id = found ? found.id : ""
+                    if (id === "") {
+                        var ground = canvas.plotAt(mouse.x, mouse.y)
+                        id = ground ? ground.id : ""
+                    }
+                    page.opened = (id === "" || id === page.opened) ? "" : id
+                }
             }
 
             Rectangle {
                 id: card
                 readonly property var over: pointer.overBuilding ? pointer.overBuilding : pointer.overPlot
-                visible: over !== null && over !== undefined
+                visible: over !== null && over !== undefined && page.opened === ""
                 width: 290
                 height: cardColumn.implicitHeight + 24
                 radius: 12
@@ -417,6 +464,179 @@ Flickable {
                 }
             }
 
+            // The open drawer: everything Tokenmeter knows about one building or one machine, each figure with
+            // where it came from or why it is missing. The service wrote the sections, so this only lays them out.
+            Rectangle {
+                id: drawer
+                visible: page.openedDrawer !== null
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom; topMargin: 44 }
+                width: Math.min(360, stage.width - 40)
+                color: page.alpha(page.colors.surface, 0.98)
+                readonly property var shown: page.openedDrawer
+
+                Rectangle { width: 1; height: parent.height; color: page.alpha(page.colors.ink, 0.12) }
+
+                Column {
+                    id: head
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                    spacing: 5
+                    Row {
+                        width: parent.width
+                        spacing: 8
+                        Rectangle {
+                            width: 9; height: 9; radius: 5; y: 5
+                            color: drawer.shown ? page.tone(drawer.shown.tone) : page.colors.grey
+                        }
+                        Label {
+                            width: parent.width - 40; elide: Text.ElideMiddle
+                            text: drawer.shown ? drawer.shown.title : ""
+                            color: page.colors.ink; font.pixelSize: 15; font.weight: Font.DemiBold
+                        }
+                        Label {
+                            text: "✕"; color: page.alpha(page.colors.ink, 0.6); font.pixelSize: 13
+                            MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: page.opened = "" }
+                        }
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
+                        text: drawer.shown ? drawer.shown.subtitle : ""
+                        color: page.alpha(page.colors.ink, 0.6); font.pixelSize: 11
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap
+                        text: drawer.shown ? drawer.shown.state : ""
+                        color: drawer.shown ? page.tone(drawer.shown.tone) : page.colors.grey
+                        font.pixelSize: 11; font.weight: Font.Medium
+                    }
+                    Flow {
+                        width: parent.width; spacing: 6
+                        Repeater {
+                            model: drawer.shown ? drawer.shown.badges : []
+                            Rectangle {
+                                height: 17; radius: 8; width: chip.implicitWidth + 14
+                                color: page.alpha(page.colors.blue, 0.18)
+                                Label {
+                                    id: chip
+                                    anchors.centerIn: parent
+                                    text: modelData; color: page.colors.blue; font.pixelSize: 10; font.weight: Font.Medium
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        width: parent.width
+                        height: visible ? trouble.implicitHeight + 16 : 0
+                        visible: drawer.shown !== null && drawer.shown.trouble !== ""
+                        radius: 8
+                        color: page.alpha(page.colors.amber, 0.12)
+                        Column {
+                            id: trouble
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                            spacing: 3
+                            Label {
+                                width: parent.width; wrapMode: Text.Wrap
+                                text: drawer.shown ? drawer.shown.trouble : ""
+                                color: page.colors.amber; font.pixelSize: 11; font.weight: Font.DemiBold
+                            }
+                            Label {
+                                width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
+                                text: drawer.shown ? drawer.shown.advice : ""
+                                color: page.alpha(page.colors.ink, 0.75); font.pixelSize: 10
+                            }
+                        }
+                    }
+                }
+
+                Flickable {
+                    anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom
+                              leftMargin: 14; rightMargin: 14; topMargin: 12; bottomMargin: 12 }
+                    contentWidth: width
+                    contentHeight: sections.height
+                    clip: true
+                    ScrollBar.vertical: ScrollBar {}
+
+                    Column {
+                        id: sections
+                        width: parent.width
+                        spacing: 14
+                        Repeater {
+                            model: drawer.shown ? drawer.shown.sections : []
+                            Column {
+                                id: part
+                                property var section: modelData
+                                width: sections.width
+                                spacing: 5
+                                Label {
+                                    text: part.section.title.toUpperCase()
+                                    color: page.alpha(page.colors.ink, 0.45); font.pixelSize: 10; font.weight: Font.Bold
+                                }
+                                Label {
+                                    width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
+                                    text: part.section.note
+                                    color: page.alpha(page.colors.ink, 0.55); font.pixelSize: 10
+                                }
+                                Label {
+                                    width: parent.width; wrapMode: Text.Wrap
+                                    visible: part.section.rows.length === 0
+                                    text: part.section.empty
+                                    color: page.colors.grey; font.pixelSize: 10
+                                }
+                                Repeater {
+                                    model: part.section.rows
+                                    Item {
+                                        width: part.width
+                                        height: Math.max(name.implicitHeight, figures.height) + 4
+                                        Label {
+                                            id: name
+                                            width: 120; wrapMode: Text.Wrap
+                                            text: modelData.name
+                                            color: page.alpha(page.colors.ink, 0.6); font.pixelSize: 11
+                                        }
+                                        Column {
+                                            id: figures
+                                            anchors { left: name.right; leftMargin: 8; right: parent.right; top: parent.top }
+                                            spacing: 2
+                                            Flow {
+                                                width: parent.width
+                                                spacing: 6
+                                                Label {
+                                                    width: Math.min(implicitWidth, parent.width)
+                                                    wrapMode: Text.Wrap
+                                                    text: modelData.text
+                                                    color: modelData.known ? page.tone(modelData.tone) : page.colors.grey
+                                                    font.pixelSize: 11; font.weight: Font.Medium
+                                                }
+                                                Rectangle {
+                                                    visible: modelData.pill !== ""
+                                                    height: 15; radius: 7; width: pill.implicitWidth + 10; y: 1
+                                                    color: page.alpha(page.tone(modelData.tone), 0.16)
+                                                    Label {
+                                                        id: pill
+                                                        anchors.centerIn: parent
+                                                        text: modelData.pill; color: page.tone(modelData.tone); font.pixelSize: 9
+                                                    }
+                                                }
+                                            }
+                                            Label {
+                                                width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
+                                                text: modelData.detail
+                                                color: page.alpha(page.colors.ink, 0.42); font.pixelSize: 10
+                                            }
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            enabled: modelData.opens !== ""
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: page.opened = modelData.opens
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Stop everything moving.
             Button {
                 anchors { right: parent.right; top: parent.top; margins: 12 }
@@ -441,6 +661,65 @@ Flickable {
                         color: page.tone(modelData.tone)
                     }
                     Label { text: modelData.label; font.pixelSize: 11; opacity: 0.7 }
+                }
+            }
+        }
+
+        // What just happened: the same events that move the campus, in words. Clicking a line opens the drawer
+        // of the building it happened at.
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: happened.height + 32
+            radius: 14
+            color: page.alpha(page.colors.background, 0.6)
+            Column {
+                id: happened
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+                spacing: 8
+                Label {
+                    text: "WHAT JUST HAPPENED"
+                    color: page.alpha(page.colors.ink, 0.5); font.pixelSize: 11; font.weight: Font.Bold
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap
+                    visible: page.entries.length === 0
+                    text: "Nothing yet. A request starting, a queue forming, a model loading or a server going quiet all turn up here."
+                    opacity: 0.6; font.pixelSize: 11
+                }
+                Repeater {
+                    model: page.entries
+                    Item {
+                        width: happened.width
+                        height: Math.max(16, words.implicitHeight + 3)
+                        Label {
+                            id: when
+                            text: modelData.time
+                            color: page.alpha(page.colors.ink, 0.4); font.pixelSize: 10; font.family: "monospace"
+                        }
+                        Rectangle {
+                            id: dot
+                            anchors { left: when.right; leftMargin: 10; top: parent.top; topMargin: 4 }
+                            width: 7; height: 7; radius: 4
+                            color: page.tone(modelData.tone)
+                        }
+                        Label {
+                            id: words
+                            anchors { left: dot.right; leftMargin: 8; right: parent.right; top: parent.top }
+                            wrapMode: Text.Wrap
+                            text: modelData.text
+                            color: page.alpha(page.colors.ink, 0.85); font.pixelSize: 11
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                var id = modelData.facility !== "" ? modelData.facility : modelData.machineID
+                                for (var i = 0; i < page.drawers.length; i++) {
+                                    if (page.drawers[i].id === id) { page.opened = id; return }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

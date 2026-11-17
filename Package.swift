@@ -57,6 +57,7 @@ let sources = [
     "App/ProxySniffer.swift",
     "App/RequestLedger.swift",
     "App/RequestLog.swift",
+    "App/RoomDrawer.swift",
     "App/RoomEvents.swift",
     "App/RoomRecorder.swift",
     "App/Requests.swift",
