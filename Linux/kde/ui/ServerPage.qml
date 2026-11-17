@@ -87,6 +87,17 @@ Flickable {
     readonly property var headroom: stats && stats.headroom ? stats.headroom : null
     // What the Doctor found; null when that machine's Tokenmeter doesn't say.
     readonly property var findings: report && report.doctor !== undefined && report.doctor !== null ? report.doctor : null
+    // A model's explanation of the findings, asked for with the Explain button.
+    readonly property var narrators: report && report.narrators ? report.narrators : []
+    readonly property var explanation: report && report.explanation ? report.explanation : null
+    readonly property bool explaining: explanation !== null && explanation.status === "working"
+    property string explainError: ""
+    function explain(server) {
+        explainError = ""
+        backend.send("POST", "/doctor/explain", { id: serverId, server: server }, function (error, answer) {
+            if (error) explainError = error; else if (answer) report = answer
+        })
+    }
     // The card folds to its header, with the count of findings still showing; remembered per machine.
     readonly property string doctorFoldKey: "doctor:" + serverId
     readonly property bool doctorFolded: backend ? backend.isFolded(doctorFoldKey) : false
@@ -260,6 +271,53 @@ Flickable {
                             }
                             Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; text: modelData.evidence }
                             Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.65; text: modelData.advice }
+                        }
+                    }
+                }
+                // A model you already run can put the findings into plain words. Nothing is asked until Explain is pressed.
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 8
+                    visible: !page.doctorFolded && (page.findings || []).length > 0 && page.narrators.length > 0
+                    Label { text: "In plain words, by"; font.pixelSize: 12; opacity: 0.7 }
+                    ComboBox {
+                        id: narratorBox
+                        Layout.preferredWidth: 280; font.pixelSize: 12
+                        model: page.narrators; textRole: "title"; valueRole: "id"
+                        // Keeps the pick while the page refreshes.
+                        property string picked: ""
+                        onActivated: picked = currentValue
+                        currentIndex: Math.max(0, indexOfValue(picked !== "" ? picked : (page.report ? page.report.narrator : "")))
+                    }
+                    Button {
+                        text: page.explaining ? "Asking…" : "Explain"; font.pixelSize: 12
+                        enabled: !page.explaining
+                        onClicked: page.explain(narratorBox.currentValue)
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; color: "#ef4444"
+                    visible: !page.doctorFolded && text !== ""; text: page.explainError
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: !page.doctorFolded && page.explanation !== null && page.explanation.status !== "working"
+                    implicitHeight: said.implicitHeight + 24; radius: 8
+                    color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.05)
+                    ColumnLayout {
+                        id: said
+                        x: 12; y: 12; width: parent.width - 24; spacing: 6
+                        Label {
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; textFormat: Text.PlainText
+                            text: page.explanation ? page.explanation.text : ""
+                            color: page.explanation && page.explanation.status === "failed" ? "#ef4444" : palette.text
+                        }
+                        Label {
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 10; opacity: 0.55
+                            visible: page.explanation !== null && page.explanation.status === "done"
+                            text: page.explanation ? "Written by " + page.explanation.model + " on " + page.explanation.engine
+                                + ". The findings above are what was measured; this is the model's reading of them and can be wrong."
+                                + (page.report && page.report.explanationStale ? " The findings have changed since." : "") : ""
                         }
                     }
                 }

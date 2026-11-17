@@ -15,6 +15,7 @@ let sources = [
     "App/CloudPricing.swift",
     "App/CommandLine.swift",
     "App/Doctor.swift",
+    "App/DoctorNarrator.swift",
     "App/Engine.swift",
     "App/EngineConfig.swift",
     "App/EngineMonitor.swift",

@@ -82,7 +82,7 @@ struct ServerView: View {
                     }
                 }
                 tiles(stats)
-                if let findings { DoctorCard(findings: findings, foldKey: "doctor:" + machine) }
+                if let findings { DoctorCard(findings: findings, foldKey: "doctor:" + machine, machine: machine, name: name, stats: stats) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: 14, alignment: .top)], spacing: 14) {
                     PowerCard(power: stats.power, samples: samples, span: span, rate: $rate, currency: $currency)
                     CPUCard(cpu: stats.cpu, info: stats.info, samples: samples, span: span)
@@ -652,6 +652,12 @@ private struct DoctorCard: View {
     let findings: [DoctorFinding]
     /// Names the card among the folded ones, per machine.
     let foldKey: String
+    /// The machine the findings are about ("here" or its address), its name and figures, for an explanation.
+    let machine: String
+    let name: String
+    let stats: MachineStats
+    @ObservedObject private var narrator = DoctorNarrator.shared
+    @AppStorage(DoctorNarrator.serverKey, store: Prefs.defaults) private var narratorServer = ""
     @AppStorage(CollapsedCards.key, store: Prefs.defaults) private var collapsedCards = ""
     private var folded: Bool { CollapsedCards.contains(collapsedCards, foldKey) }
 
@@ -684,9 +690,45 @@ private struct DoctorCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            if !folded, !findings.isEmpty { explainer }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+
+    /// A model you already run can put the findings into plain words. Nothing is asked until Explain is pressed.
+    @ViewBuilder private var explainer: some View {
+        let choices = narrator.choices
+        let explanation = narrator.explanations[machine]
+        let picked = choices.first { $0.placeKey == narratorServer } ?? choices.first
+        if let picked {
+            HStack(spacing: 8) {
+                Text("In plain words, by").font(.callout).foregroundStyle(.secondary)
+                Picker("Model", selection: Binding(get: { picked.placeKey }, set: { narratorServer = $0 })) {
+                    ForEach(choices) { Text("\($0.model) · \($0.engine)").tag($0.placeKey) }
+                }
+                .labelsHidden().fixedSize()
+                Button(explanation?.status == "working" ? "Asking…" : "Explain") {
+                    narrator.explain(machine: machine, name: name, findings: findings, stats: stats, server: picked.placeKey)
+                }
+                .disabled(explanation?.status == "working")
+            }
+        }
+        if let explanation, explanation.status != "working" {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(explanation.text).font(.callout)
+                    .foregroundStyle(explanation.status == "failed" ? Color.red : Color.primary)
+                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                if explanation.status == "done" {
+                    Text("Written by \(explanation.model) on \(explanation.engine). The findings above are what was measured; this is the model's reading of them and can be wrong."
+                         + (explanation.findings != findings.map(\.id) ? " The findings have changed since." : ""))
+                        .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.05)))
+        }
     }
 }
 
