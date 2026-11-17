@@ -47,16 +47,20 @@ struct MachineRoomView: View {
             // The feed stands beside the campus when there is room, and under it when there isn't.
             let wide = column >= 900
             let stageWidth = wide ? column - Self.feedWidth - Self.gap : column
+            // Beside the feed the stage is as tall as the window allows, so a large window gives the campus
+            // and the drawer its whole height. What is kept back is the line of totals, the legend, the note
+            // and the space around them.
+            let room = wide ? Double(page.size.height) - 250 : 0
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     totals
                     if wide {
                         HStack(alignment: .top, spacing: Self.gap) {
-                            stage(width: stageWidth)
+                            stage(width: stageWidth, room: room)
                             feed(lines: 9).frame(width: Self.feedWidth)
                         }
                     } else {
-                        stage(width: stageWidth)
+                        stage(width: stageWidth, room: room)
                         feed(lines: 6)
                     }
                     Text(scene.note).font(.caption).foregroundStyle(RoomColors.muted)
@@ -107,8 +111,8 @@ struct MachineRoomView: View {
 
     // MARK: The stage
 
-    private func stage(width: Double) -> some View {
-        let height = min(720, CampusProjection.height(scene: scene, width: width))
+    private func stage(width: Double, room: Double) -> some View {
+        let height = max(min(720, CampusProjection.height(scene: scene, width: width)), room)
         return VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 // The stage is lit from above and behind, as in the rendering.
@@ -254,7 +258,9 @@ struct MachineRoomView: View {
         .padding(12)
         .background(RoomColors.surface.opacity(0.97), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(RoomColors.ink.opacity(0.12)))
-        .offset(x: min(max(8, point.x + 16), CGFloat(max(8, stageWidth - 316))), y: max(8, point.y - 40))
+        // Beside the pointer, never under it: on its left when there is no room on its right.
+        .offset(x: point.x + 16 + 312 <= CGFloat(stageWidth) || point.x - 16 - 304 < 8 ? max(8, point.x + 16) : point.x - 16 - 304,
+                y: max(8, point.y - 40))
         .allowsHitTesting(false)
     }
 

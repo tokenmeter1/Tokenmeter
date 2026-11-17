@@ -95,6 +95,7 @@ Flickable {
 
         // What is running, in a line.
         RowLayout {
+            id: totalsRow
             Layout.fillWidth: true
             spacing: 12
             Flow {
@@ -158,7 +159,11 @@ Flickable {
             Canvas {
                 id: canvas
                 anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: page.scene && width > 0 ? Math.min(720, Painter.stageHeight(page.scene, width, 24)) : 320
+                // As tall as the campus needs, and, beside the feed, as tall as the window allows, so a large
+                // window gives the campus and the drawer its whole height rather than leaving it empty below.
+                readonly property real fitted: page.scene && width > 0 ? Math.min(720, Painter.stageHeight(page.scene, width, 24)) : 320
+                readonly property real spare: page.wide ? page.height - 40 - totalsRow.height - about.height - 2 * column.spacing - legendBar.height : 0
+                height: Math.max(fitted, spare)
                 readonly property real tick: page.moving ? page.clock : 0
                 onTickChanged: if (page.active) requestPaint()
                 onWidthChanged: requestPaint()
@@ -223,38 +228,10 @@ Flickable {
                 text: "No engine is running yet. Add one under Engines and a building goes up for it."
             }
 
-            // Hover: what the pointer is over, and the figures behind it.
-            MouseArea {
-                id: pointer
-                anchors.fill: canvas
-                hoverEnabled: true
-                property var overBuilding: null
-                property var overPlot: null
-                cursorShape: overBuilding || overPlot ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onPositionChanged: function (mouse) {
-                    if (!page.scene || !canvas.view) return
-                    var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
-                    var changed = (found ? found.id : "") !== (overBuilding ? overBuilding.id : "")
-                    overBuilding = found
-                    if (changed) canvas.requestPaint()
-                    overPlot = found ? null : Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
-                    card.x = Math.min(Math.max(8, mouse.x + 16), Math.max(8, stage.width - card.width - 8))
-                    card.y = Math.min(Math.max(8, mouse.y - 40), Math.max(8, canvas.height - card.height - 8))
-                }
-                onExited: { overBuilding = null; overPlot = null; canvas.requestPaint() }
-                // A click opens the drawer for whatever is under the pointer, and clicking the ground shuts it.
-                onClicked: function (mouse) {
-                    if (!page.scene || !canvas.view) return
-                    var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
-                    var id = found ? found.id : ""
-                    if (id === "") {
-                        var ground = Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
-                        id = ground ? ground.id : ""
-                    }
-                    page.opened = (id === "" || id === page.opened) ? "" : id
-                }
-            }
-
+            // The hover card. It follows the pointer, so nothing on it may react to the pointer: a tooltip of
+            // its own took the pointer away from the campus, which hid the card, which brought the pointer back,
+            // and the card flickered. So it stands under the pointer's area, where nothing reaches it, and beside
+            // the pointer, never beneath it. Where a figure came from is in the drawer a click opens.
             Rectangle {
                 id: card
                 readonly property var over: pointer.overBuilding ? pointer.overBuilding : pointer.overPlot
@@ -296,14 +273,45 @@ Flickable {
                             Label {
                                 text: modelData.text; font.pixelSize: 11; font.weight: Font.Medium
                                 color: modelData.known ? page.tone(modelData.tone) : page.colors.grey
-                                ToolTip.text: modelData.detail
-                                ToolTip.visible: hover.hovered && modelData.detail !== ""
-                                ToolTip.delay: 300
-                                HoverHandler { id: hover }
                             }
                             Item { Layout.fillWidth: true }
                         }
                     }
+                }
+            }
+
+            // Hover: what the pointer is over, and the figures behind it.
+            MouseArea {
+                id: pointer
+                anchors.fill: canvas
+                hoverEnabled: true
+                property var overBuilding: null
+                property var overPlot: null
+                cursorShape: overBuilding || overPlot ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onPositionChanged: function (mouse) {
+                    if (!page.scene || !canvas.view) return
+                    var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
+                    var changed = (found ? found.id : "") !== (overBuilding ? overBuilding.id : "")
+                    overBuilding = found
+                    if (changed) canvas.requestPaint()
+                    overPlot = found ? null : Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
+                    // The card stands beside the pointer, never under it: on the left when there is no room on
+                    // the right. A card under the pointer would cover what is being pointed at.
+                    var right = mouse.x + 16, left = mouse.x - 16 - card.width
+                    card.x = right + card.width + 8 <= stage.width || left < 8 ? Math.max(8, right) : left
+                    card.y = Math.min(Math.max(8, mouse.y - 40), Math.max(8, canvas.height - card.height - 8))
+                }
+                onExited: { overBuilding = null; overPlot = null; canvas.requestPaint() }
+                // A click opens the drawer for whatever is under the pointer, and clicking the ground shuts it.
+                onClicked: function (mouse) {
+                    if (!page.scene || !canvas.view) return
+                    var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
+                    var id = found ? found.id : ""
+                    if (id === "") {
+                        var ground = Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
+                        id = ground ? ground.id : ""
+                    }
+                    page.opened = (id === "" || id === page.opened) ? "" : id
                 }
             }
 
@@ -575,6 +583,7 @@ Flickable {
         }
 
         Label {
+            id: about
             Layout.fillWidth: true
             wrapMode: Text.Wrap; font.pixelSize: 11; color: page.colors.muted
             text: page.scene ? page.scene.note : ""
