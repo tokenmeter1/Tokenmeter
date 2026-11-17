@@ -1,40 +1,33 @@
 import SwiftUI
 
-/// The Machine Room page: every server as a room, with Gizmo the mechanic saying what it found. What there is to
-/// draw comes from `MachineRoom`; this animates it, and only while the page is showing.
+/// The Machine Room: an isometric campus. A plot is a machine, a building is an engine and the modules inside
+/// are its models. What there is to draw comes from `CampusScene`, which decides which parts of a building may
+/// be shown; this paints it, animates only what is really happening, and draws nothing while the page is shut.
 struct MachineRoomView: View {
-    @State private var scene = RoomScene(floors: [], mechanic: "", note: "")
-    /// Requests each room had finished at the last look, and when each newly finished one's parcel set off.
-    @State private var served: [String: Int] = [:]
-    @State private var leaving: [String: [Date]] = [:]
+    @State private var scene = CampusScene()
+    @State private var hover: Hovered?
+    /// Whether the page is the one showing. Nothing is drawn or polled while it isn't.
+    @State private var showing = false
+    @State private var motion = !Prefs.defaults.bool(forKey: MachineRoomView.stillKey)
     @ObservedObject private var gizmo = GizmoStore.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let stillKey = "machineRoomStill"
+    /// Where the pointer is, and what it is over.
+    private enum Hovered: Equatable {
+        case building(CampusScene.Building, at: CGPoint)
+        case plot(CampusScene.Plot, at: CGPoint)
+    }
 
     private let refresh = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
+    private var moving: Bool { motion && !reduceMotion && scene.moving }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 18) {
                 mechanic
-                ForEach(scene.floors) { floor in
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 8) {
-                            Text(floor.remote ? floor.name : "This Mac · \(floor.name)").font(.headline)
-                            if floor.remote { Image(systemName: "globe").font(.caption).foregroundStyle(.secondary) }
-                            Spacer(minLength: 0)
-                            if !floor.trouble.isEmpty { Text(floor.trouble).font(.callout).foregroundStyle(GizmoColors.orange) }
-                        }
-                        if floor.rooms.isEmpty {
-                            Text("No server is set up here yet.").font(.callout).foregroundStyle(.secondary)
-                        }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300, maximum: 360), spacing: 8, alignment: .top)], alignment: .leading, spacing: 8) {
-                            ForEach(floor.rooms) { room in
-                                RoomView(room: room, leaving: leaving["\(floor.id)/\(room.id)"] ?? [])
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .card()
-                }
+                stage
+                legend
                 Text(scene.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: Metrics.column, alignment: .leading)
@@ -43,164 +36,402 @@ struct MachineRoomView: View {
             .padding(.bottom, 48)
             .frame(maxWidth: .infinity)
         }
-        .onReceive(refresh) { _ in look() }
-        .onAppear { look() }
+        .onReceive(refresh) { _ in if showing { look() } }
+        .onAppear { showing = true; look() }
+        .onDisappear { showing = false }
     }
+
+    // MARK: The stage
+
+    private var stage: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 18).fill(RoomColors.background)
+            GeometryReader { geometry in
+                let size = geometry.size
+                Group {
+                    if moving {
+                        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+                            canvas(size: size, date: timeline.date)
+                        }
+                    } else {
+                        canvas(size: size, date: Date(timeIntervalSinceReferenceDate: 0))
+                    }
+                }
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let point): follow(point, size: size)
+                    case .ended: hover = nil
+                    }
+                }
+            }
+            if scene.buildings.isEmpty {
+                Text("No engine is running yet. Add one under Engines and a building goes up for it.")
+                    .font(.callout).foregroundStyle(RoomColors.ink.opacity(0.7))
+                    .padding(22)
+            }
+            hoverCard
+            motionButton
+        }
+        .frame(height: stageHeight)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+    }
+
+    /// Tall enough for the campus it holds, so the ground fills the stage instead of floating in it.
+    private var stageHeight: Double { CampusProjection.height(scene: scene, width: Metrics.column) }
+
+    private func canvas(size: CGSize, date: Date) -> some View {
+        Canvas { context, _ in
+            let view = CampusProjection(scene: scene, width: size.width, height: size.height)
+            let clock = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+            draw(&context, view: view, clock: moving ? clock : 0)
+        }
+    }
+
+    private func follow(_ point: CGPoint, size: CGSize) {
+        let view = CampusProjection(scene: scene, width: size.width, height: size.height)
+        let at = (x: Double(point.x), y: Double(point.y))
+        if let building = view.building(at: at, in: scene) {
+            hover = .building(building, at: point)
+        } else if let plot = view.plot(at: at, in: scene) {
+            hover = .plot(plot, at: point)
+        } else {
+            hover = nil
+        }
+    }
+
+    private var motionButton: some View {
+        VStack {
+            HStack {
+                Spacer(minLength: 0)
+                Button(motion ? "Motion on" : "Motion off") {
+                    motion.toggle()
+                    Prefs.defaults.set(!motion, forKey: Self.stillKey)
+                }
+                .buttonStyle(.plain)
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(RoomColors.surface, in: Capsule())
+                .foregroundStyle(RoomColors.ink.opacity(motion ? 0.9 : 0.55))
+                .help(reduceMotion ? "Reduce Motion is on in System Settings, so the campus is still." : "Stop everything moving.")
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+    }
+
+    // MARK: Gizmo's line, the legend and the hover card
 
     private var mechanic: some View {
         HStack(spacing: 18) {
             GizmoAvatar(stage: gizmo.ledger.stage, mood: GizmoMood(today: gizmo.today.total, typical: gizmo.typicalDay), accessories: gizmo.outfit)
                 .frame(width: 72, height: 72)
             VStack(alignment: .leading, spacing: 4) {
-                Text("MACHINE ROOM").font(.caption.weight(.bold)).foregroundStyle(GizmoColors.orange)
+                Text("MACHINE ROOM").font(.caption.weight(.bold)).foregroundStyle(RoomColors.amber)
                 Text("“\(scene.mechanic)”").font(.title3).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 22).padding(.vertical, 16)
-        .background(GizmoColors.night, in: RoundedRectangle(cornerRadius: 16))
+        .background(RoomColors.background, in: RoundedRectangle(cornerRadius: 16))
     }
 
-    /// Reads the rooms again, and sends a parcel down the belt for each request finished since the last look.
-    private func look() {
-        let next = MachineRoom.current
-        let now = Date()
-        for floor in next.floors {
-            for room in floor.rooms {
-                let key = "\(floor.id)/\(room.id)"
-                guard let count = room.served else { continue }
-                if let before = served[key], count > before {
-                    var parcels = (leaving[key] ?? []).filter { now.timeIntervalSince($0) < 1.6 }
-                    for index in 0..<min(count - before, 4) { parcels.append(now.addingTimeInterval(Double(index) * 0.25)) }
-                    leaving[key] = parcels
+    private var legend: some View {
+        HStack(spacing: 14) {
+            ForEach(scene.legend, id: \.label) { item in
+                HStack(spacing: 6) {
+                    Circle().fill(RoomColors.of(item.tone)).frame(width: 8, height: 8)
+                    Text(item.label).font(.caption).foregroundStyle(.secondary)
                 }
-                served[key] = count
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder private var hoverCard: some View {
+        switch hover {
+        case .building(let building, let point):
+            card(title: building.model, subtitle: "\(building.engine) · \(building.caption)",
+                 trouble: building.trouble, meters: building.meters, at: point)
+        case .plot(let plot, let point):
+            card(title: plot.name, subtitle: plot.detail, trouble: plot.trouble, meters: plot.meters, at: point)
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private func card(title: String, subtitle: String, trouble: String, meters: [CampusScene.Meter], at point: CGPoint) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.callout.weight(.semibold)).foregroundStyle(RoomColors.ink)
+            if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(RoomColors.ink.opacity(0.7)) }
+            if !trouble.isEmpty { Text(trouble).font(.caption.weight(.medium)).foregroundStyle(RoomColors.amber) }
+            Divider().overlay(RoomColors.ink.opacity(0.15))
+            ForEach(meters, id: \.name) { meter in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(meter.name).font(.caption).foregroundStyle(RoomColors.ink.opacity(0.6))
+                        .frame(width: 104, alignment: .leading)
+                    Text(meter.text).font(.caption.weight(.medium).monospacedDigit())
+                        .foregroundStyle(meter.known ? RoomColors.of(meter.tone) : RoomColors.grey)
+                    Spacer(minLength: 0)
+                }
+                .help(meter.detail)
             }
         }
+        .frame(width: 280, alignment: .leading)
+        .padding(12)
+        .background(RoomColors.surface.opacity(0.97), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(RoomColors.ink.opacity(0.12)))
+        .offset(x: min(max(8, point.x + 16), 420), y: max(8, point.y - 40))
+        .allowsHitTesting(false)
+    }
+
+    private func look() {
+        let next = CampusScene.current
         if next != scene { scene = next }
+    }
+
+    // MARK: Painting the campus
+
+    /// The building the pointer is over, if any.
+    private var hoveredID: String {
+        if case .building(let building, _) = hover { return building.id }
+        return ""
+    }
+
+    private func draw(_ context: inout GraphicsContext, view: CampusProjection, clock: Double) {
+        for plot in scene.plots.sorted(by: { $0.x + $0.y < $1.x + $1.y }) {
+            draw(plot: plot, &context, view: view)
+        }
+        let order = scene.buildings.sorted { $0.x + $0.y < $1.x + $1.y }
+        for building in order { draw(building: building, &context, view: view, clock: clock) }
+        // Every label after every building, so a name is never hidden behind the roof in front of it.
+        for plot in scene.plots { label(plot: plot, &context, view: view) }
+        for building in order { label(building: building, &context, view: view, clock: clock) }
+    }
+
+    private func point(_ view: CampusProjection, _ x: Double, _ y: Double, _ z: Double = 0) -> CGPoint {
+        let found = view.point(x, y, z)
+        return CGPoint(x: found.x, y: found.y)
+    }
+
+    /// One machine's ground.
+    private func draw(plot: CampusScene.Plot, _ context: inout GraphicsContext, view: CampusProjection) {
+        var ground = Path()
+        ground.move(to: point(view, plot.x, plot.y))
+        ground.addLine(to: point(view, plot.x + plot.width, plot.y))
+        ground.addLine(to: point(view, plot.x + plot.width, plot.y + plot.depth))
+        ground.addLine(to: point(view, plot.x, plot.y + plot.depth))
+        ground.closeSubpath()
+        let tone = RoomColors.of(plot.tone)
+        context.fill(ground, with: .color(RoomColors.surface.opacity(plot.online ? 0.9 : 0.55)))
+        context.stroke(ground, with: .color(tone.opacity(plot.online ? 0.55 : 0.3)),
+                       style: StrokeStyle(lineWidth: 1.5, dash: plot.online ? [] : [5, 4]))
+
+    }
+
+    /// A machine's name and figures, on the ground in front of its plot (or behind it, for a plot in the far
+    /// row), where no building stands.
+    private func label(plot: CampusScene.Plot, _ context: inout GraphicsContext, view: CampusProjection) {
+        // Under the plot's lowest corner for a near plot, above its highest for a far one: the one piece of
+        // ground outside the plot where nothing is ever built.
+        let corner = plot.labelAhead ? point(view, plot.x + plot.width, plot.y + plot.depth)
+            : point(view, plot.x, plot.y)
+        var lines: [(String, Color)] = []
+        var name = plot.name
+        if !plot.detail.isEmpty { name += " · \(plot.detail)" }
+        lines.append((name, RoomColors.ink.opacity(0.85)))
+        var figures = plot.meters.filter(\.known).map { "\($0.name) \($0.text)" }.joined(separator: "  ·  ")
+        if !plot.online { figures = "Not answering" }
+        if !figures.isEmpty { lines.append((figures, RoomColors.ink.opacity(0.5))) }
+        if !plot.trouble.isEmpty { lines.append((plot.trouble, RoomColors.of(plot.tone))) }
+        for (index, line) in (plot.labelAhead ? lines : lines.reversed()).enumerated() {
+            let step = Double(index) * 15 + 8
+            let at = CGPoint(x: corner.x, y: plot.labelAhead ? corner.y + step : corner.y - step)
+            let text = Text(line.0).font(index == 0 ? .caption.weight(.semibold) : .caption2).foregroundColor(line.1)
+            context.draw(text, at: at, anchor: plot.labelAhead ? .top : .bottom)
+        }
+    }
+
+    /// One engine's building: a block as tall as the requests it serves at once, its desks in front of it, the
+    /// queue at the gate and the tokens it writes leaving along the ground.
+    private func draw(building: CampusScene.Building, _ context: inout GraphicsContext, view: CampusProjection, clock: Double) {
+        let tone = RoomColors.of(building.tone)
+        let half = building.footprint / 2
+        let height = Double(building.storeys) * CampusProjection.storey
+        let x = building.x, y = building.y
+
+        func corner(_ dx: Double, _ dy: Double, _ z: Double = 0) -> CGPoint { point(view, x + dx, y + dy, z) }
+
+        // The two walls that face the viewer, then the roof.
+        var right = Path()
+        right.move(to: corner(half, -half))
+        right.addLine(to: corner(half, half))
+        right.addLine(to: corner(half, half, height))
+        right.addLine(to: corner(half, -half, height))
+        right.closeSubpath()
+        var left = Path()
+        left.move(to: corner(-half, half))
+        left.addLine(to: corner(half, half))
+        left.addLine(to: corner(half, half, height))
+        left.addLine(to: corner(-half, half, height))
+        left.closeSubpath()
+        var roof = Path()
+        roof.move(to: corner(-half, -half, height))
+        roof.addLine(to: corner(half, -half, height))
+        roof.addLine(to: corner(half, half, height))
+        roof.addLine(to: corner(-half, half, height))
+        roof.closeSubpath()
+
+        let lit = building.state == "loading" && clock > 0
+            ? 0.4 + 0.35 * (0.5 + 0.5 * sin(clock * 3)) : building.lit
+        context.fill(left, with: .color(RoomColors.surface.opacity(0.95)))
+        context.fill(right, with: .color(RoomColors.surface.opacity(0.78)))
+        context.fill(roof, with: .color(tone.opacity(0.18 + 0.5 * lit)))
+        for wall in [left, right] {
+            context.stroke(wall, with: .color(tone.opacity(building.state == "dark" ? 0.35 : 0.8)), lineWidth: 1.2)
+        }
+        context.stroke(roof, with: .color(tone.opacity(0.9)), lineWidth: 1.2)
+
+        // Windows: one row per storey, lit as much as the building is working.
+        for storey in 0..<building.storeys {
+            let z = height * (Double(storey) + 0.55) / Double(building.storeys)
+            for across in stride(from: -half + 0.25, through: half - 0.25, by: 0.45) {
+                let at = corner(half, across, z)
+                let rect = CGRect(x: at.x - 2, y: at.y - 3.4, width: 4, height: 5)
+                context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(tone.opacity(0.25 + 0.6 * lit)))
+            }
+        }
+
+        // The desks, in front of the building: a filled pip for each request being answered, an outlined one
+        // for a desk standing empty. A building whose engine never says how many it serves at once has none.
+        if building.desks > 0 {
+            let start = -half + 0.1, step = min(0.34, (building.footprint - 0.2) / Double(max(1, building.desks)))
+            for desk in 0..<building.desks {
+                let at = corner(start + Double(desk) * step, half + 0.45)
+                let busy = desk < building.busy
+                let rect = CGRect(x: at.x - 4, y: at.y - 2.8, width: 8, height: 5.6)
+                let shape = Path(roundedRect: rect, cornerRadius: 1.5)
+                if busy {
+                    context.fill(shape, with: .color(RoomColors.violet))
+                } else {
+                    context.fill(shape, with: .color(RoomColors.ink.opacity(0.10)))
+                    context.stroke(shape, with: .color(RoomColors.ink.opacity(0.42)), lineWidth: 1)
+                }
+            }
+        } else if building.activityUnknown {
+            // The engine says a model is loaded and nothing about the work on it: say so rather than draw
+            // empty desks that would read as "nothing is happening".
+            let at = corner(0, half + 0.5)
+            context.draw(Text("activity not reported").font(.caption2).foregroundColor(RoomColors.grey),
+                         at: at, anchor: .top)
+        }
+
+        // The queue at the gate: a parcel for each request waiting, and a count when they don't all fit.
+        if building.queue > 0 {
+            let shown = min(building.queue, CampusScene.mostParcels)
+            for place in 0..<shown {
+                let wobble = clock > 0 ? sin(clock * 2.5 + Double(place)) * 0.02 : 0
+                let at = corner(-half - 0.35 - Double(place) * 0.3 + wobble, half + 0.1)
+                parcel(&context, at: at, color: RoomColors.amber)
+            }
+            if building.queue > shown {
+                let at = corner(-half - 0.35 - Double(shown) * 0.3, half + 0.1)
+                context.draw(Text("+\(building.queue - shown)").font(.caption2.weight(.bold)).foregroundColor(RoomColors.amber),
+                             at: CGPoint(x: at.x - 6, y: at.y), anchor: .trailing)
+            }
+        }
+
+        // The tokens being written: dots leaving along the ground to the right.
+        if building.streamDots > 0 {
+            let span = 1.9
+            for dot in 0..<building.streamDots {
+                let along = clock > 0
+                    ? (clock * building.streamSpeed / span + Double(dot) / Double(building.streamDots)).truncatingRemainder(dividingBy: 1)
+                    : Double(dot) / Double(building.streamDots)
+                let at = corner(half + 0.25 + along * span, -half + 0.3)
+                let fade = min(1, (1 - along) * 2.5)
+                context.fill(Path(ellipseIn: CGRect(x: at.x - 2.2, y: at.y - 2.2, width: 4.4, height: 4.4)),
+                             with: .color(RoomColors.blue.opacity(fade)))
+            }
+        }
+
+    }
+
+    /// A building's name, its one line, its chips and the Doctor's mark, painted after every building.
+    private func label(building: CampusScene.Building, _ context: inout GraphicsContext, view: CampusProjection, clock: Double) {
+        let half = building.footprint / 2
+        let height = Double(building.storeys) * CampusProjection.storey
+        func corner(_ dx: Double, _ dy: Double, _ z: Double = 0) -> CGPoint { point(view, building.x + dx, building.y + dy, z) }
+
+        // Above the roof: the ground in front of a building holds its desks, its queue and often the roof of
+        // the building in front, while the air above it is almost always empty.
+        let at = corner(0, 0, height + 0.3)
+        let name = context.resolve(Text(building.model).font(.caption.weight(.semibold))
+            .foregroundColor(building.state == "dark" ? RoomColors.grey : RoomColors.ink))
+        let size = name.measure(in: CGSize(width: 260, height: 40))
+        // A plate behind the name, so a label that lands on a roof is still readable.
+        let plate = CGRect(x: at.x - size.width / 2 - 5, y: at.y - size.height - 3, width: size.width + 10, height: size.height + 3)
+        context.fill(Path(roundedRect: plate, cornerRadius: 4), with: .color(RoomColors.background.opacity(0.82)))
+        context.draw(name, at: at, anchor: .bottom)
+        // The figures belong to the pointer: spelling them out under every building at once would bury the
+        // campus in text.
+        if building.id == hoveredID {
+            let caption = context.resolve(Text("\(building.engine) · \(building.caption)").font(.caption2)
+                .foregroundColor(RoomColors.ink.opacity(0.75)))
+            let captionSize = caption.measure(in: CGSize(width: 320, height: 40))
+            let over = CGPoint(x: at.x, y: at.y - size.height - 5)
+            let back = CGRect(x: over.x - captionSize.width / 2 - 5, y: over.y - captionSize.height - 3,
+                              width: captionSize.width + 10, height: captionSize.height + 3)
+            context.fill(Path(roundedRect: back, cornerRadius: 4), with: .color(RoomColors.background.opacity(0.82)))
+            context.draw(caption, at: over, anchor: .bottom)
+        }
+
+        var above = CGPoint(x: at.x, y: at.y - size.height - (building.id == hoveredID ? 34 : 14))
+        for badge in building.badges {
+            context.draw(Text(badge).font(.caption2.weight(.medium)).foregroundColor(RoomColors.blue),
+                         at: above, anchor: .center)
+            above.y -= 13
+        }
+        if !building.trouble.isEmpty {
+            let radius = 8 + (clock > 0 ? sin(clock * 4) * 0.7 : 0)
+            let mark = corner(-half, -half, height + 0.2)
+            context.fill(Path(ellipseIn: CGRect(x: mark.x - radius, y: mark.y - radius, width: radius * 2, height: radius * 2)),
+                         with: .color(RoomColors.of(building.tone)))
+            context.draw(Text("!").font(.caption.weight(.bold)).foregroundColor(RoomColors.background), at: mark)
+        }
+    }
+
+    /// A parcel: a small box with a band across it.
+    private func parcel(_ context: inout GraphicsContext, at point: CGPoint, color: Color) {
+        let rect = CGRect(x: point.x - 5, y: point.y - 5, width: 10, height: 10)
+        context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
+        var band = Path()
+        band.move(to: CGPoint(x: rect.minX, y: point.y))
+        band.addLine(to: CGPoint(x: rect.maxX, y: point.y))
+        context.stroke(band, with: .color(RoomColors.background.opacity(0.5)), lineWidth: 1)
     }
 }
 
-/// One server's room.
-private struct RoomView: View {
-    let room: RoomScene.Room
-    let leaving: [Date]
+/// The Machine Room's palette as SwiftUI colours. The room is always dark, whatever the system theme, because
+/// the campus is lit from inside.
+enum RoomColors {
+    static let background = color(RoomPalette.background)
+    static let surface = color(RoomPalette.surface)
+    static let violet = color(RoomPalette.violet)
+    static let blue = color(RoomPalette.blue)
+    static let green = color(RoomPalette.green)
+    static let amber = color(RoomPalette.amber)
+    static let red = color(RoomPalette.red)
+    static let grey = color(RoomPalette.grey)
+    static let ink = color(RoomPalette.ink)
 
-    @Environment(\.colorScheme) private var scheme
+    /// The colour a tone name stands for, as the scene names it.
+    static func of(_ tone: String) -> Color { color(RoomPalette.color(tone)) }
 
-    var body: some View {
-        VStack(spacing: 2) {
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
-                Canvas { context, size in
-                    draw(&context, size: size, date: timeline.date)
-                }
-            }
-            .frame(height: 170)
-            Text(room.model.isEmpty ? room.name : room.model).font(.callout.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                .foregroundStyle(room.state == "dark" ? Color.secondary : Color.primary)
-            Text((room.model.isEmpty ? "" : room.name + " · ") + room.caption).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            if !room.trouble.isEmpty {
-                Text(room.trouble).font(.caption).foregroundStyle(GizmoColors.orange).multilineTextAlignment(.center)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 8)
-    }
-
-    private func ink(_ opacity: Double) -> Color { (scheme == .dark ? Color.white : Color.black).opacity(opacity) }
-
-    /// A parcel: a small box with a band across it.
-    private func box(_ context: inout GraphicsContext, x: Double, y: Double, size: Double, color: Color, opacity: Double = 1) {
-        let rect = CGRect(x: x - size / 2, y: y - size / 2, width: size, height: size)
-        context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color.opacity(opacity)))
-        var band = Path()
-        band.move(to: CGPoint(x: rect.minX, y: y))
-        band.addLine(to: CGPoint(x: rect.maxX, y: y))
-        context.stroke(band, with: .color(Color.black.opacity(0.25 * opacity)), lineWidth: 1)
-    }
-
-    private func draw(_ context: inout GraphicsContext, size: CGSize, date: Date) {
-        let t = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
-        let width = Double(size.width), height = Double(size.height)
-        let left = 78.0, right = width - 78, top = 14.0, bottom = height - 24, floor = bottom - 14
-        let dark = room.state == "dark", working = room.state == "working", loading = room.state == "loading"
-
-        // The room: walls, a lit or unlit inside, and doors on both sides.
-        let walls = Path(roundedRect: CGRect(x: left, y: top, width: right - left, height: bottom - top), cornerRadius: 8)
-        context.fill(walls, with: .color(working ? GizmoColors.purple.opacity(0.10) : ink(dark ? 0.02 : 0.05)))
-        let outline: Color = loading ? GizmoColors.blue.opacity(0.45 + 0.4 * sin(t * 4)) : ink(dark ? 0.18 : 0.35)
-        context.stroke(walls, with: .color(outline), style: StrokeStyle(lineWidth: 1.5, dash: dark ? [4, 4] : []))
-        context.blendMode = .clear
-        context.fill(Path(CGRect(x: left - 2, y: floor - 26, width: 4, height: 30)), with: .color(.black))
-        context.fill(Path(CGRect(x: right - 2, y: floor - 26, width: 4, height: 30)), with: .color(.black))
-        context.blendMode = .normal
-
-        // The ground outside, and the belt tokens leave on.
-        var ground = Path()
-        ground.move(to: CGPoint(x: 4, y: floor + 5))
-        ground.addLine(to: CGPoint(x: left, y: floor + 5))
-        context.stroke(ground, with: .color(ink(0.18)), lineWidth: 1)
-        var belt = Path()
-        belt.move(to: CGPoint(x: right, y: floor + 5))
-        belt.addLine(to: CGPoint(x: width - 4, y: floor + 5))
-        context.stroke(belt, with: .color(ink(0.3)), lineWidth: 2)
-
-        // Desks, four to a row; a busy one has a parcel being worked on.
-        let desks = room.desks, perRow = min(desks, 4), rows = (desks + 3) / 4
-        let gap = (right - left) / Double(perRow + 1)
-        for index in 0..<desks {
-            let x = left + gap * Double(index % 4 + 1)
-            let y = rows == 1 ? floor - 22 : top + 44 + Double(index / 4) * 52
-            let busy = index < room.busy
-            let color = busy ? GizmoColors.purple : ink(dark ? 0.08 : 0.16)
-            context.fill(Path(roundedRect: CGRect(x: x - 15, y: y, width: 30, height: 6), cornerRadius: 2), with: .color(color))
-            context.fill(Path(CGRect(x: x - 12, y: y + 6, width: 3, height: 12)), with: .color(color))
-            context.fill(Path(CGRect(x: x + 9, y: y + 6, width: 3, height: 12)), with: .color(color))
-            guard busy else { continue }
-            box(&context, x: x, y: y - 8 - abs(sin(t * 5 + Double(index))) * 2, size: 13, color: GizmoColors.gold)
-            // The words being written rise off it.
-            for dot in 0..<3 {
-                let rise = (t * 0.9 + Double(dot) / 3 + Double(index) * 0.17).truncatingRemainder(dividingBy: 1)
-                let circle = Path(ellipseIn: CGRect(x: x - 5 + Double(dot) * 5 - 1.6, y: y - 18 - rise * 14 - 1.6, width: 3.2, height: 3.2))
-                context.fill(circle, with: .color(GizmoColors.blue.opacity(1 - rise)))
-            }
-        }
-
-        // The line at the door: one parcel a waiting request, the count when they don't all fit.
-        let shown = min(room.waiting, 4)
-        for place in 0..<shown {
-            box(&context, x: left - 14 - Double(place) * 16 + sin(t * 3 + Double(place)) * 1.2, y: floor - 3, size: 12, color: GizmoColors.orange)
-        }
-        if room.waiting > shown {
-            context.draw(Text("+\(room.waiting - shown)").font(.caption.weight(.bold)).foregroundColor(GizmoColors.orange),
-                         at: CGPoint(x: 4, y: floor - 20), anchor: .leading)
-        }
-
-        // Tokens on the belt: more of them, moving faster, the faster the server writes.
-        if room.flow > 0 {
-            let dots = max(2, min(7, Int((log(room.flow + 1) * 1.4).rounded())))
-            let speed = 0.35 + min(1.2, room.flow / 80), span = width - 6 - right
-            for dot in 0..<dots {
-                let along = (t * speed + Double(dot) / Double(dots)).truncatingRemainder(dividingBy: 1)
-                let circle = Path(ellipseIn: CGRect(x: right + 2 + along * span - 2.2, y: floor - 2.2, width: 4.4, height: 4.4))
-                context.fill(circle, with: .color(GizmoColors.blue.opacity(min(1, (1 - along) * 3))))
-            }
-        }
-        // A finished request leaves as a parcel.
-        for start in leaving {
-            let gone = date.timeIntervalSince(start) / 1.4
-            guard gone >= 0, gone <= 1 else { continue }
-            box(&context, x: right + 6 + gone * (width - 14 - right), y: floor - 3, size: 12, color: .green, opacity: min(1, (1 - gone) * 4))
-        }
-
-        // Gizmo's wrench marks a room the Doctor has something to say about.
-        if !room.trouble.isEmpty {
-            let x = right - 16, y = top + 16, radius = 10 + sin(t * 4) * 0.8
-            context.fill(Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)), with: .color(GizmoColors.orange))
-            context.draw(Text("!").font(.callout.weight(.bold)).foregroundColor(.white), at: CGPoint(x: x, y: y))
-        }
-        if dark {
-            context.draw(Text("lights off").font(.caption).foregroundColor(ink(0.4)), at: CGPoint(x: width / 2, y: top + (bottom - top) / 2))
-        }
+    /// A "#rrggbb" string as a colour.
+    static func color(_ hex: String) -> Color {
+        let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+        let value = UInt32(digits, radix: 16) ?? 0
+        return Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255,
+                     blue: Double(value & 0xFF) / 255)
     }
 }

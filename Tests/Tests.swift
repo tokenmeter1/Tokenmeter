@@ -53,6 +53,7 @@ enum Tests {
         battles()
         machineRoom()
         facilities()
+        campusScene()
         traces()
         digDeeper()
         phaseHistory()

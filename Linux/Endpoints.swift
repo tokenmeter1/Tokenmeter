@@ -503,6 +503,9 @@ extension TokenmeterService {
     /// `GET /room/campus`: the campus as the redesigned Machine Room draws it. Every figure carries whether it
     /// may be drawn and where it came from, so the KDE app leaves a part out rather than inventing it.
     private struct CampusAnswer: Encodable {
+        /// Where every plot and building stands and which of its parts may be drawn, so the KDE painter only
+        /// has to paint it.
+        let scene: CampusScene
         let campus: CampusState
         /// The latest events, newest last, for the activity feed.
         let feed: [RoomEvent]
@@ -511,6 +514,7 @@ extension TokenmeterService {
         let recordedFrom: Date?
 
         @MainActor init() {
+            scene = CampusScene.current
             campus = CampusStore.shared.current()
             feed = CampusStore.shared.feed
             recordedFrom = RoomRecorder.shared.recent.first?.at
