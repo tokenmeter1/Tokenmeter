@@ -337,6 +337,42 @@ Flickable {
             }
         }
 
+        // Efficiency specialties: titles for working well, beside the stars for working much.
+        Card {
+            Layout.fillWidth: true
+            visible: page.gizmo !== null && (page.gizmo.specialties || []).length > 0
+            Column {
+                width: parent.width; spacing: 12
+                Label { text: "Specialties"; font.bold: true }
+                Label { text: page.gizmo ? page.gizmo.specialtiesNote || "" : ""; font.pixelSize: 11; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+                Repeater {
+                    model: page.gizmo ? page.gizmo.specialties || [] : []
+                    Column {
+                        id: specialty
+                        // The inner repeater's own modelData hides this one.
+                        readonly property int tier: modelData.tier
+                        width: parent.width; spacing: 4
+                        RowLayout {
+                            width: parent.width; spacing: 8
+                            Label { text: modelData.title; font.weight: Font.DemiBold; opacity: specialty.tier > 0 ? 1 : 0.6 }
+                            Repeater {
+                                model: 3
+                                Rectangle { width: 7; height: 7; radius: 3.5; color: index < specialty.tier ? page.colors.gold : page.faint(0.15) }
+                            }
+                            Item { Layout.fillWidth: true }
+                            Label { text: modelData.today; font.pixelSize: 10; opacity: 0.6; visible: text !== "" }
+                        }
+                        Label { text: modelData.rule + "."; font.pixelSize: 11; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+                        Rectangle {
+                            width: parent.width; height: 6; radius: 3; color: page.faint(0.08)
+                            Rectangle { width: parent.width * modelData.fraction; height: parent.height; radius: 3; color: page.colors.green }
+                        }
+                        Label { text: modelData.detail; font.pixelSize: 11; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+                    }
+                }
+            }
+        }
+
         Card {
             Layout.fillWidth: true
             visible: page.gizmo !== null

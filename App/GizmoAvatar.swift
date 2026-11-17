@@ -117,6 +117,38 @@ struct GizmoAvatar: View {
                     .fill(GizmoColors.gold)
                 Capsule().fill(GizmoColors.gold).frame(width: 60, height: 6).position(x: 66, y: 32)
             }
+            if wears(.wizardHat) {
+                Path { p in
+                    p.move(to: CGPoint(x: 46, y: 32)); p.addLine(to: CGPoint(x: 66, y: 0)); p.addLine(to: CGPoint(x: 86, y: 32)); p.closeSubpath()
+                }.fill(GizmoColors.purple)
+                Capsule().fill(GizmoColors.purple).frame(width: 56, height: 6).position(x: 66, y: 32)
+                Circle().fill(GizmoColors.gold).frame(width: 5, height: 5).position(x: 66, y: 20)
+            }
+            if wears(.leafSprout) {
+                Path { p in p.move(to: CGPoint(x: 92, y: 30)); p.addLine(to: CGPoint(x: 98, y: 16)) }
+                    .stroke(Color.green, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                Ellipse().fill(Color.green).frame(width: 14, height: 8).position(x: 104, y: 13)
+                Ellipse().fill(Color.green).frame(width: 10, height: 6).position(x: 93, y: 12)
+            }
+            if wears(.slayerSword) {
+                Path { p in p.move(to: CGPoint(x: 104, y: 44)); p.addLine(to: CGPoint(x: 122, y: 14)) }
+                    .stroke(Color(white: 0.8), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                Path { p in p.move(to: CGPoint(x: 98, y: 38)); p.addLine(to: CGPoint(x: 110, y: 46)) }
+                    .stroke(GizmoColors.gold, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            }
+            if wears(.lantern) {
+                Path { p in p.move(to: CGPoint(x: 118, y: 82)); p.addLine(to: CGPoint(x: 118, y: 90)) }
+                    .stroke(Color(white: 0.55), lineWidth: 2)
+                RoundedRectangle(cornerRadius: 3).fill(GizmoColors.gold)
+                    .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color(white: 0.55), lineWidth: 2))
+                    .frame(width: 12, height: 16).position(x: 118, y: 98)
+            }
+            if wears(.wrench) {
+                Path { p in p.move(to: CGPoint(x: 114, y: 108)); p.addLine(to: CGPoint(x: 120, y: 84)) }
+                    .stroke(Color(white: 0.8), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                Path { p in p.addArc(center: CGPoint(x: 121, y: 80), radius: 5, startAngle: .degrees(36), endAngle: .degrees(252), clockwise: false) }
+                    .stroke(Color(white: 0.8), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            }
             if wears(.crown) {
                 Path { p in
                     p.move(to: CGPoint(x: 50, y: 30)); p.addLine(to: CGPoint(x: 50, y: 16)); p.addLine(to: CGPoint(x: 58, y: 24))
@@ -209,7 +241,7 @@ struct GizmoWardrobe: View {
     @ObservedObject private var gizmo = GizmoStore.shared
 
     var body: some View {
-        let unlocked = Set(gizmo.ledger.accessories)
+        let unlocked = Set(gizmo.unlockedAccessories)
         let worn = Set(gizmo.outfit)
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Wardrobe", detail: "\(unlocked.count) of \(GizmoAccessory.allCases.count) unlocked · one per slot")
@@ -221,7 +253,7 @@ struct GizmoWardrobe: View {
                             Image(systemName: owned ? accessory.symbol : "lock.fill").frame(width: 18)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(accessory.rawValue).font(.callout).lineLimit(1)
-                                Text(owned ? (wearing ? "Wearing" : "In the closet") : "Level \(accessory.level)")
+                                Text(owned ? (wearing ? "Wearing" : "In the closet") : accessory.unlockedBy)
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
@@ -235,7 +267,7 @@ struct GizmoWardrobe: View {
                     .foregroundStyle(owned ? Color.primary : Color.secondary)
                     .disabled(!owned)
                     .help(owned ? (wearing ? "Take off the \(accessory.rawValue)" : "Wear the \(accessory.rawValue)")
-                          : "Unlocks at level \(accessory.level)")
+                          : "Unlocks at \(accessory.unlockedBy)")
                 }
             }
         }

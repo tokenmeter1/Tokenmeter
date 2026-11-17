@@ -41,6 +41,7 @@ struct GizmoView: View {
                     achievementsCard(ledger).frame(maxWidth: .infinity, alignment: .topLeading).card()
                 }
                 announcement(today: today, ledger: ledger).card()
+                if !gizmo.specialties.isEmpty { specialtiesCard(gizmo.specialties).card() }
                 GizmoWardrobe().card()
             }
             .frame(maxWidth: Metrics.column, alignment: .leading)
@@ -86,6 +87,34 @@ struct GizmoView: View {
         return parts.joined(separator: " · ")
     }
 
+    // MARK: Specialties
+
+    /// Titles for working well, beside the stars for working much.
+    private func specialtiesCard(_ specialties: [GizmoSpecialtyProgress]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Specialties")
+            Text(GizmoSpecialtyText.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ForEach(specialties) { progress in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(progress.title ?? progress.specialty.titles[0]).font(.callout.weight(.semibold))
+                            .foregroundStyle(progress.tier > 0 ? Color.primary : Color.secondary)
+                        HStack(spacing: 3) {
+                            ForEach(0..<3, id: \.self) { index in
+                                Circle().fill(index < progress.tier ? GizmoColors.gold : Color.primary.opacity(0.15)).frame(width: 7, height: 7)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Text(GizmoSpecialtyText.today(progress)).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    Text(progress.specialty.rule + ".").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    ProgressView(value: progress.fraction).tint(.green)
+                    Text(GizmoSpecialtyText.detail(progress)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     // MARK: New since last visit
 
     private func newAwardsCard(_ awards: [GizmoAward]) -> some View {
@@ -115,7 +144,7 @@ struct GizmoView: View {
                         : gizmo.missionGoldToday > 0 ? "\(rewards.gold) from stars, \(gizmo.missionGoldToday) from missions"
                         : "1 for every \(GizmoEconomy.starsPerGold) stars")
             StarTile(title: "LIFETIME", value: compactTokens(ledger.lifetime), color: nil,
-                     detail: "\((ledger.gold + gizmo.missionGold).formatted()) gold · \(ledger.trophies) \(ledger.trophies == 1 ? "trophy" : "trophies")")
+                     detail: "\((ledger.gold + gizmo.missionGold + gizmo.specialtyGold).formatted()) gold · \(ledger.trophies) \(ledger.trophies == 1 ? "trophy" : "trophies")")
         }
     }
 

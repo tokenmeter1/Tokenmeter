@@ -59,6 +59,7 @@ enum TokenmeterService {
                     MachineMonitor.shared.save(wait: true)
                     RequestLogStore.shared.flush(wait: true)
                     ActivityStore.shared.save(wait: true)
+                    DoctorLog.shared.save(wait: true)
                     Prefs.defaults.synchronize()
                 }
                 exit(0)

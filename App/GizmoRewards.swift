@@ -300,19 +300,26 @@ enum GizmoAccessory: String, CaseIterable, Identifiable {
     case jetpack = "Jetpack"
     case halo = "Halo"
     case secondHalo = "Second Halo"
+    // Earned by a specialty's second title, not by a level.
+    case wizardHat = "Wizard Hat"
+    case leafSprout = "Leaf Sprout"
+    case slayerSword = "Slayer's Sword"
+    case lantern = "Night Lantern"
+    case wrench = "Trusty Wrench"
 
-    enum Slot: String, CaseIterable { case antenna, head, ears, face, neck, back, above }
+    enum Slot: String, CaseIterable { case antenna, head, ears, face, neck, back, above, hand }
 
     var id: String { rawValue }
 
     var slot: Slot {
         switch self {
-        case .spareAntenna: return .antenna
-        case .hardHat, .crown: return .head
+        case .spareAntenna, .leafSprout: return .antenna
+        case .hardHat, .crown, .wizardHat: return .head
+        case .lantern, .wrench: return .hand
         case .headphones: return .ears
         case .monocle: return .face
         case .scarf: return .neck
-        case .cape, .jetpack: return .back
+        case .cape, .jetpack, .slayerSword: return .back
         case .halo, .secondHalo: return .above
         }
     }
@@ -328,11 +335,24 @@ enum GizmoAccessory: String, CaseIterable, Identifiable {
         case .crown: return "crown"
         case .jetpack: return "flame"
         case .halo, .secondHalo: return "circle.dashed"
+        case .wizardHat: return "wand.and.stars"
+        case .leafSprout: return "leaf"
+        case .slayerSword: return "moon.zzz"
+        case .lantern: return "lightbulb"
+        case .wrench: return "wrench.adjustable"
         }
     }
 
-    /// The level that unlocks it, 1-based.
+    /// The level that unlocks it, 1-based; meaningless for one a specialty unlocks.
     var level: Int { (GizmoLevels.levels.firstIndex { $0.accessory == rawValue } ?? 0) + 1 }
+
+    /// The specialty whose second title unlocks it, for the ones no level does.
+    var specialty: GizmoSpecialty? { GizmoSpecialty.allCases.first { $0.accessory == self } }
+
+    /// What unlocks it: "Level 4", or a specialty's title such as "Cache Whisperer".
+    var unlockedBy: String {
+        specialty.map { $0.titles[GizmoSpecialty.accessoryTier - 1] } ?? "Level \(level)"
+    }
 
     /// What Gizmo wears: in each slot the chosen accessory, else the newest one unlocked, unless the slot is
     /// set to "none".

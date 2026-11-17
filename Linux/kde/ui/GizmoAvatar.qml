@@ -173,6 +173,29 @@ Item {
                 ctx.fillStyle = colors.gold; ctx.fill()
                 rounded(ctx, 66, 32, 60, 6, 3); ctx.fill()
             }
+            if (wears("Wizard Hat")) {
+                shape(ctx, [[46, 32], [66, 0], [86, 32]], true); ctx.fillStyle = colors.purple; ctx.fill()
+                rounded(ctx, 66, 32, 56, 6, 3); ctx.fill()
+                disc(ctx, 66, 20, 5); ctx.fillStyle = colors.gold; ctx.fill()
+            }
+            if (wears("Leaf Sprout")) {
+                shape(ctx, [[92, 30], [98, 16]], false); ctx.strokeStyle = "#3fb950"; ctx.lineWidth = 3; ctx.stroke()
+                oval(ctx, 104, 13, 14, 8); ctx.fillStyle = "#3fb950"; ctx.fill()
+                oval(ctx, 93, 12, 10, 6); ctx.fill()
+            }
+            if (wears("Slayer's Sword")) {
+                shape(ctx, [[104, 44], [122, 14]], false); ctx.strokeStyle = "#c9ced6"; ctx.lineWidth = 4; ctx.stroke()
+                shape(ctx, [[98, 38], [110, 46]], false); ctx.strokeStyle = colors.gold; ctx.lineWidth = 3; ctx.stroke()
+            }
+            if (wears("Night Lantern")) {
+                shape(ctx, [[118, 82], [118, 90]], false); ctx.strokeStyle = "#8c8c8c"; ctx.lineWidth = 2; ctx.stroke()
+                rounded(ctx, 118, 98, 12, 16, 3); ctx.fillStyle = colors.gold; ctx.fill()
+                ctx.strokeStyle = "#8c8c8c"; ctx.lineWidth = 2; ctx.stroke()
+            }
+            if (wears("Trusty Wrench")) {
+                shape(ctx, [[114, 108], [120, 84]], false); ctx.strokeStyle = "#c9ced6"; ctx.lineWidth = 4; ctx.stroke()
+                ctx.beginPath(); ctx.arc(121, 80, 5, 0.2 * Math.PI, 1.4 * Math.PI, false); ctx.lineWidth = 3; ctx.stroke()
+            }
             if (wears("Tiny Crown")) {
                 shape(ctx, [[50, 30], [50, 16], [58, 24], [66, 12], [74, 24], [82, 16], [82, 30]], true)
                 ctx.fillStyle = colors.gold; ctx.fill()
