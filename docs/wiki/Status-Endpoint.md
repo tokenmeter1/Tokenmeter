@@ -15,8 +15,9 @@ It listens on `http://127.0.0.1:7733`:
 | `GET /metrics` | The same figures in Prometheus text format |
 | `GET /machine/history` | The Servers page's charts: five minutes of every refresh (`recent`) and a day of one point a minute (`minutes`). `?since=` and `?minutesSince=` (seconds since 1970) send only newer points |
 | `POST /v1/agent-reports` | Takes [coding-agent reports](Coding-Agents.md) |
+| `POST /mcp` | Tokenmeter's [MCP server](MCP-Server.md) for coding agents, to programs on this machine only |
 
-It is read-only (apart from agent reports) and has no key.
+It is read-only (apart from agent reports, and the MCP server's Tuning Lab runs and task reports) and has no key.
 
 ```sh
 curl -s http://127.0.0.1:7733/status | jq '.servers[] | {model, port}'
@@ -32,6 +33,7 @@ tokenmeter status --json     # the status JSON
 tokenmeter tps               # tokens per second now, as a bare number
 tokenmeter metrics           # the Prometheus text
 tokenmeter status --host studio.local    # ask another machine's Tokenmeter
+tokenmeter mcp               # an MCP server for coding agents (see MCP server)
 ```
 
 `--port` picks a port other than 7733.

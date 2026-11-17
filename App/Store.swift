@@ -80,6 +80,7 @@ final class AppStore: ObservableObject {
         AlertCenter.shared.start()
         SharedHistory.register()
         MachineMonitor.register()
+        MCP.register()
         StatusEndpoint.shared.apply()
         FleetStore.shared.start()
         ProxyStore.shared.start()

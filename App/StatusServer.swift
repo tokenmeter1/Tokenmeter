@@ -8,6 +8,7 @@ import Network
 /// - `GET /metrics`: the same figures in the Prometheus text format.
 /// - `GET /`: a line saying what this is.
 /// - `GET /shared/history`: the Usage and Performance history, only while Share Usage History is on (`SharedHistory`).
+/// - `POST /mcp`: Tokenmeter as an MCP server for coding agents on this Mac (`MCP`).
 ///
 /// Off until switched on in Settings. It listens on this Mac only unless "Let Other Machines Read It" is on, which
 /// another Mac's Tokenmeter needs to show this one. It has no key: anyone who can reach the port can read the
@@ -120,6 +121,7 @@ enum StatusHTTP {
                     guard let colon = line.firstIndex(of: ":") else { continue }
                     headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
                 }
+                headers[LocalRequest.peerHeader] = isLoopback(connection.endpoint) ? "local" : "remote"
                 let length = Int(headers["content-length"] ?? "") ?? 0
                 guard length <= bodyLimit else { return send(connection, .text("Too large.\n", code: 413)) }
                 let body = buffer[end.upperBound...]
@@ -138,6 +140,17 @@ enum StatusHTTP {
         }
     }
 
+    /// Whether the connection came from this Mac.
+    static func isLoopback(_ endpoint: NWEndpoint) -> Bool {
+        guard case let .hostPort(host, _) = endpoint else { return false }
+        switch host {
+        case .ipv4(let address): return address.isLoopback
+        case .ipv6(let address): return address.isLoopback || address.asIPv4?.isLoopback == true
+        case .name(let name, _): return name == "localhost"
+        @unknown default: return false
+        }
+    }
+
     private static func answer(_ connection: NWConnection, line: String, headers: [String: String], body: Data) {
         let parts = line.split(separator: " ")
         guard parts.count >= 2 else { return send(connection, .text("Bad request\n", code: 400)) }
@@ -150,8 +163,7 @@ enum StatusHTTP {
     }
 
     private static func send(_ connection: NWConnection, _ response: LocalResponse) {
-        let reasons = [200: "OK", 204: "No Content", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 500: "Internal Server Error", 405: "Method Not Allowed", 413: "Payload Too Large"]
-        var data = Data("HTTP/1.1 \(response.code) \(reasons[response.code] ?? "OK")\r\nContent-Type: \(response.type)\r\nContent-Length: \(response.body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".utf8)
+        var data = Data(response.head.utf8)
         data.append(response.body)
         connection.send(content: data, completion: .contentProcessed { _ in connection.cancel() })
     }
