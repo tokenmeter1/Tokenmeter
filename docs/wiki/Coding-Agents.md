@@ -2,13 +2,30 @@
 
 A coding agent can report the requests it makes, so Tokenmeter knows what no server tells it: which agent asked, for which project, and how long the first token took. Its tokens are then counted under the agent's name in Usage (By Client), and the Monitor lists its latest requests under **Coding Agents** and shows when it is waiting on a reply.
 
-The reports also feed the [Sessions](Features.md#sessions) page. The oh-my-pi reporter tells when each task (your prompt to its final answer) starts and ends, each tool's run (by name only), automatic retries and compactions, so tool time and tasks there are as omp reported them rather than guessed.
+The reports also feed the [Sessions](Features.md#sessions) page: when each task (your prompt to the agent's final answer) starts and ends, each tool's run (by name only), automatic retries and compactions, so tool time and tasks there are as the agent reported them rather than guessed.
 
-Reports carry the server, model, token counts and timings, never a prompt, a reply or a tool's arguments or output. Reports about servers Tokenmeter doesn't watch (a cloud provider, say) are ignored, so an agent can report everything.
+Reports carry the server, model, token counts and timings, never a prompt, a reply or a tool's arguments or output. Reports about servers Tokenmeter doesn't watch (a cloud provider, say) are ignored, so an agent can report everything and only its requests to your own servers count.
 
-## oh-my-pi
+## Installing a reporter
 
-Settings › **Agents** › **Install** (on Linux, Settings › Coding Agents). This puts a small extension at `~/.omp/agent/extensions/tokenmeter.ts`. Restart omp afterwards. **Remove** takes it out again. An older copy shows as out of date there; update it to get tool and task reporting.
+Settings › **Agents** (on Linux, Settings › Coding Agents) lists every agent Tokenmeter can teach to report, with what it reports. **Install** puts the reporter in place, **Remove** takes it out again, and a reporter from an older Tokenmeter shows **Update**. An agent that isn't on the computer shows as not found. Restart the agent after installing.
+
+| Agent | How it reports | What Tokenmeter gets | Left to do |
+| --- | --- | --- | --- |
+| oh-my-pi | An extension, `~/.omp/agent/extensions/tokenmeter.ts` | Everything: every request with the wait for the first token, tasks, tools, retries, compaction | Restart omp |
+| Claude Code | Hooks in `~/.claude/settings.json` that read the session transcript | Each reply's tokens and time, tasks, tools, compaction. **No wait for the first token**: Claude Code has no hook around a request, so times run from the previous step to the reply's end | Point `ANTHROPIC_BASE_URL` at a server that speaks Anthropic's Messages API (llama.cpp's llama-server does) |
+| Codex | Hooks in `~/.codex/hooks.json` around every model request | Every request's tokens and time, tasks, tools, retries, compaction. **No wait for the first token** | Approve the new hooks when Codex asks at its next start. Use a `model_providers` entry with a `base_url`, or `--oss` |
+| GitHub Copilot CLI | Hooks in `~/.copilot/hooks/tokenmeter.json`; the session's `events.jsonl` is read when the agent stops | Each model call's tokens and time, tasks, tools. Replies arrive when the agent stops, not live | Set `COPILOT_PROVIDER_BASE_URL` (Copilot CLI's setting for your own or a local model) |
+| Mistral Vibe | Hooks in `~/.vibe/hooks.toml`; the session's journal is read at the end of a turn | **Partial**: each reply's tokens, tasks and tools; **no times** for replies. The journal's format isn't documented, so this may stop finding replies after a Vibe update | Use a local provider for the active model in `~/.vibe/config.toml` |
+| Pi | An extension, `~/.pi/agent/extensions/tokenmeter.ts` | Everything: every request with the wait for the first token, tasks, tools, compaction | Restart Pi |
+| OpenCode | A plugin, `~/.config/opencode/plugins/tokenmeter.ts` | Everything: every request with the wait for the first token, tasks, tools, retries, compaction. **OpenCode 2 only** | Restart OpenCode |
+| OpenClaw | A plugin, `~/.openclaw/extensions/tokenmeter/` | Every request with the wait for the first byte, tasks, tools, compaction. Tokens arrive when a run ends, because OpenClaw's request hooks carry none | Run `openclaw plugins enable tokenmeter` and `openclaw config set plugins.entries.tokenmeter.hooks.allowConversationAccess true` (the plugin reads only each message's role, model, usage and stop reason), then restart the gateway |
+| Hermes Agent | A plugin, `~/.hermes/plugins/tokenmeter/` | Everything: every request with the wait for the first token, tasks, tools, retries, compaction | Run `hermes plugins enable tokenmeter`, then restart Hermes |
+| DeepSeek Harness | A plugin, `~/.dsh/tokenmeter/tokenmeter.mjs`, added to each profile's `cordis.patch.yml` | Every request through its OpenAI-compatible providers with the wait for the first token, turns, tools, retries, compaction. Its own DeepSeek providers aren't reported | Restart dsh. Run dsh once before installing; a profile made later needs Install again |
+
+The hooks (Claude Code, Codex, Copilot CLI, Vibe) run one small script, `~/.tokenmeter/agents/tokenmeter_hook.py`, with **python3**, which macOS has once the Xcode command line tools are installed and Linux distributions have by default. Installing adds Tokenmeter's hooks next to the ones you have and leaves those alone; Remove takes out only Tokenmeter's.
+
+For an agent whose reporter can't time requests, or to see every request whatever the agent, [proxy mode](Proxy-Mode.md) times each request at the server's door, first token included.
 
 ## Any other agent, script or hook
 
@@ -23,3 +40,7 @@ printf '%s\n' '{"v":1,"event":"reply","agent":"my-script","baseUrl":"http://127.
 Or post the same line to the [status endpoint](Status-Endpoint.md) at `POST http://127.0.0.1:7733/v1/agent-reports`.
 
 The full format (the optional `start` event, `ttftMs`, `session`, `project` and the rest) and how to add a one-click reporter for another agent are in [agents/README.md](../../agents/README.md).
+
+## Asking Tokenmeter from the agent
+
+Agents that support MCP can also ask Tokenmeter which server is free, why one is slow and what their last session cost, and report their tasks with a tool when they have no reporter. See [MCP server](MCP-Server.md).

@@ -10,6 +10,7 @@ enum TokenmeterService {
     static let usage = """
     usage: tokenmeter serve [--port <n>] [--network]
            tokenmeter <status|tps|metrics> [--host <name>] [--port <n>]
+           tokenmeter mcp [--port <n>]
 
       serve             watch this machine's inference servers and answer the status endpoint
                         (port \(StatusReport.defaultPort) on this machine only; --network lets other machines read it,
@@ -17,9 +18,11 @@ enum TokenmeterService {
       status [--json]   the machine, then a line per server (or the status JSON)
       tps               tokens per second now, as a bare number
       metrics           the figures in the Prometheus text format
+      mcp               an MCP server on standard input and output, for coding agents (it asks the service)
 
     The service also answers what the KDE app's pages ask: /usage, /engines, /settings, /proxies, /agents,
-    /performance, /costs, /gizmo, /monitor, /history, /reading, /machines, /servers and /server. Coding agents can post their reports to /v1/agent-reports.
+    /performance, /costs, /gizmo, /monitor, /history, /reading, /machines, /servers and /server. Coding agents can post their reports to /v1/agent-reports and use
+    Tokenmeter as an MCP server at /mcp.
     """
 
     @MainActor static func main() async {
@@ -147,6 +150,7 @@ enum TokenmeterService {
         }
         SharedHistory.register()
         MachineMonitor.register()
+        MCP.register()
         endpoint.route("GET", "/engines") { _ in
             json(EnginesAnswer(engines: EngineConfigStore.shared.engines.map(SavedEngine.init), kinds: kinds.map(KindAnswer.init)))
         }
@@ -272,7 +276,7 @@ enum TokenmeterService {
 final class LocalServer: @unchecked Sendable {
     static let bodyLimit = 1_048_576
     /// Set on every request to "local" or "remote" by where the connection came from; a client can't set it.
-    static let peerHeader = "x-tokenmeter-peer"
+    static let peerHeader = LocalRequest.peerHeader
 
     private let handler: @Sendable (LocalRequest) async -> LocalResponse
     /// Closes the listening socket and waits for its thread to end. Used from the main actor only.
@@ -351,8 +355,7 @@ final class LocalServer: @unchecked Sendable {
     }
 
     private func send(_ client: Int32, _ response: LocalResponse) {
-        let reasons = [200: "OK", 204: "No Content", 400: "Bad Request", 404: "Not Found", 403: "Forbidden", 405: "Method Not Allowed", 413: "Payload Too Large"]
-        var data = Data("HTTP/1.1 \(response.code) \(reasons[response.code] ?? "OK")\r\nContent-Type: \(response.type)\r\nContent-Length: \(response.body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".utf8)
+        var data = Data(response.head.utf8)
         data.append(response.body)
         data.withUnsafeBytes { bytes in
             var sent = 0

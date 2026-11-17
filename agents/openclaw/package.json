@@ -1,0 +1,7 @@
+{
+  "name": "tokenmeter-openclaw",
+  "version": "1.0.0",
+  "description": "Reports OpenClaw's model requests to Tokenmeter",
+  "type": "module",
+  "openclaw": { "extensions": ["./index.ts"] }
+}

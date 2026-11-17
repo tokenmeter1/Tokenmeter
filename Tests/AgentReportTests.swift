@@ -55,3 +55,87 @@ extension Tests {
               "only the end of a file seen for the first time")
     }
 }
+
+/// Installing reporters: files, and the marked block of lines some agents' settings get.
+extension Tests {
+    static func agentInstaller() {
+        let start = AgentReporter.blockStart, end = AgentReporter.blockEnd
+        equal(AgentReporter.replacingBlock(in: "", with: "a = 1"), "\(start)\na = 1\n\(end)\n", "a block in an empty file")
+        let mine = "- name: mine\n  config: {}\n"
+        let added = AgentReporter.replacingBlock(in: mine, with: "- insert: []")
+        equal(added, mine + "\n\(start)\n- insert: []\n\(end)\n", "added after what is there, a blank line between")
+        equal(AgentReporter.replacingBlock(in: added, with: "- insert: []"), added, "installing again changes nothing")
+        equal(AgentReporter.replacingBlock(in: added, with: "- insert: [x]"), mine + "\n\(start)\n- insert: [x]\n\(end)\n", "an update replaces the block")
+        equal(AgentReporter.replacingBlock(in: added, with: nil), mine, "removing leaves the file as it was")
+        equal(AgentReporter.replacingBlock(in: "\(start)\nold\n\(end)\nafter: 1\n", with: nil), "after: 1\n", "a block at the start")
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tokenmeter-agents-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let home = folder.appendingPathComponent(".agent")
+        let plugin = home.appendingPathComponent("plugins/tokenmeter.js")
+        let shared = folder.appendingPathComponent("shared.txt")
+        let config = home.appendingPathComponent("config.yml")
+        var reporter = AgentReporter(id: "test", title: "Test", home: home,
+                                     files: [AgentReporter.File(url: plugin, source: "v1\n"), AgentReporter.File(url: shared, source: "s\n", shared: true)],
+                                     hookup: .textBlock(file: config, lines: "- load: tokenmeter"), coverage: "Everything.")
+        equal(reporter.state, .agentMissing, "no agent folder, no agent")
+        try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        equal(reporter.state, .notInstalled, "the agent is there")
+        equal(reporter.file, config, "the file shown is the settings it changes")
+        do { try reporter.install() } catch { expect(false, "install: \(error)") }
+        equal(reporter.state, .installed, "installed")
+        equal(try? String(contentsOf: config, encoding: .utf8), "\(start)\n- load: tokenmeter\n\(end)\n", "the settings name the plugin")
+        reporter = AgentReporter(id: "test", title: "Test", home: home,
+                                 files: [AgentReporter.File(url: plugin, source: "v2\n"), AgentReporter.File(url: shared, source: "s\n", shared: true)],
+                                 hookup: .textBlock(file: config, lines: "- load: tokenmeter"), coverage: "Everything.")
+        equal(reporter.state, .outdated, "a newer file")
+        do { try reporter.remove() } catch { expect(false, "remove: \(error)") }
+        equal(reporter.state, .notInstalled, "removed")
+        expect(!FileManager.default.fileExists(atPath: plugin.path), "its own file is gone")
+        expect(FileManager.default.fileExists(atPath: shared.path), "a shared file stays")
+        equal(try? String(contentsOf: config, encoding: .utf8), "", "the settings no longer name it")
+
+        // DeepSeek Harness: one patch list per profile, and a new profile's list is `[]`.
+        let template = "# Your patch layer\n[]\n"
+        let entry = "- insert:\n    - id: tokenmeter\n      name: '/x.mjs'"
+        let patched = AgentReporter.addingPatch(in: template, lines: entry)
+        equal(patched, "# Your patch layer\n\n\(start)\n\(entry)\n\(end)\n", "an empty list loses its []")
+        equal(AgentReporter.addingPatch(in: patched, lines: entry), patched, "patching again changes nothing")
+        equal(AgentReporter.removingPatch(in: patched), "# Your patch layer\n[]\n", "removing gives the empty list back")
+        let theirs = "- insert:\n    - id: theirs\n      name: theirs\n"
+        let both = AgentReporter.addingPatch(in: theirs, lines: entry)
+        equal(both, theirs + "\n\(start)\n\(entry)\n\(end)\n", "next to the user's own entries")
+        equal(AgentReporter.removingPatch(in: both), theirs, "removing leaves the user's entries")
+        equal(AgentReporter.removingPatch(in: theirs), theirs, "nothing to remove")
+
+        let dsh = folder.appendingPathComponent(".dsh")
+        let profiles = dsh.appendingPathComponent("profiles")
+        for name in ["web", "acp"] {
+            let profile = profiles.appendingPathComponent(name)
+            try? FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
+            try? "{}\n".write(to: profile.appendingPathComponent("package.json"), atomically: true, encoding: .utf8)
+            try? template.write(to: profile.appendingPathComponent("cordis.patch.yml"), atomically: true, encoding: .utf8)
+        }
+        try? FileManager.default.createDirectory(at: profiles.appendingPathComponent("stray"), withIntermediateDirectories: true)
+        let harness = AgentReporter(id: "dsh", title: "dsh", home: dsh,
+                                    files: [AgentReporter.File(url: dsh.appendingPathComponent("tokenmeter/tokenmeter.mjs"), source: "p\n")],
+                                    hookup: .profilePatches(profiles: profiles, lines: entry), coverage: "Everything.")
+        equal(AgentReporter.profilePatchFiles(in: profiles).map { $0.deletingLastPathComponent().lastPathComponent }, ["acp", "web"],
+              "only folders dsh made are profiles")
+        equal(harness.state, .notInstalled, "dsh is there")
+        do { try harness.install() } catch { expect(false, "install dsh: \(error)") }
+        equal(harness.state, .installed, "dsh installed")
+        equal(try? String(contentsOf: profiles.appendingPathComponent("acp/cordis.patch.yml"), encoding: .utf8), patched, "each profile names the plugin")
+        try? template.write(to: profiles.appendingPathComponent("web/cordis.patch.yml"), atomically: true, encoding: .utf8)
+        equal(harness.state, .outdated, "a profile without the plugin")
+        do { try harness.remove() } catch { expect(false, "remove dsh: \(error)") }
+        equal(harness.state, .notInstalled, "dsh removed")
+        equal(try? String(contentsOf: profiles.appendingPathComponent("acp/cordis.patch.yml"), encoding: .utf8), template, "back to the empty list")
+        equal(try? String(contentsOf: profiles.appendingPathComponent("web/cordis.patch.yml"), encoding: .utf8), template, "untouched without the block")
+        expect(!FileManager.default.fileExists(atPath: profiles.appendingPathComponent("stray/cordis.patch.yml").path), "a stray folder is left alone")
+
+        let ids = AgentReporter.all.map(\.id)
+        equal(Set(ids).count, ids.count, "every reporter has its own name")
+        expect(AgentReporter.all.allSatisfy { !$0.files.isEmpty && !$0.coverage.isEmpty }, "every reporter has a file and says what it reports")
+    }
+}

@@ -39,6 +39,7 @@ enum Tests {
         averages()
         ledger()
         agentReports()
+        agentInstaller()
         cloudMatch()
         omlxTimings()
         requestServers()
@@ -57,6 +58,7 @@ enum Tests {
         xRay()
         lab()
         gpuLoad()
+        mcp()
         print(failures == 0 ? "\(checks) checks passed." : "\(failures) of \(checks) checks failed.")
         exit(failures == 0 ? 0 : 1)
     }

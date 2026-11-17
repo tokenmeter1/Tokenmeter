@@ -19,6 +19,7 @@ Tokenmeter watches the LLM inference servers on your computer, shows how fast th
 - [Proxy mode](Proxy-Mode.md): name the app behind each request, and count tokens for servers that report none
 - [Alerts](Alerts.md): a notification when a server stops or memory runs out
 - [Coding agents](Coding-Agents.md): count an agent's requests under its own name
+- [MCP server](MCP-Server.md): let a coding agent ask which server is free, why one is slow, and what its last session cost
 - [Gizmo](Gizmo.md): stars, levels, missions, the wardrobe, specialties, the Machine Cup and one Gizmo across your machines
 - [Power readings](Power.md): watts and tokens per watt-hour, and opening them up on Linux
 
