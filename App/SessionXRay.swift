@@ -110,6 +110,27 @@ enum XRay {
         var energyWh: Double?
         /// How the calls' times are known, the weakest among them.
         var evidence: Evidence
+        /// Whether the agent reported its tools running (tool time is then measured, not inferred from gaps), and
+        /// its tasks starting and ending (format 2 reports).
+        var toolsMeasured: Bool = false
+        var tasksReported: Bool = false
+    }
+
+    /// A tool the agent ran, as it reported.
+    struct ToolRun: Codable, Equatable {
+        var name: String
+        var start: Date
+        var end: Date
+        var ok: Bool
+        var seconds: Double { max(0, end.timeIntervalSince(start)) }
+    }
+
+    /// One tool's runs in a session, added up.
+    struct ToolTotal: Codable, Equatable {
+        var name: String
+        var runs: Int
+        var seconds: Double
+        var failed: Int
     }
 
     struct Story: Codable, Equatable {
@@ -118,6 +139,9 @@ enum XRay {
         var gaps: [Gap]
         var tasks: [Task]
         var marks: [Mark]
+        /// The tools the agent reported running, and each tool's total, longest first.
+        var tools: [ToolRun] = []
+        var toolTotals: [ToolTotal] = []
         /// Whose watts the energy comes from, or nil when that machine's history isn't here.
         var machine: String?
         /// The machine's idle draw the energy is counted above.
@@ -142,6 +166,8 @@ enum XRay {
         var project: String?
         var key: String
         var calls: [Call]
+        /// What the agent reported around those calls (format 2): tasks, tools, retries, compactions.
+        var events: [SavedReply] = []
 
         var id: String {
             "\(source)|\(key)|\(Int((calls.first?.start ?? .distantPast).timeIntervalSince1970))"
@@ -173,21 +199,31 @@ enum XRay {
         let start = since.timeIntervalSince1970
         // Look back a little before `since`, so a session that began earlier is told whole.
         let lookback = start - sittingBreak
-        let replies = replies.filter { $0.time >= lookback }
+        let recent = replies.filter { $0.time >= lookback }
         let rows = rows.filter { $0.time >= lookback }
         var groups: [Group] = []
 
-        // 1. The agents' own sessions.
-        var byAgent: [String: [SavedReply]] = [:]
-        for reply in replies {
-            let key = reply.agent + "|" + (reply.session ?? ("project:" + (reply.project ?? "")))
-            byAgent[key, default: []].append(reply)
+        // 1. The agents' own sessions, with what they reported around their requests.
+        let events = recent.filter { !$0.isReply }
+        let replies = recent.filter(\.isReply)
+        func agentKey(_ reply: SavedReply) -> String {
+            reply.agent + "|" + (reply.session ?? ("project:" + (reply.project ?? "")))
         }
+        var byAgent: [String: [SavedReply]] = [:]
+        for reply in replies { byAgent[agentKey(reply), default: []].append(reply) }
+        var eventsByAgent: [String: [SavedReply]] = [:]
+        for event in events { eventsByAgent[agentKey(event), default: []].append(event) }
         for (key, list) in byAgent {
             let calls = list.map(call).sorted { $0.start < $1.start }
             let hasSession = list.first?.session != nil
-            for part in split(calls, after: hasSession ? sittingBreak : quietBreak(calls)) {
-                groups.append(Group(source: "agent", name: list[0].agent, project: list.last?.projectName, key: key, calls: part))
+            let parts = split(calls, after: hasSession ? sittingBreak : quietBreak(calls))
+            for (index, part) in parts.enumerated() {
+                // An event belongs to the sitting it falls in: from a little before its first request to the next one.
+                let from = (part.first?.start.timeIntervalSince1970 ?? 0) - 300
+                let to = index + 1 < parts.count ? (parts[index + 1].first?.start.timeIntervalSince1970 ?? .infinity) - 300 : .infinity
+                let own = (eventsByAgent[key] ?? []).filter { $0.time >= from && $0.time < to }
+                groups.append(Group(source: "agent", name: list[0].agent, project: list.last?.projectName, key: key, calls: part,
+                                    events: own))
             }
         }
 
@@ -358,9 +394,47 @@ enum XRay {
             furthest = max(furthest, current.end)
         }
         closeTask()
-        // Each gap counts once, by what it was: a tool, you, or no telling.
+
+        // What the agent reported around its requests (format 2) replaces what was inferred.
+        let reported = Reported(group.events)
+        if !reported.retries.isEmpty {
+            marks.removeAll { $0.kind == "retry" }
+            marks += reported.retries
+            retries = reported.retries.count
+        }
+        if !reported.compactions.isEmpty {
+            marks.removeAll { $0.kind == "compaction" }
+            marks += reported.compactions
+            compactions = reported.compactions.count
+        }
+        marks.sort { $0.time < $1.time }
+        if !reported.tasks.isEmpty {
+            tasks = reported.tasks.enumerated().map { index, span in
+                reportedTask(index + 1, span, calls: calls, gaps: gaps, runs: reported.runs, marks: marks)
+            }
+            // A gap outside every task is you; inside one, it is a tool or no telling.
+            for index in gaps.indices {
+                let inside = tasks.contains { gaps[index].start >= $0.start.addingTimeInterval(-1) && gaps[index].end <= $0.end.addingTimeInterval(1) }
+                if !inside { gaps[index].kind = "idle" } else if gaps[index].kind == "idle" { gaps[index].kind = "unknown" }
+            }
+        }
+        if !reported.runs.isEmpty {
+            // A gap mostly spent running tools is tool time, whatever the reply before it said.
+            for index in gaps.indices where gaps[index].kind != "idle" {
+                let covered = union(reported.runs.map { ($0.start, $0.end) }, within: (gaps[index].start, gaps[index].end))
+                if covered >= gaps[index].seconds / 2 { gaps[index].kind = "tool" }
+            }
+            if reported.tasks.isEmpty {
+                for index in tasks.indices {
+                    tasks[index].toolSeconds = union(reported.runs.map { ($0.start, $0.end) }, within: (tasks[index].start, tasks[index].end))
+                }
+            }
+        }
+
+        // Each gap counts once, by what it was: a tool, you, or no telling. Reported tool runs are the tool time.
         func total(_ kind: String) -> Double { gaps.filter { $0.kind == kind }.map(\.seconds).reduce(0, +) }
-        let toolSeconds = total("tool"), idleSeconds = total("idle"), otherSeconds = total("unknown")
+        let toolSeconds = reported.runs.isEmpty ? total("tool") : union(reported.runs.map { ($0.start, $0.end) }, within: nil)
+        let idleSeconds = total("idle"), otherSeconds = total("unknown")
 
         var models: [String] = []
         for call in calls where !models.contains(call.model) { models.append(call.model) }
@@ -376,19 +450,135 @@ enum XRay {
             otherSeconds: otherSeconds, prompt: calls.map(\.prompt).reduce(0, +), cached: calls.map(\.cached).reduce(0, +),
             output: calls.map(\.output).reduce(0, +), peakContext: calls.map(\.prompt).max() ?? 0, compactions: compactions,
             retries: retries, errors: calls.filter(failed).count, switches: switches,
-            energyWh: energies.isEmpty ? nil : energies.reduce(0, +), evidence: calls.map(\.evidence).max() ?? .unknown)
-        return Story(session: session, calls: calls, gaps: gaps, tasks: tasks, marks: marks, machine: power == nil ? nil : machine,
-                     idleWatts: power?.idle, notes: notes(group, calls: calls, power: power))
+            energyWh: energies.isEmpty ? nil : energies.reduce(0, +), evidence: calls.map(\.evidence).max() ?? .unknown,
+            toolsMeasured: !reported.runs.isEmpty, tasksReported: !reported.tasks.isEmpty)
+        var totals: [String: ToolTotal] = [:]
+        for run in reported.runs {
+            var total = totals[run.name] ?? ToolTotal(name: run.name, runs: 0, seconds: 0, failed: 0)
+            total.runs += 1
+            total.seconds += run.seconds
+            if !run.ok { total.failed += 1 }
+            totals[run.name] = total
+        }
+        return Story(session: session, calls: calls, gaps: gaps, tasks: tasks, marks: marks, tools: reported.runs,
+                     toolTotals: totals.values.sorted { $0.seconds != $1.seconds ? $0.seconds > $1.seconds : $0.name < $1.name },
+                     machine: power == nil ? nil : machine, idleWatts: power?.idle,
+                     notes: notes(group, calls: calls, power: power, reported: reported))
     }
 
-    private static func notes(_ group: Group, calls: [Call], power: Power?) -> [String] {
+    /// What a format 2 reporter said around the requests: its tasks, tool runs, retries and compactions.
+    struct Reported {
+        struct Span {
+            var start: Date
+            var end: Date?
+            var stop: String?
+            var error: String?
+            var ok: Bool?
+        }
+
+        var tasks: [Span] = []
+        var runs: [ToolRun] = []
+        var retries: [Mark] = []
+        var compactions: [Mark] = []
+
+        init(_ events: [SavedReply]) {
+            var openTask: Span?
+            var openTools: [String: SavedReply] = [:]
+            for event in events.sorted(by: { $0.time < $1.time }) {
+                let time = Date(timeIntervalSince1970: event.time)
+                switch event.kind {
+                case "task_start":
+                    // A start with no end before it: that task's end isn't known.
+                    if let open = openTask { tasks.append(open) }
+                    openTask = Span(start: time)
+                case "task_end":
+                    if var open = openTask {
+                        open.end = time
+                        open.stop = event.stop
+                        open.error = event.error
+                        open.ok = event.ok
+                        tasks.append(open)
+                        openTask = nil
+                    }
+                case "tool_start":
+                    openTools[event.callId ?? "\(event.tool ?? "")@\(event.time)"] = event
+                case "tool_end":
+                    let key = event.callId ?? openTools.first { $0.value.tool == event.tool }?.key ?? ""
+                    if let started = openTools.removeValue(forKey: key) {
+                        runs.append(ToolRun(name: event.tool ?? started.tool ?? "tool", start: Date(timeIntervalSince1970: started.time),
+                                            end: time, ok: event.ok != false))
+                    }
+                case "retry":
+                    let number = event.attempt.map { "Retry \($0)" } ?? "Retried"
+                    retries.append(Mark(time: time, kind: "retry", detail: number + (event.error.map { " after \($0)" } ?? "")))
+                case "compaction":
+                    var detail = "Context compacted"
+                    if let before = event.tokensBefore {
+                        detail += ": \(XRay.tokens(before))" + (event.tokensAfter.map { " to \(XRay.tokens($0))" } ?? "") + " tokens"
+                    }
+                    if let reason = event.stop { detail += " (\(reason))" }
+                    compactions.append(Mark(time: time, kind: "compaction", detail: detail))
+                default: break
+                }
+            }
+            if let open = openTask { tasks.append(open) }
+        }
+    }
+
+    /// One reported task, its calls and gaps added up.
+    private static func reportedTask(_ id: Int, _ span: Reported.Span, calls: [Call], gaps: [Gap], runs: [ToolRun], marks: [Mark]) -> Task {
+        let end = span.end ?? calls.filter { $0.start >= span.start }.map(\.end).max() ?? span.start
+        let inside = calls.filter { $0.end >= span.start.addingTimeInterval(-1) && $0.start <= end.addingTimeInterval(1) }
+        let innerGaps = gaps.filter { $0.start >= span.start.addingTimeInterval(-1) && $0.end <= end.addingTimeInterval(1) }
+        let energies = inside.compactMap(\.energyWh)
+        var finished: Bool?
+        if span.end != nil {
+            finished = !(span.ok == false || span.error != nil || span.stop.map { failedStops.contains($0.lowercased()) } == true)
+        }
+        return Task(id: id, start: span.start, end: end, calls: inside.count,
+                    modelSeconds: union(inside.map { ($0.start, $0.end) }, within: (span.start, end)),
+                    toolSeconds: runs.isEmpty ? innerGaps.filter { $0.kind == "tool" }.map(\.seconds).reduce(0, +)
+                        : union(runs.map { ($0.start, $0.end) }, within: (span.start, end)),
+                    otherSeconds: runs.isEmpty ? innerGaps.filter { $0.kind == "unknown" }.map(\.seconds).reduce(0, +) : 0,
+                    prompt: inside.map(\.prompt).reduce(0, +), output: inside.map(\.output).reduce(0, +),
+                    energyWh: energies.isEmpty ? nil : energies.reduce(0, +), finished: finished,
+                    retries: marks.filter { $0.kind == "retry" && $0.time >= span.start && $0.time <= end }.count)
+    }
+
+    /// Seconds covered by any of `spans`, counting overlaps once, inside `window` when given.
+    static func union(_ spans: [(Date, Date)], within window: (Date, Date)?) -> Double {
+        let clipped = spans.compactMap { span -> (Date, Date)? in
+            let start = window.map { max(span.0, $0.0) } ?? span.0
+            let end = window.map { min(span.1, $0.1) } ?? span.1
+            return end > start ? (start, end) : nil
+        }.sorted { $0.0 < $1.0 }
+        var total = 0.0
+        var current: (Date, Date)?
+        for span in clipped {
+            if let open = current, span.0 <= open.1 {
+                current = (open.0, max(open.1, span.1))
+            } else {
+                if let open = current { total += open.1.timeIntervalSince(open.0) }
+                current = span
+            }
+        }
+        if let open = current { total += open.1.timeIntervalSince(open.0) }
+        return total
+    }
+
+    private static func notes(_ group: Group, calls: [Call], power: Power?, reported: Reported) -> [String] {
         var notes: [String] = []
         switch group.source {
         case "agent": notes.append("Found by \(group.name)'s own session id. Model time is each request as \(group.name) clocked it (Timed).")
         case "engine": notes.append("Found by the engine's conversation id. Model time is as the engine reports it.")
         default: notes.append("Guessed from quiet time: a new session starts after a stretch with no requests several times the usual gap.")
         }
-        if calls.contains(where: { $0.stop != nil }) {
+        if !reported.runs.isEmpty || !reported.tasks.isEmpty {
+            var parts: [String] = []
+            if !reported.runs.isEmpty { parts.append("tool time is each tool's run as \(group.name) reported it (Timed)") }
+            if !reported.tasks.isEmpty { parts.append("tasks start and end where \(group.name) said") }
+            notes.append(parts.joined(separator: ", and ").capitalizedFirstLetter + ". Waiting for you is the time between tasks.")
+        } else if calls.contains(where: { $0.stop != nil }) {
             notes.append("Tool time is the gap after a reply that stopped to call a tool; waiting for you is the gap after a reply that ended the turn. Both are inferred from the stop reason.")
         } else {
             notes.append("These requests don't say why they stopped, so the gaps between them can't be told apart as tool time or waiting for you.")
@@ -404,7 +594,7 @@ enum XRay {
         return notes
     }
 
-    private static func tokens(_ count: Int) -> String {
+    static func tokens(_ count: Int) -> String {
         count >= 1000 ? String(format: "%.0fk", Double(count) / 1000) : "\(count)"
     }
 
@@ -452,4 +642,8 @@ enum XRaySource {
         let (power, machine) = power(scope)(group.calls.first?.server ?? "")
         return XRay.story(group, power: power, machine: machine)
     }
+}
+
+private extension String {
+    var capitalizedFirstLetter: String { prefix(1).uppercased() + dropFirst() }
 }

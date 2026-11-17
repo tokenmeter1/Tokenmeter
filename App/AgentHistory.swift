@@ -4,7 +4,9 @@ import Combine
 import Foundation
 
 /// One finished model request a coding agent reported, kept for the session X-ray: which conversation it was in,
-/// when it started and ended, what it read and wrote, and why it stopped. Short keys, one line each.
+/// when it started and ended, what it read and wrote, and why it stopped. Or, with `kind` set (format 2 reports),
+/// something the agent did around its requests: "task_start", "task_end", "tool_start", "tool_end", "retry" or
+/// "compaction". Short keys, one line each.
 struct SavedReply: Codable, Equatable {
     /// When the reply finished, in seconds since 1970.
     var time: Double
@@ -22,11 +24,23 @@ struct SavedReply: Codable, Equatable {
     /// Why the reply stopped ("stop", "toolUse", "length", "error", …) and the error, if any.
     var stop: String?
     var error: String?
+    /// nil for a reply; else the event (see above), with the tool's name and call id, whether it went well, the
+    /// retry's number, and the context's tokens before and after a compaction.
+    var kind: String?
+    var tool: String?
+    var callId: String?
+    var ok: Bool?
+    var attempt: Int?
+    var tokensBefore: Int?
+    var tokensAfter: Int?
 
     enum CodingKeys: String, CodingKey {
         case time = "t", agent = "a", session = "ss", project = "pj", server = "s", model = "m", prompt = "p",
-             cached = "k", output = "o", durationMs = "d", ttftMs = "ft", stop = "st", error = "er"
+             cached = "k", output = "o", durationMs = "d", ttftMs = "ft", stop = "st", error = "er", kind = "ev",
+             tool = "tl", callId = "ci", ok, attempt = "at", tokensBefore = "tb", tokensAfter = "ta"
     }
+
+    var isReply: Bool { kind == nil }
 
     init(time: Double, agent: String, session: String? = nil, project: String? = nil, server: String, model: String,
          prompt: Int = 0, cached: Int = 0, output: Int = 0, durationMs: Double? = nil, ttftMs: Double? = nil,
@@ -53,6 +67,32 @@ struct SavedReply: Codable, Equatable {
                   prompt: report.prompt, cached: report.cached, output: report.output, durationMs: report.durationMs,
                   ttftMs: report.ttftMs, stop: report.stop.isEmpty ? nil : report.stop,
                   error: report.error.isEmpty ? nil : String(report.error.prefix(200)))
+        if !report.event.isRequest {
+            server = ""
+            model = ""
+            kind = report.event.rawValue
+            tool = report.tool.isEmpty ? nil : report.tool
+            callId = report.callId.isEmpty ? nil : report.callId
+            ok = report.ok
+            attempt = report.attempt
+            tokensBefore = report.tokensBefore
+            tokensAfter = report.tokensAfter
+        }
+    }
+
+    /// An event the agent reported around its requests (format 2).
+    static func event(_ kind: String, at time: Double, agent: String = "oh-my-pi", session: String?, tool: String? = nil,
+                      callId: String? = nil, ok: Bool? = nil, stop: String? = nil, error: String? = nil, attempt: Int? = nil,
+                      tokensBefore: Int? = nil, tokensAfter: Int? = nil) -> SavedReply {
+        var event = SavedReply(time: time, agent: agent, session: session, server: "", model: "", stop: stop, error: error)
+        event.kind = kind
+        event.tool = tool
+        event.callId = callId
+        event.ok = ok
+        event.attempt = attempt
+        event.tokensBefore = tokensBefore
+        event.tokensAfter = tokensAfter
+        return event
     }
 
     var projectName: String? { project.map { ($0 as NSString).lastPathComponent } }

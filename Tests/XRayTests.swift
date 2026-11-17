@@ -92,5 +92,55 @@ extension Tests {
         let quietOnly = XRay.list(replies: [], rows: rows, days: 1, now: t0.addingTimeInterval(7300))
         expect(quietOnly.hint?.contains("Coding Agents") == true, "suggests an agent reporter")
         equal(XRay.quietBreak([]), 300, "at least five minutes of quiet")
+
+        // Format 2: the agent reports its tasks, tools, retries and compactions.
+        let line = #"{"v":2,"event":"tool_end","agent":"oh-my-pi","session":"s1","time":1800000014000,"tool":"bash","callId":"c1","ok":false}"#
+        let parsed = AgentReport.parse(Data(line.utf8), now: t0.addingTimeInterval(60))
+        equal(parsed?.event, .toolEnd, "a tool's end, with no server or model")
+        equal(parsed?.tool, "bash", "its name")
+        equal(parsed?.ok, false, "it failed")
+        equal(AgentReport.parse(Data(#"{"v":2,"event":"reply","agent":"x","time":1}"#.utf8)) == nil, true, "a reply still needs its server and model")
+        equal(AgentReport.parse(Data(#"{"v":3,"event":"task_start","agent":"x"}"#.utf8)) == nil, true, "a later format is skipped")
+        let saved = SavedReply(parsed!)
+        equal(saved.kind, "tool_end", "kept as an event")
+        equal(saved.isReply, false, "not a reply")
+
+        func at(_ seconds: Double) -> Double { t0.addingTimeInterval(seconds).timeIntervalSince1970 }
+        let events: [SavedReply] = [
+            .event("task_start", at: at(-2), session: "s1"),
+            .event("tool_start", at: at(10.5), session: "s1", tool: "read", callId: "a"),
+            .event("tool_end", at: at(12), session: "s1", tool: "read", callId: "a", ok: true),
+            .event("tool_start", at: at(25.5), session: "s1", tool: "bash", callId: "b"),
+            .event("tool_end", at: at(27.5), session: "s1", tool: "bash", callId: "b", ok: false),
+            .event("task_end", at: at(41), session: "s1", ok: true, stop: "stop"),
+            .event("task_start", at: at(159), session: "s1"),
+            .event("retry", at: at(170), session: "s1", error: "rate limited", attempt: 1),
+            .event("compaction", at: at(185), session: "s1", stop: "context-full", tokensBefore: 15_100, tokensAfter: 5_000),
+            .event("tool_start", at: at(183), session: "s1", tool: "bash", callId: "c"),
+            .event("tool_end", at: at(189), session: "s1", tool: "bash", callId: "c", ok: true),
+            // The second task never ended: the session stopped while it ran.
+        ]
+        let reportedGroups = XRay.groups(replies: replies + events, rows: [], since: t0.addingTimeInterval(-60))
+        equal(reportedGroups.count, 1, "events join their session, not a session of their own")
+        equal(reportedGroups.first?.events.count, events.count, "every event in it")
+        let reported = XRay.story(reportedGroups[0])
+        equal(reported.session.toolsMeasured, true, "tool time measured")
+        equal(reported.session.tasksReported, true, "tasks as reported")
+        expect(abs(reported.session.toolSeconds - 9.5) < 0.01, "tool time is the runs: 1.5 + 2 + 6 s, got \(reported.session.toolSeconds)")
+        equal(reported.session.tasks, 2, "two reported tasks")
+        equal(reported.tasks.first?.finished, true, "the first ended with its answer")
+        equal(reported.tasks.last?.finished, nil, "the second's end wasn't reported")
+        expect(abs((reported.tasks.first?.toolSeconds ?? 0) - 3.5) < 0.01, "task 1 ran tools for 3.5 s, got \(reported.tasks.first?.toolSeconds ?? -1)")
+        expect(abs((reported.tasks.first?.modelSeconds ?? 0) - 32) < 0.01, "task 1's model time")
+        equal(reported.session.retries, 1, "the reported retry, not an inferred one too")
+        equal(reported.marks.filter { $0.kind == "retry" }.map(\.detail), ["Retry 1 after rate limited"], "as the agent said")
+        equal(reported.marks.filter { $0.kind == "compaction" }.map(\.detail), ["Context compacted: 15k to 5k tokens (context-full)"],
+              "the reported compaction replaces the guess")
+        equal(reported.toolTotals.map(\.name), ["bash", "read"], "tools by time")
+        equal(reported.toolTotals.first?.failed, 1, "one bash run failed")
+        expect(abs(reported.session.idleSeconds - 120) < 0.01, "between the tasks is you: the 120 s between their requests, got \(reported.session.idleSeconds)")
+        expect(reported.notes.contains { $0.contains("as oh-my-pi reported it") }, "says tool time is reported")
+        equal(XRay.union([(t0, t0.addingTimeInterval(10)), (t0.addingTimeInterval(5), t0.addingTimeInterval(12))], within: nil), 12,
+              "overlapping runs count once")
     }
 }

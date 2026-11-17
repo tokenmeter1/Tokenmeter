@@ -27,6 +27,7 @@ struct SessionsView: View {
                 tiles(story.session)
                 SessionTimeline(story: story).card()
                 if !story.tasks.isEmpty { tasksCard(story).card() }
+                if !story.toolTotals.isEmpty { toolsCard(story).card() }
                 VStack(alignment: .leading, spacing: 6) {
                     Text("How This Is Known").font(.headline)
                     ForEach(story.notes, id: \.self) { Text("• " + $0).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
@@ -89,7 +90,7 @@ struct SessionsView: View {
         let figures: [(String, String, Color?)] = [
             ("Wall Time", shortDuration(session.end.timeIntervalSince(session.start)), nil),
             ("Model", shortDuration(session.modelSeconds), .blue),
-            ("Tools", shortDuration(session.toolSeconds), .orange),
+            (session.toolsMeasured ? "Tools (reported)" : "Tools (inferred)", shortDuration(session.toolSeconds), .orange),
             ("Waiting for You", shortDuration(session.idleSeconds), nil),
             (session.knowsStops ? "Tasks Finished" : "Tasks", session.knowsStops ? "\(session.finishedTasks) of \(session.tasks)" : "\(session.tasks)", nil),
             ("Peak Context", compactTokens(session.peakContext) + " tokens", nil),
@@ -137,6 +138,31 @@ struct SessionsView: View {
                 }
             }
             Text("A task is one prompt from you to the agent's final answer. Prompt is every request's prompt tokens added up, so it grows with each tool call.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func toolsCard(_ story: XRay.Story) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Tools Used").font(.headline)
+            Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 5) {
+                GridRow {
+                    Text("Tool").gridColumnAlignment(.leading); Text("Runs"); Text("Time"); Text("Share of Tool Time"); Text("Failed")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                ForEach(story.toolTotals, id: \.name) { tool in
+                    GridRow {
+                        Text(tool.name)
+                        Text("\(tool.runs)")
+                        Text(shortDuration(tool.seconds))
+                        Text(String(format: "%.0f%%", tool.seconds / max(0.001, story.session.toolSeconds) * 100))
+                        Text(tool.failed > 0 ? "\(tool.failed)" : "—").foregroundStyle(tool.failed > 0 ? Color.red : Color.secondary)
+                    }
+                    .monospacedDigit()
+                }
+            }
+            Text("As the agent reported each tool starting and ending. Tools that ran at the same time count once in the session's tool time, so the shares can add up to more than 100%.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -205,6 +231,11 @@ private struct SessionTimeline: View {
                     RectangleMark(xStart: .value("From", call.start), xEnd: .value("To", max(call.end, call.start.addingTimeInterval(1))),
                                   y: .value("Lane", "Requests"), height: 18)
                         .foregroundStyle(color(call.model))
+                }
+                ForEach(Array(story.tools.enumerated()), id: \.offset) { _, run in
+                    RectangleMark(xStart: .value("From", run.start), xEnd: .value("To", max(run.end, run.start.addingTimeInterval(0.5))),
+                                  y: .value("Lane", "Requests"), height: 14)
+                        .foregroundStyle(run.ok ? Color.orange : Color.red)
                 }
                 ForEach(story.tasks) { task in
                     RectangleMark(xStart: .value("From", task.start), xEnd: .value("To", task.end), y: .value("Lane", "Tasks"), height: 4)

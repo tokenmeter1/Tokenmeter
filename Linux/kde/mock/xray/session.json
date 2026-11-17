@@ -2,203 +2,203 @@
   "calls": [
     {
       "cached": 7757,
-      "end": "2026-11-17T03:44:33Z",
-      "energyWh": 0.05633442160962543,
+      "end": "2026-11-17T04:02:38Z",
+      "energyWh": 0.05635095550822963,
       "evidence": "timed",
       "firstToken": 2.084314305221551,
       "model": "qwen3-coder-30b-q4",
       "output": 593,
       "prompt": 9000,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:44:25Z",
+      "start": "2026-11-17T04:02:29Z",
       "stop": "toolUse"
     },
     {
       "cached": 11753,
-      "end": "2026-11-17T03:44:52Z",
-      "energyWh": 0.03898708011357993,
+      "end": "2026-11-17T04:02:56Z",
+      "energyWh": 0.0389985226457131,
       "evidence": "timed",
       "firstToken": 1.7967771684119236,
       "model": "qwen3-coder-30b-q4",
       "output": 363,
       "prompt": 12905,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:44:46Z",
+      "start": "2026-11-17T04:02:50Z",
       "stop": "toolUse"
     },
     {
       "cached": 11511,
-      "end": "2026-11-17T03:45:20Z",
-      "energyWh": 0.055951994297527965,
+      "end": "2026-11-17T04:03:25Z",
+      "energyWh": 0.055968415955441296,
       "evidence": "timed",
       "firstToken": 2.138324615297637,
       "model": "qwen3-coder-30b-q4",
       "output": 395,
       "prompt": 14790,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:45:12Z",
+      "start": "2026-11-17T04:03:16Z",
       "stop": "toolUse"
     },
     {
       "cached": 13649,
-      "end": "2026-11-17T03:45:48Z",
-      "energyWh": 0.06578916593751832,
+      "end": "2026-11-17T04:03:53Z",
+      "energyWh": 0.06580847476093013,
       "evidence": "timed",
       "firstToken": 1.8424528137142966,
       "model": "qwen3-coder-30b-q4",
       "output": 351,
       "prompt": 16461,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:45:38Z",
+      "start": "2026-11-17T04:03:43Z",
       "stop": "toolUse"
     },
     {
       "cached": 17049,
-      "end": "2026-11-17T03:46:15Z",
-      "energyWh": 0.06761934816067484,
+      "end": "2026-11-17T04:04:19Z",
+      "energyWh": 0.06763919413431276,
       "evidence": "timed",
       "firstToken": 0.7131470998208245,
       "model": "qwen3-coder-30b-q4",
       "output": 152,
       "prompt": 18606,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:46:05Z",
+      "start": "2026-11-17T04:04:09Z",
       "stop": "toolUse"
     },
     {
       "cached": 17779,
-      "end": "2026-11-17T03:46:36Z",
-      "energyWh": 0.10042768293664661,
+      "end": "2026-11-17T04:04:41Z",
+      "energyWh": 0.10045715800853491,
       "evidence": "timed",
       "firstToken": 1.4370091216476477,
       "model": "qwen3-coder-30b-q4",
       "output": 1196,
       "prompt": 21096,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:46:21Z",
+      "start": "2026-11-17T04:04:26Z",
       "stop": "stop"
     },
     {
       "cached": 18012,
-      "end": "2026-11-17T03:49:09Z",
-      "energyWh": 0.08211296653289728,
+      "end": "2026-11-17T04:07:13Z",
+      "energyWh": 0.08213706631814321,
       "evidence": "timed",
       "firstToken": 1.158887984227903,
       "model": "qwen3-coder-30b-q4",
       "output": 447,
       "prompt": 21096,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:48:56Z",
+      "start": "2026-11-17T04:07:01Z",
       "stop": "toolUse"
     },
     {
       "cached": 18484,
-      "end": "2026-11-17T03:49:19Z",
-      "energyWh": 0.05666159291097162,
+      "end": "2026-11-17T04:07:24Z",
+      "energyWh": 0.05667822283287683,
       "evidence": "timed",
       "firstToken": 2.4918141191467784,
       "model": "qwen3-coder-30b-q4",
       "output": 402,
       "prompt": 22944,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:49:11Z",
+      "start": "2026-11-17T04:07:15Z",
       "stop": "toolUse"
     },
     {
       "cached": 20283,
-      "end": "2026-11-17T03:49:48Z",
-      "energyWh": 0.04727322292194079,
+      "end": "2026-11-17T04:07:52Z",
+      "energyWh": 0.04728709739960742,
       "evidence": "timed",
       "firstToken": 0.6565286333369065,
       "model": "qwen3-coder-30b-q4",
       "output": 267,
       "prompt": 25484,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:49:41Z",
+      "start": "2026-11-17T04:07:45Z",
       "stop": "toolUse"
     },
     {
       "cached": 25213,
-      "end": "2026-11-17T03:50:11Z",
-      "energyWh": 0.05289904021983478,
+      "end": "2026-11-17T04:08:15Z",
+      "energyWh": 0.05291456584949892,
       "evidence": "timed",
       "firstToken": 0.7269703635594287,
       "model": "qwen3-coder-30b-q4",
       "output": 317,
       "prompt": 27426,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:50:03Z",
+      "start": "2026-11-17T04:08:07Z",
       "stop": "toolUse"
     },
     {
       "cached": 27059,
-      "end": "2026-11-17T03:50:19Z",
-      "energyWh": 0.040546799078362915,
+      "end": "2026-11-17T04:08:24Z",
+      "energyWh": 0.040558699380975984,
       "evidence": "timed",
       "firstToken": 1.492975824425966,
       "model": "qwen3-coder-30b-q4",
       "output": 146,
       "prompt": 28928,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:50:13Z",
+      "start": "2026-11-17T04:08:18Z",
       "stop": "toolUse"
     },
     {
       "cached": 27671,
-      "end": "2026-11-17T03:50:52Z",
-      "energyWh": 0.05418064577276096,
+      "end": "2026-11-17T04:08:57Z",
+      "energyWh": 0.05419654754787325,
       "evidence": "timed",
       "firstToken": 2.0791706314856366,
       "model": "qwen3-coder-30b-q4",
       "output": 221,
       "prompt": 32055,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:50:44Z",
+      "start": "2026-11-17T04:08:48Z",
       "stop": "toolUse"
     },
     {
       "cached": 25535,
-      "end": "2026-11-17T03:51:07Z",
-      "energyWh": 0.04700439290436753,
+      "end": "2026-11-17T04:09:12Z",
+      "energyWh": 0.04701818848163676,
       "evidence": "timed",
       "firstToken": 2.040276982288142,
       "model": "qwen3-coder-30b-q4",
       "output": 329,
       "prompt": 33911,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:51:00Z",
+      "start": "2026-11-17T04:09:05Z",
       "stop": "toolUse"
     },
     {
       "cached": 27394,
-      "end": "2026-11-17T03:51:23Z",
-      "energyWh": 0.07316354281172378,
+      "end": "2026-11-17T04:09:28Z",
+      "energyWh": 0.07318501598148057,
       "evidence": "timed",
       "firstToken": 2.1143408725035506,
       "model": "qwen3-coder-30b-q4",
       "output": 358,
       "prompt": 36420,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:51:12Z",
+      "start": "2026-11-17T04:09:17Z",
       "stop": "toolUse"
     },
     {
       "cached": 31690,
-      "end": "2026-11-17T03:51:40Z",
-      "energyWh": 0.06781326576386618,
+      "end": "2026-11-17T04:09:44Z",
+      "energyWh": 0.0678331686514458,
       "evidence": "timed",
       "firstToken": 1.9905990098572657,
       "model": "qwen3-coder-30b-q4",
       "output": 921,
       "prompt": 40210,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:51:29Z",
+      "start": "2026-11-17T04:09:34Z",
       "stop": "stop"
     },
     {
       "cached": 31210,
-      "end": "2026-11-17T03:53:21Z",
-      "energyWh": 0.03965446264318286,
+      "end": "2026-11-17T04:11:25Z",
+      "energyWh": 0.03966610104907776,
       "error": "Connection reset by server",
       "evidence": "timed",
       "firstToken": 1.3291283974153187,
@@ -206,257 +206,257 @@
       "output": 449,
       "prompt": 40210,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:53:15Z",
+      "start": "2026-11-17T04:11:19Z",
       "stop": "error"
     },
     {
       "cached": 33366,
-      "end": "2026-11-17T03:53:32Z",
-      "energyWh": 0.059481693964774304,
+      "end": "2026-11-17T04:11:36Z",
+      "energyWh": 0.05949915157361664,
       "evidence": "timed",
       "firstToken": 0.6008947261617366,
       "model": "qwen3-coder-30b-q4",
       "output": 228,
       "prompt": 40250,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:53:23Z",
+      "start": "2026-11-17T04:11:27Z",
       "stop": "toolUse"
     },
     {
       "cached": 12920,
-      "end": "2026-11-17T03:54:01Z",
-      "energyWh": 0.09913615660795717,
+      "end": "2026-11-17T04:12:05Z",
+      "energyWh": 0.0991652526226944,
       "evidence": "timed",
       "firstToken": 1.726207192077307,
       "model": "qwen3-coder-30b-q8",
       "output": 531,
       "prompt": 14000,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:53:46Z",
+      "start": "2026-11-17T04:11:50Z",
       "stop": "toolUse"
     },
     {
       "cached": 15668,
-      "end": "2026-11-17T03:54:49Z",
-      "energyWh": 0.11896338792954861,
+      "end": "2026-11-17T04:12:53Z",
+      "energyWh": 0.11899830314723328,
       "evidence": "timed",
       "firstToken": 1.0003494207254349,
       "model": "qwen3-coder-30b-q8",
       "output": 130,
       "prompt": 16500,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:54:31Z",
+      "start": "2026-11-17T04:12:35Z",
       "stop": "stop"
     },
     {
       "cached": 12892,
-      "end": "2026-11-17T03:59:57Z",
-      "energyWh": 0.05249422340601875,
+      "end": "2026-11-17T04:18:01Z",
+      "energyWh": 0.052509630223774265,
       "evidence": "timed",
       "firstToken": 1.6962236850755827,
       "model": "qwen3-coder-30b-q4",
       "output": 448,
       "prompt": 14000,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:59:49Z",
+      "start": "2026-11-17T04:17:53Z",
       "stop": "toolUse"
     },
     {
       "cached": 12905,
-      "end": "2026-11-17T04:00:06Z",
-      "energyWh": 0.04052972686664009,
+      "end": "2026-11-17T04:18:10Z",
+      "energyWh": 0.04054162215863603,
       "evidence": "timed",
       "firstToken": 1.7596330078319853,
       "model": "qwen3-coder-30b-q4",
       "output": 515,
       "prompt": 16099,
       "server": "localhost:8000",
-      "start": "2026-11-17T03:59:59Z",
+      "start": "2026-11-17T04:18:04Z",
       "stop": "toolUse"
     },
     {
       "cached": 14730,
-      "end": "2026-11-17T04:00:31Z",
-      "energyWh": 0.03128727547970267,
+      "end": "2026-11-17T04:18:36Z",
+      "energyWh": 0.03129645815391149,
       "evidence": "timed",
       "firstToken": 1.8095160704979638,
       "model": "qwen3-coder-30b-q4",
       "output": 418,
       "prompt": 19180,
       "server": "localhost:8000",
-      "start": "2026-11-17T04:00:27Z",
+      "start": "2026-11-17T04:18:31Z",
       "stop": "toolUse"
     },
     {
       "cached": 17207,
-      "end": "2026-11-17T04:00:46Z",
-      "energyWh": 0.08235206494985285,
+      "end": "2026-11-17T04:18:51Z",
+      "energyWh": 0.08237623490940553,
       "evidence": "timed",
       "firstToken": 1.715815411650215,
       "model": "qwen3-coder-30b-q4",
       "output": 864,
       "prompt": 22190,
       "server": "localhost:8000",
-      "start": "2026-11-17T04:00:34Z",
+      "start": "2026-11-17T04:18:38Z",
       "stop": "stop"
     }
   ],
   "gaps": [
     {
-      "end": "2026-11-17T03:44:46Z",
+      "end": "2026-11-17T04:02:50Z",
       "kind": "tool",
-      "start": "2026-11-17T03:44:33Z"
+      "start": "2026-11-17T04:02:38Z"
     },
     {
-      "end": "2026-11-17T03:45:12Z",
+      "end": "2026-11-17T04:03:16Z",
       "kind": "tool",
-      "start": "2026-11-17T03:44:52Z"
+      "start": "2026-11-17T04:02:56Z"
     },
     {
-      "end": "2026-11-17T03:45:38Z",
+      "end": "2026-11-17T04:03:43Z",
       "kind": "tool",
-      "start": "2026-11-17T03:45:20Z"
+      "start": "2026-11-17T04:03:25Z"
     },
     {
-      "end": "2026-11-17T03:46:05Z",
+      "end": "2026-11-17T04:04:09Z",
       "kind": "tool",
-      "start": "2026-11-17T03:45:48Z"
+      "start": "2026-11-17T04:03:53Z"
     },
     {
-      "end": "2026-11-17T03:46:21Z",
+      "end": "2026-11-17T04:04:26Z",
       "kind": "tool",
-      "start": "2026-11-17T03:46:15Z"
+      "start": "2026-11-17T04:04:19Z"
     },
     {
-      "end": "2026-11-17T03:48:56Z",
+      "end": "2026-11-17T04:07:01Z",
       "kind": "idle",
-      "start": "2026-11-17T03:46:36Z"
+      "start": "2026-11-17T04:04:41Z"
     },
     {
-      "end": "2026-11-17T03:49:11Z",
+      "end": "2026-11-17T04:07:15Z",
       "kind": "tool",
-      "start": "2026-11-17T03:49:09Z"
+      "start": "2026-11-17T04:07:13Z"
     },
     {
-      "end": "2026-11-17T03:49:41Z",
+      "end": "2026-11-17T04:07:45Z",
       "kind": "tool",
-      "start": "2026-11-17T03:49:19Z"
+      "start": "2026-11-17T04:07:24Z"
     },
     {
-      "end": "2026-11-17T03:50:03Z",
+      "end": "2026-11-17T04:08:07Z",
       "kind": "tool",
-      "start": "2026-11-17T03:49:48Z"
+      "start": "2026-11-17T04:07:52Z"
     },
     {
-      "end": "2026-11-17T03:50:13Z",
+      "end": "2026-11-17T04:08:18Z",
       "kind": "tool",
-      "start": "2026-11-17T03:50:11Z"
+      "start": "2026-11-17T04:08:15Z"
     },
     {
-      "end": "2026-11-17T03:50:44Z",
+      "end": "2026-11-17T04:08:48Z",
       "kind": "tool",
-      "start": "2026-11-17T03:50:19Z"
+      "start": "2026-11-17T04:08:24Z"
     },
     {
-      "end": "2026-11-17T03:51:00Z",
+      "end": "2026-11-17T04:09:05Z",
       "kind": "tool",
-      "start": "2026-11-17T03:50:52Z"
+      "start": "2026-11-17T04:08:57Z"
     },
     {
-      "end": "2026-11-17T03:51:12Z",
+      "end": "2026-11-17T04:09:17Z",
       "kind": "tool",
-      "start": "2026-11-17T03:51:07Z"
+      "start": "2026-11-17T04:09:12Z"
     },
     {
-      "end": "2026-11-17T03:51:29Z",
+      "end": "2026-11-17T04:09:34Z",
       "kind": "tool",
-      "start": "2026-11-17T03:51:23Z"
+      "start": "2026-11-17T04:09:28Z"
     },
     {
-      "end": "2026-11-17T03:53:15Z",
+      "end": "2026-11-17T04:11:19Z",
       "kind": "idle",
-      "start": "2026-11-17T03:51:40Z"
+      "start": "2026-11-17T04:09:44Z"
     },
     {
-      "end": "2026-11-17T03:53:23Z",
+      "end": "2026-11-17T04:11:27Z",
       "kind": "unknown",
-      "start": "2026-11-17T03:53:21Z"
+      "start": "2026-11-17T04:11:25Z"
     },
     {
-      "end": "2026-11-17T03:53:46Z",
+      "end": "2026-11-17T04:11:50Z",
       "kind": "tool",
-      "start": "2026-11-17T03:53:32Z"
+      "start": "2026-11-17T04:11:36Z"
     },
     {
-      "end": "2026-11-17T03:54:31Z",
+      "end": "2026-11-17T04:12:35Z",
       "kind": "tool",
-      "start": "2026-11-17T03:54:01Z"
+      "start": "2026-11-17T04:12:05Z"
     },
     {
-      "end": "2026-11-17T03:59:49Z",
+      "end": "2026-11-17T04:17:53Z",
       "kind": "idle",
-      "start": "2026-11-17T03:54:49Z"
+      "start": "2026-11-17T04:12:53Z"
     },
     {
-      "end": "2026-11-17T03:59:59Z",
+      "end": "2026-11-17T04:18:04Z",
       "kind": "tool",
-      "start": "2026-11-17T03:59:57Z"
+      "start": "2026-11-17T04:18:01Z"
     },
     {
-      "end": "2026-11-17T04:00:27Z",
+      "end": "2026-11-17T04:18:31Z",
       "kind": "tool",
-      "start": "2026-11-17T04:00:06Z"
+      "start": "2026-11-17T04:18:10Z"
     },
     {
-      "end": "2026-11-17T04:00:34Z",
+      "end": "2026-11-17T04:18:38Z",
       "kind": "tool",
-      "start": "2026-11-17T04:00:31Z"
+      "start": "2026-11-17T04:18:36Z"
     }
   ],
-  "idleWatts": 44.20732241409028,
+  "idleWatts": 44.200339370553344,
   "machine": "vm",
   "marks": [
     {
       "detail": "Connection reset by server",
       "kind": "error",
-      "time": "2026-11-17T03:53:21Z"
+      "time": "2026-11-17T04:11:25Z"
     },
     {
-      "detail": "Retried after Connection reset by server",
+      "detail": "Retry 1 after Connection reset by server",
       "kind": "retry",
-      "time": "2026-11-17T03:53:23Z"
+      "time": "2026-11-17T04:11:25Z"
+    },
+    {
+      "detail": "Context compacted: 40k to 14k tokens (context-full)",
+      "kind": "compaction",
+      "time": "2026-11-17T04:11:49Z"
     },
     {
       "detail": "Switched from qwen3-coder-30b-q4 to qwen3-coder-30b-q8",
       "kind": "switch",
-      "time": "2026-11-17T03:53:46Z"
-    },
-    {
-      "detail": "Context compacted: 40k to 14k tokens",
-      "kind": "compaction",
-      "time": "2026-11-17T03:53:46Z"
+      "time": "2026-11-17T04:11:50Z"
     },
     {
       "detail": "Switched from qwen3-coder-30b-q8 to qwen3-coder-30b-q4",
       "kind": "switch",
-      "time": "2026-11-17T03:59:49Z"
+      "time": "2026-11-17T04:17:53Z"
     }
   ],
   "notes": [
     "Found by oh-my-pi's own session id. Model time is each request as oh-my-pi clocked it (Timed).",
-    "Tool time is the gap after a reply that stopped to call a tool; waiting for you is the gap after a reply that ended the turn. Both are inferred from the stop reason.",
+    "Tool time is each tool's run as oh-my-pi reported it (Timed), and tasks start and end where oh-my-pi said. Waiting for you is the time between tasks.",
     "Energy is the whole machine's draw above its idle 44 W while the model ran, not this program's alone. Tool time isn't counted."
   ],
   "session": {
     "cached": 451737,
     "calls": 23,
     "compactions": 1,
-    "end": "2026-11-17T04:00:46Z",
-    "energyWh": 1.4306641538199762,
+    "end": "2026-11-17T04:18:51Z",
+    "energyWh": 1.4310840472950501,
     "errors": 1,
     "evidence": "timed",
     "finishedTasks": 4,
-    "id": "agent|oh-my-pi|omp-7f3a|1794887065",
+    "id": "agent|oh-my-pi|omp-7f3a|1794888149",
     "idleSeconds": 535.0000001192093,
     "knowsStops": true,
     "modelSeconds": 216.46958124637604,
@@ -475,16 +475,18 @@
       "localhost:8000"
     ],
     "source": "agent",
-    "start": "2026-11-17T03:44:25Z",
+    "start": "2026-11-17T04:02:29Z",
     "switches": 2,
     "tasks": 4,
-    "toolSeconds": 227.85914194583893
+    "tasksReported": true,
+    "toolSeconds": 215.25914120674133,
+    "toolsMeasured": true
   },
   "tasks": [
     {
       "calls": 6,
-      "end": "2026-11-17T03:46:36Z",
-      "energyWh": 0.3851096930555731,
+      "end": "2026-11-17T04:04:41Z",
+      "energyWh": 0.3852227210131618,
       "finished": true,
       "id": 1,
       "modelSeconds": 58.269813895225525,
@@ -492,13 +494,13 @@
       "output": 3050,
       "prompt": 92858,
       "retries": 0,
-      "start": "2026-11-17T03:44:25Z",
-      "toolSeconds": 73.11242866516113
+      "start": "2026-11-17T04:02:29Z",
+      "toolSeconds": 69.61242866516113
     },
     {
       "calls": 9,
-      "end": "2026-11-17T03:51:40Z",
-      "energyWh": 0.5216554689167258,
+      "end": "2026-11-17T04:09:44Z",
+      "energyWh": 0.5218085724435387,
       "finished": true,
       "id": 2,
       "modelSeconds": 78.93015325069427,
@@ -506,27 +508,27 @@
       "output": 3408,
       "prompt": 268474,
       "retries": 0,
-      "start": "2026-11-17T03:48:56Z",
-      "toolSeconds": 84.324866771698
+      "start": "2026-11-17T04:07:00Z",
+      "toolSeconds": 78.72486615180969
     },
     {
       "calls": 4,
-      "end": "2026-11-17T03:54:49Z",
-      "energyWh": 0.31723570114546296,
+      "end": "2026-11-17T04:12:53Z",
+      "energyWh": 0.3173288083926221,
       "finished": true,
       "id": 3,
       "modelSeconds": 48,
-      "otherSeconds": 2,
+      "otherSeconds": 0,
       "output": 1338,
       "prompt": 110960,
       "retries": 1,
-      "start": "2026-11-17T03:53:15Z",
-      "toolSeconds": 44
+      "start": "2026-11-17T04:11:18Z",
+      "toolSeconds": 42.59999990463257
     },
     {
       "calls": 4,
-      "end": "2026-11-17T04:00:46Z",
-      "energyWh": 0.20666329070221434,
+      "end": "2026-11-17T04:18:51Z",
+      "energyWh": 0.2067239454457273,
       "finished": true,
       "id": 4,
       "modelSeconds": 31.269614100456238,
@@ -534,8 +536,144 @@
       "output": 2245,
       "prompt": 71469,
       "retries": 0,
-      "start": "2026-11-17T03:59:49Z",
-      "toolSeconds": 26.421846508979797
+      "start": "2026-11-17T04:17:52Z",
+      "toolSeconds": 24.32184648513794
+    }
+  ],
+  "toolTotals": [
+    {
+      "failed": 2,
+      "name": "read",
+      "runs": 7,
+      "seconds": 89.78690695762634
+    },
+    {
+      "failed": 0,
+      "name": "grep",
+      "runs": 4,
+      "seconds": 54.34898018836975
+    },
+    {
+      "failed": 2,
+      "name": "bash",
+      "runs": 6,
+      "seconds": 51.58478593826294
+    },
+    {
+      "failed": 0,
+      "name": "edit",
+      "runs": 1,
+      "seconds": 19.5384681224823
+    }
+  ],
+  "tools": [
+    {
+      "end": "2026-11-17T04:02:50Z",
+      "name": "bash",
+      "ok": true,
+      "start": "2026-11-17T04:02:38Z"
+    },
+    {
+      "end": "2026-11-17T04:03:16Z",
+      "name": "edit",
+      "ok": true,
+      "start": "2026-11-17T04:02:56Z"
+    },
+    {
+      "end": "2026-11-17T04:03:42Z",
+      "name": "bash",
+      "ok": false,
+      "start": "2026-11-17T04:03:25Z"
+    },
+    {
+      "end": "2026-11-17T04:04:09Z",
+      "name": "grep",
+      "ok": true,
+      "start": "2026-11-17T04:03:53Z"
+    },
+    {
+      "end": "2026-11-17T04:04:25Z",
+      "name": "read",
+      "ok": true,
+      "start": "2026-11-17T04:04:19Z"
+    },
+    {
+      "end": "2026-11-17T04:07:15Z",
+      "name": "read",
+      "ok": false,
+      "start": "2026-11-17T04:07:13Z"
+    },
+    {
+      "end": "2026-11-17T04:07:45Z",
+      "name": "grep",
+      "ok": true,
+      "start": "2026-11-17T04:07:24Z"
+    },
+    {
+      "end": "2026-11-17T04:08:07Z",
+      "name": "grep",
+      "ok": true,
+      "start": "2026-11-17T04:07:53Z"
+    },
+    {
+      "end": "2026-11-17T04:08:17Z",
+      "name": "bash",
+      "ok": true,
+      "start": "2026-11-17T04:08:16Z"
+    },
+    {
+      "end": "2026-11-17T04:08:48Z",
+      "name": "read",
+      "ok": true,
+      "start": "2026-11-17T04:08:24Z"
+    },
+    {
+      "end": "2026-11-17T04:09:04Z",
+      "name": "read",
+      "ok": true,
+      "start": "2026-11-17T04:08:57Z"
+    },
+    {
+      "end": "2026-11-17T04:09:16Z",
+      "name": "grep",
+      "ok": true,
+      "start": "2026-11-17T04:09:12Z"
+    },
+    {
+      "end": "2026-11-17T04:09:33Z",
+      "name": "bash",
+      "ok": false,
+      "start": "2026-11-17T04:09:28Z"
+    },
+    {
+      "end": "2026-11-17T04:11:50Z",
+      "name": "bash",
+      "ok": true,
+      "start": "2026-11-17T04:11:36Z"
+    },
+    {
+      "end": "2026-11-17T04:12:35Z",
+      "name": "read",
+      "ok": false,
+      "start": "2026-11-17T04:12:05Z"
+    },
+    {
+      "end": "2026-11-17T04:18:03Z",
+      "name": "bash",
+      "ok": true,
+      "start": "2026-11-17T04:18:01Z"
+    },
+    {
+      "end": "2026-11-17T04:18:31Z",
+      "name": "read",
+      "ok": true,
+      "start": "2026-11-17T04:18:10Z"
+    },
+    {
+      "end": "2026-11-17T04:18:38Z",
+      "name": "read",
+      "ok": true,
+      "start": "2026-11-17T04:18:36Z"
     }
   ]
 }
