@@ -31,11 +31,41 @@ Under Engines in the sidebar: this computer first ("This Mac" or "This PC"), the
 - **Tokens per watt:** tokens written per watt-hour right now and over today (idle time included), what a million tokens costs in electricity, and the price of a million output tokens from the cloud model picked on the Usage page.
 - **Headroom:** about how much more memory a model could take without swapping, keeping 2 GB for everything else. On a Mac it also stays under the GPU's wired-memory limit; on Linux it shows the graphics card's free memory.
 - **Timeline:** throughput and requests over power and GPU use on one time axis, to see what a load costs.
-- **Why Is It Slow?:** the Doctor, a set of plain rules over the figures above and the request log. It names what is slowing inference down (throttling, memory full and swapping, a full graphics card, another program on the processor, requests waiting in line, a prompt cache that stopped helping, prompts that got longer, a model slower than its own last week, a draft model that keeps missing, a full context), shows the figures it rests on and one thing to try. No model is asked. Gizmo brings up the most serious finding, from this machine or a connected one. **Test in Tuning Lab** beside a finding that a server setting can fix (memory, a queue, the context, the prompt cache, a draft model, a slowdown) opens the [Tuning Lab](#tuning-lab) on that server with the setting to change picked. With a model running, **Explain** asks it to put the findings into plain words: only the findings and the machine's chip and memory are sent, to the server you pick, and only when you press the button. The request counts in that server's usage like any other.
+- **Why Is It Slow?:** the Doctor's findings for this machine. See [Why Is It Slow?](#why-is-it-slow).
 - **Engines on this server:** each inference server on the machine, its speed, its share of the memory, and the power put down to it while it works, with a table of their processes: PID, port, CPU, memory and (NVIDIA) graphics memory.
 - **Machine:** model, processor and cores, memory, graphics, system, when it started, and battery.
 
 The charts use the Monitor's spans (5 minutes, 1 hour, 24 hours). Another machine's page shows what its own Tokenmeter reports, so that machine needs this version too. [Alerts](Alerts.md) can tell you when a machine runs hot or throttles, its disk is nearly full, or it stops answering.
+
+## Why Is It Slow?
+
+![Why Is It Slow? on Linux](../images/linux-doctor.png)
+
+The Doctor is a card on each machine's Servers page: a set of plain rules over the machine's figures and the request log. It names what is slowing inference down (throttling, memory full and swapping, a full graphics card, another program on the processor, requests waiting in line, a prompt cache that stopped helping, prompts that got longer, a model slower than its own last week, a draft model that keeps missing, a full context), shows the figures it rests on and one thing to try. The findings come from rules, not from a model. Gizmo brings up the most serious finding, from this machine or a connected one.
+
+- **Fold:** − in the card's header folds it to one line with the count of findings, and + opens it again. The fold is remembered per machine.
+- **Test in Tuning Lab:** beside a finding that a server setting can fix (memory, a queue, the context, the prompt cache, a draft model, a slowdown). It opens the [Tuning Lab](#tuning-lab) on that server with the setting to change already picked.
+- **Explain:** with a model running, pick a server and press Explain to have that model put the findings into plain words. Only the findings and the machine's chip and memory are sent, to the server you pick, and only when you press the button. The request counts in that server's usage like any other, and the answer says it is the model's reading of the figures and can be wrong.
+- **Dig Deeper:** opens [Dig Deeper](#dig-deeper) for this machine (a sheet on the Mac, a page on Linux).
+
+## Dig Deeper
+
+![Dig Deeper on Linux](../images/linux-dig-deeper.png)
+
+The slowest requests lately (last hour, today, 3 or 7 days), each against what the same model usually takes on the same server. Pick one to see:
+
+- **Its timeline:** waiting in line, loading the model, reading the prompt and writing the reply, above the same request at the model's usual speeds.
+- **The machine at the time:** memory pressure, swap, throttling, CPU heat, other programs' CPU and watts, with the request's span shaded, and any other requests that ran alongside it.
+- **Where the extra time went:** each cause (the prompt cache missed against the turn before, a bigger request than usual, waiting in line, loading the model, heat, memory, other programs, a shared server) claims the seconds it accounts for, with its figures, ranked by seconds. Seconds no cause accounts for are shown as unexplained rather than spread over the others.
+- **Ruled out:** what was checked and isn't to blame, and what nothing reports and how to get it.
+
+Every timing says how it was obtained: **Measured** (the engine reported it for this request), **Timed** (Tokenmeter's [proxy](Proxy-Mode.md) or a [coding agent](Coding-Agents.md) clocked it), **Averaged** (the engine's totals, shared over requests that finished together) or **Inferred** (worked out from other figures). Inferred causes weigh less. It works for this machine and for connected machines that share their usage history.
+
+### Request traces and machine history
+
+Each logged request keeps its queue, load, prompt and reply times and how each was obtained. When the proxy or a coding agent sees the same request an engine logged, their timings are joined to that row, and on a server no engine logs they become rows of their own. Through the proxy, llama.cpp's and Ollama's own prompt, reply and load times are read too.
+
+The machine's state is kept a point a minute (memory pressure, swap, heat, throttling, power and other programs' processor use) so a slow request can be set against it. **Keep Machine History** in Settings sets how long: 14 days unless changed, from 1 to 90 (14 days take a few megabytes). Finished requests are kept for 90 days.
 
 ## Usage
 
@@ -57,8 +87,11 @@ Every token read and written, by day, hour, model, client and server.
 How fast your models answer, from every request Tokenmeter has seen finish. Speeds are the typical (middle) request and a slow one (one in twenty), not averages.
 
 - **Tiles:** time to first token, writing and reading speed, average prompt and reply, time the prompt cache saved, tokens per watt-hour.
+- **How these timings were measured:** how many requests' timings were measured, timed, averaged or inferred (see [Dig Deeper](#dig-deeper)), with a hint to use the [proxy](Proxy-Mode.md) when most are averaged.
 - **Writing speed by day** (spot a slowdown after an update) and **by prompt length**.
 - **Models compared** side by side, **by client**, and **server activity** (time online and busy, and energy used).
+![Speed over time and before/after on Linux](../images/linux-performance-history.png)
+
 - **Speed over time:** for 1 to 30 days, each bar is the middle request of an hour, a few hours or a day, split into waiting in line, reading the prompt and writing the reply, with a slow request (one in ten) marked. Beside it, on its own scale, a line for what the machine was doing: memory pressure, time throttled, CPU heat, other programs' CPU or power.
 - **Markers:** a dated note of something you changed ("raised context to 32k", "switched to Q4"), for one server or the whole machine. Markers show as dashed lines on the chart, and machines you share history with see them.
 - **Compare before and after:** the last 24 hours against the 24 before, the last week against the one before, or since a marker against as long before it. Each figure says Better or Worse only when the gap is bigger than the requests' own spread could give by chance (and at least 3%); otherwise "No real difference". Five requests a side are needed. Only requests with their own timings count.
@@ -66,6 +99,8 @@ How fast your models answer, from every request Tokenmeter has seen finish. Spee
 Kapitsa and MTPLX report each request, so their figures are exact. Other engines report totals, so requests that finish within the same few seconds are timed together.
 
 ## Sessions
+
+![Sessions on Linux](../images/linux-sessions.png)
 
 Each run of requests told as a story, on Mac and Linux. A session is found from the best source there is: a coding agent's own session id (from its [reports](Coding-Agents.md)), else the engine's conversation id, else quiet time (a new session starts after a stretch with no requests several times the usual gap, labelled Guessed).
 
@@ -78,6 +113,8 @@ With the oh-my-pi reporter (or any agent sending [format 2 reports](../../agents
 Agent replies and events are kept for 30 days, and shared with connected machines along with the usage history.
 
 ## Tuning Lab
+
+![Tuning Lab on Linux](../images/linux-tuning-lab.png)
 
 A batch test you run against one of your servers, on Mac and Linux, so you can change one thing (context size, quantization, parallel slots, a cache setting), run it again and see what the change did. Tokenmeter never changes the server itself.
 
@@ -97,9 +134,11 @@ Runs are kept in `lab-runs.json` (the latest 200), and the latest 50 are shared 
 
 ## Gizmo
 
-A mascot that turns token use into rewards. See [Gizmo](Gizmo.md).
+A mascot that turns token use into rewards, with specialties for working well and a weekly Machine Cup between your machines. See [Gizmo](Gizmo.md).
 
 ## Machine Room
+
+![Machine Room on Linux](../images/linux-machine-room.png)
 
 An animated view of every server as a room, on this machine and the connected ones. Desks are the server's parallel slots, and a busy one has a request on it. Requests waiting for a slot line up as parcels at the door, so a queue is something you see. Dots on the belt are tokens being written, more and faster the higher the speed, and a parcel leaves each time a request finishes. A dashed, unlit room is a server that isn't running, and a pulsing outline is a model loading.
 
@@ -125,9 +164,9 @@ Servers added by hand, with buttons to see their usage, edit or remove them. See
 
 | Mac tab | What's there |
 |---|---|
-| General | Open at login, speed in the menu bar, [alerts](Alerts.md), the [status endpoint](Status-Endpoint.md), other machines, and [proxies](Proxy-Mode.md) |
+| General | Open at login, speed in the menu bar, how long to keep machine history, [alerts](Alerts.md), the [status endpoint](Status-Endpoint.md), other machines, and [proxies](Proxy-Mode.md) |
 | Agents | Install or remove [coding-agent reporters](Coding-Agents.md), and the reports folder |
-| Gizmo | Star economy, humor, notifications and reset |
+| Gizmo | Star economy, humor, notifications, reset, and whether Gizmo is in sync with each connected machine |
 | About | Version and project link |
 
 On Linux these are one Settings page:

@@ -2,7 +2,7 @@
 
 **See how fast your local AI models run, and how many tokens you use.**
 
-Tokenmeter watches the LLM servers on your computer (Kapitsa, oMLX, MTPLX, Splash, vLLM, llama.cpp, LM Studio, Ollama, Lemonade, NInfer, Adamant, Basalt, Strata) and shows their speed, GPU load and memory live, and counts every token they read and write. A Servers page per machine shows what each computer draws and how hard it works. It loads no models itself, so it works however you start your servers.
+Tokenmeter watches the LLM servers on your computer (Kapitsa, oMLX, MTPLX, Splash, vLLM, llama.cpp, LM Studio, Ollama, Lemonade, NInfer, Adamant, Basalt, Strata) and shows their speed, GPU load and memory live, and counts every token they read and write. A Servers page per machine shows what each computer draws and how hard it works, and tells you why a model is slow. A Tuning Lab measures what a setting change really did. It loads no models itself, so it works however you start your servers.
 
 It runs on **macOS** (menu bar app) and **Linux** (KDE app and Plasma widget).
 
@@ -14,10 +14,16 @@ It runs on **macOS** (menu bar app) and **Linux** (KDE app and Plasma widget).
 |---|---|
 | **Monitor:** every server's speed, requests, memory and cache, with live charts. | **Usage:** every token counted by day, model and app, and what it would have cost in the cloud. |
 | ![Monitor](docs/images/linux-monitor.png) | ![Usage](docs/images/linux-usage.png) |
-| **Performance:** time to first token and writing speed, per model and over time. | **Gizmo:** a mascot that turns your token use into stars, levels and daily missions. |
-| ![Performance](docs/images/linux-performance.png) | ![Gizmo](docs/images/linux-gizmo.png) |
-| **Servers:** each of your machines' power, CPU and GPU, memory, temperatures, disk and network, and the engines running on it. | **Engines:** add servers on other ports or other machines, and see the engines your other machines run. |
-| ![Servers](docs/images/linux-servers.png) | ![Engines](docs/images/linux-engines.png) |
+| **Servers:** each of your machines' power, CPU and GPU, memory, temperatures, disk and network, and the engines running on it. | **Why Is It Slow?:** plain findings on what is slowing your models down and one thing to try, with **Explain** to have a local model put them in plain words. |
+| ![Servers](docs/images/linux-servers.png) | ![Why Is It Slow?](docs/images/linux-doctor.png) |
+| **Dig Deeper:** your slowest requests, where each one's extra seconds went, and what the machine was doing at the time. | **Performance:** first token and writing speed per model, speed over time, and before/after a change you marked. |
+| ![Dig Deeper](docs/images/linux-dig-deeper.png) | ![Performance over time](docs/images/linux-performance-history.png) |
+| **Sessions:** a coding agent's session as a story: model time, tool time, waiting for you, and each task's energy. | **Tuning Lab:** the same batch test before and after you change a server setting, with suggestions and best profiles. |
+| ![Sessions](docs/images/linux-sessions.png) | ![Tuning Lab](docs/images/linux-tuning-lab.png) |
+| **Gizmo:** a mascot that turns your token use into stars, levels and missions, with titles for working well and a weekly Machine Cup between your machines. | **Machine Room:** every server as an animated room: busy desks, requests queuing at the door, tokens flowing out. |
+| ![Gizmo specialties and Machine Cup](docs/images/linux-gizmo-specialties-cup.png) | ![Machine Room](docs/images/linux-machine-room.png) |
+| **Engines:** add servers on other ports or other machines, and see the engines your other machines run. | **Gizmo:** levels, missions, streaks and a wardrobe, the same Gizmo on all your connected machines. |
+| ![Engines](docs/images/linux-engines.png) | ![Gizmo](docs/images/linux-gizmo.png) |
 
 Always one click away, in the Mac menu bar or the Plasma system tray:
 
@@ -50,7 +56,7 @@ Linux/install.sh
 The [wiki](docs/wiki/Home.md) has everything else:
 
 - [Install on macOS](docs/wiki/Install-macOS.md) and [on Linux](docs/wiki/Install-Linux.md), and [uninstalling](docs/wiki/Uninstall.md)
-- [What each page shows](docs/wiki/Features.md)
+- [What each page shows](docs/wiki/Features.md): Monitor, Servers, [Why Is It Slow?](docs/wiki/Features.md#why-is-it-slow) and [Dig Deeper](docs/wiki/Features.md#dig-deeper), Usage, Performance, [Sessions](docs/wiki/Features.md#sessions), [Tuning Lab](docs/wiki/Features.md#tuning-lab), [Machine Room](docs/wiki/Features.md#machine-room)
 - [Engines](docs/wiki/Engines.md): supported servers, adding one by hand, servers on other machines
 - How-tos: [status endpoint and command line](docs/wiki/Status-Endpoint.md), [proxy mode](docs/wiki/Proxy-Mode.md), [alerts](docs/wiki/Alerts.md), [coding agents](docs/wiki/Coding-Agents.md), [Gizmo](docs/wiki/Gizmo.md), [power readings](docs/wiki/Power.md)
 - [Troubleshooting](docs/wiki/Troubleshooting.md) and [building from source](docs/wiki/Development.md)

@@ -10,7 +10,7 @@ Tokenmeter watches the LLM inference servers on your computer, shows how fast th
 
 ## Using it
 
-- [What each page shows](Features.md): Monitor, Servers, Usage, Performance, Sessions, Tuning Lab, Gizmo, Machine Room, menu bar and widget, Settings
+- [What each page shows](Features.md): Monitor, Servers, Why Is It Slow? and Dig Deeper, Usage, Performance, Sessions, Tuning Lab, Gizmo, Machine Room, menu bar and widget, Settings
 - [Engines](Engines.md): the servers Tokenmeter finds, adding one by hand, watching another machine
 
 ## How-tos
@@ -19,7 +19,7 @@ Tokenmeter watches the LLM inference servers on your computer, shows how fast th
 - [Proxy mode](Proxy-Mode.md): name the app behind each request, and count tokens for servers that report none
 - [Alerts](Alerts.md): a notification when a server stops or memory runs out
 - [Coding agents](Coding-Agents.md): count an agent's requests under its own name
-- [Gizmo](Gizmo.md): stars, levels, missions and the wardrobe
+- [Gizmo](Gizmo.md): stars, levels, missions, the wardrobe, specialties, the Machine Cup and one Gizmo across your machines
 - [Power readings](Power.md): watts and tokens per watt-hour, and opening them up on Linux
 
 ## Help and development
