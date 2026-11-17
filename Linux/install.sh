@@ -44,13 +44,14 @@ find_swift() {
 }
 
 service_only=""
-share=yes
+# Not $share, which is the data folder above: --service-only lets other machines read the service unless --local-only.
+let_others_read=yes
 uninstall=""
 for argument in "$@"; do
   case "$argument" in
     --uninstall) uninstall=yes ;;
     --service-only|--headless) service_only=yes ;;
-    --local-only) share="" ;;
+    --local-only) let_others_read="" ;;
     *) echo "Unknown option $argument. Use --service-only, --local-only or --uninstall." >&2; exit 2 ;;
   esac
 done
@@ -112,7 +113,7 @@ if [ -n "$service_only" ]; then
     lingering="It stops when you log out. To keep it running, run: sudo loginctl enable-linger $(id -un)"
   fi
   shared="Only this machine can read it (--local-only)."
-  if [ -n "$share" ]; then
+  if [ -n "$let_others_read" ]; then
     # Switches on Settings › Let Other Machines Read It and Share Usage History, as the app would.
     shared="Other machines can't read it yet: switch it on with
     curl -X POST http://127.0.0.1:7733/settings -d '{\"shareStatus\": true, \"shareHistory\": true}'"
