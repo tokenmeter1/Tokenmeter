@@ -3,179 +3,40 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
 
-// The machine room: every server as a room. Requests waiting for a slot stand in line at the door, the ones
-// being answered sit at the desks, and tokens leave on the belt. The service says what there is to draw
-// (`GET /room`); this page animates it, and only while it is the page showing.
+// The Machine Room: an isometric campus. A plot is a machine, a building is an engine and the modules inside it
+// are its models. The service says where everything stands and which parts of a building may be drawn
+// (`GET /room/campus`, which the Mac app builds the same way); this page paints it, animates only what is
+// really happening, and draws nothing while it isn't the page showing.
 Flickable {
     id: page
     property Backend backend
     property bool active: false
-    // The service's answer, and Gizmo's looks for the mechanic; null until they come.
+    // The service's answer: the laid-out scene, and Gizmo's looks for the banner. Null until they come.
     property var scene: null
     property var gizmo: null
     // Seconds since the page opened, for everything that moves.
     property real clock: 0
+    property bool motion: true
+    readonly property bool moving: page.active && page.motion && page.scene !== null && page.scene.moving
 
-    function load() { backend.get("/room", function (answer) { page.scene = answer }) }
+    function load() { backend.get("/room/campus", function (answer) { page.scene = answer.scene }) }
     onActiveChanged: if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
     Component.onCompleted: if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
     Timer { interval: 2000; running: page.active; repeat: true; onTriggered: page.load() }
-    Timer { interval: 40; running: page.active; repeat: true; onTriggered: page.clock += 0.04 }
+    Timer { interval: 40; running: page.moving; repeat: true; onTriggered: page.clock += 0.04 }
 
-    property StableKeys floorKeys: StableKeys { values: page.scene ? page.scene.floors.map(function (f) { return f.id }) : [] }
-    function floorWithId(id) { return page.scene ? page.scene.floors.find(function (f) { return String(f.id) === id }) : null }
-
-    readonly property var colors: Format.gizmo
-    function faint(alpha) { return Qt.rgba(palette.text.r, palette.text.g, palette.text.b, alpha) }
+    // The room is always dark, whatever the desktop theme, because the campus is lit from inside. The same
+    // colours as the Mac's RoomPalette: state, never engine kind.
+    readonly property var colors: ({ background: "#101522", surface: "#1A2334", violet: "#9675FF", blue: "#48B8FF",
+                                     green: "#42D6A4", amber: "#FFB45C", red: "#FF6378", grey: "#6C7A94", ink: "#E8EDF7" })
+    function tone(name) { return page.colors[name] !== undefined ? page.colors[name] : page.colors.grey }
+    function alpha(hex, amount) { var c = Qt.color(hex); return Qt.rgba(c.r, c.g, c.b, amount) }
 
     contentWidth: width
     contentHeight: column.height + 48
     clip: true
     ScrollBar.vertical: ScrollBar {}
     readonly property real columnWidth: Math.min(1100, width - 48)
-
-    // One server's room.
-    component Room: Item {
-        id: room
-        property var info
-        // When each finished request's parcel set off down the belt.
-        property var leaving: []
-        property int served: -1
-        readonly property bool dark: info.state === "dark"
-        width: 340; height: 236
-
-        onInfoChanged: {
-            var now = info.served === undefined ? -1 : info.served
-            if (served >= 0 && now > served) {
-                var fresh = leaving.filter(function (start) { return page.clock - start < 1.6 })
-                for (var i = 0; i < Math.min(now - served, 4); i++) fresh.push(page.clock + i * 0.25)
-                leaving = fresh
-            }
-            served = now
-        }
-
-        Canvas {
-            id: canvas
-            width: parent.width; height: 170
-            readonly property real tick: page.clock
-            onTickChanged: if (room.visible) requestPaint()
-            Connections { target: room; function onInfoChanged() { canvas.requestPaint() } }
-
-            function box(c, x, y, size, fill) {
-                c.fillStyle = fill
-                c.beginPath(); c.roundedRect(x - size / 2, y - size / 2, size, size, 2, 2); c.fill()
-                c.strokeStyle = Qt.rgba(0, 0, 0, 0.25); c.lineWidth = 1
-                c.beginPath(); c.moveTo(x - size / 2, y); c.lineTo(x + size / 2, y); c.stroke()
-            }
-
-            onPaint: {
-                var c = getContext("2d"), info = room.info, t = page.clock
-                c.reset()
-                var left = 78, right = width - 78, top = 14, bottom = height - 24, floor = bottom - 14
-                var working = info.state === "working", loading = info.state === "loading"
-                var line = page.faint(room.dark ? 0.18 : 0.35)
-
-                // The room: walls, a lit or unlit inside, and doors on both sides.
-                c.fillStyle = working ? Qt.rgba(0.65, 0.55, 0.98, 0.10) : page.faint(room.dark ? 0.02 : 0.05)
-                c.beginPath(); c.roundedRect(left, top, right - left, bottom - top, 8, 8); c.fill()
-                c.strokeStyle = loading ? Qt.rgba(0.29, 0.64, 1, 0.45 + 0.4 * Math.sin(t * 4)) : line
-                c.lineWidth = 1.5
-                if (room.dark) c.setLineDash([4, 4])
-                c.beginPath(); c.roundedRect(left, top, right - left, bottom - top, 8, 8); c.stroke()
-                c.setLineDash([])
-                c.fillStyle = palette.window
-                c.fillRect(left - 2, floor - 26, 4, 30); c.fillRect(right - 2, floor - 26, 4, 30)
-
-                // The ground outside, and the belt tokens leave on.
-                c.strokeStyle = page.faint(0.18); c.lineWidth = 1
-                c.beginPath(); c.moveTo(4, floor + 5); c.lineTo(left, floor + 5); c.stroke()
-                c.strokeStyle = page.faint(0.3); c.lineWidth = 2
-                c.beginPath(); c.moveTo(right, floor + 5); c.lineTo(width - 4, floor + 5); c.stroke()
-
-                // Desks, four to a row; a busy one has a parcel being worked on.
-                var desks = info.desks, perRow = Math.min(desks, 4), rows = Math.ceil(desks / 4)
-                var gap = (right - left) / (perRow + 1)
-                for (var i = 0; i < desks; i++) {
-                    var dx = left + gap * (i % 4 + 1), dy = (rows === 1 ? floor - 22 : top + 44 + Math.floor(i / 4) * 52)
-                    var busy = i < info.busy
-                    c.fillStyle = busy ? page.colors.purple : page.faint(room.dark ? 0.08 : 0.16)
-                    c.beginPath(); c.roundedRect(dx - 15, dy, 30, 6, 2, 2); c.fill()
-                    c.fillRect(dx - 12, dy + 6, 3, 12); c.fillRect(dx + 9, dy + 6, 3, 12)
-                    if (busy) {
-                        box(c, dx, dy - 8 - Math.abs(Math.sin(t * 5 + i)) * 2, 13, page.colors.gold)
-                        // The words being written rise off it.
-                        for (var k = 0; k < 3; k++) {
-                            var rise = (t * 0.9 + k / 3 + i * 0.17) % 1
-                            c.fillStyle = Qt.rgba(0.29, 0.64, 1, 1 - rise)
-                            c.beginPath(); c.arc(dx - 5 + k * 5, dy - 18 - rise * 14, 1.6, 0, Math.PI * 2); c.fill()
-                        }
-                    }
-                }
-
-                // The line at the door: one parcel a waiting request, the count when they don't all fit.
-                var shown = Math.min(info.waiting, 4)
-                for (var q = 0; q < shown; q++) {
-                    var qx = left - 14 - q * 16 + Math.sin(t * 3 + q) * 1.2
-                    box(c, qx, floor - 3, 12, page.colors.orange)
-                }
-                if (info.waiting > shown) {
-                    c.fillStyle = page.colors.orange; c.font = "bold 11px sans-serif"; c.textAlign = "left"
-                    c.fillText("+" + (info.waiting - shown), 4, floor - 16)
-                }
-
-                // Tokens on the belt: more of them, moving faster, the faster the server writes.
-                if (info.flow > 0) {
-                    var dots = Math.max(2, Math.min(7, Math.round(Math.log(info.flow + 1) * 1.4)))
-                    var speed = 0.35 + Math.min(1.2, info.flow / 80), span = width - 6 - right
-                    c.fillStyle = page.colors.blue
-                    for (var d = 0; d < dots; d++) {
-                        var along = (t * speed + d / dots) % 1
-                        c.globalAlpha = Math.min(1, (1 - along) * 3)
-                        c.beginPath(); c.arc(right + 2 + along * span, floor, 2.2, 0, Math.PI * 2); c.fill()
-                    }
-                    c.globalAlpha = 1
-                }
-                // A finished request leaves as a parcel.
-                for (var p = 0; p < room.leaving.length; p++) {
-                    var gone = (t - room.leaving[p]) / 1.4
-                    if (gone < 0 || gone > 1) continue
-                    c.globalAlpha = Math.min(1, (1 - gone) * 4)
-                    box(c, right + 6 + gone * (width - 14 - right), floor - 3, 12, page.colors.green)
-                    c.globalAlpha = 1
-                }
-
-                // Gizmo's wrench marks a room the Doctor has something to say about.
-                if (info.trouble !== "") {
-                    var wx = right - 16, wy = top + 16
-                    c.fillStyle = page.colors.orange
-                    c.beginPath(); c.arc(wx, wy, 10 + Math.sin(t * 4) * 0.8, 0, Math.PI * 2); c.fill()
-                    c.fillStyle = "#ffffff"; c.font = "bold 13px sans-serif"; c.textAlign = "center"
-                    c.fillText("!", wx, wy + 4.5)
-                }
-                if (room.dark) {
-                    c.fillStyle = page.faint(0.4); c.font = "11px sans-serif"; c.textAlign = "center"
-                    c.fillText("lights off", width / 2, top + (bottom - top) / 2)
-                }
-            }
-        }
-        Column {
-            anchors { top: canvas.bottom; left: parent.left; right: parent.right; leftMargin: 8; rightMargin: 8 }
-            spacing: 2
-            Label {
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideMiddle
-                text: room.info.model !== "" ? room.info.model : room.info.name; font.weight: Font.DemiBold
-                opacity: room.dark ? 0.55 : 1
-            }
-            Label {
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; font.pixelSize: 11; opacity: 0.6
-                text: (room.info.model !== "" ? room.info.name + " · " : "") + room.info.caption
-            }
-            Label {
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; font.pixelSize: 11
-                color: page.colors.orange; text: room.info.trouble; visible: text !== ""
-            }
-        }
-    }
 
     ColumnLayout {
         id: column
@@ -188,7 +49,7 @@ Flickable {
             Layout.fillWidth: true
             implicitHeight: Math.max(96, words.implicitHeight + 40)
             radius: 16
-            color: page.colors.night
+            color: page.colors.background
             GizmoAvatar {
                 id: avatar
                 x: 22; anchors.verticalCenter: parent.verticalCenter
@@ -202,7 +63,7 @@ Flickable {
                 id: words
                 anchors { left: avatar.right; leftMargin: 18; right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
                 spacing: 4
-                Label { text: "MACHINE ROOM"; color: page.colors.orange; font.pixelSize: 11; font.weight: Font.Bold }
+                Label { text: "MACHINE ROOM"; color: page.colors.amber; font.pixelSize: 11; font.weight: Font.Bold }
                 Label {
                     width: parent.width; wrapMode: Text.Wrap; color: "#ffffff"; font.pixelSize: 15
                     text: page.scene ? "“" + page.scene.mechanic + "”"
@@ -211,50 +72,382 @@ Flickable {
             }
         }
 
-        // Floors and rooms are kept across refreshes, so nothing starts over every two seconds.
-        Repeater {
-            model: page.floorKeys.keys
-            Card {
-                id: floorCard
-                readonly property var floor: page.floorWithId(modelData) || ({ id: "", name: "", remote: false, rooms: [], trouble: "" })
-                property StableKeys roomKeys: StableKeys { values: floorCard.floor.rooms.map(function (r) { return r.id }) }
-                Layout.fillWidth: true
-                Column {
-                    width: parent.width; spacing: 10
-                    RowLayout {
-                        width: parent.width; spacing: 8
-                        Label {
-                            text: floorCard.floor.remote ? floorCard.floor.name : "This PC" + (floorCard.floor.name !== "" ? " · " + floorCard.floor.name : "")
-                            font.bold: true
-                        }
-                        RemoteMark { visible: floorCard.floor.remote; from: floorCard.floor.name }
-                        Item { Layout.fillWidth: true }
-                        Label { text: floorCard.floor.trouble; visible: text !== ""; color: page.colors.orange; font.pixelSize: 12 }
+        // The campus itself.
+        Rectangle {
+            id: stage
+            Layout.fillWidth: true
+            implicitHeight: {
+                if (!page.scene || width <= 0) return 300
+                var wide = Math.max(1, page.scene.tilesWide), deep = Math.max(1, page.scene.tilesDeep)
+                var tile = Math.max(16, Math.min(52, (width - 60) / Math.max(1, wide + deep)))
+                return Math.min(640, Math.max(280, 60 + ((wide + deep) / 2 + 3.6) * tile))
+            }
+            radius: 18
+            color: page.colors.background
+
+            Canvas {
+                id: canvas
+                anchors.fill: parent
+                readonly property real tick: page.moving ? page.clock : 0
+                onTickChanged: if (page.active) requestPaint()
+                Connections { target: page; function onSceneChanged() { canvas.requestPaint() } }
+
+                // Tiles of the campus to points in the view: the same arithmetic as CampusProjection on the Mac,
+                // so a building stands in the same place on both.
+                readonly property real inset: 30
+                readonly property real storey: 0.62
+                readonly property real lift: 0.82
+                readonly property real tile: {
+                    if (!page.scene) return 30
+                    var wide = Math.max(1, page.scene.tilesWide), deep = Math.max(1, page.scene.tilesDeep)
+                    var byWidth = (width - inset * 2) / Math.max(1, wide + deep)
+                    var byHeight = (height - inset * 2) / Math.max(1, (wide + deep) / 2 + 3.6)
+                    return Math.max(16, Math.min(52, Math.min(byWidth, byHeight)))
+                }
+                readonly property real originX: {
+                    if (!page.scene) return width / 2
+                    return width / 2 + (Math.max(1, page.scene.tilesDeep) - Math.max(1, page.scene.tilesWide)) * tile / 2
+                }
+                readonly property real originY: inset + 1.8 * tile
+
+                function px(x, y, z) { return originX + (x - y) * tile }
+                function py(x, y, z) { return originY + (x + y) * tile / 2 - (z === undefined ? 0 : z) * tile * lift }
+
+                function buildingAt(mx, my) {
+                    if (!page.scene) return null
+                    var sorted = page.scene.buildings.slice().sort(function (a, b) { return (b.x + b.y) - (a.x + a.y) })
+                    for (var i = 0; i < sorted.length; i++) {
+                        var b = sorted[i], bx = px(b.x, b.y, 0), by = py(b.x, b.y, 0)
+                        var half = b.footprint * tile, top = b.storeys * storey * tile * lift
+                        if (Math.abs(mx - bx) <= half && my <= by + half / 2 && my >= by - top - half / 2) return b
                     }
-                    Label {
-                        visible: floorCard.floor.rooms.length === 0
-                        text: "No server is set up here yet."; opacity: 0.6; font.pixelSize: 12
-                    }
-                    Flow {
-                        width: parent.width; spacing: 8
-                        Repeater {
-                            model: floorCard.roomKeys.keys
-                            Room {
-                                readonly property var found: floorCard.floor.rooms.find(function (r) { return String(r.id) === modelData })
-                                // A room that just closed keeps its last look until the repeater lets it go.
-                                property var last: ({ id: "", name: "", model: "", state: "dark", desks: 1, busy: 0, waiting: 0, counted: false, flow: 0, caption: "", trouble: "" })
-                                onFoundChanged: if (found) last = found
-                                Component.onCompleted: if (found) last = found
-                                info: last
+                    return null
+                }
+
+                function plotAt(mx, my) {
+                    if (!page.scene) return null
+                    for (var i = 0; i < page.scene.plots.length; i++) {
+                        var p = page.scene.plots[i]
+                        var xs = [px(p.x, p.y), px(p.x + p.width, p.y), px(p.x + p.width, p.y + p.depth), px(p.x, p.y + p.depth)]
+                        var ys = [py(p.x, p.y), py(p.x + p.width, p.y), py(p.x + p.width, p.y + p.depth), py(p.x, p.y + p.depth)]
+                        var inside = false
+                        for (var a = 0, b = 3; a < 4; b = a++) {
+                            if ((ys[a] > my) !== (ys[b] > my)) {
+                                var across = (xs[b] - xs[a]) * (my - ys[a]) / (ys[b] - ys[a]) + xs[a]
+                                if (mx < across) inside = !inside
                             }
                         }
+                        if (inside) return p
                     }
+                    return null
+                }
+
+                // A parcel: a small box with a band across it.
+                function parcel(c, x, y, fill) {
+                    c.fillStyle = fill
+                    c.beginPath(); c.roundedRect(x - 5, y - 5, 10, 10, 2, 2); c.fill()
+                    c.strokeStyle = page.alpha(page.colors.background, 0.5); c.lineWidth = 1
+                    c.beginPath(); c.moveTo(x - 5, y); c.lineTo(x + 5, y); c.stroke()
+                }
+
+                function quad(c, points) {
+                    c.beginPath()
+                    c.moveTo(points[0][0], points[0][1])
+                    for (var i = 1; i < points.length; i++) c.lineTo(points[i][0], points[i][1])
+                    c.closePath()
+                }
+
+                // One machine's ground, with its name and figures beside it.
+                function drawPlot(c, p, t) {
+                    quad(c, [[px(p.x, p.y), py(p.x, p.y)], [px(p.x + p.width, p.y), py(p.x + p.width, p.y)],
+                             [px(p.x + p.width, p.y + p.depth), py(p.x + p.width, p.y + p.depth)],
+                             [px(p.x, p.y + p.depth), py(p.x, p.y + p.depth)]])
+                    c.fillStyle = page.alpha(page.colors.surface, p.online ? 0.9 : 0.55); c.fill()
+                    c.strokeStyle = page.alpha(page.tone(p.tone), p.online ? 0.55 : 0.3); c.lineWidth = 1.5
+                    if (!p.online) c.setLineDash([5, 4])
+                    c.stroke()
+                    c.setLineDash([])
+
+                }
+
+                // A machine's name and figures, on the ground in front of its plot (or behind it, for a plot
+                // in the far row), where no building stands.
+                function drawPlotLabel(c, p) {
+                    // Under the plot's lowest corner for a near plot, above its highest for a far one: the one
+                    // piece of ground outside the plot where nothing is ever built.
+                    var cxp = p.labelAhead ? px(p.x + p.width, p.y + p.depth) : px(p.x, p.y)
+                    var cyp = p.labelAhead ? py(p.x + p.width, p.y + p.depth) : py(p.x, p.y)
+                    var figures = []
+                    for (var m = 0; m < p.meters.length; m++) if (p.meters[m].known) figures.push(p.meters[m].name + " " + p.meters[m].text)
+                    var lines = [[p.name + (p.detail !== "" ? " · " + p.detail : ""), page.alpha(page.colors.ink, 0.85), "600 12px sans-serif"]]
+                    var line = p.online ? figures.join("  ·  ") : "Not answering"
+                    if (line !== "") lines.push([line, page.alpha(page.colors.ink, 0.5), "10px sans-serif"])
+                    if (p.trouble !== "") lines.push([p.trouble, page.tone(p.tone), "600 10px sans-serif"])
+                    if (!p.labelAhead) lines.reverse()
+                    c.textAlign = "center"; c.textBaseline = p.labelAhead ? "top" : "bottom"
+                    for (var i = 0; i < lines.length; i++) {
+                        c.fillStyle = lines[i][1]; c.font = lines[i][2]
+                        var step = i * 15 + 8
+                        c.fillText(lines[i][0], cxp, p.labelAhead ? cyp + step : cyp - step)
+                    }
+                }
+
+                // One engine's building: as tall as the requests it serves at once, its desks in front of it,
+                // the queue at the gate and the tokens it writes leaving along the ground.
+                function drawBuilding(c, b, t) {
+                    var colour = page.tone(b.tone), half = b.footprint / 2
+                    var height = b.storeys * storey
+                    function cx(dx, dy, z) { return px(b.x + dx, b.y + dy, z) }
+                    function cy(dx, dy, z) { return py(b.x + dx, b.y + dy, z) }
+
+                    var lit = (b.state === "loading" && t > 0) ? 0.4 + 0.35 * (0.5 + 0.5 * Math.sin(t * 3)) : b.lit
+                    var left = [[cx(-half, half), cy(-half, half)], [cx(half, half), cy(half, half)],
+                                [cx(half, half, height), cy(half, half, height)], [cx(-half, half, height), cy(-half, half, height)]]
+                    var right = [[cx(half, -half), cy(half, -half)], [cx(half, half), cy(half, half)],
+                                 [cx(half, half, height), cy(half, half, height)], [cx(half, -half, height), cy(half, -half, height)]]
+                    var roof = [[cx(-half, -half, height), cy(-half, -half, height)], [cx(half, -half, height), cy(half, -half, height)],
+                                [cx(half, half, height), cy(half, half, height)], [cx(-half, half, height), cy(-half, half, height)]]
+                    quad(c, left); c.fillStyle = page.alpha(page.colors.surface, 0.95); c.fill()
+                    c.strokeStyle = page.alpha(colour, b.state === "dark" ? 0.35 : 0.8); c.lineWidth = 1.2; c.stroke()
+                    quad(c, right); c.fillStyle = page.alpha(page.colors.surface, 0.78); c.fill(); c.stroke()
+                    quad(c, roof); c.fillStyle = page.alpha(colour, 0.18 + 0.5 * lit); c.fill()
+                    c.strokeStyle = page.alpha(colour, 0.9); c.stroke()
+
+                    // Windows: a row per storey, lit as much as the building is working.
+                    c.fillStyle = page.alpha(colour, 0.25 + 0.6 * lit)
+                    for (var s = 0; s < b.storeys; s++) {
+                        var z = height * (s + 0.55) / b.storeys
+                        for (var across = -half + 0.25; across <= half - 0.25; across += 0.45) {
+                            c.beginPath(); c.roundedRect(cx(half, across, z) - 2, cy(half, across, z) - 3.4, 4, 5, 1, 1); c.fill()
+                        }
+                    }
+
+                    // The desks: a filled pip for each request being answered, an outlined one for a desk
+                    // standing empty. A building whose engine never says how many it serves at once has none.
+                    if (b.desks > 0) {
+                        var step = Math.min(0.34, (b.footprint - 0.2) / Math.max(1, b.desks))
+                        for (var d = 0; d < b.desks; d++) {
+                            var dx = -half + 0.1 + d * step
+                            var ox = cx(dx, half + 0.45), oy = cy(dx, half + 0.45)
+                            c.beginPath(); c.roundedRect(ox - 4, oy - 2.8, 8, 5.6, 1.5, 1.5)
+                            if (d < b.busy) { c.fillStyle = page.colors.violet; c.fill() }
+                            else {
+                                c.fillStyle = page.alpha(page.colors.ink, 0.10); c.fill()
+                                c.strokeStyle = page.alpha(page.colors.ink, 0.42); c.lineWidth = 1; c.stroke()
+                            }
+                        }
+                    } else if (b.activityUnknown) {
+                        // The engine says a model is loaded and nothing about the work on it. Saying so beats
+                        // drawing empty desks, which would read as "nothing is happening".
+                        c.fillStyle = page.colors.grey; c.font = "10px sans-serif"
+                        c.textAlign = "center"; c.textBaseline = "top"
+                        c.fillText("activity not reported", cx(0, half + 0.5), cy(0, half + 0.5))
+                    }
+
+                    // The queue at the gate, and a count when the parcels don't all fit.
+                    if (b.queue > 0) {
+                        var shown = Math.min(b.queue, 5)
+                        for (var q = 0; q < shown; q++) {
+                            var wobble = t > 0 ? Math.sin(t * 2.5 + q) * 0.02 : 0
+                            var qx = -half - 0.35 - q * 0.3 + wobble
+                            parcel(c, cx(qx, half + 0.1), cy(qx, half + 0.1), page.colors.amber)
+                        }
+                        if (b.queue > shown) {
+                            var ex = -half - 0.35 - shown * 0.3
+                            c.fillStyle = page.colors.amber; c.font = "bold 10px sans-serif"
+                            c.textAlign = "right"; c.textBaseline = "middle"
+                            c.fillText("+" + (b.queue - shown), cx(ex, half + 0.1) - 6, cy(ex, half + 0.1))
+                        }
+                    }
+
+                    // The tokens being written, leaving along the ground.
+                    if (b.streamDots > 0) {
+                        var span = 1.9
+                        c.fillStyle = page.colors.blue
+                        for (var k = 0; k < b.streamDots; k++) {
+                            var along = t > 0 ? (t * b.streamSpeed / span + k / b.streamDots) % 1 : k / b.streamDots
+                            var sx = half + 0.25 + along * span
+                            c.globalAlpha = Math.min(1, (1 - along) * 2.5)
+                            c.beginPath(); c.arc(cx(sx, -half + 0.3), cy(sx, -half + 0.3), 2.2, 0, Math.PI * 2); c.fill()
+                        }
+                        c.globalAlpha = 1
+                    }
+
+                }
+
+                // A building's name, its one line, its chips and the Doctor's mark, painted after every
+                // building so a name is never hidden behind the roof in front of it.
+                function drawBuildingLabel(c, b, t) {
+                    var half = b.footprint / 2, height = b.storeys * storey
+                    function cx(dx, dy, z) { return px(b.x + dx, b.y + dy, z) }
+                    function cy(dx, dy, z) { return py(b.x + dx, b.y + dy, z) }
+                    // Above the roof: the ground in front of a building holds its desks, its queue and often
+                    // the roof of the building in front, while the air above it is almost always empty.
+                    var ax = cx(0, 0, height + 0.3), ay = cy(0, 0, height + 0.3)
+                    c.textAlign = "center"; c.textBaseline = "bottom"
+                    // A plate behind the name, so a label that lands on a roof is still readable.
+                    c.font = "600 12px sans-serif"
+                    var nameWidth = c.measureText(b.model).width
+                    c.fillStyle = page.alpha(page.colors.background, 0.82)
+                    c.beginPath(); c.roundedRect(ax - nameWidth / 2 - 5, ay - 16, nameWidth + 10, 17, 4, 4); c.fill()
+                    c.fillStyle = b.state === "dark" ? page.colors.grey : page.colors.ink
+                    c.fillText(b.model, ax, ay)
+                    // The figures belong to the pointer: spelling them out under every building at once would
+                    // bury the campus in text.
+                    if (pointer.overBuilding && pointer.overBuilding.id === b.id) {
+                        c.font = "10px sans-serif"
+                        var caption = b.engine + " · " + b.caption
+                        var capWidth = c.measureText(caption).width
+                        c.fillStyle = page.alpha(page.colors.background, 0.82)
+                        c.beginPath(); c.roundedRect(ax - capWidth / 2 - 5, ay - 32, capWidth + 10, 15, 4, 4); c.fill()
+                        c.fillStyle = page.alpha(page.colors.ink, 0.75)
+                        c.fillText(caption, ax, ay - 18)
+                    }
+
+                    c.textBaseline = "middle"
+                    var bx = ax, by = ay - (pointer.overBuilding && pointer.overBuilding.id === b.id ? 42 : 24)
+                    c.fillStyle = page.colors.blue; c.font = "500 10px sans-serif"
+                    for (var g = 0; g < b.badges.length; g++) {
+                        c.fillText(b.badges[g], bx, by)
+                        by -= 13
+                    }
+                    if (b.trouble !== "") {
+                        var radius = 8 + (t > 0 ? Math.sin(t * 4) * 0.7 : 0)
+                        var tx = cx(-half, -half, height + 0.2), ty = cy(-half, -half, height + 0.2)
+                        c.fillStyle = page.tone(b.tone)
+                        c.beginPath(); c.arc(tx, ty, radius, 0, Math.PI * 2); c.fill()
+                        c.fillStyle = page.colors.background; c.font = "bold 12px sans-serif"
+                        c.fillText("!", tx, ty)
+                    }
+                }
+
+                onPaint: {
+                    var c = getContext("2d")
+                    c.reset()
+                    if (!page.scene) return
+                    var t = page.moving ? page.clock : 0
+                    var plots = page.scene.plots.slice().sort(function (a, b) { return (a.x + a.y) - (b.x + b.y) })
+                    for (var i = 0; i < plots.length; i++) drawPlot(c, plots[i], t)
+                    var buildings = page.scene.buildings.slice().sort(function (a, b) { return (a.x + a.y) - (b.x + b.y) })
+                    for (var j = 0; j < buildings.length; j++) drawBuilding(c, buildings[j], t)
+                    // Every label after every building.
+                    for (var k = 0; k < plots.length; k++) drawPlotLabel(c, plots[k])
+                    for (var l = 0; l < buildings.length; l++) drawBuildingLabel(c, buildings[l], t)
+                }
+            }
+
+            // Nothing to show yet.
+            Label {
+                anchors { left: parent.left; top: parent.top; margins: 22 }
+                width: parent.width - 180
+                visible: page.scene !== null && page.scene.buildings.length === 0
+                wrapMode: Text.Wrap
+                color: page.alpha(page.colors.ink, 0.7); font.pixelSize: 13
+                text: "No engine is running yet. Add one under Engines and a building goes up for it."
+            }
+
+            // Hover: what the pointer is over, and the figures behind it.
+            MouseArea {
+                id: pointer
+                anchors.fill: parent
+                hoverEnabled: true
+                property var overBuilding: null
+                property var overPlot: null
+                onPositionChanged: function (mouse) {
+                    var found = canvas.buildingAt(mouse.x, mouse.y)
+                    var changed = (found ? found.id : "") !== (overBuilding ? overBuilding.id : "")
+                    overBuilding = found
+                    if (changed) canvas.requestPaint()
+                    overPlot = found ? null : canvas.plotAt(mouse.x, mouse.y)
+                    card.x = Math.min(Math.max(8, mouse.x + 16), Math.max(8, stage.width - card.width - 8))
+                    card.y = Math.min(Math.max(8, mouse.y - 40), Math.max(8, stage.height - card.height - 8))
+                }
+                onExited: { overBuilding = null; overPlot = null; canvas.requestPaint() }
+            }
+
+            Rectangle {
+                id: card
+                readonly property var over: pointer.overBuilding ? pointer.overBuilding : pointer.overPlot
+                visible: over !== null && over !== undefined
+                width: 290
+                height: cardColumn.implicitHeight + 24
+                radius: 12
+                color: page.alpha(page.colors.surface, 0.97)
+                border.color: page.alpha(page.colors.ink, 0.12)
+                Column {
+                    id: cardColumn
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                    spacing: 5
+                    Label {
+                        width: parent.width; elide: Text.ElideMiddle
+                        text: card.over ? (card.over.model !== undefined ? card.over.model : card.over.name) : ""
+                        color: page.colors.ink; font.pixelSize: 13; font.weight: Font.DemiBold
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
+                        text: card.over ? (card.over.model !== undefined ? card.over.engine + " · " + card.over.caption : card.over.detail) : ""
+                        color: page.alpha(page.colors.ink, 0.7); font.pixelSize: 11
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
+                        text: card.over && card.over.trouble !== undefined ? card.over.trouble : ""
+                        color: page.colors.amber; font.pixelSize: 11; font.weight: Font.Medium
+                    }
+                    Rectangle { width: parent.width; height: 1; color: page.alpha(page.colors.ink, 0.15) }
+                    Repeater {
+                        model: card.over && card.over.meters ? card.over.meters : []
+                        RowLayout {
+                            width: cardColumn.width
+                            spacing: 8
+                            Label {
+                                text: modelData.name; color: page.alpha(page.colors.ink, 0.6); font.pixelSize: 11
+                                Layout.preferredWidth: 110
+                            }
+                            Label {
+                                text: modelData.text; font.pixelSize: 11; font.weight: Font.Medium
+                                color: modelData.known ? page.tone(modelData.tone) : page.colors.grey
+                                ToolTip.text: modelData.detail
+                                ToolTip.visible: hover.hovered && modelData.detail !== ""
+                                ToolTip.delay: 300
+                                HoverHandler { id: hover }
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+                    }
+                }
+            }
+
+            // Stop everything moving.
+            Button {
+                anchors { right: parent.right; top: parent.top; margins: 12 }
+                flat: true
+                text: page.motion ? "Motion on" : "Motion off"
+                font.pixelSize: 11
+                opacity: page.motion ? 0.9 : 0.6
+                onClicked: { page.motion = !page.motion; canvas.requestPaint() }
+            }
+        }
+
+        // What the colours mean.
+        Flow {
+            Layout.fillWidth: true
+            spacing: 14
+            Repeater {
+                model: page.scene ? page.scene.legend : []
+                Row {
+                    spacing: 6
+                    Rectangle {
+                        width: 8; height: 8; radius: 4; y: 4
+                        color: page.tone(modelData.tone)
+                    }
+                    Label { text: modelData.label; font.pixelSize: 11; opacity: 0.7 }
                 }
             }
         }
 
         Label {
-            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
             text: page.scene ? page.scene.note : ""
         }
     }

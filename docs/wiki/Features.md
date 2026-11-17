@@ -142,11 +142,13 @@ A mascot that turns token use into rewards, with specialties for working well an
 
 ![Machine Room on Linux](../images/linux-machine-room.png)
 
-An animated view of every server as a room, on this machine and the connected ones. Desks are the server's parallel slots, and a busy one has a request on it. Requests waiting for a slot line up as parcels at the door, so a queue is something you see. Dots on the belt are tokens being written, more and faster the higher the speed, and a parcel leaves each time a request finishes. A dashed, unlit room is a server that isn't running, and a pulsing outline is a model loading.
+An isometric campus of everything you run. A plot is a machine, this one and every connected one; a building on it is an engine; the modules inside are the models it holds. Desks in front of a building are the requests that engine serves at once, and a filled one has a request on it. Parcels at the gate are requests waiting for a desk, so a queue is something you see, and the dots leaving along the ground are tokens being written, more of them and faster the higher the speed.
 
-Gizmo stands in as the mechanic: the bar at the top says the most serious thing the Doctor found and what to try, and an orange mark sits on the room it is about.
+Colours are states, never engine kinds: violet while a request is being answered, green for healthy and quiet, blue for a model loading, amber for something that wants attention, red for something serious and grey for an engine that isn't running. A machine's plot carries its name, its GPU, memory, power and heat, and the worst thing the Doctor found about it.
 
-Servers that report totals only (oMLX, LM Studio) don't count their requests, so their room shows one busy desk while tokens flow and never a queue. Nothing moves while the page isn't showing.
+Point at a building or a plot for its figures, each with where it came from. A figure the engine doesn't report is a dash with the reason, not a zero: an engine that never says how many requests it serves at once simply has no desks, and one that says a model is loaded but nothing about the work on it says "activity not reported" rather than showing empty desks. What each engine can report is in [Engines](Engines.md).
+
+Gizmo stands in as the mechanic: the bar at the top says the most serious thing the Doctor found and what to try, and a mark sits on the building it is about. Nothing is drawn or animated while the page isn't showing, and the Motion button stops everything moving (Reduce Motion does too).
 
 ## Menu bar (Mac) and widget (Linux)
 

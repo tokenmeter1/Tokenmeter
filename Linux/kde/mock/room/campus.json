@@ -1,0 +1,1674 @@
+{
+  "campus" : {
+    "at" : "2026-11-17T20:22:15Z",
+    "events" : [
+
+    ],
+    "facilities" : [
+      {
+        "active" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "llama.cpp \/slots",
+          "value" : 2
+        },
+        "cacheShare" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "llama.cpp \/metrics",
+          "value" : 0.61
+        },
+        "connection" : "online",
+        "contextUsed" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "llama.cpp \/slots",
+          "value" : 0.42
+        },
+        "desks" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "llama.cpp \/props",
+          "value" : 4
+        },
+        "endpoint" : "127.0.0.1:8080",
+        "engine" : "llama.cpp",
+        "id" : "here|127.0.0.1:8080|llama.cpp",
+        "kind" : "llamacpp",
+        "lastSeen" : "2026-11-17T20:22:15Z",
+        "machine" : "forge",
+        "machineID" : "here",
+        "memoryGB" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "modules" : [
+          {
+            "active" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "llama.cpp \/slots",
+              "value" : 2
+            },
+            "cacheShare" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "llama.cpp \/metrics",
+              "value" : 0.61
+            },
+            "context" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "llama.cpp \/slots"
+            },
+            "contextUsed" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "llama.cpp \/slots",
+              "value" : 0.42
+            },
+            "id" : "here|127.0.0.1:8080|llama.cpp|qwen3-32b",
+            "memoryGB" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notSupported"
+              },
+              "grade" : "unknown",
+              "source" : ""
+            },
+            "model" : "qwen3-32b",
+            "state" : "serving",
+            "throughput" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "llama.cpp \/metrics",
+              "value" : 48
+            }
+          }
+        ],
+        "promptThroughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "llama.cpp \/metrics",
+          "value" : 1180
+        },
+        "served" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "severity" : 2,
+        "throughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "llama.cpp \/metrics",
+          "value" : 48
+        },
+        "trouble" : "Requests are waiting in line",
+        "waiting" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "llama.cpp \/metrics",
+          "value" : 3
+        }
+      },
+      {
+        "active" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "oMLX \/api\/status",
+          "value" : 1
+        },
+        "cacheShare" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "oMLX \/api\/status",
+          "value" : 0.33
+        },
+        "connection" : "online",
+        "contextUsed" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "oMLX \/api\/status",
+          "value" : 0.18
+        },
+        "desks" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "endpoint" : "127.0.0.1:8000",
+        "engine" : "oMLX",
+        "id" : "here|127.0.0.1:8000|oMLX",
+        "kind" : "omlx",
+        "lastSeen" : "2026-11-17T20:22:15Z",
+        "machine" : "forge",
+        "machineID" : "here",
+        "memoryGB" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "oMLX \/api\/status",
+          "value" : 16.5
+        },
+        "modules" : [
+          {
+            "active" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "oMLX \/api\/status",
+              "value" : 1
+            },
+            "cacheShare" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "oMLX \/api\/status",
+              "value" : 0.33
+            },
+            "context" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "oMLX \/api\/status"
+            },
+            "contextUsed" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "oMLX \/api\/status",
+              "value" : 0.18
+            },
+            "id" : "here|127.0.0.1:8000|oMLX|gemma-3-12b",
+            "memoryGB" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "oMLX \/api\/status",
+              "value" : 9.1
+            },
+            "model" : "gemma-3-12b",
+            "state" : "serving",
+            "throughput" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "oMLX's admin API",
+              "value" : 31
+            }
+          },
+          {
+            "active" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "oMLX \/api\/status",
+              "value" : 0
+            },
+            "cacheShare" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "oMLX \/api\/status"
+            },
+            "context" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "oMLX \/api\/status"
+            },
+            "contextUsed" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "oMLX \/api\/status"
+            },
+            "id" : "here|127.0.0.1:8000|oMLX|phi-4",
+            "memoryGB" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "oMLX \/api\/status",
+              "value" : 7.4
+            },
+            "model" : "phi-4",
+            "state" : "loaded",
+            "throughput" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "oMLX's admin API"
+            }
+          }
+        ],
+        "promptThroughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX's admin API"
+        },
+        "served" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "oMLX \/api\/status",
+          "value" : 508
+        },
+        "severity" : 0,
+        "throughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "oMLX's admin API",
+          "value" : 31
+        },
+        "trouble" : "",
+        "waiting" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "oMLX \/api\/status",
+          "value" : 0
+        }
+      },
+      {
+        "active" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "cacheShare" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "connection" : "online",
+        "contextUsed" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "Ollama \/api\/ps"
+        },
+        "desks" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "endpoint" : "127.0.0.1:11434",
+        "engine" : "Ollama",
+        "id" : "here|127.0.0.1:11434|Ollama",
+        "kind" : "ollama",
+        "lastSeen" : "2026-11-17T20:22:15Z",
+        "machine" : "forge",
+        "machineID" : "here",
+        "memoryGB" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Ollama \/api\/ps",
+          "value" : 7.2
+        },
+        "modules" : [
+          {
+            "active" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notSupported"
+              },
+              "grade" : "unknown",
+              "source" : ""
+            },
+            "cacheShare" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notSupported"
+              },
+              "grade" : "unknown",
+              "source" : ""
+            },
+            "context" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "Ollama \/api\/ps"
+            },
+            "contextUsed" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "Ollama \/api\/ps"
+            },
+            "id" : "here|127.0.0.1:11434|Ollama|llama3.1:8b",
+            "memoryGB" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "Ollama \/api\/ps",
+              "value" : 7.2
+            },
+            "model" : "llama3.1:8b",
+            "state" : "loaded",
+            "throughput" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notSupported"
+              },
+              "grade" : "unknown",
+              "source" : ""
+            }
+          }
+        ],
+        "promptThroughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "served" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "severity" : 0,
+        "throughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "trouble" : "",
+        "waiting" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        }
+      },
+      {
+        "active" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Strata \/metrics",
+          "value" : 6
+        },
+        "cacheShare" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Strata \/metrics",
+          "value" : 0.48
+        },
+        "connection" : "online",
+        "contextUsed" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Strata \/metrics",
+          "value" : 0.55
+        },
+        "desks" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Strata \/metrics (slots)",
+          "value" : 8
+        },
+        "endpoint" : "studio.local:8095",
+        "engine" : "Strata",
+        "id" : "studio.local|studio.local:8095|Strata",
+        "kind" : "strata",
+        "lastSeen" : "2026-11-17T20:22:15Z",
+        "machine" : "studio",
+        "machineID" : "studio.local",
+        "memoryGB" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Strata \/metrics",
+          "value" : 41.2
+        },
+        "modules" : [
+          {
+            "active" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "Strata \/metrics",
+              "value" : 6
+            },
+            "cacheShare" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "Strata \/metrics",
+              "value" : 0.48
+            },
+            "context" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "Strata \/metrics"
+            },
+            "contextUsed" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "Strata \/metrics",
+              "value" : 0.55
+            },
+            "id" : "studio.local|studio.local:8095|Strata|deepseek-r1-70b",
+            "memoryGB" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "Strata \/metrics",
+              "value" : 41.2
+            },
+            "model" : "deepseek-r1-70b",
+            "state" : "serving",
+            "throughput" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "Strata \/metrics",
+              "value" : 92
+            }
+          }
+        ],
+        "promptThroughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Strata \/metrics",
+          "value" : 2600
+        },
+        "served" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Strata \/metrics",
+          "value" : 1204
+        },
+        "severity" : 0,
+        "throughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Strata \/metrics",
+          "value" : 92
+        },
+        "trouble" : "",
+        "waiting" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Strata \/metrics",
+          "value" : 0
+        }
+      },
+      {
+        "active" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : "vLLM \/metrics"
+        },
+        "cacheShare" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : "vLLM \/metrics"
+        },
+        "connection" : "offline",
+        "contextUsed" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : "vLLM \/metrics"
+        },
+        "desks" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "endpoint" : "studio.local:8000",
+        "engine" : "vLLM",
+        "id" : "studio.local|studio.local:8000|vLLM",
+        "kind" : "vllm",
+        "machine" : "studio",
+        "machineID" : "studio.local",
+        "memoryGB" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : "vLLM \/metrics"
+        },
+        "modules" : [
+          {
+            "active" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "vLLM \/metrics"
+            },
+            "cacheShare" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "vLLM \/metrics"
+            },
+            "context" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "vLLM \/metrics"
+            },
+            "contextUsed" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "vLLM \/metrics"
+            },
+            "id" : "studio.local|studio.local:8000|vLLM|mixtral-8x7b",
+            "memoryGB" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "vLLM \/metrics"
+            },
+            "model" : "mixtral-8x7b",
+            "state" : "loaded",
+            "throughput" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "vLLM \/metrics"
+            }
+          }
+        ],
+        "promptThroughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : "vLLM \/metrics"
+        },
+        "served" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : "vLLM \/metrics"
+        },
+        "severity" : 0,
+        "throughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : "vLLM \/metrics"
+        },
+        "trouble" : "",
+        "waiting" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : "vLLM \/metrics"
+        }
+      },
+      {
+        "active" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "llama.cpp \/slots"
+        },
+        "cacheShare" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "llama.cpp \/metrics"
+        },
+        "connection" : "loading",
+        "contextUsed" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "llama.cpp \/slots"
+        },
+        "desks" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "llama.cpp \/props"
+        },
+        "endpoint" : "studio.local:8081",
+        "engine" : "llama.cpp",
+        "id" : "studio.local|studio.local:8081|llama.cpp",
+        "kind" : "llamacpp",
+        "machine" : "studio",
+        "machineID" : "studio.local",
+        "memoryGB" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "modules" : [
+          {
+            "active" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "llama.cpp \/slots"
+            },
+            "cacheShare" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "llama.cpp \/metrics"
+            },
+            "context" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "llama.cpp \/slots"
+            },
+            "contextUsed" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "llama.cpp \/slots"
+            },
+            "id" : "studio.local|studio.local:8081|llama.cpp|qwen3-coder-7b",
+            "memoryGB" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : ""
+            },
+            "model" : "qwen3-coder-7b",
+            "state" : "loading",
+            "throughput" : {
+              "asOf" : "2026-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "llama.cpp \/metrics"
+            }
+          }
+        ],
+        "promptThroughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "llama.cpp \/metrics"
+        },
+        "served" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "severity" : 0,
+        "throughput" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "llama.cpp \/metrics"
+        },
+        "trouble" : "",
+        "waiting" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "llama.cpp \/metrics"
+        }
+      }
+    ],
+    "note" : "A plot is a machine, a building is an engine and a module inside is a model. Desks are the requests an engine serves at once, parcels at the gate are requests waiting, and the stream is tokens being written. A part the engine doesn't report isn't drawn.",
+    "plots" : [
+      {
+        "chip" : "Apple M3 Ultra",
+        "gpuPercent" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "the machine's graphics card",
+          "value" : 68
+        },
+        "hottestCelsius" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "the machine's temperature sensors",
+          "value" : 62
+        },
+        "id" : "here",
+        "lastSeen" : "2026-11-17T20:22:15Z",
+        "memoryUsedShare" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "the machine's memory",
+          "value" : 0.4375
+        },
+        "name" : "forge",
+        "online" : true,
+        "remote" : false,
+        "severity" : 0,
+        "throttling" : false,
+        "trouble" : "",
+        "watts" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "the machine's power sensors",
+          "value" : 96
+        }
+      },
+      {
+        "chip" : "NVIDIA RTX 5090",
+        "gpuPercent" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "the machine's graphics card",
+          "value" : 94
+        },
+        "hottestCelsius" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "the machine's temperature sensors",
+          "value" : 81
+        },
+        "id" : "studio.local",
+        "lastSeen" : "2026-11-17T20:22:15Z",
+        "memoryUsedShare" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "the machine's memory",
+          "value" : 0.4453125
+        },
+        "name" : "studio",
+        "online" : true,
+        "remote" : true,
+        "severity" : 3,
+        "throttling" : true,
+        "trouble" : "Slowing down to cool off",
+        "watts" : {
+          "asOf" : "2026-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "the machine's power sensors",
+          "value" : 430
+        }
+      }
+    ]
+  },
+  "feed" : [
+    {
+      "at" : "2026-11-17T20:22:07Z",
+      "count" : 2,
+      "facility" : "here|127.0.0.1:8080|llama.cpp",
+      "kind" : "requestStarted",
+      "machine" : "forge",
+      "machineID" : "here",
+      "severity" : 0,
+      "subject" : "qwen3-32b",
+      "text" : "2 requests started"
+    },
+    {
+      "at" : "2026-11-17T20:22:09Z",
+      "count" : 3,
+      "facility" : "here|127.0.0.1:8080|llama.cpp",
+      "kind" : "queueFormed",
+      "machine" : "forge",
+      "machineID" : "here",
+      "severity" : 1,
+      "subject" : "qwen3-32b",
+      "text" : "3 requests are waiting for a desk"
+    },
+    {
+      "at" : "2026-11-17T20:22:13Z",
+      "count" : 1,
+      "facility" : "",
+      "kind" : "throttling",
+      "machine" : "studio",
+      "machineID" : "studio.local",
+      "severity" : 2,
+      "subject" : "studio",
+      "text" : "studio is slowing down to cool off"
+    }
+  ],
+  "recordedFrom" : "2026-11-17T19:22:15Z",
+  "scene" : {
+    "buildings" : [
+      {
+        "activityUnknown" : false,
+        "badges" : [
+
+        ],
+        "busy" : 2,
+        "caption" : "2 of 4 desks busy · 3 waiting · 48 tok\/s",
+        "desks" : 4,
+        "engine" : "llama.cpp",
+        "footprint" : 1.6,
+        "id" : "here|127.0.0.1:8080|llama.cpp",
+        "labelBelow" : true,
+        "lit" : 1,
+        "meters" : [
+          {
+            "detail" : "From llama.cpp \/slots.",
+            "known" : true,
+            "name" : "Answering",
+            "text" : "2",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From llama.cpp \/props.",
+            "known" : true,
+            "name" : "Serves at once",
+            "text" : "4",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From llama.cpp \/metrics.",
+            "known" : true,
+            "name" : "Waiting",
+            "text" : "3",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From llama.cpp \/metrics.",
+            "known" : true,
+            "name" : "Writing",
+            "text" : "48 tok\/s",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Finished",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Memory",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "From llama.cpp \/slots.",
+            "fill" : 0.42,
+            "known" : true,
+            "name" : "Context used",
+            "text" : "42%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From llama.cpp \/metrics.",
+            "fill" : 0.61,
+            "known" : true,
+            "name" : "From the cache",
+            "text" : "61% of the prompt",
+            "tone" : "blue"
+          }
+        ],
+        "mode" : "full",
+        "model" : "qwen3-32b",
+        "plot" : "here",
+        "queue" : 3,
+        "state" : "working",
+        "storeys" : 2,
+        "stream" : 48,
+        "streamDots" : 6,
+        "streamSpeed" : 1.1857142857142857,
+        "tone" : "amber",
+        "trouble" : "Requests are waiting in line",
+        "x" : 3.3,
+        "y" : 3.3
+      },
+      {
+        "activityUnknown" : false,
+        "badges" : [
+
+        ],
+        "busy" : 1,
+        "caption" : "1 request being answered · 31 tok\/s",
+        "desks" : 0,
+        "engine" : "oMLX",
+        "footprint" : 1.6,
+        "id" : "here|127.0.0.1:8000|oMLX",
+        "labelBelow" : true,
+        "lit" : 1,
+        "meters" : [
+          {
+            "detail" : "From oMLX \/api\/status.",
+            "known" : true,
+            "name" : "Answering",
+            "text" : "1",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "From oMLX \/api\/status.",
+            "known" : true,
+            "name" : "Waiting",
+            "text" : "0",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From oMLX's admin API.",
+            "known" : true,
+            "name" : "Writing",
+            "text" : "31 tok\/s",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From oMLX \/api\/status.",
+            "known" : true,
+            "name" : "Finished",
+            "text" : "508",
+            "tone" : "green"
+          },
+          {
+            "detail" : "From oMLX \/api\/status.",
+            "known" : true,
+            "name" : "Memory",
+            "text" : "16.5 GB",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From oMLX \/api\/status.",
+            "fill" : 0.18,
+            "known" : true,
+            "name" : "Context used",
+            "text" : "18%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From oMLX \/api\/status.",
+            "fill" : 0.33,
+            "known" : true,
+            "name" : "From the cache",
+            "text" : "33% of the prompt",
+            "tone" : "blue"
+          }
+        ],
+        "mode" : "flow",
+        "model" : "gemma-3-12b +1",
+        "plot" : "here",
+        "queue" : 0,
+        "state" : "working",
+        "storeys" : 2,
+        "stream" : 31,
+        "streamDots" : 6,
+        "streamSpeed" : 0.9428571428571428,
+        "tone" : "violet",
+        "trouble" : "",
+        "x" : 6.7,
+        "y" : 3.3
+      },
+      {
+        "activityUnknown" : true,
+        "badges" : [
+
+        ],
+        "busy" : 0,
+        "caption" : "Loaded · activity not reported",
+        "desks" : 0,
+        "engine" : "Ollama",
+        "footprint" : 1.6,
+        "id" : "here|127.0.0.1:11434|Ollama",
+        "labelBelow" : true,
+        "lit" : 0.45,
+        "meters" : [
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Answering",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Waiting",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Writing",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Finished",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "From Ollama \/api\/ps.",
+            "known" : true,
+            "name" : "Memory",
+            "text" : "7.2 GB",
+            "tone" : "violet"
+          }
+        ],
+        "mode" : "loaded",
+        "model" : "llama3.1:8b",
+        "plot" : "here",
+        "queue" : -1,
+        "state" : "idle",
+        "storeys" : 1,
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "green",
+        "trouble" : "",
+        "x" : 3.3,
+        "y" : 6.7
+      },
+      {
+        "activityUnknown" : false,
+        "badges" : [
+
+        ],
+        "busy" : 6,
+        "caption" : "6 of 8 desks busy · 92 tok\/s",
+        "desks" : 8,
+        "engine" : "Strata",
+        "footprint" : 1.6,
+        "id" : "studio.local|studio.local:8095|Strata",
+        "labelBelow" : true,
+        "lit" : 1,
+        "meters" : [
+          {
+            "detail" : "From Strata \/metrics.",
+            "known" : true,
+            "name" : "Answering",
+            "text" : "6",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From Strata \/metrics (slots).",
+            "known" : true,
+            "name" : "Serves at once",
+            "text" : "8",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From Strata \/metrics.",
+            "known" : true,
+            "name" : "Waiting",
+            "text" : "0",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From Strata \/metrics.",
+            "known" : true,
+            "name" : "Writing",
+            "text" : "92 tok\/s",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From Strata \/metrics.",
+            "known" : true,
+            "name" : "Finished",
+            "text" : "1204",
+            "tone" : "green"
+          },
+          {
+            "detail" : "From Strata \/metrics.",
+            "known" : true,
+            "name" : "Memory",
+            "text" : "41.2 GB",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From Strata \/metrics.",
+            "fill" : 0.55,
+            "known" : true,
+            "name" : "Context used",
+            "text" : "55%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From Strata \/metrics.",
+            "fill" : 0.48,
+            "known" : true,
+            "name" : "From the cache",
+            "text" : "48% of the prompt",
+            "tone" : "blue"
+          }
+        ],
+        "mode" : "full",
+        "model" : "deepseek-r1-70b",
+        "plot" : "studio.local",
+        "queue" : 0,
+        "state" : "working",
+        "storeys" : 3,
+        "stream" : 92,
+        "streamDots" : 7,
+        "streamSpeed" : 1.8142857142857143,
+        "tone" : "violet",
+        "trouble" : "",
+        "x" : 15.299999999999999,
+        "y" : 3.3
+      },
+      {
+        "activityUnknown" : false,
+        "badges" : [
+
+        ],
+        "busy" : 0,
+        "caption" : "Not running",
+        "desks" : 0,
+        "engine" : "vLLM",
+        "footprint" : 1.6,
+        "id" : "studio.local|studio.local:8000|vLLM",
+        "labelBelow" : true,
+        "lit" : 0.12,
+        "meters" : [
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Answering",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Waiting",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Writing",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Finished",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Memory",
+            "text" : "—",
+            "tone" : "grey"
+          }
+        ],
+        "mode" : "dark",
+        "model" : "mixtral-8x7b",
+        "plot" : "studio.local",
+        "queue" : -1,
+        "state" : "dark",
+        "storeys" : 1,
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "grey",
+        "trouble" : "",
+        "x" : 18.7,
+        "y" : 3.3
+      },
+      {
+        "activityUnknown" : false,
+        "badges" : [
+          "Loading"
+        ],
+        "busy" : 0,
+        "caption" : "Loading the model",
+        "desks" : 0,
+        "engine" : "llama.cpp",
+        "footprint" : 1.6,
+        "id" : "studio.local|studio.local:8081|llama.cpp",
+        "labelBelow" : true,
+        "lit" : 0.6,
+        "meters" : [
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Answering",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Waiting",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Writing",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Finished",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Memory",
+            "text" : "—",
+            "tone" : "grey"
+          }
+        ],
+        "mode" : "loading",
+        "model" : "qwen3-coder-7b",
+        "plot" : "studio.local",
+        "queue" : -1,
+        "state" : "loading",
+        "storeys" : 1,
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "blue",
+        "trouble" : "",
+        "x" : 15.299999999999999,
+        "y" : 6.7
+      }
+    ],
+    "legend" : [
+      {
+        "label" : "Answering now",
+        "tone" : "violet"
+      },
+      {
+        "label" : "Healthy, nothing asked",
+        "tone" : "green"
+      },
+      {
+        "label" : "Loading a model",
+        "tone" : "blue"
+      },
+      {
+        "label" : "Wants attention",
+        "tone" : "amber"
+      },
+      {
+        "label" : "Serious",
+        "tone" : "red"
+      },
+      {
+        "label" : "Not running",
+        "tone" : "grey"
+      }
+    ],
+    "mechanic" : "Requests are waiting in line (qwen3-32b) on forge. Give llama-server more slots (--parallel).",
+    "moving" : true,
+    "note" : "A plot is a machine, a building is an engine and a module inside is a model. Desks are the requests an engine serves at once, parcels at the gate are requests waiting, and the stream is tokens being written. A part the engine doesn't report isn't drawn.",
+    "plots" : [
+      {
+        "depth" : 10,
+        "detail" : "Apple M3 Ultra",
+        "id" : "here",
+        "labelAhead" : true,
+        "meters" : [
+          {
+            "detail" : "From the machine's graphics card.",
+            "fill" : 0.68,
+            "known" : true,
+            "name" : "GPU",
+            "text" : "68%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From the machine's memory.",
+            "fill" : 0.4375,
+            "known" : true,
+            "name" : "Memory",
+            "text" : "44% in use",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From the machine's power sensors.",
+            "known" : true,
+            "name" : "Power",
+            "text" : "96 W",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From the machine's temperature sensors.",
+            "known" : true,
+            "name" : "Hottest",
+            "text" : "62°C",
+            "tone" : "red"
+          }
+        ],
+        "name" : "This machine · forge",
+        "online" : true,
+        "remote" : false,
+        "state" : "healthy",
+        "tone" : "green",
+        "trouble" : "",
+        "width" : 10,
+        "x" : 0,
+        "y" : 0
+      },
+      {
+        "depth" : 10,
+        "detail" : "NVIDIA RTX 5090",
+        "id" : "studio.local",
+        "labelAhead" : true,
+        "meters" : [
+          {
+            "detail" : "From the machine's graphics card.",
+            "fill" : 0.94,
+            "known" : true,
+            "name" : "GPU",
+            "text" : "94%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From the machine's memory.",
+            "fill" : 0.4453125,
+            "known" : true,
+            "name" : "Memory",
+            "text" : "45% in use",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From the machine's power sensors.",
+            "known" : true,
+            "name" : "Power",
+            "text" : "430 W",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From the machine's temperature sensors.",
+            "known" : true,
+            "name" : "Hottest",
+            "text" : "81°C",
+            "tone" : "red"
+          }
+        ],
+        "name" : "studio",
+        "online" : true,
+        "remote" : true,
+        "state" : "critical",
+        "tone" : "red",
+        "trouble" : "Slowing down to cool off",
+        "width" : 10,
+        "x" : 12,
+        "y" : 0
+      }
+    ],
+    "tilesDeep" : 10,
+    "tilesWide" : 22
+  }
+}
