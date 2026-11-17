@@ -234,6 +234,11 @@ class HTTPEngine: InferenceEngine {
         snapshots = result.enumerated().sorted { ($0.element.port, $0.offset) < ($1.element.port, $1.offset) }.map(\.element)
     }
 
+    /// The key this engine uses for the server at that address, if it watches one there.
+    func apiKey(host: String, port: Int) -> String? {
+        currentTargets().first { $0.port == port && ($0.host == host || ($0.isLocal && OMLX.isLoopback(host))) }?.apiKey
+    }
+
     private func currentTargets() -> [EngineTarget] {
         if candidates == nil || Date().timeIntervalSince(candidates!.read) > 10 {
             candidates = (localCandidates(), Date())

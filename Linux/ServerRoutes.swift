@@ -14,6 +14,20 @@ extension TokenmeterService {
             }
             return encoded(answer)
         }
+        // Asks one of this machine's servers to put a machine's findings into plain words. The answer comes with
+        // the machine's page once it is written.
+        endpoint.route("POST", "/doctor/explain") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            let id = fields["id"] as? String ?? "here"
+            guard let place = fields["server"] as? String, let page = ServerAnswer(id: id, span: "minutes") else {
+                return .text("Send JSON with id (\"here\" or a machine's address) and server (one of the page's narrators).\n", code: 400)
+            }
+            guard DoctorNarrator.shared.explain(machine: id, name: page.name, findings: page.doctor ?? [], stats: page.stats, server: place) else {
+                return .text("Nothing to explain, that server isn't up, or an explanation is already being written.\n", code: 409)
+            }
+            return encoded(ServerAnswer(id: id, span: "minutes"))
+        }
         // The price of electricity, which every machine's energy is costed at.
         endpoint.route("POST", "/servers") { request in
             if let refusal = refusal(request) { return refusal }
@@ -128,6 +142,16 @@ extension TokenmeterService {
         /// machine's Tokenmeter is from before the Doctor. `doctorChecks` says what it looks at.
         let doctor: [DoctorFinding]?
         let doctorChecks: String
+        /// The servers here that can put the findings into words, the one asked last time, and the latest
+        /// explanation with whether the findings have changed since it was written.
+        struct Narrator: Encodable {
+            let id: String
+            let title: String
+        }
+        let narrators: [Narrator]
+        let narrator: String
+        let explanation: DoctorExplanation?
+        let explanationStale: Bool
 
         @MainActor init?(id: String, span: String) {
             let servers: [StatusReport.Server]
@@ -163,6 +187,12 @@ extension TokenmeterService {
                 doctor = peer.isOnline ? peer.report?.doctor : nil
             }
             doctorChecks = Doctor.checks
+            let narrator = DoctorNarrator.shared
+            narrators = narrator.choices.map { Narrator(id: $0.placeKey, title: "\($0.model) · \($0.engine)") }
+            self.narrator = narrators.first { $0.id == narrator.preferred }?.id ?? narrators.first?.id ?? ""
+            let written = narrator.explanations[id], found = (doctor ?? []).map(\.id)
+            explanation = written
+            explanationStale = written.map { $0.status == "done" && $0.findings != found } ?? false
             supported = stats != nil
             points = (history?.samples(span) ?? []).map(Point.init)
             engines = EngineShare.shares(servers, memoryTotalGB: stats?.memory.totalGB ?? 0, watts: online ? stats?.power?.watts : nil)

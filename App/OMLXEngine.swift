@@ -49,6 +49,8 @@ final class OMLXEngine: InferenceEngine {
 
     private var states: [String: State] = [:]
     private var local: (port: Int, apiKey: String, read: Date)?
+    /// The key of the oMLX on this machine, when it serves on that port.
+    func localKey(port: Int) -> String? { local.flatMap { $0.port == port ? $0.apiKey : nil } }
     private var polls = 0
     private var backoff = PollBackoff()
 
