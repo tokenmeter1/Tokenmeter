@@ -17,10 +17,17 @@ Flickable {
     property var list: null
     property string picked: ""
     property var report: null
+    // What the list is searched by (model, server or date), sent to `GET /dig` as q.
+    property string search: ""
+    // The column the list is sorted by ("" keeps the slowest first), and which way.
+    property string sortKey: ""
+    property bool ascending: false
     signal backRequested()
 
     function load() {
-        backend.get("/dig?id=" + encodeURIComponent(machineId) + "&days=" + days, function (answer) {
+        var asked = search
+        backend.get("/dig?id=" + encodeURIComponent(machineId) + "&days=" + days + (asked ? "&q=" + encodeURIComponent(asked) : ""), function (answer) {
+            if (asked !== page.search) return
             page.list = answer
             var requests = answer ? answer.requests || [] : []
             if (requests.length > 0 && !requests.some(function (r) { return r.id === page.picked })) page.pick(requests[0].id)
@@ -36,6 +43,53 @@ Flickable {
     onActiveChanged: if (active) load()
     onMachineIdChanged: { report = null; picked = ""; load() }
     onDaysChanged: load()
+    onSearchChanged: searchDelay.restart()
+    Timer { id: searchDelay; interval: 250; onTriggered: page.load() }
+
+    // A first click sorts newest, biggest and slowest first (models from A); a second click turns it round.
+    function sortBy(key) {
+        if (sortKey === key) ascending = !ascending
+        else { sortKey = key; ascending = key === "model" }
+    }
+    readonly property var evidenceRank: ["measured", "timed", "averaged", "inferred", "unknown"]
+    // The same order as DigDeeper.sorted on the Mac: ties keep their slowest-first place.
+    function sorted(list) {
+        if (!sortKey) return list
+        var key = sortKey, up = ascending, rank = evidenceRank
+        function compare(a, b) {
+            switch (key) {
+            case "finished": return new Date(a.time) - new Date(b.time)
+            case "model": return a.model.localeCompare(b.model, undefined, { sensitivity: "base" })
+            case "size": return a.prompt !== b.prompt ? a.prompt - b.prompt : a.output - b.output
+            case "took": return a.total - b.total
+            case "over":
+                var x = Format.has(a.extra) ? a.extra : -Infinity, y = Format.has(b.extra) ? b.extra : -Infinity
+                return x === y ? 0 : (x < y ? -1 : 1)
+            case "timings":
+                var i = rank.indexOf(a.evidence), j = rank.indexOf(b.evidence)
+                return (i < 0 ? 9 : i) - (j < 0 ? 9 : j)
+            }
+            return 0
+        }
+        return list.map(function (row, index) { return { row: row, index: index } })
+                   .sort(function (a, b) { var c = compare(a.row, b.row); return c === 0 ? a.index - b.index : (up ? c : -c) })
+                   .map(function (pair) { return pair.row })
+    }
+    readonly property var rows: sorted(list ? list.requests || [] : [])
+
+    // A column header: click to sort by it, again to turn the order round; an arrow marks the sorted one.
+    component SortHeader: Label {
+        id: header
+        property string key: ""
+        property string title: ""
+        readonly property bool current: page.sortKey === key
+        text: current ? (horizontalAlignment === Text.AlignRight ? (page.ascending ? "▲ " : "▼ ") + title : title + (page.ascending ? " ▲" : " ▼")) : title
+        font.pixelSize: 11; font.bold: current
+        opacity: current || headerHover.hovered ? 0.9 : 0.55
+        HoverHandler { id: headerHover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: page.sortBy(header.key) }
+        Accessible.role: Accessible.ColumnHeader
+    }
     Component.onCompleted: load()
 
     function seconds(value) {
@@ -99,6 +153,27 @@ Flickable {
                     Layout.fillWidth: true
                     Label { text: "Slowest Requests"; font.bold: true }
                     Item { Layout.fillWidth: true }
+                    TextField {
+                        id: searchField
+                        Layout.preferredWidth: 240
+                        placeholderText: "Search model or date"
+                        selectByMouse: true
+                        font.pixelSize: 12
+                        rightPadding: clearSearch.visible ? clearSearch.width + 6 : padding
+                        onTextChanged: page.search = text.trim()
+                        ToolTip.text: "A model, a server, or a date such as 16 Nov, 2026-11-16, Monday, yesterday or 21:50. Every word must match."
+                        ToolTip.visible: hovered && !activeFocus
+                        ToolTip.delay: 600
+                        Keys.onEscapePressed: text = ""
+                        ToolButton {
+                            id: clearSearch
+                            visible: searchField.text.length > 0
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                            text: "✕"; font.pixelSize: 10; flat: true
+                            implicitWidth: 24; implicitHeight: 24
+                            onClicked: searchField.text = ""
+                        }
+                    }
                     Repeater {
                         model: [{ days: 1 / 24, label: "Last Hour" }, { days: 1, label: "Today" }, { days: 3, label: "3 Days" }, { days: 7, label: "7 Days" }]
                         Button {
@@ -111,23 +186,25 @@ Flickable {
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
                     visible: page.list !== null && (page.list.requests || []).length === 0
-                    text: "No request with its own timings finished in this time. Engines that report totals only (oMLX, vLLM, llama.cpp) get one when you send your apps through Tokenmeter's proxy."
+                    text: page.search
+                          ? "No request in this time matches \u201C" + page.search + "\u201D. Search by model, server or date, such as 16 Nov, 2026-11-16, Monday or 21:50."
+                          : "No request with its own timings finished in this time. Engines that report totals only (oMLX, vLLM, llama.cpp) get one when you send your apps through Tokenmeter's proxy."
                 }
                 RowLayout {
                     Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8; spacing: 12
                     visible: page.list !== null && (page.list.requests || []).length > 0
                     Item { implicitWidth: 8 }
-                    Label { text: "Finished"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 130 }
-                    Label { text: "Model"; font.pixelSize: 11; opacity: 0.55; Layout.fillWidth: true }
-                    Label { text: "Prompt → Reply"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 110; horizontalAlignment: Text.AlignRight }
-                    Label { text: "Took"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
-                    Label { text: "Over Usual"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight
-                            ToolTip.text: "Seconds over what this model's usual speeds give for a request of this size"; ToolTip.visible: overHover.hovered
-                            HoverHandler { id: overHover } }
-                    Label { text: "Timings"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 70 }
+                    SortHeader { key: "finished"; title: "Finished"; Layout.preferredWidth: 130 }
+                    SortHeader { key: "model"; title: "Model"; Layout.fillWidth: true }
+                    SortHeader { key: "size"; title: "Prompt → Reply"; Layout.preferredWidth: 110; horizontalAlignment: Text.AlignRight }
+                    SortHeader { key: "took"; title: "Took"; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
+                    SortHeader { key: "over"; title: "Over Usual"; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight
+                                 ToolTip.text: "Seconds over what this model's usual speeds give for a request of this size"; ToolTip.visible: overHover.hovered
+                                 HoverHandler { id: overHover } }
+                    SortHeader { key: "timings"; title: "Timings"; Layout.preferredWidth: 70 }
                 }
                 Repeater {
-                    model: page.list ? page.list.requests || [] : []
+                    model: page.rows
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 30; radius: 6
@@ -145,7 +222,7 @@ Flickable {
                             Label {
                                 text: Format.has(modelData.extra) && modelData.extra > 0 ? "+" + page.seconds(modelData.extra) : ""
                                 color: modelData.slow ? "#d97706" : palette.text; opacity: modelData.slow ? 1 : 0.6
-                                font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight
+                                font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight
                             }
                             Label { text: page.gradeLabel(modelData.evidence); color: page.gradeColor[modelData.evidence] || "#8b8b8b"; font.pixelSize: 11; Layout.preferredWidth: 70 }
                         }

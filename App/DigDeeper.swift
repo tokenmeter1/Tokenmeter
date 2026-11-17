@@ -156,8 +156,9 @@ enum DigDeeper {
         return String(server[..<colon]).trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
     }
 
-    /// The requests since `since`, slowest against their expected time first, at most `limit`.
-    static func slowest(_ rows: [LoggedRequest], since: Date, now: Date = Date(), limit: Int = 12) -> [Slow] {
+    /// The requests since `since`, slowest against their expected time first, at most `limit`. With `matching`,
+    /// only the ones whose model, server or finish date has every word typed (see `matches`).
+    static func slowest(_ rows: [LoggedRequest], since: Date, now: Date = Date(), matching search: String = "", limit: Int = 12) -> [Slow] {
         let start = since.timeIntervalSince1970
         let baselines = BaselineCache(rows: rows)
         var found: [Slow] = []
@@ -177,7 +178,110 @@ enum DigDeeper {
             if a.slow != b.slow { return a.slow }
             return (a.extra ?? a.total - 1e9, a.total) > (b.extra ?? b.total - 1e9, b.total)
         }
+        let words = searchWords(search)
+        if !words.isEmpty { found = found.filter { matches($0, words: words, now: now) } }
         return Array(found.prefix(limit))
+    }
+
+    // MARK: Searching and sorting the list
+
+    /// The words of a search, lowercased; "16 Nov 21:50" is three words, each of which must match.
+    static func searchWords(_ search: String) -> [String] {
+        search.lowercased().split(whereSeparator: { $0 == " " || $0 == "," }).map(String.init)
+    }
+
+    /// Whether every word typed finds the row: by its model or server, or by its finish date written as
+    /// "16 nov", "nov 16", "2026-11-16", "16/11", "11/16", "16.11.", "monday", "mon", "today" or "yesterday", or
+    /// its time ("21:50"). A word of digits alone matches a whole number, so "16" finds the 16th, not "fp16"
+    /// or 21:16; a word with a colon matches the time.
+    static func matches(_ row: Slow, search: String, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        matches(row, words: searchWords(search), now: now, calendar: calendar)
+    }
+
+    static func matches(_ row: Slow, words: [String], now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard !words.isEmpty else { return true }
+        let found = searchText(row, now: now, calendar: calendar)
+        return words.allSatisfy { word in
+            if word.contains(":") { return found.time.hasPrefix(word) || found.time.hasPrefix("0" + word) }
+            if word.allSatisfy(\.isNumber) { return found.numbers.contains(word) || found.numbers.contains(String(Int(word) ?? -1)) }
+            return found.text.contains(word)
+        }
+    }
+
+    private static let monthNames = ["january", "february", "march", "april", "may", "june", "july", "august",
+                                     "september", "october", "november", "december"]
+    private static let dayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+
+    /// What a row can be found by: its words lowercased (one part per line, so no word spans two parts), the whole
+    /// numbers in its model, server and date, and its time as "hh:mm:ss".
+    static func searchText(_ row: Slow, now: Date = Date(), calendar: Calendar = .current) -> (text: String, numbers: Set<String>, time: String) {
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday], from: row.time)
+        let year = c.year ?? 0, month = c.month ?? 1, day = c.day ?? 1
+        let monthName = monthNames[max(0, min(11, month - 1))], dayName = dayNames[max(0, min(6, (c.weekday ?? 1) - 1))]
+        func two(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
+        let names = [row.model.lowercased(), row.server.lowercased()]
+        var dates = ["\(day) \(monthName) \(year)", "\(monthName) \(day) \(year)",
+                     "\(day) \(monthName.prefix(3))", "\(monthName.prefix(3)) \(day)",
+                     "\(year)-\(two(month))-\(two(day))", "\(day)/\(month) \(two(day))/\(two(month))",
+                     "\(month)/\(day) \(two(month))/\(two(day))", "\(day).\(month). \(two(day)).\(two(month)).", dayName]
+        if calendar.isDate(row.time, inSameDayAs: now) { dates.append("today") }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(row.time, inSameDayAs: yesterday) {
+            dates.append("yesterday")
+        }
+        // Whole numbers: runs of digits with no letter or digit on either side.
+        var numbers = Set<String>()
+        for part in names + [String(day), String(month), String(year)] {
+            let characters = Array(part)
+            var i = 0
+            while i < characters.count {
+                guard characters[i].isNumber else { i += 1; continue }
+                var j = i
+                while j < characters.count, characters[j].isNumber { j += 1 }
+                let alone = (i == 0 || !characters[i - 1].isLetter) && (j == characters.count || !characters[j].isLetter)
+                if alone { numbers.insert(String(characters[i..<j])) }
+                i = j
+            }
+        }
+        let time = "\(two(c.hour ?? 0)):\(two(c.minute ?? 0)):\(two(c.second ?? 0))"
+        return ((names + dates).joined(separator: "\n"), numbers, time)
+    }
+
+    /// A column of the list that it can be sorted by.
+    enum SortColumn: String, CaseIterable, Codable {
+        case finished, model, size, took, over, timings
+
+        /// Which way a first click sorts: newest, biggest and slowest first; models from A.
+        var startsAscending: Bool { self == .model }
+    }
+
+    /// How sure each grade of timing is, best first, for sorting by it.
+    private static let evidenceRank: [Evidence] = [.measured, .timed, .averaged, .inferred, .unknown]
+
+    /// The list sorted by a column, ties kept in their slowest-first order.
+    static func sorted(_ list: [Slow], by column: SortColumn, ascending: Bool) -> [Slow] {
+        func before(_ a: Slow, _ b: Slow) -> Bool? {
+            switch column {
+            case .finished: return a.time == b.time ? nil : a.time < b.time
+            case .model:
+                let order = a.model.localizedCaseInsensitiveCompare(b.model)
+                return order == .orderedSame ? nil : order == .orderedAscending
+            case .size:
+                if a.prompt != b.prompt { return a.prompt < b.prompt }
+                return a.output == b.output ? nil : a.output < b.output
+            case .took: return a.total == b.total ? nil : a.total < b.total
+            case .over:
+                // A request with no usual time to compare against sorts below every one that has one.
+                let x = a.extra ?? -.infinity, y = b.extra ?? -.infinity
+                return x == y ? nil : x < y
+            case .timings:
+                let x = evidenceRank.firstIndex(of: a.evidence) ?? 9, y = evidenceRank.firstIndex(of: b.evidence) ?? 9
+                return x == y ? nil : x < y
+            }
+        }
+        return list.enumerated().sorted { a, b in
+            guard let first = before(a.element, b.element) else { return a.offset < b.offset }
+            return first == ascending
+        }.map(\.element)
     }
 
     private static func phaseSum(_ trace: RequestTrace) -> Double? {
@@ -616,7 +720,8 @@ enum DigDeeperSource {
                                         machineName: peer?.report?.host ?? host))
     }
 
-    static func slowest(machine: String, days: Double) -> [DigDeeper.Slow] {
-        DigDeeper.slowest(rows(machine), since: Date().addingTimeInterval(-days * 86_400))
+    static func slowest(machine: String, days: Double, matching search: String = "") -> [DigDeeper.Slow] {
+        DigDeeper.slowest(rows(machine), since: Date().addingTimeInterval(-days * 86_400), matching: search,
+                          limit: search.isEmpty ? 12 : 50)
     }
 }

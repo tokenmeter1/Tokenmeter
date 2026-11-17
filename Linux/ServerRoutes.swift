@@ -37,7 +37,9 @@ extension TokenmeterService {
         endpoint.route("GET", "/dig") { request in
             let id = request.value("id") ?? "here"
             let days = min(max(request.value("days").flatMap(Double.init) ?? 1, 0.04), Double(RequestLogStore.keepDays))
-            return encoded(DigList(machine: id, days: days, requests: DigDeeperSource.slowest(machine: id, days: days)))
+            let search = request.value("q") ?? ""
+            return encoded(DigList(machine: id, days: days, search: search,
+                                   requests: DigDeeperSource.slowest(machine: id, days: days, matching: search)))
         }
         endpoint.route("GET", "/dig/request") { request in
             guard let id = request.value("request"),
@@ -67,6 +69,8 @@ extension TokenmeterService {
     private struct DigList: Encodable {
         let machine: String
         let days: Double
+        /// The words the list was searched by (model, server or date); empty for the slowest of all.
+        let search: String
         let requests: [DigDeeper.Slow]
     }
 

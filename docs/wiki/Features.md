@@ -52,7 +52,7 @@ The Doctor is a card on each machine's Servers page: a set of plain rules over t
 
 ![Dig Deeper on Linux](../images/linux-dig-deeper.png)
 
-The slowest requests lately (last hour, today, 3 or 7 days), each against what the same model usually takes on the same server. Pick one to see:
+The slowest requests lately (last hour, today, 3 or 7 days), each against what the same model usually takes on the same server. Click a column header to sort by it, and again to turn the order round; an arrow marks the sorted column. The search field finds requests by model, server or date: `qwen`, `16 Nov`, `2026-11-16`, `Monday`, `yesterday` or a time such as `21:50`. Every word typed must match, and a number alone matches a whole number, so `16` finds the 16th but not `fp16`. Pick one to see:
 
 - **Its timeline:** waiting in line, loading the model, reading the prompt and writing the reply, above the same request at the model's usual speeds.
 - **The machine at the time:** memory pressure, swap, throttling, CPU heat, other programs' CPU and watts, with the request's span shaded, and any other requests that ran alongside it.

@@ -12,11 +12,17 @@ struct DigDeeperView: View {
     @ObservedObject private var fleet = FleetStore.shared
     @State private var days = 1.0
     @State private var picked: String?
+    /// What the list is searched by: a model, a server or a date.
+    @State private var search = ""
+    /// The column the list is sorted by (nil keeps the slowest first), and which way.
+    @State private var sortColumn: DigDeeper.SortColumn?
+    @State private var ascending = false
 
     private static let ranges: [(days: Double, title: String)] = [(1.0 / 24, "Last Hour"), (1, "Today"), (3, "3 Days"), (7, "7 Days")]
 
     var body: some View {
-        let list = DigDeeperSource.slowest(machine: machine, days: days)
+        let found = DigDeeperSource.slowest(machine: machine, days: days, matching: search.trimmingCharacters(in: .whitespaces))
+        let list = sortColumn.map { DigDeeper.sorted(found, by: $0, ascending: ascending) } ?? found
         let chosen = picked ?? list.first?.id
         let report = chosen.flatMap { DigDeeperSource.report(machine: machine, id: $0) }
         VStack(alignment: .leading, spacing: 0) {
@@ -47,25 +53,36 @@ struct DigDeeperView: View {
             HStack {
                 Text("Slowest Requests").font(.headline)
                 Spacer()
+                TextField("Search model or date", text: $search)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 220)
+                    .help("A model, a server, or a date such as 16 Nov, 2026-11-16, Monday, yesterday or 21:50. Every word must match.")
+                if !search.isEmpty {
+                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.borderless).foregroundStyle(.secondary).help("Clear the search")
+                }
                 Picker("Time Range", selection: $days) {
                     ForEach(Self.ranges, id: \.days) { Text($0.title).tag($0.days) }
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
-            if list.isEmpty {
+            if list.isEmpty && !search.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text("No request in this time matches \u{201C}\(search.trimmingCharacters(in: .whitespaces))\u{201D}. Search by model, server or date, such as 16 Nov, 2026-11-16, Monday or 21:50.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else if list.isEmpty {
                 Text("No request with its own timings finished in this time. Engines that report totals only (oMLX, vLLM, llama.cpp) get one when you send your apps through Tokenmeter's proxy.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 12) {
                         Color.clear.frame(width: 8, height: 8)
-                        Text("Finished").frame(width: 150, alignment: .leading)
-                        Text("Model").frame(maxWidth: .infinity, alignment: .leading)
-                        Text("Prompt → Reply").frame(width: 110, alignment: .trailing)
-                        Text("Took").frame(width: 70, alignment: .trailing)
-                        Text("Over Usual").frame(width: 80, alignment: .trailing)
+                        header(.finished, "Finished").frame(width: 150, alignment: .leading)
+                        header(.model, "Model").frame(maxWidth: .infinity, alignment: .leading)
+                        header(.size, "Prompt → Reply").frame(width: 110, alignment: .trailing)
+                        header(.took, "Took").frame(width: 70, alignment: .trailing)
+                        header(.over, "Over Usual").frame(width: 90, alignment: .trailing)
                             .help("Seconds over what this model's usual speeds give for a request of this size")
-                        Text("Timings").frame(width: 70, alignment: .leading)
+                        header(.timings, "Timings").frame(width: 70, alignment: .leading)
                     }
                     .font(.caption).foregroundStyle(.secondary)
                     ForEach(list) { row in
@@ -81,7 +98,7 @@ struct DigDeeperView: View {
                             Text(DigDeeper.duration(row.total)).monospacedDigit().frame(width: 70, alignment: .trailing)
                             Text(row.extra.map { $0 > 0 ? "+" + DigDeeper.duration($0) : "" } ?? "")
                                 .monospacedDigit().foregroundStyle(row.slow ? Color.orange : Color.secondary)
-                                .frame(width: 80, alignment: .trailing)
+                                .frame(width: 90, alignment: .trailing)
                             Text(row.evidence.label).foregroundStyle(EvidenceColor.of(row.evidence))
                                 .frame(width: 70, alignment: .leading)
                         }
@@ -94,6 +111,25 @@ struct DigDeeperView: View {
                 }
             }
         }
+    }
+
+    /// A column header: click to sort by it, again to turn the order round; an arrow marks the sorted one.
+    private func header(_ column: DigDeeper.SortColumn, _ title: String) -> some View {
+        let current = sortColumn == column
+        return Button {
+            if current { ascending.toggle() } else { sortColumn = column; ascending = column.startsAscending }
+        } label: {
+            HStack(spacing: 3) {
+                Text(title)
+                if current { Image(systemName: ascending ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold)) }
+            }
+            .fontWeight(current ? .semibold : .regular)
+            .foregroundStyle(current ? Color.primary : Color.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .help(current ? "Sorted \(ascending ? "ascending" : "descending"); click to turn round" : "Sort by \(title)")
     }
 
     private func compact(_ tokens: Int) -> String {

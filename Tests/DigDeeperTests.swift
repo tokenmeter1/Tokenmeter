@@ -69,6 +69,63 @@ extension Tests {
         expect(unexplained.cantTell.contains { $0.kind == "machine" }, "no machine history is said")
         expect(unexplained.causes.isEmpty, "no cause is made up: \(unexplained.causes.map(\.kind))")
 
+        // Searching the list: by model, by date, by time, and only whole numbers for digits alone.
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        func slowRow(_ id: String, _ model: String, at time: Date, total: Double, extra: Double?, evidence: Evidence = .measured,
+                     prompt: Int = 1000, output: Int = 100) -> DigDeeper.Slow {
+            DigDeeper.Slow(id: id, time: time, server: "localhost:8090", model: model, total: total, expected: nil, extra: extra,
+                           slow: (extra ?? 0) > 5, evidence: evidence, prompt: prompt, output: output)
+        }
+        // now is Friday 15 Jan 2027, 08:00 UTC.
+        let a = slowRow("a", "Qwen3.8-Flash-fp16-mtp", at: now.addingTimeInterval(-600), total: 30, extra: 20, prompt: 88_000, output: 6_000)
+        let b = slowRow("b", "gemma-4-27b", at: now.addingTimeInterval(-86_400 - 3_600), total: 90, extra: 4, evidence: .averaged, prompt: 5_000)
+        let c = slowRow("c", "Qwen3.8-Flash-fp16-mtp", at: now.addingTimeInterval(-3 * 86_400), total: 12, extra: nil, evidence: .timed, prompt: 5_000, output: 900)
+        func found(_ search: String) -> [String] {
+            [a, b, c].filter { DigDeeper.matches($0, search: search, now: now, calendar: utc) }.map(\.id)
+        }
+        equal(found(""), ["a", "b", "c"], "no search finds every row")
+        equal(found("qwen"), ["a", "c"], "by model, any case")
+        equal(found("GEMMA 27b"), ["b"], "every word must match")
+        equal(found("8090"), ["a", "b", "c"], "by server port")
+        equal(found("15 jan"), ["a"], "by day and month")
+        equal(found("Jan 14"), ["b"], "month first")
+        equal(found("2027-01-12"), ["c"], "by ISO date")
+        equal(found("14/1"), ["b"], "day/month")
+        equal(found("today"), ["a"], "today")
+        equal(found("yesterday"), ["b"], "yesterday")
+        equal(found("tuesday"), ["c"], "by weekday")
+        equal(found("07:50"), ["a"], "by time")
+        equal(found("7:00"), ["b"], "an hour without its leading zero")
+        equal(found("16"), [], "16 is not fp16 or a minute")
+        equal(found("27"), [], "27 alone is not 27b")
+        equal(found("3"), [], "3 is not qwen3")
+        equal(found("12"), ["c"], "12 is the 12th")
+        equal(found("qwen 15"), ["a"], "a model on a day")
+        equal(found("llama"), [], "nothing else")
+
+        // Sorting it: each column both ways, ties kept in their slowest-first order.
+        let unsorted = [a, b, c]
+        func order(_ column: DigDeeper.SortColumn, _ ascending: Bool) -> [String] { DigDeeper.sorted(unsorted, by: column, ascending: ascending).map(\.id) }
+        equal(order(.finished, false), ["a", "b", "c"], "newest first")
+        equal(order(.finished, true), ["c", "b", "a"], "oldest first")
+        equal(order(.model, true), ["b", "a", "c"], "models from A, ties in list order")
+        equal(order(.model, false), ["a", "c", "b"], "models from Z, ties in list order")
+        equal(order(.size, false), ["a", "c", "b"], "biggest prompt first, then the longer reply")
+        equal(order(.took, false), ["b", "a", "c"], "longest first")
+        equal(order(.took, true), ["c", "a", "b"], "shortest first")
+        equal(order(.over, false), ["a", "b", "c"], "most over first, no usual time last")
+        equal(order(.over, true), ["c", "b", "a"], "no usual time first when ascending")
+        equal(order(.timings, true), ["a", "c", "b"], "measured, timed, averaged")
+        equal(DigDeeper.SortColumn.model.startsAscending, true, "models start from A")
+        equal(DigDeeper.SortColumn.took.startsAscending, false, "times start slowest")
+
+        // The list searched before it is cut, so a search reaches past the first 12.
+        let matched = DigDeeper.slowest(rows, since: now.addingTimeInterval(-3600), now: now, matching: "qwen3 llama")
+        equal(matched.count, 0, "a search no row matches leaves the list empty")
+        equal(DigDeeper.slowest(rows, since: now.addingTimeInterval(-2 * 86_400), now: now, matching: "qwen3", limit: 50).count, 12,
+              "the 12 requests of the last two days")
+
         equal(DigDeeper.host(of: "192.168.1.2:8000"), "192.168.1.2", "host of a server key")
         equal(DigDeeper.host(of: "[::1]:8080"), "::1", "host of an IPv6 key")
     }
