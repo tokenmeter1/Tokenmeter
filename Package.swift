@@ -7,6 +7,7 @@ import PackageDescription
 // package; it is built by build-library-app.sh, which compiles every file in App/.
 /// The service's sources. When a file in App/ joins the service, list it here.
 let sources = [
+    "App/AgentHistory.swift",
     "App/AgentInstaller.swift",
     "App/AgentReporterSources.swift",
     "App/AgentReports.swift",
@@ -53,6 +54,7 @@ let sources = [
     "App/RequestLedger.swift",
     "App/RequestLog.swift",
     "App/Requests.swift",
+    "App/SessionXRay.swift",
     "App/SharedHistory.swift",
     "App/SplashEngine.swift",
     "App/StrataEngine.swift",

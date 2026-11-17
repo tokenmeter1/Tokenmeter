@@ -36,6 +36,8 @@ struct SharedHistory: Codable {
     var gizmo: GizmoShare?
     /// The notes of changes made on that machine, for its history chart and comparisons. Missing from older versions.
     var markers: [ChangeMarker]?
+    /// What coding agents reported finishing since `since`, for that machine's session X-ray. Missing from older versions.
+    var agents: [SavedReply]?
 
     static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -56,9 +58,12 @@ struct SharedHistory: Codable {
         var rows = RequestLogStore.shared.rows
         if since > 0 { rows = rows.filter { $0.time > since } }
         if rows.count > rowLimit { rows.removeFirst(rows.count - rowLimit) }
+        var agents = AgentHistoryStore.shared.replies
+        if since > 0 { agents = agents.filter { $0.time > since } }
+        if agents.count > rowLimit { agents.removeFirst(agents.count - rowLimit) }
         return SharedHistory(host: StatusReport.machineName, days: UsageStore.shared.days, servers: UsageStore.shared.servers,
                              activity: ActivityStore.shared.days, rows: rows,
-                             gizmo: GizmoStore.shared.share, markers: MarkerStore.shared.markers)
+                             gizmo: GizmoStore.shared.share, markers: MarkerStore.shared.markers, agents: agents)
     }
 
     /// Adds the route to the status endpoint. It refuses everyone until the setting is on.
@@ -288,6 +293,38 @@ extension FleetStore {
             }
             return row
         }
+    }
+
+    /// What coding agents reported finishing, for the machines in `scope`: this machine's own and those of the
+    /// machines that share their history, servers named as this machine knows them.
+    func agentReplies(_ scope: MachineScope) -> [SavedReply] {
+        let resolved = resolved(scope)
+        var found: [SavedReply] = []
+        if resolved == .here || resolved == .all { found = AgentHistoryStore.shared.replies }
+        let addresses: [String]
+        switch resolved {
+        case .here: addresses = []
+        case .machine(let address): addresses = [address]
+        case .all: addresses = peers.map(\.address)
+        }
+        for address in addresses {
+            guard let history = histories[address], let peer = peers.first(where: { $0.address == address }) else { continue }
+            let host = peer.report?.host ?? history.host
+            let known = UsageStore.shared.servers
+            var names: [String: String] = [:]
+            for var reply in history.agents ?? [] {
+                if let name = names[reply.server] {
+                    reply.server = name
+                } else {
+                    let choices = self.names(for: reply.server, on: peer, called: host)
+                    let name = choices.first { known[$0] != nil } ?? choices.first ?? reply.server
+                    names[reply.server] = name
+                    reply.server = name
+                }
+                found.append(reply)
+            }
+        }
+        return found.sorted { $0.time < $1.time }
     }
 
     /// The change notes of the machines in `scope` that share their history (this machine's own come from

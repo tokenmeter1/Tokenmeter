@@ -196,6 +196,12 @@ final class FleetStore: ObservableObject {
                 if let before = histories[address], let last = before.rows.last?.time {
                     history.rows = before.rows + history.rows.filter { $0.time > last }
                 }
+                // Agent replies come the same way, since the last request asked for.
+                if let before = histories[address], let since = before.rows.last?.time {
+                    history.agents = (before.agents ?? []).filter { $0.time <= since } + (history.agents ?? []).filter { $0.time > since }
+                }
+                let earliestAgent = Date().timeIntervalSince1970 - Double(AgentHistoryStore.keepDays) * 86_400
+                history.agents?.removeAll { $0.time < earliestAgent }
                 let earliest = Date().timeIntervalSince1970 - Double(RequestLogStore.keepDays) * 86_400
                 if let first = history.rows.first, first.time < earliest { history.rows.removeAll { $0.time < earliest } }
                 if history.rows.count > RequestLogStore.limit { history.rows.removeFirst(history.rows.count - RequestLogStore.limit) }

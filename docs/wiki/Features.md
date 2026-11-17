@@ -65,6 +65,16 @@ How fast your models answer, from every request Tokenmeter has seen finish. Spee
 
 Kapitsa and MTPLX report each request, so their figures are exact. Other engines report totals, so requests that finish within the same few seconds are timed together.
 
+## Sessions
+
+Each run of requests told as a story, on Mac and Linux. A session is found from the best source there is: a coding agent's own session id (from its [reports](Coding-Agents.md)), else the engine's conversation id, else quiet time (a new session starts after a stretch with no requests several times the usual gap, labelled Guessed).
+
+- **Where the time went:** model time, tool time (the gap after a reply that stopped to call a tool), waiting for you (the gap after a reply that ended the turn) and what can't be told apart.
+- **Timeline:** every request coloured by model, the gaps between them, task brackets, and the prompt growing request by request with the cached part lighter. Errors, retries, model switches and compactions (the prompt dropping sharply) are marked.
+- **Tasks:** one prompt to the agent's final answer, with its time split into model and tools, its requests and tokens, and its energy: the whole machine's draw above its idle while the model ran, when that machine's power history is here.
+
+Agent replies are kept for 30 days, and shared with connected machines along with the usage history.
+
 ## Gizmo
 
 A mascot that turns token use into rewards. See [Gizmo](Gizmo.md).
