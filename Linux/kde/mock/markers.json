@@ -1,0 +1,21 @@
+{
+  "markers": [
+    {
+      "id": "m1",
+      "note": "Updated MTPLX to 0.4",
+      "server": "localhost:8090",
+      "time": "2026-11-06T04:24:21Z"
+    },
+    {
+      "id": "m2",
+      "note": "Raised prefix cache to 8 GB, kv bits 8",
+      "server": "localhost:8090",
+      "time": "2026-11-11T09:24:21Z"
+    },
+    {
+      "id": "EB94EAEA-3F37-4B9E-B0FE-1EDF9E85F469",
+      "note": "Rendering video while coding",
+      "time": "2026-11-14T04:34:39Z"
+    }
+  ]
+}

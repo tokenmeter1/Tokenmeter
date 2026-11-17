@@ -155,6 +155,7 @@ enum TokenmeterService {
         registerFeatureRoutes()
         registerMonitorRoutes()
         registerServerRoutes()
+        registerHistoryRoutes()
     }
 
     // MARK: Usage and engines, for the KDE app

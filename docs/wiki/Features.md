@@ -59,6 +59,9 @@ How fast your models answer, from every request Tokenmeter has seen finish. Spee
 - **Tiles:** time to first token, writing and reading speed, average prompt and reply, time the prompt cache saved, tokens per watt-hour.
 - **Writing speed by day** (spot a slowdown after an update) and **by prompt length**.
 - **Models compared** side by side, **by client**, and **server activity** (time online and busy, and energy used).
+- **Speed over time:** for 1 to 30 days, each bar is the middle request of an hour, a few hours or a day, split into waiting in line, reading the prompt and writing the reply, with a slow request (one in ten) marked. Beside it, on its own scale, a line for what the machine was doing: memory pressure, time throttled, CPU heat, other programs' CPU or power.
+- **Markers:** a dated note of something you changed ("raised context to 32k", "switched to Q4"), for one server or the whole machine. Markers show as dashed lines on the chart, and machines you share history with see them.
+- **Compare before and after:** the last 24 hours against the 24 before, the last week against the one before, or since a marker against as long before it. Each figure says Better or Worse only when the gap is bigger than the requests' own spread could give by chance (and at least 3%); otherwise "No real difference". Five requests a side are needed. Only requests with their own timings count.
 
 Kapitsa and MTPLX report each request, so their figures are exact. Other engines report totals, so requests that finish within the same few seconds are timed together.
 

@@ -1,0 +1,128 @@
+{
+  "comparison": {
+    "aFrom": "2026-11-05T14:24:03Z",
+    "aRequests": 236,
+    "aTo": "2026-11-11T09:24:21Z",
+    "bFrom": "2026-11-11T09:24:21Z",
+    "bRequests": 228,
+    "bTo": "2026-11-17T04:24:40Z",
+    "figures": [
+      {
+        "a": 2.2765995951983533,
+        "aCount": 236,
+        "b": 1.4733140191556076,
+        "bCount": 228,
+        "change": -0.352844469329161,
+        "id": "firstToken",
+        "label": "First token",
+        "lowerIsBetter": true,
+        "unit": "s",
+        "verdict": "better"
+      },
+      {
+        "a": 0.18484284046334587,
+        "aCount": 236,
+        "b": 0.1569620809209903,
+        "bCount": 228,
+        "change": -0.15083494428275845,
+        "id": "queue",
+        "label": "Waiting in line",
+        "lowerIsBetter": true,
+        "unit": "s",
+        "verdict": "same"
+      },
+      {
+        "a": 1003.0160179361319,
+        "aCount": 236,
+        "b": 1013.3914223715476,
+        "bCount": 228,
+        "change": 0.01034420612421004,
+        "id": "readSpeed",
+        "label": "Prompt reading",
+        "lowerIsBetter": false,
+        "unit": "tok/s",
+        "verdict": "same"
+      },
+      {
+        "a": 49.580203855847216,
+        "aCount": 236,
+        "b": 63.64490259109101,
+        "bCount": 228,
+        "change": 0.2836756939551204,
+        "id": "writeSpeed",
+        "label": "Reply writing",
+        "lowerIsBetter": false,
+        "unit": "tok/s",
+        "verdict": "better"
+      },
+      {
+        "a": 7.043142554343518,
+        "aCount": 236,
+        "b": 5.241305586796647,
+        "bCount": 228,
+        "change": -0.25582855290010775,
+        "id": "total",
+        "label": "Whole request",
+        "lowerIsBetter": true,
+        "unit": "s",
+        "verdict": "better"
+      },
+      {
+        "a": 27.533339404899753,
+        "aCount": 236,
+        "b": 52.6488236828778,
+        "bCount": 228,
+        "change": 0.25115484277978045,
+        "id": "cache",
+        "label": "Prompt from cache",
+        "lowerIsBetter": false,
+        "unit": "%",
+        "verdict": "shown"
+      }
+    ],
+    "markers": [
+      {
+        "id": "m1",
+        "note": "Updated MTPLX to 0.4",
+        "server": "localhost:8090",
+        "time": "2026-11-06T04:24:21Z"
+      },
+      {
+        "id": "m2",
+        "note": "Raised prefix cache to 8 GB, kv bits 8",
+        "server": "localhost:8090",
+        "time": "2026-11-11T09:24:21Z"
+      },
+      {
+        "id": "EB94EAEA-3F37-4B9E-B0FE-1EDF9E85F469",
+        "note": "Rendering video while coding",
+        "time": "2026-11-14T04:34:39Z"
+      }
+    ],
+    "summary": "After against before: first token better by 35%, reply writing better by 28%, whole request better by 26%."
+  },
+  "preset": "marker:m2",
+  "presets": [
+    {
+      "id": "day",
+      "label": "Last 24 hours against the 24 before"
+    },
+    {
+      "id": "week",
+      "label": "Last 7 days against the 7 before"
+    },
+    {
+      "id": "marker:EB94EAEA-3F37-4B9E-B0FE-1EDF9E85F469",
+      "label": "Since \"Rendering video while coding\" (14 Nov 04:34)"
+    },
+    {
+      "id": "marker:m2",
+      "label": "Since \"Raised prefix cache to 8 GB, kv bits 8\" (11 Nov 09:24)"
+    },
+    {
+      "id": "marker:m1",
+      "label": "Since \"Updated MTPLX to 0.4\" (6 Nov 04:24)"
+    }
+  ],
+  "server": "localhost:8090"
+}

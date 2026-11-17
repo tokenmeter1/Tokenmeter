@@ -47,6 +47,7 @@ struct PerformanceView: View {
                     if analysis.clients.count > 1 || analysis.clients.first?.id != DayUsage.unidentified {
                         clientsCard(analysis).card()
                     }
+                    HistoryCards(scope: scope, server: shown.isEmpty ? nil : shown)
                 }
                 if !analysis.servers.isEmpty { serversCard(analysis).card() }
                 if analysis.coverage.total > 0 { EvidenceCard(coverage: analysis.coverage).card() }

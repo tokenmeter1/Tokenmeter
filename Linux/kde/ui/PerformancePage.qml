@@ -284,6 +284,14 @@ Flickable {
             }
         }
 
+        HistoryCards {
+            Layout.fillWidth: true
+            visible: page.report !== null && page.report.rows > 0
+            backend: page.backend
+            active: page.active
+            server: page.server
+        }
+
         Card {
             id: evidenceCard
             Layout.fillWidth: true
