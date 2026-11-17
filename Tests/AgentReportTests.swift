@@ -55,3 +55,48 @@ extension Tests {
               "only the end of a file seen for the first time")
     }
 }
+
+/// Installing reporters: files, and the marked block of lines some agents' settings get.
+extension Tests {
+    static func agentInstaller() {
+        let start = AgentReporter.blockStart, end = AgentReporter.blockEnd
+        equal(AgentReporter.replacingBlock(in: "", with: "a = 1"), "\(start)\na = 1\n\(end)\n", "a block in an empty file")
+        let mine = "- name: mine\n  config: {}\n"
+        let added = AgentReporter.replacingBlock(in: mine, with: "- insert: []")
+        equal(added, mine + "\n\(start)\n- insert: []\n\(end)\n", "added after what is there, a blank line between")
+        equal(AgentReporter.replacingBlock(in: added, with: "- insert: []"), added, "installing again changes nothing")
+        equal(AgentReporter.replacingBlock(in: added, with: "- insert: [x]"), mine + "\n\(start)\n- insert: [x]\n\(end)\n", "an update replaces the block")
+        equal(AgentReporter.replacingBlock(in: added, with: nil), mine, "removing leaves the file as it was")
+        equal(AgentReporter.replacingBlock(in: "\(start)\nold\n\(end)\nafter: 1\n", with: nil), "after: 1\n", "a block at the start")
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tokenmeter-agents-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let home = folder.appendingPathComponent(".agent")
+        let plugin = home.appendingPathComponent("plugins/tokenmeter.js")
+        let shared = folder.appendingPathComponent("shared.txt")
+        let config = home.appendingPathComponent("config.yml")
+        var reporter = AgentReporter(id: "test", title: "Test", home: home,
+                                     files: [AgentReporter.File(url: plugin, source: "v1\n"), AgentReporter.File(url: shared, source: "s\n", shared: true)],
+                                     hookup: .textBlock(file: config, lines: "- load: tokenmeter"), coverage: "Everything.")
+        equal(reporter.state, .agentMissing, "no agent folder, no agent")
+        try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        equal(reporter.state, .notInstalled, "the agent is there")
+        equal(reporter.file, config, "the file shown is the settings it changes")
+        do { try reporter.install() } catch { expect(false, "install: \(error)") }
+        equal(reporter.state, .installed, "installed")
+        equal(try? String(contentsOf: config, encoding: .utf8), "\(start)\n- load: tokenmeter\n\(end)\n", "the settings name the plugin")
+        reporter = AgentReporter(id: "test", title: "Test", home: home,
+                                 files: [AgentReporter.File(url: plugin, source: "v2\n"), AgentReporter.File(url: shared, source: "s\n", shared: true)],
+                                 hookup: .textBlock(file: config, lines: "- load: tokenmeter"), coverage: "Everything.")
+        equal(reporter.state, .outdated, "a newer file")
+        do { try reporter.remove() } catch { expect(false, "remove: \(error)") }
+        equal(reporter.state, .notInstalled, "removed")
+        expect(!FileManager.default.fileExists(atPath: plugin.path), "its own file is gone")
+        expect(FileManager.default.fileExists(atPath: shared.path), "a shared file stays")
+        equal(try? String(contentsOf: config, encoding: .utf8), "", "the settings no longer name it")
+
+        let ids = AgentReporter.all.map(\.id)
+        equal(Set(ids).count, ids.count, "every reporter has its own name")
+        expect(AgentReporter.all.allSatisfy { !$0.files.isEmpty && !$0.coverage.isEmpty }, "every reporter has a file and says what it reports")
+    }
+}

@@ -249,7 +249,10 @@ extension TokenmeterService {
             let id: String, title: String
             /// "missing" (the agent isn't on this machine), "notInstalled", "outdated" or "installed".
             let state: String
+            /// The settings file the reporter changes, or its own file.
             let file: String
+            /// What the agent's reports carry, and what is left to do by hand after installing.
+            let coverage: String, afterInstall: String
         }
         struct Report: Encodable {
             /// Seconds since 1970.
@@ -275,7 +278,8 @@ extension TokenmeterService {
                 case .outdated: state = "outdated"
                 case .installed: state = "installed"
                 }
-                return Reporter(id: reporter.id, title: reporter.title, state: state, file: reporter.file.path)
+                return Reporter(id: reporter.id, title: reporter.title, state: state, file: reporter.file.path,
+                                coverage: reporter.coverage, afterInstall: reporter.afterInstall ?? "")
             }
             folder = AgentReportStore.folder.path
             let store = AgentReportStore.shared

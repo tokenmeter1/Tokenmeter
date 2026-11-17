@@ -39,6 +39,7 @@ enum Tests {
         averages()
         ledger()
         agentReports()
+        agentInstaller()
         cloudMatch()
         omlxTimings()
         requestServers()
