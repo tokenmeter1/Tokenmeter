@@ -416,7 +416,7 @@ private struct GPULoadChart: View {
                         HStack(spacing: 5) {
                             Circle().fill(palette[line.id] ?? .gray).frame(width: 8, height: 8)
                             Text([line.name, note(line)].compactMap { $0 }.joined(separator: "  ·  "))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         }
                     }
                     .toggleStyle(.checkbox)
@@ -424,47 +424,6 @@ private struct GPULoadChart: View {
                     .help(hidden.contains(line.id) ? "Show \(line.name) in this chart" : "Hide \(line.name) from this chart")
                 }
             }
-        }
-    }
-}
-
-/// Lays its views out in rows, starting a new row when one is full: the chart legends' entries.
-private struct LegendFlow: Layout {
-    var spacing: CGFloat = 8
-    var lineSpacing: CGFloat = 6
-
-    private func rows(_ width: CGFloat, _ subviews: Subviews) -> [[(index: Int, size: CGSize)]] {
-        var rows: [[(index: Int, size: CGSize)]] = [[]], used: CGFloat = 0
-        for (index, view) in subviews.enumerated() {
-            let size = view.sizeThatFits(.unspecified)
-            if !rows[rows.count - 1].isEmpty && used + spacing + size.width > width {
-                rows.append([])
-                used = 0
-            }
-            used += (rows[rows.count - 1].isEmpty ? 0 : spacing) + size.width
-            rows[rows.count - 1].append((index, size))
-        }
-        return rows
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        let rows = rows(width, subviews)
-        let height = rows.map { $0.map(\.size.height).max() ?? 0 }.reduce(0, +) + lineSpacing * CGFloat(max(0, rows.count - 1))
-        let widest = rows.map { $0.map(\.size.width).reduce(0, +) + spacing * CGFloat(max(0, $0.count - 1)) }.max() ?? 0
-        return CGSize(width: proposal.width ?? widest, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in rows(bounds.width, subviews) {
-            let height = row.map(\.size.height).max() ?? 0
-            var x = bounds.minX
-            for item in row {
-                subviews[item.index].place(at: CGPoint(x: x, y: y + (height - item.size.height) / 2), proposal: ProposedViewSize(item.size))
-                x += item.size.width + spacing
-            }
-            y += height + lineSpacing
         }
     }
 }
@@ -519,9 +478,12 @@ private struct ThroughputChart: View {
             .chartXSelection(value: $hovered)
             .chartForegroundStyleScale { (name: String) in palette[name] ?? .gray }
             .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) { _ in AxisGridLine(); AxisValueLabel(format: span.axisFormat) } }
-            .chartLegend(position: .bottom)
+            .chartLegend(.hidden)
             .frame(height: 180)
             .overlay { if points.isEmpty { Text(history.isEmpty ? span.waiting : "No server online").font(.caption).foregroundStyle(.secondary) } }
+            // Our own legend rather than Swift Charts': that one lays every name on fixed columns and lets a long
+            // model name run off the card.
+            ChartLegend(entries: Set(points.map(\.series)).sorted().map { ChartLegend.Entry(name: $0, color: palette[$0] ?? .gray) })
         }
     }
 }

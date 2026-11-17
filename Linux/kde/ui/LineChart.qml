@@ -19,7 +19,8 @@ Item {
     property bool checkable: false
     signal toggled(string id, bool shown)
     readonly property var drawn: series.filter(function (s) { return s.shown !== false })
-    implicitHeight: 180 + (checkable && legend.visible ? legend.height - 14 : 0)
+    // The legend wraps onto more rows as lines are added, and the chart grows by them rather than shrinking.
+    implicitHeight: 180 + (legend.visible ? Math.max(0, legend.height - 14) : 0)
 
     onDrawnChanged: canvas.requestPaint()
     onWidthChanged: canvas.requestPaint()
@@ -105,8 +106,10 @@ Item {
         Repeater {
             model: chart.series
             Row {
+                id: entry
                 spacing: 5
                 opacity: modelData.shown === false ? 0.5 : 1
+                readonly property string text: modelData.name + (modelData.note ? "  ·  " + modelData.note : "")
                 CheckBox {
                     id: tick
                     visible: chart.checkable
@@ -120,14 +123,23 @@ Item {
                 }
                 Rectangle { width: 8; height: 8; radius: 4; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
                 Label {
+                    id: entryName
                     anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.name + (modelData.note ? "  ·  " + modelData.note : ""); font.pixelSize: 11; opacity: 0.75
+                    // A name longer than the legend is wide is cut in the middle, so it stays inside the card; the
+                    // full name shows on hover.
+                    width: Math.min(implicitWidth, legend.width - (tick.visible ? tick.width + entry.spacing : 0) - 8 - entry.spacing)
+                    elide: Text.ElideMiddle
+                    text: entry.text; font.pixelSize: 11; opacity: 0.75
                     MouseArea {
+                        id: hover
                         anchors.fill: parent
-                        enabled: chart.checkable
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: chart.toggled(modelData.id, modelData.shown === false)
+                        hoverEnabled: true
+                        cursorShape: chart.checkable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: if (chart.checkable) chart.toggled(modelData.id, modelData.shown === false)
                     }
+                    ToolTip.visible: hover.containsMouse && entryName.truncated
+                    ToolTip.delay: 400
+                    ToolTip.text: entry.text
                 }
             }
         }

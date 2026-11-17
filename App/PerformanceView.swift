@@ -185,7 +185,12 @@ struct PerformanceView: View {
 private struct SpeedTrendChart: View {
     let points: [RequestAnalysis.TrendPoint]
 
+    /// Swift Charts' own first colours, one per model in order of name, for the chart and its legend alike.
+    private static let colors: [Color] = [.blue, .green, .orange, .purple, .red, .cyan, .yellow, .brown]
+
     var body: some View {
+        let models = Set(points.map(\.model)).sorted()
+        let colors = models.indices.map { Self.colors[$0 % Self.colors.count] }
         VStack(alignment: .leading, spacing: 12) {
             Text("Writing Speed by Day (tok/s)").font(.headline)
             Chart(points) { point in
@@ -196,9 +201,11 @@ private struct SpeedTrendChart: View {
                     .foregroundStyle(by: .value("Model", point.model))
                     .symbolSize(24)
             }
-            .chartLegend(position: .bottom)
+            .chartForegroundStyleScale(domain: models, range: colors)
+            .chartLegend(.hidden)
             .frame(height: 200)
             .overlay { if points.isEmpty { Text("No timed requests yet").font(.caption).foregroundStyle(.secondary) } }
+            ChartLegend(entries: zip(models, colors).map { ChartLegend.Entry(name: $0.0, color: $0.1) })
             Text("The typical request of each day, for the five most used models.").font(.caption).foregroundStyle(.secondary)
         }
     }
