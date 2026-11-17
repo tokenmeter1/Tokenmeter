@@ -15,6 +15,8 @@ struct DoctorFinding: Codable, Equatable, Identifiable {
     var advice: String
     /// The model (or server) it is about; nil for the machine as a whole.
     var subject: String?
+    /// The Tuning Lab setting to test this against (`LabSettings.stated`'s keys), where an experiment can tell.
+    var lab: String?
 
     /// What to try, without the explanation after it: the advice's first sentence.
     var fix: String {
@@ -58,7 +60,11 @@ enum Doctor {
         for server in up { findings += live(server) }
         findings += history(input, pressed: findings.contains { $0.kind == "thermal" || $0.kind == "memory" || $0.kind == "gpuMemory" })
         // Most serious first; the order found otherwise.
-        return findings.enumerated().sorted { ($1.element.severity, $0.offset) < ($0.element.severity, $1.offset) }.map(\.element)
+        return findings.enumerated().sorted { ($1.element.severity, $0.offset) < ($0.element.severity, $1.offset) }.map { item in
+            var finding = item.element
+            finding.lab = LabAdvice.setting(for: finding.kind)
+            return finding
+        }
     }
 
     // MARK: The machine

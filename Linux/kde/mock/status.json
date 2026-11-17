@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "app": "Tokenmeter",
- "version": "0.2.0",
+ "version": "0.3.0",
  "host": "tower",
  "chip": "AMD Ryzen 9 7950X \u00b7 NVIDIA GeForce RTX 4090",
  "time": "2026-11-12T23:03:21Z",

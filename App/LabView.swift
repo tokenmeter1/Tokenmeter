@@ -9,6 +9,7 @@ struct LabView: View {
     @ObservedObject private var fleet = FleetStore.shared
     @AppStorage("historyMachine") private var machine = "all"
     @AppStorage("labServer") private var server = ""
+    @AppStorage(LabProfiles.shareKey, store: Prefs.defaults) private var quietShare = LabProfiles.defaultShare
     @State private var basis = "synthetic"
     @State private var mode = "full"
     @State private var note = ""
@@ -26,9 +27,9 @@ struct LabView: View {
         PageScaffold(title: "Tuning Lab",
                      subtitle: "The same batch of requests every time, so you can change one thing on your server, run it again and see what it did. Tokenmeter never changes the server itself.") {
             testCard(state).card()
-            if state.progress == nil, let choice = state.servers.first(where: { $0.id == server }) ?? state.servers.first,
-               !choice.suggestions.isEmpty {
-                suggestionsCard(choice).card()
+            if state.progress == nil, let choice = state.servers.first(where: { $0.id == server }) ?? state.servers.first {
+                if !choice.suggestions.isEmpty { suggestionsCard(choice).card() }
+                if runs.contains(where: { $0.machine == nil && $0.server == choice.server }) { profilesCard(choice, state: state).card() }
             }
             runsCard(runs, chosen: chosen).card()
             if chosen.count == 2, let a = runs.first(where: { $0.id == chosen[0] }), let b = runs.first(where: { $0.id == chosen[1] }) {
@@ -37,6 +38,18 @@ struct LabView: View {
                 figuresCard(run, recipe: state.recipes[run.id]).card()
             }
         }
+        .onAppear { take(lab.asked, state: state) }
+        .onChange(of: lab.asked) { _, finding in take(finding, state: state) }
+    }
+
+    /// A Doctor finding sent here: the server whose model it is about, and the setting to state, when it can be stated.
+    private func take(_ finding: DoctorFinding?, state: LabState) {
+        guard let finding, let setting = finding.lab else { return }
+        if let subject = finding.subject, let match = state.servers.first(where: { $0.title.hasPrefix(subject) }) { server = match.id }
+        let choice = state.servers.first { $0.id == server } ?? state.servers.first
+        let read = Set((choice?.preview.settings ?? []).filter { $0.source == "read" }.map(\.key))
+        stated = LabSettings.stated.contains { $0.key == setting } && !read.contains(setting) ? setting : ""
+        statedValue = ""
     }
 
     /// The runs picked, or the latest two when none are, earliest first.
@@ -54,6 +67,17 @@ struct LabView: View {
         let choice = state.servers.first { $0.id == server } ?? state.servers.first
         return VStack(alignment: .leading, spacing: 10) {
             Text("Batch Test").font(.headline)
+            if let finding = lab.asked, let setting = finding.lab, state.progress == nil {
+                HStack(alignment: .top, spacing: 8) {
+                    Circle().fill(.orange).frame(width: 8, height: 8).padding(.top, 5)
+                    Text("From the Doctor: \(finding.title). Run the test once as the server is now, then change "
+                         + (setting == "other" ? "one thing" : LabSettings.title(setting)) + " on the server and run it again"
+                         + (stated.isEmpty ? "." : ", naming its new value below."))
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Dismiss") { lab.asked = nil }.buttonStyle(.borderless).font(.caption)
+                }
+            }
             if let progress = state.progress {
                 Text("Testing \(progress.model) on \(progress.engine): \(progress.step)").font(.callout)
                 HStack {
@@ -170,6 +194,46 @@ struct LabView: View {
                     Text(suggestion.why).font(.callout).fixedSize(horizontal: false, vertical: true)
                     if let term = suggestion.term {
                         Text("In \(choice.title.components(separatedBy: " · ").last ?? ""): \(term)").font(.callout.monospaced()).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The best of the server's runs for three goals, and what to set to return to each.
+    private func profilesCard(_ choice: LabState.Choice, state: LabState) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Profiles").font(.headline)
+                Spacer()
+                Text("Quietest keeps").font(.caption).foregroundStyle(.secondary)
+                Picker("Quietest keeps", selection: $quietShare) {
+                    ForEach([0.5, 0.6, 0.7, 0.8, 0.9, 1.0], id: \.self) { Text("\(Int(($0 * 100).rounded()))%").tag($0) }
+                }
+                .labelsHidden().fixedSize()
+                .help("How much of the fastest writing speed the quietest profile must keep.")
+                Text("of the fastest").font(.caption).foregroundStyle(.secondary)
+            }
+            Text(choice.profiles.isEmpty
+                 ? "Once \(choice.title) has \(state.minimumRuns) runs, the lab picks the one with the fastest response, the best throughput and the quietest acceptable speed, with what to set to return to it."
+                 : "The best of the runs on \(choice.title) for each goal. Clean runs are preferred.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ForEach(choice.profiles, id: \.key) { profile in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text(profile.title).bold()
+                        let note = state.runs.first { $0.id == profile.run }?.note
+                        Text("Run of \(SessionsView.when(profile.started))" + (note.map { " · \($0)" } ?? "")).font(.caption).foregroundStyle(.secondary)
+                        if profile.noisy { Label("noisy", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange) }
+                        Button("Show Run") { picked = [profile.run] }.buttonStyle(.link).font(.caption)
+                    }
+                    Text(profile.why).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    if let recipe = profile.recipe {
+                        Text(recipe.isEmpty ? "The server is set this way now."
+                             : recipe.map { "Set \($0.title) to \($0.after ?? "")" + ($0.before.map { " (now \($0))" } ?? "") }.joined(separator: "\n"))
+                            .font(.callout.monospaced()).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .padding(.top, 4)

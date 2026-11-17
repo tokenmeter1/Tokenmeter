@@ -159,6 +159,7 @@ ApplicationWindow {
             ServerPage {
                 backend: backend; serverId: window.serverPage ? window.current.slice(7) : "here"; active: StackLayout.isCurrentItem
                 onDigRequested: window.current = "dig:" + serverId
+                onLabRequested: function (finding) { labPage.ask(finding); window.current = "lab" }
             }
             RoomPage { backend: backend; active: StackLayout.isCurrentItem }
             DigPage {
@@ -168,7 +169,7 @@ ApplicationWindow {
                 onBackRequested: window.current = "server:" + machineId
             }
             SessionsPage { backend: backend; active: StackLayout.isCurrentItem }
-            LabPage { backend: backend; active: StackLayout.isCurrentItem }
+            LabPage { id: labPage; backend: backend; active: StackLayout.isCurrentItem }
         }
     }
 }

@@ -590,6 +590,8 @@ final class TuningLab: ObservableObject {
     @Published private(set) var progress: Progress?
     /// Why the last run stopped short, until the next one starts.
     @Published private(set) var problem: String?
+    /// A Doctor finding sent here with "Test in Tuning Lab", until the page has taken it in or you dismiss it.
+    @Published var asked: DoctorFinding?
     private var task: Task<Void, Never>?
     /// The server whose counts are the lab's: while a run goes (`until` nil) and for `grace` seconds after.
     private var excluded: (server: String, until: Date?)?
@@ -870,6 +872,8 @@ struct LabState: Encodable {
         var preview: LabPreview
         /// Next experiments, from the latest run on this server.
         var suggestions: [LabSuggestion]
+        /// The fastest response, best throughput and quietest acceptable of this server's runs, once there are two.
+        var profiles: [LabProfile]
     }
 
     var servers: [Choice]
@@ -881,6 +885,9 @@ struct LabState: Encodable {
     /// The settings you can state, as [key, title].
     var stated = LabSettings.stated.map { [$0.key, $0.title] }
     var minimumTraffic = LabShape.minimumRequests
+    /// The share of the best writing speed the quietest profile must keep (`LabProfiles.shareKey`).
+    var quietShare = LabProfiles.storedShare
+    var minimumRuns = LabProfiles.minimumRuns
 }
 
 /// What a run started now would record (`GET /lab/preview`): the settings, what changed since the last run on
@@ -906,7 +913,8 @@ enum LabSource {
             for run in earlier where run.settings != nil { recipes[run.id] = LabSettings.recipe(back: run, now: preview.settings) }
             let suggestions = earlier.last.map { LabAdvice.suggestions($0, settings: $0.settings ?? preview.settings, traffic: traffic) } ?? []
             return LabState.Choice(id: server.placeKey, title: "\(server.model) · \(server.engine)", server: key, checks: lab.checks(server),
-                                   traffic: traffic.count, preview: preview, suggestions: suggestions)
+                                   traffic: traffic.count, preview: preview, suggestions: suggestions,
+                                   profiles: LabProfiles.pick(earlier, share: LabProfiles.storedShare, now: preview.settings))
         }
         // The page needs each run's figures, not every request behind them.
         let runs = lab.runs(scope).map { run -> LabRun in

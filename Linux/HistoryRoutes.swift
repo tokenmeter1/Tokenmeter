@@ -100,6 +100,16 @@ extension TokenmeterService {
             TuningLab.shared.remove(id)
             return historyEncoded(LabSource.state(.all))
         }
+        // How much writing speed the quietest profile may give up: a share of the fastest, from 0.5 to 1.
+        endpoint.route("POST", "/lab/profiles") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let share = JSONValue.double(request.fields["share"]), share.isFinite, share >= 0.5, share <= 1 else {
+                return .text("Send JSON with share: the part of the fastest writing speed the quietest profile must keep, from 0.5 to 1.\n", code: 400)
+            }
+            Prefs.defaults.set(share, forKey: LabProfiles.shareKey)
+            Prefs.defaults.synchronize()
+            return historyEncoded(LabSource.state(.all))
+        }
         endpoint.route("GET", "/lab/compare") { request in
             guard let a = request.value("a"), let b = request.value("b"),
                   let comparison = LabSource.compare(MachineScope(request.value("machine")), a: a, b: b) else {

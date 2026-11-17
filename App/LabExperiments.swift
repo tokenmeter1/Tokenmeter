@@ -208,3 +208,105 @@ enum LabAdvice {
         return found
     }
 }
+
+extension LabAdvice {
+    /// The setting a Doctor finding can be tested against in the lab, by the finding's kind. Nil where an
+    /// experiment can't tell (heat, other programs: those are the machine, not the server's settings).
+    static func setting(for kind: String) -> String? {
+        let settings: [String: String] = [
+            "memory": "quantization", "gpuMemory": "quantization", "queue": "slots", "context": "context",
+            "draft": "draft", "cache": "promptCache", "prompts": "promptCache", "slower": "other",
+        ]
+        return settings[kind]
+    }
+}
+
+// MARK: - Profiles
+
+/// The best of a server's runs for one goal: the run, the figure it won on, and what to set to get back to it.
+struct LabProfile: Codable, Equatable {
+    /// "fastest", "throughput" or "quietest".
+    var key: String
+    var title: String
+    var why: String
+    var run: String
+    var started: Date
+    var settings: [LabSetting]
+    /// What to change from the server's settings now to return to the run; empty when it is set that way now,
+    /// nil when the run recorded no settings.
+    var recipe: [LabChange]?
+    /// Whether the run was marked noisy (only when no clean run had the figure).
+    var noisy: Bool
+}
+
+enum LabProfiles {
+    /// The share of the best writing speed that still counts as acceptable for the quietest profile.
+    static let defaultShare = 0.8
+    static let shareKey = "labQuietShare"
+    /// Runs on a server needed before profiles mean anything.
+    static let minimumRuns = 2
+
+    static func share(_ stored: Double) -> Double {
+        stored.isFinite && stored >= 0.5 && stored <= 1 ? stored : defaultShare
+    }
+
+    /// The share set in the lab (Mac: @AppStorage; Linux: `POST /lab/profiles`).
+    static var storedShare: Double {
+        share(Prefs.defaults.object(forKey: shareKey) == nil ? defaultShare : Prefs.defaults.double(forKey: shareKey))
+    }
+
+    /// The fastest response, the best throughput and the quietest acceptable run among one server's runs.
+    /// Clean runs are preferred: a noisy run wins a profile only when no clean run has the figure.
+    static func pick(_ runs: [LabRun], share: Double, now: [LabSetting]?) -> [LabProfile] {
+        guard runs.count >= minimumRuns else { return [] }
+        let share = self.share(share)
+        func figure(_ run: LabRun, _ test: LabTest, _ key: String) -> Double? {
+            run.results.first { $0.test == test }?.figures.first { $0.key == key }?.median
+        }
+        func candidates(_ has: (LabRun) -> Bool) -> [LabRun] {
+            let clean = runs.filter { $0.noisy.isEmpty && has($0) }
+            return clean.isEmpty ? runs.filter(has) : clean
+        }
+        func profile(_ key: String, _ title: String, _ run: LabRun, _ why: String) -> LabProfile {
+            LabProfile(key: key, title: title, why: why, run: run.id, started: run.started, settings: run.settings ?? [],
+                       recipe: run.settings == nil ? nil : now.map { LabSettings.recipe(back: run, now: $0) },
+                       noisy: !run.noisy.isEmpty)
+        }
+        func number(_ value: Double, _ digits: Int = 0) -> String { String(format: "%.\(digits)f", value) }
+        var found: [LabProfile] = []
+
+        let fast = candidates { figure($0, .short, "firstToken") != nil }
+        if let best = fast.min(by: { figure($0, .short, "firstToken")! < figure($1, .short, "firstToken")! }),
+           let seconds = figure(best, .short, "firstToken") {
+            found.append(profile("fastest", "Fastest Response", best,
+                                 "The first token of a short chat came in \(seconds < 1 ? number(seconds * 1000) + " ms" : number(seconds, 2) + " s"), the quickest of \(fast.count) runs. For sitting and waiting on answers."))
+        }
+
+        func together(_ run: LabRun) -> (Double, Int)? {
+            let four = figure(run, .four, "throughput"), two = figure(run, .two, "throughput")
+            switch (two, four) {
+            case let (two?, four?): return four >= two ? (four, 4) : (two, 2)
+            case let (two?, nil): return (two, 2)
+            case let (nil, four?): return (four, 4)
+            default: return nil
+            }
+        }
+        let busy = candidates { together($0) != nil }
+        if let best = busy.max(by: { together($0)!.0 < together($1)!.0 }), let pair = together(best) {
+            found.append(profile("throughput", "Best Throughput", best,
+                                 "\(number(pair.0)) tok/s in all with \(pair.1) requests at once, the most of \(busy.count) runs. For agents that send requests together."))
+        }
+
+        let writing = candidates { figure($0, .reply, "writeSpeed") != nil }
+        if let fastest = writing.compactMap({ figure($0, .reply, "writeSpeed") }).max() {
+            let acceptable = writing.filter { figure($0, .reply, "writeSpeed")! >= fastest * share && figure($0, .reply, "watts") != nil }
+            if let best = acceptable.min(by: { figure($0, .reply, "watts")! < figure($1, .reply, "watts")! }),
+               let watts = figure(best, .reply, "watts"), let speed = figure(best, .reply, "writeSpeed") {
+                found.append(profile("quietest", "Quietest Acceptable", best,
+                                     "The machine drew \(number(watts)) W while writing, the least of the runs writing at least \(Int((share * 100).rounded()))% "
+                                     + "of the fastest (\(number(speed)) of \(number(fastest)) tok/s). For long jobs, a laptop or a warm room."))
+            }
+        }
+        return found
+    }
+}
