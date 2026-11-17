@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""A stand-in for Strata's or Basalt's server, for testing Tokenmeter without their GPUs.
+"""A stand-in for Strata's, Basalt's or Adamant's server, for testing Tokenmeter without their GPUs.
 
 Answers /health, /metrics, /props and /slots the way Strata's serve/server.py and Basalt's serve/handler.py do (the
 JSON shapes of their `metrics()`), with totals and finished requests that grow, so the service finds it and reads
 speed, tokens, requests and the rest. With a key, everything but /health needs it as a bearer token.
 
-    python3 fake_strata.py [strata|basalt] [port] [key]      (default strata 8095, no key)
+    python3 fake_strata.py [strata|basalt|adamant] [port] [key]      (default strata 8095, no key)
+
+Adamant is Basalt's server on Ada or Ampere GPUs: it says "service": "basalt" too, and differs only in the GPUs
+/metrics names (two RTX 4090s, the second a peer expert tier) and the pack's quant.
 """
 import json
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SERVICE = sys.argv[1] if len(sys.argv) > 1 else "strata"
+FLAVOUR = sys.argv[1] if len(sys.argv) > 1 else "strata"
+SERVICE = "basalt" if FLAVOUR == "adamant" else FLAVOUR
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else (8095 if SERVICE == "strata" else 8080)
 KEY = sys.argv[3] if len(sys.argv) > 3 else ""
 START = time.time()
@@ -54,7 +58,10 @@ def metrics():
         hardware = {"gpus": [{"index": 0, "util": 87, "mem_used": 28 * GIB, "mem_total": 32 * GIB, "temp": 64, "power": 410.0},
                              {"index": 1, "util": 40, "mem_used": 20 * GIB, "mem_total": 32 * GIB, "temp": 58, "power": 210.0}],
                     "cpu": 12.0, "ram_used": 80 * GIB, "ram_total": 128 * GIB}
-        static = {"gpus": [{"index": 0, "name": "NVIDIA GeForce RTX 5090"}, {"index": 1, "name": "NVIDIA GeForce RTX 5090"}]}
+        card = "NVIDIA GeForce RTX 4090" if FLAVOUR == "adamant" else "NVIDIA GeForce RTX 5090"
+        static = {"gpus": [{"index": 0, "name": card}, {"index": 1, "name": card}]}
+        if FLAVOUR == "adamant":
+            engine.update(expert_slots_primary=6000, quant="GSQ-RCO-IQ3_S")
         extra = {"best": {"decode": {"tok_s": 71.2}, "prefill": {"tok_s": 2400.0}}, "conversation": {},
                  "models": [{"id": "qwen3.8-flash-next", "status": {"value": "loaded"}},
                             {"id": "deepseek-v4.1-flash", "status": {"value": "unloaded"}}], "swap": None}

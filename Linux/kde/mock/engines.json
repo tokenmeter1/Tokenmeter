@@ -72,6 +72,13 @@
    "remoteOnly": false
   },
   {
+   "id": "adamant",
+   "name": "Adamant",
+   "defaultPort": 8080,
+   "note": "Figures come from Adamant's /health and /metrics, as for Basalt: live speed, slots, totals, recent requests, experts in VRAM, on a peer GPU and on disk, model swaps and the GPUs. Add the API key if it was started with --api-key.",
+   "remoteOnly": false
+  },
+  {
    "id": "basalt",
    "name": "Basalt",
    "defaultPort": 8080,

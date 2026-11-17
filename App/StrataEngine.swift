@@ -25,7 +25,7 @@ final class StrataEngine: HTTPEngine {
     }
 
     nonisolated override func read(_ target: EngineTarget) async -> EngineReading {
-        await StrataFamily.read(target, service: "strata")
+        await StrataFamily.read(target, variant: .strata)
     }
 }
 
@@ -46,7 +46,8 @@ final class BasaltEngine: HTTPEngine {
 
     nonisolated override func localCandidates() -> [LocalCandidate] {
         #if os(Linux)
-        return StrataFamily.runningServers(named: "basalt", keyVariable: nil) + [LocalCandidate(port: 8080)]
+        // An Adamant server runs `bin/basalt` too; the ones in a folder named after Adamant are Adamant's.
+        return StrataFamily.runningServers(named: "basalt", keyVariable: nil, excluding: "adamant") + [LocalCandidate(port: 8080)]
         #else
         // Basalt needs an NVIDIA Blackwell GPU: there is none on a Mac to find.
         return []
@@ -54,26 +55,102 @@ final class BasaltEngine: HTTPEngine {
     }
 
     nonisolated override func read(_ target: EngineTarget) async -> EngineReading {
-        await StrataFamily.read(target, service: "basalt")
+        await StrataFamily.read(target, variant: .basalt)
     }
 }
 
-/// What Strata and Basalt share: the same server, read the same way.
+/// Adamant (github.com/nixcat-dev/adamant): a fork of Basalt for NVIDIA Ada Lovelace (RTX 40-series, compute
+/// capability 8.9) and Ampere (RTX 30-series, 8.6) GPUs on Linux and Windows, with an optional second GPU as a peer
+/// expert tier. It keeps Basalt's binary, server and routes unchanged (`bin/basalt serve`, `"service": "basalt"` in
+/// `/health`, the same JSON `/metrics`), so it is told apart by the GPU `/metrics` names: Basalt can't run on Ada or
+/// Ampere, Adamant runs on nothing else. It needs CUDA, so on a Mac it is only added by the address of the machine
+/// running it. Default port 8080.
+///
+/// Adamant sits before Basalt and llama.cpp. On this machine it claims a server whose command line runs from a folder
+/// named after Adamant, or one whose GPUs are Ada or Ampere; Basalt leaves both alone. A saved Adamant engine reads
+/// any Basalt-style server at its address.
+@MainActor
+final class AdamantEngine: HTTPEngine {
+    init() { super.init(kind: .adamant) }
+
+    override var keyHint: String { "Add the server's key (basalt serve --api-key) to this engine." }
+
+    nonisolated override func localCandidates() -> [LocalCandidate] {
+        #if os(Linux)
+        // Servers run from an Adamant folder are Adamant's; any other Basalt-style server, and 8080, are Adamant's
+        // only when their GPUs say so.
+        let named = StrataFamily.runningServers(named: "adamant", keyVariable: nil)
+        let others = StrataFamily.runningServers(named: "basalt", keyVariable: nil, excluding: "adamant")
+            .map { LocalCandidate(port: $0.port, apiKey: $0.apiKey, vouched: false) }
+        return named + others + [LocalCandidate(port: 8080)]
+        #else
+        // Adamant needs an NVIDIA Ada or Ampere GPU and CUDA: there is none on a Mac to find.
+        return []
+        #endif
+    }
+
+    nonisolated override func read(_ target: EngineTarget) async -> EngineReading {
+        await StrataFamily.read(target, variant: .adamant)
+    }
+}
+
+/// What Strata, Basalt and Adamant share: the same server, read the same way.
 enum StrataFamily {
-    nonisolated static func read(_ target: EngineTarget, service: String) async -> EngineReading {
+    /// Which of the family a server is read as. Basalt and Adamant answer alike (`"service": "basalt"`).
+    enum Variant: Sendable {
+        case strata, basalt, adamant
+        var service: String { self == .strata ? "strata" : "basalt" }
+    }
+
+    nonisolated static func read(_ target: EngineTarget, variant: Variant) async -> EngineReading {
         var reading = EngineReading()
         guard let health = await EngineHTTP.get(target, "/health") else { return reading }
         reading.reachable = true
-        guard health.ok, let json = health.json, json["service"] as? String == service else { return reading }
+        guard health.ok, let json = health.json, json["service"] as? String == variant.service else { return reading }
         guard let metrics = await EngineHTTP.get(target, "/metrics", timeout: target.isLocal ? 2 : 4) else { return reading }
         if metrics.denied {
-            reading.identified = true
+            // Without the key the GPUs are unknown: a server found here is Adamant's only when its folder says so.
+            reading.identified = variant != .adamant || target.isSaved || target.vouched
             reading.denied = true
             reading.model = json["model"] as? String
             reading.usableContext = JSONValue.int(json["max_context"])
             return reading
         }
-        return parse(metrics: metrics.ok ? metrics.json : nil, health: json)
+        let figures = metrics.ok ? metrics.json : nil
+        if !target.isSaved, !claims(variant, figures, vouched: target.vouched) { return reading }
+        return parse(metrics: figures, health: json)
+    }
+
+    /// Whether a Basalt-style server found on this machine (not a saved one) belongs to Basalt or Adamant: Adamant
+    /// when it runs from an Adamant folder (`vouched`) or on Ada or Ampere GPUs, Basalt otherwise.
+    nonisolated static func claims(_ variant: Variant, _ metrics: [String: Any]?, vouched: Bool) -> Bool {
+        let adaOrAmpere = metrics.flatMap { hardware($0).name }.map(isAdaOrAmpere) ?? false
+        switch variant {
+        case .strata: return true
+        case .basalt: return !adaOrAmpere
+        case .adamant: return vouched || adaOrAmpere
+        }
+    }
+
+    /// Whether an NVIDIA GPU name is an Ada Lovelace or Ampere card (what Adamant runs on): GeForce RTX 30 and 40,
+    /// RTX A-series and RTX … Ada workstation cards, and the A- and L-series data-centre cards.
+    nonisolated static func isAdaOrAmpere(_ name: String) -> Bool {
+        let lowered = name.lowercased()
+        if lowered.contains("blackwell") { return false }
+        let words = lowered.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        for (index, word) in words.enumerated() {
+            // GeForce RTX 3050-3090 Ti, 4050-4090; RTX A2000-A6000.
+            if word == "rtx", index + 1 < words.count {
+                let next = words[index + 1]
+                if next.count == 4, next.hasPrefix("3") || next.hasPrefix("4"), next.allSatisfy(\.isNumber) { return true }
+                if next.count == 5, next.hasPrefix("a"), next.dropFirst().allSatisfy(\.isNumber) { return true }
+            }
+            // RTX 6000 Ada Generation, RTX 4000 SFF Ada.
+            if word == "ada" { return true }
+            // A100, A40, A30, A10, A10G, A16, A2, L40, L40S, L20, L4.
+            if ["a100", "a800", "a40", "a30", "a10", "a10g", "a16", "a2", "l40", "l40s", "l20", "l4"].contains(word) { return true }
+        }
+        return false
     }
 
     // MARK: Reading the answers
@@ -249,6 +326,15 @@ enum StrataFamily {
             add("Experts in VRAM", mib.map { "\(tokens(slots)) · \(String(format: "%.1f", $0 / 1024)) GB" } ?? tokens(slots),
                 help: "Mixture-of-experts experts kept on the GPU; the others are read from system memory when a token needs them.")
         }
+        // A second GPU kept as a peer expert tier (Adamant's `gpu 0,1`): the experts beyond the primary card's.
+        if let slots = JSONValue.int(engine["expert_slots"]), let primary = JSONValue.int(engine["expert_slots_primary"]),
+           slots > primary, primary > 0 {
+            add("Experts on Peer GPU", tokens(slots - primary),
+                help: "Experts held in the VRAM of the second GPU, used as a peer tier next to the main card's cache.")
+        }
+        if let quant = engine["quant"] as? String, !quant.isEmpty {
+            add("Quant", quant, help: "The model pack's quantization.")
+        }
         if let spill = engine["spill"] as? [String: Any], let experts = JSONValue.int(spill["experts"]), experts > 0 {
             let total = JSONValue.int(spill["total"]) ?? JSONValue.int(engine["expert_total"])
             add("Experts on SSD", total.map { "\(tokens(experts)) / \(tokens($0))" } ?? tokens(experts),
@@ -327,13 +413,15 @@ enum StrataFamily {
 
     /// The ports of each running server whose command line names `name` (the server runs as `python -m serve.server`
     /// from the engine's folder, or as `strata serve`), with its `--api-key` or the key in its environment.
-    nonisolated static func runningServers(named name: String, keyVariable: String?) -> [LocalCandidate] {
+    /// A command line that also names `excluding` (a fork run from its own folder) is left out.
+    nonisolated static func runningServers(named name: String, keyVariable: String?, excluding: String? = nil) -> [LocalCandidate] {
         #if os(Linux)
         var found: [LocalCandidate] = []
         for (port, pid) in SystemProcess.listeners() {
             guard let data = SystemFile.data("/proc/\(pid)/cmdline") else { continue }
             let arguments = data.split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
             guard isServer(arguments, named: name) else { continue }
+            if let excluding, isServer(arguments, named: excluding) { continue }
             var key = apiKey(in: arguments) ?? ""
             if key.isEmpty, let keyVariable, let environment = SystemFile.data("/proc/\(pid)/environ") {
                 for entry in environment.split(separator: 0) {

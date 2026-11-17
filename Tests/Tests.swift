@@ -34,6 +34,7 @@ enum Tests {
         lemonade()
         ninfer()
         strata()
+        adamant()
         addresses()
         averages()
         ledger()
@@ -602,6 +603,44 @@ enum Tests {
         expect(StrataFamily.isServer(["python3", "-m", "serve.server", "--engine-bin", "/opt/basalt/bin/basalt"], named: "basalt"), "Basalt's server")
         expect(StrataFamily.isServer(["/home/j/Strata/.venv/bin/python", "strata.py", "serve"], named: "strata"), "Strata's serve")
         expect(!StrataFamily.isServer(["python3", "-m", "serve.server"], named: "strata"), "someone else's serve.server")
+    }
+
+    static func adamant() {
+        // Adamant answers exactly like Basalt; the GPUs /metrics names split a server found here between the two.
+        for name in ["NVIDIA GeForce RTX 4090", "NVIDIA GeForce RTX 3090 Ti", "NVIDIA RTX 6000 Ada Generation", "NVIDIA RTX A6000",
+                     "NVIDIA A100-SXM4-80GB", "NVIDIA L40S", "NVIDIA L4", "NVIDIA GeForce RTX 4060 Laptop GPU"] {
+            expect(StrataFamily.isAdaOrAmpere(name), "\(name) is Ada or Ampere")
+        }
+        for name in ["NVIDIA GeForce RTX 5090", "NVIDIA RTX PRO 6000 Blackwell Workstation Edition", "NVIDIA GB10", "NVIDIA B200",
+                     "NVIDIA RTX PRO 4500 Blackwell", "NVIDIA GeForce RTX 2080 Ti", "Apple M4 Max", ""] {
+            expect(!StrataFamily.isAdaOrAmpere(name), "\(name) isn't Ada or Ampere")
+        }
+        func metrics(_ gpu: String) -> [String: Any] {
+            ["hardware": ["gpus": [["index": 0, "mem_used": 1.0, "mem_total": 2.0]] as [[String: Any]]] as [String: Any],
+             "hardware_static": ["gpus": [["index": 0, "name": gpu]] as [[String: Any]]] as [String: Any]]
+        }
+        let ada = metrics("NVIDIA GeForce RTX 4090"), blackwell = metrics("NVIDIA GeForce RTX 5090")
+        expect(StrataFamily.claims(.adamant, ada, vouched: false), "Adamant takes an Ada server")
+        expect(!StrataFamily.claims(.basalt, ada, vouched: true), "Basalt leaves an Ada server, even from a basalt folder")
+        expect(!StrataFamily.claims(.adamant, blackwell, vouched: false), "Adamant leaves a Blackwell server")
+        expect(StrataFamily.claims(.basalt, blackwell, vouched: false), "Basalt takes a Blackwell server")
+        expect(StrataFamily.claims(.adamant, blackwell, vouched: true), "a server from an adamant folder is Adamant's")
+        expect(StrataFamily.claims(.basalt, nil, vouched: false) && !StrataFamily.claims(.adamant, nil, vouched: false),
+               "no figures: Basalt's, as before")
+        expect(StrataFamily.isServer(["python3", "-m", "serve.server", "--engine-bin", "/home/j/adamant/bin/basalt"], named: "adamant"),
+               "Adamant's server from its folder")
+
+        // Its figures: Basalt's, plus the peer GPU tier and the pack's quant (INFO words in /metrics' engine).
+        var peer = metrics("NVIDIA GeForce RTX 4090")
+        peer["engine"] = ["model": "models/Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt", "max_context": 8192, "expert_slots": 12000,
+                          "expert_slots_primary": 9000, "quant": "GSQ-RCO-IQ3_S", "kv": "int8"] as [String: Any]
+        peer["live"] = ["state": "idle", "slots": ["total": 1, "active": 0, "queue_depth": 0] as [String: Any]] as [String: Any]
+        let reading = StrataFamily.parse(metrics: peer, health: ["status": "ok", "service": "basalt"])
+        equal(reading.model, "Qwen3.8-FN-GSQ-RCO-IQ3_S", "model")
+        let figures = Dictionary(uniqueKeysWithValues: reading.extras.figures.map { ($0.id, $0.value) })
+        equal(figures["Experts on Peer GPU"], "3000", "peer tier")
+        equal(figures["Quant"], "GSQ-RCO-IQ3_S", "quant")
+        equal(EngineKind.adamant.defaultPort, 8080, "default port")
     }
 
     static func addresses() {
