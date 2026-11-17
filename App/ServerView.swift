@@ -691,6 +691,15 @@ private struct DoctorCard: View {
                         Text(finding.advice).font(.callout).foregroundStyle(.secondary)
                     }
                     .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if finding.lab != nil {
+                        Button("Test in Tuning Lab") {
+                            TuningLab.shared.asked = finding
+                            AppStore.shared.page = .lab
+                        }
+                        .controlSize(.small)
+                        .help("Measure the server as it is, change the setting, and measure again.")
+                    }
                 }
             }
             if !folded, !findings.isEmpty { explainer }

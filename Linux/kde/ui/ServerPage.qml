@@ -13,6 +13,8 @@ Flickable {
     property string serverId: "here"
     // Asks the window for this machine's Dig Deeper page.
     signal digRequested()
+    // A Doctor finding to test in the Tuning Lab.
+    signal labRequested(var finding)
     property bool active: false
     // How far back the charts go, as on the Monitor: "minutes", "hour" or "day".
     property string span: "minutes"
@@ -279,6 +281,14 @@ Flickable {
                             }
                             Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; text: modelData.evidence }
                             Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.65; text: modelData.advice }
+                        }
+                        Button {
+                            Layout.alignment: Qt.AlignTop
+                            visible: !!modelData.lab
+                            text: "Test in Tuning Lab"; font.pixelSize: 11
+                            ToolTip.visible: hovered; ToolTip.delay: 500
+                            ToolTip.text: "Measure the server as it is, change the setting, and measure again."
+                            onClicked: page.labRequested(modelData)
                         }
                     }
                 }

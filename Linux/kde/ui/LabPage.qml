@@ -22,6 +22,28 @@ Flickable {
     property string stated: ""
     property string statedValue: ""
     property var preview: null
+    // A Doctor finding that brought you here ("Test in Tuning Lab"), and the setting it points at.
+    property var finding: null
+
+    // From the Doctor: the setting to test preselected, and the server whose model the finding is about.
+    function ask(found) {
+        finding = found
+        var list = lab ? lab.servers || [] : []
+        for (var i = 0; i < list.length; i++)
+            if (found.subject && list[i].title.indexOf(found.subject) === 0) { server = list[i].id; break }
+        var statable = page.statable.map(function (pair) { return pair[0] })
+        stated = found.lab && statable.indexOf(found.lab) >= 0 ? found.lab : ""
+        statedValue = ""
+        preview = null
+    }
+    function settingTitle(key) {
+        var all = lab ? lab.stated || [] : []
+        for (var i = 0; i < all.length; i++) if (all[i][0] === key) return all[i][1]
+        return key
+    }
+    function setShare(share) {
+        backend.send("POST", "/lab/profiles", JSON.stringify({ share: share }), function () { page.load() })
+    }
 
     readonly property var choice: {
         var list = lab ? lab.servers || [] : []
@@ -165,6 +187,19 @@ Flickable {
             ColumnLayout {
                 width: parent.width; spacing: 10
                 Label { text: "Batch Test"; font.bold: true }
+                // Brought here from a Doctor finding: what to change, then run.
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 8
+                    visible: page.finding !== null && !page.progress
+                    Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 5; implicitWidth: 8; implicitHeight: 8; radius: 4; color: "#f59e0b" }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                        text: page.finding ? "From the Doctor: " + page.finding.title + ". Run the test once as the server is now, then change "
+                              + (page.finding.lab === "other" ? "one thing" : page.settingTitle(page.finding.lab)) + " on the server and run it again"
+                              + (page.stated !== "" ? ", naming its new value below." : ".") : ""
+                    }
+                    Button { text: "Dismiss"; flat: true; font.pixelSize: 11; onClicked: page.finding = null }
+                }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
                     visible: page.lab !== null && (page.lab.servers || []).length === 0 && !page.progress
@@ -377,6 +412,66 @@ Flickable {
                         Label {
                             visible: !!modelData.term; font.pixelSize: 12; font.family: "monospace"; opacity: 0.8
                             text: modelData.term ? "In " + page.choice.title.split(" · ").slice(-1)[0] + ": " + modelData.term : ""
+                        }
+                    }
+                }
+            }
+        }
+
+        // The best of this server's runs for three goals, and how to get back to each.
+        Card {
+            id: profilesCard
+            Layout.fillWidth: true
+            visible: !page.progress && page.choice !== null && page.runs.filter(function (r) { return !r.machine && r.server === page.choice.server }).length > 0
+            accent: "#14b8a6"
+            readonly property var profiles: page.choice ? page.choice.profiles || [] : []
+            ColumnLayout {
+                width: parent.width; spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: "Profiles"; font.bold: true; Layout.fillWidth: true }
+                    Label { text: "Quietest keeps"; font.pixelSize: 12; opacity: 0.6 }
+                    ComboBox {
+                        implicitWidth: 90; font.pixelSize: 12
+                        readonly property var shares: [0.5, 0.6, 0.7, 0.8, 0.9, 1]
+                        model: shares.map(function (v) { return Math.round(v * 100) + "%" })
+                        currentIndex: Math.max(0, shares.findIndex(function (v) { return page.lab && Math.abs(v - page.lab.quietShare) < 0.01 }))
+                        onActivated: function (index) { page.setShare(shares[index]) }
+                        ToolTip.visible: hovered; ToolTip.delay: 500
+                        ToolTip.text: "How much of the fastest writing speed the quietest profile must keep."
+                    }
+                    Label { text: "of the fastest"; font.pixelSize: 12; opacity: 0.6 }
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
+                    text: profilesCard.profiles.length === 0
+                          ? "Once " + (page.choice ? page.choice.title : "this server") + " has " + (page.lab ? page.lab.minimumRuns : 2)
+                            + " runs, the lab picks the one with the fastest response, the best throughput and the quietest acceptable speed, with what to set to return to it."
+                          : "The best of the runs on " + (page.choice ? page.choice.title : "") + " for each goal. Clean runs are preferred."
+                }
+                Repeater {
+                    model: profilesCard.profiles
+                    ColumnLayout {
+                        id: profileBox
+                        Layout.fillWidth: true; spacing: 2; Layout.topMargin: 4
+                        readonly property var info: modelData
+                        readonly property var target: page.run(info.run)
+                        RowLayout {
+                            spacing: 8
+                            Label { text: profileBox.info.title; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            Label {
+                                font.pixelSize: 11; opacity: 0.55
+                                text: "Run of " + page.when(profileBox.info.started) + (profileBox.target && profileBox.target.note ? " · " + profileBox.target.note : "")
+                            }
+                            Label { visible: profileBox.info.noisy; text: "⚠ noisy"; font.pixelSize: 11; color: "#f59e0b" }
+                            Button { text: "Show Run"; flat: true; font.pixelSize: 11; onClicked: { page.picked = [profileBox.info.run]; page.compare() } }
+                        }
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.8; text: profileBox.info.why }
+                        Label {
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; font.family: "monospace"
+                            visible: profileBox.info.recipe !== undefined && profileBox.info.recipe !== null
+                            text: !profileBox.info.recipe ? "" : profileBox.info.recipe.length === 0 ? "The server is set this way now."
+                                  : profileBox.info.recipe.map(function (c) { return "Set " + c.title + " to " + c.after + (Format.has(c.before) ? " (now " + c.before + ")" : "") }).join("\n")
                         }
                     }
                 }

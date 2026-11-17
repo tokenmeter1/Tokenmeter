@@ -116,6 +116,7 @@ extension Tests {
         expect(same.warnings.isEmpty && same.headline.hasPrefix("No real difference"), "a run against itself")
 
         labExperiments()
+        labProfiles()
     }
 
     /// Guided experiments: the settings each run records, the one-change check, the way back to a run, and what
@@ -184,5 +185,46 @@ extension Tests {
         expect(tried.first { $0.setting == "context" }?.why.contains("16,384") == true, "a smaller context sized from traffic")
         equal(LabAdvice.term("slots", engine: "Ollama"), "OLLAMA_NUM_PARALLEL", "Ollama's term")
         equal(LabAdvice.term("slots", engine: "oMLX"), nil, "no term guessed")
+    }
+
+    /// Profiles: the fastest response, the best throughput and the quietest acceptable run, and the Doctor's
+    /// findings pointed at a lab experiment.
+    static func labProfiles() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        func figure(_ key: String, _ median: Double) -> LabFigure {
+            LabFigure(key: key, title: key, unit: "", higherIsBetter: true, median: median, low: median, high: median, count: 5, grade: "Timed")
+        }
+        func run(_ id: String, first: Double, two: Double, four: Double?, write: Double, watts: Double, noisy: [String] = [],
+                 slots: String = "4") -> LabRun {
+            var results = [LabResult(test: .short, samples: [], figures: [figure("firstToken", first)], failures: 0),
+                           LabResult(test: .two, samples: [], figures: [figure("throughput", two)], failures: 0),
+                           LabResult(test: .reply, samples: [], figures: [figure("writeSpeed", write), figure("watts", watts)], failures: 0)]
+            if let four { results.append(LabResult(test: .four, samples: [], figures: [figure("throughput", four)], failures: 0)) }
+            var made = LabRun(started: t0, finished: t0.addingTimeInterval(60), server: "localhost:8080", engine: "llama.cpp",
+                              model: "qwen3-8b-q4", mode: "full", repeats: 5, shape: .synthetic, noisy: noisy, power: "this machine",
+                              results: results, settings: [LabSetting(key: "slots", title: "Parallel Slots", value: slots, source: "read")])
+            made.id = id
+            return made
+        }
+        let a = run("a", first: 0.30, two: 70, four: 90, write: 50, watts: 80, slots: "4")
+        let b = run("b", first: 0.25, two: 60, four: 120, write: 45, watts: 60, noisy: ["The machine was hot."], slots: "8")
+        let c = run("c", first: 0.40, two: 55, four: nil, write: 42, watts: 45, slots: "1")
+        let d = run("d", first: 0.50, two: 40, four: nil, write: 30, watts: 30, slots: "1")
+        equal(LabProfiles.pick([a], share: 0.8, now: nil).count, 0, "one run is not enough")
+        let now = [LabSetting(key: "slots", title: "Parallel Slots", value: "1", source: "read")]
+        let picked = LabProfiles.pick([a, b, c, d], share: 0.8, now: now)
+        equal(picked.map(\.key), ["fastest", "throughput", "quietest"], "three profiles")
+        equal(picked.map(\.run), ["a", "a", "c"], "clean runs win over a noisy one; quietest keeps 80% of the best writing")
+        expect(picked[1].why.contains("90 tok/s in all with 4"), "throughput from four at once")
+        equal(picked[0].recipe?.map(\.sentence), ["Parallel Slots 1 → 4"], "the way back to the fastest")
+        equal(picked[2].recipe?.count, 0, "already set like the quietest")
+        let looser = LabProfiles.pick([a, b, c, d], share: 0.5, now: now)
+        equal(looser.last?.run, "d", "a looser share lets a slower, quieter run win")
+        equal(LabProfiles.pick([b, run("e", first: 0.2, two: 10, four: nil, write: 5, watts: 9, noisy: ["Busy."])], share: 0.8, now: nil).first?.run,
+              "e", "all noisy: the noisy runs still count")
+        equal(LabProfiles.share(3), LabProfiles.defaultShare, "out-of-range share ignored")
+
+        equal(LabAdvice.setting(for: "queue"), "slots", "a queue is tested with slots")
+        equal(LabAdvice.setting(for: "thermal"), nil, "heat is not a server setting")
     }
 }
