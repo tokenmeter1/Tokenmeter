@@ -172,6 +172,10 @@ struct LabRun: Codable, Equatable, Identifiable {
     var results: [LabResult]
     /// The machine it came from, for a run shared by another machine; nil for this machine's own.
     var machine: String?
+    /// What the server was set to (read, or stated by you), and what changed since the run before on the same
+    /// server. Missing from runs made before guided experiments.
+    var settings: [LabSetting]?
+    var changes: [LabChange]?
 
     var seconds: Double { finished.timeIntervalSince(started) }
 }
@@ -258,10 +262,10 @@ enum LabMath {
 
     // MARK: Power
 
-    /// The machine's draw at rest: the middle of its readings in the minute before `start`.
+    /// The machine's draw at rest: its lowest reading in the minute before `start`, so the tail of an earlier run
+    /// or a burst of other work doesn't count as idle.
     static func idleWatts(_ samples: [MachineSample], before start: Date) -> Double? {
-        let values = samples.filter { $0.time <= start && start.timeIntervalSince($0.time) <= 60 }.compactMap(\.watts)
-        return Stats.percentile(values, 0.5)
+        samples.filter { $0.time <= start && start.timeIntervalSince($0.time) <= 60 }.compactMap(\.watts).min()
     }
 
     /// Seconds between two of the machine's readings (`EngineMonitor.interval`).
@@ -348,6 +352,15 @@ enum LabMath {
             }
         }
         var warnings: [String] = []
+        // What the settings say changed between the two; the model is warned about below.
+        var changes: [LabChange] = []
+        if let before = a.settings, let after = b.settings {
+            changes = LabSettings.changes(from: before, to: after)
+            let counted = changes.filter { $0.key != "model" }
+            if counted.count > 1 {
+                warnings.append("\(counted.count) settings differ between the runs, so the comparison can't tell which did what.")
+            }
+        }
         if a.model != b.model {
             warnings.append("The model differs (\(a.model) against \(b.model)). The lab measures speed and energy, not the answers, "
                             + "so a smaller quantization can win here and still answer worse.")
@@ -370,7 +383,7 @@ enum LabMath {
         case (0, _): headline = "B is worse on \(worse) figure\(worse == 1 ? "" : "s") and better on none."
         default: headline = "Mixed: B is better on \(better) figure\(better == 1 ? "" : "s") and worse on \(worse)."
         }
-        return LabComparison(a: a.id, b: b.id, headline: headline, warnings: warnings, rows: rows)
+        return LabComparison(a: a.id, b: b.id, headline: headline, warnings: warnings, rows: rows, changes: changes)
     }
 }
 
@@ -400,6 +413,8 @@ struct LabComparison: Codable, Equatable {
     var headline: String
     var warnings: [String]
     var rows: [Row]
+    /// The settings that differ from A to B, where both runs recorded them.
+    var changes: [LabChange] = []
 }
 
 // MARK: - The requests
@@ -624,7 +639,39 @@ final class TuningLab: ObservableObject {
     }
 
     /// Starts a run. `basis` is "synthetic" or "traffic", `mode` "full" or "quick". Answers why it can't start, or nil.
-    func start(server place: String, basis: String, mode: String, note: String) -> String? {
+    /// This machine's earlier runs on a server, oldest first.
+    func earlier(_ server: String) -> [LabRun] { runs.filter { $0.server == server && $0.machine == nil } }
+
+    /// What a run started now would record: the server's settings (with the one you state, if any) and what
+    /// changed since the last run on it.
+    func preview(_ server: ServerSnapshot, setting: String? = nil, value: String? = nil) -> LabPreview {
+        let key = UsageStore.serverKey(host: server.host, port: server.port)
+        let earlier = self.earlier(key)
+        var stated: LabSetting?
+        if let setting, !setting.isEmpty, let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
+            stated = LabSetting(key: setting, title: LabSettings.title(setting), value: String(value.prefix(80)), source: "stated")
+        }
+        let settings = LabSettings.effective(read: LabSettings.read(server), stated: stated, earlier: earlier)
+        guard let last = earlier.last else {
+            return LabPreview(settings: settings, changes: [], last: nil, lastStarted: nil,
+                              verdict: "first", message: "The first run on this server: it becomes the baseline later runs are compared with.")
+        }
+        let changes = LabSettings.changes(from: last.settings ?? [], to: settings)
+        switch changes.count {
+        case 0:
+            return LabPreview(settings: settings, changes: changes, last: last.id, lastStarted: last.started, verdict: "none",
+                              message: "Nothing Tokenmeter can read has changed since the last run. Say what you changed, or this run repeats the last one.")
+        case 1:
+            return LabPreview(settings: settings, changes: changes, last: last.id, lastStarted: last.started, verdict: "one",
+                              message: "One change since the last run: " + changes[0].sentence + ".")
+        default:
+            return LabPreview(settings: settings, changes: changes, last: last.id, lastStarted: last.started, verdict: "several",
+                              message: "\(changes.count) things changed since the last run (" + changes.map(\.sentence).joined(separator: "; ")
+                                + "), so the comparison can't tell which did what. Change one at a time.")
+        }
+    }
+
+    func start(server place: String, basis: String, mode: String, note: String, setting: String? = nil, value: String? = nil) -> String? {
         guard task == nil else { return "A run is already going." }
         guard let server = choices.first(where: { $0.placeKey == place }) else { return "That server isn't up." }
         let context = server.usableContext ?? server.contextTokens
@@ -638,6 +685,7 @@ final class TuningLab: ObservableObject {
         let mode = mode == "quick" ? "quick" : "full"
         let tests = LabMath.tests(mode: mode), repeats = LabMath.repeats(mode: mode)
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let preview = self.preview(server, setting: setting, value: value)
         problem = nil
         progress = Progress(server: UsageStore.serverKey(host: server.host, port: server.port), engine: server.engine, model: server.model,
                             mode: mode, basis: shape.basis, step: "Warming up", done: 0, total: 1 + tests.count * repeats,
@@ -645,7 +693,7 @@ final class TuningLab: ObservableObject {
         excluded = (UsageStore.serverKey(host: server.host, port: server.port), nil)
         let key = DoctorNarrator.apiKey(for: server)
         task = Task { [weak self] in
-            await self?.run(server, key: key, shape: shape, tests: tests, repeats: repeats, mode: mode, note: note)
+            await self?.run(server, key: key, shape: shape, tests: tests, repeats: repeats, mode: mode, note: note, preview: preview)
         }
         return nil
     }
@@ -666,7 +714,8 @@ final class TuningLab: ObservableObject {
         return ([], nil)
     }
 
-    private func run(_ server: ServerSnapshot, key: String, shape: LabShape, tests: [LabTest], repeats: Int, mode: String, note: String) async {
+    private func run(_ server: ServerSnapshot, key: String, shape: LabShape, tests: [LabTest], repeats: Int, mode: String, note: String,
+                     preview: LabPreview) async {
         let started = Date()
         let url = server.apiURL + "/chat/completions"
         let model = server.model
@@ -770,8 +819,13 @@ final class TuningLab: ObservableObject {
         for check in checks where !noisy.contains(check) { noisy.append(check) }
         let run = LabRun(started: started, finished: finished, server: UsageStore.serverKey(host: server.host, port: server.port),
                          engine: server.engine, model: model, mode: mode, repeats: repeats, shape: shape, note: note.isEmpty ? nil : note,
-                         noisy: noisy, idleWatts: idle, power: before.whose, results: results)
+                         noisy: noisy, idleWatts: idle, power: before.whose, results: results, settings: preview.settings,
+                         changes: preview.last == nil ? nil : preview.changes)
         runs.append(run)
+        // A marker on the Performance history, so real traffic before and after the change can be compared too.
+        let change = preview.last == nil ? "baseline" : preview.changes.count == 1 ? preview.changes[0].sentence : nil
+        let what = [change, run.note].compactMap { $0 }.joined(separator: " · ")
+        MarkerStore.shared.add("Lab run" + (what.isEmpty ? "" : ": " + what), server: run.server, at: started)
         if runs.count > Self.limit { runs.removeFirst(runs.count - Self.limit) }
         save()
         finish(problem: results.allSatisfy { $0.figures.isEmpty } ? "Every test failed; the run was saved with its errors." : nil)
@@ -812,22 +866,47 @@ struct LabState: Encodable {
         var checks: [String]
         /// Logged requests to shape the test on; `LabShape.minimumRequests` are needed.
         var traffic: Int
+        /// What a run started now would record, with nothing stated.
+        var preview: LabPreview
+        /// Next experiments, from the latest run on this server.
+        var suggestions: [LabSuggestion]
     }
 
     var servers: [Choice]
     var progress: TuningLab.Progress?
     var problem: String?
     var runs: [LabRun]
+    /// For each of this machine's runs on a server that is up: what to set to get back to it.
+    var recipes: [String: [LabChange]]
+    /// The settings you can state, as [key, title].
+    var stated = LabSettings.stated.map { [$0.key, $0.title] }
     var minimumTraffic = LabShape.minimumRequests
+}
+
+/// What a run started now would record (`GET /lab/preview`): the settings, what changed since the last run on
+/// the server, and whether that is one thing ("one"), nothing ("none"), several ("several") or the first run ("first").
+struct LabPreview: Codable, Equatable {
+    var settings: [LabSetting]
+    var changes: [LabChange]
+    var last: String?
+    var lastStarted: Date?
+    var verdict: String
+    var message: String
 }
 
 enum LabSource {
     @MainActor static func state(_ scope: MachineScope) -> LabState {
         let lab = TuningLab.shared
-        let choices = lab.choices.map { server in
-            LabState.Choice(id: server.placeKey, title: "\(server.model) · \(server.engine)",
-                            server: UsageStore.serverKey(host: server.host, port: server.port), checks: lab.checks(server),
-                            traffic: lab.traffic(server).count)
+        var recipes: [String: [LabChange]] = [:]
+        let choices = lab.choices.map { server -> LabState.Choice in
+            let key = UsageStore.serverKey(host: server.host, port: server.port)
+            let traffic = lab.traffic(server)
+            let preview = lab.preview(server)
+            let earlier = lab.earlier(key)
+            for run in earlier where run.settings != nil { recipes[run.id] = LabSettings.recipe(back: run, now: preview.settings) }
+            let suggestions = earlier.last.map { LabAdvice.suggestions($0, settings: $0.settings ?? preview.settings, traffic: traffic) } ?? []
+            return LabState.Choice(id: server.placeKey, title: "\(server.model) · \(server.engine)", server: key, checks: lab.checks(server),
+                                   traffic: traffic.count, preview: preview, suggestions: suggestions)
         }
         // The page needs each run's figures, not every request behind them.
         let runs = lab.runs(scope).map { run -> LabRun in
@@ -835,7 +914,12 @@ enum LabSource {
             for index in run.results.indices { run.results[index].samples = [] }
             return run
         }
-        return LabState(servers: choices, progress: lab.progress, problem: lab.problem, runs: runs)
+        return LabState(servers: choices, progress: lab.progress, problem: lab.problem, runs: runs, recipes: recipes)
+    }
+
+    @MainActor static func preview(server place: String, setting: String?, value: String?) -> LabPreview? {
+        guard let server = TuningLab.shared.choices.first(where: { $0.placeKey == place }) else { return nil }
+        return TuningLab.shared.preview(server, setting: setting, value: value)
     }
 
     @MainActor static func compare(_ scope: MachineScope, a: String, b: String) -> LabComparison? {

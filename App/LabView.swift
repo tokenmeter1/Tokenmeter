@@ -12,6 +12,9 @@ struct LabView: View {
     @State private var basis = "synthetic"
     @State private var mode = "full"
     @State private var note = ""
+    /// A setting Tokenmeter can't read that you changed, and its new value.
+    @State private var stated = ""
+    @State private var statedValue = ""
     @State private var problem = ""
     /// Up to two runs; A is the earlier.
     @State private var picked: [String] = []
@@ -23,11 +26,15 @@ struct LabView: View {
         PageScaffold(title: "Tuning Lab",
                      subtitle: "The same batch of requests every time, so you can change one thing on your server, run it again and see what it did. Tokenmeter never changes the server itself.") {
             testCard(state).card()
+            if state.progress == nil, let choice = state.servers.first(where: { $0.id == server }) ?? state.servers.first,
+               !choice.suggestions.isEmpty {
+                suggestionsCard(choice).card()
+            }
             runsCard(runs, chosen: chosen).card()
             if chosen.count == 2, let a = runs.first(where: { $0.id == chosen[0] }), let b = runs.first(where: { $0.id == chosen[1] }) {
                 compareCard(LabMath.compare(a, b), b: b).card()
             } else if chosen.count == 1, let run = runs.first(where: { $0.id == chosen[0] }) {
-                figuresCard(run).card()
+                figuresCard(run, recipe: state.recipes[run.id]).card()
             }
         }
     }
@@ -91,15 +98,41 @@ struct LabView: View {
                         }
                     }
                     GridRow {
-                        Text("What changed").foregroundStyle(.secondary)
-                        TextField("Since the last run, such as \"context 32k → 16k\" (optional)", text: $note)
+                        Text("Settings").foregroundStyle(.secondary)
+                        Text(preview(choice).settings.map(Self.setting).joined(separator: "  ·  ")).font(.callout)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    GridRow {
+                        Text("You changed").foregroundStyle(.secondary)
+                        HStack {
+                            let read = Set(choice.preview.settings.filter { $0.source == "read" }.map(\.key))
+                            Picker("You changed", selection: $stated) {
+                                Text("Nothing else").tag("")
+                                ForEach(LabSettings.stated.map { $0.key }.filter { !read.contains($0) }, id: \.self) { key in
+                                    Text(LabSettings.title(key)).tag(key)
+                                }
+                            }
+                            .labelsHidden().frame(width: 180)
+                            .help("A setting Tokenmeter can't read from this server. It's kept with this run and the ones after, until you name it again.")
+                            TextField(stated.isEmpty ? "Settings Tokenmeter reads are noticed by themselves" : "Its new value, such as \"on\" or \"q8_0\"",
+                                      text: $statedValue)
+                                .disabled(stated.isEmpty)
+                        }
+                    }
+                    GridRow {
+                        Text("Note").foregroundStyle(.secondary)
+                        TextField("Anything to remember about this run (optional)", text: $note)
                     }
                 }
+                let check = preview(choice)
+                Text((check.verdict == "one" ? "✓ " : check.verdict == "first" ? "" : "⚠ ") + check.message)
+                    .font(.callout).foregroundStyle(check.verdict == "one" ? .green : check.verdict == "first" ? .blue : .orange)
+                    .fixedSize(horizontal: false, vertical: true)
                 ForEach(choice.checks, id: \.self) { warning($0) }
                 HStack {
                     Button("Run Test") {
-                        problem = lab.start(server: choice.id, basis: basis, mode: mode, note: note) ?? ""
-                        if problem.isEmpty { note = "" }
+                        problem = lab.start(server: choice.id, basis: basis, mode: mode, note: note, setting: stated, value: statedValue) ?? ""
+                        if problem.isEmpty { note = ""; stated = ""; statedValue = "" }
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(basis == "traffic" && choice.traffic < state.minimumTraffic)
@@ -112,6 +145,35 @@ struct LabView: View {
             }
             Text("Temperature 0 and fixed answer lengths. The lab's requests are kept out of Usage, Gizmo and the Performance history. It measures speed and energy only, not how good the answers are.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// What a run started now would record, with the setting you name.
+    private func preview(_ choice: LabState.Choice) -> LabPreview {
+        guard !stated.isEmpty, !statedValue.trimmingCharacters(in: .whitespaces).isEmpty,
+              let server = lab.choices.first(where: { $0.placeKey == choice.id }) else { return choice.preview }
+        return lab.preview(server, setting: stated, value: statedValue)
+    }
+
+    static func setting(_ setting: LabSetting) -> String {
+        "\(setting.title) \(setting.value)" + (setting.source == "stated" ? " (you said)" : "")
+    }
+
+    private func suggestionsCard(_ choice: LabState.Choice) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Try Next").font(.headline)
+            Text("From the last run on \(choice.title). Change one of these, then run the test again.").font(.callout).foregroundStyle(.secondary)
+            ForEach(choice.suggestions, id: \.setting) { suggestion in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(suggestion.title).bold()
+                    Text(suggestion.why).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    if let term = suggestion.term {
+                        Text("In \(choice.title.components(separatedBy: " · ").last ?? ""): \(term)").font(.callout.monospaced()).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.top, 4)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -147,7 +209,8 @@ struct LabView: View {
                     Text(run.model + " · " + run.engine + (run.machine.map { " · \($0)" } ?? "")).lineLimit(1).frame(width: 220, alignment: .leading)
                     HStack(spacing: 4) {
                         if !run.noisy.isEmpty { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
-                        Text(run.note ?? "—").foregroundStyle(run.note == nil ? .secondary : .primary).lineLimit(1)
+                        let what = run.note ?? (run.changes ?? []).map(\.sentence).joined(separator: "; ")
+                        Text(what.isEmpty ? "—" : what).foregroundStyle(what.isEmpty ? .secondary : .primary).lineLimit(1)
                     }
                     .help(run.noisy.joined(separator: "\n"))
                     Spacer()
@@ -199,7 +262,10 @@ struct LabView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("A Against B").font(.headline)
             Text(comparison.headline)
-            if let note = b.note { Text("B's change: " + note).font(.callout).foregroundStyle(.secondary) }
+            if let note = b.note { Text("B's note: " + note).font(.callout).foregroundStyle(.secondary) }
+            if !comparison.changes.isEmpty {
+                Text("Settings from A to B: " + comparison.changes.map(\.sentence).joined(separator: "; ")).font(.callout)
+            }
             ForEach(comparison.warnings, id: \.self) { warning($0) }
             ForEach(LabTest.allCases, id: \.self) { test in
                 let rows = comparison.rows.filter { $0.test == test }
@@ -240,12 +306,24 @@ struct LabView: View {
 
     // MARK: One run
 
-    private func figuresCard(_ run: LabRun) -> some View {
+    private func figuresCard(_ run: LabRun, recipe: [LabChange]?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Run Figures").font(.headline)
             Text("\(run.model) on \(run.engine), \(run.repeats) repeats per test. " + (run.shape.note ?? "")
                  + (run.idleWatts.map { " Idle draw \(Int($0.rounded())) W." } ?? ""))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let settings = run.settings, !settings.isEmpty {
+                Text("Settings: " + settings.map(Self.setting).joined(separator: "  ·  ")).font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+            if let recipe {
+                Text("To Get Back Here").font(.subheadline.bold()).padding(.top, 4)
+                if recipe.isEmpty { Text("The server is set as it was for this run.").font(.callout).foregroundStyle(.secondary) }
+                ForEach(recipe, id: \.key) { change in
+                    Text("Set \(change.title) to \(change.after ?? "")" + (change.before.map { " (now \($0))" } ?? " (now unknown)")
+                         + (change.source == "stated" ? "  · as you said" : ""))
+                        .font(.callout.monospaced())
+                }
+            }
             ForEach(run.results, id: \.test) { result in
                 Text(result.test.title).font(.subheadline.bold()).padding(.top, 4)
                 if let problem = result.problem { Text(problem).font(.callout).foregroundStyle(.red) }

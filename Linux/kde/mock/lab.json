@@ -1,15 +1,35 @@
 {
  "minimumTraffic": 10,
+ "recipes": {
+  "055F6CB7-8A58-4019-B15C-8A584FA55E13": [],
+  "15FF44D5-D1A6-4BB8-8173-755C12A84BD2": [
+   {
+    "after": "32768",
+    "before": "65536",
+    "key": "context",
+    "source": "read",
+    "title": "Context Size"
+   }
+  ],
+  "9CD2CB47-72B1-43D8-ACB3-E296452F7C03": []
+ },
  "runs": [
   {
+   "changes": [
+    {
+     "after": "on",
+     "key": "flashAttention",
+     "source": "stated",
+     "title": "Flash Attention"
+    }
+   ],
    "engine": "Ollama",
-   "finished": "2026-11-17T13:35:19Z",
-   "id": "D62DB55D-7792-43E8-9C5A-FE39EFFDC49F",
-   "idleWatts": 11.96309382352785,
+   "finished": "2026-11-17T14:03:08Z",
+   "id": "055F6CB7-8A58-4019-B15C-8A584FA55E13",
+   "idleWatts": 11.94423083528981,
    "mode": "full",
    "model": "qwen3:8b",
    "noisy": [],
-   "note": "Flash attention on, 4 parallel slots",
    "power": "this machine",
    "repeats": 5,
    "results": [
@@ -19,44 +39,44 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 0.052199721336364746,
+       "high": 0.05174875259399414,
        "higherIsBetter": false,
        "key": "firstToken",
-       "low": 0.0515667200088501,
-       "median": 0.051788926124572754,
+       "low": 0.05144858360290527,
+       "median": 0.05168724060058594,
        "title": "First Token",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 332.89280240875064,
+       "high": 335.3290706727301,
        "higherIsBetter": true,
        "key": "writeSpeed",
-       "low": 329.7793580537811,
-       "median": 330.7305629053697,
+       "low": 330.3109364394226,
+       "median": 332.84017846121293,
        "title": "Writing Speed",
        "unit": "tok/s"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 6.224114435348165,
+       "high": 7.263501115484965,
        "higherIsBetter": false,
        "key": "energy",
-       "low": 1.4480782479026153,
-       "median": 6.188074883971624,
+       "low": 2.153707326954263,
+       "median": 4.701704176301381,
        "title": "Energy per Request",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 37.65324244637443,
+       "high": 41.92765404838046,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 17.935024456887597,
-       "median": 37.65324244637443,
+       "low": 20.93636808722403,
+       "median": 31.432011067802243,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -70,44 +90,44 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 2.1416255235671997,
+       "high": 2.141537308692932,
        "higherIsBetter": false,
        "key": "firstToken",
-       "low": 2.141096830368042,
-       "median": 2.141276001930237,
+       "low": 2.1413298845291138,
+       "median": 2.1414763927459717,
        "title": "First Token",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 4195.980243665908,
+       "high": 4195.523569212043,
        "higherIsBetter": true,
        "key": "readSpeed",
-       "low": 4194.944401407673,
-       "median": 4195.629144445388,
+       "low": 4195.117200868802,
+       "median": 4195.236534211801,
        "title": "Reading Speed",
        "unit": "tok/s"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 65.51484821763513,
+       "high": 65.59021719688482,
        "higherIsBetter": false,
        "key": "energy",
-       "low": 60.8423891723431,
-       "median": 65.49315465229823,
+       "low": 65.39814263987864,
+       "median": 65.5131690455682,
        "title": "Energy per Request",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 41.90347690302326,
+       "high": 41.91283307750615,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 39.76319832524884,
-       "median": 41.87836623977835,
+       "low": 41.824246182394674,
+       "median": 41.88361402545695,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -121,11 +141,11 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 0.009624361991882324,
+       "high": 0.011711597442626953,
        "higherIsBetter": false,
        "key": "firstToken",
-       "low": 0.009018778800964355,
-       "median": 0.009335160255432129,
+       "low": 0.009150385856628418,
+       "median": 0.009334802627563477,
        "title": "First Token",
        "unit": "s"
       },
@@ -143,22 +163,22 @@
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 1.7116884760848259,
+       "high": 1.741299778472784,
        "higherIsBetter": false,
        "key": "energy",
-       "low": 1.692373570279744,
-       "median": 1.6988879893265127,
+       "low": 1.6802343930788435,
+       "median": 1.7081486372217884,
        "title": "Energy per Request",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 41.927020384294835,
+       "high": 41.89801210663183,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 41.86097753368486,
-       "median": 41.87993342175169,
+       "low": 41.76243734535626,
+       "median": 41.88605501943309,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -172,44 +192,44 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 336.8403710055897,
+       "high": 337.2984302553774,
        "higherIsBetter": true,
        "key": "writeSpeed",
-       "low": 331.8291838351798,
-       "median": 333.73876064943056,
+       "low": 335.12999177377105,
+       "median": 336.07680772329763,
        "title": "Writing Speed",
        "unit": "tok/s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 1.5922150611877441,
+       "high": 1.5763483047485352,
        "higherIsBetter": false,
        "key": "total",
-       "low": 1.5684664249420166,
-       "median": 1.583203911781311,
+       "low": 1.5666364431381226,
+       "median": 1.5722075700759888,
        "title": "Whole Request",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 0.09336850390494475,
+       "high": 0.09307808621953785,
        "higherIsBetter": false,
        "key": "perToken",
-       "low": 0.09172813750197102,
-       "median": 0.09279239412302201,
+       "low": 0.0808796844014533,
+       "median": 0.08792398952054084,
        "title": "Energy per Token",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 42.15798763575019,
+       "high": 42.25573744004432,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 41.890173603527266,
-       "median": 41.901370285211314,
+       "low": 38.28845507383351,
+       "median": 40.565532747514254,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -223,55 +243,55 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 336.39197521629893,
+       "high": 336.740907769452,
        "higherIsBetter": true,
        "key": "throughput",
-       "low": 332.7560066402955,
-       "median": 335.3702418838222,
+       "low": 335.7099981295456,
+       "median": 336.3565948988217,
        "title": "Throughput, All Together",
        "unit": "tok/s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 0.05272316932678223,
+       "high": 0.05208432674407959,
        "higherIsBetter": false,
        "key": "firstToken",
-       "low": 0.052201151847839355,
-       "median": 0.0522419810295105,
+       "low": 0.05159789323806763,
+       "median": 0.051982343196868896,
        "title": "First Token, Middle Request",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 1.5386649370193481,
+       "high": 1.5251258611679077,
        "higherIsBetter": false,
        "key": "total",
-       "low": 1.522033929824829,
-       "median": 1.5266709327697754,
+       "low": 1.5204567909240723,
+       "median": 1.5221940279006958,
        "title": "Until the Last Finished",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 0.10326199024384171,
+       "high": 0.1045333378124306,
        "higherIsBetter": false,
        "key": "perToken",
-       "low": 0.09157351966397288,
-       "median": 0.10074571945980082,
+       "low": 0.09540193950721008,
+       "median": 0.10081123541381146,
        "title": "Energy per Token",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 46.699598686419954,
+       "high": 47.03711747677605,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 42.43473254090804,
-       "median": 45.84266925743938,
+       "low": 44.06996654791408,
+       "median": 45.85422858222593,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -285,55 +305,55 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 347.2856826526165,
+       "high": 348.27132415873996,
        "higherIsBetter": true,
        "key": "throughput",
-       "low": 346.66152489857853,
-       "median": 346.9781864584491,
+       "low": 347.495645429734,
+       "median": 347.8486507500063,
        "title": "Throughput, All Together",
        "unit": "tok/s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 0.053888916969299316,
+       "high": 0.05314743518829346,
        "higherIsBetter": false,
        "key": "firstToken",
-       "low": 0.05278533697128296,
-       "median": 0.053119122982025146,
+       "low": 0.05215036869049072,
+       "median": 0.05289626121520996,
        "title": "First Token, Middle Request",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 2.9538899660110474,
+       "high": 2.9467995166778564,
        "higherIsBetter": false,
        "key": "total",
-       "low": 2.948581099510193,
-       "median": 2.951194167137146,
+       "low": 2.9402363300323486,
+       "median": 2.9438090324401855,
        "title": "Until the Last Finished",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 0.12079357308581075,
+       "high": 0.1205898332666947,
        "higherIsBetter": false,
        "key": "perToken",
-       "low": 0.08842780542942459,
-       "median": 0.12074684944343601,
+       "low": 0.08037468108224304,
+       "median": 0.12049698672561021,
        "title": "Energy per Token",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 53.88150510745161,
+       "high": 53.909875959356185,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 42.67280459755832,
-       "median": 53.84825476801683,
+       "low": 39.889159713262444,
+       "median": 53.848672778563895,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -343,6 +363,38 @@
     }
    ],
    "server": "localhost:11434",
+   "settings": [
+    {
+     "key": "model",
+     "source": "read",
+     "title": "Model",
+     "value": "qwen3:8b"
+    },
+    {
+     "key": "context",
+     "source": "read",
+     "title": "Context Size",
+     "value": "65536"
+    },
+    {
+     "key": "version",
+     "source": "read",
+     "title": "Engine Version",
+     "value": "0.12.0"
+    },
+    {
+     "key": "quantization",
+     "source": "read",
+     "title": "Quantization",
+     "value": "Q4_K_M"
+    },
+    {
+     "key": "flashAttention",
+     "source": "stated",
+     "title": "Flash Attention",
+     "value": "on"
+    }
+   ],
    "shape": {
     "basis": "synthetic",
     "longPrompt": 8000,
@@ -351,17 +403,403 @@
     "shortPrompt": 200,
     "shortReply": 64
    },
-   "started": "2026-11-17T13:34:34Z"
+   "started": "2026-11-17T14:02:23Z"
+  },
+  {
+   "changes": [
+    {
+     "after": "65536",
+     "before": "32768",
+     "key": "context",
+     "source": "read",
+     "title": "Context Size"
+    }
+   ],
+   "engine": "Ollama",
+   "finished": "2026-11-17T14:01:53Z",
+   "id": "9CD2CB47-72B1-43D8-ACB3-E296452F7C03",
+   "idleWatts": 11.940310602787424,
+   "mode": "full",
+   "model": "qwen3:8b",
+   "noisy": [],
+   "power": "this machine",
+   "repeats": 5,
+   "results": [
+    {
+     "failures": 0,
+     "figures": [
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 0.09032547473907471,
+       "higherIsBetter": false,
+       "key": "firstToken",
+       "low": 0.08243262767791748,
+       "median": 0.08249151706695557,
+       "title": "First Token",
+       "unit": "s"
+      },
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 318.61868838048866,
+       "higherIsBetter": true,
+       "key": "writeSpeed",
+       "low": 304.8179013983449,
+       "median": 306.53216926478535,
+       "title": "Writing Speed",
+       "unit": "tok/s"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 8.309925494785565,
+       "higherIsBetter": false,
+       "key": "energy",
+       "low": 6.831843051502522,
+       "median": 6.834306530216817,
+       "title": "Energy per Request",
+       "unit": "J"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 40.75849408717841,
+       "higherIsBetter": false,
+       "key": "watts",
+       "low": 35.6660938985006,
+       "median": 35.6660938985006,
+       "title": "Machine Power",
+       "unit": "W"
+      }
+     ],
+     "samples": [],
+     "test": "short"
+    },
+    {
+     "failures": 0,
+     "figures": [
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 3.4580570459365845,
+       "higherIsBetter": false,
+       "key": "firstToken",
+       "low": 3.457648992538452,
+       "median": 3.4579511880874634,
+       "title": "First Token",
+       "unit": "s"
+      },
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 2598.297287951241,
+       "higherIsBetter": true,
+       "key": "readSpeed",
+       "low": 2597.990686867562,
+       "median": 2598.070218847972,
+       "title": "Reading Speed",
+       "unit": "tok/s"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 119.13655529941458,
+       "higherIsBetter": false,
+       "key": "energy",
+       "low": 119.02583099896448,
+       "median": 119.08743650944754,
+       "title": "Energy per Request",
+       "unit": "J"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 45.89134319404089,
+       "higherIsBetter": false,
+       "key": "watts",
+       "low": 45.8577718853374,
+       "median": 45.8749796728828,
+       "title": "Machine Power",
+       "unit": "W"
+      }
+     ],
+     "samples": [],
+     "test": "cold"
+    },
+    {
+     "failures": 0,
+     "figures": [
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 0.014034152030944824,
+       "higherIsBetter": false,
+       "key": "firstToken",
+       "low": 0.013593196868896484,
+       "median": 0.01394510269165039,
+       "title": "First Token",
+       "unit": "s"
+      },
+      {
+       "count": 5,
+       "grade": "Measured",
+       "high": 99.6660730186999,
+       "higherIsBetter": true,
+       "key": "cached",
+       "low": 99.6660730186999,
+       "median": 99.6660730186999,
+       "title": "Prompt Cached",
+       "unit": "%"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 2.236583387666774,
+       "higherIsBetter": false,
+       "key": "energy",
+       "low": 2.0578649149261774,
+       "median": 2.2234693367557,
+       "title": "Energy per Request",
+       "unit": "J"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 45.906734761337034,
+       "higherIsBetter": false,
+       "key": "watts",
+       "low": 43.57705659659858,
+       "median": 45.87724842537551,
+       "title": "Machine Power",
+       "unit": "W"
+      }
+     ],
+     "samples": [],
+     "test": "warm"
+    },
+    {
+     "failures": 0,
+     "figures": [
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 310.3400217324525,
+       "higherIsBetter": true,
+       "key": "writeSpeed",
+       "low": 308.76685026426037,
+       "median": 309.0587474096572,
+       "title": "Writing Speed",
+       "unit": "tok/s"
+      },
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 1.7374517917633057,
+       "higherIsBetter": false,
+       "key": "total",
+       "low": 1.7290074825286865,
+       "median": 1.7358628511428833,
+       "title": "Whole Request",
+       "unit": "s"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 0.11921931638546313,
+       "higherIsBetter": false,
+       "key": "perToken",
+       "low": 0.09918349441119904,
+       "median": 0.11511206289625482,
+       "title": "Energy per Token",
+       "unit": "J"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 47.101300741374004,
+       "higherIsBetter": false,
+       "key": "watts",
+       "low": 41.31088860876859,
+       "median": 45.893094467064714,
+       "title": "Machine Power",
+       "unit": "W"
+      }
+     ],
+     "samples": [],
+     "test": "reply"
+    },
+    {
+     "failures": 0,
+     "figures": [
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 304.1822291351711,
+       "higherIsBetter": true,
+       "key": "throughput",
+       "low": 303.8338031297596,
+       "median": 304.17206114082035,
+       "title": "Throughput, All Together",
+       "unit": "tok/s"
+      },
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 0.0829734206199646,
+       "higherIsBetter": false,
+       "key": "firstToken",
+       "low": 0.08234691619873047,
+       "median": 0.08270728588104248,
+       "title": "First Token, Middle Request",
+       "unit": "s"
+      },
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 1.6851317882537842,
+       "higherIsBetter": false,
+       "key": "total",
+       "low": 1.683201551437378,
+       "median": 1.683257818222046,
+       "title": "Until the Last Finished",
+       "unit": "s"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 0.13005470420957374,
+       "higherIsBetter": false,
+       "key": "perToken",
+       "low": 0.12210767222059561,
+       "median": 0.1247717495160234,
+       "title": "Energy per Token",
+       "unit": "J"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 51.49234050922465,
+       "higherIsBetter": false,
+       "key": "watts",
+       "low": 49.082052943233684,
+       "median": 49.885791992795205,
+       "title": "Machine Power",
+       "unit": "W"
+      }
+     ],
+     "samples": [],
+     "test": "two"
+    },
+    {
+     "failures": 0,
+     "figures": [
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 316.5958015686244,
+       "higherIsBetter": true,
+       "key": "throughput",
+       "low": 315.81736793301326,
+       "median": 316.0482305781824,
+       "title": "Throughput, All Together",
+       "unit": "tok/s"
+      },
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 0.0837443470954895,
+       "higherIsBetter": false,
+       "key": "firstToken",
+       "low": 0.08273124694824219,
+       "median": 0.08319437503814697,
+       "title": "First Token, Middle Request",
+       "unit": "s"
+      },
+      {
+       "count": 5,
+       "grade": "Timed",
+       "high": 3.2423802614212036,
+       "higherIsBetter": false,
+       "key": "total",
+       "low": 3.2344080209732056,
+       "median": 3.2400118112564087,
+       "title": "Until the Last Finished",
+       "unit": "s"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 0.14523362113419455,
+       "higherIsBetter": false,
+       "key": "perToken",
+       "low": 0.11629871397197307,
+       "median": 0.14494362310163206,
+       "title": "Energy per Token",
+       "unit": "J"
+      },
+      {
+       "count": 5,
+       "grade": "Averaged",
+       "high": 57.84113958271174,
+       "higherIsBetter": false,
+       "key": "watts",
+       "low": 48.66946434341031,
+       "median": 57.8288531409092,
+       "title": "Machine Power",
+       "unit": "W"
+      }
+     ],
+     "samples": [],
+     "test": "four"
+    }
+   ],
+   "server": "localhost:11434",
+   "settings": [
+    {
+     "key": "model",
+     "source": "read",
+     "title": "Model",
+     "value": "qwen3:8b"
+    },
+    {
+     "key": "context",
+     "source": "read",
+     "title": "Context Size",
+     "value": "65536"
+    },
+    {
+     "key": "version",
+     "source": "read",
+     "title": "Engine Version",
+     "value": "0.12.0"
+    },
+    {
+     "key": "quantization",
+     "source": "read",
+     "title": "Quantization",
+     "value": "Q4_K_M"
+    }
+   ],
+   "shape": {
+    "basis": "synthetic",
+    "longPrompt": 8000,
+    "longReply": 512,
+    "note": "Fixed sizes: 200 and 8,000 prompt tokens, 64 and 512 written.",
+    "shortPrompt": 200,
+    "shortReply": 64
+   },
+   "started": "2026-11-17T14:00:58Z"
   },
   {
    "engine": "Ollama",
-   "finished": "2026-11-17T13:33:57Z",
-   "id": "3B6825A4-C8B5-4103-BA42-85ABC0DB8F77",
-   "idleWatts": 11.963548619845554,
+   "finished": "2026-11-17T14:00:20Z",
+   "id": "15FF44D5-D1A6-4BB8-8173-755C12A84BD2",
+   "idleWatts": 11.946017541059382,
    "mode": "full",
    "model": "qwen3:8b",
    "noisy": [],
-   "note": "Baseline: context 32k",
+   "note": "Before tuning",
    "power": "this machine",
    "repeats": 5,
    "results": [
@@ -371,44 +809,44 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 0.07178604602813721,
+       "high": 0.07184278964996338,
        "higherIsBetter": false,
        "key": "firstToken",
-       "low": 0.07133948802947998,
-       "median": 0.07166135311126709,
+       "low": 0.07150328159332275,
+       "median": 0.07163679599761963,
        "title": "First Token",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 371.7682367747023,
+       "high": 368.8854776406733,
        "higherIsBetter": true,
        "key": "writeSpeed",
-       "low": 364.0720838640743,
-       "median": 366.7558226605088,
+       "low": 362.9950422214804,
+       "median": 366.40060123602814,
        "title": "Writing Speed",
        "unit": "tok/s"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 8.281256160184775,
+       "high": 8.330812985115557,
        "higherIsBetter": false,
        "key": "energy",
-       "low": 4.146368340316682,
-       "median": 8.253527074115079,
+       "low": 4.551960675910311,
+       "median": 8.256748785138688,
        "title": "Energy per Request",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 45.896215758713836,
+       "high": 45.92258652495752,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 28.930288861446023,
-       "median": 45.896215758713836,
+       "low": 30.638245314719175,
+       "median": 45.92258652495752,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -422,44 +860,44 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 2.9975786209106445,
+       "high": 2.9972357749938965,
        "higherIsBetter": false,
        "key": "firstToken",
-       "low": 2.996655821800232,
-       "median": 2.997006058692932,
+       "low": 2.9969747066497803,
+       "median": 2.9970970153808594,
        "title": "First Token",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 2998.008625028846,
+       "high": 2997.6896301680567,
        "higherIsBetter": true,
        "key": "readSpeed",
-       "low": 2997.08569354245,
-       "median": 2997.658270973981,
+       "low": 2997.4285222917756,
+       "median": 2997.5672972529214,
        "title": "Reading Speed",
        "unit": "tok/s"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 103.16277642728619,
+       "high": 103.26664467571504,
        "higherIsBetter": false,
        "key": "energy",
-       "low": 103.0916426573713,
-       "median": 103.1273623750213,
+       "low": 98.0356193326051,
+       "median": 99.59109165816565,
        "title": "Energy per Request",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 45.89194476474412,
+       "high": 45.905167057161655,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 45.88218864489269,
-       "median": 45.887536999508846,
+       "low": 44.19656371671897,
+       "median": 44.70783465534878,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -473,11 +911,11 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 0.012231826782226562,
+       "high": 0.012751340866088867,
        "higherIsBetter": false,
        "key": "firstToken",
-       "low": 0.011993169784545898,
-       "median": 0.012149214744567871,
+       "low": 0.011934995651245117,
+       "median": 0.012106657028198242,
        "title": "First Token",
        "unit": "s"
       },
@@ -495,22 +933,22 @@
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 1.942876381447263,
+       "high": 1.8903164544454778,
        "higherIsBetter": false,
        "key": "energy",
-       "low": 1.8685792147871705,
-       "median": 1.8722296179738107,
+       "low": 1.6848685720248313,
+       "median": 1.880128163736351,
        "title": "Energy per Request",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 45.89138785971726,
+       "high": 45.897001855382015,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 45.84084466927406,
-       "median": 45.89027450313014,
+       "low": 42.49612557805592,
+       "median": 45.89259678600991,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -524,44 +962,44 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 370.400820336563,
+       "high": 370.41836052291586,
        "higherIsBetter": true,
        "key": "writeSpeed",
-       "low": 368.38724699677306,
-       "median": 369.49161920641916,
+       "low": 367.43182239752645,
+       "median": 370.01832646886334,
        "title": "Writing Speed",
        "unit": "tok/s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 1.4588394165039062,
+       "high": 1.4625808000564575,
        "higherIsBetter": false,
        "key": "total",
-       "low": 1.4513161182403564,
-       "median": 1.4549551010131836,
+       "low": 1.4510002136230469,
+       "median": 1.452712893486023,
        "title": "Whole Request",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 0.09673464945757498,
+       "high": 0.09694973701729916,
        "higherIsBetter": false,
        "key": "perToken",
-       "low": 0.09620415406636482,
-       "median": 0.09642375715237415,
+       "low": 0.0962340725496508,
+       "median": 0.09636787694335079,
        "title": "Energy per Token",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 45.915966406553196,
+       "high": 45.910301341553044,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 45.877382522444876,
-       "median": 45.90276162996474,
+       "low": 45.884836750870605,
+       "median": 45.890444371417274,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -575,55 +1013,55 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 366.0267410350037,
+       "high": 365.5245897370126,
        "higherIsBetter": true,
        "key": "throughput",
-       "low": 364.43805057505284,
-       "median": 365.3762021989435,
+       "low": 364.03223104042985,
+       "median": 364.7381309741716,
        "title": "Throughput, All Together",
        "unit": "tok/s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 0.07235103845596313,
+       "high": 0.07280021905899048,
        "higherIsBetter": false,
        "key": "firstToken",
-       "low": 0.07170557975769043,
-       "median": 0.07199227809906006,
+       "low": 0.07180333137512207,
+       "median": 0.07232463359832764,
        "title": "First Token, Middle Request",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 1.404902696609497,
+       "high": 1.4064688682556152,
        "higherIsBetter": false,
        "key": "total",
-       "low": 1.3988049030303955,
-       "median": 1.4012954235076904,
+       "low": 1.400726556777954,
+       "median": 1.4037468433380127,
        "title": "Until the Last Finished",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 0.10946557890492789,
+       "high": 0.1093038926373931,
        "higherIsBetter": false,
        "key": "perToken",
-       "low": 0.09837497435466852,
-       "median": 0.10366562209424847,
+       "low": 0.09867150152061711,
+       "median": 0.10390989789800265,
        "title": "Energy per Token",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 51.8569708010271,
+       "high": 51.876852496065936,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 47.88138672808414,
-       "median": 49.86474653740076,
+       "low": 47.865624379718795,
+       "median": 49.852723858962534,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -637,55 +1075,55 @@
       {
        "count": 5,
        "grade": "Timed",
-       "high": 382.1217183935445,
+       "high": 382.289534412751,
        "higherIsBetter": true,
        "key": "throughput",
-       "low": 380.9888991230846,
-       "median": 381.3174592788473,
+       "low": 379.52157525892824,
+       "median": 381.72889363103377,
        "title": "Throughput, All Together",
        "unit": "tok/s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 0.07357281446456909,
+       "high": 0.07307910919189453,
        "higherIsBetter": false,
        "key": "firstToken",
-       "low": 0.07268142700195312,
-       "median": 0.0729750394821167,
+       "low": 0.07174021005630493,
+       "median": 0.07217907905578613,
        "title": "First Token, Middle Request",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Timed",
-       "high": 2.6877423524856567,
+       "high": 2.6981338262557983,
        "higherIsBetter": false,
        "key": "total",
-       "low": 2.6797744035720825,
-       "median": 2.6854264736175537,
+       "low": 2.6785980463027954,
+       "median": 2.6825320720672607,
        "title": "Until the Last Finished",
        "unit": "s"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 0.12046452861464468,
+       "high": 0.12029887580042417,
        "higherIsBetter": false,
        "key": "perToken",
-       "low": 0.08435581108320013,
-       "median": 0.12004096274932662,
+       "low": 0.08810588394941495,
+       "median": 0.12021450257622478,
        "title": "Energy per Token",
        "unit": "J"
       },
       {
        "count": 5,
        "grade": "Averaged",
-       "high": 57.89758782841499,
+       "high": 57.89530380655084,
        "higherIsBetter": false,
        "key": "watts",
-       "low": 44.10217621906887,
-       "median": 57.81129141906036,
+       "low": 45.62797489510509,
+       "median": 57.83228284080473,
        "title": "Machine Power",
        "unit": "W"
       }
@@ -695,6 +1133,32 @@
     }
    ],
    "server": "localhost:11434",
+   "settings": [
+    {
+     "key": "model",
+     "source": "read",
+     "title": "Model",
+     "value": "qwen3:8b"
+    },
+    {
+     "key": "context",
+     "source": "read",
+     "title": "Context Size",
+     "value": "32768"
+    },
+    {
+     "key": "version",
+     "source": "read",
+     "title": "Engine Version",
+     "value": "0.12.0"
+    },
+    {
+     "key": "quantization",
+     "source": "read",
+     "title": "Quantization",
+     "value": "Q4_K_M"
+    }
+   ],
    "shape": {
     "basis": "synthetic",
     "longPrompt": 8000,
@@ -703,16 +1167,101 @@
     "shortPrompt": 200,
     "shortReply": 64
    },
-   "started": "2026-11-17T13:33:10Z"
+   "started": "2026-11-17T13:59:32Z"
   }
  ],
  "servers": [
   {
    "checks": [],
    "id": "ollama:11434:qwen3:8b",
+   "preview": {
+    "changes": [],
+    "last": "055F6CB7-8A58-4019-B15C-8A584FA55E13",
+    "lastStarted": "2026-11-17T14:02:23Z",
+    "message": "Nothing Tokenmeter can read has changed since the last run. Say what you changed, or this run repeats the last one.",
+    "settings": [
+     {
+      "key": "model",
+      "source": "read",
+      "title": "Model",
+      "value": "qwen3:8b"
+     },
+     {
+      "key": "context",
+      "source": "read",
+      "title": "Context Size",
+      "value": "65536"
+     },
+     {
+      "key": "version",
+      "source": "read",
+      "title": "Engine Version",
+      "value": "0.12.0"
+     },
+     {
+      "key": "quantization",
+      "source": "read",
+      "title": "Quantization",
+      "value": "Q4_K_M"
+     },
+     {
+      "key": "flashAttention",
+      "source": "stated",
+      "title": "Flash Attention",
+      "value": "on"
+     }
+    ],
+    "verdict": "none"
+   },
    "server": "localhost:11434",
+   "suggestions": [
+    {
+     "setting": "slots",
+     "term": "OLLAMA_NUM_PARALLEL",
+     "title": "Try fewer parallel slots",
+     "why": "Two requests at once wrote 336 tok/s in all against 336 for one alone, and four 348. Running together gains nothing here, and each slot holds its own context in memory."
+    }
+   ],
    "title": "qwen3:8b \u00b7 Ollama",
    "traffic": 0
   }
+ ],
+ "stated": [
+  [
+   "context",
+   "Context Size"
+  ],
+  [
+   "quantization",
+   "Quantization"
+  ],
+  [
+   "slots",
+   "Parallel Slots"
+  ],
+  [
+   "batch",
+   "Batch Size"
+  ],
+  [
+   "kvCache",
+   "KV Cache Type"
+  ],
+  [
+   "flashAttention",
+   "Flash Attention"
+  ],
+  [
+   "draft",
+   "Draft Model"
+  ],
+  [
+   "promptCache",
+   "Prompt Cache"
+  ],
+  [
+   "other",
+   "Something Else"
+  ]
  ]
 }

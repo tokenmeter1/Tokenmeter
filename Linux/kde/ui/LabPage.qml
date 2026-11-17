@@ -18,6 +18,10 @@ Flickable {
     property string basis: "synthetic"
     property string mode: "full"
     property string error: ""
+    // A setting Tokenmeter can't read that you changed, and what a run would record with it (`GET /lab/preview`).
+    property string stated: ""
+    property string statedValue: ""
+    property var preview: null
 
     readonly property var choice: {
         var list = lab ? lab.servers || [] : []
@@ -61,10 +65,35 @@ Flickable {
     function start() {
         if (!choice) return
         error = ""
-        backend.send("POST", "/lab/run", { server: choice.id, basis: basis, mode: mode, note: noteField.text }, function (problem, answer) {
+        backend.send("POST", "/lab/run", { server: choice.id, basis: basis, mode: mode, note: noteField.text, setting: stated, value: statedValue },
+                     function (problem, answer) {
             page.error = problem
-            if (!problem) { noteField.text = ""; page.lab = answer; page.load() }
+            if (!problem) { noteField.text = ""; page.stated = ""; page.statedValue = ""; valueField.text = ""; page.lab = answer; page.load() }
         })
+    }
+    // The run's settings and the one-change check: from GET /lab, or asked again once you name a setting.
+    readonly property var shownPreview: preview && stated !== "" && statedValue !== "" ? preview : choice ? choice.preview : null
+    function askPreview() {
+        if (!choice || stated === "" || statedValue === "") { preview = null; return }
+        var id = choice.id, key = stated, value = statedValue
+        backend.get("/lab/preview?server=" + encodeURIComponent(id) + "&setting=" + encodeURIComponent(key) + "&value=" + encodeURIComponent(value),
+                    function (answer) { if (page.stated === key && page.statedValue === value) page.preview = answer })
+    }
+    onStatedChanged: askPreview()
+    onStatedValueChanged: askPreview()
+    onServerChanged: askPreview()
+    // The settings you can name: those Tokenmeter doesn't read from this server.
+    readonly property var statable: {
+        var all = lab ? lab.stated || [] : []
+        var read = (choice && choice.preview ? choice.preview.settings : []).filter(function (s) { return s.source === "read" }).map(function (s) { return s.key })
+        return [["", "Nothing else"]].concat(all.filter(function (pair) { return read.indexOf(pair[0]) < 0 }))
+    }
+    readonly property var verdictTint: ({ one: "#3fb950", none: "#f59e0b", several: "#f59e0b", first: "#3b82f6" })
+    function settingText(setting) { return setting.title + " " + setting.value + (setting.source === "stated" ? " (you said)" : "") }
+    function changesText(run) { return (run.changes || []).map(function (c) { return changeText(c) }).join("; ") }
+    function changeText(c) {
+        return Format.has(c.before) && Format.has(c.after) ? c.title + " " + c.before + " → " + c.after
+             : Format.has(c.after) ? c.title + " set to " + c.after : c.title + " no longer known (was " + c.before + ")"
     }
     function stop() { backend.send("POST", "/lab/cancel", "", function () { page.load() }) }
     function remove(id) { backend.send("DELETE", "/lab/run?id=" + encodeURIComponent(id), "", function () { page.load() }) }
@@ -180,12 +209,41 @@ Flickable {
                                 : "Five tests, three repeats each, without Four at Once."
                         }
                     }
-                    Label { text: "What changed"; font.pixelSize: 12; opacity: 0.6 }
+                    Label { text: "Settings"; font.pixelSize: 12; opacity: 0.6; Layout.alignment: Qt.AlignTop }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                        text: page.shownPreview ? page.shownPreview.settings.map(page.settingText).join("  ·  ") : ""
+                    }
+                    Label { text: "You changed"; font.pixelSize: 12; opacity: 0.6 }
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 8
+                        ComboBox {
+                            implicitWidth: 180
+                            model: page.statable.map(function (pair) { return pair[1] })
+                            currentIndex: Math.max(0, page.statable.findIndex(function (pair) { return pair[0] === page.stated }))
+                            onActivated: function (index) { page.stated = page.statable[index][0] }
+                            ToolTip.visible: hovered; ToolTip.delay: 500
+                            ToolTip.text: "A setting Tokenmeter can't read from this server. It's kept with this run and the ones after, until you name it again."
+                        }
+                        TextField {
+                            id: valueField
+                            Layout.fillWidth: true; enabled: page.stated !== ""
+                            placeholderText: page.stated === "" ? "Settings Tokenmeter reads are noticed by themselves" : "Its new value, such as \"on\" or \"q8_0\""
+                            onTextEdited: page.statedValue = text.trim()
+                        }
+                    }
+                    Label { text: "Note"; font.pixelSize: 12; opacity: 0.6 }
                     TextField {
                         id: noteField
                         Layout.fillWidth: true
-                        placeholderText: "Since the last run, such as \"context 32k → 16k\" (optional)"
+                        placeholderText: "Anything to remember about this run (optional)"
                     }
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                    visible: !page.progress && page.shownPreview !== null
+                    color: page.shownPreview ? page.verdictTint[page.shownPreview.verdict] || palette.text : palette.text
+                    text: page.shownPreview ? (page.shownPreview.verdict === "one" ? "✓ " : page.shownPreview.verdict === "first" ? "" : "⚠ ") + page.shownPreview.message : ""
                 }
                 Repeater {
                     model: page.progress ? page.progress.checks || [] : page.choice ? page.choice.checks || [] : []
@@ -274,9 +332,10 @@ Flickable {
                             }
                             Label {
                                 Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 12
-                                text: (modelData.noisy || []).length > 0 ? "⚠ " + (modelData.note || "") : (modelData.note || "—")
+                                readonly property string what: modelData.note || page.changesText(modelData)
+                                text: (modelData.noisy || []).length > 0 ? "⚠ " + what : (what || "—")
                                 color: (modelData.noisy || []).length > 0 ? "#f59e0b" : palette.text
-                                opacity: modelData.note ? 1 : 0.5
+                                opacity: what ? 1 : 0.5
                                 ToolTip.visible: tipHover.hovered && (modelData.noisy || []).length > 0
                                 ToolTip.text: (modelData.noisy || []).join("\n")
                                 HoverHandler { id: tipHover }
@@ -291,6 +350,33 @@ Flickable {
                                 onClicked: page.remove(modelData.id)
                                 ToolTip.visible: hovered; ToolTip.text: "Delete this run"
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // What to change next, from the latest run on the server picked.
+        Card {
+            Layout.fillWidth: true
+            visible: !page.progress && page.choice !== null && (page.choice.suggestions || []).length > 0
+            accent: "#a855f7"
+            ColumnLayout {
+                width: parent.width; spacing: 8
+                Label { text: "Try Next"; font.bold: true }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
+                    text: "From the last run on " + (page.choice ? page.choice.title : "") + ". Change one of these, then run the test again."
+                }
+                Repeater {
+                    model: page.choice ? page.choice.suggestions || [] : []
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 2; Layout.topMargin: 4
+                        Label { text: modelData.title; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.8; text: modelData.why }
+                        Label {
+                            visible: !!modelData.term; font.pixelSize: 12; font.family: "monospace"; opacity: 0.8
+                            text: modelData.term ? "In " + page.choice.title.split(" · ").slice(-1)[0] + ": " + modelData.term : ""
                         }
                     }
                 }
@@ -312,7 +398,12 @@ Flickable {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.7
                     readonly property var b: page.comparison ? page.run(page.comparison.b) : null
                     visible: b !== null && !!b.note
-                    text: b && b.note ? "B's change: " + b.note : ""
+                    text: b && b.note ? "B's note: " + b.note : ""
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                    visible: page.comparison !== null && (page.comparison.changes || []).length > 0
+                    text: page.comparison ? "Settings from A to B: " + (page.comparison.changes || []).map(page.changeText).join("; ") : ""
                 }
                 Repeater {
                     model: page.comparison ? page.comparison.warnings : []
@@ -379,6 +470,30 @@ Flickable {
                     readonly property var shown: runCard.shown
                     text: shown ? shown.model + " on " + shown.engine + ", " + shown.repeats + " repeats per test. " + (shown.shape.note || "")
                           + (Format.has(shown.idleWatts) ? " Idle draw " + Math.round(shown.idleWatts) + " W." : "") : ""
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                    visible: runCard.shown !== null && (runCard.shown.settings || []).length > 0
+                    text: runCard.shown ? "Settings: " + (runCard.shown.settings || []).map(page.settingText).join("  ·  ") : ""
+                }
+                ColumnLayout {
+                    id: recipeBox
+                    Layout.fillWidth: true; spacing: 2
+                    readonly property var recipe: runCard.shown && page.lab && page.lab.recipes ? page.lab.recipes[runCard.shown.id] : undefined
+                    visible: recipe !== undefined
+                    Label { text: "To Get Back Here"; font.pixelSize: 12; font.weight: Font.DemiBold; Layout.topMargin: 4 }
+                    Label {
+                        visible: recipeBox.recipe !== undefined && recipeBox.recipe.length === 0
+                        font.pixelSize: 12; opacity: 0.7; text: "The server is set as it was for this run."
+                    }
+                    Repeater {
+                        model: recipeBox.recipe || []
+                        Label {
+                            font.pixelSize: 12; font.family: "monospace"
+                            text: "Set " + modelData.title + " to " + modelData.after + (Format.has(modelData.before) ? " (now " + modelData.before + ")" : " (now unknown)")
+                                  + (modelData.source === "stated" ? "  · as you said" : "")
+                        }
+                    }
                 }
                 Repeater {
                     model: runCard.shown ? runCard.shown.results : []

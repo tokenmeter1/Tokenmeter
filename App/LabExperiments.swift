@@ -1,0 +1,210 @@
+import Foundation
+
+// MARK: - What the server is set to
+
+/// One setting of a server at the time of a run: read from the server ("read"), or said by you when Tokenmeter
+/// can't read it ("stated"). Stated settings carry forward from run to run on the same server until you say
+/// otherwise.
+struct LabSetting: Codable, Equatable {
+    var key: String
+    var title: String
+    var value: String
+    /// "read" or "stated".
+    var source: String
+}
+
+/// One setting that differs between two runs.
+struct LabChange: Codable, Equatable {
+    var key: String
+    var title: String
+    var before: String?
+    var after: String?
+    var source: String
+
+    var sentence: String {
+        switch (before, after) {
+        case let (before?, after?): return "\(title) \(before) → \(after)"
+        case let (nil, after?): return "\(title) set to \(after)"
+        case let (before?, nil): return "\(title) no longer known (was \(before))"
+        default: return title
+        }
+    }
+}
+
+/// The settings experiments vary: what the lab reads where the engine says, and what you can name when it doesn't.
+enum LabSettings {
+    /// Settings you can state, in the order the page lists them.
+    static let stated: [(key: String, title: String)] = [
+        ("context", "Context Size"), ("quantization", "Quantization"), ("slots", "Parallel Slots"), ("batch", "Batch Size"),
+        ("kvCache", "KV Cache Type"), ("flashAttention", "Flash Attention"), ("draft", "Draft Model"), ("promptCache", "Prompt Cache"),
+        ("other", "Something Else"),
+    ]
+
+    static func title(_ key: String) -> String {
+        stated.first { $0.key == key }?.title ?? read.first { $0.key == key }?.title ?? key
+    }
+
+    /// The settings read from a server, by key, with the engine figures that name a setting.
+    private static let read: [(key: String, title: String)] = [
+        ("model", "Model"), ("context", "Context Size"), ("slots", "Parallel Slots"), ("draft", "Draft Model"),
+        ("version", "Engine Version"), ("memory", "Memory Budget"), ("quantization", "Quantization"), ("parameters", "Parameters"),
+        ("backend", "Backend"), ("device", "Device"), ("profile", "Profile"), ("kvCapacity", "KV Capacity"),
+    ]
+    private static let figures: [String: String] = [
+        "Quantization": "quantization", "Parameters": "parameters", "Backend": "backend", "Device": "device", "Profile": "profile",
+        "KV Capacity": "kvCapacity",
+    ]
+
+    /// What can be read of a server's setup now.
+    static func read(_ server: ServerSnapshot) -> [LabSetting] {
+        var found: [LabSetting] = []
+        func add(_ key: String, _ value: String?) {
+            guard let value, !value.isEmpty, !found.contains(where: { $0.key == key }) else { return }
+            found.append(LabSetting(key: key, title: title(key), value: value, source: "read"))
+        }
+        add("model", server.model)
+        add("context", (server.usableContext ?? server.contextTokens).map { "\($0)" })
+        add("slots", server.slots.map { "\($0)" })
+        add("draft", server.drafter)
+        add("version", server.version)
+        add("memory", server.memoryBudgetGB.map { String(format: "%.1f GB", $0) })
+        for figure in server.extras.figures {
+            if let key = figures[figure.id] { add(key, figure.value + (figure.unit.map { " \($0)" } ?? "")) }
+        }
+        return found
+    }
+
+    /// The settings a new run has: what is read now, then what you stated on earlier runs of the same server
+    /// (latest first) for anything not read, then what you state now.
+    static func effective(read: [LabSetting], stated: LabSetting?, earlier: [LabRun]) -> [LabSetting] {
+        var settings = read
+        func has(_ key: String) -> Bool { settings.contains { $0.key == key } }
+        if let stated, stated.key != "other" || !stated.value.isEmpty {
+            settings.removeAll { $0.key == stated.key && $0.source == "stated" }
+            if !has(stated.key) { settings.append(stated) }
+        }
+        for run in earlier.sorted(by: { $0.started > $1.started }) {
+            for setting in run.settings ?? [] where setting.source == "stated" && setting.key != "other" && !has(setting.key) {
+                settings.append(setting)
+            }
+        }
+        return settings
+    }
+
+    /// What differs from one run's settings to the next. "Something else" always counts as a change.
+    static func changes(from before: [LabSetting], to after: [LabSetting]) -> [LabChange] {
+        var found: [LabChange] = []
+        var keys = before.map(\.key)
+        for key in after.map(\.key) where !keys.contains(key) { keys.append(key) }
+        for key in keys {
+            let old = before.first { $0.key == key }, new = after.first { $0.key == key }
+            if key == "other" {
+                if let new { found.append(LabChange(key: key, title: new.title, before: nil, after: new.value, source: "stated")) }
+                continue
+            }
+            guard old?.value != new?.value else { continue }
+            // A stated setting that was never stated before is a change only when it names a value.
+            found.append(LabChange(key: key, title: (new ?? old)?.title ?? title(key), before: old?.value, after: new?.value,
+                                   source: new?.source ?? old?.source ?? "read"))
+        }
+        return found
+    }
+
+    /// The settings to put back to return to `run`'s, against what the server is set to now: each with the value
+    /// to set and the value now. Nil `now` for a setting Tokenmeter can't read now.
+    static func recipe(back run: LabRun, now: [LabSetting]) -> [LabChange] {
+        let target = (run.settings ?? []).filter { $0.key != "other" }
+        return target.compactMap { setting in
+            let current = now.first { $0.key == setting.key }
+            guard current?.value != setting.value else { return nil }
+            return LabChange(key: setting.key, title: setting.title, before: current?.value, after: setting.value, source: setting.source)
+        }
+    }
+}
+
+// MARK: - What to try next
+
+/// A next experiment the lab proposes from a run's figures: one setting, why, and what that setting is called
+/// in the server's engine where Tokenmeter knows it.
+struct LabSuggestion: Codable, Equatable {
+    var setting: String
+    var title: String
+    var why: String
+    /// The setting in the engine's own terms ("--parallel", "OLLAMA_NUM_PARALLEL"), when known.
+    var term: String?
+}
+
+enum LabAdvice {
+    /// The setting's name in an engine, where it is well known.
+    static func term(_ setting: String, engine: String) -> String? {
+        let terms: [String: [String: String]] = [
+            "llama.cpp": ["context": "--ctx-size (-c)", "slots": "--parallel (-np)", "batch": "--batch-size / --ubatch-size",
+                          "kvCache": "--cache-type-k / --cache-type-v", "flashAttention": "--flash-attn (-fa)",
+                          "draft": "--model-draft (-md)", "promptCache": "--cache-reuse"],
+            "vLLM": ["context": "--max-model-len", "slots": "--max-num-seqs", "batch": "--max-num-batched-tokens",
+                     "kvCache": "--kv-cache-dtype", "draft": "--speculative-config", "promptCache": "--enable-prefix-caching"],
+            "Ollama": ["context": "OLLAMA_CONTEXT_LENGTH or num_ctx", "slots": "OLLAMA_NUM_PARALLEL", "kvCache": "OLLAMA_KV_CACHE_TYPE",
+                       "flashAttention": "OLLAMA_FLASH_ATTENTION", "quantization": "a different model tag (such as :q4_K_M)"],
+            "LM Studio": ["context": "Context Length (model load settings)", "flashAttention": "Flash Attention (model load settings)",
+                          "kvCache": "K/V Cache Quantization (model load settings)", "draft": "Speculative Decoding (draft model)"],
+        ]
+        let key = engine.lowercased().hasPrefix("vllm") ? "vLLM" : engine
+        return terms[key]?[setting]
+    }
+
+    /// Proposals from a run's figures, the server's settings and the sizes of its logged requests, strongest first.
+    /// Each names one setting, so the next run changes one thing.
+    static func suggestions(_ run: LabRun, settings: [LabSetting], traffic: [LoggedRequest]) -> [LabSuggestion] {
+        func figure(_ test: LabTest, _ key: String) -> Double? {
+            run.results.first { $0.test == test }?.figures.first { $0.key == key }?.median
+        }
+        func value(_ key: String) -> String? { settings.first { $0.key == key }?.value }
+        var found: [LabSuggestion] = []
+        func add(_ setting: String, _ title: String, _ why: String) {
+            guard !found.contains(where: { $0.setting == setting }) else { return }
+            found.append(LabSuggestion(setting: setting, title: title, why: why, term: term(setting, engine: run.engine)))
+        }
+        if !run.noisy.isEmpty {
+            found.append(LabSuggestion(setting: "none", title: "Run it again on a quiet machine",
+                                       why: "This run may be off: " + run.noisy.joined(separator: " ") + " Compare against a clean run before changing anything.",
+                                       term: nil))
+        }
+        if let cached = figure(.warm, "cached"), cached < 50 {
+            add("promptCache", "Turn on prompt caching",
+                "The same long prompt sent twice in a row had only \(Int(cached.rounded()))% cached the second time, so every agent turn reads its whole history again.")
+        }
+        let single = figure(.reply, "writeSpeed")
+        if let two = figure(.two, "throughput"), let single, two < single * 1.1 {
+            let four = figure(.four, "throughput")
+            add("slots", "Try fewer parallel slots",
+                "Two requests at once wrote \(Int(two.rounded())) tok/s in all against \(Int(single.rounded())) for one alone"
+                + (four.map { ", and four \(Int($0.rounded()))" } ?? "")
+                + ". Running together gains nothing here, and each slot holds its own context in memory.")
+        } else if let two = figure(.two, "throughput"), let single, two > single * 1.5, value("slots") == "1" {
+            add("slots", "Try more parallel slots",
+                "Two requests at once wrote \(Int(two.rounded())) tok/s in all against \(Int(single.rounded())) for one, with one slot set. If your agents send requests together, more slots should help.")
+        }
+        if let context = value("context").flatMap(Int.init), traffic.count >= LabShape.minimumRequests {
+            let prompts = traffic.map { Double($0.prompt) / Double(max(1, $0.requests)) }
+            if let longest = Stats.percentile(prompts, 0.99), Double(context) > longest * 4, context > 16_384 {
+                let suggested = max(16_384, Int((longest * 2 / 4096).rounded(.up)) * 4096)
+                add("context", "Try a smaller context",
+                    "The context is \(context.formatted()) tokens, but 99% of this server's logged requests used under \(Int(longest).formatted()). "
+                    + "A context near \(suggested.formatted()) frees memory for the cache or a second slot.")
+            }
+        }
+        if let read = figure(.cold, "readSpeed"), let write = single, read < write * 4 {
+            add("flashAttention", "Try flash attention",
+                "Long prompts are read at \(Int(read.rounded())) tok/s, under four times the writing speed (\(Int(write.rounded())) tok/s). Reading is usually far faster; flash attention, where the engine has it, speeds long prompts most.")
+        }
+        if value("draft") == nil, let write = single, write < 30 {
+            add("draft", "Try a draft model",
+                "Answers are written at \(Int(write.rounded())) tok/s. A small draft model of the same family (speculative decoding) can raise that where the engine supports it.")
+        }
+        if run.noisy.contains(where: { $0.contains("Memory") || $0.contains("memory") }) {
+            add("quantization", "Try a smaller quantization or context",
+                "Memory pressure rose during the run. A smaller quantization, or a smaller context, leaves the system room. The lab won't tell you whether the answers get worse.")
+        }
+        return found
+    }
+}
