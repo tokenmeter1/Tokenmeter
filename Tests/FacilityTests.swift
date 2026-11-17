@@ -119,6 +119,24 @@ extension Tests {
         expect(away.remote && !away.online, "a connected machine that stopped answering stays on the campus")
         equal(away.gpuPercent.availability, .notApplicable, "nothing is claimed about a machine that isn't answering")
 
+        // MARK: Every engine has a row in the table, so a new one can't quietly report nothing.
+        for kind in EngineKind.allCases {
+            let table = EngineCapabilities.of(kind)
+            let figures = [table.active, table.desks, table.waiting, table.throughput, table.served,
+                           table.memory, table.context, table.cache]
+            expect(figures.contains { $0.source != "" }, "\(kind.displayName) says where at least one figure comes from")
+            expect(figures.allSatisfy { $0.note != "" || $0.source != "" },
+                   "\(kind.displayName) says something about every figure")
+        }
+        let sglang = facility([card("SGLang", port: 30000, tps: 90, active: 3, waiting: 1)])
+        equal(sglang.mode, "flow", "SGLang reports its requests but no slot limit")
+        equal(sglang.desks.availability, .notSupported, "so it has no desks of its own")
+        if case .notEnabled(let hint) = facility([card("TensorRT-LLM", port: 8355)]).active.availability {
+            expect(hint.contains("return_perf_metrics"), "TensorRT-LLM needs its performance metrics switched on")
+        } else {
+            expect(false, "TensorRT-LLM without performance metrics reports no requests")
+        }
+
         // MARK: Availability survives the trip to the KDE app.
         let states: [Availability] = [.reported, .notSupported, .notEnabled(hint: "switch it on"), .unavailable,
                                       .stale(since: Date(timeIntervalSince1970: 1_700_000_000)), .notApplicable]

@@ -114,8 +114,9 @@ struct Reading<Value: Codable & Equatable>: Codable, Equatable {
 enum Capability: Equatable {
     /// It reports it; the string names the source for the drawer.
     case reported(String)
-    /// It could, once the user switches something on; the string is the hint.
-    case needs(String)
+    /// It could, once the user switches something on: the hint says what to switch on, and the source names
+    /// where the figure comes from once it is on.
+    case needs(hint: String, source: String)
     /// It never can; the string says why, or is empty.
     case never(String)
     /// There is nothing to report: a queue on an engine that doesn't queue.
@@ -125,7 +126,7 @@ enum Capability: Equatable {
     var missing: Availability {
         switch self {
         case .reported: return .unavailable
-        case .needs(let hint): return .notEnabled(hint: hint)
+        case .needs(let hint, _): return .notEnabled(hint: hint)
         case .never: return .notSupported
         case .notApplicable: return .notApplicable
         }
@@ -134,8 +135,8 @@ enum Capability: Equatable {
     /// The source to show beside a value this engine did report.
     var source: String {
         switch self {
-        case .reported(let source): return source
-        case .needs, .never, .notApplicable: return ""
+        case .reported(let source), .needs(_, let source): return source
+        case .never, .notApplicable: return ""
         }
     }
 
@@ -143,7 +144,7 @@ enum Capability: Equatable {
     var note: String {
         switch self {
         case .reported(let source): return source.isEmpty ? "" : "From \(source)."
-        case .needs(let hint): return hint
+        case .needs(let hint, _): return hint
         case .never(let why): return why
         case .notApplicable(let why): return why
         }
@@ -181,10 +182,11 @@ struct EngineCapabilities: Equatable {
         switch kind {
         case .kapitsa:
             let socket = "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only."
-            table.active = .needs(socket)
-            table.desks = .needs(socket)
-            table.waiting = .needs(socket)
-            table.served = .needs(socket)
+            let control = "Kapitsa's control socket"
+            table.active = .needs(hint: socket, source: control)
+            table.desks = .needs(hint: socket, source: control)
+            table.waiting = .needs(hint: socket, source: control)
+            table.served = .needs(hint: socket, source: control)
             table.throughput = .reported("Kapitsa's control socket, or its log")
             table.memory = .reported("Kapitsa's control socket")
             table.context = .reported("Kapitsa's control socket")
@@ -232,12 +234,12 @@ struct EngineCapabilities: Equatable {
             let metrics = "Start llama-server with --metrics and it reports this."
             table.active = .reported("llama.cpp /slots")
             table.desks = .reported("llama.cpp /props")
-            table.waiting = .needs(metrics)
-            table.throughput = .needs(metrics)
+            table.waiting = .needs(hint: metrics, source: "llama.cpp /metrics")
+            table.throughput = .needs(hint: metrics, source: "llama.cpp /metrics")
             table.served = .never("llama.cpp keeps no request counter. A parcel leaves the room when a slot frees.")
             table.memory = .never("llama.cpp doesn't report the model's memory.")
             table.context = .reported("llama.cpp /slots")
-            table.cache = .needs(metrics)
+            table.cache = .needs(hint: metrics, source: "llama.cpp /metrics")
         case .lmstudio:
             table.active = .never("LM Studio reports the loaded models, not the requests on them. " + EngineCapabilities.proxyHint)
             table.desks = .reported("LM Studio /api/v1/models")
@@ -246,6 +248,7 @@ struct EngineCapabilities: Equatable {
             table.served = .never("LM Studio keeps no request counter.")
             table.memory = .reported("LM Studio /api/v1/models")
             table.context = .reported("LM Studio /api/v1/models")
+            table.cache = .never("LM Studio reports nothing about the prompt cache.")
         case .ollama:
             table.active = .never("Ollama's /api/ps lists the models in memory, not the requests on them. " + EngineCapabilities.proxyHint)
             table.desks = .never("Ollama reports no slot limit (OLLAMA_NUM_PARALLEL isn't in its API).")
@@ -254,6 +257,7 @@ struct EngineCapabilities: Equatable {
             table.served = .never("Ollama keeps no request counter.")
             table.memory = .reported("Ollama /api/ps")
             table.context = .reported("Ollama /api/ps")
+            table.cache = .never("Ollama reports nothing about the prompt cache.")
         case .lemonade:
             table.active = .reported("Lemonade /api/v1/health")
             table.desks = .reported("Lemonade's --parallel setting")
@@ -272,6 +276,28 @@ struct EngineCapabilities: Equatable {
             table.memory = .reported("NInfer /monitor/info")
             table.context = .reported("NInfer /metrics")
             table.cache = .reported("NInfer /metrics")
+        case .sglang:
+            let metrics = "Start SGLang with --enable-metrics and it reports this."
+            let live = "SGLang /metrics or /v1/loads"
+            table.active = .reported(live)
+            table.desks = .never("SGLang reports the requests it is running, not the --max-running-requests limit it was started with.")
+            table.waiting = .reported(live)
+            table.throughput = .reported("SGLang's own decode speed")
+            table.served = .needs(hint: metrics, source: "SGLang /metrics")
+            table.memory = .reported(live)
+            table.context = .needs(hint: metrics, source: "SGLang /metrics")
+            table.cache = .needs(hint: metrics, source: "SGLang /metrics")
+        case .tensorrt:
+            let perf = "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this."
+            let source = "TensorRT-LLM's performance metrics"
+            table.active = .needs(hint: perf, source: source)
+            table.desks = .needs(hint: perf, source: "TensorRT-LLM's active-request limit")
+            table.waiting = .needs(hint: perf, source: source)
+            table.throughput = .needs(hint: perf, source: "TensorRT-LLM's engine steps")
+            table.served = .needs(hint: perf, source: source)
+            table.memory = .needs(hint: perf, source: source)
+            table.context = .needs(hint: perf, source: source)
+            table.cache = .needs(hint: perf, source: source)
         case .strata, .basalt, .adamant:
             let name = kind.displayName
             table.active = .reported("\(name) /metrics")
