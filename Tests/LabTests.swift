@@ -70,6 +70,8 @@ extension Tests {
         // Power: idle from the minute before, mean over the request, joules above idle.
         let readings = (0..<60).map { MachineSample(time: t0.addingTimeInterval(Double($0) * 2 - 60), watts: $0 < 30 ? 10 : 40) }
         equal(LabMath.idleWatts(readings, before: t0), 10, "idle draw before the run")
+        equal(LabMath.idleWatts([MachineSample(time: t0.addingTimeInterval(-50), watts: 45), MachineSample(time: t0.addingTimeInterval(-10), watts: 12),
+                                 MachineSample(time: t0.addingTimeInterval(-5), watts: 40)], before: t0), 12, "the lowest draw, not an earlier run's tail")
         let power = LabMath.power(readings, from: t0.addingTimeInterval(10), seconds: 10, idle: 10)
         equal(power.watts, 40, "mean watts over the request")
         equal(power.joules, 300, "joules above idle")
@@ -112,5 +114,75 @@ extension Tests {
         equal(comparison.headline, "Mixed: B is better on 1 figure and worse on 1.", "headline")
         let same = LabMath.compare(a, a)
         expect(same.warnings.isEmpty && same.headline.hasPrefix("No real difference"), "a run against itself")
+
+        labExperiments()
+    }
+
+    /// Guided experiments: the settings each run records, the one-change check, the way back to a run, and what
+    /// to try next.
+    static func labExperiments() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        var server = ServerSnapshot(id: "llama:8080", engine: "llama.cpp", model: "qwen3-8b-q4", port: 8080, status: .online)
+        server.usableContext = 65_536
+        server.slots = 4
+        server.version = "b6000"
+        server.extras.figures = [EngineFigure(id: "Quantization", value: "Q4_K_M", help: ""), EngineFigure(id: "Fans", value: "40", help: "")]
+        let read = LabSettings.read(server)
+        equal(read.map(\.key), ["model", "context", "slots", "version", "quantization"], "settings read from the server, figures that name one")
+        equal(read.first { $0.key == "context" }?.value, "65536", "context read")
+
+        func run(_ at: Double, _ settings: [LabSetting], results: [LabResult] = [], noisy: [String] = []) -> LabRun {
+            LabRun(started: t0.addingTimeInterval(at), finished: t0.addingTimeInterval(at + 60), server: "localhost:8080", engine: "llama.cpp",
+                   model: "qwen3-8b-q4", mode: "full", repeats: 5, shape: .synthetic, noisy: noisy, power: "this machine", results: results,
+                   settings: settings)
+        }
+        // A stated setting carries forward until you state it again; a read one wins over a stated one.
+        let flash = LabSetting(key: "flashAttention", title: "Flash Attention", value: "on", source: "stated")
+        let first = run(0, LabSettings.effective(read: read, stated: flash, earlier: []))
+        let carried = LabSettings.effective(read: read, stated: nil, earlier: [first])
+        expect(carried.contains(flash), "stated setting carried forward")
+        let off = LabSetting(key: "flashAttention", title: "Flash Attention", value: "off", source: "stated")
+        let turned = LabSettings.effective(read: read, stated: off, earlier: [first])
+        equal(turned.filter { $0.key == "flashAttention" }.map(\.value), ["off"], "stated again replaces it")
+        let ignored = LabSettings.effective(read: read, stated: LabSetting(key: "context", title: "Context Size", value: "8k", source: "stated"), earlier: [])
+        equal(ignored.first { $0.key == "context" }?.value, "65536", "a read setting wins over a stated one")
+
+        // The one-change check.
+        equal(LabSettings.changes(from: first.settings ?? [], to: carried).count, 0, "nothing changed")
+        let one = LabSettings.changes(from: first.settings ?? [], to: turned)
+        equal(one.map(\.sentence), ["Flash Attention on → off"], "one change, in words")
+        var smaller = server
+        smaller.usableContext = 32_768
+        let two = LabSettings.changes(from: first.settings ?? [], to: LabSettings.effective(read: LabSettings.read(smaller), stated: off, earlier: [first]))
+        equal(two.count, 2, "two changes")
+        let other = LabSettings.changes(from: carried, to: carried + [LabSetting(key: "other", title: "Something Else", value: "new driver", source: "stated")])
+        equal(other.map(\.after), ["new driver"], "something else always counts")
+
+        // The way back: what to set to return to the first run, against the server now.
+        let back = LabSettings.recipe(back: first, now: LabSettings.effective(read: LabSettings.read(smaller), stated: off, earlier: [first]))
+        equal(back.map(\.sentence).sorted(), ["Context Size 32768 → 65536", "Flash Attention off → on"], "recipe back to the first run")
+
+        // Comparing runs names the settings that differ, and warns when more than one did.
+        let comparison = LabMath.compare(first, run(100, LabSettings.effective(read: LabSettings.read(smaller), stated: off, earlier: [first])))
+        equal(comparison.changes.count, 2, "settings that differ")
+        expect(comparison.warnings.contains { $0.hasPrefix("2 settings differ") }, "several changes warned")
+
+        // What to try next.
+        func figure(_ key: String, _ median: Double) -> LabFigure {
+            LabFigure(key: key, title: key, unit: "", higherIsBetter: true, median: median, low: median, high: median, count: 5, grade: "Timed")
+        }
+        let results = [LabResult(test: .warm, samples: [], figures: [figure("cached", 5)], failures: 0),
+                       LabResult(test: .reply, samples: [], figures: [figure("writeSpeed", 20)], failures: 0),
+                       LabResult(test: .two, samples: [], figures: [figure("throughput", 21)], failures: 0),
+                       LabResult(test: .cold, samples: [], figures: [figure("readSpeed", 60)], failures: 0)]
+        let traffic = (0..<20).map { _ in
+            LoggedRequest(server: "localhost:8080", engine: "llama.cpp", model: "qwen3-8b-q4", requests: 1, prompt: 6000, cached: 0, output: 100, at: t0)
+        }
+        let tried = LabAdvice.suggestions(run(0, read, results: results, noisy: ["The machine is on battery."]), settings: read, traffic: traffic)
+        equal(tried.map(\.setting), ["none", "promptCache", "slots", "context", "flashAttention", "draft"], "suggestions, quiet machine first")
+        equal(tried.first { $0.setting == "slots" }?.term, "--parallel (-np)", "named in llama.cpp's terms")
+        expect(tried.first { $0.setting == "context" }?.why.contains("16,384") == true, "a smaller context sized from traffic")
+        equal(LabAdvice.term("slots", engine: "Ollama"), "OLLAMA_NUM_PARALLEL", "Ollama's term")
+        equal(LabAdvice.term("slots", engine: "oMLX"), nil, "no term guessed")
     }
 }

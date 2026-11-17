@@ -70,13 +70,22 @@ extension TokenmeterService {
             if let refusal = refusal(request) { return refusal }
             let fields = request.fields
             guard let server = fields["server"] as? String, !server.isEmpty else {
-                return .text("Send JSON with server (an id from GET /lab), and optionally basis (\"synthetic\" or \"traffic\"), mode (\"full\" or \"quick\") and note.\n", code: 400)
+                return .text("Send JSON with server (an id from GET /lab), and optionally basis (\"synthetic\" or \"traffic\"), mode (\"full\" or \"quick\"), note, and setting and value for a change Tokenmeter can't read.\n", code: 400)
             }
             if let problem = TuningLab.shared.start(server: server, basis: fields["basis"] as? String ?? "synthetic",
-                                                    mode: fields["mode"] as? String ?? "full", note: fields["note"] as? String ?? "") {
+                                                    mode: fields["mode"] as? String ?? "full", note: fields["note"] as? String ?? "",
+                                                    setting: fields["setting"] as? String, value: fields["value"] as? String) {
                 return .text(problem + "\n", code: 409)
             }
             return historyEncoded(LabSource.state(.all))
+        }
+        // What a run started now would record, with the setting you name (optional) changed to value.
+        endpoint.route("GET", "/lab/preview") { request in
+            guard let server = request.value("server"),
+                  let preview = LabSource.preview(server: server, setting: request.value("setting"), value: request.value("value")) else {
+                return .text("Name a server from GET /lab.\n", code: 404)
+            }
+            return historyEncoded(preview)
         }
         endpoint.route("POST", "/lab/cancel") { request in
             if let refusal = refusal(request) { return refusal }
