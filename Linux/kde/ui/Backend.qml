@@ -1,6 +1,5 @@
 import QtQuick
 import QtCore
-import Qt.labs.settings as Labs
 
 // Reads the tokenmeter service's live state on a timer: the status endpoint's JSON, schema 1 (StatusReport in
 // App/StatusJSON.swift), the same JSON the Mac app serves. Every page and the tray widget
@@ -48,12 +47,7 @@ QtObject {
     property var engines: []
 
     // The Monitor cards folded down to their header, one key per line, kept across launches.
-    // Qt.labs.settings rather than QtCore's Settings, which needs Qt 6.5.
-    property Labs.Settings folds: Labs.Settings {
-        fileName: String(StandardPaths.writableLocation(StandardPaths.ConfigLocation)).replace(/^file:\/\//, "") + "/tokenmeter-kde.conf"
-        category: "MonitorCards"
-        property string collapsed: ""
-    }
+    property var folds: keptSettings("MonitorCards", "collapsed")
     function isFolded(key) { return folds.collapsed.split("\n").indexOf(key) >= 0 }
     function toggleFold(key) {
         var keys = folds.collapsed.split("\n").filter(function (k) { return k !== "" })
@@ -63,10 +57,20 @@ QtObject {
     }
     // The lines switched off in the Monitor's GPU Load chart (a machine's address, "here" or "memory"), one per
     // line of text, kept across launches. Kept as the ones switched off, so a machine added later shows.
-    property Labs.Settings gpuChart: Labs.Settings {
-        fileName: backend.folds.fileName
-        category: "GPUChart"
-        property string hidden: ""
+    property var gpuChart: keptSettings("GPUChart", "hidden")
+
+    // A Settings object with one text property `name` in `category` of ~/.config/tokenmeter-kde.conf. QtCore's Settings
+    // where Qt has it (6.5 and later); Qt.labs.settings, which newer Qt calls deprecated, only on older Qt. Both
+    // write the same INI file, so what was saved before stays.
+    function keptSettings(category, name) {
+        var file = String(StandardPaths.writableLocation(StandardPaths.ConfigLocation)) + "/tokenmeter-kde.conf"
+        var body = '; category: "' + category + '"; property string ' + name + ': "" }'
+        try {
+            return Qt.createQmlObject('import QtCore; Settings { location: "' + file + '"' + body, backend, "KeptSettings")
+        } catch (e) {
+            return Qt.createQmlObject('import Qt.labs.settings; Settings { fileName: "' + file.replace(/^file:\/\//, "") + '"' + body,
+                                      backend, "KeptSettings")
+        }
     }
     function gpuLineShown(id) { return gpuChart.hidden.split("\n").indexOf(id) < 0 }
     function setGPULineShown(id, shown) {
