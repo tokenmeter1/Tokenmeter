@@ -52,6 +52,7 @@ enum Tests {
         narrator()
         battles()
         machineRoom()
+        facilities()
         traces()
         digDeeper()
         phaseHistory()

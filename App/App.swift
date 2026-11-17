@@ -271,6 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             EngineMonitor.shared.saveMinutes(wait: true)
             MachineMonitor.shared.save(wait: true)
             RequestLogStore.shared.flush(wait: true)
+            RoomRecorder.shared.flush(wait: true)
             ActivityStore.shared.save(wait: true)
             DoctorLog.shared.save(wait: true)
         }

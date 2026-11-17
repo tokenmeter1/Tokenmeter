@@ -138,6 +138,9 @@ final class EngineMonitor: ObservableObject {
         power = await Task.detached { PowerMeter.shared.read() }.value
         await MachineMonitor.shared.sample(power: power, gpu: gpu, servers: servers)
         GizmoStore.shared.checkDiagnosis()
+        // The Machine Room's own history: the facilities as they are now, recorded when they changed. Here
+        // rather than in the page, so the queue, the busy desks and the models loaded are kept while it is shut.
+        CampusStore.shared.sample()
         let now = Date()
         track(now)
         let memory = max(0, min(100, (SystemMemory.totalGB - SystemMemory.availableGB()) / SystemMemory.totalGB * 100))
