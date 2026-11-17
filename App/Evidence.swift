@@ -62,10 +62,10 @@ struct RequestTrace: Equatable, Codable {
     var start: Date?
     var end: Date
 
-    /// The weakest grade among the phases that make up the request's time: prompt, reply and first token.
-    /// What the Performance page counts, so the share of requests with real timings shows.
+    /// The weaker grade of the two phases that make up most of a request's time: reading the prompt and writing
+    /// the reply. What the Performance page counts, so the share of requests with real timings shows.
     var evidence: Evidence {
-        [prefill, decode, firstToken].map(\.evidence).max() ?? .unknown
+        max(prefill.evidence, decode.evidence)
     }
 }
 

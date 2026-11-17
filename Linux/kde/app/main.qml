@@ -14,7 +14,8 @@ ApplicationWindow {
 
     // "monitor", "usage", "performance", "gizmo", "room", "engines", "settings", a saved engine's id for that engine's
     // own Usage page, the key of an engine saved on another machine ("remote:<machine>/<id>"), or a machine of
-    // the Servers section ("server:here", or "server:" and the address it was added by).
+    // the Servers section ("server:here", or "server:" and the address it was added by), or that machine's Dig Deeper
+    // page ("dig:here", "dig:<address>").
     property string current: {
         // `--page usage` (or any other page's name) opens on that page.
         var index = Qt.application.arguments.indexOf("--page")
@@ -23,6 +24,8 @@ ApplicationWindow {
     readonly property var engine: backend.engines.find(function (e) { return e.id === current }) || null
     readonly property bool remote: current.indexOf("remote:") === 0
     readonly property bool serverPage: current.indexOf("server:") === 0
+    // Dig Deeper for a machine of the Servers section: "dig:here" or "dig:" and its address.
+    readonly property bool digPage: current.indexOf("dig:") === 0
     readonly property var shared: backend.sharedEngines.find(function (e) { return e.key === current }) || null
 
     Backend {
@@ -139,7 +142,7 @@ ApplicationWindow {
             Layout.fillWidth: true; Layout.fillHeight: true
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
-            currentIndex: window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            currentIndex: window.digPage ? 9 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             MonitorPage { backend: backend; onUsageRequested: window.current = "usage" }
             UsagePage { backend: backend; engine: window.engine; active: StackLayout.isCurrentItem }
             EnginesPage {
@@ -151,8 +154,17 @@ ApplicationWindow {
             GizmoPage { backend: backend; active: StackLayout.isCurrentItem }
             SettingsPage { backend: backend; active: StackLayout.isCurrentItem }
             RemoteEnginePage { backend: backend; shared: window.shared }
-            ServerPage { backend: backend; serverId: window.serverPage ? window.current.slice(7) : "here"; active: StackLayout.isCurrentItem }
+            ServerPage {
+                backend: backend; serverId: window.serverPage ? window.current.slice(7) : "here"; active: StackLayout.isCurrentItem
+                onDigRequested: window.current = "dig:" + serverId
+            }
             RoomPage { backend: backend; active: StackLayout.isCurrentItem }
+            DigPage {
+                backend: backend; active: StackLayout.isCurrentItem
+                machineId: window.digPage ? window.current.slice(4) : "here"
+                machineName: machineId === "here" ? "This PC" : machineId
+                onBackRequested: window.current = "server:" + machineId
+            }
         }
     }
 }
