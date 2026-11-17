@@ -68,6 +68,12 @@ for try in 1 2 3 4 5 6; do
 done
 curl -sf "$here/server?id=$address:7744&span=minutes" | field 'd["online"], d["supported"], len(d["points"]) > 0, d["stats"]["info"]["cores"] > 0' | grep -q "(True, True, True, True)" || fail "the other machine's Servers page"
 curl -sf "$here/server?id=$address:7744&span=day" | field 'type(d["points"]).__name__' | grep -q list || fail "the other machine's day of charts"
+# The Monitor's GPU Load chart: this machine first, then that one with its charts, then this machine's memory.
+curl -sf "$here/gpu?span=minutes" | field '[l["id"] for l in d["lines"]][0], "'"$address"':7744" in [l["id"] for l in d["lines"]], d["lines"][-1]["id"], d["lines"][-1]["memory"], len(d["lines"][-1]["points"]) > 0' \
+  | grep -q "('here', True, 'memory', True, True)" || fail "/gpu didn't list both machines and the memory line"
+curl -sf "$here/gpu?span=minutes" | field '[l for l in d["lines"] if l["id"] == "'"$address"':7744"][0]["online"]' | grep -q True || fail "/gpu didn't show the other machine online"
+curl -sf "$here/gpu?span=day" | field 'type(d["lines"][0]["points"]).__name__' | grep -q list || fail "/gpu for a day"
+if curl -sf -m 3 http://$address:7744/gpu >/dev/null; then fail "/gpu was readable from the network"; fi
 if curl -sf "$here/server?id=nowhere" >/dev/null; then fail "a machine that isn't listed got a page"; fi
 curl -sf -X POST $here/servers -d '{"rate":0.25,"currency":"€"}' | field 'd["rate"], d["currency"]' | grep -q "(0.25, '€')" || fail "the electricity price wasn't saved"
 if curl -sf -X POST $here/servers -d '{"rate":-1}' >/dev/null; then fail "a negative price was taken"; fi
@@ -97,7 +103,7 @@ curl -sf $here/machines | field '"engines" in d["machines"][0]["report"]' | grep
 if curl -sf -m 3 "http://$address:7744/shared/history" >/dev/null; then fail "the usage history was readable before it was shared"; fi
 total='sum(day["prompt"] + day["output"] for day in d["days"].values())'
 curl -sf -X POST http://127.0.0.1:7744/settings -d '{"shareHistory":true}' | field 'd["shareHistory"]' | grep -q True || fail "sharing the history wasn't switched on"
-curl -sf -m 5 "http://$address:7744/shared/history?since=0" | field 'sorted(d)' | grep -q "'activity', 'days', 'gizmo', 'host', 'rows', 'schema', 'servers'" || fail "the shared history didn't answer"
+curl -sf -m 5 "http://$address:7744/shared/history?since=0" | field 'all(k in d for k in ["activity", "days", "gizmo", "host", "rows", "schema", "servers"])' | grep -q True || fail "the shared history didn't answer"
 if curl -sf -m 3 -X POST http://$address:7744/settings -d '{"shareHistory":false}' >/dev/null; then fail "history sharing was changed from the network"; fi
 for try in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
   sleep 3

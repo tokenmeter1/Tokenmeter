@@ -2,7 +2,9 @@ import QtQuick
 import QtQuick.Controls
 import "Format.js" as Format
 
-// Lines over time on a canvas. `series` is [{ name, color, points: [{ t, v }] }], t in Unix seconds.
+// Lines over time on a canvas. `series` is [{ name, color, points: [{ t, v }] }], t in Unix seconds. With
+// `checkable`, each line also has an `id`, `shown` and an optional `note`, the legend gets a check box per line,
+// and ticking one sends `toggled`; a line not shown isn't drawn.
 Item {
     id: chart
     property var series: []
@@ -14,9 +16,12 @@ Item {
     property bool days: false
     // Times of day to the minute rather than the second, for an hour or a day of points.
     property bool coarse: false
-    implicitHeight: 180
+    property bool checkable: false
+    signal toggled(string id, bool shown)
+    readonly property var drawn: series.filter(function (s) { return s.shown !== false })
+    implicitHeight: 180 + (checkable && legend.visible ? legend.height - 14 : 0)
 
-    onSeriesChanged: canvas.requestPaint()
+    onDrawnChanged: canvas.requestPaint()
     onWidthChanged: canvas.requestPaint()
 
     Canvas {
@@ -31,8 +36,8 @@ Item {
             var left = chart.axes ? 40 : 0, bottom = chart.axes ? 18 : 0
             var w = width - left, h = height - bottom - 4, top = 4
             var t0 = Infinity, t1 = -Infinity, peak = chart.maximum
-            for (var i = 0; i < chart.series.length; i++) {
-                var points = chart.series[i].points
+            for (var i = 0; i < chart.drawn.length; i++) {
+                var points = chart.drawn[i].points
                 for (var j = 0; j < points.length; j++) {
                     t0 = Math.min(t0, points[j].t); t1 = Math.max(t1, points[j].t)
                     if (chart.maximum === 0) peak = Math.max(peak, points[j].v)
@@ -62,10 +67,10 @@ Item {
                     }
                 }
             }
-            for (var s = 0; s < chart.series.length; s++) {
-                var line = chart.series[s].points
+            for (var s = 0; s < chart.drawn.length; s++) {
+                var line = chart.drawn[s].points
                 if (line.length === 0) continue
-                ctx.strokeStyle = chart.series[s].color
+                ctx.strokeStyle = chart.drawn[s].color
                 ctx.lineWidth = 2
                 ctx.lineJoin = "round"
                 ctx.beginPath()
@@ -76,7 +81,7 @@ Item {
                 }
                 ctx.stroke()
                 if (!chart.days) continue
-                ctx.fillStyle = chart.series[s].color
+                ctx.fillStyle = chart.drawn[s].color
                 for (var d = 0; d < line.length; d++) {
                     ctx.beginPath()
                     ctx.arc(left + (line[d].t - t0) / (t1 - t0) * w, top + h - Math.min(1, line[d].v / peak) * h, 3, 0, Math.PI * 2)
@@ -89,7 +94,7 @@ Item {
     Label {
         anchors.centerIn: canvas
         text: chart.placeholder; font.pixelSize: 11; opacity: 0.6
-        visible: chart.series.every(function (s) { return s.points.length === 0 })
+        visible: chart.drawn.every(function (s) { return s.points.length === 0 })
     }
 
     Flow {
@@ -101,8 +106,29 @@ Item {
             model: chart.series
             Row {
                 spacing: 5
+                opacity: modelData.shown === false ? 0.5 : 1
+                CheckBox {
+                    id: tick
+                    visible: chart.checkable
+                    anchors.verticalCenter: parent.verticalCenter
+                    padding: 0
+                    checked: modelData.shown !== false
+                    onToggled: chart.toggled(modelData.id, checked)
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 600
+                    ToolTip.text: (checked ? "Hide " : "Show ") + modelData.name + " in this chart"
+                }
                 Rectangle { width: 8; height: 8; radius: 4; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
-                Label { text: modelData.name; font.pixelSize: 11; opacity: 0.75 }
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData.name + (modelData.note ? "  ·  " + modelData.note : ""); font.pixelSize: 11; opacity: 0.75
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: chart.checkable
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: chart.toggled(modelData.id, modelData.shown === false)
+                    }
+                }
             }
         }
     }

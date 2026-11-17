@@ -61,6 +61,19 @@ QtObject {
         if (at >= 0) keys.splice(at, 1); else keys.push(key)
         folds.collapsed = keys.join("\n")
     }
+    // The lines switched off in the Monitor's GPU Load chart (a machine's address, "here" or "memory"), one per
+    // line of text, kept across launches. Kept as the ones switched off, so a machine added later shows.
+    property Labs.Settings gpuChart: Labs.Settings {
+        fileName: backend.folds.fileName
+        category: "GPUChart"
+        property string hidden: ""
+    }
+    function gpuLineShown(id) { return gpuChart.hidden.split("\n").indexOf(id) < 0 }
+    function setGPULineShown(id, shown) {
+        var ids = gpuChart.hidden.split("\n").filter(function (k) { return k !== "" && k !== id })
+        if (!shown) ids.push(id)
+        gpuChart.hidden = ids.join("\n")
+    }
     property var kinds: []
 
     function get(path, done) {

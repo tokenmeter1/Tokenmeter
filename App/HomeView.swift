@@ -8,6 +8,7 @@ struct HomeView: View {
     @ObservedObject var store = AppStore.shared
     @ObservedObject var monitor = EngineMonitor.shared
     @ObservedObject private var fleet = FleetStore.shared
+    @ObservedObject private var machines = MachineMonitor.shared
     @AppStorage("serverCardOrder", store: Prefs.defaults) private var savedOrder = ""
     @AppStorage(CollapsedCards.key, store: Prefs.defaults) private var collapsedCards = ""
     @State private var dragging: String?
@@ -40,7 +41,7 @@ struct HomeView: View {
                 }
                 let samples = span.samples(from: monitor)
                 HStack(alignment: .top, spacing: 14) {
-                    GPULoadChart(history: samples, span: span).frame(maxWidth: .infinity).card()
+                    GPULoadChart(lines: GPULoad.lines(span: span.rawValue), span: span).frame(maxWidth: .infinity).card()
                     ThroughputChart(history: samples, series: monitor.series, span: span, only: chartKeys(shown))
                         .frame(maxWidth: .infinity).card()
                 }.fixedSize(horizontal: false, vertical: true)
@@ -338,42 +339,132 @@ private struct ChartHeader: View {
     }
 }
 
+/// Every machine's GPU load, this Mac's first, and this Mac's memory in use; each line has a check box in the
+/// legend, and the ones switched off are remembered (`GPULoad.hiddenKey`).
 private struct GPULoadChart: View {
-    let history: [EngineMonitor.Sample]
+    let lines: [GPULoadLine]
     let span: ChartSpan
+    @AppStorage(GPULoad.hiddenKey, store: Prefs.defaults) private var hiddenLines = ""
     @State private var hovered: Date?
 
+    /// This Mac orange and memory purple, as before there were other machines; the others in turn.
+    private static let others: [Color] = [.blue, .teal, .pink, .green, .red, .yellow]
+
+    private var colors: [String: Color] {
+        var colors: [String: Color] = [:], next = 0
+        for line in lines {
+            if line.memory { colors[line.id] = .purple } else if line.local { colors[line.id] = .orange } else {
+                colors[line.id] = Self.others[next % Self.others.count]
+                next += 1
+            }
+        }
+        return colors
+    }
+
+    private func note(_ line: GPULoadLine) -> String? {
+        if line.memory || line.local { return nil }
+        return !line.online ? "not answering" : line.points.isEmpty ? "no GPU reading" : nil
+    }
+
     var body: some View {
-        let picked = nearest(history, to: hovered)
+        let hidden = GPULoad.hidden(hiddenLines)
+        let palette = colors
+        let drawn = lines.filter { !hidden.contains($0.id) }
+        // Each line's point nearest the pointer, within a few samples of it.
+        let reach: Double = span == .minutes ? 10 : 150
+        let readout = hovered.map { moment in
+            drawn.compactMap { line -> String? in
+                let at = moment.timeIntervalSince1970
+                guard let point = line.points.min(by: { abs($0.t - at) < abs($1.t - at) }), abs(point.t - at) <= reach else { return nil }
+                return "\(line.name) \(String(format: "%.0f%%", point.v))"
+            }.joined(separator: "  ")
+        } ?? ""
+        let empty = drawn.allSatisfy(\.points.isEmpty)
         VStack(alignment: .leading, spacing: 12) {
-            ChartHeader(title: "GPU Load Over Time", time: picked?.time,
-                        readout: [picked?.gpuPercent.map { String(format: "GPU %.0f%%", $0) },
-                                  picked.map { String(format: "Memory %.0f%%", $0.memoryPercent) }].compactMap { $0 }.joined(separator: "  "))
+            ChartHeader(title: "GPU Load Over Time", time: hovered, readout: readout)
             Chart {
-                if let picked {
-                    RuleMark(x: .value("Time", picked.time)).foregroundStyle(Color.secondary.opacity(0.45))
+                if let hovered {
+                    RuleMark(x: .value("Time", hovered)).foregroundStyle(Color.secondary.opacity(0.45))
                         .lineStyle(StrokeStyle(lineWidth: 1))
                 }
-                ForEach(history) { sample in
-                    if let gpu = sample.gpuPercent {
-                        LineMark(x: .value("Time", sample.time), y: .value("Percent", gpu), series: .value("Series", "GPU"))
-                            .foregroundStyle(by: .value("Series", "GPU"))
+                ForEach(drawn) { line in
+                    ForEach(line.points, id: \.t) { point in
+                        LineMark(x: .value("Time", Date(timeIntervalSince1970: point.t)), y: .value("Percent", point.v),
+                                 series: .value("Line", line.id))
+                            .foregroundStyle(palette[line.id] ?? .gray)
                             .interpolationMethod(.monotone)
                     }
-                    LineMark(x: .value("Time", sample.time), y: .value("Percent", sample.memoryPercent), series: .value("Series", "Memory"))
-                        .foregroundStyle(by: .value("Series", "Memory"))
-                        .interpolationMethod(.monotone)
                 }
             }
-            .chartForegroundStyleScale(["GPU": Color.orange, "Memory": Color.purple])
             .chartYScale(domain: 0...100)
             .chartYAxis { AxisMarks(values: [0, 25, 50, 75, 100]) { value in
                 AxisGridLine(); AxisValueLabel { Text("\(value.as(Int.self) ?? 0)%") }
             } }
             .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) { _ in AxisGridLine(); AxisValueLabel(format: span.axisFormat) } }
+            .chartLegend(.hidden)
             .chartXSelection(value: $hovered)
             .frame(height: 180)
-            .overlay { if history.isEmpty { Text(span.waiting).font(.caption).foregroundStyle(.secondary) } }
+            .overlay {
+                if empty {
+                    Text(!lines.isEmpty && drawn.isEmpty ? "Every line is switched off" : span.waiting).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            LegendFlow(spacing: 14, lineSpacing: 6) {
+                ForEach(lines) { line in
+                    Toggle(isOn: Binding(get: { !hidden.contains(line.id) },
+                                         set: { hiddenLines = GPULoad.setting(line.id, shown: $0, in: hiddenLines) })) {
+                        HStack(spacing: 5) {
+                            Circle().fill(palette[line.id] ?? .gray).frame(width: 8, height: 8)
+                            Text([line.name, note(line)].compactMap { $0 }.joined(separator: "  ·  "))
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .toggleStyle(.checkbox)
+                    .controlSize(.small)
+                    .help(hidden.contains(line.id) ? "Show \(line.name) in this chart" : "Hide \(line.name) from this chart")
+                }
+            }
+        }
+    }
+}
+
+/// Lays its views out in rows, starting a new row when one is full: the chart legends' entries.
+private struct LegendFlow: Layout {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 6
+
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> [[(index: Int, size: CGSize)]] {
+        var rows: [[(index: Int, size: CGSize)]] = [[]], used: CGFloat = 0
+        for (index, view) in subviews.enumerated() {
+            let size = view.sizeThatFits(.unspecified)
+            if !rows[rows.count - 1].isEmpty && used + spacing + size.width > width {
+                rows.append([])
+                used = 0
+            }
+            used += (rows[rows.count - 1].isEmpty ? 0 : spacing) + size.width
+            rows[rows.count - 1].append((index, size))
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let rows = rows(width, subviews)
+        let height = rows.map { $0.map(\.size.height).max() ?? 0 }.reduce(0, +) + lineSpacing * CGFloat(max(0, rows.count - 1))
+        let widest = rows.map { $0.map(\.size.width).reduce(0, +) + spacing * CGFloat(max(0, $0.count - 1)) }.max() ?? 0
+        return CGSize(width: proposal.width ?? widest, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(bounds.width, subviews) {
+            let height = row.map(\.size.height).max() ?? 0
+            var x = bounds.minX
+            for item in row {
+                subviews[item.index].place(at: CGPoint(x: x, y: y + (height - item.size.height) / 2), proposal: ProposedViewSize(item.size))
+                x += item.size.width + spacing
+            }
+            y += height + lineSpacing
         }
     }
 }
