@@ -43,6 +43,7 @@ let sources = [
     "App/MachineReader.swift",
     "App/MachineStats.swift",
     "App/MTPLXEngine.swift",
+    "App/MCPServer.swift",
     "App/Memory.swift",
     "App/NinferEngine.swift",
     "App/OMLXEngine.swift",

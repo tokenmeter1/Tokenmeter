@@ -266,6 +266,24 @@ enum XRay {
                 groups.append(Group(source: "quiet", name: list[0].client ?? list[0].engine, project: nil, key: key, calls: part))
             }
         }
+        // 4. Tasks an agent reported without reporting its requests (Tokenmeter's MCP tool `report_task`): each
+        // event joins the engine or quiet-time session running then (or starting or ending within five minutes),
+        // which is then told as that agent's.
+        let silent = eventsByAgent.filter { byAgent[$0.key] == nil }
+        for key in silent.keys.sorted() {
+            for event in silent[key] ?? [] {
+                func distance(_ group: Group) -> Double {
+                    let from = group.calls.first?.start.timeIntervalSince1970 ?? 0
+                    let to = group.calls.map(\.end.timeIntervalSince1970).max() ?? from
+                    return event.time < from ? from - event.time : max(0, event.time - to)
+                }
+                let candidates = groups.indices.filter { groups[$0].source != "agent" && distance(groups[$0]) <= 300 }
+                guard let index = candidates.min(by: { distance(groups[$0]) < distance(groups[$1]) }) else { continue }
+                groups[index].events.append(event)
+                groups[index].name = event.agent
+                if let project = event.projectName { groups[index].project = project }
+            }
+        }
         return groups.filter { ($0.calls.last?.end.timeIntervalSince1970 ?? 0) >= start }
     }
 

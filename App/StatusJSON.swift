@@ -380,6 +380,17 @@ struct LocalResponse {
     var code = 200
     var type = "application/json"
     var body = Data()
+    /// Headers besides the type, length and caching ones every answer has.
+    var headers: [String: String] = [:]
+
+    /// The status line and headers.
+    var head: String {
+        let reasons = [200: "OK", 202: "Accepted", 204: "No Content", 400: "Bad Request", 403: "Forbidden", 404: "Not Found",
+                       405: "Method Not Allowed", 409: "Conflict", 413: "Payload Too Large", 500: "Internal Server Error"]
+        var text = "HTTP/1.1 \(code) \(reasons[code] ?? "OK")\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\n"
+        for (name, value) in headers.sorted(by: { $0.key < $1.key }) { text += "\(name): \(value)\r\n" }
+        return text + "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
+    }
 
     static func text(_ text: String, code: Int = 200) -> LocalResponse {
         LocalResponse(code: code, type: "text/plain; charset=utf-8", body: Data(text.utf8))
@@ -389,7 +400,7 @@ struct LocalResponse {
 extension StatusReport {
     /// Tokenmeter's version. The Mac app reads it from its Info.plist, which build-library-app.sh writes; the
     /// Linux service has no Info.plist, so it uses `releaseVersion`. Keep that in step with the build scripts.
-    static let releaseVersion = "0.3.0"
+    static let releaseVersion = "0.3.5"
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? releaseVersion
     }

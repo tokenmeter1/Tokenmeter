@@ -59,7 +59,7 @@ Append one JSON object per line to
 ~/.tokenmeter/reports/<agent>.jsonl
 ```
 
-Create the folder if it is missing. Tokenmeter reads new lines every two seconds, remembers how far it read,
+Create the folder if it is missing. (Files named `mcp-<agent>.jsonl` are written by Tokenmeter's own MCP server when an agent calls its `report_task` tool; see [docs/wiki/MCP-Server.md](../docs/wiki/MCP-Server.md).) Tokenmeter reads new lines every two seconds, remembers how far it read,
 and empties a file that has grown past 2 MB once it has read all of it. Writing a file needs no port and works
 whether or not Tokenmeter is running. Open the file for appending for each line (or keep it open in append
 mode) and write a whole line at once, under 4 KB.

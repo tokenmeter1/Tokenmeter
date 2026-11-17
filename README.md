@@ -31,6 +31,8 @@ Always one click away, in the Mac menu bar or the Plasma system tray:
 |---|---|
 | ![Menu bar panel](docs/images/mac-menubar.png) | ![Plasma widget](docs/images/linux-widget.png) |
 
+Your coding agents can ask it too: Tokenmeter is an [MCP server](docs/wiki/MCP-Server.md) that tells an agent which server is free, why one is slow, and what its last session cost in time and energy.
+
 ## Install
 
 **macOS** (Apple silicon, macOS 14 or later): download the DMG from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases), or build it with `./build-library-app.sh`. [More →](docs/wiki/Install-macOS.md)
@@ -58,7 +60,7 @@ The [wiki](docs/wiki/Home.md) has everything else:
 - [Install on macOS](docs/wiki/Install-macOS.md) and [on Linux](docs/wiki/Install-Linux.md), and [uninstalling](docs/wiki/Uninstall.md)
 - [What each page shows](docs/wiki/Features.md): Monitor, Servers, [Why Is It Slow?](docs/wiki/Features.md#why-is-it-slow) and [Dig Deeper](docs/wiki/Features.md#dig-deeper), Usage, Performance, [Sessions](docs/wiki/Features.md#sessions), [Tuning Lab](docs/wiki/Features.md#tuning-lab), [Machine Room](docs/wiki/Features.md#machine-room)
 - [Engines](docs/wiki/Engines.md): supported servers, adding one by hand, servers on other machines
-- How-tos: [status endpoint and command line](docs/wiki/Status-Endpoint.md), [proxy mode](docs/wiki/Proxy-Mode.md), [alerts](docs/wiki/Alerts.md), [coding agents](docs/wiki/Coding-Agents.md), [Gizmo](docs/wiki/Gizmo.md), [power readings](docs/wiki/Power.md)
+- How-tos: [status endpoint and command line](docs/wiki/Status-Endpoint.md), [proxy mode](docs/wiki/Proxy-Mode.md), [alerts](docs/wiki/Alerts.md), [coding agents](docs/wiki/Coding-Agents.md), [MCP server for agents](docs/wiki/MCP-Server.md), [Gizmo](docs/wiki/Gizmo.md), [power readings](docs/wiki/Power.md)
 - [Troubleshooting](docs/wiki/Troubleshooting.md) and [building from source](docs/wiki/Development.md)
 
 ## Privacy

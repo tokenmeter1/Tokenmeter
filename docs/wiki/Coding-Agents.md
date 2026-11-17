@@ -35,3 +35,7 @@ printf '%s\n' '{"v":1,"event":"reply","agent":"my-script","baseUrl":"http://127.
 Or post the same line to the [status endpoint](Status-Endpoint.md) at `POST http://127.0.0.1:7733/v1/agent-reports`.
 
 The full format (the optional `start` event, `ttftMs`, `session`, `project` and the rest) and how to add a one-click reporter for another agent are in [agents/README.md](../../agents/README.md).
+
+## Asking Tokenmeter from the agent
+
+Agents that support MCP can also ask Tokenmeter which server is free, why one is slow and what their last session cost, and report their tasks with a tool when they have no reporter. See [MCP server](MCP-Server.md).
