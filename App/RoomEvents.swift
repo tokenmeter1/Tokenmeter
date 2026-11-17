@@ -47,7 +47,13 @@ enum RoomEvents {
 
         for facility in after.facilities {
             let subject = facility.modules.first?.model ?? facility.engine
-            guard let old = facilitiesBefore[facility.id] else { continue }
+            guard let old = facilitiesBefore[facility.id] else {
+                // A model with a building of its own that turned up on a server already standing: it was loaded.
+                if facility.isUp, before.facilities.contains(where: { $0.group == facility.group && $0.isUp }) {
+                    events.append(event("modelLoaded", facility, subject, "\(subject) loaded"))
+                }
+                continue
+            }
 
             // Coming and going.
             if facility.isUp, !old.isUp {
@@ -63,7 +69,11 @@ enum RoomEvents {
             let modelsBefore = Dictionary(old.modules.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             for module in facility.modules {
                 guard let was = modelsBefore[module.id] else {
-                    if facility.isUp, old.isUp {
+                    // A model that already had a building of its own on this server only moved up the list.
+                    let moved = before.facilities.contains { other in
+                        other.group == facility.group && other.modules.contains { $0.model == module.model }
+                    }
+                    if facility.isUp, old.isUp, !moved {
                         events.append(event("modelLoaded", facility, module.model, "\(module.model) loaded"))
                     }
                     continue
@@ -114,6 +124,17 @@ enum RoomEvents {
             if !facility.trouble.isEmpty, facility.trouble != old.trouble {
                 events.append(event("trouble", facility, subject, facility.trouble, severity: facility.severity))
             }
+        }
+
+        // A model whose building has gone while its server still stands: it was unloaded.
+        let standing = Set(after.facilities.map(\.id))
+        for old in before.facilities where !standing.contains(old.id) && old.isUp {
+            guard let server = after.facilities.first(where: { $0.group == old.group && $0.isUp }) else { continue }
+            let model = old.modules.first?.model ?? old.engine
+            // The server's first building takes over a model that moved up the list; that is not an unload.
+            guard !server.modules.contains(where: { $0.model == model }) else { continue }
+            events.append(RoomEvent(kind: "modelUnloaded", at: now, facility: server.id, machineID: old.machineID,
+                                    machine: old.machine, subject: model, text: "\(model) was unloaded"))
         }
 
         // Machines.

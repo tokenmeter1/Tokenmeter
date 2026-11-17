@@ -80,20 +80,33 @@ extension Tests {
         equal(dark.lastSeen, was.lastSeen, "it remembers when it was last seen")
         equal(facility([card("llama.cpp", status: "loading")]).mode, "loading", "a loading engine says so")
 
-        // MARK: One engine holding several models is one facility with a module each.
-        let omlx = Facility.facilities({
+        // MARK: One engine holding several models: a facility for each model, which the room draws as a building
+        // each, sharing the server's group so they stand together.
+        let several: StatusReport = {
             var report = StatusReport(host: "forge", time: now)
             report.servers = [card("oMLX", model: "qwen3", port: 8000, tps: 20, active: 1),
                               card("oMLX", model: "gemma", port: 8000, active: 0),
                               card("llama.cpp", model: "phi", port: 8080, active: 0, slots: 2)]
             return report
-        }(), machineID: "here", now: now)
-        equal(omlx.count, 2, "one facility per engine and address")
-        equal(omlx[0].modules.map(\.model), ["qwen3", "gemma"], "a module per loaded model")
-        equal(omlx[0].active.value, 1, "the facility's requests are its models' together")
+        }()
+        let omlx = Facility.facilities(several, machineID: "here", now: now)
+        equal(omlx.count, 3, "a facility per loaded model")
+        equal(omlx.map { $0.modules.map(\.model) }, [["qwen3"], ["gemma"], ["phi"]], "each with its own model")
+        equal(omlx[0].id, Facility.id(machine: "here", host: "127.0.0.1", port: 8000, engine: "oMLX"),
+              "the server's first model keeps the server's id, so what was recorded about it still fits")
+        expect(omlx[1].id != omlx[0].id && omlx[1].id.hasSuffix("|gemma"), "the next is named for its model")
+        equal(omlx[1].group, omlx[0].group, "both belong to the one server")
+        expect(omlx[2].group != omlx[0].group, "and another server is another group")
+        equal(omlx[0].active.value, 1, "each model's requests are its own")
+        equal(omlx[1].active.value, 0, "so a quiet model beside a busy one is quiet")
         equal(omlx[0].modules[0].state, "serving", "the model being asked is serving")
-        equal(omlx[0].modules[1].state, "loaded", "the other is only loaded")
+        equal(omlx[1].modules[0].state, "loaded", "the other is only loaded")
         equal(omlx[0].desks.availability, .notSupported, "oMLX has no slot limit to report")
+        // The same report as one facility per server, for anything that wants the server whole.
+        let whole = Facility.facilities(several, machineID: "here", perModel: false, now: now)
+        equal(whole.count, 2, "one facility per engine and address")
+        equal(whole[0].modules.map(\.model), ["qwen3", "gemma"], "a module per loaded model")
+        equal(whole[0].active.value, 1, "the facility's requests are its models' together")
 
         // MARK: The Doctor's finding stands at the facility it is about.
         let slow = DoctorFinding(id: "queue:a", kind: "queue", severity: 2, title: "Requests are waiting in line",

@@ -142,34 +142,43 @@ A mascot that turns token use into rewards, with specialties for working well an
 
 ![Machine Room on Linux](../images/linux-machine-room.png)
 
-An isometric campus of everything you run. A plot is a machine, this one and every connected one; a building on it is an engine; the modules inside are the models it holds. Desks in front of a building are the requests that engine serves at once, and a filled one has a request on it. Parcels at the gate are requests waiting for a desk, so a queue is something you see, and the dots leaving along the ground are tokens being written, more of them and faster the higher the speed.
+An isometric campus of everything you run, drawn to the design rendering stroke for stroke.
 
-Colours are states, never engine kinds: violet while a request is being answered, green for healthy and quiet, blue for a model loading, amber for something that wants attention, red for something serious and grey for an engine that isn't running. A machine's plot carries its name, its GPU, memory, power and heat, and the worst thing the Doctor found about it.
+- **A plot is a machine**, this one and every connected one. This machine stands in front, the next behind it, the one after beside it, and a dashed link runs between them while both answer. A machine that stopped answering keeps its plot, dimmed, with a cross on its link and when it was last seen.
+- **The tower on each plot is the machine itself.** The bars on its wall are how hard its graphics card is working, and the fan on its roof turns faster as it works harder. A machine that is slowing itself down to cool off turns amber, its fan races, heat rises off the roof and a chip above it says so.
+- **A building is one model on one engine.** A server that holds several models has a building for each, standing together on a dashed pad, each with its own requests, queue and stream, so two models loaded in one oMLX are two buildings.
+- **What a building looks like is what its engine reports.** One that counts its requests is a platform with a workstation for each request it serves at once, lit while a request is on it. One that reports only its speed is a building with a glowing core. One that says a model is loaded and nothing about the work on it has lit windows and a slow beacon. A model being loaded is a building with a gauge filling, with no percentage because engines don't give one, and a server that isn't running is a dashed outline.
+- **Parcels on the road are requests waiting**, one each up to six and then a "+3". The dots running along the road from a building's door to the edge of the plot are tokens being written, more of them and faster the higher the speed, and when a request finishes a green parcel rides out with them.
 
-Point at a building or a plot for its figures, each with where it came from. A figure the engine doesn't report is a dash with the reason, not a zero: an engine that never says how many requests it serves at once simply has no desks, and one that says a model is loaded but nothing about the work on it says "activity not reported" rather than showing empty desks. What each engine can report is in [Engines](Engines.md).
+Every building has a label: the model, then one line with only what the engine reports ("llama.cpp · 4/4 busy · 6 waiting · 64 tok/s", "Kapitsa · 40 tok/s · requests not reported", "LM Studio · Loaded · activity not visible"). The strip above the campus adds it up: machines online, models, requests being answered, requests waiting and tokens a second, counting only what engines counted.
 
-Gizmo stands in as the mechanic: the bar at the top says the most serious thing the Doctor found and what to try, and a mark sits on the building it is about. Nothing is drawn or animated while the page isn't showing, and the Motion button stops everything moving (Reduce Motion does too).
+Colours are states, never engine kinds: violet while a request is being answered, green for healthy and quiet, blue for a model loading and for data moving, amber for something that wants attention, red for something serious and grey for an engine that isn't running or whose activity can't be seen.
+
+Point at a building or a tower for its figures, each with where it came from. A figure the engine doesn't report is a dash with the reason, not a zero. What each engine can report is in [Engines](Engines.md).
+
+Gizmo stands in as the mechanic: the bubble in the corner of the campus says the most serious thing the Doctor found and what to try. Nothing is drawn or animated while the page isn't showing, and the Motion button stops everything moving (Reduce Motion does too).
 
 ### The drawer
 
 ![A building's drawer and the activity feed](../images/linux-machine-room-drawer.png)
 
-Click a building and its drawer opens over the right of the campus; click the ground, the building again or the ✕ to shut it. The building stands in a ring while its drawer is open. What the Doctor found sits at the top with the whole advice, and under it are eight sections:
+Click a building and its drawer opens over the right of the campus; click the ground, the building again or the ✕ to shut it. The building is outlined in blue while its drawer is open. What the Doctor found sits at the top with the whole advice, and under it are its sections:
 
 - **Overview:** the engine, its address, the machine, its state, and how much of the building the engine's reports allow the room to draw.
 - **Right now:** requests being answered, how many it serves at once, the queue, the writing and prompt speeds, how full the context is and how much came from the cache.
 - **Models loaded:** each model with what it is doing, its memory and its context.
+- **Also on this server:** when the server holds other models, each of them with what it is doing; click one to open its building's drawer.
 - **Performance, the last hour:** the requests Tokenmeter timed, the tokens they wrote, and the middle speed, first-token wait and queue wait.
 - **Memory and the machine:** the model's memory beside the machine's memory, graphics card, power and hottest sensor.
 - **Recent requests:** the last six, each with its tokens in and out, its speed and its wait for the first token.
 - **What this engine reports:** every figure the room could want, marked Reported, Last known, Not switched on, Not supported or Unavailable, with the source or the flag that turns it on. This is the answer to "why is that part of the building missing".
 - **The last hour:** the busiest moment, the longest queue, the fastest it wrote and how much of the time it was answering, from the room's own history.
 
-Click a plot for the machine's drawer instead: the engines on it (click one to open it), what the machine is doing and its last hour.
+Click a machine's tower or its ground for the machine's drawer instead: the engines on it (click one to open it), what the machine is doing and its last hour.
 
-### What just happened
+### Live activity
 
-Under the campus is a feed of what changed, newest first: requests starting and finishing, a queue forming or clearing, a model loading or unloading, a server going quiet or coming back, and anything the Doctor finds. The lines use the campus's colours, and clicking one opens the drawer of the building it happened at. Only engines that count their requests raise request lines; for the others the feed says nothing rather than guess. It fills whether the page is open or not; the page shows the newest 24 lines.
+Beside the campus (under it in a narrow window) is a feed of what changed, newest first: requests starting and finishing, a queue forming or clearing, a model loading or unloading, a server going quiet or coming back, and anything the Doctor finds. The lines use the campus's colours, and clicking one opens the drawer of the building it happened at. Only engines that count their requests raise request lines; for the others the feed says nothing rather than guess. It fills whether the page is open or not.
 
 ## Menu bar (Mac) and widget (Linux)
 

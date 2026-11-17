@@ -41,7 +41,14 @@ extension Tests {
         equal(full.busy, 2, "two of them taken")
         equal(full.queue, 3, "three parcels at the gate")
         expect(full.streamDots > 0 && full.streamSpeed > 0, "and a stream of tokens leaving")
-        equal(full.tone, "violet", "a building answering a request is violet")
+        equal(full.tone, "amber", "a building with a queue at its door is amber")
+        equal(full.art, "desks", "an engine that counts its requests is a platform of workstations")
+        equal(full.line, "llama.cpp · 2/4 busy · 3 waiting · 48 tok/s", "its label says the same in short")
+        expect(full.entryFront && !full.labelBelow, "it stands behind the road, its door facing us and its label above")
+        equal(full.path.first, full.entry, "the tokens leave by the door")
+        equal(full.path.last?.x, busy.plots[0].x + busy.plots[0].width, "and run along the road to the plot's edge")
+        let quiet = CampusScene.of(campus([("here", report("forge", [card("llama.cpp", tps: 48, active: 2, waiting: 0, slots: 4)]), true)])).buildings[0]
+        equal(quiet.tone, "violet", "a building answering a request with nobody waiting is violet")
         equal(full.caption, "2 of 4 desks busy · 3 waiting · 48 tok/s", "the caption says what it is doing")
         expect(busy.moving, "something is happening, so the painter animates")
         expect(full.x > busy.plots[0].x && full.x < busy.plots[0].x + busy.plots[0].width, "the building stands on its plot")
@@ -49,7 +56,10 @@ extension Tests {
 
         // MARK: An engine that reports no limit has no desks, and one that reports no activity says so.
         let vllm = CampusScene.of(campus([("here", report("forge", [card("vLLM", port: 8000, tps: 20, active: 1)]), true)])).buildings[0]
-        equal(vllm.desks, 0, "vLLM never says how many it serves at once, so no desks are drawn")
+        equal(vllm.desks, 1, "vLLM never says how many it serves at once, so there is a workstation for the request it has")
+        equal(vllm.busy, 1, "and it is lit")
+        expect(!vllm.limitKnown, "with the limit marked as not known")
+        equal(vllm.line, "vLLM · 1 running · 20 tok/s", "so the label counts requests, not desks")
         equal(vllm.queue, -1, "and nothing is claimed about a queue it didn't report")
         equal(vllm.caption, "1 request being answered · 20 tok/s", "the caption says what it does know")
         let ollama = CampusScene.of(campus([("here", report("forge", [card("Ollama", port: 11434, memory: 7.5)]), true)])).buildings[0]
@@ -57,7 +67,12 @@ extension Tests {
         expect(ollama.activityUnknown, "so the building says the activity isn't reported")
         equal(ollama.desks, 0, "with no desks")
         equal(ollama.streamDots, 0, "and no stream")
-        equal(ollama.tone, "green", "a healthy, quiet building is green")
+        equal(ollama.tone, "grey", "neither busy nor quiet can be claimed, so its dot is grey")
+        equal(ollama.art, "windows", "it is a building with lit windows and no workstations")
+        equal(ollama.line, "Ollama · Loaded · activity not visible", "and its label says why")
+        let speedOnly = CampusScene.of(campus([("here", report("forge", [card("Kapitsa", port: 8000, tps: 39.5)]), true)])).buildings[0]
+        equal(speedOnly.art, "core", "an engine that reports its speed but not its requests is a lit core")
+        equal(speedOnly.line, "Kapitsa · 40 tok/s · requests not reported", "and says which part is missing")
         equal(ollama.caption, "Loaded · activity not reported", "and it says as much")
 
         // MARK: A building that isn't answering stays on the campus, grey, and says when it was last seen.
@@ -65,30 +80,101 @@ extension Tests {
         equal(dark.tone, "grey", "a building that isn't running is grey")
         equal(dark.state, "dark", "and dark")
         equal(dark.caption, "Not running", "with nothing claimed about it")
+        equal(dark.art, "dark", "it is drawn as an outline")
+        equal(dark.path.count, 3, "its road is still there")
         expect(dark.lit < 0.2, "its windows are nearly out")
         let loading = CampusScene.of(campus([("here", report("forge", [card("llama.cpp", status: "loading")]), true)])).buildings[0]
         equal(loading.tone, "blue", "a model being loaded is blue")
         expect(loading.badges.contains("Loading"), "with a chip above the roof")
+        equal(loading.art, "gauge", "it is a building with a gauge filling")
+        equal(loading.line, "llama.cpp · Loading the model", "and says so")
 
-        // MARK: Two machines: two plots side by side, the near one's labels in front.
+        // MARK: The machine itself: every plot has its tower, with the load on its wall and a fan on its roof.
+        let ground = busy.plots[0]
+        expect(ground.tower.h > 3 && ground.tower.w > 1, "the plot has a tower")
+        expect(abs(ground.load - 0.4) < 0.001, "its bars are the machine's load")
+        expect(!ground.hot && ground.chip.isEmpty, "a machine that isn't throttling has no heat and no chip")
+        equal(ground.title, "FORGE", "the plot is named in capitals")
+        expect(ground.sub.hasPrefix("This machine"), "and says it is this machine")
+        expect(ground.roads.count >= 2, "a road across the plot and one up its side")
+        expect(!ground.trees.isEmpty && !ground.lamps.isEmpty, "with trees and lamps on the ground left over")
+        let standing = busy.buildings.map(\.block) + [ground.tower]
+        expect(ground.trees.allSatisfy { tree in !standing.contains { $0.holds(tree, pad: 0.1) } }, "no tree stands in a building")
+        expect(ground.trees.allSatisfy { tree in
+            !ground.roads.contains { tree.x > $0.x && tree.x < $0.x + $0.w && tree.y > $0.y && tree.y < $0.y + $0.d }
+        }, "or on a road")
+        expect(!full.block.holds(ground.tower.middle, pad: 0), "and the tower stands clear of the building")
+        equal(busy.totals.map(\.figure), ["1", "1", "2", "3", "48"], "the strip counts machines, models, requests, the queue and the speed")
+        equal(busy.totals.first?.text, "machine online", "in words")
+
+        // MARK: Two machines: this one in front, the other behind it where the road up its side leads.
         let two = CampusScene.of(campus([("here", report("forge", [card("llama.cpp", tps: 10, active: 1, slots: 2)]), true),
                                          ("studio.local", report("studio", [card("oMLX", model: "gemma", port: 8000)]), true)]))
         equal(two.plots.count, 2, "a plot each")
         equal(two.plots.map(\.name), ["This machine · forge", "studio"], "this machine first, and named as such")
         expect(two.plots[1].remote, "the other machine is marked")
-        let apart = two.plots[0].x + two.plots[0].width <= two.plots[1].x || two.plots[1].y >= two.plots[0].y + two.plots[0].depth
-        expect(apart, "the plots don't overlap")
-        expect(two.plots.contains { $0.labelAhead } && two.buildings.contains { $0.labelBelow },
-               "the near row's labels go in front of what they name")
-        equal(two.buildings.count, 2, "one building per engine")
+        expect(two.plots[1].y + two.plots[1].depth < two.plots[0].y, "the second machine stands behind the first, with ground between")
+        equal(two.plots.map(\.label), ["left", "right"], "each plot's name is where nothing else stands")
+        equal(two.links.count, 1, "the two are linked")
+        expect(two.links[0].ok, "and the link runs while both answer")
+        equal(two.links[0].points.first?.y, two.plots[0].y, "from the first plot's back edge")
+        equal(two.links[0].points.last?.y, two.plots[1].y + two.plots[1].depth, "to the second's front edge")
+        expect(two.plots[1].tower.x > two.buildings[1].block.x, "the machine behind has its tower on the far side")
+        equal(two.buildings.count, 2, "one building per model")
         equal(two.buildings[1].plot, "studio.local", "each building knows its plot")
+        expect(two.plots.allSatisfy { $0.x >= 0 && $0.y >= 0 }, "nothing stands off the campus")
+        expect(two.reach.right > two.reach.left && two.reach.bottom > two.reach.top, "and the campus knows how far it reaches")
+
+        // MARK: A third machine stands beside the first, along the road across.
+        let three = CampusScene.of(campus([("here", report("forge", [card("llama.cpp", tps: 10, active: 1, slots: 2)]), true),
+                                           ("studio.local", report("studio", [card("oMLX", model: "gemma", port: 8000)]), true),
+                                           ("rack", report("rack", [card("llama.cpp", status: "offline")]), false)]))
+        expect(three.plots[2].x >= three.plots[0].x + three.plots[0].width, "the third stands beside the first")
+        equal(three.plots[2].label, "front", "with its name under its front edge")
+        equal(three.links.count, 2, "and a link of its own")
+        expect(!three.links[1].ok, "which is broken, because the machine doesn't answer")
+        equal(three.links[1].points.first?.y, three.links[1].points.last?.y, "it runs straight along the road")
+        expect(three.plots[2].sub.contains("not answering"), "the plot says the machine isn't answering")
+        equal(three.totals.first?.text, "machines online, 1 not answering", "and so does the strip")
+        for (index, plot) in three.plots.enumerated() {
+            for other in three.plots[(index + 1)...] {
+                let apart = plot.x + plot.width <= other.x || other.x + other.width <= plot.x
+                    || plot.y + plot.depth <= other.y || other.y + other.depth <= plot.y
+                expect(apart, "\(plot.title) and \(other.title) don't overlap")
+            }
+        }
+
+        // MARK: One server holding several models: a building each, standing together on a shared pad.
+        let shared = CampusScene.of(campus([("here", report("forge", [
+            card("llama.cpp", tps: 10, active: 1, slots: 2),
+            card("oMLX", model: "gemma", port: 8000, tps: 20, active: 1),
+            card("oMLX", model: "bge-m3", port: 8000, active: 0)
+        ]), true)]))
+        equal(shared.buildings.count, 3, "a building per loaded model")
+        equal(shared.buildings.map(\.model), ["qwen3", "gemma", "bge-m3"], "each named for its model, not \"+2\"")
+        equal(shared.plots[0].pads.count, 1, "the one server's two models share a pad")
+        if let pad = shared.plots[0].pads.first {
+            for building in shared.buildings.dropFirst() {
+                expect(building.block.x >= pad.x && building.block.x + building.block.w <= pad.x + pad.w
+                       && building.block.y >= pad.y && building.block.y + building.block.d <= pad.y + pad.d,
+                       "\(building.model) stands on it")
+            }
+            expect(shared.buildings[0].block.x + shared.buildings[0].block.w < pad.x || shared.buildings[0].block.y + shared.buildings[0].block.d < pad.y,
+                   "and the other server's building doesn't")
+        }
+        equal(shared.buildings[1].busy, 1, "the busy model's workstation is lit")
+        equal(shared.buildings[2].busy, 0, "and the quiet one's isn't")
+        equal(Set(shared.buildings.map(\.id)).count, 3, "every building has its own id, so each opens its own drawer")
 
         // MARK: A machine that stopped answering keeps its plot, with nothing claimed about its figures.
         let away = CampusScene.of(campus([("here", report("forge", []), true),
                                           ("studio.local", report("studio", [card("oMLX", port: 8000)]), false)]))
         equal(away.plots[1].state, "dark", "a machine that isn't answering is dark")
         expect(away.plots[1].meters.allSatisfy { !$0.known }, "and none of its figures are shown")
-        expect(!away.moving, "with nothing moving")
+        expect(away.plots[1].load < 0 && !away.plots[1].hot, "its tower shows no load and no heat")
+        expect(away.moving, "this machine's fan still turns")
+        let silent = CampusScene.of(campus([("here", report("forge", [card("oMLX", port: 8000)]), false)]))
+        expect(!silent.moving, "and with no machine answering nothing moves")
 
         // MARK: What the Doctor found is on the building, and the worst of it on the plot.
         let queue = DoctorFinding(id: "queue:a", kind: "queue", severity: 2, title: "Requests are waiting in line",
@@ -101,6 +187,7 @@ extension Tests {
         equal(trouble.buildings[0].tone, "amber", "and turns amber")
         equal(trouble.plots[0].trouble, "Slowing down to cool off", "the machine carries its own")
         equal(trouble.plots[0].tone, "red", "and turns red")
+        equal(trouble.plots[0].chip, "Slowing down to cool off", "with a chip above its tower")
 
         // MARK: The hover panels: a figure or the reason there isn't one.
         let panel = CampusScene.of(campus([("here", report("forge", [card("Ollama", port: 11434, memory: 7.5)]), true)])).buildings[0]
@@ -114,8 +201,9 @@ extension Tests {
         // MARK: The stream grows with the engine's speed, but never into a crowd.
         equal(CampusScene.dots(0), 0, "no tokens, no stream")
         expect(CampusScene.dots(20) < CampusScene.dots(200), "a faster engine has more dots")
-        expect(CampusScene.dots(100_000) <= 8, "but never more than a handful")
-        expect(CampusScene.speed(100_000) <= 1.9, "and they never blur")
+        expect(CampusScene.dots(100_000) <= 22, "but never a crowd")
+        expect(CampusScene.dots(0.5) >= 4, "and never fewer than a few")
+        expect(CampusScene.speed(100_000) <= 2.7, "and they never blur")
 
         // MARK: Many engines: the campus grows, desks are capped and the caption keeps the real count.
         let crowd = CampusScene.of(campus([("here", report("forge", (0..<7).map {
@@ -126,13 +214,97 @@ extension Tests {
         equal(crowd.buildings[0].caption, "1 of 32 desks busy · 4 tok/s", "the caption keeps the real number")
         expect(crowd.tilesWide > busy.tilesWide, "the campus is wider than it was for one engine")
 
+        equal(CampusScene.rows(1), [1], "one building stands behind the road")
+        equal(CampusScene.rows(3), [1, 2], "three: one behind, two in front")
+        equal(CampusScene.rows(7).reduce(0, +), 7, "every building has a place")
+        equal(CampusScene.rows(groups: ["k", "o", "o", "o"]), [1, 3], "one server's three models stay in one row")
+        equal(CampusScene.rows(groups: ["a", "b", "c", "d"]), [2, 2], "and separate servers split evenly")
+        equal(CampusScene.rows(groups: ["o", "o", "o", "o"]), [2, 2], "a server with more models than a row holds is split")
+        for (index, building) in crowd.buildings.enumerated() {
+            for other in crowd.buildings[(index + 1)...] {
+                let a = building.block, b = other.block
+                expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.d <= b.y || b.y + b.d <= a.y,
+                       "\(building.model) and \(other.model) don't overlap")
+            }
+        }
+
         projection(crowd)
+        painter(three, shared)
+    }
+
+    /// The draw list: what the Mac carries out, stroke for stroke.
+    private static func painter(_ campus: CampusScene, _ shared: CampusScene) {
+        let view = CampusProjection(scene: campus, width: 1100, height: 640)
+        var first = CampusPainter(scene: campus, view: view, clock: 3)
+        let inks = first.paint()
+        expect(inks.count > 200, "a campus is a few hundred strokes")
+        var again = CampusPainter(scene: campus, view: view, clock: 3)
+        expect(again.paint() == inks, "the same moment draws the same picture")
+        var later = CampusPainter(scene: campus, view: view, clock: 3.5)
+        expect(later.paint() != inks, "and a later one has moved")
+
+        func pills(_ inks: [RoomInk]) -> [(title: String, line: String)] {
+            inks.compactMap { if case .pill(_, _, let title, let line, _, _) = $0 { return (title, line) } else { return nil } }
+        }
+        func texts(_ inks: [RoomInk]) -> [String] {
+            inks.compactMap { if case .text(_, let words, _, _, _, _) = $0 { return words } else { return nil } }
+        }
+        equal(pills(inks).map(\.title), campus.buildings.map(\.model), "every building has its label")
+        expect(texts(inks).contains("FORGE") && texts(inks).contains("RACK"), "and every plot its name")
+        if let last = inks.last, case .text = last {} else { expect(false, "labels are drawn after everything that stands") }
+
+        // The label plates never land on one another.
+        var plates: [(x0: Double, y0: Double, x1: Double, y1: Double)] = []
+        for ink in inks {
+            guard case .pill(let center, let y, let title, let line, _, let below) = ink else { continue }
+            let half = CampusPainter.plateWidth(title, line) / 2, top = below ? y : y - CampusPainter.plateHeight
+            let plate = (center - half, top, center + half, top + CampusPainter.plateHeight)
+            expect(!plates.contains { plate.0 < $0.x1 && plate.2 > $0.x0 && plate.1 < $0.y1 && plate.3 > $0.y0 },
+                   "\(title)'s label is clear of the others")
+            plates.append(plate)
+        }
+
+        // A machine that is cooling off has heat over its tower and a chip; an open drawer outlines its building.
+        var hot = campus
+        hot.plots[0].hot = true
+        hot.plots[0].chip = "Slowing down to cool off"
+        var heated = CampusPainter(scene: hot, view: view, clock: 3, opened: campus.buildings[0].id)
+        let warm = heated.paint()
+        expect(warm.contains { if case .chip(_, let words) = $0 { return words == "Slowing down to cool off" } else { return false } },
+               "the chip is drawn")
+        expect(warm.count > inks.count, "with the heat and the outline on top of the rest")
+
+        // A request that has just finished rides out as a parcel, and is gone once it has left the plot.
+        let id = campus.buildings[0].id
+        var leaving = CampusPainter(scene: campus, view: view, clock: 3, leaving: [id: [2.5]])
+        expect(leaving.paint().count > inks.count, "a parcel is on the road")
+        var left = CampusPainter(scene: campus, view: view, clock: 3, leaving: [id: [-60]])
+        expect(left.paint() == inks, "and long after, it isn't")
+
+        // The pad under one server's models is drawn as a dashed outline.
+        let padView = CampusProjection(scene: shared, width: 1100, height: 640)
+        var padded = CampusPainter(scene: shared, view: padView, clock: 0)
+        expect(padded.paint().contains { if case .shape(_, true, _, _, _, let dash, _) = $0 { return dash == [5, 4] } else { return false } },
+               "the shared pad is drawn")
+
+        // A colour is what its hex says.
+        let violet = RoomColor(RoomPalette.violet, 0.5)
+        expect(abs(violet.r - 150.0 / 255) < 0.001 && abs(violet.b - 1) < 0.001 && violet.a == 0.5, "hex to colour")
+        equal(RoomColor.mix("#000000", "#FFFFFF", 0.5).r, 0.5, "and a blend is halfway")
     }
 
     /// The isometric view: tiles to points, and back again for the hover.
     private static func projection(_ scene: CampusScene) {
         let view = CampusProjection(scene: scene, width: 900, height: 420)
-        expect(view.tile >= 16 && view.tile <= 52, "a tile is a sensible size")
+        expect(view.tile >= CampusProjection.least && view.tile <= CampusProjection.most, "a tile is a sensible size")
+        let roomy = CampusProjection(scene: scene, width: 4000, height: 4000)
+        equal(roomy.tile, CampusProjection.most, "and never larger than the rendering's")
+        for plot in scene.plots {
+            for corner in [(plot.x, plot.y), (plot.x + plot.width, plot.y), (plot.x, plot.y + plot.depth), (plot.x + plot.width, plot.y + plot.depth)] {
+                let at = roomy.point(corner.0, corner.1)
+                expect(at.x >= 0 && at.x <= 4000 && at.y >= 0 && at.y <= 4000, "the whole campus is in the view")
+            }
+        }
         let near = view.point(0, 0), right = view.point(1, 0), down = view.point(0, 1), up = view.point(0, 0, 1)
         expect(right.x > near.x && right.y > near.y, "going along x goes right and down")
         expect(down.x < near.x && down.y > near.y, "going along y goes left and down")
@@ -140,14 +312,17 @@ extension Tests {
 
         // The hover finds what is under the pointer.
         guard let building = scene.buildings.first else { return expect(false, "the scene has a building") }
-        let base = view.point(building.x, building.y)
-        let found = view.building(at: (x: base.x, y: base.y - 4), in: scene)
+        let base = view.point(building.x, building.y, building.block.h)
+        let found = view.building(at: (x: base.x, y: base.y - 2), in: scene)
         equal(found?.id, building.id, "the pointer over a building finds it")
         let off = view.building(at: (x: base.x, y: base.y + 400), in: scene)
         expect(off == nil, "and finds none well below the campus")
         guard let plot = scene.plots.first else { return expect(false, "the scene has a plot") }
-        let middle = view.point(plot.x + plot.width / 2, plot.y + plot.depth / 2)
-        equal(view.plot(at: (x: middle.x, y: middle.y), in: scene)?.id, plot.id, "the pointer over a plot finds it")
+        let middle = view.point(plot.x + plot.width - 0.2, plot.y + 0.2)
+        expect(view.building(at: (x: middle.x, y: middle.y), in: scene) == nil, "a corner of the ground holds no building")
+        equal(view.plot(at: (x: middle.x, y: middle.y), in: scene)?.id, plot.id, "the pointer over a plot's ground finds it")
+        let roof = view.point(plot.tower.middle.x, plot.tower.middle.y, plot.tower.h)
+        equal(view.plot(at: (x: roof.x, y: roof.y + 3), in: scene)?.id, plot.id, "and so does the pointer over its tower")
         expect(view.plot(at: (x: middle.x, y: middle.y - 4000), in: scene) == nil, "and none above the campus")
     }
 }

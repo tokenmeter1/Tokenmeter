@@ -4,58 +4,47 @@
     "events" : [
       {
         "at" : "2025-11-17T20:22:15Z",
-        "count" : 2,
+        "count" : 4,
         "facility" : "here|127.0.0.1:8080|llama.cpp",
         "kind" : "requestStarted",
-        "machine" : "forge",
+        "machine" : "Forge",
         "machineID" : "here",
         "severity" : 0,
-        "subject" : "qwen3-32b",
-        "text" : "2 requests started"
+        "subject" : "Qwen3-Coder-30B",
+        "text" : "4 requests started"
       },
       {
         "at" : "2025-11-17T20:22:15Z",
-        "count" : 3,
+        "count" : 6,
         "facility" : "here|127.0.0.1:8080|llama.cpp",
         "kind" : "queueFormed",
-        "machine" : "forge",
+        "machine" : "Forge",
         "machineID" : "here",
         "severity" : 1,
-        "subject" : "qwen3-32b",
-        "text" : "3 requests are waiting for a desk"
+        "subject" : "Qwen3-Coder-30B",
+        "text" : "6 requests are waiting for a desk"
       },
       {
         "at" : "2025-11-17T20:22:15Z",
         "count" : 1,
         "facility" : "here|127.0.0.1:8080|llama.cpp",
         "kind" : "trouble",
-        "machine" : "forge",
+        "machine" : "Forge",
         "machineID" : "here",
         "severity" : 2,
-        "subject" : "qwen3-32b",
+        "subject" : "Qwen3-Coder-30B",
         "text" : "Requests are waiting in line"
       },
       {
         "at" : "2025-11-17T20:22:15Z",
-        "count" : 1,
-        "facility" : "here|127.0.0.1:8000|oMLX",
+        "count" : 2,
+        "facility" : "here|127.0.0.1:8000|vLLM",
         "kind" : "requestStarted",
-        "machine" : "forge",
+        "machine" : "Forge",
         "machineID" : "here",
         "severity" : 0,
-        "subject" : "gemma-3-12b",
-        "text" : "1 request started"
-      },
-      {
-        "at" : "2025-11-17T20:22:15Z",
-        "count" : 5,
-        "facility" : "studio.local|studio.local:8081|Strata",
-        "kind" : "requestStarted",
-        "machine" : "studio",
-        "machineID" : "studio.local",
-        "severity" : 0,
-        "subject" : "deepseek-r1-70b",
-        "text" : "5 requests started"
+        "subject" : "Gemma-3-12B",
+        "text" : "2 requests started"
       }
     ],
     "facilities" : [
@@ -67,7 +56,7 @@
           },
           "grade" : "measured",
           "source" : "llama.cpp \/slots",
-          "value" : 2
+          "value" : 4
         },
         "cacheShare" : {
           "asOf" : "2025-11-17T20:22:15Z",
@@ -99,18 +88,20 @@
         },
         "endpoint" : "127.0.0.1:8080",
         "engine" : "llama.cpp",
+        "group" : "here|127.0.0.1:8080|llama.cpp",
         "id" : "here|127.0.0.1:8080|llama.cpp",
         "kind" : "llamacpp",
         "lastSeen" : "2025-11-17T20:22:15Z",
-        "machine" : "forge",
+        "machine" : "Forge",
         "machineID" : "here",
         "memoryGB" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "notSupported"
+            "state" : "reported"
           },
-          "grade" : "unknown",
-          "source" : ""
+          "grade" : "measured",
+          "source" : "",
+          "value" : 21.4
         },
         "modules" : [
           {
@@ -121,7 +112,7 @@
               },
               "grade" : "measured",
               "source" : "llama.cpp \/slots",
-              "value" : 2
+              "value" : 4
             },
             "cacheShare" : {
               "asOf" : "2025-11-17T20:22:15Z",
@@ -150,16 +141,17 @@
               "source" : "llama.cpp \/slots",
               "value" : 0.42
             },
-            "id" : "here|127.0.0.1:8080|llama.cpp|qwen3-32b",
+            "id" : "here|127.0.0.1:8080|llama.cpp|Qwen3-Coder-30B",
             "memoryGB" : {
               "asOf" : "2025-11-17T20:22:15Z",
               "availability" : {
-                "state" : "notSupported"
+                "state" : "reported"
               },
-              "grade" : "unknown",
-              "source" : ""
+              "grade" : "measured",
+              "source" : "",
+              "value" : 21.4
             },
-            "model" : "qwen3-32b",
+            "model" : "Qwen3-Coder-30B",
             "state" : "serving",
             "throughput" : {
               "asOf" : "2025-11-17T20:22:15Z",
@@ -168,7 +160,7 @@
               },
               "grade" : "measured",
               "source" : "llama.cpp \/metrics",
-              "value" : 48
+              "value" : 64
             }
           }
         ],
@@ -184,10 +176,11 @@
         "served" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "notSupported"
+            "state" : "reported"
           },
-          "grade" : "unknown",
-          "source" : ""
+          "grade" : "measured",
+          "source" : "",
+          "value" : 1284
         },
         "severity" : 2,
         "throughput" : {
@@ -197,7 +190,7 @@
           },
           "grade" : "measured",
           "source" : "llama.cpp \/metrics",
-          "value" : 48
+          "value" : 64
         },
         "trouble" : "Requests are waiting in line",
         "waiting" : {
@@ -207,7 +200,150 @@
           },
           "grade" : "measured",
           "source" : "llama.cpp \/metrics",
-          "value" : 3
+          "value" : 6
+        }
+      },
+      {
+        "active" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "cacheShare" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "connection" : "online",
+        "contextUsed" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "LM Studio \/api\/v1\/models"
+        },
+        "desks" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "LM Studio \/api\/v1\/models"
+        },
+        "endpoint" : "127.0.0.1:1234",
+        "engine" : "LM Studio",
+        "group" : "here|127.0.0.1:1234|LM Studio",
+        "id" : "here|127.0.0.1:1234|LM Studio",
+        "kind" : "lmstudio",
+        "lastSeen" : "2025-11-17T20:22:15Z",
+        "machine" : "Forge",
+        "machineID" : "here",
+        "memoryGB" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "LM Studio \/api\/v1\/models",
+          "value" : 3.1
+        },
+        "modules" : [
+          {
+            "active" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notSupported"
+              },
+              "grade" : "unknown",
+              "source" : ""
+            },
+            "cacheShare" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notSupported"
+              },
+              "grade" : "unknown",
+              "source" : ""
+            },
+            "context" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "LM Studio \/api\/v1\/models",
+              "value" : 16384
+            },
+            "contextUsed" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "LM Studio \/api\/v1\/models"
+            },
+            "id" : "here|127.0.0.1:1234|LM Studio|Phi-4-mini",
+            "memoryGB" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "LM Studio \/api\/v1\/models",
+              "value" : 3.1
+            },
+            "model" : "Phi-4-mini",
+            "state" : "loaded",
+            "throughput" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notSupported"
+              },
+              "grade" : "unknown",
+              "source" : ""
+            }
+          }
+        ],
+        "promptThroughput" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "served" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "severity" : 0,
+        "throughput" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "trouble" : "",
+        "waiting" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
         }
       },
       {
@@ -217,8 +353,8 @@
             "state" : "reported"
           },
           "grade" : "measured",
-          "source" : "oMLX \/api\/status",
-          "value" : 1
+          "source" : "vLLM \/metrics",
+          "value" : 3
         },
         "cacheShare" : {
           "asOf" : "2025-11-17T20:22:15Z",
@@ -226,7 +362,7 @@
             "state" : "reported"
           },
           "grade" : "measured",
-          "source" : "oMLX \/api\/status",
+          "source" : "vLLM \/metrics",
           "value" : 0.33
         },
         "connection" : "online",
@@ -236,23 +372,25 @@
             "state" : "reported"
           },
           "grade" : "measured",
-          "source" : "oMLX \/api\/status",
+          "source" : "vLLM \/metrics",
           "value" : 0.21
         },
         "desks" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "notSupported"
+            "state" : "reported"
           },
-          "grade" : "unknown",
-          "source" : ""
+          "grade" : "measured",
+          "source" : "the engine's slot limit",
+          "value" : 8
         },
         "endpoint" : "127.0.0.1:8000",
-        "engine" : "oMLX",
-        "id" : "here|127.0.0.1:8000|oMLX",
-        "kind" : "omlx",
+        "engine" : "vLLM",
+        "group" : "here|127.0.0.1:8000|vLLM",
+        "id" : "here|127.0.0.1:8000|vLLM",
+        "kind" : "vllm",
         "lastSeen" : "2025-11-17T20:22:15Z",
-        "machine" : "forge",
+        "machine" : "Forge",
         "machineID" : "here",
         "memoryGB" : {
           "asOf" : "2025-11-17T20:22:15Z",
@@ -260,8 +398,8 @@
             "state" : "reported"
           },
           "grade" : "measured",
-          "source" : "oMLX \/api\/status",
-          "value" : 13.5
+          "source" : "vLLM \/metrics",
+          "value" : 13.2
         },
         "modules" : [
           {
@@ -271,8 +409,8 @@
                 "state" : "reported"
               },
               "grade" : "measured",
-              "source" : "oMLX \/api\/status",
-              "value" : 1
+              "source" : "vLLM \/metrics",
+              "value" : 3
             },
             "cacheShare" : {
               "asOf" : "2025-11-17T20:22:15Z",
@@ -280,7 +418,7 @@
                 "state" : "reported"
               },
               "grade" : "measured",
-              "source" : "oMLX \/api\/status",
+              "source" : "vLLM \/metrics",
               "value" : 0.33
             },
             "context" : {
@@ -289,8 +427,8 @@
                 "state" : "reported"
               },
               "grade" : "measured",
-              "source" : "oMLX \/api\/status",
-              "value" : 16384
+              "source" : "vLLM \/metrics",
+              "value" : 131072
             },
             "contextUsed" : {
               "asOf" : "2025-11-17T20:22:15Z",
@@ -298,20 +436,20 @@
                 "state" : "reported"
               },
               "grade" : "measured",
-              "source" : "oMLX \/api\/status",
+              "source" : "vLLM \/metrics",
               "value" : 0.21
             },
-            "id" : "here|127.0.0.1:8000|oMLX|gemma-3-12b",
+            "id" : "here|127.0.0.1:8000|vLLM|Gemma-3-12B",
             "memoryGB" : {
               "asOf" : "2025-11-17T20:22:15Z",
               "availability" : {
                 "state" : "reported"
               },
               "grade" : "measured",
-              "source" : "oMLX \/api\/status",
-              "value" : 8.4
+              "source" : "vLLM \/metrics",
+              "value" : 13.2
             },
-            "model" : "gemma-3-12b",
+            "model" : "Gemma-3-12B",
             "state" : "serving",
             "throughput" : {
               "asOf" : "2025-11-17T20:22:15Z",
@@ -319,10 +457,390 @@
                 "state" : "reported"
               },
               "grade" : "measured",
-              "source" : "oMLX's admin API",
-              "value" : 22
+              "source" : "vLLM \/metrics",
+              "value" : 143
             }
+          }
+        ],
+        "promptThroughput" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
           },
+          "grade" : "unknown",
+          "source" : "vLLM \/metrics"
+        },
+        "served" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "vLLM \/metrics",
+          "value" : 5310
+        },
+        "severity" : 0,
+        "throughput" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "vLLM \/metrics",
+          "value" : 143
+        },
+        "trouble" : "",
+        "waiting" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "vLLM \/metrics",
+          "value" : 0
+        }
+      },
+      {
+        "active" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "hint" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "state" : "notEnabled"
+          },
+          "grade" : "unknown",
+          "source" : "Kapitsa's control socket"
+        },
+        "cacheShare" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "Kapitsa's control socket"
+        },
+        "connection" : "online",
+        "contextUsed" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "Kapitsa's control socket"
+        },
+        "desks" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "hint" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "state" : "notEnabled"
+          },
+          "grade" : "unknown",
+          "source" : "Kapitsa's control socket"
+        },
+        "endpoint" : "studio.local:8000",
+        "engine" : "Kapitsa",
+        "group" : "studio.local|studio.local:8000|Kapitsa",
+        "id" : "studio.local|studio.local:8000|Kapitsa",
+        "kind" : "kapitsa",
+        "lastSeen" : "2025-11-17T20:22:15Z",
+        "machine" : "Studio",
+        "machineID" : "studio.local",
+        "memoryGB" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Kapitsa's control socket",
+          "value" : 44.1
+        },
+        "modules" : [
+          {
+            "active" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "hint" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+                "state" : "notEnabled"
+              },
+              "grade" : "unknown",
+              "source" : "Kapitsa's control socket"
+            },
+            "cacheShare" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "Kapitsa's control socket"
+            },
+            "context" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "Kapitsa's control socket",
+              "value" : 65536
+            },
+            "contextUsed" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "unavailable"
+              },
+              "grade" : "unknown",
+              "source" : "Kapitsa's control socket"
+            },
+            "id" : "studio.local|studio.local:8000|Kapitsa|DeepSeek-R2-70B",
+            "memoryGB" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "Kapitsa's control socket",
+              "value" : 44.1
+            },
+            "model" : "DeepSeek-R2-70B",
+            "state" : "serving",
+            "throughput" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "reported"
+              },
+              "grade" : "measured",
+              "source" : "Kapitsa's control socket, or its log",
+              "value" : 39.5
+            }
+          }
+        ],
+        "promptThroughput" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "Kapitsa's control socket, or its log"
+        },
+        "served" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "hint" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "state" : "notEnabled"
+          },
+          "grade" : "unknown",
+          "source" : "Kapitsa's control socket"
+        },
+        "severity" : 0,
+        "throughput" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "Kapitsa's control socket, or its log",
+          "value" : 39.5
+        },
+        "trouble" : "",
+        "waiting" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "hint" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "state" : "notEnabled"
+          },
+          "grade" : "unknown",
+          "source" : "Kapitsa's control socket"
+        }
+      },
+      {
+        "active" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX \/api\/status"
+        },
+        "cacheShare" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX \/api\/status"
+        },
+        "connection" : "loading",
+        "contextUsed" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX \/api\/status"
+        },
+        "desks" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "endpoint" : "studio.local:8010",
+        "engine" : "oMLX",
+        "group" : "studio.local|studio.local:8010|oMLX",
+        "id" : "studio.local|studio.local:8010|oMLX",
+        "kind" : "omlx",
+        "machine" : "Studio",
+        "machineID" : "studio.local",
+        "memoryGB" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX \/api\/status"
+        },
+        "modules" : [
+          {
+            "active" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "oMLX \/api\/status"
+            },
+            "cacheShare" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "oMLX \/api\/status"
+            },
+            "context" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "oMLX \/api\/status"
+            },
+            "contextUsed" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "oMLX \/api\/status"
+            },
+            "id" : "studio.local|studio.local:8010|oMLX|Qwen3.8-Flash-Next",
+            "memoryGB" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "oMLX \/api\/status"
+            },
+            "model" : "Qwen3.8-Flash-Next",
+            "state" : "loading",
+            "throughput" : {
+              "asOf" : "2025-11-17T20:22:15Z",
+              "availability" : {
+                "state" : "notApplicable"
+              },
+              "grade" : "unknown",
+              "source" : "oMLX's admin API"
+            }
+          }
+        ],
+        "promptThroughput" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX's admin API"
+        },
+        "served" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX \/api\/status"
+        },
+        "severity" : 0,
+        "throughput" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX's admin API"
+        },
+        "trouble" : "",
+        "waiting" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX \/api\/status"
+        }
+      },
+      {
+        "active" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX \/api\/status"
+        },
+        "cacheShare" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX \/api\/status"
+        },
+        "connection" : "online",
+        "contextUsed" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "unavailable"
+          },
+          "grade" : "unknown",
+          "source" : "oMLX \/api\/status"
+        },
+        "desks" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notSupported"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "endpoint" : "studio.local:8010",
+        "engine" : "oMLX",
+        "group" : "studio.local|studio.local:8010|oMLX",
+        "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+        "kind" : "omlx",
+        "lastSeen" : "2025-11-17T20:22:15Z",
+        "machine" : "Studio",
+        "machineID" : "studio.local",
+        "memoryGB" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "reported"
+          },
+          "grade" : "measured",
+          "source" : "oMLX \/api\/status",
+          "value" : 1.2
+        },
+        "modules" : [
           {
             "active" : {
               "asOf" : "2025-11-17T20:22:15Z",
@@ -347,7 +865,7 @@
               },
               "grade" : "measured",
               "source" : "oMLX \/api\/status",
-              "value" : 16384
+              "value" : 8192
             },
             "contextUsed" : {
               "asOf" : "2025-11-17T20:22:15Z",
@@ -357,7 +875,7 @@
               "grade" : "unknown",
               "source" : "oMLX \/api\/status"
             },
-            "id" : "here|127.0.0.1:8000|oMLX|phi-4",
+            "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
             "memoryGB" : {
               "asOf" : "2025-11-17T20:22:15Z",
               "availability" : {
@@ -365,9 +883,9 @@
               },
               "grade" : "measured",
               "source" : "oMLX \/api\/status",
-              "value" : 5.1
+              "value" : 1.2
             },
-            "model" : "phi-4",
+            "model" : "bge-m3-mlx-8bit",
             "state" : "loaded",
             "throughput" : {
               "asOf" : "2025-11-17T20:22:15Z",
@@ -394,17 +912,16 @@
           },
           "grade" : "measured",
           "source" : "oMLX \/api\/status",
-          "value" : 226
+          "value" : 42
         },
         "severity" : 0,
         "throughput" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "reported"
+            "state" : "unavailable"
           },
-          "grade" : "measured",
-          "source" : "oMLX's admin API",
-          "value" : 22
+          "grade" : "unknown",
+          "source" : "oMLX's admin API"
         },
         "trouble" : "",
         "waiting" : {
@@ -420,304 +937,10 @@
         "active" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "notSupported"
-          },
-          "grade" : "unknown",
-          "source" : ""
-        },
-        "cacheShare" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notSupported"
-          },
-          "grade" : "unknown",
-          "source" : ""
-        },
-        "connection" : "online",
-        "contextUsed" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "unavailable"
-          },
-          "grade" : "unknown",
-          "source" : "Ollama \/api\/ps"
-        },
-        "desks" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notSupported"
-          },
-          "grade" : "unknown",
-          "source" : ""
-        },
-        "endpoint" : "127.0.0.1:11434",
-        "engine" : "Ollama",
-        "id" : "here|127.0.0.1:11434|Ollama",
-        "kind" : "ollama",
-        "lastSeen" : "2025-11-17T20:22:15Z",
-        "machine" : "forge",
-        "machineID" : "here",
-        "memoryGB" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "reported"
-          },
-          "grade" : "measured",
-          "source" : "Ollama \/api\/ps",
-          "value" : 7.5
-        },
-        "modules" : [
-          {
-            "active" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "notSupported"
-              },
-              "grade" : "unknown",
-              "source" : ""
-            },
-            "cacheShare" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "notSupported"
-              },
-              "grade" : "unknown",
-              "source" : ""
-            },
-            "context" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "reported"
-              },
-              "grade" : "measured",
-              "source" : "Ollama \/api\/ps",
-              "value" : 8192
-            },
-            "contextUsed" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "unavailable"
-              },
-              "grade" : "unknown",
-              "source" : "Ollama \/api\/ps"
-            },
-            "id" : "here|127.0.0.1:11434|Ollama|llama3.1:8b",
-            "memoryGB" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "reported"
-              },
-              "grade" : "measured",
-              "source" : "Ollama \/api\/ps",
-              "value" : 7.5
-            },
-            "model" : "llama3.1:8b",
-            "state" : "loaded",
-            "throughput" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "notSupported"
-              },
-              "grade" : "unknown",
-              "source" : ""
-            }
-          }
-        ],
-        "promptThroughput" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notSupported"
-          },
-          "grade" : "unknown",
-          "source" : ""
-        },
-        "served" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notSupported"
-          },
-          "grade" : "unknown",
-          "source" : ""
-        },
-        "severity" : 0,
-        "throughput" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notSupported"
-          },
-          "grade" : "unknown",
-          "source" : ""
-        },
-        "trouble" : "",
-        "waiting" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notSupported"
-          },
-          "grade" : "unknown",
-          "source" : ""
-        }
-      },
-      {
-        "active" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "reported"
-          },
-          "grade" : "measured",
-          "source" : "Strata \/metrics",
-          "value" : 6
-        },
-        "cacheShare" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "reported"
-          },
-          "grade" : "measured",
-          "source" : "Strata \/metrics",
-          "value" : 0.47
-        },
-        "connection" : "online",
-        "contextUsed" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "reported"
-          },
-          "grade" : "measured",
-          "source" : "Strata \/metrics",
-          "value" : 0.58
-        },
-        "desks" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "reported"
-          },
-          "grade" : "measured",
-          "source" : "Strata \/metrics (slots)",
-          "value" : 8
-        },
-        "endpoint" : "studio.local:8081",
-        "engine" : "Strata",
-        "id" : "studio.local|studio.local:8081|Strata",
-        "kind" : "strata",
-        "lastSeen" : "2025-11-17T20:22:15Z",
-        "machine" : "studio",
-        "machineID" : "studio.local",
-        "memoryGB" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "reported"
-          },
-          "grade" : "measured",
-          "source" : "Strata \/metrics",
-          "value" : 41.2
-        },
-        "modules" : [
-          {
-            "active" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "reported"
-              },
-              "grade" : "measured",
-              "source" : "Strata \/metrics",
-              "value" : 6
-            },
-            "cacheShare" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "reported"
-              },
-              "grade" : "measured",
-              "source" : "Strata \/metrics",
-              "value" : 0.47
-            },
-            "context" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "reported"
-              },
-              "grade" : "measured",
-              "source" : "Strata \/metrics",
-              "value" : 65536
-            },
-            "contextUsed" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "reported"
-              },
-              "grade" : "measured",
-              "source" : "Strata \/metrics",
-              "value" : 0.58
-            },
-            "id" : "studio.local|studio.local:8081|Strata|deepseek-r1-70b",
-            "memoryGB" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "reported"
-              },
-              "grade" : "measured",
-              "source" : "Strata \/metrics",
-              "value" : 41.2
-            },
-            "model" : "deepseek-r1-70b",
-            "state" : "serving",
-            "throughput" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "reported"
-              },
-              "grade" : "measured",
-              "source" : "Strata \/metrics",
-              "value" : 61
-            }
-          }
-        ],
-        "promptThroughput" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "unavailable"
-          },
-          "grade" : "unknown",
-          "source" : "Strata \/metrics"
-        },
-        "served" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "reported"
-          },
-          "grade" : "measured",
-          "source" : "Strata \/metrics",
-          "value" : 1204
-        },
-        "severity" : 0,
-        "throughput" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "reported"
-          },
-          "grade" : "measured",
-          "source" : "Strata \/metrics",
-          "value" : 61
-        },
-        "trouble" : "",
-        "waiting" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "unavailable"
-          },
-          "grade" : "unknown",
-          "source" : "Strata \/metrics"
-        }
-      },
-      {
-        "active" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
             "state" : "notApplicable"
           },
           "grade" : "unknown",
-          "source" : "vLLM \/metrics"
+          "source" : "llama.cpp \/slots"
         },
         "cacheShare" : {
           "asOf" : "2025-11-17T20:22:15Z",
@@ -725,7 +948,7 @@
             "state" : "notApplicable"
           },
           "grade" : "unknown",
-          "source" : "vLLM \/metrics"
+          "source" : "llama.cpp \/metrics"
         },
         "connection" : "offline",
         "contextUsed" : {
@@ -734,165 +957,28 @@
             "state" : "notApplicable"
           },
           "grade" : "unknown",
-          "source" : "vLLM \/metrics"
-        },
-        "desks" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notSupported"
-          },
-          "grade" : "unknown",
-          "source" : ""
-        },
-        "endpoint" : "studio.local:8002",
-        "engine" : "vLLM",
-        "id" : "studio.local|studio.local:8002|vLLM",
-        "kind" : "vllm",
-        "machine" : "studio",
-        "machineID" : "studio.local",
-        "memoryGB" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notApplicable"
-          },
-          "grade" : "unknown",
-          "source" : "vLLM \/metrics"
-        },
-        "modules" : [
-          {
-            "active" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "notApplicable"
-              },
-              "grade" : "unknown",
-              "source" : "vLLM \/metrics"
-            },
-            "cacheShare" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "notApplicable"
-              },
-              "grade" : "unknown",
-              "source" : "vLLM \/metrics"
-            },
-            "context" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "notApplicable"
-              },
-              "grade" : "unknown",
-              "source" : "vLLM \/metrics"
-            },
-            "contextUsed" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "notApplicable"
-              },
-              "grade" : "unknown",
-              "source" : "vLLM \/metrics"
-            },
-            "id" : "studio.local|studio.local:8002|vLLM|mixtral-8x7b",
-            "memoryGB" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "notApplicable"
-              },
-              "grade" : "unknown",
-              "source" : "vLLM \/metrics"
-            },
-            "model" : "mixtral-8x7b",
-            "state" : "loaded",
-            "throughput" : {
-              "asOf" : "2025-11-17T20:22:15Z",
-              "availability" : {
-                "state" : "notApplicable"
-              },
-              "grade" : "unknown",
-              "source" : "vLLM \/metrics"
-            }
-          }
-        ],
-        "promptThroughput" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notApplicable"
-          },
-          "grade" : "unknown",
-          "source" : "vLLM \/metrics"
-        },
-        "served" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notApplicable"
-          },
-          "grade" : "unknown",
-          "source" : "vLLM \/metrics"
-        },
-        "severity" : 0,
-        "throughput" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notApplicable"
-          },
-          "grade" : "unknown",
-          "source" : "vLLM \/metrics"
-        },
-        "trouble" : "",
-        "waiting" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "notApplicable"
-          },
-          "grade" : "unknown",
-          "source" : "vLLM \/metrics"
-        }
-      },
-      {
-        "active" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "unavailable"
-          },
-          "grade" : "unknown",
-          "source" : "llama.cpp \/slots"
-        },
-        "cacheShare" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "unavailable"
-          },
-          "grade" : "unknown",
-          "source" : "llama.cpp \/metrics"
-        },
-        "connection" : "loading",
-        "contextUsed" : {
-          "asOf" : "2025-11-17T20:22:15Z",
-          "availability" : {
-            "state" : "unavailable"
-          },
-          "grade" : "unknown",
           "source" : "llama.cpp \/slots"
         },
         "desks" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "reported"
+            "state" : "unavailable"
           },
-          "grade" : "measured",
-          "source" : "llama.cpp \/props",
-          "value" : 2
+          "grade" : "unknown",
+          "source" : "llama.cpp \/props"
         },
-        "endpoint" : "studio.local:8083",
+        "endpoint" : "192.168.1.40:8080",
         "engine" : "llama.cpp",
-        "id" : "studio.local|studio.local:8083|llama.cpp",
+        "group" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+        "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
         "kind" : "llamacpp",
-        "machine" : "studio",
-        "machineID" : "studio.local",
+        "lastSeen" : "2025-11-17T18:18:55Z",
+        "machine" : "Rack box",
+        "machineID" : "192.168.1.40",
         "memoryGB" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "unavailable"
+            "state" : "notApplicable"
           },
           "grade" : "unknown",
           "source" : ""
@@ -931,7 +1017,7 @@
               "grade" : "unknown",
               "source" : "llama.cpp \/slots"
             },
-            "id" : "studio.local|studio.local:8083|llama.cpp|qwen3-coder-7b",
+            "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp|Coder",
             "memoryGB" : {
               "asOf" : "2025-11-17T20:22:15Z",
               "availability" : {
@@ -940,8 +1026,8 @@
               "grade" : "unknown",
               "source" : ""
             },
-            "model" : "qwen3-coder-7b",
-            "state" : "loading",
+            "model" : "Coder",
+            "state" : "loaded",
             "throughput" : {
               "asOf" : "2025-11-17T20:22:15Z",
               "availability" : {
@@ -955,7 +1041,7 @@
         "promptThroughput" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "unavailable"
+            "state" : "notApplicable"
           },
           "grade" : "unknown",
           "source" : "llama.cpp \/metrics"
@@ -963,7 +1049,7 @@
         "served" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "unavailable"
+            "state" : "notApplicable"
           },
           "grade" : "unknown",
           "source" : ""
@@ -972,7 +1058,7 @@
         "throughput" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "unavailable"
+            "state" : "notApplicable"
           },
           "grade" : "unknown",
           "source" : "llama.cpp \/metrics"
@@ -981,17 +1067,17 @@
         "waiting" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "unavailable"
+            "state" : "notApplicable"
           },
           "grade" : "unknown",
           "source" : "llama.cpp \/metrics"
         }
       }
     ],
-    "note" : "A plot is a machine, a building is an engine and a module inside is a model. Desks are the requests an engine serves at once, parcels at the gate are requests waiting, and the stream is tokens being written. A part the engine doesn't report isn't drawn.",
+    "note" : "A plot is a machine, and its tower is the machine itself: the bars are its load and the fan turns faster the harder it works. A building is one model on one engine. Workstations are the requests an engine serves at once, parcels on the road are requests waiting, and the stream is tokens being written. A part the engine doesn't report isn't drawn.",
     "plots" : [
       {
-        "chip" : "Apple M3 Max",
+        "chip" : "RTX 5090 · 64 GB",
         "gpuPercent" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
@@ -999,15 +1085,16 @@
           },
           "grade" : "measured",
           "source" : "the machine's graphics card",
-          "value" : 62
+          "value" : 78
         },
         "hottestCelsius" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "notSupported"
+            "state" : "reported"
           },
-          "grade" : "unknown",
-          "source" : "the machine's temperature sensors"
+          "grade" : "measured",
+          "source" : "the machine's temperature sensors",
+          "value" : 61
         },
         "id" : "here",
         "lastSeen" : "2025-11-17T20:22:15Z",
@@ -1020,7 +1107,7 @@
           "source" : "the machine's memory",
           "value" : 0.640625
         },
-        "name" : "forge",
+        "name" : "Forge",
         "online" : true,
         "remote" : false,
         "severity" : 0,
@@ -1033,11 +1120,11 @@
           },
           "grade" : "measured",
           "source" : "the machine's power sensors",
-          "value" : 96
+          "value" : 412
         }
       },
       {
-        "chip" : "Ryzen 9 + RTX 4090",
+        "chip" : "Apple M4 Ultra",
         "gpuPercent" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
@@ -1045,15 +1132,16 @@
           },
           "grade" : "measured",
           "source" : "the machine's graphics card",
-          "value" : 88
+          "value" : 93
         },
         "hottestCelsius" : {
           "asOf" : "2025-11-17T20:22:15Z",
           "availability" : {
-            "state" : "notSupported"
+            "state" : "reported"
           },
-          "grade" : "unknown",
-          "source" : "the machine's temperature sensors"
+          "grade" : "measured",
+          "source" : "the machine's temperature sensors",
+          "value" : 97
         },
         "id" : "studio.local",
         "lastSeen" : "2025-11-17T20:22:15Z",
@@ -1066,11 +1154,11 @@
           "source" : "the machine's memory",
           "value" : 0.640625
         },
-        "name" : "studio",
+        "name" : "Studio",
         "online" : true,
         "remote" : true,
         "severity" : 2,
-        "throttling" : false,
+        "throttling" : true,
         "trouble" : "Slowing down to cool off",
         "watts" : {
           "asOf" : "2025-11-17T20:22:15Z",
@@ -1079,7 +1167,49 @@
           },
           "grade" : "measured",
           "source" : "the machine's power sensors",
-          "value" : 310
+          "value" : 148
+        }
+      },
+      {
+        "gpuPercent" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "hottestCelsius" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "id" : "192.168.1.40",
+        "lastSeen" : "2025-11-17T18:18:55Z",
+        "memoryUsedShare" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : ""
+        },
+        "name" : "Rack box",
+        "online" : false,
+        "remote" : true,
+        "severity" : 0,
+        "throttling" : false,
+        "trouble" : "",
+        "watts" : {
+          "asOf" : "2025-11-17T20:22:15Z",
+          "availability" : {
+            "state" : "notApplicable"
+          },
+          "grade" : "unknown",
+          "source" : ""
         }
       }
     ]
@@ -1123,7 +1253,7 @@
               "name" : "Machine",
               "opens" : "",
               "pill" : "",
-              "text" : "forge",
+              "text" : "Forge",
               "tone" : "ink"
             },
             {
@@ -1158,7 +1288,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "2",
+              "text" : "4",
               "tone" : "violet"
             },
             {
@@ -1176,7 +1306,7 @@
               "name" : "Waiting",
               "opens" : "",
               "pill" : "",
-              "text" : "3",
+              "text" : "6",
               "tone" : "amber"
             },
             {
@@ -1185,7 +1315,7 @@
               "name" : "Writing",
               "opens" : "",
               "pill" : "",
-              "text" : "48 tok\/s",
+              "text" : "64 tok\/s",
               "tone" : "blue"
             },
             {
@@ -1226,10 +1356,10 @@
             {
               "detail" : "",
               "known" : true,
-              "name" : "qwen3-32b",
+              "name" : "Qwen3-Coder-30B",
               "opens" : "",
               "pill" : "",
-              "text" : "answering · 42% of its context · 48 tok\/s",
+              "text" : "answering · 21.4 GB · 42% of its context · 64 tok\/s",
               "tone" : "violet"
             }
           ],
@@ -1264,7 +1394,7 @@
               "name" : "Typical speed",
               "opens" : "",
               "pill" : "",
-              "text" : "47 tok\/s",
+              "text" : "61 tok\/s",
               "tone" : "blue"
             },
             {
@@ -1286,13 +1416,13 @@
               "tone" : "blue"
             },
             {
-              "detail" : "This engine never reports it.",
-              "known" : false,
+              "detail" : "",
+              "known" : true,
               "name" : "Finished since it started",
               "opens" : "",
               "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
+              "text" : "1284",
+              "tone" : "green"
             }
           ],
           "title" : "Performance, the last hour"
@@ -1303,13 +1433,13 @@
           "note" : "",
           "rows" : [
             {
-              "detail" : "This engine never reports it.",
-              "known" : false,
+              "detail" : "",
+              "known" : true,
               "name" : "Model memory",
               "opens" : "",
               "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
+              "text" : "21.4 GB",
+              "tone" : "violet"
             },
             {
               "detail" : "From the machine's memory.",
@@ -1326,7 +1456,7 @@
               "name" : "Graphics card",
               "opens" : "",
               "pill" : "",
-              "text" : "62%",
+              "text" : "78%",
               "tone" : "blue"
             },
             {
@@ -1335,17 +1465,17 @@
               "name" : "Power",
               "opens" : "",
               "pill" : "",
-              "text" : "96 W",
+              "text" : "412 W",
               "tone" : "amber"
             },
             {
-              "detail" : "This machine doesn't report it.",
-              "known" : false,
+              "detail" : "From the machine's temperature sensors.",
+              "known" : true,
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
+              "text" : "61°C",
+              "tone" : "red"
             }
           ],
           "title" : "Memory and the machine"
@@ -1356,57 +1486,57 @@
           "note" : "",
           "rows" : [
             {
-              "detail" : "qwen3-32b",
+              "detail" : "Qwen3-Coder-30B",
               "known" : true,
               "name" : "20:21:45",
               "opens" : "",
               "pill" : "",
-              "text" : "1.5k in, 380 out · 44 tok\/s · 0.28 s to the first token",
+              "text" : "1.5k in, 380 out · 58 tok\/s · 0.28 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "qwen3-32b",
+              "detail" : "Qwen3-Coder-30B",
               "known" : true,
               "name" : "20:18:35",
               "opens" : "",
               "pill" : "",
-              "text" : "1.5k in, 420 out · 47 tok\/s · 0.34 s to the first token",
+              "text" : "1.5k in, 420 out · 61 tok\/s · 0.34 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "qwen3-32b",
+              "detail" : "Qwen3-Coder-30B",
               "known" : true,
               "name" : "20:15:25",
               "opens" : "",
               "pill" : "",
-              "text" : "1.6k in, 460 out · 50 tok\/s · 0.40 s to the first token",
+              "text" : "1.6k in, 460 out · 64 tok\/s · 0.40 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "qwen3-32b",
+              "detail" : "Qwen3-Coder-30B",
               "known" : true,
               "name" : "20:12:15",
               "opens" : "",
               "pill" : "",
-              "text" : "1.7k in, 500 out · 53 tok\/s · 0.28 s to the first token",
+              "text" : "1.7k in, 500 out · 67 tok\/s · 0.28 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "qwen3-32b",
+              "detail" : "Qwen3-Coder-30B",
               "known" : true,
               "name" : "20:09:05",
               "opens" : "",
               "pill" : "",
-              "text" : "1.7k in, 540 out · 44 tok\/s · 0.34 s to the first token",
+              "text" : "1.7k in, 540 out · 58 tok\/s · 0.34 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "qwen3-32b",
+              "detail" : "Qwen3-Coder-30B",
               "known" : true,
               "name" : "20:05:55",
               "opens" : "",
               "pill" : "",
-              "text" : "1.8k in, 580 out · 47 tok\/s · 0.40 s to the first token",
+              "text" : "1.8k in, 580 out · 61 tok\/s · 0.40 s to the first token",
               "tone" : "ink"
             }
           ],
@@ -1423,7 +1553,7 @@
               "name" : "Requests being answered",
               "opens" : "",
               "pill" : "Reported",
-              "text" : "2",
+              "text" : "4",
               "tone" : "green"
             },
             {
@@ -1441,7 +1571,7 @@
               "name" : "Requests waiting",
               "opens" : "",
               "pill" : "Reported",
-              "text" : "3",
+              "text" : "6",
               "tone" : "green"
             },
             {
@@ -1450,26 +1580,26 @@
               "name" : "Tokens a second",
               "opens" : "",
               "pill" : "Reported",
-              "text" : "48",
+              "text" : "64",
               "tone" : "green"
             },
             {
               "detail" : "llama.cpp keeps no request counter. A parcel leaves the room when a slot frees.",
-              "known" : false,
+              "known" : true,
               "name" : "Requests finished",
               "opens" : "",
-              "pill" : "Not supported",
-              "text" : "never",
-              "tone" : "grey"
+              "pill" : "Reported",
+              "text" : "1284",
+              "tone" : "green"
             },
             {
               "detail" : "llama.cpp doesn't report the model's memory.",
-              "known" : false,
+              "known" : true,
               "name" : "Memory held",
               "opens" : "",
-              "pill" : "Not supported",
-              "text" : "never",
-              "tone" : "grey"
+              "pill" : "Reported",
+              "text" : "21.4 GB",
+              "tone" : "green"
             },
             {
               "detail" : "From llama.cpp \/slots.",
@@ -1512,7 +1642,7 @@
               "name" : "Busiest",
               "opens" : "",
               "pill" : "",
-              "text" : "2 at once, 365 days ago",
+              "text" : "4 at once, 365 days ago",
               "tone" : "violet"
             },
             {
@@ -1521,7 +1651,7 @@
               "name" : "Longest queue",
               "opens" : "",
               "pill" : "",
-              "text" : "3 waiting",
+              "text" : "6 waiting",
               "tone" : "amber"
             },
             {
@@ -1530,7 +1660,7 @@
               "name" : "Fastest",
               "opens" : "",
               "pill" : "",
-              "text" : "48 tok\/s",
+              "text" : "64 tok\/s",
               "tone" : "blue"
             },
             {
@@ -1546,9 +1676,9 @@
           "title" : "The last hour"
         }
       ],
-      "state" : "2 of 4 desks busy · 3 waiting · 48 tok\/s",
-      "subtitle" : "llama.cpp · 127.0.0.1:8080 · forge",
-      "title" : "qwen3-32b",
+      "state" : "4 of 4 desks busy · 6 waiting · 64 tok\/s",
+      "subtitle" : "llama.cpp · 127.0.0.1:8080 · Forge",
+      "title" : "Qwen3-Coder-30B",
       "tone" : "amber",
       "trouble" : "Requests are waiting in line"
     },
@@ -1557,7 +1687,7 @@
       "badges" : [
 
       ],
-      "id" : "here|127.0.0.1:8000|oMLX",
+      "id" : "here|127.0.0.1:1234|LM Studio",
       "kind" : "facility",
       "lab" : "",
       "sections" : [
@@ -1572,7 +1702,7 @@
               "name" : "Engine",
               "opens" : "",
               "pill" : "",
-              "text" : "oMLX",
+              "text" : "LM Studio",
               "tone" : "ink"
             },
             {
@@ -1581,7 +1711,7 @@
               "name" : "Address",
               "opens" : "",
               "pill" : "",
-              "text" : "127.0.0.1:8000",
+              "text" : "127.0.0.1:1234",
               "tone" : "ink"
             },
             {
@@ -1590,385 +1720,7 @@
               "name" : "Machine",
               "opens" : "",
               "pill" : "",
-              "text" : "forge",
-              "tone" : "ink"
-            },
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "State",
-              "opens" : "",
-              "pill" : "",
-              "text" : "Answering",
-              "tone" : "violet"
-            },
-            {
-              "detail" : "What the engine reports decides which parts of the building are drawn.",
-              "known" : true,
-              "name" : "The room can show",
-              "opens" : "",
-              "pill" : "",
-              "text" : "what it is doing, but not in how many places",
-              "tone" : "blue"
-            }
-          ],
-          "title" : "Overview"
-        },
-        {
-          "empty" : "",
-          "id" : "activity",
-          "note" : "",
-          "rows" : [
-            {
-              "detail" : "From oMLX \/api\/status.",
-              "known" : true,
-              "name" : "Answering",
-              "opens" : "",
-              "pill" : "",
-              "text" : "1",
-              "tone" : "violet"
-            },
-            {
-              "detail" : "This engine never reports it.",
-              "known" : false,
-              "name" : "Serves at once",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            },
-            {
-              "detail" : "The engine usually reports it, but didn't answer with it this time.",
-              "known" : false,
-              "name" : "Waiting",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            },
-            {
-              "detail" : "From oMLX's admin API.",
-              "known" : true,
-              "name" : "Writing",
-              "opens" : "",
-              "pill" : "",
-              "text" : "22 tok\/s",
-              "tone" : "blue"
-            },
-            {
-              "detail" : "The engine usually reports it, but didn't answer with it this time.",
-              "known" : false,
-              "name" : "Reading the prompt",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            },
-            {
-              "detail" : "From oMLX \/api\/status.",
-              "known" : true,
-              "name" : "Context used",
-              "opens" : "",
-              "pill" : "",
-              "text" : "21%",
-              "tone" : "blue"
-            },
-            {
-              "detail" : "From oMLX \/api\/status.",
-              "known" : true,
-              "name" : "From the cache",
-              "opens" : "",
-              "pill" : "",
-              "text" : "33% of the prompt",
-              "tone" : "green"
-            }
-          ],
-          "title" : "Right now"
-        },
-        {
-          "empty" : "This engine reports no loaded model.",
-          "id" : "models",
-          "note" : "",
-          "rows" : [
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "gemma-3-12b",
-              "opens" : "",
-              "pill" : "",
-              "text" : "answering · 8.4 GB · 21% of its context · 22 tok\/s",
-              "tone" : "violet"
-            },
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "phi-4",
-              "opens" : "",
-              "pill" : "",
-              "text" : "loaded · 5.1 GB · 16k context",
-              "tone" : "green"
-            }
-          ],
-          "title" : "Models loaded"
-        },
-        {
-          "empty" : "No request has been timed here in the last hour. Tokenmeter times a request when the engine lists it, or when the request goes through its proxy.",
-          "id" : "performance",
-          "note" : "",
-          "rows" : [
-            {
-              "detail" : "From oMLX \/api\/status.",
-              "known" : true,
-              "name" : "Finished since it started",
-              "opens" : "",
-              "pill" : "",
-              "text" : "226",
-              "tone" : "green"
-            }
-          ],
-          "title" : "Performance, the last hour"
-        },
-        {
-          "empty" : "",
-          "id" : "resources",
-          "note" : "",
-          "rows" : [
-            {
-              "detail" : "From oMLX \/api\/status.",
-              "known" : true,
-              "name" : "Model memory",
-              "opens" : "",
-              "pill" : "",
-              "text" : "13.5 GB",
-              "tone" : "violet"
-            },
-            {
-              "detail" : "From the machine's memory.",
-              "known" : true,
-              "name" : "Machine memory",
-              "opens" : "",
-              "pill" : "",
-              "text" : "64% in use",
-              "tone" : "violet"
-            },
-            {
-              "detail" : "From the machine's graphics card.",
-              "known" : true,
-              "name" : "Graphics card",
-              "opens" : "",
-              "pill" : "",
-              "text" : "62%",
-              "tone" : "blue"
-            },
-            {
-              "detail" : "From the machine's power sensors.",
-              "known" : true,
-              "name" : "Power",
-              "opens" : "",
-              "pill" : "",
-              "text" : "96 W",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "This machine doesn't report it.",
-              "known" : false,
-              "name" : "Hottest sensor",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            }
-          ],
-          "title" : "Memory and the machine"
-        },
-        {
-          "empty" : "Nothing in the last day. An engine that lists its finished requests fills this; for one that doesn't, Tokenmeter's proxy can.",
-          "id" : "requests",
-          "note" : "",
-          "rows" : [
-
-          ],
-          "title" : "Recent requests"
-        },
-        {
-          "empty" : "",
-          "id" : "telemetry",
-          "note" : "Tokenmeter draws a part of the building only when the engine reports it. This is the whole list for oMLX.",
-          "rows" : [
-            {
-              "detail" : "From oMLX \/api\/status.",
-              "known" : true,
-              "name" : "Requests being answered",
-              "opens" : "",
-              "pill" : "Reported",
-              "text" : "1",
-              "tone" : "green"
-            },
-            {
-              "detail" : "oMLX takes every request that arrives; it has no slot limit to report.",
-              "known" : false,
-              "name" : "How many at once",
-              "opens" : "",
-              "pill" : "Not supported",
-              "text" : "never",
-              "tone" : "grey"
-            },
-            {
-              "detail" : "It usually comes from oMLX \/api\/status.",
-              "known" : false,
-              "name" : "Requests waiting",
-              "opens" : "",
-              "pill" : "Unavailable",
-              "text" : "not this time",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "From oMLX's admin API.",
-              "known" : true,
-              "name" : "Tokens a second",
-              "opens" : "",
-              "pill" : "Reported",
-              "text" : "22",
-              "tone" : "green"
-            },
-            {
-              "detail" : "From oMLX \/api\/status.",
-              "known" : true,
-              "name" : "Requests finished",
-              "opens" : "",
-              "pill" : "Reported",
-              "text" : "226",
-              "tone" : "green"
-            },
-            {
-              "detail" : "From oMLX \/api\/status.",
-              "known" : true,
-              "name" : "Memory held",
-              "opens" : "",
-              "pill" : "Reported",
-              "text" : "13.5 GB",
-              "tone" : "green"
-            },
-            {
-              "detail" : "From oMLX \/api\/status.",
-              "known" : true,
-              "name" : "Context used",
-              "opens" : "",
-              "pill" : "Reported",
-              "text" : "21%",
-              "tone" : "green"
-            },
-            {
-              "detail" : "From oMLX \/api\/status.",
-              "known" : true,
-              "name" : "Prompt cache",
-              "opens" : "",
-              "pill" : "Reported",
-              "text" : "33%",
-              "tone" : "green"
-            },
-            {
-              "detail" : "It usually comes from oMLX's usage history.",
-              "known" : false,
-              "name" : "Each request listed",
-              "opens" : "",
-              "pill" : "Unavailable",
-              "text" : "not this time",
-              "tone" : "amber"
-            }
-          ],
-          "title" : "What this engine reports"
-        },
-        {
-          "empty" : "Nothing recorded yet. The first moment goes in at the next poll.",
-          "id" : "trends",
-          "note" : "From the Machine Room's own history, which is recorded whether the page is open or not.",
-          "rows" : [
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "Busiest",
-              "opens" : "",
-              "pill" : "",
-              "text" : "1 at once, 365 days ago",
-              "tone" : "violet"
-            },
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "Fastest",
-              "opens" : "",
-              "pill" : "",
-              "text" : "22 tok\/s",
-              "tone" : "blue"
-            },
-            {
-              "detail" : "A moment is recorded whenever something changed.",
-              "known" : true,
-              "name" : "Answering",
-              "opens" : "",
-              "pill" : "",
-              "text" : "2 of the 2 moments recorded",
-              "tone" : "green"
-            },
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "Models held",
-              "opens" : "",
-              "pill" : "",
-              "text" : "gemma-3-12b, phi-4",
-              "tone" : "ink"
-            }
-          ],
-          "title" : "The last hour"
-        }
-      ],
-      "state" : "1 being answered · 22 tok\/s",
-      "subtitle" : "oMLX · 127.0.0.1:8000 · forge",
-      "title" : "gemma-3-12b +1",
-      "tone" : "violet",
-      "trouble" : ""
-    },
-    {
-      "advice" : "",
-      "badges" : [
-
-      ],
-      "id" : "here|127.0.0.1:11434|Ollama",
-      "kind" : "facility",
-      "lab" : "",
-      "sections" : [
-        {
-          "empty" : "",
-          "id" : "overview",
-          "note" : "",
-          "rows" : [
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "Engine",
-              "opens" : "",
-              "pill" : "",
-              "text" : "Ollama",
-              "tone" : "ink"
-            },
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "Address",
-              "opens" : "",
-              "pill" : "",
-              "text" : "127.0.0.1:11434",
-              "tone" : "ink"
-            },
-            {
-              "detail" : "This machine.",
-              "known" : true,
-              "name" : "Machine",
-              "opens" : "",
-              "pill" : "",
-              "text" : "forge",
+              "text" : "Forge",
               "tone" : "ink"
             },
             {
@@ -2007,7 +1759,7 @@
               "tone" : "grey"
             },
             {
-              "detail" : "This engine never reports it.",
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
               "known" : false,
               "name" : "Serves at once",
               "opens" : "",
@@ -2071,10 +1823,10 @@
             {
               "detail" : "",
               "known" : true,
-              "name" : "llama3.1:8b",
+              "name" : "Phi-4-mini",
               "opens" : "",
               "pill" : "",
-              "text" : "loaded · 7.5 GB · 8k context",
+              "text" : "loaded · 3.1 GB · 16k context",
               "tone" : "green"
             }
           ],
@@ -2103,12 +1855,12 @@
           "note" : "",
           "rows" : [
             {
-              "detail" : "From Ollama \/api\/ps.",
+              "detail" : "From LM Studio \/api\/v1\/models.",
               "known" : true,
               "name" : "Model memory",
               "opens" : "",
               "pill" : "",
-              "text" : "7.5 GB",
+              "text" : "3.1 GB",
               "tone" : "violet"
             },
             {
@@ -2126,7 +1878,7 @@
               "name" : "Graphics card",
               "opens" : "",
               "pill" : "",
-              "text" : "62%",
+              "text" : "78%",
               "tone" : "blue"
             },
             {
@@ -2135,17 +1887,17 @@
               "name" : "Power",
               "opens" : "",
               "pill" : "",
-              "text" : "96 W",
+              "text" : "412 W",
               "tone" : "amber"
             },
             {
-              "detail" : "This machine doesn't report it.",
-              "known" : false,
+              "detail" : "From the machine's temperature sensors.",
+              "known" : true,
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
+              "text" : "61°C",
+              "tone" : "red"
             }
           ],
           "title" : "Memory and the machine"
@@ -2162,10 +1914,10 @@
         {
           "empty" : "",
           "id" : "telemetry",
-          "note" : "Tokenmeter draws a part of the building only when the engine reports it. This is the whole list for Ollama.",
+          "note" : "Tokenmeter draws a part of the building only when the engine reports it. This is the whole list for LM Studio.",
           "rows" : [
             {
-              "detail" : "Ollama's \/api\/ps lists the models in memory, not the requests on them. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+              "detail" : "LM Studio reports the loaded models, not the requests on them. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
               "known" : false,
               "name" : "Requests being answered",
               "opens" : "",
@@ -2174,16 +1926,16 @@
               "tone" : "grey"
             },
             {
-              "detail" : "Ollama reports no slot limit (OLLAMA_NUM_PARALLEL isn't in its API).",
+              "detail" : "It usually comes from LM Studio \/api\/v1\/models.",
               "known" : false,
               "name" : "How many at once",
               "opens" : "",
-              "pill" : "Not supported",
-              "text" : "never",
-              "tone" : "grey"
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
             },
             {
-              "detail" : "Ollama reports no queue.",
+              "detail" : "LM Studio reports no queue.",
               "known" : false,
               "name" : "Requests waiting",
               "opens" : "",
@@ -2192,7 +1944,7 @@
               "tone" : "grey"
             },
             {
-              "detail" : "Ollama reports no speed. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+              "detail" : "LM Studio reports no speed. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
               "known" : false,
               "name" : "Tokens a second",
               "opens" : "",
@@ -2201,7 +1953,7 @@
               "tone" : "grey"
             },
             {
-              "detail" : "Ollama keeps no request counter.",
+              "detail" : "LM Studio keeps no request counter.",
               "known" : false,
               "name" : "Requests finished",
               "opens" : "",
@@ -2210,16 +1962,16 @@
               "tone" : "grey"
             },
             {
-              "detail" : "From Ollama \/api\/ps.",
+              "detail" : "From LM Studio \/api\/v1\/models.",
               "known" : true,
               "name" : "Memory held",
               "opens" : "",
               "pill" : "Reported",
-              "text" : "7.5 GB",
+              "text" : "3.1 GB",
               "tone" : "green"
             },
             {
-              "detail" : "It usually comes from Ollama \/api\/ps.",
+              "detail" : "It usually comes from LM Studio \/api\/v1\/models.",
               "known" : false,
               "name" : "Context used",
               "opens" : "",
@@ -2228,7 +1980,7 @@
               "tone" : "amber"
             },
             {
-              "detail" : "Ollama reports nothing about the prompt cache.",
+              "detail" : "LM Studio reports nothing about the prompt cache.",
               "known" : false,
               "name" : "Prompt cache",
               "opens" : "",
@@ -2267,8 +2019,8 @@
         }
       ],
       "state" : "loaded · activity not reported",
-      "subtitle" : "Ollama · 127.0.0.1:11434 · forge",
-      "title" : "llama3.1:8b",
+      "subtitle" : "LM Studio · 127.0.0.1:1234 · Forge",
+      "title" : "Phi-4-mini",
       "tone" : "green",
       "trouble" : ""
     },
@@ -2277,7 +2029,7 @@
       "badges" : [
 
       ],
-      "id" : "studio.local|studio.local:8081|Strata",
+      "id" : "here|127.0.0.1:8000|vLLM",
       "kind" : "facility",
       "lab" : "",
       "sections" : [
@@ -2292,7 +2044,7 @@
               "name" : "Engine",
               "opens" : "",
               "pill" : "",
-              "text" : "Strata",
+              "text" : "vLLM",
               "tone" : "ink"
             },
             {
@@ -2301,16 +2053,16 @@
               "name" : "Address",
               "opens" : "",
               "pill" : "",
-              "text" : "studio.local:8081",
+              "text" : "127.0.0.1:8000",
               "tone" : "ink"
             },
             {
-              "detail" : "A connected machine.",
+              "detail" : "This machine.",
               "known" : true,
               "name" : "Machine",
               "opens" : "",
               "pill" : "",
-              "text" : "studio",
+              "text" : "Forge",
               "tone" : "ink"
             },
             {
@@ -2340,16 +2092,16 @@
           "note" : "",
           "rows" : [
             {
-              "detail" : "From Strata \/metrics.",
+              "detail" : "From vLLM \/metrics.",
               "known" : true,
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "6",
+              "text" : "3",
               "tone" : "violet"
             },
             {
-              "detail" : "From Strata \/metrics (slots).",
+              "detail" : "From the engine's slot limit.",
               "known" : true,
               "name" : "Serves at once",
               "opens" : "",
@@ -2358,21 +2110,21 @@
               "tone" : "violet"
             },
             {
-              "detail" : "The engine usually reports it, but didn't answer with it this time.",
-              "known" : false,
+              "detail" : "From vLLM \/metrics.",
+              "known" : true,
               "name" : "Waiting",
               "opens" : "",
               "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
+              "text" : "0",
+              "tone" : "amber"
             },
             {
-              "detail" : "From Strata \/metrics.",
+              "detail" : "From vLLM \/metrics.",
               "known" : true,
               "name" : "Writing",
               "opens" : "",
               "pill" : "",
-              "text" : "61 tok\/s",
+              "text" : "143 tok\/s",
               "tone" : "blue"
             },
             {
@@ -2385,21 +2137,21 @@
               "tone" : "grey"
             },
             {
-              "detail" : "From Strata \/metrics.",
+              "detail" : "From vLLM \/metrics.",
               "known" : true,
               "name" : "Context used",
               "opens" : "",
               "pill" : "",
-              "text" : "58%",
+              "text" : "21%",
               "tone" : "blue"
             },
             {
-              "detail" : "From Strata \/metrics.",
+              "detail" : "From vLLM \/metrics.",
               "known" : true,
               "name" : "From the cache",
               "opens" : "",
               "pill" : "",
-              "text" : "47% of the prompt",
+              "text" : "33% of the prompt",
               "tone" : "green"
             }
           ],
@@ -2413,27 +2165,27 @@
             {
               "detail" : "",
               "known" : true,
-              "name" : "deepseek-r1-70b",
+              "name" : "Gemma-3-12B",
               "opens" : "",
               "pill" : "",
-              "text" : "answering · 41.2 GB · 58% of its context · 61 tok\/s",
+              "text" : "answering · 13.2 GB · 21% of its context · 143 tok\/s",
               "tone" : "violet"
             }
           ],
           "title" : "Models loaded"
         },
         {
-          "empty" : "Requests on a connected machine are timed on that machine.",
+          "empty" : "No request has been timed here in the last hour. Tokenmeter times a request when the engine lists it, or when the request goes through its proxy.",
           "id" : "performance",
           "note" : "",
           "rows" : [
             {
-              "detail" : "From Strata \/metrics.",
+              "detail" : "From vLLM \/metrics.",
               "known" : true,
               "name" : "Finished since it started",
               "opens" : "",
               "pill" : "",
-              "text" : "1204",
+              "text" : "5310",
               "tone" : "green"
             }
           ],
@@ -2445,12 +2197,12 @@
           "note" : "",
           "rows" : [
             {
-              "detail" : "From Strata \/metrics.",
+              "detail" : "From vLLM \/metrics.",
               "known" : true,
               "name" : "Model memory",
               "opens" : "",
               "pill" : "",
-              "text" : "41.2 GB",
+              "text" : "13.2 GB",
               "tone" : "violet"
             },
             {
@@ -2468,7 +2220,7 @@
               "name" : "Graphics card",
               "opens" : "",
               "pill" : "",
-              "text" : "88%",
+              "text" : "78%",
               "tone" : "blue"
             },
             {
@@ -2477,17 +2229,386 @@
               "name" : "Power",
               "opens" : "",
               "pill" : "",
-              "text" : "310 W",
+              "text" : "412 W",
               "tone" : "amber"
             },
             {
-              "detail" : "This machine doesn't report it.",
-              "known" : false,
+              "detail" : "From the machine's temperature sensors.",
+              "known" : true,
               "name" : "Hottest sensor",
+              "opens" : "",
+              "pill" : "",
+              "text" : "61°C",
+              "tone" : "red"
+            }
+          ],
+          "title" : "Memory and the machine"
+        },
+        {
+          "empty" : "Nothing in the last day. An engine that lists its finished requests fills this; for one that doesn't, Tokenmeter's proxy can.",
+          "id" : "requests",
+          "note" : "",
+          "rows" : [
+
+          ],
+          "title" : "Recent requests"
+        },
+        {
+          "empty" : "",
+          "id" : "telemetry",
+          "note" : "Tokenmeter draws a part of the building only when the engine reports it. This is the whole list for vLLM.",
+          "rows" : [
+            {
+              "detail" : "From vLLM \/metrics.",
+              "known" : true,
+              "name" : "Requests being answered",
+              "opens" : "",
+              "pill" : "Reported",
+              "text" : "3",
+              "tone" : "green"
+            },
+            {
+              "detail" : "From the engine's slot limit.",
+              "known" : true,
+              "name" : "How many at once",
+              "opens" : "",
+              "pill" : "Reported",
+              "text" : "8",
+              "tone" : "green"
+            },
+            {
+              "detail" : "From vLLM \/metrics.",
+              "known" : true,
+              "name" : "Requests waiting",
+              "opens" : "",
+              "pill" : "Reported",
+              "text" : "0",
+              "tone" : "green"
+            },
+            {
+              "detail" : "From vLLM \/metrics.",
+              "known" : true,
+              "name" : "Tokens a second",
+              "opens" : "",
+              "pill" : "Reported",
+              "text" : "143",
+              "tone" : "green"
+            },
+            {
+              "detail" : "From vLLM \/metrics.",
+              "known" : true,
+              "name" : "Requests finished",
+              "opens" : "",
+              "pill" : "Reported",
+              "text" : "5310",
+              "tone" : "green"
+            },
+            {
+              "detail" : "From vLLM \/metrics.",
+              "known" : true,
+              "name" : "Memory held",
+              "opens" : "",
+              "pill" : "Reported",
+              "text" : "13.2 GB",
+              "tone" : "green"
+            },
+            {
+              "detail" : "From vLLM \/metrics.",
+              "known" : true,
+              "name" : "Context used",
+              "opens" : "",
+              "pill" : "Reported",
+              "text" : "21%",
+              "tone" : "green"
+            },
+            {
+              "detail" : "From vLLM \/metrics.",
+              "known" : true,
+              "name" : "Prompt cache",
+              "opens" : "",
+              "pill" : "Reported",
+              "text" : "33%",
+              "tone" : "green"
+            },
+            {
+              "detail" : "",
+              "known" : false,
+              "name" : "Each request listed",
+              "opens" : "",
+              "pill" : "Not supported",
+              "text" : "never",
+              "tone" : "grey"
+            }
+          ],
+          "title" : "What this engine reports"
+        },
+        {
+          "empty" : "Nothing recorded yet. The first moment goes in at the next poll.",
+          "id" : "trends",
+          "note" : "From the Machine Room's own history, which is recorded whether the page is open or not.",
+          "rows" : [
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Busiest",
+              "opens" : "",
+              "pill" : "",
+              "text" : "3 at once, 365 days ago",
+              "tone" : "violet"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Longest queue",
+              "opens" : "",
+              "pill" : "",
+              "text" : "never queued",
+              "tone" : "green"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Fastest",
+              "opens" : "",
+              "pill" : "",
+              "text" : "143 tok\/s",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "A moment is recorded whenever something changed.",
+              "known" : true,
+              "name" : "Answering",
+              "opens" : "",
+              "pill" : "",
+              "text" : "2 of the 2 moments recorded",
+              "tone" : "green"
+            }
+          ],
+          "title" : "The last hour"
+        }
+      ],
+      "state" : "3 of 8 desks busy · 143 tok\/s",
+      "subtitle" : "vLLM · 127.0.0.1:8000 · Forge",
+      "title" : "Gemma-3-12B",
+      "tone" : "violet",
+      "trouble" : ""
+    },
+    {
+      "advice" : "",
+      "badges" : [
+
+      ],
+      "id" : "studio.local|studio.local:8000|Kapitsa",
+      "kind" : "facility",
+      "lab" : "",
+      "sections" : [
+        {
+          "empty" : "",
+          "id" : "overview",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Engine",
+              "opens" : "",
+              "pill" : "",
+              "text" : "Kapitsa",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Address",
+              "opens" : "",
+              "pill" : "",
+              "text" : "studio.local:8000",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "A connected machine.",
+              "known" : true,
+              "name" : "Machine",
+              "opens" : "",
+              "pill" : "",
+              "text" : "Studio",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "State",
+              "opens" : "",
+              "pill" : "",
+              "text" : "Answering",
+              "tone" : "violet"
+            },
+            {
+              "detail" : "What the engine reports decides which parts of the building are drawn.",
+              "known" : true,
+              "name" : "The room can show",
+              "opens" : "",
+              "pill" : "",
+              "text" : "what it is doing, but not in how many places",
+              "tone" : "blue"
+            }
+          ],
+          "title" : "Overview"
+        },
+        {
+          "empty" : "",
+          "id" : "activity",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+              "known" : false,
+              "name" : "Answering",
               "opens" : "",
               "pill" : "",
               "text" : "—",
               "tone" : "grey"
+            },
+            {
+              "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+              "known" : false,
+              "name" : "Serves at once",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+              "known" : false,
+              "name" : "Waiting",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "From Kapitsa's control socket, or its log.",
+              "known" : true,
+              "name" : "Writing",
+              "opens" : "",
+              "pill" : "",
+              "text" : "40 tok\/s",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Reading the prompt",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Context used",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "From the cache",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            }
+          ],
+          "title" : "Right now"
+        },
+        {
+          "empty" : "This engine reports no loaded model.",
+          "id" : "models",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "DeepSeek-R2-70B",
+              "opens" : "",
+              "pill" : "",
+              "text" : "answering · 44.1 GB · 64k context · 40 tok\/s",
+              "tone" : "violet"
+            }
+          ],
+          "title" : "Models loaded"
+        },
+        {
+          "empty" : "Requests on a connected machine are timed on that machine.",
+          "id" : "performance",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+              "known" : false,
+              "name" : "Finished since it started",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            }
+          ],
+          "title" : "Performance, the last hour"
+        },
+        {
+          "empty" : "",
+          "id" : "resources",
+          "note" : "The machine is slowing itself down to cool off, so speeds here are lower than the hardware can do.",
+          "rows" : [
+            {
+              "detail" : "From Kapitsa's control socket.",
+              "known" : true,
+              "name" : "Model memory",
+              "opens" : "",
+              "pill" : "",
+              "text" : "44.1 GB",
+              "tone" : "violet"
+            },
+            {
+              "detail" : "From the machine's memory.",
+              "known" : true,
+              "name" : "Machine memory",
+              "opens" : "",
+              "pill" : "",
+              "text" : "64% in use",
+              "tone" : "violet"
+            },
+            {
+              "detail" : "From the machine's graphics card.",
+              "known" : true,
+              "name" : "Graphics card",
+              "opens" : "",
+              "pill" : "",
+              "text" : "93%",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "From the machine's power sensors.",
+              "known" : true,
+              "name" : "Power",
+              "opens" : "",
+              "pill" : "",
+              "text" : "148 W",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "From the machine's temperature sensors.",
+              "known" : true,
+              "name" : "Hottest sensor",
+              "opens" : "",
+              "pill" : "",
+              "text" : "97°C",
+              "tone" : "red"
             }
           ],
           "title" : "Memory and the machine"
@@ -2504,82 +2625,82 @@
         {
           "empty" : "",
           "id" : "telemetry",
-          "note" : "Tokenmeter draws a part of the building only when the engine reports it. This is the whole list for Strata.",
+          "note" : "Tokenmeter draws a part of the building only when the engine reports it. This is the whole list for Kapitsa.",
           "rows" : [
             {
-              "detail" : "From Strata \/metrics.",
-              "known" : true,
+              "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+              "known" : false,
               "name" : "Requests being answered",
               "opens" : "",
-              "pill" : "Reported",
-              "text" : "6",
-              "tone" : "green"
+              "pill" : "Not switched on",
+              "text" : "switch it on",
+              "tone" : "blue"
             },
             {
-              "detail" : "From Strata \/metrics (slots).",
-              "known" : true,
+              "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+              "known" : false,
               "name" : "How many at once",
               "opens" : "",
+              "pill" : "Not switched on",
+              "text" : "switch it on",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+              "known" : false,
+              "name" : "Requests waiting",
+              "opens" : "",
+              "pill" : "Not switched on",
+              "text" : "switch it on",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "From Kapitsa's control socket, or its log.",
+              "known" : true,
+              "name" : "Tokens a second",
+              "opens" : "",
               "pill" : "Reported",
-              "text" : "8",
+              "text" : "40",
               "tone" : "green"
             },
             {
-              "detail" : "It usually comes from Strata \/metrics.",
+              "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
               "known" : false,
-              "name" : "Requests waiting",
+              "name" : "Requests finished",
+              "opens" : "",
+              "pill" : "Not switched on",
+              "text" : "switch it on",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "From Kapitsa's control socket.",
+              "known" : true,
+              "name" : "Memory held",
+              "opens" : "",
+              "pill" : "Reported",
+              "text" : "44.1 GB",
+              "tone" : "green"
+            },
+            {
+              "detail" : "It usually comes from Kapitsa's control socket.",
+              "known" : false,
+              "name" : "Context used",
               "opens" : "",
               "pill" : "Unavailable",
               "text" : "not this time",
               "tone" : "amber"
             },
             {
-              "detail" : "From Strata \/metrics.",
-              "known" : true,
-              "name" : "Tokens a second",
-              "opens" : "",
-              "pill" : "Reported",
-              "text" : "61",
-              "tone" : "green"
-            },
-            {
-              "detail" : "From Strata \/metrics.",
-              "known" : true,
-              "name" : "Requests finished",
-              "opens" : "",
-              "pill" : "Reported",
-              "text" : "1204",
-              "tone" : "green"
-            },
-            {
-              "detail" : "From Strata \/metrics.",
-              "known" : true,
-              "name" : "Memory held",
-              "opens" : "",
-              "pill" : "Reported",
-              "text" : "41.2 GB",
-              "tone" : "green"
-            },
-            {
-              "detail" : "From Strata \/metrics.",
-              "known" : true,
-              "name" : "Context used",
-              "opens" : "",
-              "pill" : "Reported",
-              "text" : "58%",
-              "tone" : "green"
-            },
-            {
-              "detail" : "From Strata \/metrics.",
-              "known" : true,
+              "detail" : "It usually comes from Kapitsa's control socket.",
+              "known" : false,
               "name" : "Prompt cache",
               "opens" : "",
-              "pill" : "Reported",
-              "text" : "47%",
-              "tone" : "green"
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
             },
             {
-              "detail" : "It usually comes from Strata's recent requests.",
+              "detail" : "It usually comes from Kapitsa's control socket.",
               "known" : false,
               "name" : "Each request listed",
               "opens" : "",
@@ -2598,19 +2719,10 @@
             {
               "detail" : "",
               "known" : true,
-              "name" : "Busiest",
-              "opens" : "",
-              "pill" : "",
-              "text" : "6 at once, 365 days ago",
-              "tone" : "violet"
-            },
-            {
-              "detail" : "",
-              "known" : true,
               "name" : "Fastest",
               "opens" : "",
               "pill" : "",
-              "text" : "61 tok\/s",
+              "text" : "40 tok\/s",
               "tone" : "blue"
             },
             {
@@ -2626,18 +2738,18 @@
           "title" : "The last hour"
         }
       ],
-      "state" : "6 of 8 desks busy · 61 tok\/s",
-      "subtitle" : "Strata · studio.local:8081 · studio",
-      "title" : "deepseek-r1-70b",
+      "state" : "40 tok\/s",
+      "subtitle" : "Kapitsa · studio.local:8000 · Studio",
+      "title" : "DeepSeek-R2-70B",
       "tone" : "violet",
       "trouble" : ""
     },
     {
       "advice" : "",
       "badges" : [
-
+        "Loading"
       ],
-      "id" : "studio.local|studio.local:8002|vLLM",
+      "id" : "studio.local|studio.local:8010|oMLX",
       "kind" : "facility",
       "lab" : "",
       "sections" : [
@@ -2652,7 +2764,7 @@
               "name" : "Engine",
               "opens" : "",
               "pill" : "",
-              "text" : "vLLM",
+              "text" : "oMLX",
               "tone" : "ink"
             },
             {
@@ -2661,7 +2773,7 @@
               "name" : "Address",
               "opens" : "",
               "pill" : "",
-              "text" : "studio.local:8002",
+              "text" : "studio.local:8010",
               "tone" : "ink"
             },
             {
@@ -2670,7 +2782,725 @@
               "name" : "Machine",
               "opens" : "",
               "pill" : "",
-              "text" : "studio",
+              "text" : "Studio",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "State",
+              "opens" : "",
+              "pill" : "",
+              "text" : "Loading the model",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "What the engine reports decides which parts of the building are drawn.",
+              "known" : true,
+              "name" : "The room can show",
+              "opens" : "",
+              "pill" : "",
+              "text" : "that it is loading a model",
+              "tone" : "blue"
+            }
+          ],
+          "title" : "Overview"
+        },
+        {
+          "empty" : "",
+          "id" : "activity",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Answering",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "This engine never reports it.",
+              "known" : false,
+              "name" : "Serves at once",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Waiting",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Writing",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Reading the prompt",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Context used",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "From the cache",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            }
+          ],
+          "title" : "Right now"
+        },
+        {
+          "empty" : "Nothing is loaded while the engine isn't running.",
+          "id" : "models",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Qwen3.8-Flash-Next",
+              "opens" : "",
+              "pill" : "",
+              "text" : "loading",
+              "tone" : "blue"
+            }
+          ],
+          "title" : "Models loaded"
+        },
+        {
+          "empty" : "",
+          "id" : "server",
+          "note" : "One oMLX server holds these models. Each has its own building on the shared pad.",
+          "rows" : [
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "bge-m3-mlx-8bit",
+              "opens" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+              "pill" : "",
+              "text" : "loaded · activity not reported",
+              "tone" : "green"
+            }
+          ],
+          "title" : "Also on this server"
+        },
+        {
+          "empty" : "Requests on a connected machine are timed on that machine.",
+          "id" : "performance",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Finished since it started",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            }
+          ],
+          "title" : "Performance, the last hour"
+        },
+        {
+          "empty" : "",
+          "id" : "resources",
+          "note" : "The machine is slowing itself down to cool off, so speeds here are lower than the hardware can do.",
+          "rows" : [
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Model memory",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "From the machine's memory.",
+              "known" : true,
+              "name" : "Machine memory",
+              "opens" : "",
+              "pill" : "",
+              "text" : "64% in use",
+              "tone" : "violet"
+            },
+            {
+              "detail" : "From the machine's graphics card.",
+              "known" : true,
+              "name" : "Graphics card",
+              "opens" : "",
+              "pill" : "",
+              "text" : "93%",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "From the machine's power sensors.",
+              "known" : true,
+              "name" : "Power",
+              "opens" : "",
+              "pill" : "",
+              "text" : "148 W",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "From the machine's temperature sensors.",
+              "known" : true,
+              "name" : "Hottest sensor",
+              "opens" : "",
+              "pill" : "",
+              "text" : "97°C",
+              "tone" : "red"
+            }
+          ],
+          "title" : "Memory and the machine"
+        },
+        {
+          "empty" : "Requests on a connected machine are listed on that machine.",
+          "id" : "requests",
+          "note" : "",
+          "rows" : [
+
+          ],
+          "title" : "Recent requests"
+        },
+        {
+          "empty" : "",
+          "id" : "telemetry",
+          "note" : "Tokenmeter draws a part of the building only when the engine reports it. This is the whole list for oMLX.",
+          "rows" : [
+            {
+              "detail" : "It usually comes from oMLX \/api\/status.",
+              "known" : false,
+              "name" : "Requests being answered",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "oMLX takes every request that arrives; it has no slot limit to report.",
+              "known" : false,
+              "name" : "How many at once",
+              "opens" : "",
+              "pill" : "Not supported",
+              "text" : "never",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "It usually comes from oMLX \/api\/status.",
+              "known" : false,
+              "name" : "Requests waiting",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "It usually comes from oMLX's admin API.",
+              "known" : false,
+              "name" : "Tokens a second",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "It usually comes from oMLX \/api\/status.",
+              "known" : false,
+              "name" : "Requests finished",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "It usually comes from oMLX \/api\/status.",
+              "known" : false,
+              "name" : "Memory held",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "It usually comes from oMLX \/api\/status.",
+              "known" : false,
+              "name" : "Context used",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "It usually comes from oMLX \/api\/status.",
+              "known" : false,
+              "name" : "Prompt cache",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "It usually comes from oMLX's usage history.",
+              "known" : false,
+              "name" : "Each request listed",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            }
+          ],
+          "title" : "What this engine reports"
+        },
+        {
+          "empty" : "Nothing recorded yet. The first moment goes in at the next poll.",
+          "id" : "trends",
+          "note" : "From the Machine Room's own history, which is recorded whether the page is open or not.",
+          "rows" : [
+            {
+              "detail" : "A moment is recorded whenever something changed.",
+              "known" : true,
+              "name" : "Answering",
+              "opens" : "",
+              "pill" : "",
+              "text" : "0 of the 2 moments recorded",
+              "tone" : "amber"
+            }
+          ],
+          "title" : "The last hour"
+        }
+      ],
+      "state" : "Loading the model",
+      "subtitle" : "oMLX · studio.local:8010 · Studio",
+      "title" : "Qwen3.8-Flash-Next",
+      "tone" : "blue",
+      "trouble" : ""
+    },
+    {
+      "advice" : "",
+      "badges" : [
+
+      ],
+      "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+      "kind" : "facility",
+      "lab" : "",
+      "sections" : [
+        {
+          "empty" : "",
+          "id" : "overview",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Engine",
+              "opens" : "",
+              "pill" : "",
+              "text" : "oMLX",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Address",
+              "opens" : "",
+              "pill" : "",
+              "text" : "studio.local:8010",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "A connected machine.",
+              "known" : true,
+              "name" : "Machine",
+              "opens" : "",
+              "pill" : "",
+              "text" : "Studio",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "State",
+              "opens" : "",
+              "pill" : "",
+              "text" : "Running, nothing asked",
+              "tone" : "green"
+            },
+            {
+              "detail" : "What the engine reports decides which parts of the building are drawn.",
+              "known" : true,
+              "name" : "The room can show",
+              "opens" : "",
+              "pill" : "",
+              "text" : "what it holds, not the work on it",
+              "tone" : "blue"
+            }
+          ],
+          "title" : "Overview"
+        },
+        {
+          "empty" : "",
+          "id" : "activity",
+          "note" : "This engine reports what it holds, not the work on it, so the building shows no desks.",
+          "rows" : [
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Answering",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "This engine never reports it.",
+              "known" : false,
+              "name" : "Serves at once",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Waiting",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Writing",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Reading the prompt",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "Context used",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
+              "known" : false,
+              "name" : "From the cache",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            }
+          ],
+          "title" : "Right now"
+        },
+        {
+          "empty" : "This engine reports no loaded model.",
+          "id" : "models",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "bge-m3-mlx-8bit",
+              "opens" : "",
+              "pill" : "",
+              "text" : "loaded · 1.2 GB · 8k context",
+              "tone" : "green"
+            }
+          ],
+          "title" : "Models loaded"
+        },
+        {
+          "empty" : "",
+          "id" : "server",
+          "note" : "One oMLX server holds these models. Each has its own building on the shared pad.",
+          "rows" : [
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Qwen3.8-Flash-Next",
+              "opens" : "studio.local|studio.local:8010|oMLX",
+              "pill" : "",
+              "text" : "Loading the model",
+              "tone" : "blue"
+            }
+          ],
+          "title" : "Also on this server"
+        },
+        {
+          "empty" : "Requests on a connected machine are timed on that machine.",
+          "id" : "performance",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "From oMLX \/api\/status.",
+              "known" : true,
+              "name" : "Finished since it started",
+              "opens" : "",
+              "pill" : "",
+              "text" : "42",
+              "tone" : "green"
+            }
+          ],
+          "title" : "Performance, the last hour"
+        },
+        {
+          "empty" : "",
+          "id" : "resources",
+          "note" : "The machine is slowing itself down to cool off, so speeds here are lower than the hardware can do.",
+          "rows" : [
+            {
+              "detail" : "From oMLX \/api\/status.",
+              "known" : true,
+              "name" : "Model memory",
+              "opens" : "",
+              "pill" : "",
+              "text" : "1.2 GB",
+              "tone" : "violet"
+            },
+            {
+              "detail" : "From the machine's memory.",
+              "known" : true,
+              "name" : "Machine memory",
+              "opens" : "",
+              "pill" : "",
+              "text" : "64% in use",
+              "tone" : "violet"
+            },
+            {
+              "detail" : "From the machine's graphics card.",
+              "known" : true,
+              "name" : "Graphics card",
+              "opens" : "",
+              "pill" : "",
+              "text" : "93%",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "From the machine's power sensors.",
+              "known" : true,
+              "name" : "Power",
+              "opens" : "",
+              "pill" : "",
+              "text" : "148 W",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "From the machine's temperature sensors.",
+              "known" : true,
+              "name" : "Hottest sensor",
+              "opens" : "",
+              "pill" : "",
+              "text" : "97°C",
+              "tone" : "red"
+            }
+          ],
+          "title" : "Memory and the machine"
+        },
+        {
+          "empty" : "Requests on a connected machine are listed on that machine.",
+          "id" : "requests",
+          "note" : "",
+          "rows" : [
+
+          ],
+          "title" : "Recent requests"
+        },
+        {
+          "empty" : "",
+          "id" : "telemetry",
+          "note" : "Tokenmeter draws a part of the building only when the engine reports it. This is the whole list for oMLX.",
+          "rows" : [
+            {
+              "detail" : "It usually comes from oMLX \/api\/status.",
+              "known" : false,
+              "name" : "Requests being answered",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "oMLX takes every request that arrives; it has no slot limit to report.",
+              "known" : false,
+              "name" : "How many at once",
+              "opens" : "",
+              "pill" : "Not supported",
+              "text" : "never",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "It usually comes from oMLX \/api\/status.",
+              "known" : false,
+              "name" : "Requests waiting",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "It usually comes from oMLX's admin API.",
+              "known" : false,
+              "name" : "Tokens a second",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "From oMLX \/api\/status.",
+              "known" : true,
+              "name" : "Requests finished",
+              "opens" : "",
+              "pill" : "Reported",
+              "text" : "42",
+              "tone" : "green"
+            },
+            {
+              "detail" : "From oMLX \/api\/status.",
+              "known" : true,
+              "name" : "Memory held",
+              "opens" : "",
+              "pill" : "Reported",
+              "text" : "1.2 GB",
+              "tone" : "green"
+            },
+            {
+              "detail" : "It usually comes from oMLX \/api\/status.",
+              "known" : false,
+              "name" : "Context used",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "It usually comes from oMLX \/api\/status.",
+              "known" : false,
+              "name" : "Prompt cache",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "It usually comes from oMLX's usage history.",
+              "known" : false,
+              "name" : "Each request listed",
+              "opens" : "",
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
+            }
+          ],
+          "title" : "What this engine reports"
+        },
+        {
+          "empty" : "Nothing recorded yet. The first moment goes in at the next poll.",
+          "id" : "trends",
+          "note" : "From the Machine Room's own history, which is recorded whether the page is open or not.",
+          "rows" : [
+            {
+              "detail" : "A moment is recorded whenever something changed.",
+              "known" : true,
+              "name" : "Answering",
+              "opens" : "",
+              "pill" : "",
+              "text" : "2 of the 2 moments recorded",
+              "tone" : "green"
+            }
+          ],
+          "title" : "The last hour"
+        }
+      ],
+      "state" : "loaded · activity not reported",
+      "subtitle" : "oMLX · studio.local:8010 · Studio",
+      "title" : "bge-m3-mlx-8bit",
+      "tone" : "green",
+      "trouble" : ""
+    },
+    {
+      "advice" : "",
+      "badges" : [
+
+      ],
+      "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+      "kind" : "facility",
+      "lab" : "",
+      "sections" : [
+        {
+          "empty" : "",
+          "id" : "overview",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Engine",
+              "opens" : "",
+              "pill" : "",
+              "text" : "llama.cpp",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Address",
+              "opens" : "",
+              "pill" : "",
+              "text" : "192.168.1.40:8080",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "A connected machine.",
+              "known" : true,
+              "name" : "Machine",
+              "opens" : "",
+              "pill" : "",
+              "text" : "Rack box",
               "tone" : "ink"
             },
             {
@@ -2680,6 +3510,15 @@
               "opens" : "",
               "pill" : "",
               "text" : "Not running",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Last answered",
+              "opens" : "",
+              "pill" : "",
+              "text" : "365 days ago",
               "tone" : "grey"
             },
             {
@@ -2709,7 +3548,7 @@
               "tone" : "grey"
             },
             {
-              "detail" : "This engine never reports it.",
+              "detail" : "The engine usually reports it, but didn't answer with it this time.",
               "known" : false,
               "name" : "Serves at once",
               "opens" : "",
@@ -2773,7 +3612,7 @@
             {
               "detail" : "",
               "known" : true,
-              "name" : "mixtral-8x7b",
+              "name" : "Coder",
               "opens" : "",
               "pill" : "",
               "text" : "loaded",
@@ -2814,376 +3653,34 @@
               "tone" : "grey"
             },
             {
-              "detail" : "From the machine's memory.",
-              "known" : true,
+              "detail" : "There is nothing to report here.",
+              "known" : false,
               "name" : "Machine memory",
               "opens" : "",
               "pill" : "",
-              "text" : "64% in use",
-              "tone" : "violet"
+              "text" : "—",
+              "tone" : "grey"
             },
             {
-              "detail" : "From the machine's graphics card.",
-              "known" : true,
+              "detail" : "There is nothing to report here.",
+              "known" : false,
               "name" : "Graphics card",
               "opens" : "",
               "pill" : "",
-              "text" : "88%",
-              "tone" : "blue"
+              "text" : "—",
+              "tone" : "grey"
             },
             {
-              "detail" : "From the machine's power sensors.",
-              "known" : true,
+              "detail" : "There is nothing to report here.",
+              "known" : false,
               "name" : "Power",
               "opens" : "",
               "pill" : "",
-              "text" : "310 W",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "This machine doesn't report it.",
-              "known" : false,
-              "name" : "Hottest sensor",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            }
-          ],
-          "title" : "Memory and the machine"
-        },
-        {
-          "empty" : "Requests on a connected machine are listed on that machine.",
-          "id" : "requests",
-          "note" : "",
-          "rows" : [
-
-          ],
-          "title" : "Recent requests"
-        },
-        {
-          "empty" : "",
-          "id" : "telemetry",
-          "note" : "Tokenmeter draws a part of the building only when the engine reports it. This is the whole list for vLLM.",
-          "rows" : [
-            {
-              "detail" : "It usually comes from vLLM \/metrics.",
-              "known" : false,
-              "name" : "Requests being answered",
-              "opens" : "",
-              "pill" : "Unavailable",
-              "text" : "not this time",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "vLLM reports how many requests it is running, not the limit it was started with.",
-              "known" : false,
-              "name" : "How many at once",
-              "opens" : "",
-              "pill" : "Not supported",
-              "text" : "never",
-              "tone" : "grey"
-            },
-            {
-              "detail" : "It usually comes from vLLM \/metrics.",
-              "known" : false,
-              "name" : "Requests waiting",
-              "opens" : "",
-              "pill" : "Unavailable",
-              "text" : "not this time",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "It usually comes from vLLM \/metrics.",
-              "known" : false,
-              "name" : "Tokens a second",
-              "opens" : "",
-              "pill" : "Unavailable",
-              "text" : "not this time",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "It usually comes from vLLM \/metrics.",
-              "known" : false,
-              "name" : "Requests finished",
-              "opens" : "",
-              "pill" : "Unavailable",
-              "text" : "not this time",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "It usually comes from vLLM \/metrics.",
-              "known" : false,
-              "name" : "Memory held",
-              "opens" : "",
-              "pill" : "Unavailable",
-              "text" : "not this time",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "It usually comes from vLLM \/metrics.",
-              "known" : false,
-              "name" : "Context used",
-              "opens" : "",
-              "pill" : "Unavailable",
-              "text" : "not this time",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "It usually comes from vLLM \/metrics.",
-              "known" : false,
-              "name" : "Prompt cache",
-              "opens" : "",
-              "pill" : "Unavailable",
-              "text" : "not this time",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "",
-              "known" : false,
-              "name" : "Each request listed",
-              "opens" : "",
-              "pill" : "Not supported",
-              "text" : "never",
-              "tone" : "grey"
-            }
-          ],
-          "title" : "What this engine reports"
-        },
-        {
-          "empty" : "Nothing recorded yet. The first moment goes in at the next poll.",
-          "id" : "trends",
-          "note" : "From the Machine Room's own history, which is recorded whether the page is open or not.",
-          "rows" : [
-            {
-              "detail" : "A moment is recorded whenever something changed.",
-              "known" : true,
-              "name" : "Answering",
-              "opens" : "",
-              "pill" : "",
-              "text" : "0 of the 2 moments recorded",
-              "tone" : "amber"
-            }
-          ],
-          "title" : "The last hour"
-        }
-      ],
-      "state" : "Not running",
-      "subtitle" : "vLLM · studio.local:8002 · studio",
-      "title" : "mixtral-8x7b",
-      "tone" : "grey",
-      "trouble" : ""
-    },
-    {
-      "advice" : "",
-      "badges" : [
-        "Loading"
-      ],
-      "id" : "studio.local|studio.local:8083|llama.cpp",
-      "kind" : "facility",
-      "lab" : "",
-      "sections" : [
-        {
-          "empty" : "",
-          "id" : "overview",
-          "note" : "",
-          "rows" : [
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "Engine",
-              "opens" : "",
-              "pill" : "",
-              "text" : "llama.cpp",
-              "tone" : "ink"
-            },
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "Address",
-              "opens" : "",
-              "pill" : "",
-              "text" : "studio.local:8083",
-              "tone" : "ink"
-            },
-            {
-              "detail" : "A connected machine.",
-              "known" : true,
-              "name" : "Machine",
-              "opens" : "",
-              "pill" : "",
-              "text" : "studio",
-              "tone" : "ink"
-            },
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "State",
-              "opens" : "",
-              "pill" : "",
-              "text" : "Loading the model",
-              "tone" : "blue"
-            },
-            {
-              "detail" : "What the engine reports decides which parts of the building are drawn.",
-              "known" : true,
-              "name" : "The room can show",
-              "opens" : "",
-              "pill" : "",
-              "text" : "that it is loading a model",
-              "tone" : "blue"
-            }
-          ],
-          "title" : "Overview"
-        },
-        {
-          "empty" : "",
-          "id" : "activity",
-          "note" : "",
-          "rows" : [
-            {
-              "detail" : "The engine usually reports it, but didn't answer with it this time.",
-              "known" : false,
-              "name" : "Answering",
-              "opens" : "",
-              "pill" : "",
               "text" : "—",
               "tone" : "grey"
             },
             {
-              "detail" : "From llama.cpp \/props.",
-              "known" : true,
-              "name" : "Serves at once",
-              "opens" : "",
-              "pill" : "",
-              "text" : "2",
-              "tone" : "violet"
-            },
-            {
-              "detail" : "The engine usually reports it, but didn't answer with it this time.",
-              "known" : false,
-              "name" : "Waiting",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            },
-            {
-              "detail" : "The engine usually reports it, but didn't answer with it this time.",
-              "known" : false,
-              "name" : "Writing",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            },
-            {
-              "detail" : "The engine usually reports it, but didn't answer with it this time.",
-              "known" : false,
-              "name" : "Reading the prompt",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            },
-            {
-              "detail" : "The engine usually reports it, but didn't answer with it this time.",
-              "known" : false,
-              "name" : "Context used",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            },
-            {
-              "detail" : "The engine usually reports it, but didn't answer with it this time.",
-              "known" : false,
-              "name" : "From the cache",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            }
-          ],
-          "title" : "Right now"
-        },
-        {
-          "empty" : "Nothing is loaded while the engine isn't running.",
-          "id" : "models",
-          "note" : "",
-          "rows" : [
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "qwen3-coder-7b",
-              "opens" : "",
-              "pill" : "",
-              "text" : "loading",
-              "tone" : "blue"
-            }
-          ],
-          "title" : "Models loaded"
-        },
-        {
-          "empty" : "Requests on a connected machine are timed on that machine.",
-          "id" : "performance",
-          "note" : "",
-          "rows" : [
-            {
-              "detail" : "The engine usually reports it, but didn't answer with it this time.",
-              "known" : false,
-              "name" : "Finished since it started",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            }
-          ],
-          "title" : "Performance, the last hour"
-        },
-        {
-          "empty" : "",
-          "id" : "resources",
-          "note" : "",
-          "rows" : [
-            {
-              "detail" : "The engine usually reports it, but didn't answer with it this time.",
-              "known" : false,
-              "name" : "Model memory",
-              "opens" : "",
-              "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
-            },
-            {
-              "detail" : "From the machine's memory.",
-              "known" : true,
-              "name" : "Machine memory",
-              "opens" : "",
-              "pill" : "",
-              "text" : "64% in use",
-              "tone" : "violet"
-            },
-            {
-              "detail" : "From the machine's graphics card.",
-              "known" : true,
-              "name" : "Graphics card",
-              "opens" : "",
-              "pill" : "",
-              "text" : "88%",
-              "tone" : "blue"
-            },
-            {
-              "detail" : "From the machine's power sensors.",
-              "known" : true,
-              "name" : "Power",
-              "opens" : "",
-              "pill" : "",
-              "text" : "310 W",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "This machine doesn't report it.",
+              "detail" : "There is nothing to report here.",
               "known" : false,
               "name" : "Hottest sensor",
               "opens" : "",
@@ -3218,13 +3715,13 @@
               "tone" : "amber"
             },
             {
-              "detail" : "From llama.cpp \/props.",
-              "known" : true,
+              "detail" : "It usually comes from llama.cpp \/props.",
+              "known" : false,
               "name" : "How many at once",
               "opens" : "",
-              "pill" : "Reported",
-              "text" : "2",
-              "tone" : "green"
+              "pill" : "Unavailable",
+              "text" : "not this time",
+              "tone" : "amber"
             },
             {
               "detail" : "Start llama-server with --metrics and it reports this.",
@@ -3310,10 +3807,10 @@
           "title" : "The last hour"
         }
       ],
-      "state" : "Loading the model",
-      "subtitle" : "llama.cpp · studio.local:8083 · studio",
-      "title" : "qwen3-coder-7b",
-      "tone" : "blue",
+      "state" : "Not running",
+      "subtitle" : "llama.cpp · 192.168.1.40:8080 · Rack box",
+      "title" : "Coder",
+      "tone" : "grey",
       "trouble" : ""
     },
     {
@@ -3336,23 +3833,171 @@
               "name" : "llama.cpp",
               "opens" : "here|127.0.0.1:8080|llama.cpp",
               "pill" : "",
-              "text" : "2 of 4 desks busy · 3 waiting · 48 tok\/s",
+              "text" : "4 of 4 desks busy · 6 waiting · 64 tok\/s",
               "tone" : "amber"
+            },
+            {
+              "detail" : "127.0.0.1:1234. Click to open it.",
+              "known" : true,
+              "name" : "LM Studio",
+              "opens" : "here|127.0.0.1:1234|LM Studio",
+              "pill" : "",
+              "text" : "loaded · activity not reported",
+              "tone" : "green"
             },
             {
               "detail" : "127.0.0.1:8000. Click to open it.",
               "known" : true,
-              "name" : "oMLX",
-              "opens" : "here|127.0.0.1:8000|oMLX",
+              "name" : "vLLM",
+              "opens" : "here|127.0.0.1:8000|vLLM",
               "pill" : "",
-              "text" : "1 being answered · 22 tok\/s",
+              "text" : "3 of 8 desks busy · 143 tok\/s",
+              "tone" : "violet"
+            }
+          ],
+          "title" : "Engines on this machine"
+        },
+        {
+          "empty" : "",
+          "id" : "resources",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "From the machine's graphics card.",
+              "known" : true,
+              "name" : "Graphics card",
+              "opens" : "",
+              "pill" : "",
+              "text" : "78%",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "From the machine's memory.",
+              "known" : true,
+              "name" : "Memory",
+              "opens" : "",
+              "pill" : "",
+              "text" : "64% in use",
               "tone" : "violet"
             },
             {
-              "detail" : "127.0.0.1:11434. Click to open it.",
+              "detail" : "From the machine's power sensors.",
               "known" : true,
-              "name" : "Ollama",
-              "opens" : "here|127.0.0.1:11434|Ollama",
+              "name" : "Power",
+              "opens" : "",
+              "pill" : "",
+              "text" : "412 W",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "From the machine's temperature sensors.",
+              "known" : true,
+              "name" : "Hottest sensor",
+              "opens" : "",
+              "pill" : "",
+              "text" : "61°C",
+              "tone" : "red"
+            },
+            {
+              "detail" : "The machine isn't slowing itself down.",
+              "known" : true,
+              "name" : "Cooling off",
+              "opens" : "",
+              "pill" : "",
+              "text" : "no",
+              "tone" : "green"
+            }
+          ],
+          "title" : "What the machine is doing"
+        },
+        {
+          "empty" : "Nothing recorded yet.",
+          "id" : "trends",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Graphics card peak",
+              "opens" : "",
+              "pill" : "",
+              "text" : "78%",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Most power",
+              "opens" : "",
+              "pill" : "",
+              "text" : "412 W",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Hottest",
+              "opens" : "",
+              "pill" : "",
+              "text" : "61°C",
+              "tone" : "red"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Answering",
+              "opens" : "",
+              "pill" : "",
+              "text" : "2 of the 2 moments recorded",
+              "tone" : "green"
+            }
+          ],
+          "title" : "The last hour"
+        }
+      ],
+      "state" : "3 engines here",
+      "subtitle" : "RTX 5090 · 64 GB",
+      "title" : "This machine · Forge",
+      "tone" : "green",
+      "trouble" : ""
+    },
+    {
+      "advice" : "Let it cool, or cap the power draw.",
+      "badges" : [
+        "Cooling off"
+      ],
+      "id" : "studio.local",
+      "kind" : "machine",
+      "lab" : "",
+      "sections" : [
+        {
+          "empty" : "No engine is running here.",
+          "id" : "engines",
+          "note" : "",
+          "rows" : [
+            {
+              "detail" : "studio.local:8000. Click to open it.",
+              "known" : true,
+              "name" : "Kapitsa",
+              "opens" : "studio.local|studio.local:8000|Kapitsa",
+              "pill" : "",
+              "text" : "40 tok\/s",
+              "tone" : "violet"
+            },
+            {
+              "detail" : "studio.local:8010. Click to open it.",
+              "known" : true,
+              "name" : "oMLX",
+              "opens" : "studio.local|studio.local:8010|oMLX",
+              "pill" : "",
+              "text" : "Loading the model",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "studio.local:8010. Click to open it.",
+              "known" : true,
+              "name" : "oMLX",
+              "opens" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
               "pill" : "",
               "text" : "loaded · activity not reported",
               "tone" : "green"
@@ -3371,7 +4016,7 @@
               "name" : "Graphics card",
               "opens" : "",
               "pill" : "",
-              "text" : "62%",
+              "text" : "93%",
               "tone" : "blue"
             },
             {
@@ -3389,26 +4034,26 @@
               "name" : "Power",
               "opens" : "",
               "pill" : "",
-              "text" : "96 W",
+              "text" : "148 W",
               "tone" : "amber"
             },
             {
-              "detail" : "This machine doesn't report it.",
-              "known" : false,
+              "detail" : "From the machine's temperature sensors.",
+              "known" : true,
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "—",
-              "tone" : "grey"
+              "text" : "97°C",
+              "tone" : "red"
             },
             {
-              "detail" : "The machine isn't slowing itself down.",
+              "detail" : "The machine is slowing itself down to keep its temperature in hand.",
               "known" : true,
               "name" : "Cooling off",
               "opens" : "",
               "pill" : "",
-              "text" : "no",
-              "tone" : "green"
+              "text" : "yes",
+              "tone" : "red"
             }
           ],
           "title" : "What the machine is doing"
@@ -3424,7 +4069,7 @@
               "name" : "Graphics card peak",
               "opens" : "",
               "pill" : "",
-              "text" : "62%",
+              "text" : "93%",
               "tone" : "blue"
             },
             {
@@ -3433,8 +4078,26 @@
               "name" : "Most power",
               "opens" : "",
               "pill" : "",
-              "text" : "96 W",
+              "text" : "148 W",
               "tone" : "amber"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Hottest",
+              "opens" : "",
+              "pill" : "",
+              "text" : "97°C",
+              "tone" : "red"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Cooled off",
+              "opens" : "",
+              "pill" : "",
+              "text" : "in 2 of the 2 moments recorded",
+              "tone" : "red"
             },
             {
               "detail" : "",
@@ -3450,17 +4113,17 @@
         }
       ],
       "state" : "3 engines here",
-      "subtitle" : "Apple M3 Max",
-      "title" : "This machine · forge",
-      "tone" : "green",
-      "trouble" : ""
+      "subtitle" : "Apple M4 Ultra",
+      "title" : "Studio",
+      "tone" : "red",
+      "trouble" : "Slowing down to cool off"
     },
     {
-      "advice" : "Let it cool, or cap the power draw.",
+      "advice" : "",
       "badges" : [
 
       ],
-      "id" : "studio.local",
+      "id" : "192.168.1.40",
       "kind" : "machine",
       "lab" : "",
       "sections" : [
@@ -3470,31 +4133,13 @@
           "note" : "",
           "rows" : [
             {
-              "detail" : "studio.local:8081. Click to open it.",
+              "detail" : "192.168.1.40:8080. Click to open it.",
               "known" : true,
-              "name" : "Strata",
-              "opens" : "studio.local|studio.local:8081|Strata",
-              "pill" : "",
-              "text" : "6 of 8 desks busy · 61 tok\/s",
-              "tone" : "violet"
-            },
-            {
-              "detail" : "studio.local:8002. Click to open it.",
-              "known" : true,
-              "name" : "vLLM",
-              "opens" : "studio.local|studio.local:8002|vLLM",
+              "name" : "llama.cpp",
+              "opens" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
               "pill" : "",
               "text" : "Not running",
               "tone" : "grey"
-            },
-            {
-              "detail" : "studio.local:8083. Click to open it.",
-              "known" : true,
-              "name" : "llama.cpp",
-              "opens" : "studio.local|studio.local:8083|llama.cpp",
-              "pill" : "",
-              "text" : "Loading the model",
-              "tone" : "blue"
             }
           ],
           "title" : "Engines on this machine"
@@ -3505,34 +4150,34 @@
           "note" : "",
           "rows" : [
             {
-              "detail" : "From the machine's graphics card.",
-              "known" : true,
+              "detail" : "There is nothing to report here.",
+              "known" : false,
               "name" : "Graphics card",
               "opens" : "",
               "pill" : "",
-              "text" : "88%",
-              "tone" : "blue"
+              "text" : "—",
+              "tone" : "grey"
             },
             {
-              "detail" : "From the machine's memory.",
-              "known" : true,
+              "detail" : "There is nothing to report here.",
+              "known" : false,
               "name" : "Memory",
               "opens" : "",
               "pill" : "",
-              "text" : "64% in use",
-              "tone" : "violet"
+              "text" : "—",
+              "tone" : "grey"
             },
             {
-              "detail" : "From the machine's power sensors.",
-              "known" : true,
+              "detail" : "There is nothing to report here.",
+              "known" : false,
               "name" : "Power",
               "opens" : "",
               "pill" : "",
-              "text" : "310 W",
-              "tone" : "amber"
+              "text" : "—",
+              "tone" : "grey"
             },
             {
-              "detail" : "This machine doesn't report it.",
+              "detail" : "There is nothing to report here.",
               "known" : false,
               "name" : "Hottest sensor",
               "opens" : "",
@@ -3560,89 +4205,69 @@
             {
               "detail" : "",
               "known" : true,
-              "name" : "Graphics card peak",
-              "opens" : "",
-              "pill" : "",
-              "text" : "88%",
-              "tone" : "blue"
-            },
-            {
-              "detail" : "",
-              "known" : true,
-              "name" : "Most power",
-              "opens" : "",
-              "pill" : "",
-              "text" : "310 W",
-              "tone" : "amber"
-            },
-            {
-              "detail" : "",
-              "known" : true,
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "2 of the 2 moments recorded",
-              "tone" : "green"
+              "text" : "0 of the 2 moments recorded",
+              "tone" : "amber"
             }
           ],
           "title" : "The last hour"
         }
       ],
-      "state" : "3 engines here",
-      "subtitle" : "Ryzen 9 + RTX 4090",
-      "title" : "studio",
-      "tone" : "amber",
-      "trouble" : "Slowing down to cool off"
+      "state" : "Not answering",
+      "subtitle" : "A connected machine",
+      "title" : "Rack box",
+      "tone" : "grey",
+      "trouble" : ""
     }
   ],
   "entries" : [
     {
       "at" : "2025-11-17T20:22:15Z",
-      "facility" : "studio.local|studio.local:8081|Strata",
-      "id" : "requestStarted|studio.local|studio.local:8081|Strata|deepseek-r1-70b|1763410935.0",
-      "machineID" : "studio.local",
-      "severity" : 0,
-      "text" : "5 requests started · deepseek-r1-70b · studio",
-      "time" : "20:22:15",
-      "tone" : "violet"
-    },
-    {
-      "at" : "2025-11-17T20:22:15Z",
-      "facility" : "here|127.0.0.1:8000|oMLX",
-      "id" : "requestStarted|here|127.0.0.1:8000|oMLX|gemma-3-12b|1763410935.0",
+      "count" : 2,
+      "facility" : "here|127.0.0.1:8000|vLLM",
+      "id" : "requestStarted|here|127.0.0.1:8000|vLLM|Gemma-3-12B|1763410935.0",
+      "kind" : "requestStarted",
       "machineID" : "here",
       "severity" : 0,
-      "text" : "1 request started · gemma-3-12b · forge",
+      "text" : "2 requests started · Gemma-3-12B · Forge",
       "time" : "20:22:15",
       "tone" : "violet"
     },
     {
       "at" : "2025-11-17T20:22:15Z",
+      "count" : 1,
       "facility" : "here|127.0.0.1:8080|llama.cpp",
-      "id" : "trouble|here|127.0.0.1:8080|llama.cpp|qwen3-32b|1763410935.0",
+      "id" : "trouble|here|127.0.0.1:8080|llama.cpp|Qwen3-Coder-30B|1763410935.0",
+      "kind" : "trouble",
       "machineID" : "here",
       "severity" : 2,
-      "text" : "Requests are waiting in line · qwen3-32b · forge",
+      "text" : "Requests are waiting in line · Qwen3-Coder-30B · Forge",
       "time" : "20:22:15",
       "tone" : "amber"
     },
     {
       "at" : "2025-11-17T20:22:15Z",
+      "count" : 6,
       "facility" : "here|127.0.0.1:8080|llama.cpp",
-      "id" : "queueFormed|here|127.0.0.1:8080|llama.cpp|qwen3-32b|1763410935.0",
+      "id" : "queueFormed|here|127.0.0.1:8080|llama.cpp|Qwen3-Coder-30B|1763410935.0",
+      "kind" : "queueFormed",
       "machineID" : "here",
       "severity" : 1,
-      "text" : "3 requests are waiting for a desk · qwen3-32b · forge",
+      "text" : "6 requests are waiting for a desk · Qwen3-Coder-30B · Forge",
       "time" : "20:22:15",
       "tone" : "amber"
     },
     {
       "at" : "2025-11-17T20:22:15Z",
+      "count" : 4,
       "facility" : "here|127.0.0.1:8080|llama.cpp",
-      "id" : "requestStarted|here|127.0.0.1:8080|llama.cpp|qwen3-32b|1763410935.0",
+      "id" : "requestStarted|here|127.0.0.1:8080|llama.cpp|Qwen3-Coder-30B|1763410935.0",
+      "kind" : "requestStarted",
       "machineID" : "here",
       "severity" : 0,
-      "text" : "2 requests started · qwen3-32b · forge",
+      "text" : "4 requests started · Qwen3-Coder-30B · Forge",
       "time" : "20:22:15",
       "tone" : "violet"
     }
@@ -3650,58 +4275,47 @@
   "feed" : [
     {
       "at" : "2025-11-17T20:22:15Z",
-      "count" : 2,
+      "count" : 4,
       "facility" : "here|127.0.0.1:8080|llama.cpp",
       "kind" : "requestStarted",
-      "machine" : "forge",
+      "machine" : "Forge",
       "machineID" : "here",
       "severity" : 0,
-      "subject" : "qwen3-32b",
-      "text" : "2 requests started"
+      "subject" : "Qwen3-Coder-30B",
+      "text" : "4 requests started"
     },
     {
       "at" : "2025-11-17T20:22:15Z",
-      "count" : 3,
+      "count" : 6,
       "facility" : "here|127.0.0.1:8080|llama.cpp",
       "kind" : "queueFormed",
-      "machine" : "forge",
+      "machine" : "Forge",
       "machineID" : "here",
       "severity" : 1,
-      "subject" : "qwen3-32b",
-      "text" : "3 requests are waiting for a desk"
+      "subject" : "Qwen3-Coder-30B",
+      "text" : "6 requests are waiting for a desk"
     },
     {
       "at" : "2025-11-17T20:22:15Z",
       "count" : 1,
       "facility" : "here|127.0.0.1:8080|llama.cpp",
       "kind" : "trouble",
-      "machine" : "forge",
+      "machine" : "Forge",
       "machineID" : "here",
       "severity" : 2,
-      "subject" : "qwen3-32b",
+      "subject" : "Qwen3-Coder-30B",
       "text" : "Requests are waiting in line"
     },
     {
       "at" : "2025-11-17T20:22:15Z",
-      "count" : 1,
-      "facility" : "here|127.0.0.1:8000|oMLX",
+      "count" : 2,
+      "facility" : "here|127.0.0.1:8000|vLLM",
       "kind" : "requestStarted",
-      "machine" : "forge",
+      "machine" : "Forge",
       "machineID" : "here",
       "severity" : 0,
-      "subject" : "gemma-3-12b",
-      "text" : "1 request started"
-    },
-    {
-      "at" : "2025-11-17T20:22:15Z",
-      "count" : 5,
-      "facility" : "studio.local|studio.local:8081|Strata",
-      "kind" : "requestStarted",
-      "machine" : "studio",
-      "machineID" : "studio.local",
-      "severity" : 0,
-      "subject" : "deepseek-r1-70b",
-      "text" : "5 requests started"
+      "subject" : "Gemma-3-12B",
+      "text" : "2 requests started"
     }
   ],
   "recordedFrom" : "2025-11-17T20:18:15Z",
@@ -3709,23 +4323,40 @@
     "buildings" : [
       {
         "activityUnknown" : false,
+        "art" : "desks",
         "badges" : [
 
         ],
-        "busy" : 2,
-        "caption" : "2 of 4 desks busy · 3 waiting · 48 tok\/s",
+        "block" : {
+          "d" : 2.9,
+          "h" : 0.55,
+          "w" : 4.4,
+          "x" : 3.3,
+          "y" : 10.6
+        },
+        "busy" : 4,
+        "caption" : "4 of 4 desks busy · 6 waiting · 64 tok\/s",
+        "deskColumns" : 4,
         "desks" : 4,
         "engine" : "llama.cpp",
-        "footprint" : 1.6,
+        "entry" : {
+          "x" : 5.5,
+          "y" : 13.5
+        },
+        "entryFront" : true,
         "id" : "here|127.0.0.1:8080|llama.cpp",
-        "labelBelow" : true,
+        "labelBelow" : false,
+        "labelShift" : 1.5,
+        "lane" : 14.1,
+        "limitKnown" : true,
+        "line" : "llama.cpp · 4\/4 busy · 6 waiting · 64 tok\/s",
         "lit" : 1,
         "meters" : [
           {
             "detail" : "From llama.cpp \/slots.",
             "known" : true,
             "name" : "Answering",
-            "text" : "2",
+            "text" : "4",
             "tone" : "violet"
           },
           {
@@ -3739,29 +4370,29 @@
             "detail" : "From llama.cpp \/metrics.",
             "known" : true,
             "name" : "Waiting",
-            "text" : "3",
+            "text" : "6",
             "tone" : "amber"
           },
           {
             "detail" : "From llama.cpp \/metrics.",
             "known" : true,
             "name" : "Writing",
-            "text" : "48 tok\/s",
+            "text" : "64 tok\/s",
             "tone" : "blue"
           },
           {
-            "detail" : "This engine never reports it.",
-            "known" : false,
+            "detail" : "",
+            "known" : true,
             "name" : "Finished",
-            "text" : "—",
-            "tone" : "grey"
+            "text" : "1284",
+            "tone" : "green"
           },
           {
-            "detail" : "This engine never reports it.",
-            "known" : false,
+            "detail" : "",
+            "known" : true,
             "name" : "Memory",
-            "text" : "—",
-            "tone" : "grey"
+            "text" : "21.4 GB",
+            "tone" : "violet"
           },
           {
             "detail" : "From llama.cpp \/slots.",
@@ -3773,118 +4404,61 @@
           }
         ],
         "mode" : "full",
-        "model" : "qwen3-32b",
-        "plot" : "here",
-        "queue" : 3,
-        "state" : "working",
-        "storeys" : 2,
-        "stream" : 48,
-        "streamDots" : 6,
-        "streamSpeed" : 1.1857142857142857,
-        "tone" : "amber",
-        "trouble" : "Requests are waiting in line",
-        "x" : 3.3,
-        "y" : 3.3
-      },
-      {
-        "activityUnknown" : false,
-        "badges" : [
-
-        ],
-        "busy" : 1,
-        "caption" : "1 request being answered · 22 tok\/s",
-        "desks" : 0,
-        "engine" : "oMLX",
-        "footprint" : 1.6,
-        "id" : "here|127.0.0.1:8000|oMLX",
-        "labelBelow" : true,
-        "lit" : 1,
-        "meters" : [
+        "model" : "Qwen3-Coder-30B",
+        "path" : [
           {
-            "detail" : "From oMLX \/api\/status.",
-            "known" : true,
-            "name" : "Answering",
-            "text" : "1",
-            "tone" : "violet"
+            "x" : 5.5,
+            "y" : 13.5
           },
           {
-            "detail" : "This engine never reports it.",
-            "known" : false,
-            "name" : "Serves at once",
-            "text" : "—",
-            "tone" : "grey"
+            "x" : 5.5,
+            "y" : 14.1
           },
           {
-            "detail" : "The engine usually reports it, but didn't answer with it this time.",
-            "known" : false,
-            "name" : "Waiting",
-            "text" : "—",
-            "tone" : "grey"
-          },
-          {
-            "detail" : "From oMLX's admin API.",
-            "known" : true,
-            "name" : "Writing",
-            "text" : "22 tok\/s",
-            "tone" : "blue"
-          },
-          {
-            "detail" : "From oMLX \/api\/status.",
-            "known" : true,
-            "name" : "Finished",
-            "text" : "226",
-            "tone" : "green"
-          },
-          {
-            "detail" : "From oMLX \/api\/status.",
-            "known" : true,
-            "name" : "Memory",
-            "text" : "13.5 GB",
-            "tone" : "violet"
-          },
-          {
-            "detail" : "From oMLX \/api\/status.",
-            "fill" : 0.21,
-            "known" : true,
-            "name" : "Context used",
-            "text" : "21%",
-            "tone" : "blue"
-          },
-          {
-            "detail" : "From oMLX \/api\/status.",
-            "fill" : 0.33,
-            "known" : true,
-            "name" : "From the cache",
-            "text" : "33% of the prompt",
-            "tone" : "blue"
+            "x" : 10.4,
+            "y" : 14.1
           }
         ],
-        "mode" : "flow",
-        "model" : "gemma-3-12b +1",
         "plot" : "here",
-        "queue" : -1,
+        "queue" : 6,
         "state" : "working",
-        "storeys" : 2,
-        "stream" : 22,
-        "streamDots" : 5,
-        "streamSpeed" : 0.8142857142857143,
-        "tone" : "violet",
-        "trouble" : "",
-        "x" : 6.7,
-        "y" : 3.3
+        "stream" : 64,
+        "streamDots" : 17,
+        "streamSpeed" : 1.7000000000000002,
+        "tone" : "amber",
+        "trouble" : "Requests are waiting in line",
+        "x" : 5.5,
+        "y" : 12.05
       },
       {
         "activityUnknown" : true,
+        "art" : "windows",
         "badges" : [
 
         ],
+        "block" : {
+          "d" : 2.4,
+          "h" : 1.5,
+          "w" : 2.6,
+          "x" : 0.8,
+          "y" : 15.3
+        },
         "busy" : 0,
         "caption" : "Loaded · activity not reported",
+        "deskColumns" : 1,
         "desks" : 0,
-        "engine" : "Ollama",
-        "footprint" : 1.6,
-        "id" : "here|127.0.0.1:11434|Ollama",
+        "engine" : "LM Studio",
+        "entry" : {
+          "x" : 2.1,
+          "y" : 15.3
+        },
+        "entryFront" : false,
+        "id" : "here|127.0.0.1:1234|LM Studio",
         "labelBelow" : true,
+        "labelShift" : 0,
+        "lane" : 14.5,
+        "limitKnown" : false,
+        "line" : "LM Studio · Loaded · activity not visible",
         "lit" : 0.45,
         "meters" : [
           {
@@ -3895,7 +4469,7 @@
             "tone" : "grey"
           },
           {
-            "detail" : "This engine never reports it.",
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Serves at once",
             "text" : "—",
@@ -3923,54 +4497,302 @@
             "tone" : "grey"
           },
           {
-            "detail" : "From Ollama \/api\/ps.",
+            "detail" : "From LM Studio \/api\/v1\/models.",
             "known" : true,
             "name" : "Memory",
-            "text" : "7.5 GB",
+            "text" : "3.1 GB",
             "tone" : "violet"
           }
         ],
         "mode" : "loaded",
-        "model" : "llama3.1:8b",
+        "model" : "Phi-4-mini",
+        "path" : [
+          {
+            "x" : 2.1,
+            "y" : 15.3
+          },
+          {
+            "x" : 2.1,
+            "y" : 14.5
+          },
+          {
+            "x" : 10.4,
+            "y" : 14.5
+          }
+        ],
         "plot" : "here",
         "queue" : -1,
         "state" : "idle",
-        "storeys" : 1,
         "stream" : 0,
         "streamDots" : 0,
         "streamSpeed" : 0,
-        "tone" : "green",
+        "tone" : "grey",
         "trouble" : "",
-        "x" : 3.3,
-        "y" : 6.7
+        "x" : 2.1,
+        "y" : 16.5
       },
       {
         "activityUnknown" : false,
+        "art" : "desks",
         "badges" : [
 
         ],
-        "busy" : 6,
-        "caption" : "6 of 8 desks busy · 61 tok\/s",
+        "block" : {
+          "d" : 2.7,
+          "h" : 0.55,
+          "w" : 4.4,
+          "x" : 5.4,
+          "y" : 15.3
+        },
+        "busy" : 3,
+        "caption" : "3 of 8 desks busy · 143 tok\/s",
+        "deskColumns" : 4,
         "desks" : 8,
-        "engine" : "Strata",
-        "footprint" : 1.6,
-        "id" : "studio.local|studio.local:8081|Strata",
+        "engine" : "vLLM",
+        "entry" : {
+          "x" : 7.6000000000000005,
+          "y" : 15.3
+        },
+        "entryFront" : false,
+        "id" : "here|127.0.0.1:8000|vLLM",
         "labelBelow" : true,
+        "labelShift" : 0,
+        "lane" : 14.5,
+        "limitKnown" : true,
+        "line" : "vLLM · 3\/8 busy · 143 tok\/s",
         "lit" : 1,
         "meters" : [
           {
-            "detail" : "From Strata \/metrics.",
+            "detail" : "From vLLM \/metrics.",
             "known" : true,
             "name" : "Answering",
-            "text" : "6",
+            "text" : "3",
             "tone" : "violet"
           },
           {
-            "detail" : "From Strata \/metrics (slots).",
+            "detail" : "From the engine's slot limit.",
             "known" : true,
             "name" : "Serves at once",
             "text" : "8",
             "tone" : "violet"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "known" : true,
+            "name" : "Waiting",
+            "text" : "0",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "known" : true,
+            "name" : "Writing",
+            "text" : "143 tok\/s",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "known" : true,
+            "name" : "Finished",
+            "text" : "5310",
+            "tone" : "green"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "known" : true,
+            "name" : "Memory",
+            "text" : "13.2 GB",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "fill" : 0.21,
+            "known" : true,
+            "name" : "Context used",
+            "text" : "21%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "fill" : 0.33,
+            "known" : true,
+            "name" : "From the cache",
+            "text" : "33% of the prompt",
+            "tone" : "blue"
+          }
+        ],
+        "mode" : "full",
+        "model" : "Gemma-3-12B",
+        "path" : [
+          {
+            "x" : 7.6000000000000005,
+            "y" : 15.3
+          },
+          {
+            "x" : 7.6000000000000005,
+            "y" : 14.5
+          },
+          {
+            "x" : 10.4,
+            "y" : 14.5
+          }
+        ],
+        "plot" : "here",
+        "queue" : 0,
+        "state" : "working",
+        "stream" : 143,
+        "streamDots" : 19,
+        "streamSpeed" : 2.6875,
+        "tone" : "violet",
+        "trouble" : "",
+        "x" : 7.6000000000000005,
+        "y" : 16.65
+      },
+      {
+        "activityUnknown" : false,
+        "art" : "core",
+        "badges" : [
+
+        ],
+        "block" : {
+          "d" : 2.2,
+          "h" : 2,
+          "w" : 3.6,
+          "x" : 4,
+          "y" : 0.6000000000000001
+        },
+        "busy" : 0,
+        "caption" : "Answering · 40 tok\/s",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "Kapitsa",
+        "entry" : {
+          "x" : 5.8,
+          "y" : 2.8000000000000003
+        },
+        "entryFront" : true,
+        "id" : "studio.local|studio.local:8000|Kapitsa",
+        "labelBelow" : false,
+        "labelShift" : 0,
+        "lane" : 3.4000000000000004,
+        "limitKnown" : false,
+        "line" : "Kapitsa · 40 tok\/s · requests not reported",
+        "lit" : 1,
+        "meters" : [
+          {
+            "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "known" : false,
+            "name" : "Answering",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "known" : false,
+            "name" : "Waiting",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "From Kapitsa's control socket, or its log.",
+            "known" : true,
+            "name" : "Writing",
+            "text" : "40 tok\/s",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "known" : false,
+            "name" : "Finished",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "From Kapitsa's control socket.",
+            "known" : true,
+            "name" : "Memory",
+            "text" : "44.1 GB",
+            "tone" : "violet"
+          }
+        ],
+        "mode" : "flow",
+        "model" : "DeepSeek-R2-70B",
+        "path" : [
+          {
+            "x" : 5.8,
+            "y" : 2.8000000000000003
+          },
+          {
+            "x" : 5.8,
+            "y" : 3.4000000000000004
+          },
+          {
+            "x" : 11.899999999999999,
+            "y" : 3.4000000000000004
+          }
+        ],
+        "plot" : "studio.local",
+        "queue" : -1,
+        "state" : "working",
+        "stream" : 39.5,
+        "streamDots" : 15,
+        "streamSpeed" : 1.39375,
+        "tone" : "violet",
+        "trouble" : "",
+        "x" : 5.8,
+        "y" : 1.7000000000000002
+      },
+      {
+        "activityUnknown" : false,
+        "art" : "gauge",
+        "badges" : [
+          "Loading"
+        ],
+        "block" : {
+          "d" : 2.1,
+          "h" : 1.7,
+          "w" : 2.7,
+          "x" : 3.8,
+          "y" : 4.6
+        },
+        "busy" : 0,
+        "caption" : "Loading the model",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "oMLX",
+        "entry" : {
+          "x" : 5.15,
+          "y" : 4.6
+        },
+        "entryFront" : false,
+        "id" : "studio.local|studio.local:8010|oMLX",
+        "labelBelow" : true,
+        "labelShift" : 0,
+        "lane" : 3.8000000000000003,
+        "limitKnown" : false,
+        "line" : "oMLX · Loading the model",
+        "lit" : 0.6,
+        "meters" : [
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Answering",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
           },
           {
             "detail" : "The engine usually reports it, but didn't answer with it this time.",
@@ -3980,69 +4802,184 @@
             "tone" : "grey"
           },
           {
-            "detail" : "From Strata \/metrics.",
-            "known" : true,
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
             "name" : "Writing",
-            "text" : "61 tok\/s",
-            "tone" : "blue"
+            "text" : "—",
+            "tone" : "grey"
           },
           {
-            "detail" : "From Strata \/metrics.",
-            "known" : true,
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
             "name" : "Finished",
-            "text" : "1204",
-            "tone" : "green"
+            "text" : "—",
+            "tone" : "grey"
           },
           {
-            "detail" : "From Strata \/metrics.",
-            "known" : true,
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
             "name" : "Memory",
-            "text" : "41.2 GB",
-            "tone" : "violet"
-          },
-          {
-            "detail" : "From Strata \/metrics.",
-            "fill" : 0.58,
-            "known" : true,
-            "name" : "Context used",
-            "text" : "58%",
-            "tone" : "blue"
-          },
-          {
-            "detail" : "From Strata \/metrics.",
-            "fill" : 0.47,
-            "known" : true,
-            "name" : "From the cache",
-            "text" : "47% of the prompt",
-            "tone" : "blue"
+            "text" : "—",
+            "tone" : "grey"
           }
         ],
-        "mode" : "full",
-        "model" : "deepseek-r1-70b",
+        "mode" : "loading",
+        "model" : "Qwen3.8-Flash-Next",
+        "path" : [
+          {
+            "x" : 5.15,
+            "y" : 4.6
+          },
+          {
+            "x" : 5.15,
+            "y" : 3.8000000000000003
+          },
+          {
+            "x" : 11.899999999999999,
+            "y" : 3.8000000000000003
+          }
+        ],
         "plot" : "studio.local",
         "queue" : -1,
-        "state" : "working",
-        "storeys" : 3,
-        "stream" : 61,
-        "streamDots" : 7,
-        "streamSpeed" : 1.3714285714285714,
-        "tone" : "violet",
+        "state" : "loading",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "blue",
         "trouble" : "",
-        "x" : 15.299999999999999,
-        "y" : 3.3
+        "x" : 5.15,
+        "y" : 5.6499999999999995
       },
       {
-        "activityUnknown" : false,
+        "activityUnknown" : true,
+        "art" : "windows",
         "badges" : [
 
         ],
+        "block" : {
+          "d" : 2.4,
+          "h" : 1.5,
+          "w" : 2.6,
+          "x" : 7.3999999999999995,
+          "y" : 4.6
+        },
         "busy" : 0,
-        "caption" : "Not running",
+        "caption" : "Loaded · activity not reported",
+        "deskColumns" : 1,
         "desks" : 0,
-        "engine" : "vLLM",
-        "footprint" : 1.6,
-        "id" : "studio.local|studio.local:8002|vLLM",
+        "engine" : "oMLX",
+        "entry" : {
+          "x" : 8.7,
+          "y" : 4.6
+        },
+        "entryFront" : false,
+        "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
         "labelBelow" : true,
+        "labelShift" : 0,
+        "lane" : 3.8000000000000003,
+        "limitKnown" : false,
+        "line" : "oMLX · Loaded · activity not visible",
+        "lit" : 0.45,
+        "meters" : [
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Answering",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Waiting",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Writing",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "From oMLX \/api\/status.",
+            "known" : true,
+            "name" : "Finished",
+            "text" : "42",
+            "tone" : "green"
+          },
+          {
+            "detail" : "From oMLX \/api\/status.",
+            "known" : true,
+            "name" : "Memory",
+            "text" : "1.2 GB",
+            "tone" : "violet"
+          }
+        ],
+        "mode" : "loaded",
+        "model" : "bge-m3-mlx-8bit",
+        "path" : [
+          {
+            "x" : 8.7,
+            "y" : 4.6
+          },
+          {
+            "x" : 8.7,
+            "y" : 3.8000000000000003
+          },
+          {
+            "x" : 11.899999999999999,
+            "y" : 3.8000000000000003
+          }
+        ],
+        "plot" : "studio.local",
+        "queue" : -1,
+        "state" : "idle",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "grey",
+        "trouble" : "",
+        "x" : 8.7,
+        "y" : 5.8
+      },
+      {
+        "activityUnknown" : false,
+        "art" : "dark",
+        "badges" : [
+
+        ],
+        "block" : {
+          "d" : 1.3,
+          "h" : 1.3,
+          "w" : 2.4,
+          "x" : 16.2,
+          "y" : 12.2
+        },
+        "busy" : 0,
+        "caption" : "Not running · last seen 525818 min ago",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "llama.cpp",
+        "entry" : {
+          "x" : 17.4,
+          "y" : 13.5
+        },
+        "entryFront" : true,
+        "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+        "labelBelow" : false,
+        "labelShift" : 2.2,
+        "lane" : 14.1,
+        "limitKnown" : false,
+        "line" : "llama.cpp · Not running · last seen 2 h ago",
         "lit" : 0.12,
         "meters" : [
           {
@@ -4053,7 +4990,7 @@
             "tone" : "grey"
           },
           {
-            "detail" : "This engine never reports it.",
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Serves at once",
             "text" : "—",
@@ -4089,133 +5026,124 @@
           }
         ],
         "mode" : "dark",
-        "model" : "mixtral-8x7b",
-        "plot" : "studio.local",
+        "model" : "Coder",
+        "path" : [
+          {
+            "x" : 17.4,
+            "y" : 13.5
+          },
+          {
+            "x" : 17.4,
+            "y" : 14.1
+          },
+          {
+            "x" : 19.3,
+            "y" : 14.1
+          }
+        ],
+        "plot" : "192.168.1.40",
         "queue" : -1,
         "state" : "dark",
-        "storeys" : 1,
         "stream" : 0,
         "streamDots" : 0,
         "streamSpeed" : 0,
         "tone" : "grey",
         "trouble" : "",
-        "x" : 18.7,
-        "y" : 3.3
-      },
-      {
-        "activityUnknown" : false,
-        "badges" : [
-          "Loading"
-        ],
-        "busy" : 0,
-        "caption" : "Loading the model",
-        "desks" : 2,
-        "engine" : "llama.cpp",
-        "footprint" : 1.6,
-        "id" : "studio.local|studio.local:8083|llama.cpp",
-        "labelBelow" : true,
-        "lit" : 0.6,
-        "meters" : [
-          {
-            "detail" : "The engine usually reports it, but didn't answer with it this time.",
-            "known" : false,
-            "name" : "Answering",
-            "text" : "—",
-            "tone" : "grey"
-          },
-          {
-            "detail" : "From llama.cpp \/props.",
-            "known" : true,
-            "name" : "Serves at once",
-            "text" : "2",
-            "tone" : "violet"
-          },
-          {
-            "detail" : "The engine usually reports it, but didn't answer with it this time.",
-            "known" : false,
-            "name" : "Waiting",
-            "text" : "—",
-            "tone" : "grey"
-          },
-          {
-            "detail" : "The engine usually reports it, but didn't answer with it this time.",
-            "known" : false,
-            "name" : "Writing",
-            "text" : "—",
-            "tone" : "grey"
-          },
-          {
-            "detail" : "The engine usually reports it, but didn't answer with it this time.",
-            "known" : false,
-            "name" : "Finished",
-            "text" : "—",
-            "tone" : "grey"
-          },
-          {
-            "detail" : "The engine usually reports it, but didn't answer with it this time.",
-            "known" : false,
-            "name" : "Memory",
-            "text" : "—",
-            "tone" : "grey"
-          }
-        ],
-        "mode" : "loading",
-        "model" : "qwen3-coder-7b",
-        "plot" : "studio.local",
-        "queue" : -1,
-        "state" : "loading",
-        "storeys" : 1,
-        "stream" : 0,
-        "streamDots" : 0,
-        "streamSpeed" : 0,
-        "tone" : "blue",
-        "trouble" : "",
-        "x" : 15.299999999999999,
-        "y" : 6.7
+        "x" : 17.4,
+        "y" : 12.85
       }
     ],
     "legend" : [
       {
-        "label" : "Answering now",
+        "label" : "A lit workstation is one request being answered",
         "tone" : "violet"
       },
       {
-        "label" : "Healthy, nothing asked",
-        "tone" : "green"
-      },
-      {
-        "label" : "Loading a model",
-        "tone" : "blue"
-      },
-      {
-        "label" : "Wants attention",
+        "label" : "A parcel on the road is one request waiting",
         "tone" : "amber"
       },
       {
-        "label" : "Serious",
-        "tone" : "red"
+        "label" : "The stream shows speed, not a token count",
+        "tone" : "blue"
       },
       {
-        "label" : "Not running",
+        "label" : "A tower is the machine: its bars are its load",
+        "tone" : "green"
+      },
+      {
+        "label" : "Dashed and dark: not running",
         "tone" : "grey"
       }
     ],
-    "mechanic" : "Requests are waiting in line. Give llama.cpp more slots.",
+    "links" : [
+      {
+        "ok" : true,
+        "points" : [
+          {
+            "x" : 8.8,
+            "y" : 10
+          },
+          {
+            "x" : 8.8,
+            "y" : 8.75
+          },
+          {
+            "x" : 10.899999999999999,
+            "y" : 8.75
+          },
+          {
+            "x" : 10.899999999999999,
+            "y" : 7.5
+          }
+        ]
+      },
+      {
+        "ok" : false,
+        "points" : [
+          {
+            "x" : 10.4,
+            "y" : 14.3
+          },
+          {
+            "x" : 12.9,
+            "y" : 14.3
+          }
+        ]
+      }
+    ],
+    "mechanic" : "Qwen has four desks and six parcels in line. More slots would help, if memory allows.",
     "moving" : true,
-    "note" : "A plot is a machine, a building is an engine and a module inside is a model. Desks are the requests an engine serves at once, parcels at the gate are requests waiting, and the stream is tokens being written. A part the engine doesn't report isn't drawn.",
+    "note" : "A plot is a machine, and its tower is the machine itself: the bars are its load and the fan turns faster the harder it works. A building is one model on one engine. Workstations are the requests an engine serves at once, parcels on the road are requests waiting, and the stream is tokens being written. A part the engine doesn't report isn't drawn.",
     "plots" : [
       {
-        "depth" : 10,
-        "detail" : "Apple M3 Max",
+        "chip" : "",
+        "depth" : 8.5,
+        "detail" : "RTX 5090 · 64 GB",
+        "hot" : false,
         "id" : "here",
-        "labelAhead" : true,
+        "label" : "left",
+        "lamps" : [
+          {
+            "x" : 2.9,
+            "y" : 13.75
+          },
+          {
+            "x" : 8.15,
+            "y" : 13.75
+          },
+          {
+            "x" : 10,
+            "y" : 14.850000000000001
+          }
+        ],
+        "load" : 0.78,
         "meters" : [
           {
             "detail" : "From the machine's graphics card.",
-            "fill" : 0.62,
+            "fill" : 0.78,
             "known" : true,
             "name" : "GPU",
-            "text" : "62%",
+            "text" : "78%",
             "tone" : "blue"
           },
           {
@@ -4230,76 +5158,303 @@
             "detail" : "From the machine's power sensors.",
             "known" : true,
             "name" : "Power",
-            "text" : "96 W",
+            "text" : "412 W",
             "tone" : "amber"
           },
           {
-            "detail" : "This engine never reports it.",
-            "known" : false,
+            "detail" : "From the machine's temperature sensors.",
+            "known" : true,
             "name" : "Hottest",
-            "text" : "—",
-            "tone" : "grey"
+            "text" : "61°C",
+            "tone" : "red"
           }
         ],
-        "name" : "This machine · forge",
+        "name" : "This machine · Forge",
         "online" : true,
+        "pads" : [
+
+        ],
         "remote" : false,
+        "roads" : [
+          {
+            "d" : 0.8,
+            "w" : 10.4,
+            "x" : 0,
+            "y" : 13.9
+          },
+          {
+            "d" : 3.9,
+            "w" : 0.8,
+            "x" : 8.4,
+            "y" : 10
+          },
+          {
+            "d" : 3.8,
+            "w" : 0.8,
+            "x" : 3.900000000000001,
+            "y" : 14.7
+          }
+        ],
         "state" : "healthy",
+        "sub" : "This machine · 61° · 412 W",
+        "title" : "FORGE",
         "tone" : "green",
+        "tower" : {
+          "d" : 1.8,
+          "h" : 3.2,
+          "w" : 1.8,
+          "x" : 0.4,
+          "y" : 10.5
+        },
+        "trees" : [
+          {
+            "x" : 9.75,
+            "y" : 10.9
+          },
+          {
+            "x" : 9.8,
+            "y" : 12
+          },
+          {
+            "x" : 9.6,
+            "y" : 13
+          },
+          {
+            "x" : 1.1,
+            "y" : 18
+          },
+          {
+            "x" : 2.3,
+            "y" : 18.05
+          }
+        ],
         "trouble" : "",
-        "width" : 10,
+        "width" : 10.4,
         "x" : 0,
+        "y" : 10
+      },
+      {
+        "chip" : "Slowing down to cool off",
+        "depth" : 7.5,
+        "detail" : "Apple M4 Ultra",
+        "hot" : true,
+        "id" : "studio.local",
+        "label" : "right",
+        "lamps" : [
+          {
+            "x" : 4.3,
+            "y" : 3.0500000000000003
+          },
+          {
+            "x" : 9,
+            "y" : 3.0500000000000003
+          }
+        ],
+        "load" : 0.93,
+        "meters" : [
+          {
+            "detail" : "From the machine's graphics card.",
+            "fill" : 0.93,
+            "known" : true,
+            "name" : "GPU",
+            "text" : "93%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From the machine's memory.",
+            "fill" : 0.640625,
+            "known" : true,
+            "name" : "Memory",
+            "text" : "64% in use",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From the machine's power sensors.",
+            "known" : true,
+            "name" : "Power",
+            "text" : "148 W",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From the machine's temperature sensors.",
+            "known" : true,
+            "name" : "Hottest",
+            "text" : "97°C",
+            "tone" : "red"
+          }
+        ],
+        "name" : "Studio",
+        "online" : true,
+        "pads" : [
+          {
+            "d" : 2.8400000000000003,
+            "w" : 6.64,
+            "x" : 3.58,
+            "y" : 4.38
+          }
+        ],
+        "remote" : true,
+        "roads" : [
+          {
+            "d" : 0.8,
+            "w" : 8.6,
+            "x" : 3.3,
+            "y" : 3.2
+          },
+          {
+            "d" : 3.5,
+            "w" : 0.8,
+            "x" : 10.5,
+            "y" : 4
+          }
+        ],
+        "state" : "critical",
+        "sub" : "studio.local · 97° · 148 W",
+        "title" : "STUDIO",
+        "tone" : "red",
+        "tower" : {
+          "d" : 1.8,
+          "h" : 3.2,
+          "w" : 1.8,
+          "x" : 8.6,
+          "y" : 0.5
+        },
+        "trees" : [
+          {
+            "x" : 4.4,
+            "y" : 7
+          },
+          {
+            "x" : 5.6,
+            "y" : 7.05
+          }
+        ],
+        "trouble" : "Slowing down to cool off",
+        "width" : 8.6,
+        "x" : 3.3,
         "y" : 0
       },
       {
-        "depth" : 10,
-        "detail" : "Ryzen 9 + RTX 4090",
-        "id" : "studio.local",
-        "labelAhead" : true,
+        "chip" : "",
+        "depth" : 5.5,
+        "detail" : "",
+        "hot" : false,
+        "id" : "192.168.1.40",
+        "label" : "front",
+        "lamps" : [
+
+        ],
+        "load" : -1,
         "meters" : [
           {
-            "detail" : "From the machine's graphics card.",
-            "fill" : 0.88,
-            "known" : true,
+            "detail" : "There is nothing to report here.",
+            "known" : false,
             "name" : "GPU",
-            "text" : "88%",
-            "tone" : "blue"
+            "text" : "—",
+            "tone" : "grey"
           },
           {
-            "detail" : "From the machine's memory.",
-            "fill" : 0.640625,
-            "known" : true,
+            "detail" : "There is nothing to report here.",
+            "known" : false,
             "name" : "Memory",
-            "text" : "64% in use",
-            "tone" : "violet"
+            "text" : "—",
+            "tone" : "grey"
           },
           {
-            "detail" : "From the machine's power sensors.",
-            "known" : true,
+            "detail" : "There is nothing to report here.",
+            "known" : false,
             "name" : "Power",
-            "text" : "310 W",
-            "tone" : "amber"
+            "text" : "—",
+            "tone" : "grey"
           },
           {
-            "detail" : "This engine never reports it.",
+            "detail" : "There is nothing to report here.",
             "known" : false,
             "name" : "Hottest",
             "text" : "—",
             "tone" : "grey"
           }
         ],
-        "name" : "studio",
-        "online" : true,
+        "name" : "Rack box",
+        "online" : false,
+        "pads" : [
+
+        ],
         "remote" : true,
-        "state" : "warning",
-        "tone" : "amber",
-        "trouble" : "Slowing down to cool off",
-        "width" : 10,
-        "x" : 12,
-        "y" : 0
+        "roads" : [
+          {
+            "d" : 0.8,
+            "w" : 6.3999999999999995,
+            "x" : 12.9,
+            "y" : 13.899999999999999
+          }
+        ],
+        "state" : "dark",
+        "sub" : "192.168.1.40 · not answering, last seen 2 h ago",
+        "title" : "RACK BOX",
+        "tone" : "grey",
+        "tower" : {
+          "d" : 1.8,
+          "h" : 3.2,
+          "w" : 1.8,
+          "x" : 13.3,
+          "y" : 11.7
+        },
+        "trees" : [
+          {
+            "x" : 13.9,
+            "y" : 15.6
+          },
+          {
+            "x" : 18.2,
+            "y" : 15.399999999999999
+          }
+        ],
+        "trouble" : "",
+        "width" : 6.3999999999999995,
+        "x" : 12.9,
+        "y" : 11.2
       }
     ],
-    "tilesDeep" : 10,
-    "tilesWide" : 22
+    "reach" : {
+      "bottom" : 18,
+      "left" : -18.5,
+      "right" : 11.899999999999999,
+      "top" : 0.6599999999999999
+    },
+    "tilesDeep" : 18.5,
+    "tilesWide" : 19.3,
+    "totals" : [
+      {
+        "figure" : "2",
+        "text" : "machines online, 1 not answering",
+        "tone" : "green"
+      },
+      {
+        "figure" : "7",
+        "text" : "models, 5 running",
+        "tone" : ""
+      },
+      {
+        "figure" : "7",
+        "text" : "requests being answered",
+        "tone" : "violet"
+      },
+      {
+        "figure" : "6",
+        "text" : "waiting",
+        "tone" : "amber"
+      },
+      {
+        "figure" : "246",
+        "text" : "tok\/s out",
+        "tone" : "blue"
+      },
+      {
+        "figure" : "",
+        "text" : "Studio is hot",
+        "tone" : "amber"
+      }
+    ]
   }
 }

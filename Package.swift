@@ -13,6 +13,7 @@ let sources = [
     "App/AgentReports.swift",
     "App/AlertRules.swift",
     "App/Alerts.swift",
+    "App/CampusPainter.swift",
     "App/CampusScene.swift",
     "App/CloudPricing.swift",
     "App/CommandLine.swift",

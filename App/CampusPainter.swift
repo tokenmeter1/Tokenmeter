@@ -1,0 +1,525 @@
+import Foundation
+
+/// A colour with its opacity, as numbers from 0 to 1, so the drawing can be worked out without a window.
+struct RoomColor: Encodable, Equatable {
+    var r: Double
+    var g: Double
+    var b: Double
+    var a: Double
+
+    /// A "#rrggbb" colour at an opacity.
+    init(_ hex: String, _ opacity: Double = 1) {
+        let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+        let value = UInt32(digits, radix: 16) ?? 0
+        r = Double((value >> 16) & 0xFF) / 255
+        g = Double((value >> 8) & 0xFF) / 255
+        b = Double(value & 0xFF) / 255
+        a = min(1, max(0, opacity))
+    }
+
+    init(r: Double, g: Double, b: Double, a: Double) {
+        self.r = r; self.g = g; self.b = b; self.a = min(1, max(0, a))
+    }
+
+    static func white(_ opacity: Double) -> RoomColor { RoomColor(r: 1, g: 1, b: 1, a: opacity) }
+    static func black(_ opacity: Double) -> RoomColor { RoomColor(r: 0, g: 0, b: 0, a: opacity) }
+
+    /// One colour blended toward another: 0 is the first, 1 the second.
+    static func mix(_ first: String, _ second: String, _ share: Double) -> RoomColor {
+        let from = RoomColor(first), to = RoomColor(second), t = min(1, max(0, share))
+        return RoomColor(r: from.r + (to.r - from.r) * t, g: from.g + (to.g - from.g) * t,
+                         b: from.b + (to.b - from.b) * t, a: 1)
+    }
+}
+
+/// A point in the view.
+struct RoomPoint: Encodable, Equatable {
+    var x: Double
+    var y: Double
+}
+
+/// One stroke of the campus: everything the Machine Room draws comes down to a list of these, in order. The
+/// list is worked out by `CampusPainter`, which needs no window, so the drawing can be checked by the tests
+/// and looked at on a machine that can't build the Mac app; the Mac view only carries the strokes out.
+enum RoomInk: Encodable, Equatable {
+    /// A polygon (closed) or a line through points, filled and stroked as given.
+    case shape(points: [RoomPoint], closed: Bool, fill: RoomColor?, stroke: RoomColor?, width: Double,
+               dash: [Double], phase: Double)
+    case oval(center: RoomPoint, rx: Double, ry: Double, fill: RoomColor?, stroke: RoomColor?, width: Double)
+    /// Light fading out from a point.
+    case glow(center: RoomPoint, radius: Double, color: RoomColor)
+    /// A line of text with its baseline at a point. `align` is "left", "center" or "right"; `face` is "title"
+    /// (the campus's display face, bold), "bold" or "plain".
+    case text(at: RoomPoint, words: String, size: Double, face: String, color: RoomColor, align: String)
+    /// A building's label: a dark plate with a state dot, the model and what it is doing. `y` is the plate's
+    /// top when it hangs below a building, its bottom when it floats above one.
+    case pill(center: Double, y: Double, title: String, line: String, tone: RoomColor, below: Bool)
+    /// The amber chip above a machine that is in trouble, centred on a point at its bottom edge.
+    case chip(at: RoomPoint, words: String)
+}
+
+/// Draws the campus as a list of strokes: the ground, the links between machines, each plot with its roads,
+/// trees, lamps and tower, each building in the form its engine's reports allow, the queues and streams, and
+/// the labels. It follows the concept rendering stroke for stroke.
+struct CampusPainter {
+    var scene: CampusScene
+    var view: CampusProjection
+    /// Seconds, for everything that moves. A still campus is painted at a fixed moment.
+    var clock: Double
+    /// The building under the pointer, and the building or plot whose drawer is open.
+    var hovered = ""
+    var opened = ""
+    /// When a finished request left each building, on the same clock: a parcel rides out along the stream.
+    var leaving: [String: [Double]] = [:]
+
+    private var inks: [RoomInk] = []
+    private var unit: Double { view.tile }
+
+    init(scene: CampusScene, view: CampusProjection, clock: Double, hovered: String = "", opened: String = "",
+         leaving: [String: [Double]] = [:]) {
+        self.scene = scene
+        self.view = view
+        self.clock = clock
+        self.hovered = hovered
+        self.opened = opened
+        self.leaving = leaving
+    }
+
+    /// How fast a parcel that has just been finished rides out, in tiles a second.
+    static let parcelSpeed = 3.2
+    /// A label's plate: its height, and about how wide its two lines make it (a painter measures the real
+    /// text; this is only for keeping two plates apart).
+    static let plateHeight = 37.0
+    static func plateWidth(_ title: String, _ line: String) -> Double {
+        max(Double(title.count) * 7.3 + 14, Double(line.count) * 5.7) + 18
+    }
+
+    // MARK: The whole campus
+
+    mutating func paint() -> [RoomInk] {
+        inks = []
+        ground()
+        for link in scene.links { draw(link) }
+        for plot in scene.plots { draw(ground: plot) }
+        for plot in scene.plots { for lamp in plot.lamps { draw(lamp: lamp, lit: plot.online) } }
+        for building in scene.buildings { flow(building) }
+
+        // Everything that stands up, from the back of the campus to the front.
+        var standing: [(depth: Double, draw: (inout CampusPainter) -> Void)] = []
+        for plot in scene.plots {
+            let tower = plot.tower
+            standing.append((tower.x + tower.y + tower.w / 2 + tower.d / 2, { $0.draw(tower: plot) }))
+            for tree in plot.trees { standing.append((tree.x + tree.y, { $0.draw(tree: tree, dim: !plot.online) })) }
+        }
+        for building in scene.buildings {
+            standing.append((building.x + building.y, { $0.draw(building) }))
+        }
+        for item in standing.sorted(by: { $0.depth < $1.depth }) { item.draw(&self) }
+        labels()
+        return inks
+    }
+
+    // MARK: Primitives
+
+    private func at(_ x: Double, _ y: Double, _ z: Double = 0) -> RoomPoint {
+        let found = view.point(x, y, z)
+        return RoomPoint(x: found.x, y: found.y)
+    }
+
+    private mutating func poly(_ points: [RoomPoint], _ fill: RoomColor?, _ stroke: RoomColor? = nil, width: Double = 1,
+                               dash: [Double] = []) {
+        inks.append(.shape(points: points, closed: true, fill: fill, stroke: stroke, width: width, dash: dash, phase: 0))
+    }
+
+    private mutating func line(_ points: [RoomPoint], _ stroke: RoomColor, width: Double, dash: [Double] = [],
+                               phase: Double = 0) {
+        inks.append(.shape(points: points, closed: false, fill: nil, stroke: stroke, width: width, dash: dash, phase: phase))
+    }
+
+    private mutating func dot(_ center: RoomPoint, _ radius: Double, _ color: RoomColor) {
+        inks.append(.oval(center: center, rx: radius, ry: radius, fill: color, stroke: nil, width: 0))
+    }
+
+    private mutating func glow(_ center: RoomPoint, _ radius: Double, _ hex: String, _ opacity: Double) {
+        guard opacity > 0.005, radius > 0.5 else { return }
+        inks.append(.glow(center: center, radius: radius, color: RoomColor(hex, opacity)))
+    }
+
+    /// A box: the two walls that face the viewer, then its top.
+    private mutating func box(_ x: Double, _ y: Double, _ w: Double, _ d: Double, _ z: Double, _ h: Double,
+                              top: RoomColor, left: RoomColor, right: RoomColor, stroke: RoomColor? = nil) {
+        poly([at(x, y + d, z), at(x + w, y + d, z), at(x + w, y + d, z + h), at(x, y + d, z + h)], left, stroke)
+        poly([at(x + w, y, z), at(x + w, y + d, z), at(x + w, y + d, z + h), at(x + w, y, z + h)], right, stroke)
+        poly([at(x, y, z + h), at(x + w, y, z + h), at(x + w, y + d, z + h), at(x, y + d, z + h)], top, stroke)
+    }
+
+    /// A rectangle on a box's left-facing wall, by shares of the wall's width and height.
+    private func wallLeft(_ b: CampusScene.Block, _ u0: Double, _ u1: Double, _ v0: Double, _ v1: Double) -> [RoomPoint] {
+        [at(b.x + u0 * b.w, b.y + b.d, v0 * b.h), at(b.x + u1 * b.w, b.y + b.d, v0 * b.h),
+         at(b.x + u1 * b.w, b.y + b.d, v1 * b.h), at(b.x + u0 * b.w, b.y + b.d, v1 * b.h)]
+    }
+
+    /// The same on its right-facing wall.
+    private func wallRight(_ b: CampusScene.Block, _ u0: Double, _ u1: Double, _ v0: Double, _ v1: Double) -> [RoomPoint] {
+        [at(b.x + b.w, b.y + b.d - u0 * b.d, v0 * b.h), at(b.x + b.w, b.y + b.d - u1 * b.d, v0 * b.h),
+         at(b.x + b.w, b.y + b.d - u1 * b.d, v1 * b.h), at(b.x + b.w, b.y + b.d - u0 * b.d, v1 * b.h)]
+    }
+
+    private func roof(_ b: CampusScene.Block) -> [RoomPoint] {
+        [at(b.x, b.y, b.h), at(b.x + b.w, b.y, b.h), at(b.x + b.w, b.y + b.d, b.h), at(b.x, b.y + b.d, b.h)]
+    }
+
+    /// A parcel: a small crate with its own light.
+    private mutating func parcel(_ x: Double, _ y: Double, _ z: Double, _ hex: String, size: Double = 0.26) {
+        box(x - size / 2, y - size / 2, size, size, z, size * 0.85, top: RoomColor(hex),
+            left: .mix(hex, RoomPalette.background, 0.3), right: .mix(hex, RoomPalette.background, 0.5))
+        glow(at(x, y, z + size / 2), unit * 0.5, hex, 0.3)
+    }
+
+    private static func length(_ path: [CampusScene.Spot]) -> Double {
+        zip(path, path.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
+    }
+
+    /// The point a distance along a path.
+    private static func along(_ path: [CampusScene.Spot], _ distance: Double) -> CampusScene.Spot {
+        var left = distance
+        for (index, pair) in zip(path, path.dropFirst()).enumerated() {
+            let span = hypot(pair.1.x - pair.0.x, pair.1.y - pair.0.y)
+            if left <= span || index == path.count - 2 {
+                let share = span > 0 ? min(1, max(0, left / span)) : 0
+                return CampusScene.Spot(x: pair.0.x + (pair.1.x - pair.0.x) * share, y: pair.0.y + (pair.1.y - pair.0.y) * share)
+            }
+            left -= span
+        }
+        return path.last ?? CampusScene.Spot(x: 0, y: 0)
+    }
+
+    // MARK: The ground, the links and the plots
+
+    /// A faint grid under everything, so the plots sit on something.
+    private mutating func ground() {
+        let color = RoomColor.white(0.028)
+        let wide = scene.tilesWide, deep = scene.tilesDeep
+        var x = -8.0
+        while x <= wide + 8 {
+            line([at(x, -8, -0.4), at(x, deep + 8, -0.4)], color, width: 1)
+            x += 2
+        }
+        var y = -8.0
+        while y <= deep + 8 {
+            line([at(-8, y, -0.4), at(wide + 8, y, -0.4)], color, width: 1)
+            y += 2
+        }
+    }
+
+    /// The connection between two machines: dashes that run while both answer, and a cross where one doesn't.
+    private mutating func draw(_ link: CampusScene.Link) {
+        let points = link.points.map { at($0.x, $0.y, -0.4) }
+        guard points.count > 1 else { return }
+        line(points, link.ok ? RoomColor(RoomPalette.blue, 0.13) : .white(0.05), width: unit * 0.3)
+        line(points, link.ok ? RoomColor(RoomPalette.blue, 0.85) : RoomColor(RoomPalette.grey, 0.7), width: 2,
+             dash: link.ok ? [6, 9] : [3, 7], phase: link.ok ? -clock * 14 : 0)
+        if !link.ok {
+            let from = points[(points.count - 1) / 2], to = points[(points.count - 1) / 2 + 1]
+            let middle = RoomPoint(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2)
+            let grey = RoomColor(RoomPalette.grey)
+            line([RoomPoint(x: middle.x - 5, y: middle.y - 5), RoomPoint(x: middle.x + 5, y: middle.y + 5)], grey, width: 2)
+            line([RoomPoint(x: middle.x + 5, y: middle.y - 5), RoomPoint(x: middle.x - 5, y: middle.y + 5)], grey, width: 2)
+        }
+    }
+
+    /// A machine's slab of ground, with its roads and the pads its servers' models share.
+    private mutating func draw(ground plot: CampusScene.Plot) {
+        let off = !plot.online
+        let edge = RoomColor(plot.hot ? RoomPalette.amber : RoomPalette.blue, off ? 0.08 : 0.22)
+        box(plot.x, plot.y, plot.width, plot.depth, -0.4, 0.4,
+            top: RoomColor(off ? "#151D30" : "#172138"), left: RoomColor(off ? "#0D1422" : "#0F182B"),
+            right: RoomColor(off ? "#0A101C" : "#0C1424"), stroke: edge)
+        for road in plot.roads {
+            poly([at(road.x, road.y), at(road.x + road.w, road.y), at(road.x + road.w, road.y + road.d),
+                  at(road.x, road.y + road.d)], RoomColor(off ? "#171F31" : "#202C47"))
+        }
+        for pad in plot.pads {
+            poly([at(pad.x, pad.y), at(pad.x + pad.w, pad.y), at(pad.x + pad.w, pad.y + pad.d), at(pad.x, pad.y + pad.d)],
+                 RoomColor(RoomPalette.violet, off ? 0.03 : 0.06), RoomColor(RoomPalette.violet, off ? 0.15 : 0.32),
+                 width: 1, dash: [5, 4])
+        }
+        if plot.id == opened {
+            poly([at(plot.x, plot.y), at(plot.x + plot.width, plot.y), at(plot.x + plot.width, plot.y + plot.depth),
+                  at(plot.x, plot.y + plot.depth)], nil, RoomColor(RoomPalette.blue, 0.9), width: 2)
+        }
+    }
+
+    private mutating func draw(tree: CampusScene.Spot, dim: Bool) {
+        let base = at(tree.x, tree.y), s = unit
+        inks.append(.oval(center: base, rx: s * 0.26, ry: s * 0.1, fill: .black(0.25), stroke: nil, width: 0))
+        poly([RoomPoint(x: base.x, y: base.y - s * 0.95), RoomPoint(x: base.x + s * 0.3, y: base.y - s * 0.12),
+              RoomPoint(x: base.x - s * 0.3, y: base.y - s * 0.12)], RoomColor(dim ? "#152B29" : "#16382F"))
+        poly([RoomPoint(x: base.x, y: base.y - s * 0.95), RoomPoint(x: base.x + s * 0.3, y: base.y - s * 0.12),
+              RoomPoint(x: base.x, y: base.y - s * 0.02)], RoomColor(dim ? "#1A3A35" : "#1F5244"))
+    }
+
+    private mutating func draw(lamp: CampusScene.Spot, lit: Bool) {
+        let foot = at(lamp.x, lamp.y), head = at(lamp.x, lamp.y, 0.75)
+        line([foot, head], RoomColor("#3A4868"), width: 1.5)
+        guard lit else { return }
+        glow(head, unit * 0.7, RoomPalette.blue, 0.16 + 0.03 * sin(clock * 0.8 + lamp.x))
+        dot(head, 1.8, RoomColor("#CFE9FF"))
+    }
+
+    /// The machine itself: a tower whose bars are its load, with a fan on the roof that turns faster the harder
+    /// it works, and heat rising off it while it is slowing down to cool.
+    private mutating func draw(tower plot: CampusScene.Plot) {
+        let b = plot.tower, off = !plot.online
+        let accent = plot.hot ? RoomPalette.amber : RoomPalette.blue
+        box(b.x, b.y, b.w, b.d, 0, b.h,
+            top: RoomColor(off ? "#1D2740" : "#2A3757"), left: RoomColor(off ? "#182136" : "#222E4B"),
+            right: RoomColor(off ? "#131B2D" : "#19233C"),
+            stroke: off ? RoomColor(RoomPalette.grey, 0.35) : RoomColor(accent, 0.25))
+        let bars = 8
+        let lit = off || plot.load < 0 ? 0 : Int((plot.load * Double(bars)).rounded())
+        for bar in 0..<bars {
+            let v = 0.1 + Double(bar) * 0.1
+            poly(wallLeft(b, 0.16, 0.84, v, v + 0.05),
+                 bar < lit ? RoomColor(plot.hot ? RoomPalette.amber : RoomPalette.green, 0.92) : .white(0.05))
+        }
+        for vent in 0..<4 {
+            poly(wallRight(b, 0.2, 0.8, 0.14 + Double(vent) * 0.2, 0.22 + Double(vent) * 0.2), .black(0.32))
+        }
+        let hub = at(b.x + b.w / 2, b.y + b.d / 2, b.h)
+        let rx = b.w * unit * 0.6, ry = rx / 2
+        inks.append(.oval(center: hub, rx: rx, ry: ry, fill: RoomColor("#0C1322"),
+                          stroke: RoomColor(accent, off ? 0.12 : 0.6), width: 1.5))
+        if !off {
+            let turn = clock * (plot.hot ? 5.2 : 0.8 + 2.4 * max(0, plot.load))
+            for blade in 0..<3 {
+                let angle = turn + Double(blade) * 2.094
+                line([hub, RoomPoint(x: hub.x + cos(angle) * rx * 0.86, y: hub.y + sin(angle) * ry * 0.86)],
+                     RoomColor(RoomPalette.ink, 0.6), width: 2.2)
+            }
+        }
+        if plot.hot {
+            glow(hub, rx * 1.5, RoomPalette.amber, 0.22)
+            for puff in 0..<7 {
+                let rise = (clock * 0.3 + Double(puff) / 7).truncatingRemainder(dividingBy: 1)
+                glow(RoomPoint(x: hub.x + sin(Double(puff) * 2.4 + clock * 0.7) * rx * 0.55, y: hub.y - rise * unit * 1.9),
+                     3 + rise * 6, RoomPalette.amber, (1 - rise) * 0.42)
+            }
+        }
+    }
+
+    // MARK: Buildings
+
+    private mutating func windows(_ b: CampusScene.Block, lit: Bool, _ hex: String, seed: Double) {
+        for row in 0..<2 {
+            for column in 0..<3 {
+                let k = Double(row * 3 + column)
+                let opacity = lit ? 0.22 + 0.12 * sin(clock * 0.45 + k * 1.7 + seed) : 0.04
+                let u = 0.14 + Double(column) * 0.27, v = 0.2 + Double(row) * 0.36
+                poly(wallLeft(b, u, u + 0.17, v, v + 0.2), RoomColor(hex, opacity))
+                poly(wallRight(b, u, u + 0.17, v, v + 0.2), RoomColor(hex, opacity * 0.8))
+            }
+        }
+    }
+
+    /// One model's building, in the form its engine's reports allow.
+    private mutating func draw(_ building: CampusScene.Building) {
+        let b = building.block
+        let tone = RoomPalette.color(building.tone)
+        switch building.art {
+        case "desks": desks(building)
+        default:
+            let dead = building.art == "dark"
+            box(b.x, b.y, b.w, b.d, 0, b.h,
+                top: RoomColor(dead ? "#1D2740" : "#27334F"), left: RoomColor(dead ? "#182136" : "#202B46"),
+                right: RoomColor(dead ? "#131B2D" : "#182139"), stroke: dead ? nil : RoomColor(tone, 0.28))
+            if dead {
+                // Not running: an outline of where it stood, and nothing lit.
+                let outline = building.state == "failed" ? RoomPalette.red : RoomPalette.grey
+                poly(roof(b), nil, RoomColor(outline, 0.6), width: 1.2, dash: [4, 4])
+                poly(wallLeft(b, 0, 1, 0, 1), nil, RoomColor(outline, 0.35), width: 1, dash: [4, 4])
+                poly(wallRight(b, 0, 1, 0, 1), nil, RoomColor(outline, 0.35), width: 1, dash: [4, 4])
+            }
+            switch building.art {
+            case "core": core(building)
+            case "windows": loaded(building)
+            case "gauge": loading(building)
+            default: break
+            }
+        }
+        if building.id == opened || building.id == hovered {
+            poly(roof(b), nil, RoomColor(RoomPalette.blue, 0.95), width: 2)
+            line([at(b.x, b.y + b.d), at(b.x + b.w, b.y + b.d), at(b.x + b.w, b.y)], RoomColor(RoomPalette.blue, 0.6), width: 2)
+        }
+    }
+
+    /// An engine that reports its requests: a platform with a workstation for each one it serves at once, lit
+    /// while a request is on it.
+    private mutating func desks(_ building: CampusScene.Building) {
+        let b = building.block
+        let edge = building.tone == "amber" || building.tone == "red" ? RoomPalette.color(building.tone) : RoomPalette.violet
+        box(b.x, b.y, b.w, b.d, 0, b.h, top: RoomColor("#1B2540"), left: RoomColor("#25314E"),
+            right: RoomColor("#1C2743"), stroke: RoomColor(edge, 0.3))
+        poly(roof(b), RoomColor(RoomPalette.violet, building.busy > 0 ? 0.12 : 0.07))
+        if building.entryFront {
+            let u = (building.entry.x - b.x) / b.w
+            poly(wallLeft(b, u - 0.07, u + 0.07, 0, 0.86),
+                 RoomColor(building.queue > 0 ? RoomPalette.amber : RoomPalette.blue, 0.75))
+        }
+        let count = building.desks, columns = max(1, building.deskColumns)
+        guard count > 0 else { return }
+        let rows = (count + columns - 1) / columns
+        let size = min(0.74, b.w / Double(columns) * 0.6, b.d / Double(rows) * 0.56)
+        for desk in 0..<count {
+            let column = desk % columns, row = desk / columns
+            let x = b.x + b.w * (Double(column) + 0.5) / Double(columns)
+            let y = b.y + b.d * (Double(row) + 0.5) / Double(rows) + 0.12
+            let lit: Double = desk < building.busy ? 1 : 0
+            box(x - size / 2, y - size / 2, size, size, b.h, 0.26,
+                top: .mix("#2C3857", RoomPalette.violet, lit * 0.85), left: .mix("#252F4B", "#6B52C9", lit),
+                right: .mix("#1D2641", "#5540A8", lit))
+            box(x - size * 0.3, y - size * 0.46, size * 0.6, size * 0.12, b.h + 0.26, 0.4,
+                top: .mix("#36435F", "#E4DCFF", lit), left: .mix("#2D3855", "#CFC2FF", lit),
+                right: .mix("#242E48", "#9F8BF5", lit))
+            guard lit > 0 else { continue }
+            let light = at(x, y, b.h + 0.45)
+            glow(light, unit * 0.95, RoomPalette.violet, 0.3)
+            for spark in 0..<3 {
+                let rise = (clock * 0.55 + Double(spark) / 3 + Double(desk) * 0.19).truncatingRemainder(dividingBy: 1)
+                dot(RoomPoint(x: light.x + Double(spark - 1) * unit * 0.12, y: light.y - unit * 0.25 - rise * unit * 0.55),
+                    1.5, RoomColor("#D9CEFF", (1 - rise) * 0.8))
+            }
+        }
+    }
+
+    /// An engine that reports its speed but not its requests: a lit core, brighter while it writes.
+    private mutating func core(_ building: CampusScene.Building) {
+        let b = building.block
+        let writing = building.stream > 0.05
+        let pulse = writing ? 0.5 + 0.22 * sin(clock * 1.3) : 0.16
+        poly(wallLeft(b, 0.4, 0.6, 0.08, 0.92), RoomColor(RoomPalette.violet, pulse))
+        poly(wallRight(b, 0.36, 0.64, 0.08, 0.92), RoomColor(RoomPalette.violet, pulse * 0.8))
+        for u in [0.1, 0.72] {
+            poly(wallLeft(b, u, u + 0.18, 0.5, 0.75), RoomColor(RoomPalette.blue, 0.25))
+            poly(wallLeft(b, u, u + 0.18, 0.15, 0.4), RoomColor(RoomPalette.blue, 0.18))
+        }
+        let center = at(b.x + b.w / 2, b.y + b.d / 2, b.h)
+        let rx = unit * 0.9
+        inks.append(.oval(center: center, rx: rx, ry: rx / 2,
+                          fill: RoomColor(RoomPalette.violet, writing ? 0.35 + 0.15 * sin(clock * 1.3) : 0.12),
+                          stroke: RoomColor("#D9CEFF", writing ? 0.8 : 0.3), width: 1.5))
+        guard writing else { return }
+        glow(center, unit * 2, RoomPalette.violet, 0.26)
+        for spark in 0..<6 {
+            let rise = (clock * 0.4 + Double(spark) / 6).truncatingRemainder(dividingBy: 1)
+            dot(RoomPoint(x: center.x + sin(Double(spark) * 1.9 + clock) * rx * 0.5, y: center.y - rise * unit * 1.3),
+                1.6, RoomColor("#D9CEFF", (1 - rise) * 0.75))
+        }
+    }
+
+    /// An engine that says a model is loaded and nothing about the work on it: lit windows and a slow beacon.
+    private mutating func loaded(_ building: CampusScene.Building) {
+        let b = building.block
+        windows(b, lit: true, RoomPalette.blue, seed: 1)
+        let foot = at(b.x + b.w / 2, b.y + b.d / 2, b.h), tip = at(b.x + b.w / 2, b.y + b.d / 2, b.h + 0.6)
+        line([foot, tip], RoomColor("#44547A"), width: 1.5)
+        let blink = 0.35 + 0.3 * sin(clock * 0.9)
+        glow(tip, unit * 0.6, RoomPalette.muted, blink * 0.5)
+        dot(tip, 2.4, RoomColor(RoomPalette.muted, 0.5 + blink * 0.5))
+    }
+
+    /// A model being loaded: a gauge that fills, with no figure, because engines don't report how far along.
+    private mutating func loading(_ building: CampusScene.Building) {
+        let b = building.block
+        let level = 0.15 + 0.8 * (clock * 0.07).truncatingRemainder(dividingBy: 1)
+        poly(wallLeft(b, 0.4, 0.6, 0.08, 0.92), .white(0.05))
+        poly(wallRight(b, 0.36, 0.64, 0.08, 0.92), .white(0.04))
+        poly(wallLeft(b, 0.4, 0.6, 0.08, 0.08 + 0.84 * level), RoomColor(RoomPalette.blue, 0.75))
+        poly(wallRight(b, 0.36, 0.64, 0.08, 0.08 + 0.84 * level), RoomColor(RoomPalette.blue, 0.6))
+        glow(at(b.x + b.w * 0.5, b.y + b.d, b.h * level), unit * 1.3, RoomPalette.blue, 0.25)
+        windows(b, lit: false, RoomPalette.blue, seed: 2)
+    }
+
+    // MARK: Queues and streams
+
+    /// What moves on the road: the tokens a building writes, a parcel for each request it has just finished,
+    /// and the parcels waiting at its door.
+    private mutating func flow(_ building: CampusScene.Building) {
+        guard building.art != "dark", building.path.count > 1 else { return }
+        let path = building.path, whole = Self.length(path)
+        line(path.map { at($0.x, $0.y, 0.02) }, RoomColor(RoomPalette.blue, building.stream > 0.05 ? 0.16 : 0.05),
+             width: unit * 0.12)
+        if building.streamDots > 0, whole > 0 {
+            for index in 0..<building.streamDots {
+                let travelled = (clock * building.streamSpeed + Double(index) * whole / Double(building.streamDots))
+                    .truncatingRemainder(dividingBy: whole)
+                let spot = Self.along(path, travelled)
+                let point = at(spot.x, spot.y, 0.12 + 0.05 * sin(clock * 3 + Double(index)))
+                let fade = min(1, travelled * 2.5, (whole - travelled) * 1.2)
+                glow(point, unit * 0.26, RoomPalette.blue, 0.5 * fade)
+                dot(point, 1.7, RoomColor("#D6EEFF", fade))
+            }
+        }
+        for left in leaving[building.id] ?? [] where clock >= left && (clock - left) * Self.parcelSpeed < whole {
+            let spot = Self.along(path, (clock - left) * Self.parcelSpeed)
+            parcel(spot.x, spot.y, 0.05, RoomPalette.green, size: 0.24)
+        }
+        guard building.queue > 0 else { return }
+        let shown = min(building.queue, CampusScene.mostParcels)
+        for place in stride(from: shown - 1, through: 0, by: -1) {
+            parcel(building.entry.x - 0.6 - 0.46 * Double(place), building.lane,
+                   0.03 + 0.03 * sin(clock * 2 + Double(place)), RoomPalette.amber)
+        }
+        if building.queue > shown {
+            let point = at(building.entry.x - 0.75 - 0.46 * Double(shown), building.lane, 0.5)
+            inks.append(.text(at: point, words: "+\(building.queue - shown)", size: 11, face: "bold",
+                              color: RoomColor(RoomPalette.amber), align: "center"))
+        }
+    }
+
+    // MARK: Labels
+
+    /// Every label after everything that stands, so a name is never hidden behind a roof.
+    private mutating func labels() {
+        // Building labels first keep clear of each other: one that would land on another moves away from its
+        // building until it doesn't.
+        var plates: [(x0: Double, y0: Double, x1: Double, y1: Double)] = []
+        for building in scene.buildings {
+            let b = building.block
+            let center = at(b.x + b.w / 2, b.y + b.d / 2).x + building.labelShift * unit
+            let tone = RoomColor(RoomPalette.color(building.tone))
+            let below = building.labelBelow
+            var y = below ? at(b.x + b.w, b.y + b.d).y + 9 : at(b.x, b.y, b.h).y - (building.art == "desks" ? 20 : 10)
+            let half = Self.plateWidth(building.model, building.line) / 2
+            for _ in 0..<6 {
+                let top = below ? y : y - Self.plateHeight
+                guard let hit = plates.first(where: { center - half < $0.x1 + 4 && center + half > $0.x0 - 4
+                                                      && top < $0.y1 + 3 && top + Self.plateHeight > $0.y0 - 3 }) else { break }
+                y = below ? hit.y1 + 4 : hit.y0 - 4
+            }
+            let top = below ? y : y - Self.plateHeight
+            plates.append((center - half, top, center + half, top + Self.plateHeight))
+            inks.append(.pill(center: center, y: y, title: building.model, line: building.line, tone: tone, below: below))
+        }
+        for plot in scene.plots where !plot.chip.isEmpty {
+            let top = at(plot.tower.x, plot.tower.y, plot.tower.h)
+            inks.append(.chip(at: RoomPoint(x: top.x, y: top.y - 12), words: plot.chip))
+        }
+        for plot in scene.plots {
+            let left = at(plot.x, plot.y + plot.depth), top = at(plot.x, plot.y)
+            let front = at(plot.x + plot.width, plot.y + plot.depth), right = at(plot.x + plot.width, plot.y)
+            var point = RoomPoint(x: left.x, y: top.y + 8)
+            var align = "left"
+            if plot.label == "right" {
+                point = RoomPoint(x: (right.x + front.x) / 2 - unit * 1.1, y: (right.y + front.y) / 2 + unit * 1.25)
+            } else if plot.label == "front" {
+                point = RoomPoint(x: (left.x + front.x) / 2 - 10, y: (left.y + front.y) / 2 + 32)
+                align = "right"
+            }
+            inks.append(.text(at: point, words: plot.title, size: 15, face: "title",
+                              color: RoomColor(plot.online ? RoomPalette.ink : RoomPalette.muted), align: align))
+            inks.append(.text(at: RoomPoint(x: point.x, y: point.y + 16), words: plot.sub, size: 11.5, face: "plain",
+                              color: RoomColor(RoomPalette.muted), align: align))
+        }
+    }
+}

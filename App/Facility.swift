@@ -334,6 +334,9 @@ struct ModuleState: Codable, Equatable, Identifiable {
 /// whether it may be drawn, so a part of the building is left out rather than made up.
 struct FacilityState: Codable, Equatable, Identifiable {
     var id: String
+    /// The server it belongs to: the machine, the address and the engine. A server holding several models has
+    /// a facility for each, and they share this, so the campus can stand them together.
+    var group: String = ""
     /// The machine it stands on, as the campus names it ("here", or a peer's address) and as the user reads it.
     var machineID: String
     var machine: String
@@ -422,7 +425,7 @@ struct CampusState: Codable, Equatable {
 /// Turning what the engines reported into facilities: the one place that decides what the Machine Room may
 /// draw. The painters (Mac and KDE) only read the result.
 enum Facility {
-    static let about = "A plot is a machine, a building is an engine and a module inside is a model. Desks are the requests an engine serves at once, parcels at the gate are requests waiting, and the stream is tokens being written. A part the engine doesn't report isn't drawn."
+    static let about = "A plot is a machine, and its tower is the machine itself: the bars are its load and the fan turns faster the harder it works. A building is one model on one engine. Workstations are the requests an engine serves at once, parcels on the road are requests waiting, and the stream is tokens being written. A part the engine doesn't report isn't drawn."
     /// A figure older than this is marked as the last known one rather than shown as current.
     static let staleAfter: TimeInterval = 15
     /// After this long without an answer, a facility's last known figures are dropped.
@@ -522,6 +525,7 @@ enum Facility {
 
         var state = FacilityState(
             id: id(machine: machineID, host: first.host, port: first.port, engine: first.engine),
+            group: id(machine: machineID, host: first.host, port: first.port, engine: first.engine),
             machineID: machineID, machine: machine, engine: first.engine, kind: kind?.rawValue ?? "",
             endpoint: "\(first.host):\(first.port)", connection: connection, failure: first.failure,
             lastSeen: up ? now : previous?.lastSeen,
@@ -590,9 +594,14 @@ enum Facility {
         return state
     }
 
-    /// The facilities on one machine: the server cards grouped by engine and address, in the order they appear.
+    /// The facilities on one machine, in the order the monitor lists them: one per server, and one per model
+    /// for a server that holds several, since the engine reports each model's own requests and speed. The
+    /// first model keeps the server's own id, so a server that loads a second model keeps its place and its
+    /// history; the others add the model's name. `perModel: false` keeps one facility per server, with every
+    /// model as a module of it.
     static func facilities(_ report: StatusReport, machineID: String, previous: [String: FacilityState] = [:],
-                           peaks: [String: Int] = [:], configured: [String: Int] = [:], now: Date = Date()) -> [FacilityState] {
+                           peaks: [String: Int] = [:], configured: [String: Int] = [:], perModel: Bool = true,
+                           now: Date = Date()) -> [FacilityState] {
         var order: [String] = []
         var groups: [String: [StatusReport.Server]] = [:]
         for card in report.servers {
@@ -601,10 +610,21 @@ enum Facility {
             groups[key, default: []].append(card)
         }
         let findings = report.doctor ?? []
-        return order.compactMap { key in
-            facility(groups[key] ?? [], machineID: machineID, machine: report.host, findings: findings,
-                     previous: previous[key], peakActive: peaks[key] ?? 0, configuredDesks: configured[key], now: now)
+        var found: [FacilityState] = []
+        for key in order {
+            let cards = groups[key] ?? []
+            let split = perModel && cards.count > 1
+            for (index, share) in (split ? cards.map { [$0] } : [cards]).enumerated() {
+                let own = index == 0 ? key : "\(key)|\(share[0].model.isEmpty ? share[0].id : share[0].model)"
+                guard var state = facility(share, machineID: machineID, machine: report.host, findings: findings,
+                                           previous: previous[own], peakActive: peaks[own] ?? 0,
+                                           configuredDesks: configured[key], now: now) else { continue }
+                state.id = own
+                state.group = key
+                found.append(state)
+            }
         }
+        return found
     }
 
     /// One machine's plot from its report.
