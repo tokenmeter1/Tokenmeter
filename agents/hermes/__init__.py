@@ -1,0 +1,157 @@
+"""Tokenmeter reporter for Hermes Agent (github.com/NousResearch/hermes-agent).
+
+Tells Tokenmeter about every model request Hermes makes: which server it went to, the model, the tokens, how long it
+took and the time to the first token. Tokenmeter shows that on the matching server's card and counts the tokens under
+this agent's name. Requests to servers Tokenmeter doesn't watch (cloud providers, for example) are ignored by
+Tokenmeter.
+
+It also tells what happens around the requests, for Tokenmeter's Sessions page: each turn (your message to the
+agent's answer) starting and ending, each tool running (its name only, never its arguments or output), retries, and
+the context being compacted.
+
+Install: copy this folder to ~/.hermes/plugins/tokenmeter/ (Tokenmeter's Settings can do it), then switch it on with
+`hermes plugins enable tokenmeter` and restart Hermes. It writes one JSON line per event to
+~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the Tokenmeter repository. Of
+the hooks' arguments it reads only names, ids, times and token counts: never a prompt, a reply or a tool's data.
+"""
+
+import json
+import os
+import re
+import threading
+import time
+
+AGENT = os.environ.get("TOKENMETER_AGENT") or "hermes"
+_lock = threading.Lock()
+
+
+def _file():
+    folder = os.environ.get("TOKENMETER_REPORTS_DIR") or os.path.join(os.path.expanduser("~"), ".tokenmeter", "reports")
+    return folder, os.path.join(folder, re.sub(r"[^A-Za-z0-9._-]+", "-", AGENT) + ".jsonl")
+
+
+def _report(event):
+    """Appends one event. Reporting must never disturb the agent, so every failure is swallowed."""
+    try:
+        line = {"v": 2, "agent": AGENT, "time": int(time.time() * 1000)}
+        line.update({key: value for key, value in event.items() if value is not None and value != ""})
+        text = json.dumps(line, separators=(",", ":"))
+        if len(text) > 4000:
+            return
+        folder, path = _file()
+        with _lock:
+            os.makedirs(folder, exist_ok=True)
+            with open(path, "a", encoding="utf-8") as file:
+                file.write(text + "\n")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _count(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0
+    return int(round(value)) if value > 0 else 0
+
+
+def _ms(seconds):
+    """Milliseconds since 1970 from Hermes's times, which are seconds."""
+    return int(seconds * 1000) if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and seconds > 0 else None
+
+
+def _short(value, limit=200):
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        value = value.get("message") or value.get("type")
+    text = str(value).strip()
+    return text[:limit] or None
+
+
+def _common(kwargs):
+    return {"session": kwargs.get("session_id") or None}
+
+
+def on_pre_api_request(**kwargs):
+    if _count(kwargs.get("retry_count")):
+        _report(dict(_common(kwargs), event="retry", attempt=_count(kwargs.get("retry_count"))))
+    if kwargs.get("base_url") and kwargs.get("model"):
+        _report(dict(_common(kwargs), event="start", time=_ms(kwargs.get("started_at")), baseUrl=kwargs.get("base_url"),
+                     provider=kwargs.get("provider"), model=kwargs.get("model")))
+
+
+def on_post_api_request(**kwargs):
+    if not kwargs.get("base_url") or not kwargs.get("model"):
+        return
+    usage = kwargs.get("usage") if isinstance(kwargs.get("usage"), dict) else {}
+    cached = _count(usage.get("cache_read_tokens"))
+    started, first = kwargs.get("started_at"), kwargs.get("first_chunk_at")
+    ttft = None
+    if isinstance(started, (int, float)) and isinstance(first, (int, float)) and first > started:
+        ttft = int((first - started) * 1000)
+    duration = kwargs.get("api_duration")
+    _report(dict(_common(kwargs), event="reply", time=_ms(kwargs.get("ended_at")), baseUrl=kwargs.get("base_url"),
+                 provider=kwargs.get("provider"), model=kwargs.get("model"),
+                 promptTokens=_count(usage.get("input_tokens")) + cached + _count(usage.get("cache_write_tokens")),
+                 cachedTokens=cached, outputTokens=_count(usage.get("output_tokens")),
+                 durationMs=int(duration * 1000) if isinstance(duration, (int, float)) and duration > 0 else None,
+                 ttftMs=ttft, stop=kwargs.get("finish_reason")))
+
+
+def on_api_request_error(**kwargs):
+    if not kwargs.get("base_url") or not kwargs.get("model"):
+        return
+    duration = kwargs.get("api_duration")
+    _report(dict(_common(kwargs), event="reply", time=_ms(kwargs.get("ended_at")), baseUrl=kwargs.get("base_url"),
+                 provider=kwargs.get("provider"), model=kwargs.get("model"), promptTokens=0, outputTokens=0,
+                 durationMs=int(duration * 1000) if isinstance(duration, (int, float)) and duration > 0 else None,
+                 stop="error", error=_short(kwargs.get("error")) or _short(kwargs.get("reason"))))
+
+
+def on_pre_llm_call(**kwargs):
+    _report(dict(_common(kwargs), event="task_start"))
+    return None  # Nothing to add to the turn.
+
+
+def on_post_llm_call(**kwargs):
+    _report(dict(_common(kwargs), event="task_end", ok=True, stop="stop"))
+
+
+def on_agent_loop_stopped(**kwargs):
+    _report({"event": "task_end", "session": kwargs.get("session_key") or None, "ok": False, "stop": "aborted"})
+
+
+def _tool(args, kwargs):
+    return kwargs.get("tool_name") or (args[0] if args and isinstance(args[0], str) else None)
+
+
+def on_pre_tool_call(*args, **kwargs):
+    _report(dict(_common(kwargs), event="tool_start", tool=_tool(args, kwargs), callId=kwargs.get("tool_call_id")))
+    return None  # Never blocks a tool.
+
+
+def on_post_tool_call(*args, **kwargs):
+    _report(dict(_common(kwargs), event="tool_end", tool=_tool(args, kwargs), callId=kwargs.get("tool_call_id"), ok=True))
+
+
+def on_post_compaction(**kwargs):
+    _report(dict(_common(kwargs), event="compaction", stop=kwargs.get("reason"),
+                 tokensBefore=_count(kwargs.get("before_tokens")) or None,
+                 tokensAfter=_count(kwargs.get("after_tokens")) or None))
+
+
+HOOKS = {
+    "pre_api_request": on_pre_api_request,
+    "post_api_request": on_post_api_request,
+    "api_request_error": on_api_request_error,
+    "pre_llm_call": on_pre_llm_call,
+    "post_llm_call": on_post_llm_call,
+    "agent_loop_stopped": on_agent_loop_stopped,
+    "pre_tool_call": on_pre_tool_call,
+    "post_tool_call": on_post_tool_call,
+    "post_compaction": on_post_compaction,
+}
+
+
+def register(ctx):
+    for name, callback in HOOKS.items():
+        ctx.register_hook(name, callback)

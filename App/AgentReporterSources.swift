@@ -1001,4 +1001,1040 @@ def main(argv):
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
 """##
+
+    /// agents/pi/tokenmeter.ts
+    static let pi = ##"""
+// Tokenmeter reporter for Pi (the pi coding agent, github.com/badlogic/pi-mono).
+//
+// Tells Tokenmeter about every model request this agent makes: which server it went to, the model, the tokens,
+// how long it took and the time to the first token. Tokenmeter shows that on the matching server's card and counts
+// the tokens under this agent's name. Requests to servers Tokenmeter doesn't watch (cloud providers, for example)
+// are ignored by Tokenmeter.
+//
+// It also tells what happens around the requests, for Tokenmeter's Sessions page: each task (your prompt to the
+// agent's final answer) starting and ending, each tool running (its name only, never its arguments or output), and
+// the context being compacted.
+//
+// Install: copy this file to ~/.pi/agent/extensions/tokenmeter.ts (Tokenmeter's Settings can do it). It writes one
+// JSON line per event to ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the
+// Tokenmeter repository. It never reads or sends prompts or replies.
+
+import { appendFile, mkdir } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+const AGENT = process.env.TOKENMETER_AGENT || "pi";
+const DIR = process.env.TOKENMETER_REPORTS_DIR || join(homedir(), ".tokenmeter", "reports");
+const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`);
+
+let ready: Promise<unknown> | undefined;
+
+/** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
+async function report(event: Record<string, unknown>): Promise<void> {
+	try {
+		ready ??= mkdir(DIR, { recursive: true });
+		await ready;
+		await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`);
+	} catch {
+		ready = undefined;
+	}
+}
+
+function count(value: unknown): number {
+	return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+}
+
+export default function (pi: any) {
+	/** The server each model was last sent to, by "provider/model". */
+	const servers = new Map<string, string>();
+	/** When the reply now streaming in each session showed its first token. */
+	const firstTokens = new Map<string, number>();
+	/** Whether a task is open, by session, and the stop reason of its latest reply. */
+	const openTasks = new Map<string, string | undefined>();
+
+	function sessionOf(ctx: any): string {
+		try {
+			const id = ctx?.sessionManager?.getSessionId?.();
+			return typeof id === "string" ? id : "";
+		} catch {
+			return "";
+		}
+	}
+
+	function common(ctx: any): Record<string, unknown> {
+		return { session: sessionOf(ctx) || undefined, project: ctx?.cwd };
+	}
+
+	function baseUrlFor(provider: string, model: string, ctx: any): string | undefined {
+		const known = servers.get(`${provider}/${model}`);
+		if (known) return known;
+		const current = ctx?.model;
+		if (current?.provider === provider && current?.id === model && current?.baseUrl) return current.baseUrl;
+		try {
+			return ctx?.modelRegistry?.find?.(provider, model)?.baseUrl;
+		} catch {
+			return undefined;
+		}
+	}
+
+	// A request is about to go out: lets Tokenmeter show this agent as waiting on that server.
+	pi.on("before_provider_request", (_event: any, ctx: any) => {
+		const model = ctx?.model;
+		firstTokens.delete(sessionOf(ctx));
+		if (!model?.baseUrl || !model?.id) return;
+		servers.set(`${model.provider}/${model.id}`, model.baseUrl);
+		// Not awaited: the request must not wait for the report.
+		void report({ event: "start", time: Date.now(), baseUrl: model.baseUrl, provider: model.provider, model: model.id, ...common(ctx) });
+	});
+
+	// The first streamed piece of a reply: the wait for the first token ends here.
+	pi.on("message_update", (event: any, ctx: any) => {
+		if (event?.message?.role !== "assistant") return;
+		const session = sessionOf(ctx);
+		if (!firstTokens.has(session)) firstTokens.set(session, Date.now());
+	});
+
+	// A reply finished (or failed): its tokens and timing. Pi stamps each reply with when its request started and
+	// how long it took.
+	pi.on("message_end", async (event: any, ctx: any) => {
+		const message = event?.message;
+		if (message?.role !== "assistant" || !message.model) return;
+		const session = sessionOf(ctx);
+		const first = firstTokens.get(session);
+		firstTokens.delete(session);
+		if (openTasks.has(session)) openTasks.set(session, message.stopReason);
+		const baseUrl = baseUrlFor(message.provider, message.model, ctx);
+		if (!baseUrl) return;
+		const usage = message.usage ?? {};
+		const cached = count(usage.cacheRead);
+		const started = count(message.timestamp);
+		const duration = count(message.durationMs);
+		await report({
+			event: "reply",
+			time: started && duration ? started + duration : Date.now(),
+			baseUrl,
+			provider: message.provider,
+			model: message.model,
+			promptTokens: count(usage.input) + cached + count(usage.cacheWrite),
+			cachedTokens: cached,
+			outputTokens: count(usage.output),
+			durationMs: duration || undefined,
+			ttftMs: started && first && first > started ? first - started : undefined,
+			stop: message.stopReason,
+			error: message.errorMessage ? String(message.errorMessage).slice(0, 200) : undefined,
+			...common(ctx),
+		});
+	});
+
+	// Around the requests (format 2). Every handler only notes the time and never waits for the report.
+
+	// A run starts on your prompt: a task begins, unless one is already open (a retry or a queued message).
+	pi.on("agent_start", (_event: any, ctx: any) => {
+		const session = sessionOf(ctx);
+		if (openTasks.has(session)) return;
+		openTasks.set(session, undefined);
+		void report({ event: "task_start", time: Date.now(), ...common(ctx) });
+	});
+
+	// Pi won't continue by itself any more: the task is over.
+	pi.on("agent_settled", (event: any, ctx: any) => {
+		const session = sessionOf(ctx);
+		if (!openTasks.has(session)) return;
+		const stop = openTasks.get(session);
+		openTasks.delete(session);
+		const aborted = event?.aborted === true || stop === "aborted";
+		void report({
+			event: "task_end",
+			time: Date.now(),
+			stop: aborted ? "aborted" : stop,
+			ok: !aborted && stop !== "error",
+			...common(ctx),
+		});
+	});
+
+	pi.on("tool_execution_start", (event: any, ctx: any) => {
+		void report({ event: "tool_start", time: Date.now(), tool: event?.toolName, callId: event?.toolCallId, ...common(ctx) });
+	});
+
+	pi.on("tool_execution_end", (event: any, ctx: any) => {
+		void report({
+			event: "tool_end",
+			time: Date.now(),
+			tool: event?.toolName,
+			callId: event?.toolCallId,
+			ok: event?.isError ? false : true,
+			...common(ctx),
+		});
+	});
+
+	pi.on("session_compact", (event: any, ctx: any) => {
+		void report({
+			event: "compaction",
+			time: Date.now(),
+			stop: event?.reason,
+			tokensBefore: count(event?.compactionEntry?.tokensBefore) || undefined,
+			...common(ctx),
+		});
+	});
+}
+"""##
+
+    /// agents/opencode/tokenmeter.ts
+    static let openCode = ##"""
+// Tokenmeter reporter for OpenCode 2 (opencode.ai).
+//
+// Tells Tokenmeter about every model request OpenCode makes: which server it went to, the model, the tokens, how
+// long it took and the time to the first token. Tokenmeter shows that on the matching server's card and counts the
+// tokens under this agent's name. Requests to servers Tokenmeter doesn't watch (cloud providers, for example) are
+// ignored by Tokenmeter.
+//
+// It also tells what happens around the requests, for Tokenmeter's Sessions page: each task (your prompt to the
+// agent's final answer) starting and ending, each tool running (its name only, never its input or output),
+// retries, and the context being compacted.
+//
+// Install: copy this file to ~/.config/opencode/plugins/tokenmeter.ts (Tokenmeter's Settings can do it). OpenCode 1
+// plugins work differently and are not supported. It writes one JSON line per event to
+// ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the Tokenmeter repository. It
+// never reads or sends prompts or replies: it reads the request's address and nothing else of it.
+
+import { appendFile, mkdir } from "node:fs/promises"
+import { homedir } from "node:os"
+import { join } from "node:path"
+
+const AGENT = process.env.TOKENMETER_AGENT || "opencode"
+const DIR = process.env.TOKENMETER_REPORTS_DIR || join(homedir(), ".tokenmeter", "reports")
+const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`)
+
+let ready: Promise<unknown> | undefined
+
+/** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
+async function report(event: Record<string, unknown>): Promise<void> {
+  try {
+    ready ??= mkdir(DIR, { recursive: true })
+    await ready
+    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`)
+  } catch {
+    ready = undefined
+  }
+}
+
+function count(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0
+}
+
+/** Milliseconds since 1970 from an event's time, which may be in seconds. */
+function millis(value: unknown): number | undefined {
+  const n = count(value)
+  if (!n) return undefined
+  return n < 1e11 ? n * 1000 : n
+}
+
+/** The origin of a request's URL: what Tokenmeter matches to a server it watches. */
+function origin(url: string): string | undefined {
+  try {
+    const parsed = new URL(url)
+    return `${parsed.protocol}//${parsed.host}`
+  } catch {
+    return undefined
+  }
+}
+
+interface Step {
+  sessionID: string
+  started: number
+  first?: number
+  provider?: string
+  model?: string
+}
+
+/** Turns OpenCode's session events into report lines; separate from the plugin so it can be tested on its own. */
+export function reporter(project: string | undefined, send: (event: Record<string, unknown>) => unknown = report) {
+  /** The server each session's requests last went to. */
+  const servers = new Map<string, string>()
+  /** Model steps under way, by assistant message. */
+  const steps = new Map<string, Step>()
+  /** Tool names, by call. */
+  const tools = new Map<string, string>()
+
+  function common(sessionID: string): Record<string, unknown> {
+    return { session: sessionID || undefined, project }
+  }
+
+  function forget<T>(map: Map<string, T>, limit = 500) {
+    while (map.size > limit) map.delete(map.keys().next().value as string)
+  }
+
+  return {
+    /** A request of the agent loop is being sent: remembers where to. Title and other side requests can go to
+     * another model, so they are left out. */
+    request(sessionID: string, url: string, kind?: string) {
+      if (kind && kind !== "primary") return
+      const server = origin(url)
+      if (server && sessionID) servers.set(sessionID, server)
+      forget(servers)
+    },
+
+    event(event: any) {
+      const data = event?.data ?? {}
+      const sessionID: string = typeof data.sessionID === "string" ? data.sessionID : ""
+      const time = millis(event?.created) ?? Date.now()
+      switch (event?.type) {
+        case "session.execution.started":
+          send({ event: "task_start", time, ...common(sessionID) })
+          break
+        case "session.execution.succeeded":
+        case "session.execution.failed":
+        case "session.execution.interrupted": {
+          const failed = event.type === "session.execution.failed"
+          const interrupted = event.type === "session.execution.interrupted"
+          send({
+            event: "task_end",
+            time,
+            ok: !failed && !interrupted,
+            stop: failed ? "error" : interrupted ? "aborted" : "stop",
+            error: failed ? String(data.error?.message ?? data.error?.type ?? "").slice(0, 200) || undefined : undefined,
+            ...common(sessionID),
+          })
+          break
+        }
+        case "session.step.started": {
+          const step: Step = {
+            sessionID,
+            started: millis(data.started) ?? time,
+            provider: data.model?.providerID,
+            model: data.model?.id,
+          }
+          steps.set(data.assistantMessageID, step)
+          forget(steps)
+          const baseUrl = servers.get(sessionID)
+          if (baseUrl && step.model) {
+            send({ event: "start", time: step.started, baseUrl, provider: step.provider, model: step.model, ...common(sessionID) })
+          }
+          break
+        }
+        case "session.step.first-token": {
+          const step = steps.get(data.assistantMessageID)
+          if (step && !step.first) step.first = time
+          break
+        }
+        case "session.step.ended":
+        case "session.step.failed": {
+          const step = steps.get(data.assistantMessageID)
+          steps.delete(data.assistantMessageID)
+          const baseUrl = servers.get(sessionID)
+          if (!step?.model || !baseUrl) break
+          const tokens = data.tokens ?? {}
+          const cached = count(tokens.cache?.read)
+          const failed = event.type === "session.step.failed"
+          send({
+            event: "reply",
+            time,
+            baseUrl,
+            provider: step.provider,
+            model: step.model,
+            promptTokens: count(tokens.input) + cached + count(tokens.cache?.write),
+            cachedTokens: cached,
+            outputTokens: count(tokens.output) + count(tokens.reasoning),
+            durationMs: time > step.started ? time - step.started : undefined,
+            ttftMs: step.first && step.first > step.started ? step.first - step.started : undefined,
+            stop: failed ? "error" : data.finish,
+            error: failed ? String(data.error?.message ?? data.error?.type ?? "").slice(0, 200) || undefined : undefined,
+            ...common(sessionID),
+          })
+          break
+        }
+        case "session.tool.input.started":
+          if (data.id && data.name) tools.set(data.id, data.name)
+          forget(tools)
+          break
+        case "session.tool.called":
+          send({ event: "tool_start", time, tool: tools.get(data.id), callId: data.id, ...common(sessionID) })
+          break
+        case "session.tool.success":
+        case "session.tool.failed":
+          send({
+            event: "tool_end",
+            time,
+            tool: tools.get(data.id),
+            callId: data.id,
+            ok: event.type === "session.tool.success",
+            ...common(sessionID),
+          })
+          tools.delete(data.id)
+          break
+        case "session.retry.scheduled":
+          send({
+            event: "retry",
+            time,
+            attempt: count(data.attempt) || undefined,
+            error: String(data.error?.message ?? data.error?.type ?? "").slice(0, 200) || undefined,
+            ...common(sessionID),
+          })
+          break
+        case "session.compaction.ended":
+          send({ event: "compaction", time, ...common(sessionID) })
+          break
+      }
+    },
+  }
+}
+
+const TYPES = [
+  "session.execution.started",
+  "session.execution.succeeded",
+  "session.execution.failed",
+  "session.execution.interrupted",
+  "session.step.started",
+  "session.step.first-token",
+  "session.step.ended",
+  "session.step.failed",
+  "session.tool.input.started",
+  "session.tool.called",
+  "session.tool.success",
+  "session.tool.failed",
+  "session.retry.scheduled",
+  "session.compaction.ended",
+]
+
+export default {
+  id: "tokenmeter",
+  async setup(ctx: any) {
+    const reports = reporter(ctx?.location?.directory)
+    const registration = await ctx.session.hook("http.request", (event: any) => {
+      try {
+        reports.request(event.sessionID, event.request?.url, event.kind)
+      } catch {}
+    })
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        for await (const event of ctx.event.subscribe({ types: TYPES, signal: controller.signal })) {
+          try {
+            reports.event(event)
+          } catch {}
+        }
+      } catch {}
+    })()
+    return async () => {
+      controller.abort()
+      await registration?.dispose?.()
+    }
+  },
+}
+"""##
+
+    /// agents/openclaw/index.ts
+    static let openClaw = ##"""
+// Tokenmeter reporter for OpenClaw (openclaw.ai).
+//
+// Tells Tokenmeter about every model request OpenClaw's agents make: which server it went to, the model, the
+// tokens, how long it took and the time to the first byte. Tokenmeter shows that on the matching server's card and
+// counts the tokens under this agent's name. Requests to servers Tokenmeter doesn't watch (cloud providers, for
+// example) are ignored by Tokenmeter.
+//
+// It also tells what happens around the requests, for Tokenmeter's Sessions page: each run (a message to the agent
+// to its answer) starting and ending, each tool running (its name only, never its arguments or output), and the
+// context being compacted.
+//
+// Timings come from OpenClaw's model_call_started and model_call_ended hooks, which carry no tokens. The tokens are
+// read when a run ends (agent_end), from its assistant messages' usage, so this plugin needs conversation access:
+//
+//   openclaw plugins enable tokenmeter
+//   openclaw config set plugins.entries.tokenmeter.hooks.allowConversationAccess true
+//
+// It never reads or writes a prompt or a reply: of each message it reads the role, model, usage and stop reason.
+// Install: copy this folder to ~/.openclaw/extensions/tokenmeter/ (Tokenmeter's Settings can do it). It writes one
+// JSON line per event to ~/.tokenmeter/reports/<agent>.jsonl, described in agents/README.md of the Tokenmeter
+// repository.
+
+import { appendFile, mkdir } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+const AGENT = process.env.TOKENMETER_AGENT || "openclaw";
+const DIR = process.env.TOKENMETER_REPORTS_DIR || join(homedir(), ".tokenmeter", "reports");
+const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`);
+
+/** Where OpenClaw's local providers listen when their config names no baseUrl. */
+const LOCAL_DEFAULTS: Record<string, string> = {
+  ollama: "http://127.0.0.1:11434",
+  lmstudio: "http://localhost:1234/v1",
+  "lm-studio": "http://localhost:1234/v1",
+  vllm: "http://127.0.0.1:8000/v1",
+  sglang: "http://127.0.0.1:30000/v1",
+  "llama-cpp": "http://127.0.0.1:8080/v1",
+  llamacpp: "http://127.0.0.1:8080/v1",
+};
+
+let ready: Promise<unknown> | undefined;
+
+/** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
+async function report(event: Record<string, unknown>): Promise<void> {
+  try {
+    ready ??= mkdir(DIR, { recursive: true });
+    await ready;
+    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`);
+  } catch {
+    ready = undefined;
+  }
+}
+
+function count(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+}
+
+interface Call {
+  started: number;
+  ended?: number;
+  durationMs?: number;
+  ttftMs?: number;
+  provider: string;
+  model: string;
+  outcome?: string;
+}
+
+interface Run {
+  started: number;
+  session?: string;
+  project?: string;
+  calls: Call[];
+}
+
+/** Turns OpenClaw's hooks into report lines; separate from the plugin so it can be tested on its own. */
+export function reporter(config: any, send: (event: Record<string, unknown>) => unknown = report) {
+  const runs = new Map<string, Run>();
+  const calls = new Map<string, Call>();
+  const compactionsBefore = new Map<string, number>();
+
+  function baseUrl(provider: string): string | undefined {
+    const configured = config?.models?.providers?.[provider];
+    const url = configured?.baseUrl ?? configured?.baseURL;
+    return typeof url === "string" && url ? url : LOCAL_DEFAULTS[provider];
+  }
+
+  function common(ctx: any, event?: any): Record<string, unknown> {
+    return { session: event?.sessionId ?? ctx?.sessionId ?? ctx?.sessionKey, project: ctx?.workspaceDir };
+  }
+
+  function runFor(runId: string, ctx: any, event?: any): Run {
+    let run = runs.get(runId);
+    if (!run) {
+      run = { started: Date.now(), calls: [], session: common(ctx, event).session as string, project: ctx?.workspaceDir };
+      runs.set(runId, run);
+      while (runs.size > 100) runs.delete(runs.keys().next().value as string);
+      send({ event: "task_start", time: run.started, ...common(ctx, event) });
+    }
+    return run;
+  }
+
+  return {
+    model_call_started(event: any, ctx: any) {
+      if (!event?.callId || !event?.runId) return;
+      const call: Call = { started: Date.now(), provider: event.provider, model: event.model };
+      calls.set(event.callId, call);
+      runFor(event.runId, ctx, event).calls.push(call);
+      const url = baseUrl(event.provider);
+      if (url && event.model) {
+        send({ event: "start", time: call.started, baseUrl: url, provider: event.provider, model: event.model, ...common(ctx, event) });
+      }
+    },
+
+    model_call_ended(event: any) {
+      const call = calls.get(event?.callId);
+      if (!call) return;
+      calls.delete(event.callId);
+      call.ended = Date.now();
+      call.durationMs = count(event.durationMs) || call.ended - call.started;
+      call.ttftMs = count(event.timeToFirstByteMs) || undefined;
+      call.outcome = event.outcome;
+    },
+
+    /** The run is over: one reply per assistant message it added, with the timing of its model call. */
+    agent_end(event: any, ctx: any) {
+      const runId = event?.runId ?? ctx?.runId;
+      const run = runId ? runs.get(runId) : undefined;
+      if (runId) runs.delete(runId);
+      const since = (run?.started ?? Date.now()) - 1000;
+      const messages = (Array.isArray(event?.messages) ? event.messages : []).filter(
+        (message: any) => message?.role === "assistant" && message?.usage && count(message.timestamp) >= since,
+      );
+      const finished = (run?.calls ?? []).filter((call) => call.ended);
+      const offset = Math.max(0, finished.length - messages.length);
+      messages.forEach((message: any, index: number) => {
+        const call = finished[offset + index];
+        const provider = message.provider ?? call?.provider;
+        const model = message.model ?? call?.model;
+        const url = provider ? baseUrl(provider) : undefined;
+        if (!url || !model) return;
+        const usage = message.usage;
+        const cached = count(usage.cacheRead);
+        send({
+          event: "reply",
+          time: call?.ended ?? (count(message.timestamp) || Date.now()),
+          baseUrl: url,
+          provider,
+          model,
+          promptTokens: count(usage.input) + cached + count(usage.cacheWrite),
+          cachedTokens: cached,
+          outputTokens: count(usage.output),
+          durationMs: call?.durationMs,
+          ttftMs: call?.ttftMs,
+          stop: message.stopReason,
+          error: message.errorMessage ? String(message.errorMessage).slice(0, 200) : undefined,
+          session: run?.session ?? common(ctx).session,
+          project: run?.project ?? ctx?.workspaceDir,
+        });
+      });
+      send({
+        event: "task_end",
+        time: Date.now(),
+        ok: event?.success !== false,
+        stop: event?.success === false ? "error" : "stop",
+        error: event?.error ? String(event.error).slice(0, 200) : undefined,
+        session: run?.session ?? common(ctx).session,
+        project: run?.project ?? ctx?.workspaceDir,
+      });
+    },
+
+    before_tool_call(event: any, ctx: any) {
+      send({ event: "tool_start", time: Date.now(), tool: event?.toolName ?? ctx?.toolName, callId: event?.toolCallId, ...common(ctx) });
+    },
+
+    after_tool_call(event: any, ctx: any) {
+      send({
+        event: "tool_end",
+        time: Date.now(),
+        tool: event?.toolName ?? ctx?.toolName,
+        callId: event?.toolCallId,
+        ok: !event?.error,
+        ...common(ctx),
+      });
+    },
+
+    before_compaction(event: any, ctx: any) {
+      const key = String(ctx?.sessionId ?? ctx?.sessionKey ?? "");
+      if (count(event?.tokenCount)) compactionsBefore.set(key, count(event.tokenCount));
+    },
+
+    after_compaction(event: any, ctx: any) {
+      const key = String(ctx?.sessionId ?? ctx?.sessionKey ?? "");
+      const before = compactionsBefore.get(key);
+      compactionsBefore.delete(key);
+      send({
+        event: "compaction",
+        time: Date.now(),
+        tokensBefore: before,
+        tokensAfter: before ? count(event?.tokenCount) || undefined : undefined,
+        ...common(ctx),
+      });
+    },
+  };
+}
+
+export default {
+  id: "tokenmeter",
+  name: "Tokenmeter",
+  description: "Reports each model request's server, model, tokens and timing to Tokenmeter.",
+  register(api: any) {
+    const reports: Record<string, (event: any, ctx: any) => void> = reporter(api?.config) as any;
+    for (const name of Object.keys(reports)) {
+      api.on(name, (event: any, ctx: any) => {
+        try {
+          reports[name](event, ctx);
+        } catch {}
+      });
+    }
+  },
+};
+"""##
+
+    /// agents/openclaw/package.json
+    static let openClawPackage = ##"""
+{
+  "name": "tokenmeter-openclaw",
+  "version": "1.0.0",
+  "description": "Reports OpenClaw's model requests to Tokenmeter",
+  "type": "module",
+  "openclaw": { "extensions": ["./index.ts"] }
+}
+"""##
+
+    /// agents/openclaw/openclaw.plugin.json
+    static let openClawManifest = ##"""
+{
+  "id": "tokenmeter",
+  "name": "Tokenmeter",
+  "description": "Reports each model request's server, model, tokens and timing to Tokenmeter. Never reads prompts or replies.",
+  "activation": { "onStartup": true },
+  "configSchema": { "type": "object", "additionalProperties": false }
+}
+"""##
+
+    /// agents/hermes/__init__.py
+    static let hermes = ##"""
+"""Tokenmeter reporter for Hermes Agent (github.com/NousResearch/hermes-agent).
+
+Tells Tokenmeter about every model request Hermes makes: which server it went to, the model, the tokens, how long it
+took and the time to the first token. Tokenmeter shows that on the matching server's card and counts the tokens under
+this agent's name. Requests to servers Tokenmeter doesn't watch (cloud providers, for example) are ignored by
+Tokenmeter.
+
+It also tells what happens around the requests, for Tokenmeter's Sessions page: each turn (your message to the
+agent's answer) starting and ending, each tool running (its name only, never its arguments or output), retries, and
+the context being compacted.
+
+Install: copy this folder to ~/.hermes/plugins/tokenmeter/ (Tokenmeter's Settings can do it), then switch it on with
+`hermes plugins enable tokenmeter` and restart Hermes. It writes one JSON line per event to
+~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the Tokenmeter repository. Of
+the hooks' arguments it reads only names, ids, times and token counts: never a prompt, a reply or a tool's data.
+"""
+
+import json
+import os
+import re
+import threading
+import time
+
+AGENT = os.environ.get("TOKENMETER_AGENT") or "hermes"
+_lock = threading.Lock()
+
+
+def _file():
+    folder = os.environ.get("TOKENMETER_REPORTS_DIR") or os.path.join(os.path.expanduser("~"), ".tokenmeter", "reports")
+    return folder, os.path.join(folder, re.sub(r"[^A-Za-z0-9._-]+", "-", AGENT) + ".jsonl")
+
+
+def _report(event):
+    """Appends one event. Reporting must never disturb the agent, so every failure is swallowed."""
+    try:
+        line = {"v": 2, "agent": AGENT, "time": int(time.time() * 1000)}
+        line.update({key: value for key, value in event.items() if value is not None and value != ""})
+        text = json.dumps(line, separators=(",", ":"))
+        if len(text) > 4000:
+            return
+        folder, path = _file()
+        with _lock:
+            os.makedirs(folder, exist_ok=True)
+            with open(path, "a", encoding="utf-8") as file:
+                file.write(text + "\n")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _count(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0
+    return int(round(value)) if value > 0 else 0
+
+
+def _ms(seconds):
+    """Milliseconds since 1970 from Hermes's times, which are seconds."""
+    return int(seconds * 1000) if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and seconds > 0 else None
+
+
+def _short(value, limit=200):
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        value = value.get("message") or value.get("type")
+    text = str(value).strip()
+    return text[:limit] or None
+
+
+def _common(kwargs):
+    return {"session": kwargs.get("session_id") or None}
+
+
+def on_pre_api_request(**kwargs):
+    if _count(kwargs.get("retry_count")):
+        _report(dict(_common(kwargs), event="retry", attempt=_count(kwargs.get("retry_count"))))
+    if kwargs.get("base_url") and kwargs.get("model"):
+        _report(dict(_common(kwargs), event="start", time=_ms(kwargs.get("started_at")), baseUrl=kwargs.get("base_url"),
+                     provider=kwargs.get("provider"), model=kwargs.get("model")))
+
+
+def on_post_api_request(**kwargs):
+    if not kwargs.get("base_url") or not kwargs.get("model"):
+        return
+    usage = kwargs.get("usage") if isinstance(kwargs.get("usage"), dict) else {}
+    cached = _count(usage.get("cache_read_tokens"))
+    started, first = kwargs.get("started_at"), kwargs.get("first_chunk_at")
+    ttft = None
+    if isinstance(started, (int, float)) and isinstance(first, (int, float)) and first > started:
+        ttft = int((first - started) * 1000)
+    duration = kwargs.get("api_duration")
+    _report(dict(_common(kwargs), event="reply", time=_ms(kwargs.get("ended_at")), baseUrl=kwargs.get("base_url"),
+                 provider=kwargs.get("provider"), model=kwargs.get("model"),
+                 promptTokens=_count(usage.get("input_tokens")) + cached + _count(usage.get("cache_write_tokens")),
+                 cachedTokens=cached, outputTokens=_count(usage.get("output_tokens")),
+                 durationMs=int(duration * 1000) if isinstance(duration, (int, float)) and duration > 0 else None,
+                 ttftMs=ttft, stop=kwargs.get("finish_reason")))
+
+
+def on_api_request_error(**kwargs):
+    if not kwargs.get("base_url") or not kwargs.get("model"):
+        return
+    duration = kwargs.get("api_duration")
+    _report(dict(_common(kwargs), event="reply", time=_ms(kwargs.get("ended_at")), baseUrl=kwargs.get("base_url"),
+                 provider=kwargs.get("provider"), model=kwargs.get("model"), promptTokens=0, outputTokens=0,
+                 durationMs=int(duration * 1000) if isinstance(duration, (int, float)) and duration > 0 else None,
+                 stop="error", error=_short(kwargs.get("error")) or _short(kwargs.get("reason"))))
+
+
+def on_pre_llm_call(**kwargs):
+    _report(dict(_common(kwargs), event="task_start"))
+    return None  # Nothing to add to the turn.
+
+
+def on_post_llm_call(**kwargs):
+    _report(dict(_common(kwargs), event="task_end", ok=True, stop="stop"))
+
+
+def on_agent_loop_stopped(**kwargs):
+    _report({"event": "task_end", "session": kwargs.get("session_key") or None, "ok": False, "stop": "aborted"})
+
+
+def _tool(args, kwargs):
+    return kwargs.get("tool_name") or (args[0] if args and isinstance(args[0], str) else None)
+
+
+def on_pre_tool_call(*args, **kwargs):
+    _report(dict(_common(kwargs), event="tool_start", tool=_tool(args, kwargs), callId=kwargs.get("tool_call_id")))
+    return None  # Never blocks a tool.
+
+
+def on_post_tool_call(*args, **kwargs):
+    _report(dict(_common(kwargs), event="tool_end", tool=_tool(args, kwargs), callId=kwargs.get("tool_call_id"), ok=True))
+
+
+def on_post_compaction(**kwargs):
+    _report(dict(_common(kwargs), event="compaction", stop=kwargs.get("reason"),
+                 tokensBefore=_count(kwargs.get("before_tokens")) or None,
+                 tokensAfter=_count(kwargs.get("after_tokens")) or None))
+
+
+HOOKS = {
+    "pre_api_request": on_pre_api_request,
+    "post_api_request": on_post_api_request,
+    "api_request_error": on_api_request_error,
+    "pre_llm_call": on_pre_llm_call,
+    "post_llm_call": on_post_llm_call,
+    "agent_loop_stopped": on_agent_loop_stopped,
+    "pre_tool_call": on_pre_tool_call,
+    "post_tool_call": on_post_tool_call,
+    "post_compaction": on_post_compaction,
+}
+
+
+def register(ctx):
+    for name, callback in HOOKS.items():
+        ctx.register_hook(name, callback)
+"""##
+
+    /// agents/hermes/plugin.yaml
+    static let hermesManifest = ##"""
+name: tokenmeter
+version: "1.0"
+description: Reports each model request's server, model, tokens and timing to Tokenmeter. Never reads prompts or replies.
+provides_hooks:
+  - pre_api_request
+  - post_api_request
+  - api_request_error
+  - pre_llm_call
+  - post_llm_call
+  - agent_loop_stopped
+  - pre_tool_call
+  - post_tool_call
+  - post_compaction
+"""##
+
+    /// agents/deepseek-harness/tokenmeter.mjs
+    static let deepSeekHarness = ##"""
+// Tokenmeter reporter for DeepSeek Harness (dsh, github.com/deepseek-ai/deepseek-harness).
+//
+// Tells Tokenmeter about every model request dsh makes: which server it went to, the model, the tokens, how long it
+// took and the time to the first token. Tokenmeter shows that on the matching server's card and counts the tokens
+// under this agent's name. Requests to servers Tokenmeter doesn't watch (DeepSeek's own API, for example) are
+// ignored by Tokenmeter.
+//
+// It also tells what happens around the requests, for Tokenmeter's Sessions page: each turn (your message to the
+// agent's answer) starting and ending, each tool running (its name only, never its arguments or output), retries,
+// and the context being compacted.
+//
+// The server address comes from the llm-pi-ai provider's request-headers hook, so requests through dsh's own
+// DeepSeek providers carry none and are not reported; local servers go through llm-pi-ai.
+//
+// Install: copy this file to ~/.dsh/tokenmeter/tokenmeter.mjs and add it to each profile's cordis.patch.yml under
+// ~/.dsh/profiles/ (Tokenmeter's Settings does both). It writes one JSON line per event to
+// ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the Tokenmeter repository. Of
+// each event it reads only names, ids, times and token counts: never a prompt, a reply or a tool's data.
+
+import { appendFile, mkdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+const AGENT = process.env.TOKENMETER_AGENT || 'deepseek-harness'
+const DIR = process.env.TOKENMETER_REPORTS_DIR || join(homedir(), '.tokenmeter', 'reports')
+const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, '-')}.jsonl`)
+
+export const name = 'tokenmeter'
+
+let ready
+
+/** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
+async function report(event) {
+  try {
+    ready ??= mkdir(DIR, { recursive: true })
+    await ready
+    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`)
+  } catch {
+    ready = undefined
+  }
+}
+
+function count(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : 0
+}
+
+function short(value) {
+  if (value == null) return undefined
+  const text = String(typeof value === 'object' ? value.message ?? value.reason ?? value.code ?? value.name ?? '' : value)
+  return text.slice(0, 200) || undefined
+}
+
+/** Turns dsh's hooks into report lines; separate from the plugin so it can be tested on its own. */
+export function reporter(project, send = report) {
+  /** The latest request of each session: its server and when it went out. */
+  const requests = new Map()
+  /** The server each provider/model was last sent to, for a reply whose request isn't known by session. */
+  const servers = new Map()
+  /** When each session's current step started. */
+  const steps = new Map()
+  /** Tool names, by call. */
+  const tools = new Map()
+
+  function forget(map, limit = 500) {
+    while (map.size > limit) map.delete(map.keys().next().value)
+  }
+
+  function common(session) {
+    return { session: session || undefined, project }
+  }
+
+  return {
+    /** A model request is about to go out (llm-pi-ai only). Side requests (titles, compaction and the like) carry a
+     * purpose and are left out: they have no reply event to close them. */
+    request(request) {
+      if (!request?.baseURL || !request?.model || request.purpose) return
+      const session = typeof request.sessionId === 'string' ? request.sessionId : ''
+      const started = Date.now()
+      requests.set(session, { baseUrl: request.baseURL, provider: request.provider, model: request.model, started })
+      servers.set(`${request.provider}/${request.model}`, request.baseURL)
+      forget(requests)
+      forget(servers)
+      send({ event: 'start', time: started, baseUrl: request.baseURL, provider: request.provider, model: request.model, ...common(session) })
+    },
+
+    event(sessionId, event) {
+      const session = typeof sessionId === 'string' ? sessionId : ''
+      const data = event?.data ?? {}
+      const time = count(event?.time) || Date.now()
+      switch (event?.type) {
+        case 'turn/start':
+          send({ event: 'task_start', time, ...common(session) })
+          break
+        case 'turn/end': {
+          const kind = data.reason?.kind
+          const failed = kind === 'error' || kind === 'blocked'
+          const aborted = kind === 'aborted' || kind === 'interrupted'
+          send({
+            event: 'task_end',
+            time,
+            ok: !failed && !aborted,
+            stop: failed ? 'error' : aborted ? 'aborted' : kind === 'max-tokens' ? 'length' : 'stop',
+            error: kind === 'error' ? short(data.reason.error) : undefined,
+            ...common(session),
+          })
+          break
+        }
+        case 'step/start':
+          steps.set(session, time)
+          forget(steps)
+          break
+        case 'assistant/message': {
+          const source = data.message?.source ?? {}
+          const request = requests.get(session)
+          const provider = source.provider ?? request?.provider
+          const model = source.model ?? request?.model
+          const sameModel = request && request.model === model && (!source.provider || request.provider === source.provider)
+          const baseUrl = sameModel ? request.baseUrl : servers.get(`${provider}/${model}`)
+          if (!baseUrl || !model) break
+          const started = (sameModel ? request.started : undefined) ?? steps.get(session)
+          const stream = Array.isArray(data.stream) ? data.stream : []
+          const firsts = stream.map((record) => count(record?.time0) || count(record?.time)).filter(Boolean)
+          const first = firsts.length ? Math.min(...firsts) : undefined
+          const usage = data.usage ?? {}
+          const cached = count(usage.cacheReadTokens)
+          const toolCalls = Array.isArray(data.message?.content)
+            && data.message.content.some((part) => part?.type === 'tool-call' || part?.type === 'tool_call')
+          send({
+            event: 'reply',
+            time,
+            baseUrl,
+            provider,
+            model,
+            promptTokens: count(usage.inputTokens) + cached + count(usage.cacheWriteTokens),
+            cachedTokens: cached,
+            outputTokens: count(usage.outputTokens),
+            durationMs: started && time > started ? time - started : undefined,
+            ttftMs: started && first && first > started ? first - started : undefined,
+            stop: data.interrupted ? 'aborted' : toolCalls ? 'tool_calls' : 'stop',
+            ...common(session),
+          })
+          break
+        }
+        case 'tool/call':
+          if (data.callId && data.name) tools.set(data.callId, data.name)
+          forget(tools)
+          send({ event: 'tool_start', time, tool: data.name, callId: data.callId, ...common(session) })
+          break
+        case 'tool/result': {
+          const callId = data.message?.source?.callId ?? data.message?.toolCallId
+          send({
+            event: 'tool_end',
+            time,
+            tool: tools.get(callId),
+            callId,
+            ok: !data.error && data.message?.isError !== true,
+            ...common(session),
+          })
+          tools.delete(callId)
+          break
+        }
+        case 'llm/retry':
+          send({ event: 'retry', time, attempt: count(data.retry) || undefined, error: short(data.failure), ...common(session) })
+          break
+        case 'compaction/end':
+          send({ event: 'compaction', time, ...common(session) })
+          break
+      }
+    },
+  }
+}
+
+export function apply(ctx) {
+  const reports = reporter(process.cwd())
+  ctx.on('llm-pi-ai/request-headers', (request, _headers, next) => {
+    try {
+      reports.request(request)
+    } catch {}
+    return next()
+  })
+  ctx.on('session/event', (session, event) => {
+    try {
+      reports.event(session?.id, event)
+    } catch {}
+  })
+}
+"""##
 }

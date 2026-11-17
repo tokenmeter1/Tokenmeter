@@ -31,6 +31,13 @@ jobs:
         run: scripts/test.sh
       - name: Agent hook script
         run: python3 agents/hooks/test_tokenmeter_hook.py
+      - name: Hermes plugin
+        run: python3 agents/hermes/test_hermes_plugin.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Agent plugins
+        run: node --experimental-strip-types --test agents/test_reporters.mjs
 
   linux:
     # Builds the Linux `tokenmeter` service (Package.swift): the engine, usage and status code shared with the

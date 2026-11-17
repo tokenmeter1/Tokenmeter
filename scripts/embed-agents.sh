@@ -9,6 +9,14 @@ out=App/AgentReporterSources.swift
 files=(
     ohMyPi agents/oh-my-pi/tokenmeter.ts
     hookScript agents/hooks/tokenmeter_hook.py
+    pi agents/pi/tokenmeter.ts
+    openCode agents/opencode/tokenmeter.ts
+    openClaw agents/openclaw/index.ts
+    openClawPackage agents/openclaw/package.json
+    openClawManifest agents/openclaw/openclaw.plugin.json
+    hermes agents/hermes/__init__.py
+    hermesManifest agents/hermes/plugin.yaml
+    deepSeekHarness agents/deepseek-harness/tokenmeter.mjs
 )
 
 {

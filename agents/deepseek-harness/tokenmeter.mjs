@@ -1,0 +1,186 @@
+// Tokenmeter reporter for DeepSeek Harness (dsh, github.com/deepseek-ai/deepseek-harness).
+//
+// Tells Tokenmeter about every model request dsh makes: which server it went to, the model, the tokens, how long it
+// took and the time to the first token. Tokenmeter shows that on the matching server's card and counts the tokens
+// under this agent's name. Requests to servers Tokenmeter doesn't watch (DeepSeek's own API, for example) are
+// ignored by Tokenmeter.
+//
+// It also tells what happens around the requests, for Tokenmeter's Sessions page: each turn (your message to the
+// agent's answer) starting and ending, each tool running (its name only, never its arguments or output), retries,
+// and the context being compacted.
+//
+// The server address comes from the llm-pi-ai provider's request-headers hook, so requests through dsh's own
+// DeepSeek providers carry none and are not reported; local servers go through llm-pi-ai.
+//
+// Install: copy this file to ~/.dsh/tokenmeter/tokenmeter.mjs and add it to each profile's cordis.patch.yml under
+// ~/.dsh/profiles/ (Tokenmeter's Settings does both). It writes one JSON line per event to
+// ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the Tokenmeter repository. Of
+// each event it reads only names, ids, times and token counts: never a prompt, a reply or a tool's data.
+
+import { appendFile, mkdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+const AGENT = process.env.TOKENMETER_AGENT || 'deepseek-harness'
+const DIR = process.env.TOKENMETER_REPORTS_DIR || join(homedir(), '.tokenmeter', 'reports')
+const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, '-')}.jsonl`)
+
+export const name = 'tokenmeter'
+
+let ready
+
+/** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
+async function report(event) {
+  try {
+    ready ??= mkdir(DIR, { recursive: true })
+    await ready
+    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`)
+  } catch {
+    ready = undefined
+  }
+}
+
+function count(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : 0
+}
+
+function short(value) {
+  if (value == null) return undefined
+  const text = String(typeof value === 'object' ? value.message ?? value.reason ?? value.code ?? value.name ?? '' : value)
+  return text.slice(0, 200) || undefined
+}
+
+/** Turns dsh's hooks into report lines; separate from the plugin so it can be tested on its own. */
+export function reporter(project, send = report) {
+  /** The latest request of each session: its server and when it went out. */
+  const requests = new Map()
+  /** The server each provider/model was last sent to, for a reply whose request isn't known by session. */
+  const servers = new Map()
+  /** When each session's current step started. */
+  const steps = new Map()
+  /** Tool names, by call. */
+  const tools = new Map()
+
+  function forget(map, limit = 500) {
+    while (map.size > limit) map.delete(map.keys().next().value)
+  }
+
+  function common(session) {
+    return { session: session || undefined, project }
+  }
+
+  return {
+    /** A model request is about to go out (llm-pi-ai only). Side requests (titles, compaction and the like) carry a
+     * purpose and are left out: they have no reply event to close them. */
+    request(request) {
+      if (!request?.baseURL || !request?.model || request.purpose) return
+      const session = typeof request.sessionId === 'string' ? request.sessionId : ''
+      const started = Date.now()
+      requests.set(session, { baseUrl: request.baseURL, provider: request.provider, model: request.model, started })
+      servers.set(`${request.provider}/${request.model}`, request.baseURL)
+      forget(requests)
+      forget(servers)
+      send({ event: 'start', time: started, baseUrl: request.baseURL, provider: request.provider, model: request.model, ...common(session) })
+    },
+
+    event(sessionId, event) {
+      const session = typeof sessionId === 'string' ? sessionId : ''
+      const data = event?.data ?? {}
+      const time = count(event?.time) || Date.now()
+      switch (event?.type) {
+        case 'turn/start':
+          send({ event: 'task_start', time, ...common(session) })
+          break
+        case 'turn/end': {
+          const kind = data.reason?.kind
+          const failed = kind === 'error' || kind === 'blocked'
+          const aborted = kind === 'aborted' || kind === 'interrupted'
+          send({
+            event: 'task_end',
+            time,
+            ok: !failed && !aborted,
+            stop: failed ? 'error' : aborted ? 'aborted' : kind === 'max-tokens' ? 'length' : 'stop',
+            error: kind === 'error' ? short(data.reason.error) : undefined,
+            ...common(session),
+          })
+          break
+        }
+        case 'step/start':
+          steps.set(session, time)
+          forget(steps)
+          break
+        case 'assistant/message': {
+          const source = data.message?.source ?? {}
+          const request = requests.get(session)
+          const provider = source.provider ?? request?.provider
+          const model = source.model ?? request?.model
+          const sameModel = request && request.model === model && (!source.provider || request.provider === source.provider)
+          const baseUrl = sameModel ? request.baseUrl : servers.get(`${provider}/${model}`)
+          if (!baseUrl || !model) break
+          const started = (sameModel ? request.started : undefined) ?? steps.get(session)
+          const stream = Array.isArray(data.stream) ? data.stream : []
+          const firsts = stream.map((record) => count(record?.time0) || count(record?.time)).filter(Boolean)
+          const first = firsts.length ? Math.min(...firsts) : undefined
+          const usage = data.usage ?? {}
+          const cached = count(usage.cacheReadTokens)
+          const toolCalls = Array.isArray(data.message?.content)
+            && data.message.content.some((part) => part?.type === 'tool-call' || part?.type === 'tool_call')
+          send({
+            event: 'reply',
+            time,
+            baseUrl,
+            provider,
+            model,
+            promptTokens: count(usage.inputTokens) + cached + count(usage.cacheWriteTokens),
+            cachedTokens: cached,
+            outputTokens: count(usage.outputTokens),
+            durationMs: started && time > started ? time - started : undefined,
+            ttftMs: started && first && first > started ? first - started : undefined,
+            stop: data.interrupted ? 'aborted' : toolCalls ? 'tool_calls' : 'stop',
+            ...common(session),
+          })
+          break
+        }
+        case 'tool/call':
+          if (data.callId && data.name) tools.set(data.callId, data.name)
+          forget(tools)
+          send({ event: 'tool_start', time, tool: data.name, callId: data.callId, ...common(session) })
+          break
+        case 'tool/result': {
+          const callId = data.message?.source?.callId ?? data.message?.toolCallId
+          send({
+            event: 'tool_end',
+            time,
+            tool: tools.get(callId),
+            callId,
+            ok: !data.error && data.message?.isError !== true,
+            ...common(session),
+          })
+          tools.delete(callId)
+          break
+        }
+        case 'llm/retry':
+          send({ event: 'retry', time, attempt: count(data.retry) || undefined, error: short(data.failure), ...common(session) })
+          break
+        case 'compaction/end':
+          send({ event: 'compaction', time, ...common(session) })
+          break
+      }
+    },
+  }
+}
+
+export function apply(ctx) {
+  const reports = reporter(process.cwd())
+  ctx.on('llm-pi-ai/request-headers', (request, _headers, next) => {
+    try {
+      reports.request(request)
+    } catch {}
+    return next()
+  })
+  ctx.on('session/event', (session, event) => {
+    try {
+      reports.event(session?.id, event)
+    } catch {}
+  })
+}
