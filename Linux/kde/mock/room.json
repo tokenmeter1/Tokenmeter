@@ -1,0 +1,102 @@
+{
+ "floors": [
+  {
+   "id": "here",
+   "name": "forge",
+   "remote": false,
+   "trouble": "",
+   "rooms": [
+    {
+     "id": "llamacpp:8080",
+     "name": "llama.cpp",
+     "model": "qwen3-coder-30b",
+     "state": "working",
+     "desks": 4,
+     "busy": 4,
+     "waiting": 6,
+     "counted": true,
+     "flow": 61.3,
+     "served": 412,
+     "caption": "4 of 4 desks busy · 6 waiting · 61.3 tok/s",
+     "trouble": "Requests are waiting in line"
+    },
+    {
+     "id": "vllm:8000",
+     "name": "vLLM",
+     "model": "gemma-3-12b",
+     "state": "working",
+     "desks": 8,
+     "busy": 3,
+     "waiting": 0,
+     "counted": true,
+     "flow": 142.0,
+     "served": 2210,
+     "caption": "3 of 8 desks busy · 142.0 tok/s",
+     "trouble": ""
+    },
+    {
+     "id": "lmstudio:1234",
+     "name": "LM Studio",
+     "model": "phi-4-mini",
+     "state": "idle",
+     "desks": 1,
+     "busy": 0,
+     "waiting": 0,
+     "counted": false,
+     "flow": 0,
+     "caption": "Idle",
+     "trouble": ""
+    }
+   ]
+  },
+  {
+   "id": "studio.local",
+   "name": "studio",
+   "remote": true,
+   "trouble": "Slowing down to cool off",
+   "rooms": [
+    {
+     "id": "omlx:8000",
+     "name": "oMLX",
+     "model": "Qwen3.8-Flash-Next",
+     "state": "working",
+     "desks": 1,
+     "busy": 1,
+     "waiting": 0,
+     "counted": false,
+     "flow": 38.4,
+     "caption": "Answering · 38.4 tok/s",
+     "trouble": ""
+    },
+    {
+     "id": "kapitsa:8001",
+     "name": "Kapitsa",
+     "model": "deepseek-r2-70b",
+     "state": "loading",
+     "desks": 2,
+     "busy": 0,
+     "waiting": 0,
+     "counted": true,
+     "flow": 0,
+     "caption": "Loading the model",
+     "trouble": ""
+    },
+    {
+     "id": "mtplx:9000",
+     "name": "MTPLX",
+     "model": "",
+     "state": "dark",
+     "desks": 1,
+     "busy": 0,
+     "waiting": 0,
+     "counted": false,
+     "flow": 0,
+     "caption": "Not running",
+     "trouble": ""
+    }
+   ]
+  }
+ ],
+ "mechanic": "Requests are waiting in line (qwen3-coder-30b). Give the server more parallel slots if memory allows, or send some of the work to another server.",
+ "note": "Desks are a server's parallel slots. Parcels at the door are requests waiting for one, and dots on the belt are tokens being written. Servers that don't count their requests only show whether tokens flow."
+}

@@ -135,6 +135,8 @@ extension TokenmeterService {
         }
 
         endpoint.route("GET", "/gizmo") { _ in json(GizmoAnswer()) }
+        // The machine room: every server as a room, for the KDE app to animate.
+        endpoint.route("GET", "/room") { _ in json(MachineRoom.current) }
         endpoint.route("POST", "/gizmo") { request in
             if let refusal = refusal(request) { return refusal }
             let fields = request.fields, gizmo = GizmoStore.shared

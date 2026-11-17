@@ -54,6 +54,7 @@ endpoint is open to the network other machines can read `/`, `/status`, `/metric
 | `GET /performance?range=&machine=` | The Performance page's figures |
 | `GET /costs?range=&server=&machine=`, `GET /costs/models?q=`, `POST /costs` | Cloud prices: the comparison, searching models, choosing one or fetching prices again |
 | `GET`, `POST /gizmo` | The Gizmo page, and its actions (`open`, `close`, `seen`, `wear`, `preset`, `recalibrate`, `humor`, `notify`, `reset`) |
+| `GET /room` | The Machine Room: every server as a room (desks, requests waiting, tokens flowing) with the Doctor's top finding |
 
 The rewards, missions, proxy, alerts and analysis are the Mac app's own code (`App/Gizmo*.swift`, `App/Proxy.swift`,
 `App/Alerts.swift`, `App/RequestLog.swift`), so a change there changes both. The Gizmo answer carries its

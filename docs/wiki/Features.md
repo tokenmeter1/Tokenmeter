@@ -66,6 +66,14 @@ Kapitsa and MTPLX report each request, so their figures are exact. Other engines
 
 A mascot that turns token use into rewards. See [Gizmo](Gizmo.md).
 
+## Machine Room
+
+An animated view of every server as a room, on this machine and the connected ones. Desks are the server's parallel slots, and a busy one has a request on it. Requests waiting for a slot line up as parcels at the door, so a queue is something you see. Dots on the belt are tokens being written, more and faster the higher the speed, and a parcel leaves each time a request finishes. A dashed, unlit room is a server that isn't running, and a pulsing outline is a model loading.
+
+Gizmo stands in as the mechanic: the bar at the top says the most serious thing the Doctor found and what to try, and an orange mark sits on the room it is about.
+
+Servers that report totals only (oMLX, LM Studio) don't count their requests, so their room shows one busy desk while tokens flow and never a queue. Nothing moves while the page isn't showing.
+
 ## Menu bar (Mac) and widget (Linux)
 
 ![Menu bar](../images/mac-menubar.png)
