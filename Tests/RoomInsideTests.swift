@@ -54,6 +54,18 @@ extension Tests {
         expect(room.stations[3].say.contains("3 parcels are waiting"), "at a free desk it says what is waiting")
         expect(room.trips.isEmpty && room.belt.isEmpty, "nothing was reported starting or finishing, so no courier is out")
         expect(room.streamDots > 0, "tokens stream out")
+
+        // The light from the vault to a writing desk follows the tokens a second.
+        let slow = RoomInside.feed(8, desks: 4, known: true), brisk = RoomInside.feed(64, desks: 4, known: true)
+        let racing = RoomInside.feed(120, desks: 1, known: true)
+        expect(slow.dots < brisk.dots && brisk.dots < racing.dots, "more dots the faster it writes: \(slow.dots), \(brisk.dots), \(racing.dots)")
+        expect(slow.speed < brisk.speed && brisk.speed < racing.speed, "and they move faster")
+        expect(RoomInside.feed(64, desks: 1, known: true).speed > brisk.speed, "one desk writing it all is busier than four sharing it")
+        expect(RoomInside.feed(5_000, desks: 1, known: true).dots <= 7, "with a ceiling, so a conduit is never a solid line")
+        equal(RoomInside.feed(0, desks: 2, known: false).dots, 1, "an engine that reports no speed gets one dot")
+        expect(RoomInside.feed(0, desks: 2, known: true).speed < slow.speed, "and one that reports none being written an unhurried one")
+        equal(room.feedDots, RoomInside.feed(room.stream, desks: room.stations.filter(\.busy).count, known: true).dots,
+              "the room carries it for both painters")
         for id in ["busy", "idle", "awaiting", "ready", "hidden", "courier", "gizmo", "parcel", "vault", "cache", "core", "cool", "in", "out"] {
             expect(room.tip(id) != nil, "there is a hover card for \(id)")
         }

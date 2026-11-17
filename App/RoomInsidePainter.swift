@@ -216,9 +216,19 @@ extension CampusPainter {
         for station in room.stations {
             seg([(station.x + 0.79, 2.7, 0), (station.x + 0.79, station.y, 0)], RoomColor(violet, 0.3), 2)
             guard states[station.index] == "writing" else { continue }
-            let whole = 11.6 - station.x - 0.79 + 1.75
-            let run = (clock * 3 + Double(station.index)).truncatingRemainder(dividingBy: whole)
-            glow(at(run < 1.75 ? 11.6 : 11.6 - (run - 1.75), run < 1.75 ? 0.95 + run : 2.7, 0.03), unit * 0.3, violet, 0.7)
+            // Down from the vault, along the wall and out to the desk: as many dots, as fast, as the desk's
+            // share of the tokens a second calls for.
+            let across = 11.6 - station.x - 0.79, whole = 1.75 + across + station.y - 2.7
+            for bead in 0..<max(1, room.feedDots) {
+                let run = (clock * room.feedSpeed + Double(station.index) + Double(bead) * whole / Double(max(1, room.feedDots)))
+                    .truncatingRemainder(dividingBy: whole)
+                let spot = run < 1.75 ? at(11.6, 0.95 + run, 0.03)
+                    : run < 1.75 + across ? at(11.6 - (run - 1.75), 2.7, 0.03)
+                    : at(station.x + 0.79, 2.7 + run - 1.75 - across, 0.03)
+                let fade = min(1, run * 2.5, (whole - run) * 2.5)
+                glow(spot, unit * 0.3, violet, 0.7 * fade)
+                dot(spot, 1.7, RoomColor("#D9CEFF", 0.9 * fade))
+            }
         }
 
         // The two walls, and what is written on them.
@@ -271,7 +281,8 @@ extension CampusPainter {
         for station in room.stations {
             let state = states[station.index]
             standing.append((station.x + station.y + 1.15, {
-                $0.desk(station, state: state, visible: room.visible, focused: room.visible && focus == station.index)
+                $0.desk(station, state: state, visible: room.visible, focused: room.visible && focus == station.index,
+                        feed: room.feedSpeed)
             }))
         }
         for (courier, place) in places.enumerated() {
@@ -446,7 +457,7 @@ extension CampusPainter {
 
     /// One desk: a bench with a screen, lit violet while a request is answered on it, with the answer filling
     /// a crate beside it; green with a sealed crate once it is finished.
-    private mutating func desk(_ station: RoomInside.Station, state: String, visible: Bool, focused: Bool) {
+    private mutating func desk(_ station: RoomInside.Station, state: String, visible: Bool, focused: Bool, feed: Double) {
         let hex: String? = state == "writing" ? RoomPalette.violet : state == "ready" ? RoomPalette.green : nil
         let b = CampusScene.Block(x: station.x, y: station.y, w: 1.5, d: 0.8, h: 0.5)
         quad(station.x + 0.4, station.spot - 0.3, 0.7, 0.6, nil, RoomColor(hex ?? RoomPalette.grey, 0.35))
@@ -480,7 +491,7 @@ extension CampusPainter {
                   at(outX + size / 2, outY + size / 2, level), at(outX - size / 2, outY + size / 2, level)],
                  RoomColor(RoomPalette.violet, 0.9))
             for spark in 0..<3 {
-                let share = (clock * 1.3 + Double(spark) / 3).truncatingRemainder(dividingBy: 1)
+                let share = (clock * feed * 0.43 + Double(spark) / 3).truncatingRemainder(dividingBy: 1)
                 dot(at(station.x + 0.79 + (outX - station.x - 0.79) * share, station.y + 0.16 + (outY - station.y - 0.16) * share,
                        0.85 + 0.3 * sin(share * Double.pi)), 1.9, RoomColor("#D9CEFF", 0.95))
             }

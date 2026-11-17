@@ -92,6 +92,10 @@ struct RoomInside: Encodable, Equatable, Identifiable {
     var stream: Double
     var streamDots: Int
     var streamSpeed: Double
+    /// The light on the conduit from the vault to each desk that is writing: how many dots run along it and
+    /// how fast, in tiles a second. Both follow the tokens a second each writing desk accounts for.
+    var feedDots: Int
+    var feedSpeed: Double
     /// The last ten minutes of tokens a second, each 0 to 1 of the highest; empty when nothing was recorded.
     var spark: [Double]
     /// What the panel says in place of the line when there is none.
@@ -145,6 +149,16 @@ extension RoomInside {
             return of(facility, building: building, plot: campus.plots.first { $0.id == facility.machineID },
                       events: events, frames: frames, now: now)
         }
+    }
+
+    /// The light on a writing desk's conduit: more dots, moving faster, the more tokens a second the desk
+    /// accounts for. The engine's speed is shared between the desks that are writing, since engines report
+    /// one speed and not one for each request. An engine that reports no speed gets one unhurried dot.
+    static func feed(_ flow: Double, desks: Int, known: Bool) -> (dots: Int, speed: Double) {
+        guard known else { return (1, 3) }
+        guard flow > 0.05 else { return (1, 1.5) }
+        let each = flow / Double(max(1, desks))
+        return (max(1, min(7, Int((1 + log2(1 + each) * 0.9).rounded()))), 2.5 + min(9.5, each / 5))
     }
 
     static func of(_ facility: FacilityState, building: CampusScene.Building, plot: PlotState?,
@@ -234,13 +248,15 @@ extension RoomInside {
             : (trips: [], belt: finished(facility, events: events, now: now))
 
         let served = facility.served.known ? facility.served.value : nil
+        let feed = Self.feed(flow, desks: stations.filter(\.busy).count, known: up && facility.throughput.known)
         var room = RoomInside(
             id: facility.id, model: model, engine: engine, machine: facility.machine, mode: mode, online: up || mode == "loading",
             visible: visible, stations: stations, queue: visible ? queue : -1, board: board, boardTone: building.tone,
             concurrency: concurrency, cache: cache, vault: vault, cacheFill: max(0, cacheShare),
             coreActive: (up && flow > 1) || mode == "loading", hot: hot,
             stream: flow, streamDots: flow > 1 ? max(4, min(16, Int((3 + log2(1 + flow) * 1.8).rounded()))) : 0,
-            streamSpeed: 0.9 + min(1.6, flow / 80),
+            streamSpeed: 0.9 + min(3.1, flow / 40),
+            feedDots: feed.dots, feedSpeed: feed.speed,
             spark: up && facility.throughput.known ? spark(facility.id, frames: frames, flow: flow, now: now) : [],
             sparkNote: !up ? "not running" : facility.throughput.known ? "nothing recorded yet" : "speed not reported by \(engine)",
             trips: errands.trips, belt: errands.belt, say: say,

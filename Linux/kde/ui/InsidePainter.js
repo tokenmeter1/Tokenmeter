@@ -283,8 +283,19 @@ function paint(c, room, view, clock, now, pinned) {
         var st = room.stations[i]
         seg([[st.x + 0.79, 2.7], [st.x + 0.79, st.y]], rgba(C.violet, 0.3), 2)
         if (states[i] !== "writing") continue
-        var whole = 11.6 - st.x - 0.79 + 1.75, run = (clock * 3 + st.index) % whole
-        glow(P(run < 1.75 ? 11.6 : 11.6 - (run - 1.75), run < 1.75 ? 0.95 + run : 2.7, 0.03), U * 0.3, C.violet, 0.7)
+        // Down from the vault, along the wall and out to the desk: as many dots, as fast, as the desk's share
+        // of the tokens a second calls for.
+        var feedDots = Math.max(1, room.feedDots || 1), feedSpeed = room.feedSpeed || 3
+        var across = 11.6 - st.x - 0.79, whole = 1.75 + across + st.y - 2.7
+        for (var bead = 0; bead < feedDots; bead++) {
+            var run = (clock * feedSpeed + st.index + bead * whole / feedDots) % whole
+            var spot = run < 1.75 ? P(11.6, 0.95 + run, 0.03)
+                : run < 1.75 + across ? P(11.6 - (run - 1.75), 2.7, 0.03)
+                : P(st.x + 0.79, 2.7 + run - 1.75 - across, 0.03)
+            var fade = Math.min(1, run * 2.5, (whole - run) * 2.5)
+            glow(spot, U * 0.3, C.violet, 0.7 * fade)
+            dot(spot, 1.7, rgba("#D9CEFF", 0.9 * fade))
+        }
     }
 
     // The two walls, and what is written on them.
@@ -428,7 +439,7 @@ function paint(c, room, view, clock, now, pinned) {
             poly([P(outX - size / 2, outY - size / 2, level), P(outX + size / 2, outY - size / 2, level),
                   P(outX + size / 2, outY + size / 2, level), P(outX - size / 2, outY + size / 2, level)], rgba(C.violet, 0.9))
             for (var spark = 0; spark < 3; spark++) {
-                var share = (clock * 1.3 + spark / 3) % 1
+                var share = (clock * (room.feedSpeed || 3) * 0.43 + spark / 3) % 1
                 dot(P(s.x + 0.79 + (outX - s.x - 0.79) * share, s.y + 0.16 + (outY - s.y - 0.16) * share,
                       0.85 + 0.3 * Math.sin(share * Math.PI)), 1.9, rgba("#D9CEFF", 0.95))
             }
