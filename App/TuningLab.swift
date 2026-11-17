@@ -16,8 +16,9 @@ enum LabTest: String, Codable, CaseIterable {
     case cold, warm
     /// A short prompt and a long fixed-length answer, for writing speed.
     case reply
-    /// Two and four requests sent at once, for throughput and queueing.
-    case two, four
+    /// Several requests sent at once, for throughput and queueing; how many is the result's `count`. Runs made
+    /// before the number could be picked had "two" and "four", which `LabResult` reads as this.
+    case atOnce
 
     var title: String {
         switch self {
@@ -25,8 +26,7 @@ enum LabTest: String, Codable, CaseIterable {
         case .cold: return "Long Prompt, Cold"
         case .warm: return "Long Prompt, Warm"
         case .reply: return "Long Reply"
-        case .two: return "Two at Once"
-        case .four: return "Four at Once"
+        case .atOnce: return "At Once"
         }
     }
 
@@ -36,18 +36,14 @@ enum LabTest: String, Codable, CaseIterable {
         case .cold: return "How fast a long prompt is read when nothing of it is cached."
         case .warm: return "The same long prompt again: whether the cache holds it."
         case .reply: return "How fast a long answer is written."
-        case .two: return "Two requests at once: total throughput and how long each waits."
-        case .four: return "Four requests at once: total throughput and how long each waits."
+        case .atOnce: return "Several requests at once: total throughput and how long each waits."
         }
     }
 
-    /// Requests sent together.
-    var together: Int {
-        switch self {
-        case .two: return 2
-        case .four: return 4
-        default: return 1
-        }
+    /// "Two at Once", "Eight at Once", "16 at Once".
+    static func atOnceTitle(_ count: Int) -> String {
+        let words = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]
+        return (count >= 2 && count <= 10 ? words[count - 2] : "\(count)") + " at Once"
     }
 }
 
@@ -66,8 +62,32 @@ struct LabShape: Codable, Equatable {
     /// Each request of the simultaneous tests writes this many tokens.
     var togetherReply: Int { max(128, longReply / 2) }
 
+    /// The long prompt's quick sizes, in tokens (4k to 512k), and the largest that can be asked for.
+    static let promptChoices = [4096, 16_384, 32_768, 65_536, 131_072, 262_144, 524_288]
+    static let largestPrompt = 1_048_576
+
     static let synthetic = LabShape(shortPrompt: 200, longPrompt: 8000, shortReply: 64, longReply: 512, basis: "synthetic",
                                     note: "Fixed sizes: 200 and 8,000 prompt tokens, 64 and 512 written.")
+
+    /// The fixed sizes with a long prompt of `prompt` tokens, cut to fit the server's context where it is known
+    /// (room is kept for the short answer and for the tokenizer counting the lab's words a little differently).
+    /// Nil, or the usual 8,000, is the usual fixed sizes.
+    static func synthetic(context: Int?, prompt: Int?) -> LabShape {
+        guard let prompt, prompt != synthetic.longPrompt else { return synthetic(context: context) }
+        var shape = synthetic
+        let asked = min(max(prompt, 500), largestPrompt)
+        shape.longPrompt = asked
+        shape.note = "Fixed sizes: 200 and \(asked.formatted()) prompt tokens, 64 and 512 written."
+        if let context, context > 0 {
+            let fits = max(500, context - 16 - max(256, context / 20))
+            if asked > fits {
+                shape.longPrompt = fits
+                shape.note = "Fixed sizes: 200 and \(fits.formatted()) prompt tokens (\(asked.formatted()) asked for, cut to fit the server's "
+                    + "\(context.formatted())-token context), 64 and 512 written."
+            }
+        }
+        return shape
+    }
 
     /// The fixed sizes, with the long prompt kept within the server's context.
     static func synthetic(context: Int?) -> LabShape {
@@ -142,11 +162,57 @@ struct LabFigure: Codable, Equatable {
 
 struct LabResult: Codable, Equatable {
     var test: LabTest
+    /// Requests sent together, for the at-once test.
+    var count: Int? = nil
     var samples: [LabSample]
     var figures: [LabFigure]
     var failures: Int
     /// Why the test has no figures, when every repeat failed.
     var problem: String?
+
+    /// Requests sent together: 1 except for the at-once test.
+    var together: Int { test == .atOnce ? max(2, count ?? 2) : 1 }
+    var title: String { test == .atOnce ? LabTest.atOnceTitle(together) : test.title }
+    /// Names the test and, for the at-once test, how many: what two runs are matched on.
+    var slot: String { test == .atOnce ? "atOnce-\(together)" : test.rawValue }
+}
+
+extension LabResult {
+    private enum CodingKeys: String, CodingKey { case test, count, samples, figures, failures, problem, title }
+
+    /// Reads "two" and "four" (runs made before the number could be picked) as the at-once test.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let raw = try container.decode(String.self, forKey: .test)
+        let count = try container.decodeIfPresent(Int.self, forKey: .count)
+        switch raw {
+        case "two": test = .atOnce; self.count = count ?? 2
+        case "four": test = .atOnce; self.count = count ?? 4
+        default:
+            guard let test = LabTest(rawValue: raw) else {
+                throw DecodingError.dataCorruptedError(forKey: .test, in: container, debugDescription: "Unknown lab test \(raw)")
+            }
+            self.test = test
+            self.count = count
+        }
+        samples = try container.decode([LabSample].self, forKey: .samples)
+        figures = try container.decode([LabFigure].self, forKey: .figures)
+        failures = try container.decode(Int.self, forKey: .failures)
+        problem = try container.decodeIfPresent(String.self, forKey: .problem)
+    }
+
+    /// The at-once test is written as "two" (two at once) or "four" (more) with its count beside, so versions from
+    /// before the number could be picked still read the runs a connected machine shares.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(test == .atOnce ? (together == 2 ? "two" : "four") : test.rawValue, forKey: .test)
+        if test == .atOnce { try container.encode(together, forKey: .count) }
+        try container.encode(samples, forKey: .samples)
+        try container.encode(figures, forKey: .figures)
+        try container.encode(failures, forKey: .failures)
+        try container.encodeIfPresent(problem, forKey: .problem)
+        try container.encode(title, forKey: .title)
+    }
 }
 
 /// One run of the batch test against one server, kept so a later run can be compared with it.
@@ -176,8 +242,12 @@ struct LabRun: Codable, Equatable, Identifiable {
     /// server. Missing from runs made before guided experiments.
     var settings: [LabSetting]?
     var changes: [LabChange]?
+    /// The most requests sent at once that was picked (0: none). Missing from runs made before it could be picked.
+    var concurrency: Int?
 
     var seconds: Double { finished.timeIntervalSince(started) }
+    /// How many requests each of its at-once tests sent, fewest first.
+    var atOnce: [Int] { results.filter { $0.test == .atOnce }.map(\.together).sorted() }
 }
 
 /// The figures of each test worked out from its samples, and two runs compared.
@@ -185,8 +255,24 @@ enum LabMath {
     /// Repeats per test, after one discarded warm-up request.
     static func repeats(mode: String) -> Int { mode == "quick" ? 3 : 5 }
 
-    static func tests(mode: String) -> [LabTest] {
-        mode == "quick" ? [.short, .cold, .warm, .reply, .two] : LabTest.allCases
+    /// The tests that send one request at a time; the same in both modes.
+    static let singleTests: [LabTest] = [.short, .cold, .warm, .reply]
+
+    /// The numbers of requests at once that can be picked, the usual one, and the most the lab sends.
+    static let concurrencyChoices = [2, 4, 8, 16, 32, 64]
+    static let defaultConcurrency = 4
+    static let mostAtOnce = 128
+
+    /// How many requests each at-once test sends, for the most picked (`concurrency`, 0 for none). Full doubles
+    /// from two up to it, so you can see where adding requests stops paying; Quick sends that many only.
+    static func levels(mode: String, concurrency: Int) -> [Int] {
+        let top = min(max(concurrency, 0), mostAtOnce)
+        guard top >= 2 else { return [] }
+        guard mode != "quick" else { return [top] }
+        var levels: [Int] = []
+        var count = 2
+        while count < top { levels.append(count); count *= 2 }
+        return levels + [top]
     }
 
     /// The figures a test shows, from its successful samples.
@@ -232,7 +318,7 @@ enum LabMath {
             add("writeSpeed", "Writing Speed", "tok/s", higher: true, grade: "Timed", writeSpeed)
             add("total", "Whole Request", "s", higher: false, grade: "Timed") { $0.total }
             add("perToken", "Energy per Token", "J", higher: false, grade: "Averaged", perToken)
-        case .two, .four:
+        case .atOnce:
             add("throughput", "Throughput, All Together", "tok/s", higher: true, grade: "Timed") { sample in
                 sample.total > 0 && sample.output > 0 ? Double(sample.output) / sample.total : nil
             }
@@ -327,15 +413,23 @@ enum LabMath {
     /// than the two runs' own spread, or under 3%, is "same": no real difference.
     static func compare(_ a: LabRun, _ b: LabRun) -> LabComparison {
         var rows: [LabComparison.Row] = []
-        for test in LabTest.allCases {
-            let left = a.results.first { $0.test == test }, right = b.results.first { $0.test == test }
-            guard left != nil || right != nil else { continue }
+        // Each test in the usual order, the at-once ones by how many, each run's own once.
+        let order = LabMath.singleTests + [.atOnce]
+        var slots: [LabResult] = []
+        for result in (a.results + b.results) where !slots.contains(where: { $0.slot == result.slot }) { slots.append(result) }
+        slots.sort { x, y in
+            let i = order.firstIndex(of: x.test) ?? 0, j = order.firstIndex(of: y.test) ?? 0
+            return i != j ? i < j : x.together < y.together
+        }
+        for slot in slots {
+            let test = slot.test
+            let left = a.results.first { $0.slot == slot.slot }, right = b.results.first { $0.slot == slot.slot }
             var keys = (left?.figures ?? []).map(\.key)
             for key in (right?.figures ?? []).map(\.key) where !keys.contains(key) { keys.append(key) }
             for key in keys {
                 let x = left?.figures.first { $0.key == key }, y = right?.figures.first { $0.key == key }
                 guard let figure = x ?? y else { continue }
-                var row = LabComparison.Row(test: test, testTitle: test.title, key: key, title: figure.title, unit: figure.unit,
+                var row = LabComparison.Row(test: test, testTitle: slot.title, key: key, title: figure.title, unit: figure.unit,
                                             higherIsBetter: figure.higherIsBetter, grade: figure.grade, a: x?.median, b: y?.median,
                                             aLow: x?.low, aHigh: x?.high, bLow: y?.low, bHigh: y?.high, change: nil, verdict: "unknown")
                 if let x, let y {
@@ -368,7 +462,12 @@ enum LabMath {
         if a.server != b.server { warnings.append("The runs were against different servers (\(a.server) and \(b.server)).") }
         if a.shape != b.shape { warnings.append("The runs used different request sizes, so their figures aren't like for like.") }
         if a.mode != b.mode {
-            warnings.append("One run was quick (3 repeats, no Four at Once), so its spread is wider and some figures have nothing to compare with.")
+            warnings.append("One run was quick (3 repeats), so its spread is wider.")
+        }
+        if a.atOnce != b.atOnce {
+            func list(_ counts: [Int]) -> String { counts.isEmpty ? "none" : counts.map(String.init).joined(separator: ", ") }
+            warnings.append("The runs sent different numbers of requests at once (\(list(a.atOnce)) against \(list(b.atOnce))), "
+                            + "so only the ones both sent are compared.")
         }
         if a.power != b.power { warnings.append("Power was read on different machines, so the energy figures can't be compared.") }
         for (name, run) in [("A", a), ("B", b)] where !run.noisy.isEmpty {
@@ -493,8 +592,9 @@ final class LabExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         request.setValue(TuningLab.client, forHTTPHeaderField: "X-Title")
         if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 600
-        configuration.timeoutIntervalForResource = 1800
+        // Reading a prompt of hundreds of thousands of tokens can take many minutes before the first byte comes back.
+        configuration.timeoutIntervalForRequest = 3600
+        configuration.timeoutIntervalForResource = 4 * 3600
         configuration.urlCache = nil
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
@@ -673,11 +773,14 @@ final class TuningLab: ObservableObject {
         }
     }
 
-    func start(server place: String, basis: String, mode: String, note: String, setting: String? = nil, value: String? = nil) -> String? {
+    /// `prompt` is the long prompt's size in tokens for the fixed sizes (nil: the usual 8,000; ignored for sizes
+    /// like your traffic), and `concurrency` the most requests sent at once (0: none).
+    func start(server place: String, basis: String, mode: String, note: String, setting: String? = nil, value: String? = nil,
+               prompt: Int? = nil, concurrency: Int = LabMath.defaultConcurrency) -> String? {
         guard task == nil else { return "A run is already going." }
         guard let server = choices.first(where: { $0.placeKey == place }) else { return "That server isn't up." }
         let context = server.usableContext ?? server.contextTokens
-        var shape = LabShape.synthetic(context: context)
+        var shape = LabShape.synthetic(context: context, prompt: prompt)
         if basis == "traffic" {
             guard let shaped = LabShape.traffic(traffic(server), context: context) else {
                 return "This server has fewer than \(LabShape.minimumRequests) logged requests for \(server.model) to shape the test on. Use the fixed sizes."
@@ -685,7 +788,9 @@ final class TuningLab: ObservableObject {
             shape = shaped
         }
         let mode = mode == "quick" ? "quick" : "full"
-        let tests = LabMath.tests(mode: mode), repeats = LabMath.repeats(mode: mode)
+        let concurrency = min(max(concurrency, 0), LabMath.mostAtOnce)
+        let tests = LabMath.singleTests.map { ($0, 1) } + LabMath.levels(mode: mode, concurrency: concurrency).map { (LabTest.atOnce, $0) }
+        let repeats = LabMath.repeats(mode: mode)
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let preview = self.preview(server, setting: setting, value: value)
         problem = nil
@@ -695,7 +800,8 @@ final class TuningLab: ObservableObject {
         excluded = (UsageStore.serverKey(host: server.host, port: server.port), nil)
         let key = DoctorNarrator.apiKey(for: server)
         task = Task { [weak self] in
-            await self?.run(server, key: key, shape: shape, tests: tests, repeats: repeats, mode: mode, note: note, preview: preview)
+            await self?.run(server, key: key, shape: shape, tests: tests, repeats: repeats, mode: mode, note: note, preview: preview,
+                            concurrency: concurrency)
         }
         return nil
     }
@@ -716,8 +822,8 @@ final class TuningLab: ObservableObject {
         return ([], nil)
     }
 
-    private func run(_ server: ServerSnapshot, key: String, shape: LabShape, tests: [LabTest], repeats: Int, mode: String, note: String,
-                     preview: LabPreview) async {
+    private func run(_ server: ServerSnapshot, key: String, shape: LabShape, tests: [(LabTest, Int)], repeats: Int, mode: String, note: String,
+                     preview: LabPreview, concurrency: Int) async {
         let started = Date()
         let url = server.apiURL + "/chat/completions"
         let model = server.model
@@ -752,11 +858,13 @@ final class TuningLab: ObservableObject {
 
         var results: [LabResult] = []
         var warmSamples: [LabSample] = []
-        for test in tests where test != .warm {
+        let warmToo = tests.contains { $0.0 == .warm }
+        for (test, count) in tests where test != .warm {
             var samples: [LabSample] = []
+            let title = test == .atOnce ? LabTest.atOnceTitle(count) : test.title
             for index in 0..<repeats {
                 if Task.isCancelled { return finish(problem: "Stopped before the end; nothing was saved.") }
-                progress?.step = "\(test.title), \(index + 1) of \(repeats)"
+                progress?.step = "\(title), \(index + 1) of \(repeats)"
                 let sample: LabSample
                 switch test {
                 case .short:
@@ -766,7 +874,7 @@ final class TuningLab: ObservableObject {
                     // Each cold prompt is new, and the warm test sends the same one again straight after.
                     let text = LabPrompt.text(tokens: shape.longPrompt, tag: tag())
                     sample = await LabExchange.send(url: url, key: key, body: LabPrompt.body(model: model, text: text, maxTokens: 16))
-                    if tests.contains(.warm) {
+                    if warmToo {
                         if Task.isCancelled { return finish(problem: "Stopped before the end; nothing was saved.") }
                         progress?.done += 1
                         progress?.step = "\(LabTest.warm.title), \(index + 1) of \(repeats)"
@@ -776,9 +884,9 @@ final class TuningLab: ObservableObject {
                 case .reply:
                     sample = await LabExchange.send(url: url, key: key, body: LabPrompt.body(
                         model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()), maxTokens: shape.longReply))
-                case .two, .four:
+                case .atOnce:
                     let at = Date()
-                    let bodies = (0..<test.together).map { _ in
+                    let bodies = (0..<count).map { _ in
                         LabPrompt.body(model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()), maxTokens: shape.togetherReply)
                     }
                     let each = await withTaskGroup(of: LabSample.self) { group in
@@ -793,7 +901,7 @@ final class TuningLab: ObservableObject {
                 progress?.done += 1
                 gather()
             }
-            results.append(LabResult(test: test, samples: samples, figures: [], failures: 0))
+            results.append(LabResult(test: test, count: test == .atOnce ? count : nil, samples: samples, figures: [], failures: 0))
             if test == .cold, !warmSamples.isEmpty { results.append(LabResult(test: .warm, samples: warmSamples, figures: [], failures: 0)) }
         }
         if Task.isCancelled { return finish(problem: "Stopped before the end; nothing was saved.") }
@@ -822,7 +930,7 @@ final class TuningLab: ObservableObject {
         let run = LabRun(started: started, finished: finished, server: UsageStore.serverKey(host: server.host, port: server.port),
                          engine: server.engine, model: model, mode: mode, repeats: repeats, shape: shape, note: note.isEmpty ? nil : note,
                          noisy: noisy, idleWatts: idle, power: before.whose, results: results, settings: preview.settings,
-                         changes: preview.last == nil ? nil : preview.changes)
+                         changes: preview.last == nil ? nil : preview.changes, concurrency: concurrency)
         runs.append(run)
         // A marker on the Performance history, so real traffic before and after the change can be compared too.
         let change = preview.last == nil ? "baseline" : preview.changes.count == 1 ? preview.changes[0].sentence : nil
@@ -874,6 +982,8 @@ struct LabState: Encodable {
         var suggestions: [LabSuggestion]
         /// The fastest response, best throughput and quietest acceptable of this server's runs, once there are two.
         var profiles: [LabProfile]
+        /// The server's context in tokens, where known: a longer fixed prompt is cut to fit it.
+        var context: Int?
     }
 
     var servers: [Choice]
@@ -888,6 +998,12 @@ struct LabState: Encodable {
     /// The share of the best writing speed the quietest profile must keep (`LabProfiles.shareKey`).
     var quietShare = LabProfiles.storedShare
     var minimumRuns = LabProfiles.minimumRuns
+    /// The long prompt's quick sizes and usual size, and the numbers of requests at once to pick from.
+    var promptChoices = LabShape.promptChoices
+    var defaultPrompt = LabShape.synthetic.longPrompt
+    var largestPrompt = LabShape.largestPrompt
+    var concurrencyChoices = LabMath.concurrencyChoices
+    var defaultConcurrency = LabMath.defaultConcurrency
 }
 
 /// What a run started now would record (`GET /lab/preview`): the settings, what changed since the last run on
@@ -914,7 +1030,8 @@ enum LabSource {
             let suggestions = earlier.last.map { LabAdvice.suggestions($0, settings: $0.settings ?? preview.settings, traffic: traffic) } ?? []
             return LabState.Choice(id: server.placeKey, title: "\(server.model) · \(server.engine)", server: key, checks: lab.checks(server),
                                    traffic: traffic.count, preview: preview, suggestions: suggestions,
-                                   profiles: LabProfiles.pick(earlier, share: LabProfiles.storedShare, now: preview.settings))
+                                   profiles: LabProfiles.pick(earlier, share: LabProfiles.storedShare, now: preview.settings),
+                                   context: server.usableContext ?? server.contextTokens)
         }
         // The page needs each run's figures, not every request behind them.
         let runs = lab.runs(scope).map { run -> LabRun in
