@@ -56,6 +56,7 @@ enum Tests {
         campusScene()
         roomDrawer()
         roomInside()
+        campusGuide()
         traces()
         digDeeper()
         phaseHistory()

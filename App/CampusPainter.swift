@@ -98,6 +98,9 @@ struct CampusPainter {
     var opened = ""
     /// When a finished request left each building, on the same clock: a parcel rides out along the stream.
     var leaving: [String: [Double]] = [:]
+    /// Where Gizmo is on its rounds, and whether it is saying something; nil draws no Gizmo.
+    var guide: CampusGuide.Place?
+    var speaking = false
 
     var inks: [RoomInk] = []
     /// What can be hovered inside a building, in the order it was drawn: the last one a point is in is on top.
@@ -142,6 +145,12 @@ struct CampusPainter {
         }
         for building in scene.buildings {
             standing.append((building.x + building.y, { $0.draw(building) }))
+        }
+        if let guide {
+            let speaking = speaking
+            standing.append((guide.spot.x + guide.spot.y, {
+                $0.gizmo(guide.spot, walking: guide.walking, facing: guide.facing, size: CampusGuide.size, speaking: speaking)
+            }))
         }
         for item in standing.sorted(by: { $0.depth < $1.depth }) { item.draw(&self) }
         labels()

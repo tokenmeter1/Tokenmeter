@@ -156,7 +156,9 @@ Colours are states, never engine kinds: violet while a request is being answered
 
 Point at a building or a tower for its figures, each with where it came from. A figure the engine doesn't report is a dash with the reason, not a zero. What each engine can report is in [Engines](Engines.md).
 
-Gizmo stands in as the mechanic: the bubble in the corner of the campus says the most serious thing the Doctor found and what to try. Nothing is drawn or animated while the page isn't showing, and the Motion button stops everything moving (Reduce Motion does too).
+**Gizmo walks the campus as its guide**, a small android with a gauge for a face. It follows the roads from this machine's tower to the door of each building that is running, crosses the link to every connected machine that answers and comes back. At each stop it stands for a few seconds and says what it finds there: "Qwen3-Coder-30B has every desk busy and 6 requests in line. More slots would help, if memory allows.", "Gemma-3-12B is cruising. 143 tokens a second and nobody waiting.", "Studio is running hot and slowing itself down." What it says comes from what the engine reports, so at an engine that reports only its speed it says so. Its line is in the corner of the campus while it speaks. Click Gizmo and it stops to give the most serious thing the Doctor found and what to try.
+
+Nothing is drawn or animated while the page isn't showing, and the Motion button stops everything moving (Reduce Motion does too). With motion off Gizmo stands by the tower and the corner shows the Doctor's finding.
 
 ### The drawer
 

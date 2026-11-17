@@ -485,35 +485,7 @@ function paint(c, room, view, clock, now, pinned) {
     // Gizmo as an android: it walks to what it explains and stands there.
     function gizmo(g, size) {
         var foot = P(g.x, g.y), s = U * size, gx = foot[0], gy = foot[1]
-        var stride = g.walking ? Math.sin(clock * 9) : 0
-        var bob = g.walking ? Math.abs(stride) * s * 0.03 : Math.sin(clock * 1.6) * s * 0.012
-        oval(foot, s * 0.22, s * 0.09, black(0.35))
-        var limb = "#AEB8D4"
-        line([[gx - s * 0.08, gy - s * 0.3], [gx - s * 0.08 + stride * s * 0.09, gy - s * 0.02]], limb, s * 0.085)
-        line([[gx + s * 0.08, gy - s * 0.3], [gx + s * 0.08 - stride * s * 0.09, gy - s * 0.02]], limb, s * 0.085)
-        line([[gx - s * 0.2, gy - s * 0.56 - bob], [gx - s * 0.25 - stride * s * 0.05, gy - s * 0.36 - bob]], limb, s * 0.07)
-        line([[gx + s * 0.2, gy - s * 0.56 - bob], [gx + s * 0.25 + stride * s * 0.05, gy - s * 0.36 - bob]], limb, s * 0.07)
-        poly(rounded(gx - s * 0.18, gy - s * 0.64 - bob, s * 0.36, s * 0.36, s * 0.1), "#E3E8F7")
-        dot([gx, gy - s * 0.47 - bob], s * 0.05, C.violet)
-        var head = gy - s - bob
-        poly(rounded(gx - s * 0.25, head, s * 0.5, s * 0.36, s * 0.13), "#F2F4FB")
-        poly(rounded(gx - s * 0.19 + g.facing * s * 0.02, head + s * 0.07, s * 0.38, s * 0.22, s * 0.09), "#121829")
-        // Its face is a gauge: a blue dial and an amber needle that drifts.
-        var dialX = gx + g.facing * s * 0.02, dialY = head + s * 0.25, dial = []
-        for (var step = 0; step <= 8; step++) {
-            var angle = Math.PI + step / 8 * Math.PI
-            dial.push([dialX + Math.cos(angle) * s * 0.12, dialY + Math.sin(angle) * s * 0.12])
-        }
-        line(dial, C.blue, s * 0.035)
-        var needle = Math.PI * (1.25 + 0.5 * (0.5 + 0.5 * Math.sin(clock * 1.1)))
-        line([[dialX, dialY], [dialX + Math.cos(needle) * s * 0.1, dialY + Math.sin(needle) * s * 0.1]], C.amber, s * 0.035)
-        line([[gx, head], [gx, head - s * 0.13]], limb, s * 0.04)
-        glow([gx, head - s * 0.15], s * 0.22, C.green, 0.5)
-        dot([gx, head - s * 0.15], s * 0.045, C.green)
-        poly(rounded(gx + s * 0.2, head - s * 0.5, s * 0.62, s * 0.3, s * 0.15), "rgba(12,17,29,0.9)")
-        for (var bead = 0; bead < 3; bead++) {
-            dot([gx + s * 0.35 + bead * s * 0.16, head - s * 0.35], s * 0.045, rgba(C.green, 0.45 + 0.45 * Math.sin(clock * 5 - bead)))
-        }
+        var head = Campus.drawGizmo(c, gx, gy, s, clock, g.walking, g.facing, true)
         hits.push({ id: "gizmo", tip: "gizmo", title: "", sub: "", x0: gx - s * 0.3, y0: head - s * 0.2, x1: gx + s * 0.3, y1: gy + 4 })
     }
 
