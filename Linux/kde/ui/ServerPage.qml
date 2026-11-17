@@ -11,6 +11,8 @@ Flickable {
     property Backend backend
     // "here" or the address the machine was added by.
     property string serverId: "here"
+    // Asks the window for this machine's Dig Deeper page.
+    signal digRequested()
     property bool active: false
     // How far back the charts go, as on the Monitor: "minutes", "hour" or "day".
     property string span: "minutes"
@@ -239,6 +241,12 @@ Flickable {
                     Layout.fillWidth: true; spacing: 8
                     Label { text: "Why Is It Slow?"; font.bold: true; font.pixelSize: 14 }
                     Item { Layout.fillWidth: true }
+                    Button {
+                        text: "Dig Deeper"; font.pixelSize: 12
+                        ToolTip.text: "Pick a slow request and see where its time went"
+                        ToolTip.visible: hovered
+                        onClicked: page.digRequested()
+                    }
                     Label {
                         font.pixelSize: 11; opacity: 0.6
                         text: page.findings === null || page.findings.length === 0 ? "Nothing found"

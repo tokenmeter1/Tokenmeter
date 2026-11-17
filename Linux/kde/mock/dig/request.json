@@ -1,0 +1,153 @@
+{
+ "cached": 500,
+ "cantTell": [],
+ "causes": [
+  {
+   "detail": "The turn before (03:29:16) sent 10,000 prompt tokens, but only 500 of this one's 12,000 came from the cache, so 9,500 were read again, about 9.5 s at this model's usual 1000 tok/s.",
+   "evidence": "measured",
+   "kind": "cache",
+   "phase": "prefill",
+   "seconds": 9.5,
+   "title": "The prompt cache missed"
+  },
+  {
+   "detail": "It waited 3.0 s before the engine started on it, against 139 ms usually.",
+   "evidence": "measured",
+   "kind": "queue",
+   "phase": "queue",
+   "seconds": 2.861136937712356,
+   "title": "Waited in line"
+  },
+  {
+   "detail": "Writing the reply ran at 25.0 tok/s against 49.8 tok/s usually. It was throttling 100% of the time (CPU 99 \u00b0C, GPU 90 \u00b0C).",
+   "evidence": "inferred",
+   "kind": "heat",
+   "phase": "decode",
+   "seconds": 4.38339256412933,
+   "title": "The machine was slowing down to cool off"
+  }
+ ],
+ "client": "oh-my-pi",
+ "engine": "MTPLX",
+ "expectedDecode": 4.416607435870671,
+ "expectedPrefill": 11.5,
+ "expectedTotal": 16.055470498158314,
+ "extra": 16.562815319254597,
+ "headline": "Took 23 s against 6.7 s for a typical request of this model. Most of the extra 17 s: the prompt cache missed (9.5 s, measured).",
+ "id": "localhost:8090@1794886356.369",
+ "lanes": [
+  {
+   "cpuTemp": 71,
+   "gpuTemp": 66,
+   "memory": 62,
+   "otherCPU": 6,
+   "pressure": 1,
+   "swap": 0.4,
+   "throttled": 0,
+   "time": "2026-11-17T03:30:00Z",
+   "watts": 48
+  },
+  {
+   "cpuTemp": 71,
+   "gpuTemp": 66,
+   "memory": 62,
+   "otherCPU": 6,
+   "pressure": 1,
+   "swap": 0.4,
+   "throttled": 0,
+   "time": "2026-11-17T03:31:00Z",
+   "watts": 48
+  },
+  {
+   "cpuTemp": 99,
+   "gpuTemp": 90,
+   "memory": 62,
+   "otherCPU": 6,
+   "pressure": 1,
+   "swap": 0.4,
+   "throttled": 1,
+   "time": "2026-11-17T03:32:00Z",
+   "watts": 61
+  },
+  {
+   "cpuTemp": 71,
+   "gpuTemp": 66,
+   "memory": 62,
+   "otherCPU": 6,
+   "pressure": 1,
+   "swap": 0.4,
+   "throttled": 0,
+   "time": "2026-11-17T03:33:00Z",
+   "watts": 48
+  }
+ ],
+ "machine": "vm",
+ "model": "qwen3-coder-30b-q4",
+ "neighbours": [],
+ "output": 220,
+ "prompt": 12000,
+ "requests": 1,
+ "ruledOut": [
+  {
+   "detail": "2,000 new prompt tokens (leaving out the 9,500 the cache missed) and 220 written, close to or under this model's typical 2,200 and 220.",
+   "kind": "size",
+   "title": "Not its size"
+  },
+  {
+   "detail": "Memory pressure normal, 0.4 GB swapped.",
+   "kind": "memory",
+   "title": "Not memory"
+  },
+  {
+   "detail": "Programs other than the inference servers used 6% of the processor.",
+   "kind": "busy",
+   "title": "Not other programs"
+  },
+  {
+   "detail": "No other request Tokenmeter logged was running at the same time.",
+   "kind": "alone",
+   "title": "Not other requests"
+  }
+ ],
+ "server": "localhost:8090",
+ "session": "a1b2c3d4",
+ "time": "2026-11-17T03:32:36Z",
+ "trace": {
+  "decode": {
+   "evidence": "measured",
+   "seconds": 8.8
+  },
+  "end": "2026-11-17T03:32:36Z",
+  "firstToken": {
+   "evidence": "inferred",
+   "seconds": 11.5
+  },
+  "load": {
+   "evidence": "unknown"
+  },
+  "prefill": {
+   "evidence": "measured",
+   "seconds": 11.5
+  },
+  "queue": {
+   "evidence": "measured",
+   "seconds": 3
+  },
+  "start": "2026-11-17T03:32:13Z",
+  "total": {
+   "evidence": "measured",
+   "seconds": 23.3
+  }
+ },
+ "typical": {
+  "cacheShare": 0.060907109889961154,
+  "newPrompt": 2200,
+  "output": 220,
+  "queue": 0.138863062287644,
+  "readSpeed": 1000,
+  "requests": 63,
+  "total": 6.737184680745406,
+  "writeSpeed": 49.81198877065925
+ },
+ "unexplained": 0
+}

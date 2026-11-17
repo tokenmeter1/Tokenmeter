@@ -1,0 +1,366 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "Format.js" as Format
+
+// Dig Deeper: a machine's slowest requests lately (`GET /dig`), and the one picked laid out as a timeline beside
+// what the machine was doing, with where its extra seconds went (`GET /dig/request`). Every figure says how it
+// was obtained; what nothing explains stays unexplained. The same as the Mac app's Dig Deeper sheet.
+Flickable {
+    id: page
+    property Backend backend
+    property bool active: false
+    // "here" or a machine's address.
+    property string machineId: "here"
+    property string machineName: ""
+    property real days: 1
+    property var list: null
+    property string picked: ""
+    property var report: null
+    signal backRequested()
+
+    function load() {
+        backend.get("/dig?id=" + encodeURIComponent(machineId) + "&days=" + days, function (answer) {
+            page.list = answer
+            var requests = answer ? answer.requests || [] : []
+            if (requests.length > 0 && !requests.some(function (r) { return r.id === page.picked })) page.pick(requests[0].id)
+            else if (requests.length === 0) { page.picked = ""; page.report = null }
+        })
+    }
+    function pick(id) {
+        picked = id
+        backend.get("/dig/request?id=" + encodeURIComponent(machineId) + "&request=" + encodeURIComponent(id), function (answer) {
+            if (page.picked === id) page.report = answer
+        })
+    }
+    onActiveChanged: if (active) load()
+    onMachineIdChanged: { report = null; picked = ""; load() }
+    onDaysChanged: load()
+    Component.onCompleted: load()
+
+    function seconds(value) {
+        if (!Format.has(value)) return "—"
+        if (value < 1) return Math.round(value * 1000) + " ms"
+        if (value < 10) return value.toFixed(1) + " s"
+        if (value < 60) return Math.round(value) + " s"
+        return Math.floor(value / 60) + " min " + Math.round(value % 60) + " s"
+    }
+    function clock(iso) {
+        var d = new Date(iso)
+        function two(n) { return (n < 10 ? "0" : "") + n }
+        return two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds())
+    }
+    function day(iso) {
+        var d = new Date(iso), now = new Date()
+        return d.toDateString() === now.toDateString() ? "Today" : d.toLocaleDateString(Qt.locale(), "d MMM")
+    }
+    readonly property var gradeColor: ({ measured: "#16a34a", timed: "#2563eb", averaged: "#d97706", inferred: "#9333ea", unknown: "#8b8b8b" })
+    function gradeLabel(grade) { return grade ? grade.charAt(0).toUpperCase() + grade.slice(1) : "Unknown" }
+    readonly property var phases: [
+        { key: "queue", label: "Queue", color: "#94a3b8" },
+        { key: "load", label: "Loading", color: "#a78bfa" },
+        { key: "prefill", label: "Prompt", color: "#3b82f6" },
+        { key: "decode", label: "Reply", color: "#10b981" }
+    ]
+
+    contentWidth: width
+    contentHeight: column.height + 48
+    clip: true
+    ScrollBar.vertical: ScrollBar {}
+    readonly property real columnWidth: Math.min(1100, width - 48)
+
+    ColumnLayout {
+        id: column
+        x: (page.width - width) / 2; y: 24
+        width: page.columnWidth
+        spacing: 14
+
+        RowLayout {
+            Layout.fillWidth: true; spacing: 10
+            Button { text: "‹ " + (page.machineName || "Back"); flat: true; onClicked: page.backRequested() }
+            Item { Layout.fillWidth: true }
+        }
+        ColumnLayout {
+            spacing: 2
+            Layout.fillWidth: true
+            Label { text: "Dig Deeper"; font.pixelSize: 26; font.bold: true }
+            Label {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                text: "The slowest requests lately, against what the same model usually takes on the same server. Pick one to see where its time went, what the machine was doing, and how each figure was obtained."
+            }
+        }
+
+        // The requests to pick from.
+        Card {
+            Layout.fillWidth: true
+            ColumnLayout {
+                width: parent.width; spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: "Slowest Requests"; font.bold: true }
+                    Item { Layout.fillWidth: true }
+                    Repeater {
+                        model: [{ days: 1 / 24, label: "Last Hour" }, { days: 1, label: "Today" }, { days: 3, label: "3 Days" }, { days: 7, label: "7 Days" }]
+                        Button {
+                            text: modelData.label; flat: true; font.pixelSize: 12
+                            checkable: true; checked: Math.abs(page.days - modelData.days) < 0.001
+                            onClicked: page.days = modelData.days
+                        }
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
+                    visible: page.list !== null && (page.list.requests || []).length === 0
+                    text: "No request with its own timings finished in this time. Engines that report totals only (oMLX, vLLM, llama.cpp) get one when you send your apps through Tokenmeter's proxy."
+                }
+                RowLayout {
+                    Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8; spacing: 12
+                    visible: page.list !== null && (page.list.requests || []).length > 0
+                    Item { implicitWidth: 8 }
+                    Label { text: "Finished"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 130 }
+                    Label { text: "Model"; font.pixelSize: 11; opacity: 0.55; Layout.fillWidth: true }
+                    Label { text: "Prompt → Reply"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 110; horizontalAlignment: Text.AlignRight }
+                    Label { text: "Took"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
+                    Label { text: "Over Usual"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight
+                            ToolTip.text: "Seconds over what this model's usual speeds give for a request of this size"; ToolTip.visible: overHover.hovered
+                            HoverHandler { id: overHover } }
+                    Label { text: "Timings"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 70 }
+                }
+                Repeater {
+                    model: page.list ? page.list.requests || [] : []
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 30; radius: 6
+                        color: modelData.id === page.picked ? Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.18)
+                             : hover.hovered ? Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.05) : "transparent"
+                        HoverHandler { id: hover }
+                        TapHandler { onTapped: page.pick(modelData.id) }
+                        RowLayout {
+                            anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 12
+                            Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: modelData.slow ? "#f59e0b" : "transparent"; border.color: modelData.slow ? "transparent" : Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.3) }
+                            Label { text: page.day(modelData.time) + " " + page.clock(modelData.time); font.pixelSize: 12; Layout.preferredWidth: 130 }
+                            Label { text: modelData.model; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Label { text: Format.compactTokens(modelData.prompt) + " → " + Format.compactTokens(modelData.output); font.pixelSize: 12; opacity: 0.7; Layout.preferredWidth: 110; horizontalAlignment: Text.AlignRight }
+                            Label { text: page.seconds(modelData.total); font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
+                            Label {
+                                text: Format.has(modelData.extra) && modelData.extra > 0 ? "+" + page.seconds(modelData.extra) : ""
+                                color: modelData.slow ? "#d97706" : palette.text; opacity: modelData.slow ? 1 : 0.6
+                                font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight
+                            }
+                            Label { text: page.gradeLabel(modelData.evidence); color: page.gradeColor[modelData.evidence] || "#8b8b8b"; font.pixelSize: 11; Layout.preferredWidth: 70 }
+                        }
+                    }
+                }
+            }
+        }
+
+        // The picked request.
+        Card {
+            id: detail
+            Layout.fillWidth: true
+            visible: page.report !== null
+            readonly property var r: page.report || ({})
+            readonly property var trace: r.trace || ({})
+            readonly property real total: {
+                var t = trace.total && Format.has(trace.total.seconds) ? trace.total.seconds : 0
+                var sum = 0
+                for (var i = 0; i < page.phases.length; i++) {
+                    var p = trace[page.phases[i].key]
+                    if (p && Format.has(p.seconds)) sum += p.seconds
+                }
+                return Math.max(t, sum, Format.has(r.expectedTotal) ? r.expectedTotal : 0, 0.001)
+            }
+            ColumnLayout {
+                width: parent.width; spacing: 14
+
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 2
+                    Label {
+                        Layout.fillWidth: true; elide: Text.ElideRight; font.bold: true; font.pixelSize: 14
+                        text: (detail.r.model || "") + " · " + (detail.r.engine || "") + " · " + (detail.r.server || "")
+                    }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.65
+                        text: (detail.r.time ? page.day(detail.r.time) + " " + page.clock(detail.r.time) : "")
+                              + " · " + Format.grouped(detail.r.prompt || 0) + " prompt tokens (" + Format.grouped(detail.r.cached || 0) + " cached), "
+                              + Format.grouped(detail.r.output || 0) + " written"
+                              + (detail.r.client ? " · " + detail.r.client : "") + (detail.r.machine ? " · on " + detail.r.machine : "")
+                    }
+                }
+                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 15; text: detail.r.headline || "" }
+
+                // The timeline: each phase as long as it took, solid where measured or timed, faint where averaged
+                // or worked out. Below it, the same request at this model's usual speeds.
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 4
+                    Label { text: "This request"; font.pixelSize: 11; opacity: 0.6 }
+                    Item {
+                        id: bar
+                        Layout.fillWidth: true; implicitHeight: 26
+                        Row {
+                            Repeater {
+                                model: page.phases
+                                Rectangle {
+                                    readonly property var part: detail.trace[modelData.key] || ({ evidence: "unknown" })
+                                    readonly property bool known: Format.has(part.seconds) && part.evidence !== "unknown"
+                                    visible: known && part.seconds > 0
+                                    width: known ? bar.width * part.seconds / detail.total : 0; height: 26
+                                    color: Qt.rgba(Qt.color(modelData.color).r, Qt.color(modelData.color).g, Qt.color(modelData.color).b,
+                                                   part.evidence === "measured" || part.evidence === "timed" ? 0.9 : 0.4)
+                                    border.color: modelData.color; border.width: part.evidence === "inferred" || part.evidence === "averaged" ? 1 : 0
+                                    ToolTip.text: modelData.label + ": " + page.seconds(part.seconds) + " (" + page.gradeLabel(part.evidence) + ")"
+                                    ToolTip.visible: phaseHover.hovered
+                                    HoverHandler { id: phaseHover }
+                                }
+                            }
+                        }
+                    }
+                    Label { text: "At this model's usual speeds"; font.pixelSize: 11; opacity: 0.6; visible: Format.has(detail.r.expectedTotal) }
+                    Item {
+                        Layout.fillWidth: true; implicitHeight: 10
+                        visible: Format.has(detail.r.expectedTotal)
+                        Row {
+                            Rectangle { width: parent.parent.width * ((detail.r.typical && Format.has(detail.r.typical.queue)) ? detail.r.typical.queue : 0) / detail.total; height: 10; color: "#94a3b8"; opacity: 0.5 }
+                            Rectangle { width: parent.parent.width * (Format.has(detail.r.expectedPrefill) ? detail.r.expectedPrefill : 0) / detail.total; height: 10; color: "#3b82f6"; opacity: 0.5 }
+                            Rectangle { width: parent.parent.width * (Format.has(detail.r.expectedDecode) ? detail.r.expectedDecode : 0) / detail.total; height: 10; color: "#10b981"; opacity: 0.5 }
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true; spacing: 16
+                        Repeater {
+                            model: page.phases.concat([{ key: "firstToken", label: "First token", color: "transparent" }, { key: "total", label: "Whole request", color: "transparent" }])
+                            Row {
+                                readonly property var part: detail.trace[modelData.key] || ({ evidence: "unknown" })
+                                spacing: 5
+                                visible: modelData.key !== "load" || Format.has(part.seconds)
+                                Rectangle { width: 10; height: 10; radius: 2; y: 3; color: modelData.color; visible: modelData.color !== "transparent" }
+                                Label { text: modelData.label + " " + page.seconds(part.seconds); font.pixelSize: 12 }
+                                Label { text: page.gradeLabel(part.evidence); font.pixelSize: 11; color: page.gradeColor[part.evidence] || "#8b8b8b"; y: 1 }
+                            }
+                        }
+                    }
+                }
+
+                // The machine around it, on one time axis with the request shaded.
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 6
+                    visible: (detail.r.lanes || []).length >= 2
+                    Label { text: "The machine at the time" + (detail.r.machine ? " (" + detail.r.machine + ")" : ""); font.bold: true; font.pixelSize: 13 }
+                    Repeater {
+                        model: [
+                            { key: "pressure", label: "Memory pressure", tint: "#ef4444", max: 4 },
+                            { key: "swap", label: "Swap (GB)", tint: "#f97316", max: 0 },
+                            { key: "throttled", label: "Throttling", tint: "#dc2626", max: 1 },
+                            { key: "cpuTemp", label: "CPU °C", tint: "#f59e0b", max: 110 },
+                            { key: "otherCPU", label: "Other programs' CPU %", tint: "#8b5cf6", max: 100 },
+                            { key: "watts", label: "Watts", tint: "#0ea5e9", max: 0 }
+                        ]
+                        RowLayout {
+                            id: lane
+                            readonly property var points: (detail.r.lanes || []).filter(function (l) { return Format.has(l[modelData.key]) })
+                            readonly property real from: points.length > 0 ? new Date(points[0].time).getTime() : 0
+                            readonly property real to: points.length > 0 ? new Date(points[points.length - 1].time).getTime() : 0
+                            visible: points.length >= 2
+                            Layout.fillWidth: true; spacing: 10
+                            Label { text: modelData.label; font.pixelSize: 11; opacity: 0.7; Layout.preferredWidth: 150 }
+                            Item {
+                                Layout.fillWidth: true; implicitHeight: 34
+                                // The request's span, shaded.
+                                Rectangle {
+                                    readonly property real from: lane.from
+                                    readonly property real to: lane.to
+                                    readonly property real end: new Date(detail.r.time).getTime()
+                                    readonly property real begin: detail.trace.start ? new Date(detail.trace.start).getTime() : end - detail.total * 1000
+                                    x: to > from ? parent.width * Math.max(0, (begin - from) / (to - from)) : 0
+                                    width: to > from ? Math.max(2, parent.width * Math.min(1, (end - Math.max(begin, from)) / (to - from))) : 0
+                                    height: parent.height; color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.12)
+                                }
+                                Sparkline {
+                                    anchors.fill: parent
+                                    tint: modelData.tint; maximum: modelData.max
+                                    values: lane.points.map(function (l) { return l[modelData.key] })
+                                }
+                            }
+                            Label {
+                                text: {
+                                    var values = lane.points.map(function (l) { return l[modelData.key] })
+                                    if (values.length === 0) return ""
+                                    var peak = Math.max.apply(null, values)
+                                    return modelData.key === "throttled" ? Math.round(peak * 100) + "%" : modelData.key === "pressure"
+                                        ? (peak >= 4 ? "critical" : peak >= 2 ? "elevated" : "normal") : peak.toFixed(peak >= 100 ? 0 : 1)
+                                }
+                                font.pixelSize: 11; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight
+                            }
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        text: {
+                            var n = detail.r.neighbours || []
+                            var same = n.filter(function (x) { return x.sameServer }).length
+                            return n.length === 0 ? "No other logged request ran at the same time."
+                                : same + " other request" + (same === 1 ? "" : "s") + " on the same server and " + (n.length - same) + " on other servers of this machine ran at the same time."
+                        }
+                    }
+                }
+
+                // Where the extra seconds went.
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 8
+                    Label { text: "Where the extra time went"; font.bold: true; font.pixelSize: 13 }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.65
+                        visible: (detail.r.causes || []).length === 0
+                        text: Format.has(detail.r.extra) && detail.r.extra < 0.5 ? "It took about as long as a typical request of this model." : "No cause Tokenmeter can check accounts for it."
+                    }
+                    Repeater {
+                        model: detail.r.causes || []
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 12
+                            Label { text: (index + 1) + "."; font.pixelSize: 13; font.bold: true; Layout.alignment: Qt.AlignTop }
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 2
+                                RowLayout {
+                                    spacing: 8
+                                    Label { text: modelData.title; font.pixelSize: 13; font.weight: Font.DemiBold }
+                                    Label { text: page.seconds(modelData.seconds); font.pixelSize: 12; font.family: "monospace" }
+                                    Rectangle {
+                                        implicitWidth: gradeText.implicitWidth + 12; implicitHeight: 18; radius: 9
+                                        color: Qt.rgba(Qt.color(page.gradeColor[modelData.evidence]).r, Qt.color(page.gradeColor[modelData.evidence]).g, Qt.color(page.gradeColor[modelData.evidence]).b, 0.15)
+                                        Label { id: gradeText; anchors.centerIn: parent; text: page.gradeLabel(modelData.evidence); font.pixelSize: 10; color: page.gradeColor[modelData.evidence] }
+                                    }
+                                }
+                                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.8; text: modelData.detail }
+                            }
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                        visible: Format.has(detail.r.unexplained) && detail.r.unexplained >= 0.3
+                        text: "Unexplained: " + page.seconds(detail.r.unexplained) + ". Nothing Tokenmeter checked accounts for this part."
+                    }
+                }
+
+                Repeater {
+                    model: [{ title: "Ruled out", key: "ruledOut" }, { title: "Can't tell", key: "cantTell" }]
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 6
+                        visible: (detail.r[modelData.key] || []).length > 0
+                        Label { text: modelData.title; font.bold: true; font.pixelSize: 13 }
+                        Repeater {
+                            model: detail.r[modelData.key] || []
+                            Label {
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; textFormat: Text.StyledText
+                                text: "<b>" + modelData.title + ".</b> " + modelData.detail
+                            }
+                        }
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.55
+                    text: "Measured: the engine reported it for this request. Timed: Tokenmeter's proxy or a coding agent clocked it. Averaged: the engine's totals, shared over the requests that finished together. Inferred: worked out from other figures, such as what was going on at the time. Causes rank by seconds, with inferred ones weighed lower."
+                }
+            }
+        }
+    }
+}

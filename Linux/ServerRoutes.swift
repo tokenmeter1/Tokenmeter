@@ -28,6 +28,19 @@ extension TokenmeterService {
             }
             return encoded(ServerAnswer(id: id, span: "minutes"))
         }
+        // Dig Deeper: a machine's slowest requests lately, and one request's timeline and diagnosis.
+        endpoint.route("GET", "/dig") { request in
+            let id = request.value("id") ?? "here"
+            let days = min(max(request.value("days").flatMap(Double.init) ?? 1, 0.04), Double(RequestLogStore.keepDays))
+            return encoded(DigList(machine: id, days: days, requests: DigDeeperSource.slowest(machine: id, days: days)))
+        }
+        endpoint.route("GET", "/dig/request") { request in
+            guard let id = request.value("request"),
+                  let report = DigDeeperSource.report(machine: request.value("id") ?? "here", id: id) else {
+                return .text("No request has that id on that machine. Pick one from GET /dig.\n", code: 404)
+            }
+            return encoded(report)
+        }
         // The price of electricity, which every machine's energy is costed at.
         endpoint.route("POST", "/servers") { request in
             if let refusal = refusal(request) { return refusal }
@@ -38,6 +51,13 @@ extension TokenmeterService {
             ElectricityRate.set(rate, currency: fields["currency"] as? String)
             return encoded(ServersAnswer())
         }
+    }
+
+    /// `GET /dig`: the requests to pick from.
+    private struct DigList: Encodable {
+        let machine: String
+        let days: Double
+        let requests: [DigDeeper.Slow]
     }
 
     /// With the status report's encoder, so dates read as in `GET /status`.

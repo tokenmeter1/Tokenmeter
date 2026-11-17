@@ -660,6 +660,7 @@ private struct DoctorCard: View {
     @AppStorage(DoctorNarrator.serverKey, store: Prefs.defaults) private var narratorServer = ""
     @AppStorage(CollapsedCards.key, store: Prefs.defaults) private var collapsedCards = ""
     private var folded: Bool { CollapsedCards.contains(collapsedCards, foldKey) }
+    @State private var digging = false
 
     private func tint(_ severity: Int) -> Color { severity >= 3 ? .red : severity >= 2 ? .orange : .secondary }
 
@@ -668,6 +669,8 @@ private struct DoctorCard: View {
             HStack {
                 CardTitle(title: "Why Is It Slow?")
                 Spacer()
+                Button("Dig Deeper") { digging = true }
+                    .help("Pick a slow request and see where its time went")
                 Text(findings.isEmpty ? "Nothing found" : findings.count == 1 ? "1 finding" : "\(findings.count) findings")
                     .font(.caption).foregroundStyle(.secondary)
                 CollapseButton(collapsed: folded) {
@@ -694,6 +697,7 @@ private struct DoctorCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+        .sheet(isPresented: $digging) { DigDeeperView(machine: machine, name: name) }
     }
 
     /// A model you already run can put the findings into plain words. Nothing is asked until Explain is pressed.

@@ -1,0 +1,146 @@
+{
+ "days": 1,
+ "machine": "here",
+ "requests": [
+  {
+   "evidence": "measured",
+   "expected": 16.097260478590698,
+   "extra": 7.202739521409303,
+   "id": "localhost:8090@1794886356.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 12000,
+   "server": "localhost:8090",
+   "slow": true,
+   "time": "2026-11-17T03:32:36Z",
+   "total": 23.3
+  },
+  {
+   "evidence": "measured",
+   "expected": 6.797260478590699,
+   "extra": 4.602739521409301,
+   "id": "localhost:8090@1794886656.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 2200,
+   "server": "localhost:8090",
+   "slow": true,
+   "time": "2026-11-17T03:37:36Z",
+   "total": 11.4
+  },
+  {
+   "evidence": "measured",
+   "expected": 6.997260478590698,
+   "extra": 0.022739521409301133,
+   "id": "localhost:8090@1794886856.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 2400,
+   "server": "localhost:8090",
+   "slow": false,
+   "time": "2026-11-17T03:40:56Z",
+   "total": 7.02
+  },
+  {
+   "evidence": "measured",
+   "expected": 5.597260478590699,
+   "extra": -0.09726047859069897,
+   "id": "localhost:8090@1794886156.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 10000,
+   "server": "localhost:8090",
+   "slow": false,
+   "time": "2026-11-17T03:29:16Z",
+   "total": 5.5
+  },
+  {
+   "evidence": "measured",
+   "id": "localhost:8090@1794863056.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 2924,
+   "server": "localhost:8090",
+   "slow": false,
+   "time": "2026-11-16T21:04:16Z",
+   "total": 7.797870631120865
+  },
+  {
+   "evidence": "measured",
+   "id": "localhost:8090@1794845056.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 2837,
+   "server": "localhost:8090",
+   "slow": false,
+   "time": "2026-11-16T16:04:16Z",
+   "total": 7.7827891499143735
+  },
+  {
+   "evidence": "measured",
+   "id": "localhost:8090@1794811456.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 2943,
+   "server": "localhost:8090",
+   "slow": false,
+   "time": "2026-11-16T06:44:16Z",
+   "total": 7.743458164609132
+  },
+  {
+   "evidence": "measured",
+   "id": "localhost:8090@1794816256.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 2827,
+   "server": "localhost:8090",
+   "slow": false,
+   "time": "2026-11-16T08:04:16Z",
+   "total": 7.722873000152646
+  },
+  {
+   "evidence": "measured",
+   "id": "localhost:8090@1794853456.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 2768,
+   "server": "localhost:8090",
+   "slow": false,
+   "time": "2026-11-16T18:24:16Z",
+   "total": 7.687271361769739
+  },
+  {
+   "evidence": "measured",
+   "id": "localhost:8090@1794860656.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 2875,
+   "server": "localhost:8090",
+   "slow": false,
+   "time": "2026-11-16T20:24:16Z",
+   "total": 7.673811946224911
+  },
+  {
+   "evidence": "measured",
+   "id": "localhost:8090@1794836656.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 2583,
+   "server": "localhost:8090",
+   "slow": false,
+   "time": "2026-11-16T13:44:16Z",
+   "total": 7.502410970438817
+  },
+  {
+   "evidence": "measured",
+   "id": "localhost:8090@1794848656.369",
+   "model": "qwen3-coder-30b-q4",
+   "output": 220,
+   "prompt": 2845,
+   "server": "localhost:8090",
+   "slow": false,
+   "time": "2026-11-16T17:04:16Z",
+   "total": 7.457352488432651
+  }
+ ]
+}

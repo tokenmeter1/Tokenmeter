@@ -35,7 +35,7 @@ extension Tests {
         equal(averaged.decode, Graded(seconds: 2, evidence: .averaged), "reply time spread too")
         equal(averaged.queue.evidence, .unknown, "no queue for a batch")
         equal(averaged.firstToken.evidence, .inferred, "first token stands in from the prompt time")
-        equal(averaged.evidence, .inferred, "the row's weakest phase counts")
+        equal(averaged.evidence, .averaged, "the row's weaker phase counts")
 
         // Totals that covered a single request are that request's own figures.
         var single = LoggedRequest(server: "localhost:8000", engine: "oMLX", model: "gemma", requests: 1, prompt: 5000,
