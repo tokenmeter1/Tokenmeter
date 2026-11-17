@@ -1,0 +1,257 @@
+{
+  "days": 3,
+  "sessions": [
+    {
+      "cached": 451737,
+      "calls": 23,
+      "compactions": 1,
+      "end": "2026-11-17T04:00:46Z",
+      "energyWh": 1.4306641538199762,
+      "errors": 1,
+      "evidence": "timed",
+      "finishedTasks": 4,
+      "id": "agent|oh-my-pi|omp-7f3a|1794887065",
+      "idleSeconds": 535.0000001192093,
+      "knowsStops": true,
+      "modelSeconds": 216.46958124637604,
+      "models": [
+        "qwen3-coder-30b-q4",
+        "qwen3-coder-30b-q8"
+      ],
+      "name": "oh-my-pi",
+      "otherSeconds": 2,
+      "output": 10041,
+      "peakContext": 40250,
+      "project": "tokenmeter",
+      "prompt": 543761,
+      "retries": 1,
+      "servers": [
+        "localhost:8000"
+      ],
+      "source": "agent",
+      "start": "2026-11-17T03:44:25Z",
+      "switches": 2,
+      "tasks": 4,
+      "toolSeconds": 227.85914194583893
+    },
+    {
+      "cached": 2800,
+      "calls": 2,
+      "compactions": 0,
+      "end": "2026-11-16T23:51:02Z",
+      "energyWh": 0.020811421619698442,
+      "errors": 0,
+      "evidence": "measured",
+      "finishedTasks": 0,
+      "id": "quiet|localhost:8090|oh-my-pi|1794871837",
+      "idleSeconds": 0,
+      "knowsStops": false,
+      "modelSeconds": 11.843180656433105,
+      "models": [
+        "qwen3-coder-30b-q4"
+      ],
+      "name": "oh-my-pi",
+      "otherSeconds": 1213.331530570984,
+      "output": 440,
+      "peakContext": 4581,
+      "prompt": 6761,
+      "retries": 0,
+      "servers": [
+        "localhost:8090"
+      ],
+      "source": "quiet",
+      "start": "2026-11-16T23:30:37Z",
+      "switches": 0,
+      "tasks": 2,
+      "toolSeconds": 0
+    },
+    {
+      "cached": 18602,
+      "calls": 12,
+      "compactions": 0,
+      "end": "2026-11-16T22:53:58Z",
+      "energyWh": 0.11690315701674303,
+      "errors": 0,
+      "evidence": "measured",
+      "finishedTasks": 0,
+      "id": "quiet|localhost:8090|oh-my-pi|1794856112",
+      "idleSeconds": 0,
+      "knowsStops": false,
+      "modelSeconds": 61.49142611026764,
+      "models": [
+        "qwen3-coder-30b-q4",
+        "gemma-3-4b"
+      ],
+      "name": "oh-my-pi",
+      "otherSeconds": 13464.333782553673,
+      "output": 2640,
+      "peakContext": 5428,
+      "prompt": 40322,
+      "retries": 0,
+      "servers": [
+        "localhost:8090"
+      ],
+      "source": "quiet",
+      "start": "2026-11-16T19:08:32Z",
+      "switches": 4,
+      "tasks": 10,
+      "toolSeconds": 0
+    },
+    {
+      "cached": 1620,
+      "calls": 2,
+      "compactions": 0,
+      "end": "2026-11-16T18:31:20Z",
+      "energyWh": 0.007894110907342596,
+      "errors": 0,
+      "evidence": "measured",
+      "finishedTasks": 0,
+      "id": "quiet|localhost:8090|oh-my-pi|1794853814",
+      "idleSeconds": 0,
+      "knowsStops": false,
+      "modelSeconds": 8.577603101730347,
+      "models": [
+        "qwen3-coder-30b-q4",
+        "gemma-3-4b"
+      ],
+      "name": "oh-my-pi",
+      "otherSeconds": 57.200000047683716,
+      "output": 440,
+      "peakContext": 3588,
+      "prompt": 4488,
+      "retries": 0,
+      "servers": [
+        "localhost:8090"
+      ],
+      "source": "quiet",
+      "start": "2026-11-16T18:30:14Z",
+      "switches": 1,
+      "tasks": 1,
+      "toolSeconds": 0
+    },
+    {
+      "cached": 2933,
+      "calls": 3,
+      "compactions": 0,
+      "end": "2026-11-16T17:52:50Z",
+      "energyWh": 0.0072464807447156325,
+      "errors": 0,
+      "evidence": "averaged",
+      "finishedTasks": 0,
+      "id": "quiet|localhost:8090|oh-my-pi|1794850453",
+      "idleSeconds": 0,
+      "knowsStops": false,
+      "modelSeconds": 14.944018244743347,
+      "models": [
+        "qwen3-coder-30b-q4"
+      ],
+      "name": "oh-my-pi",
+      "otherSeconds": 1102.1801800727844,
+      "output": 660,
+      "peakContext": 2424,
+      "prompt": 6536,
+      "retries": 0,
+      "servers": [
+        "localhost:8090"
+      ],
+      "source": "quiet",
+      "start": "2026-11-16T17:34:13Z",
+      "switches": 0,
+      "tasks": 2,
+      "toolSeconds": 0
+    },
+    {
+      "cached": 1453,
+      "calls": 1,
+      "compactions": 0,
+      "end": "2026-11-16T17:02:53Z",
+      "energyWh": 0.0010594551102012112,
+      "errors": 0,
+      "evidence": "measured",
+      "finishedTasks": 0,
+      "id": "quiet|localhost:8090|oh-my-pi|1794848568",
+      "idleSeconds": 0,
+      "knowsStops": false,
+      "modelSeconds": 4.945612192153931,
+      "models": [
+        "qwen3-coder-30b-q4"
+      ],
+      "name": "oh-my-pi",
+      "otherSeconds": 0,
+      "output": 220,
+      "peakContext": 2251,
+      "prompt": 2251,
+      "retries": 0,
+      "servers": [
+        "localhost:8090"
+      ],
+      "source": "quiet",
+      "start": "2026-11-16T17:02:48Z",
+      "switches": 0,
+      "tasks": 1,
+      "toolSeconds": 0
+    },
+    {
+      "cached": 4546,
+      "calls": 2,
+      "compactions": 0,
+      "end": "2026-11-16T16:23:52Z",
+      "energyWh": 0.00014700100472317257,
+      "errors": 0,
+      "evidence": "measured",
+      "finishedTasks": 0,
+      "id": "quiet|localhost:8090|oh-my-pi|1794845062",
+      "idleSeconds": 0,
+      "knowsStops": false,
+      "modelSeconds": 10.846585392951965,
+      "models": [
+        "qwen3-coder-30b-q4"
+      ],
+      "name": "oh-my-pi",
+      "otherSeconds": 1158.6914714574814,
+      "output": 440,
+      "peakContext": 5088,
+      "prompt": 8374,
+      "retries": 0,
+      "servers": [
+        "localhost:8090"
+      ],
+      "source": "quiet",
+      "start": "2026-11-16T16:04:22Z",
+      "switches": 0,
+      "tasks": 2,
+      "toolSeconds": 0
+    },
+    {
+      "cached": 5842,
+      "calls": 4,
+      "compactions": 0,
+      "end": "2026-11-16T15:33:16Z",
+      "energyWh": 0,
+      "errors": 0,
+      "evidence": "averaged",
+      "finishedTasks": 0,
+      "id": "quiet|localhost:8090|oh-my-pi|1794841256",
+      "idleSeconds": 0,
+      "knowsStops": false,
+      "modelSeconds": 25.288394570350647,
+      "models": [
+        "qwen3-coder-30b-q4"
+      ],
+      "name": "oh-my-pi",
+      "otherSeconds": 1914.242845773697,
+      "output": 880,
+      "peakContext": 5910,
+      "prompt": 18363,
+      "retries": 0,
+      "servers": [
+        "localhost:8090"
+      ],
+      "source": "quiet",
+      "start": "2026-11-16T15:00:56Z",
+      "switches": 0,
+      "tasks": 3,
+      "toolSeconds": 0
+    }
+  ]
+}

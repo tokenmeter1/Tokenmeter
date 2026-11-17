@@ -1,0 +1,405 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "Format.js" as Format
+
+// The session X-ray: sessions found lately (`GET /xray`), from a coding agent's own session id, the engine's
+// conversation id, or quiet time; and the one picked told as a story (`GET /xray/session`): where the time went
+// (the model, tools, waiting for you), how the context grew, what went wrong, and each task's time and energy.
+// The same as the Mac app's Sessions page.
+Flickable {
+    id: page
+    property Backend backend
+    property bool active: false
+    property real days: 1
+    property var list: null
+    property string picked: ""
+    property var story: null
+
+    function load() {
+        backend.get("/xray?machine=" + encodeURIComponent(backend.machineScope) + "&days=" + days, function (answer) {
+            page.list = answer
+            var sessions = answer ? answer.sessions || [] : []
+            if (sessions.length > 0 && !sessions.some(function (s) { return s.id === page.picked })) page.pick(sessions[0].id)
+            else if (sessions.length === 0) { page.picked = ""; page.story = null }
+            else if (page.picked) page.pick(page.picked)
+        })
+    }
+    function pick(id) {
+        picked = id
+        backend.get("/xray/session?machine=" + encodeURIComponent(backend.machineScope) + "&id=" + encodeURIComponent(id), function (answer) {
+            if (page.picked === id) page.story = answer
+        })
+    }
+    onActiveChanged: if (active) load()
+    onDaysChanged: load()
+    Connections { target: page.backend; function onMachineScopeChanged() { page.picked = ""; page.story = null; page.load() } }
+    Component.onCompleted: load()
+    Timer { interval: 30000; running: page.active; repeat: true; onTriggered: page.load() }
+
+    function seconds(value) {
+        if (!Format.has(value)) return "—"
+        if (value < 1) return Math.round(value * 1000) + " ms"
+        if (value < 60) return (value < 10 ? value.toFixed(1) : Math.round(value)) + " s"
+        if (value < 3600) return Math.floor(value / 60) + " min " + Math.round(value % 60) + " s"
+        return Math.floor(value / 3600) + " h " + Math.round(value % 3600 / 60) + " min"
+    }
+    function clock(iso) {
+        var d = new Date(iso)
+        function two(n) { return (n < 10 ? "0" : "") + n }
+        return two(d.getHours()) + ":" + two(d.getMinutes())
+    }
+    function when(iso) {
+        var d = new Date(iso), now = new Date()
+        return (d.toDateString() === now.toDateString() ? "Today" : d.toLocaleDateString(Qt.locale(), "d MMM")) + " " + clock(iso)
+    }
+    function energy(wh) { return Format.has(wh) ? (wh < 0.001 ? "<1 mWh" : wh < 1 ? (wh * 1000).toFixed(0) + " mWh" : wh.toFixed(2) + " Wh") : "—" }
+    function tokens(n) { return Format.has(n) ? Format.compactTokens(n) : "—" }
+    readonly property var lanes: [
+        { key: "modelSeconds", label: "Model", color: "#3b82f6" },
+        { key: "toolSeconds", label: "Tools", color: "#f59e0b" },
+        { key: "idleSeconds", label: "Waiting for you", color: "#94a3b8" },
+        { key: "otherSeconds", label: "Can't tell", color: "#d4d4d8" }
+    ]
+    readonly property var gapColors: ({ tool: "#f59e0b", idle: "#94a3b8", unknown: "#d4d4d8" })
+    readonly property var markColors: ({ error: "#ef4444", retry: "#f97316", switch: "#a855f7", compaction: "#14b8a6" })
+    readonly property var modelColors: ["#3b82f6", "#10b981", "#a855f7", "#ec4899", "#eab308"]
+    function sourceLabel(source) { return source === "agent" ? "Agent" : source === "engine" ? "Engine" : "Guessed" }
+
+    contentWidth: width
+    contentHeight: column.height + 48
+    clip: true
+    ScrollBar.vertical: ScrollBar {}
+    readonly property real columnWidth: Math.min(1100, width - 48)
+
+    ColumnLayout {
+        id: column
+        x: (page.width - width) / 2; y: 24
+        width: page.columnWidth
+        spacing: 14
+
+        RowLayout {
+            Layout.fillWidth: true
+            ColumnLayout {
+                spacing: 2
+                Layout.fillWidth: true
+                Label { text: "Sessions"; font.pixelSize: 26; font.bold: true }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                    text: "Each run of requests told as a story: where the time went, how the context grew, what went wrong, and what each task took from your prompt to the final answer."
+                }
+            }
+            MachinePicker { backend: page.backend }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.list !== null && !!page.list.hint
+            accent: "#3b82f6"
+            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12; text: page.list && page.list.hint ? page.list.hint : "" }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            ColumnLayout {
+                width: parent.width; spacing: 6
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: "Recent Sessions"; font.bold: true }
+                    Item { Layout.fillWidth: true }
+                    Repeater {
+                        model: [{ days: 1, label: "Today" }, { days: 3, label: "3 Days" }, { days: 7, label: "7 Days" }, { days: 14, label: "14 Days" }]
+                        Button {
+                            text: modelData.label; flat: true; font.pixelSize: 12
+                            checkable: true; checked: Math.abs(page.days - modelData.days) < 0.001
+                            onClicked: page.days = modelData.days
+                        }
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
+                    visible: page.list !== null && (page.list.sessions || []).length === 0
+                    text: "No requests in this time."
+                }
+                RowLayout {
+                    Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8; spacing: 12
+                    visible: page.list !== null && (page.list.sessions || []).length > 0
+                    Label { text: "Started"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 110 }
+                    Label { text: "Session"; font.pixelSize: 11; opacity: 0.55; Layout.fillWidth: true }
+                    Label { text: "Where the time went"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 180 }
+                    Label { text: "Tasks"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 50; horizontalAlignment: Text.AlignRight }
+                    Label { text: "Peak Context"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight }
+                    Label { text: "Energy"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
+                }
+                Repeater {
+                    model: page.list ? page.list.sessions || [] : []
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 34; radius: 6
+                        color: modelData.id === page.picked ? Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.18)
+                             : hover.hovered ? Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.05) : "transparent"
+                        HoverHandler { id: hover }
+                        TapHandler { onTapped: page.pick(modelData.id) }
+                        RowLayout {
+                            anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 12
+                            Label { text: page.when(modelData.start); font.pixelSize: 12; Layout.preferredWidth: 110 }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 6
+                                Label {
+                                    text: modelData.name + (modelData.project ? " · " + modelData.project : "")
+                                    font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true
+                                }
+                                Label {
+                                    text: page.sourceLabel(modelData.source); font.pixelSize: 10; opacity: 0.6
+                                    ToolTip.text: modelData.source === "agent" ? "Found by the agent's own session id" : modelData.source === "engine"
+                                                  ? "Found by the engine's conversation id" : "Guessed from quiet time between requests"
+                                    ToolTip.visible: srcHover.hovered
+                                    HoverHandler { id: srcHover }
+                                }
+                            }
+                            // The session's time, model against tools against you.
+                            Row {
+                                id: share
+                                Layout.preferredWidth: 180; height: 10
+                                readonly property var session: modelData
+                                readonly property real whole: session.modelSeconds + session.toolSeconds + session.idleSeconds + session.otherSeconds
+                                Repeater {
+                                    model: page.lanes
+                                    Rectangle {
+                                        height: 10
+                                        width: share.whole > 0 ? 180 * share.session[modelData.key] / share.whole : 0
+                                        color: modelData.color
+                                    }
+                                }
+                            }
+                            Label { text: modelData.knowsStops ? modelData.finishedTasks + "/" + modelData.tasks : String(modelData.tasks); font.pixelSize: 12; Layout.preferredWidth: 50; horizontalAlignment: Text.AlignRight }
+                            Label { text: page.tokens(modelData.peakContext); font.pixelSize: 12; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight }
+                            Label { text: page.energy(modelData.energyWh); font.pixelSize: 12; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
+                        }
+                    }
+                }
+            }
+        }
+
+        // The session picked.
+        GridLayout {
+            Layout.fillWidth: true
+            visible: page.story !== null
+            columns: 4; columnSpacing: 14; rowSpacing: 14
+            Repeater {
+                model: page.story ? [
+                    { title: "Wall Time", value: page.seconds((new Date(page.story.session.end) - new Date(page.story.session.start)) / 1000) },
+                    { title: "Model", value: page.seconds(page.story.session.modelSeconds), tint: "#3b82f6" },
+                    { title: "Tools", value: page.seconds(page.story.session.toolSeconds), tint: "#f59e0b" },
+                    { title: "Waiting for You", value: page.seconds(page.story.session.idleSeconds) },
+                    { title: page.story.session.knowsStops ? "Tasks Finished" : "Tasks", value: page.story.session.knowsStops ? page.story.session.finishedTasks + " of " + page.story.session.tasks : String(page.story.session.tasks) },
+                    { title: "Peak Context", value: page.tokens(page.story.session.peakContext) + " tokens" },
+                    { title: "Prompt from Cache", value: page.story.session.prompt > 0 ? Math.round(page.story.session.cached / page.story.session.prompt * 100) + "%" : "—" },
+                    { title: "Energy", value: page.energy(page.story.session.energyWh) }
+                ] : []
+                Card {
+                    Layout.fillWidth: true; Layout.preferredWidth: 1
+                    Column {
+                        width: parent.width; spacing: 4
+                        Label { text: modelData.title; font.pixelSize: 11; opacity: 0.6 }
+                        Label { text: modelData.value; font.pixelSize: 18; font.bold: true; color: modelData.tint || palette.text }
+                    }
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.story !== null
+            Column {
+                width: parent.width; spacing: 10
+                Label { text: "Timeline"; font.bold: true }
+                Item {
+                    id: timeline
+                    width: parent.width; height: 210
+                    readonly property var calls: page.story ? page.story.calls : []
+                    readonly property real from: page.story ? new Date(page.story.session.start).getTime() : 0
+                    readonly property real to: page.story ? Math.max(from + 1000, new Date(page.story.session.end).getTime()) : 1
+                    readonly property int pad: 54
+                    function xOf(iso) { return pad + (width - pad - 8) * (new Date(iso).getTime() - from) / (to - from) }
+                    Canvas {
+                        id: canvas
+                        anchors.fill: parent
+                        property color ink: palette.text
+                        Connections { target: page; function onStoryChanged() { canvas.requestPaint() } }
+                        onWidthChanged: requestPaint()
+                        onPaint: {
+                            var ctx = getContext("2d")
+                            ctx.reset()
+                            if (!page.story) return
+                            var story = page.story, w = width - timeline.pad - 8
+                            ctx.font = "10px sans-serif"
+                            ctx.fillStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.55)
+                            ctx.textAlign = "right"
+                            ctx.fillText("Requests", timeline.pad - 6, 22)
+                            ctx.fillText("Context", timeline.pad - 6, 120)
+                            // The gaps: tools, you, can't tell.
+                            for (var g = 0; g < story.gaps.length; g++) {
+                                var gap = story.gaps[g]
+                                var gx = timeline.xOf(gap.start), gw = Math.max(1, timeline.xOf(gap.end) - gx)
+                                ctx.fillStyle = page.gapColors[gap.kind] || "#d4d4d8"
+                                ctx.globalAlpha = 0.55
+                                ctx.fillRect(gx, 14, gw, 12)
+                            }
+                            ctx.globalAlpha = 1
+                            // The requests, coloured by model.
+                            var models = story.session.models
+                            for (var c = 0; c < story.calls.length; c++) {
+                                var call = story.calls[c]
+                                var cx = timeline.xOf(call.start), cw = Math.max(2, timeline.xOf(call.end) - cx)
+                                ctx.fillStyle = page.modelColors[Math.max(0, models.indexOf(call.model)) % page.modelColors.length]
+                                ctx.fillRect(cx, 10, cw, 20)
+                            }
+                            // Tasks as brackets under the lane.
+                            ctx.strokeStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.45)
+                            ctx.fillStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.6)
+                            ctx.textAlign = "left"
+                            for (var t = 0; t < story.tasks.length; t++) {
+                                var task = story.tasks[t]
+                                var tx = timeline.xOf(task.start), tw = Math.max(2, timeline.xOf(task.end) - tx)
+                                ctx.beginPath(); ctx.moveTo(tx + 0.5, 34); ctx.lineTo(tx + 0.5, 40); ctx.lineTo(tx + tw - 0.5, 40); ctx.lineTo(tx + tw - 0.5, 34); ctx.stroke()
+                                if (tw > 16) ctx.fillText((task.finished === false ? "…" : "") + task.id, tx + 2, 52)
+                            }
+                            // Context: prompt tokens per request, with the cached part lighter.
+                            var peak = Math.max(1, story.session.peakContext), top = 66, h = 110
+                            ctx.strokeStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.1)
+                            ctx.beginPath(); ctx.moveTo(timeline.pad, top + h + 0.5); ctx.lineTo(timeline.pad + w, top + h + 0.5); ctx.stroke()
+                            ctx.fillStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.55)
+                            ctx.textAlign = "right"
+                            ctx.fillText(page.tokens(peak), timeline.pad - 6, top + 8)
+                            for (var p = 0; p < story.calls.length; p++) {
+                                var item = story.calls[p]
+                                var px = timeline.xOf(item.start), pw = Math.max(2, timeline.xOf(item.end) - px)
+                                var ph = h * item.prompt / peak, ch = h * item.cached / peak
+                                ctx.fillStyle = "#3b82f6"
+                                ctx.globalAlpha = 0.85
+                                ctx.fillRect(px, top + h - ph, pw, ph - ch)
+                                ctx.globalAlpha = 0.3
+                                ctx.fillRect(px, top + h - ch, pw, ch)
+                            }
+                            ctx.globalAlpha = 1
+                            // What happened.
+                            for (var m = 0; m < story.marks.length; m++) {
+                                var mark = story.marks[m], mx = Math.round(timeline.xOf(mark.time)) + 0.5
+                                ctx.strokeStyle = page.markColors[mark.kind] || "#888"
+                                ctx.setLineDash([3, 3])
+                                ctx.beginPath(); ctx.moveTo(mx, 6); ctx.lineTo(mx, top + h); ctx.stroke()
+                                ctx.setLineDash([])
+                            }
+                            // Clock under it.
+                            ctx.fillStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.55)
+                            ctx.textAlign = "center"
+                            for (var k = 0; k <= 4; k++) {
+                                var at = new Date(timeline.from + (timeline.to - timeline.from) * k / 4)
+                                ctx.textAlign = k === 0 ? "left" : k === 4 ? "right" : "center"
+                                ctx.fillText(page.clock(at.toISOString()), timeline.pad + w * k / 4, height - 4)
+                            }
+                        }
+                    }
+                    MouseArea {
+                        id: hoverArea
+                        anchors.fill: parent; hoverEnabled: true
+                        property var call: null
+                        onPositionChanged: function (mouse) {
+                            var found = null
+                            for (var i = 0; i < timeline.calls.length; i++) {
+                                var c = timeline.calls[i], x0 = timeline.xOf(c.start), x1 = Math.max(x0 + 3, timeline.xOf(c.end))
+                                if (mouse.x >= x0 - 2 && mouse.x <= x1 + 2) { found = c; break }
+                            }
+                            call = found
+                        }
+                        onExited: call = null
+                    }
+                    ToolTip {
+                        visible: hoverArea.call !== null
+                        readonly property var c: hoverArea.call
+                        text: !c ? "" : page.clock(c.start) + "  " + c.model + "\n" + page.seconds((new Date(c.end) - new Date(c.start)) / 1000)
+                              + " (" + c.evidence + "), first token " + page.seconds(c.firstToken)
+                              + "\n" + page.tokens(c.prompt) + " prompt (" + page.tokens(c.cached) + " cached) → " + page.tokens(c.output)
+                              + (c.stop ? "\nStopped: " + c.stop : "") + (c.error ? "\nError: " + c.error : "")
+                              + (Format.has(c.energyWh) ? "\n" + page.energy(c.energyWh) + " above idle" : "")
+                    }
+                }
+                Flow {
+                    width: parent.width; spacing: 14
+                    Repeater {
+                        model: page.story ? page.story.session.models : []
+                        Row {
+                            spacing: 5
+                            Rectangle { width: 10; height: 10; radius: 2; color: page.modelColors[index % page.modelColors.length]; anchors.verticalCenter: parent.verticalCenter }
+                            Label { text: modelData; font.pixelSize: 11 }
+                        }
+                    }
+                    Repeater {
+                        model: [{ k: "tool", l: "Tool running" }, { k: "idle", l: "Waiting for you" }, { k: "unknown", l: "Can't tell" }]
+                        Row {
+                            spacing: 5
+                            Rectangle { width: 10; height: 10; radius: 2; color: page.gapColors[modelData.k]; opacity: 0.55; anchors.verticalCenter: parent.verticalCenter }
+                            Label { text: modelData.l; font.pixelSize: 11 }
+                        }
+                    }
+                    Row {
+                        spacing: 5
+                        Rectangle { width: 10; height: 10; radius: 2; color: "#3b82f6"; opacity: 0.3; anchors.verticalCenter: parent.verticalCenter }
+                        Label { text: "Prompt from cache"; font.pixelSize: 11 }
+                    }
+                }
+                Repeater {
+                    model: page.story ? page.story.marks : []
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11
+                        color: page.markColors[modelData.kind] || palette.text
+                        text: page.clock(modelData.time) + "  " + modelData.detail
+                    }
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.story !== null && page.story.tasks.length > 0
+            Column {
+                width: parent.width; spacing: 10
+                Label { text: "Tasks"; font.bold: true }
+                Table {
+                    width: parent.width
+                    columns: [
+                        { title: "#", weight: 0.4 }, { title: "Started", weight: 1.1 }, { title: "Took", right: true },
+                        { title: "Model", right: true }, { title: "Tools", right: true }, { title: "Can't Tell", right: true },
+                        { title: "Requests", weight: 0.8, right: true }, { title: "Prompt → Reply", weight: 1.4, right: true },
+                        { title: "Energy", right: true }, { title: "Ended", weight: 1.7, right: true }
+                    ]
+                    rows: (page.story ? page.story.tasks : []).map(function (t) {
+                        return [String(t.id), page.when(t.start), page.seconds(t.seconds !== undefined ? t.seconds : (new Date(t.end) - new Date(t.start)) / 1000),
+                                page.seconds(t.modelSeconds), page.seconds(t.toolSeconds), t.otherSeconds > 0 ? page.seconds(t.otherSeconds) : "—",
+                                String(t.calls), page.tokens(t.prompt) + " → " + page.tokens(t.output), page.energy(t.energyWh),
+                                t.finished === true ? (t.retries > 0 ? "Answered, " + t.retries + (t.retries === 1 ? " retry" : " retries") : "Answered")
+                                    : t.finished === false ? { text: "Not finished", color: "#f97316" } : "Can't tell"]
+                    })
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    text: "A task is one prompt from you to the agent's final answer. Prompt is every request's prompt tokens added up, so it grows with each tool call."
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.story !== null
+            Column {
+                width: parent.width; spacing: 6
+                Label { text: "How This Is Known"; font.bold: true }
+                Repeater {
+                    model: page.story ? page.story.notes : []
+                    Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.75; text: "• " + modelData }
+                }
+            }
+        }
+    }
+}

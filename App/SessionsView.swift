@@ -1,0 +1,247 @@
+import Charts
+import SwiftUI
+
+/// The Sessions page: each run of requests told as a story (see `XRay`). A list of the sessions found lately, and
+/// the one picked: where its time went, a timeline of requests and the gaps between them, the context growing,
+/// what went wrong, and each task's time and energy. The same as the KDE app's Sessions page.
+struct SessionsView: View {
+    @ObservedObject private var log = RequestLogStore.shared
+    @ObservedObject private var agents = AgentHistoryStore.shared
+    @ObservedObject private var fleet = FleetStore.shared
+    @AppStorage("historyMachine") private var machine = "all"
+    @AppStorage("sessionsDays") private var days = 1.0
+    @State private var picked: String?
+
+    var body: some View {
+        let scope = MachineScope(machine)
+        let list = XRaySource.list(scope, days: days)
+        let chosen = list.sessions.first { $0.id == picked }?.id ?? list.sessions.first?.id
+        let story = chosen.flatMap { XRaySource.story(scope, id: $0) }
+        PageScaffold(title: "Sessions",
+                     subtitle: "Each run of requests told as a story: where the time went, how the context grew, what went wrong, and what each task took from your prompt to the final answer.") {
+            if let hint = list.hint {
+                Label(hint, systemImage: "info.circle").font(.callout).frame(maxWidth: .infinity, alignment: .leading).card()
+            }
+            sessionList(list, chosen: chosen).card()
+            if let story {
+                tiles(story.session)
+                SessionTimeline(story: story).card()
+                if !story.tasks.isEmpty { tasksCard(story).card() }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("How This Is Known").font(.headline)
+                    ForEach(story.notes, id: \.self) { Text("• " + $0).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).card()
+            }
+        }
+    }
+
+    private func sessionList(_ list: XRay.List, chosen: String?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Recent Sessions").font(.headline)
+                Spacer()
+                MachinePicker(selection: $machine)
+                Picker("Days", selection: $days) {
+                    Text("Today").tag(1.0)
+                    Text("3 Days").tag(3.0)
+                    Text("7 Days").tag(7.0)
+                    Text("14 Days").tag(14.0)
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 280)
+            }
+            if list.sessions.isEmpty {
+                Text("No requests in this time.").font(.callout).foregroundStyle(.secondary)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+                if !list.sessions.isEmpty {
+                    GridRow {
+                        Text("Started"); Text("Session"); Text("Where the time went"); Text("Tasks").gridColumnAlignment(.trailing)
+                        Text("Peak Context").gridColumnAlignment(.trailing); Text("Energy").gridColumnAlignment(.trailing)
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(list.sessions) { session in
+                    GridRow {
+                        Text(Self.when(session.start))
+                        HStack(spacing: 6) {
+                            Text(session.name + (session.project.map { " · \($0)" } ?? "")).lineLimit(1)
+                            Text(Self.sourceLabel(session.source)).font(.caption2).foregroundStyle(.secondary)
+                                .help(Self.sourceHelp(session.source))
+                        }
+                        TimeShare(session: session).frame(width: 160, height: 8)
+                        Text(session.knowsStops ? "\(session.finishedTasks)/\(session.tasks)" : "\(session.tasks)")
+                        Text(compactTokens(session.peakContext))
+                        Text(Self.energy(session.energyWh))
+                    }
+                    .monospacedDigit()
+                    .padding(.vertical, 3)
+                    .background(session.id == chosen ? Color.accentColor.opacity(0.15) : .clear)
+                    .contentShape(Rectangle())
+                    .onTapGesture { picked = session.id }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func tiles(_ session: XRay.Session) -> some View {
+        let figures: [(String, String, Color?)] = [
+            ("Wall Time", shortDuration(session.end.timeIntervalSince(session.start)), nil),
+            ("Model", shortDuration(session.modelSeconds), .blue),
+            ("Tools", shortDuration(session.toolSeconds), .orange),
+            ("Waiting for You", shortDuration(session.idleSeconds), nil),
+            (session.knowsStops ? "Tasks Finished" : "Tasks", session.knowsStops ? "\(session.finishedTasks) of \(session.tasks)" : "\(session.tasks)", nil),
+            ("Peak Context", compactTokens(session.peakContext) + " tokens", nil),
+            ("Prompt from Cache", session.prompt > 0 ? String(format: "%.0f%%", Double(session.cached) / Double(session.prompt) * 100) : "—", nil),
+            ("Energy", Self.energy(session.energyWh), nil),
+        ]
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 14) {
+            ForEach(figures, id: \.0) { title, value, tint in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.caption).foregroundStyle(.secondary)
+                    Text(value).font(.title3.weight(.semibold)).foregroundStyle(tint ?? .primary).monospacedDigit()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).card()
+            }
+        }
+    }
+
+    private func tasksCard(_ story: XRay.Story) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Tasks").font(.headline)
+            Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 5) {
+                GridRow {
+                    Text("#").gridColumnAlignment(.leading); Text("Started").gridColumnAlignment(.leading); Text("Took"); Text("Model")
+                    Text("Tools"); Text("Can't Tell"); Text("Requests"); Text("Prompt → Reply"); Text("Energy"); Text("Ended")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                ForEach(story.tasks) { task in
+                    GridRow {
+                        Text("\(task.id)")
+                        Text(Self.when(task.start))
+                        Text(shortDuration(task.seconds))
+                        Text(shortDuration(task.modelSeconds))
+                        Text(shortDuration(task.toolSeconds))
+                        Text(task.otherSeconds > 0 ? shortDuration(task.otherSeconds) : "—")
+                        Text("\(task.calls)")
+                        Text("\(compactTokens(task.prompt)) → \(compactTokens(task.output))")
+                        Text(Self.energy(task.energyWh))
+                        switch task.finished {
+                        case true?: Text(task.retries > 0 ? "Answered, \(task.retries) \(task.retries == 1 ? "retry" : "retries")" : "Answered")
+                        case false?: Text("Not finished").foregroundStyle(.orange)
+                        case nil: Text("Can't tell").foregroundStyle(.secondary)
+                        }
+                    }
+                    .monospacedDigit()
+                }
+            }
+            Text("A task is one prompt from you to the agent's final answer. Prompt is every request's prompt tokens added up, so it grows with each tool call.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    static func when(_ date: Date) -> String {
+        Calendar.current.isDateInToday(date) ? "Today " + date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+    }
+
+    static func energy(_ wattHours: Double?) -> String {
+        guard let wattHours else { return "—" }
+        if wattHours < 0.001 { return "<1 mWh" }
+        return wattHours < 1 ? String(format: "%.0f mWh", wattHours * 1000) : String(format: "%.2f Wh", wattHours)
+    }
+
+    static func sourceLabel(_ source: String) -> String {
+        source == "agent" ? "Agent" : source == "engine" ? "Engine" : "Guessed"
+    }
+
+    static func sourceHelp(_ source: String) -> String {
+        source == "agent" ? "Found by the agent's own session id" : source == "engine" ? "Found by the engine's conversation id"
+            : "Guessed from quiet time between requests"
+    }
+}
+
+/// A session's time as one bar: the model, tools, waiting for you, and what can't be told.
+private struct TimeShare: View {
+    let session: XRay.Session
+
+    var body: some View {
+        let parts: [(Double, Color)] = [(session.modelSeconds, .blue), (session.toolSeconds, .orange),
+                                        (session.idleSeconds, .gray), (session.otherSeconds, .gray.opacity(0.35))]
+        let whole = max(1e-9, parts.map(\.0).reduce(0, +))
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                    Rectangle().fill(part.1).frame(width: proxy.size.width * part.0 / whole)
+                }
+            }
+        }
+    }
+}
+
+/// The requests and the gaps between them on a time line, task brackets under them, and the prompt growing below.
+private struct SessionTimeline: View {
+    let story: XRay.Story
+
+    private static let gapColors: [String: Color] = ["tool": .orange, "idle": .gray, "unknown": .gray.opacity(0.35)]
+    private static let markColors: [String: Color] = ["error": .red, "retry": .orange, "switch": .purple, "compaction": .teal]
+    private static let modelColors: [Color] = [.blue, .green, .purple, .pink, .yellow]
+
+    private func color(_ model: String) -> Color {
+        Self.modelColors[max(0, story.session.models.firstIndex(of: model) ?? 0) % Self.modelColors.count]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Timeline").font(.headline)
+            Chart {
+                ForEach(Array(story.gaps.enumerated()), id: \.offset) { _, gap in
+                    RectangleMark(xStart: .value("From", gap.start), xEnd: .value("To", gap.end), y: .value("Lane", "Requests"), height: 10)
+                        .foregroundStyle(Self.gapColors[gap.kind] ?? .gray)
+                }
+                ForEach(Array(story.calls.enumerated()), id: \.offset) { _, call in
+                    RectangleMark(xStart: .value("From", call.start), xEnd: .value("To", max(call.end, call.start.addingTimeInterval(1))),
+                                  y: .value("Lane", "Requests"), height: 18)
+                        .foregroundStyle(color(call.model))
+                }
+                ForEach(story.tasks) { task in
+                    RectangleMark(xStart: .value("From", task.start), xEnd: .value("To", task.end), y: .value("Lane", "Tasks"), height: 4)
+                        .foregroundStyle(task.finished == false ? Color.orange : Color.secondary)
+                        .annotation(position: .bottom, alignment: .leading) { Text("\(task.id)").font(.caption2).foregroundStyle(.secondary) }
+                }
+                ForEach(Array(story.marks.enumerated()), id: \.offset) { _, mark in
+                    RuleMark(x: .value("When", mark.time))
+                        .foregroundStyle(Self.markColors[mark.kind] ?? .gray)
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                }
+            }
+            .chartYScale(domain: ["Requests", "Tasks"])
+            .frame(height: 90)
+            Chart {
+                ForEach(Array(story.calls.enumerated()), id: \.offset) { _, call in
+                    BarMark(x: .value("When", call.start), y: .value("Tokens", call.cached))
+                        .foregroundStyle(Color.blue.opacity(0.3))
+                    BarMark(x: .value("When", call.start), y: .value("Tokens", call.prompt - call.cached))
+                        .foregroundStyle(Color.blue)
+                }
+            }
+            .chartYAxis { AxisMarks { value in AxisGridLine(); AxisValueLabel { if let n = value.as(Int.self) { Text(compactTokens(n)) } } } }
+            .frame(height: 120)
+            HStack(spacing: 14) {
+                ForEach(story.session.models, id: \.self) { model in
+                    Label(model, systemImage: "square.fill").foregroundStyle(color(model)).font(.caption)
+                }
+                Label("Tool running", systemImage: "square.fill").foregroundStyle(.orange).font(.caption)
+                Label("Waiting for you", systemImage: "square.fill").foregroundStyle(.gray).font(.caption)
+                Label("Prompt from cache", systemImage: "square.fill").foregroundStyle(Color.blue.opacity(0.3)).font(.caption)
+            }
+            ForEach(Array(story.marks.enumerated()), id: \.offset) { _, mark in
+                Text("\(mark.time.formatted(date: .omitted, time: .shortened))  \(mark.detail)")
+                    .font(.caption).foregroundStyle(Self.markColors[mark.kind] ?? .secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

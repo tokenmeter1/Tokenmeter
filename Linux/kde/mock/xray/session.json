@@ -1,0 +1,541 @@
+{
+  "calls": [
+    {
+      "cached": 7757,
+      "end": "2026-11-17T03:44:33Z",
+      "energyWh": 0.05633442160962543,
+      "evidence": "timed",
+      "firstToken": 2.084314305221551,
+      "model": "qwen3-coder-30b-q4",
+      "output": 593,
+      "prompt": 9000,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:44:25Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 11753,
+      "end": "2026-11-17T03:44:52Z",
+      "energyWh": 0.03898708011357993,
+      "evidence": "timed",
+      "firstToken": 1.7967771684119236,
+      "model": "qwen3-coder-30b-q4",
+      "output": 363,
+      "prompt": 12905,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:44:46Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 11511,
+      "end": "2026-11-17T03:45:20Z",
+      "energyWh": 0.055951994297527965,
+      "evidence": "timed",
+      "firstToken": 2.138324615297637,
+      "model": "qwen3-coder-30b-q4",
+      "output": 395,
+      "prompt": 14790,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:45:12Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 13649,
+      "end": "2026-11-17T03:45:48Z",
+      "energyWh": 0.06578916593751832,
+      "evidence": "timed",
+      "firstToken": 1.8424528137142966,
+      "model": "qwen3-coder-30b-q4",
+      "output": 351,
+      "prompt": 16461,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:45:38Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 17049,
+      "end": "2026-11-17T03:46:15Z",
+      "energyWh": 0.06761934816067484,
+      "evidence": "timed",
+      "firstToken": 0.7131470998208245,
+      "model": "qwen3-coder-30b-q4",
+      "output": 152,
+      "prompt": 18606,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:46:05Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 17779,
+      "end": "2026-11-17T03:46:36Z",
+      "energyWh": 0.10042768293664661,
+      "evidence": "timed",
+      "firstToken": 1.4370091216476477,
+      "model": "qwen3-coder-30b-q4",
+      "output": 1196,
+      "prompt": 21096,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:46:21Z",
+      "stop": "stop"
+    },
+    {
+      "cached": 18012,
+      "end": "2026-11-17T03:49:09Z",
+      "energyWh": 0.08211296653289728,
+      "evidence": "timed",
+      "firstToken": 1.158887984227903,
+      "model": "qwen3-coder-30b-q4",
+      "output": 447,
+      "prompt": 21096,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:48:56Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 18484,
+      "end": "2026-11-17T03:49:19Z",
+      "energyWh": 0.05666159291097162,
+      "evidence": "timed",
+      "firstToken": 2.4918141191467784,
+      "model": "qwen3-coder-30b-q4",
+      "output": 402,
+      "prompt": 22944,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:49:11Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 20283,
+      "end": "2026-11-17T03:49:48Z",
+      "energyWh": 0.04727322292194079,
+      "evidence": "timed",
+      "firstToken": 0.6565286333369065,
+      "model": "qwen3-coder-30b-q4",
+      "output": 267,
+      "prompt": 25484,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:49:41Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 25213,
+      "end": "2026-11-17T03:50:11Z",
+      "energyWh": 0.05289904021983478,
+      "evidence": "timed",
+      "firstToken": 0.7269703635594287,
+      "model": "qwen3-coder-30b-q4",
+      "output": 317,
+      "prompt": 27426,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:50:03Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 27059,
+      "end": "2026-11-17T03:50:19Z",
+      "energyWh": 0.040546799078362915,
+      "evidence": "timed",
+      "firstToken": 1.492975824425966,
+      "model": "qwen3-coder-30b-q4",
+      "output": 146,
+      "prompt": 28928,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:50:13Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 27671,
+      "end": "2026-11-17T03:50:52Z",
+      "energyWh": 0.05418064577276096,
+      "evidence": "timed",
+      "firstToken": 2.0791706314856366,
+      "model": "qwen3-coder-30b-q4",
+      "output": 221,
+      "prompt": 32055,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:50:44Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 25535,
+      "end": "2026-11-17T03:51:07Z",
+      "energyWh": 0.04700439290436753,
+      "evidence": "timed",
+      "firstToken": 2.040276982288142,
+      "model": "qwen3-coder-30b-q4",
+      "output": 329,
+      "prompt": 33911,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:51:00Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 27394,
+      "end": "2026-11-17T03:51:23Z",
+      "energyWh": 0.07316354281172378,
+      "evidence": "timed",
+      "firstToken": 2.1143408725035506,
+      "model": "qwen3-coder-30b-q4",
+      "output": 358,
+      "prompt": 36420,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:51:12Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 31690,
+      "end": "2026-11-17T03:51:40Z",
+      "energyWh": 0.06781326576386618,
+      "evidence": "timed",
+      "firstToken": 1.9905990098572657,
+      "model": "qwen3-coder-30b-q4",
+      "output": 921,
+      "prompt": 40210,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:51:29Z",
+      "stop": "stop"
+    },
+    {
+      "cached": 31210,
+      "end": "2026-11-17T03:53:21Z",
+      "energyWh": 0.03965446264318286,
+      "error": "Connection reset by server",
+      "evidence": "timed",
+      "firstToken": 1.3291283974153187,
+      "model": "qwen3-coder-30b-q4",
+      "output": 449,
+      "prompt": 40210,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:53:15Z",
+      "stop": "error"
+    },
+    {
+      "cached": 33366,
+      "end": "2026-11-17T03:53:32Z",
+      "energyWh": 0.059481693964774304,
+      "evidence": "timed",
+      "firstToken": 0.6008947261617366,
+      "model": "qwen3-coder-30b-q4",
+      "output": 228,
+      "prompt": 40250,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:53:23Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 12920,
+      "end": "2026-11-17T03:54:01Z",
+      "energyWh": 0.09913615660795717,
+      "evidence": "timed",
+      "firstToken": 1.726207192077307,
+      "model": "qwen3-coder-30b-q8",
+      "output": 531,
+      "prompt": 14000,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:53:46Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 15668,
+      "end": "2026-11-17T03:54:49Z",
+      "energyWh": 0.11896338792954861,
+      "evidence": "timed",
+      "firstToken": 1.0003494207254349,
+      "model": "qwen3-coder-30b-q8",
+      "output": 130,
+      "prompt": 16500,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:54:31Z",
+      "stop": "stop"
+    },
+    {
+      "cached": 12892,
+      "end": "2026-11-17T03:59:57Z",
+      "energyWh": 0.05249422340601875,
+      "evidence": "timed",
+      "firstToken": 1.6962236850755827,
+      "model": "qwen3-coder-30b-q4",
+      "output": 448,
+      "prompt": 14000,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:59:49Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 12905,
+      "end": "2026-11-17T04:00:06Z",
+      "energyWh": 0.04052972686664009,
+      "evidence": "timed",
+      "firstToken": 1.7596330078319853,
+      "model": "qwen3-coder-30b-q4",
+      "output": 515,
+      "prompt": 16099,
+      "server": "localhost:8000",
+      "start": "2026-11-17T03:59:59Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 14730,
+      "end": "2026-11-17T04:00:31Z",
+      "energyWh": 0.03128727547970267,
+      "evidence": "timed",
+      "firstToken": 1.8095160704979638,
+      "model": "qwen3-coder-30b-q4",
+      "output": 418,
+      "prompt": 19180,
+      "server": "localhost:8000",
+      "start": "2026-11-17T04:00:27Z",
+      "stop": "toolUse"
+    },
+    {
+      "cached": 17207,
+      "end": "2026-11-17T04:00:46Z",
+      "energyWh": 0.08235206494985285,
+      "evidence": "timed",
+      "firstToken": 1.715815411650215,
+      "model": "qwen3-coder-30b-q4",
+      "output": 864,
+      "prompt": 22190,
+      "server": "localhost:8000",
+      "start": "2026-11-17T04:00:34Z",
+      "stop": "stop"
+    }
+  ],
+  "gaps": [
+    {
+      "end": "2026-11-17T03:44:46Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:44:33Z"
+    },
+    {
+      "end": "2026-11-17T03:45:12Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:44:52Z"
+    },
+    {
+      "end": "2026-11-17T03:45:38Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:45:20Z"
+    },
+    {
+      "end": "2026-11-17T03:46:05Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:45:48Z"
+    },
+    {
+      "end": "2026-11-17T03:46:21Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:46:15Z"
+    },
+    {
+      "end": "2026-11-17T03:48:56Z",
+      "kind": "idle",
+      "start": "2026-11-17T03:46:36Z"
+    },
+    {
+      "end": "2026-11-17T03:49:11Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:49:09Z"
+    },
+    {
+      "end": "2026-11-17T03:49:41Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:49:19Z"
+    },
+    {
+      "end": "2026-11-17T03:50:03Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:49:48Z"
+    },
+    {
+      "end": "2026-11-17T03:50:13Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:50:11Z"
+    },
+    {
+      "end": "2026-11-17T03:50:44Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:50:19Z"
+    },
+    {
+      "end": "2026-11-17T03:51:00Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:50:52Z"
+    },
+    {
+      "end": "2026-11-17T03:51:12Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:51:07Z"
+    },
+    {
+      "end": "2026-11-17T03:51:29Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:51:23Z"
+    },
+    {
+      "end": "2026-11-17T03:53:15Z",
+      "kind": "idle",
+      "start": "2026-11-17T03:51:40Z"
+    },
+    {
+      "end": "2026-11-17T03:53:23Z",
+      "kind": "unknown",
+      "start": "2026-11-17T03:53:21Z"
+    },
+    {
+      "end": "2026-11-17T03:53:46Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:53:32Z"
+    },
+    {
+      "end": "2026-11-17T03:54:31Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:54:01Z"
+    },
+    {
+      "end": "2026-11-17T03:59:49Z",
+      "kind": "idle",
+      "start": "2026-11-17T03:54:49Z"
+    },
+    {
+      "end": "2026-11-17T03:59:59Z",
+      "kind": "tool",
+      "start": "2026-11-17T03:59:57Z"
+    },
+    {
+      "end": "2026-11-17T04:00:27Z",
+      "kind": "tool",
+      "start": "2026-11-17T04:00:06Z"
+    },
+    {
+      "end": "2026-11-17T04:00:34Z",
+      "kind": "tool",
+      "start": "2026-11-17T04:00:31Z"
+    }
+  ],
+  "idleWatts": 44.20732241409028,
+  "machine": "vm",
+  "marks": [
+    {
+      "detail": "Connection reset by server",
+      "kind": "error",
+      "time": "2026-11-17T03:53:21Z"
+    },
+    {
+      "detail": "Retried after Connection reset by server",
+      "kind": "retry",
+      "time": "2026-11-17T03:53:23Z"
+    },
+    {
+      "detail": "Switched from qwen3-coder-30b-q4 to qwen3-coder-30b-q8",
+      "kind": "switch",
+      "time": "2026-11-17T03:53:46Z"
+    },
+    {
+      "detail": "Context compacted: 40k to 14k tokens",
+      "kind": "compaction",
+      "time": "2026-11-17T03:53:46Z"
+    },
+    {
+      "detail": "Switched from qwen3-coder-30b-q8 to qwen3-coder-30b-q4",
+      "kind": "switch",
+      "time": "2026-11-17T03:59:49Z"
+    }
+  ],
+  "notes": [
+    "Found by oh-my-pi's own session id. Model time is each request as oh-my-pi clocked it (Timed).",
+    "Tool time is the gap after a reply that stopped to call a tool; waiting for you is the gap after a reply that ended the turn. Both are inferred from the stop reason.",
+    "Energy is the whole machine's draw above its idle 44 W while the model ran, not this program's alone. Tool time isn't counted."
+  ],
+  "session": {
+    "cached": 451737,
+    "calls": 23,
+    "compactions": 1,
+    "end": "2026-11-17T04:00:46Z",
+    "energyWh": 1.4306641538199762,
+    "errors": 1,
+    "evidence": "timed",
+    "finishedTasks": 4,
+    "id": "agent|oh-my-pi|omp-7f3a|1794887065",
+    "idleSeconds": 535.0000001192093,
+    "knowsStops": true,
+    "modelSeconds": 216.46958124637604,
+    "models": [
+      "qwen3-coder-30b-q4",
+      "qwen3-coder-30b-q8"
+    ],
+    "name": "oh-my-pi",
+    "otherSeconds": 2,
+    "output": 10041,
+    "peakContext": 40250,
+    "project": "tokenmeter",
+    "prompt": 543761,
+    "retries": 1,
+    "servers": [
+      "localhost:8000"
+    ],
+    "source": "agent",
+    "start": "2026-11-17T03:44:25Z",
+    "switches": 2,
+    "tasks": 4,
+    "toolSeconds": 227.85914194583893
+  },
+  "tasks": [
+    {
+      "calls": 6,
+      "end": "2026-11-17T03:46:36Z",
+      "energyWh": 0.3851096930555731,
+      "finished": true,
+      "id": 1,
+      "modelSeconds": 58.269813895225525,
+      "otherSeconds": 0,
+      "output": 3050,
+      "prompt": 92858,
+      "retries": 0,
+      "start": "2026-11-17T03:44:25Z",
+      "toolSeconds": 73.11242866516113
+    },
+    {
+      "calls": 9,
+      "end": "2026-11-17T03:51:40Z",
+      "energyWh": 0.5216554689167258,
+      "finished": true,
+      "id": 2,
+      "modelSeconds": 78.93015325069427,
+      "otherSeconds": 0,
+      "output": 3408,
+      "prompt": 268474,
+      "retries": 0,
+      "start": "2026-11-17T03:48:56Z",
+      "toolSeconds": 84.324866771698
+    },
+    {
+      "calls": 4,
+      "end": "2026-11-17T03:54:49Z",
+      "energyWh": 0.31723570114546296,
+      "finished": true,
+      "id": 3,
+      "modelSeconds": 48,
+      "otherSeconds": 2,
+      "output": 1338,
+      "prompt": 110960,
+      "retries": 1,
+      "start": "2026-11-17T03:53:15Z",
+      "toolSeconds": 44
+    },
+    {
+      "calls": 4,
+      "end": "2026-11-17T04:00:46Z",
+      "energyWh": 0.20666329070221434,
+      "finished": true,
+      "id": 4,
+      "modelSeconds": 31.269614100456238,
+      "otherSeconds": 0,
+      "output": 2245,
+      "prompt": 71469,
+      "retries": 0,
+      "start": "2026-11-17T03:59:49Z",
+      "toolSeconds": 26.421846508979797
+    }
+  ]
+}

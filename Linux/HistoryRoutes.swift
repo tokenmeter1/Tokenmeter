@@ -35,6 +35,17 @@ extension TokenmeterService {
             return historyEncoded(PhaseHistorySource.chart(MachineScope(request.value("machine")), server: nonEmpty(request.value("server")),
                                                     model: nonEmpty(request.value("model")), days: days.isFinite ? days : 7))
         }
+        // The session X-ray: sessions found lately, and one told as a story.
+        endpoint.route("GET", "/xray") { request in
+            let days = request.value("days").flatMap(Double.init) ?? 1
+            return historyEncoded(XRaySource.list(MachineScope(request.value("machine")), days: days.isFinite ? days : 1))
+        }
+        endpoint.route("GET", "/xray/session") { request in
+            guard let id = request.value("id"), let story = XRaySource.story(MachineScope(request.value("machine")), id: id) else {
+                return .text("No session has that id. Pick one from GET /xray.\n", code: 404)
+            }
+            return historyEncoded(story)
+        }
         endpoint.route("GET", "/performance/compare") { request in
             func date(_ key: String) -> Date? {
                 request.value(key).flatMap(Double.init).flatMap { $0.isFinite ? Date(timeIntervalSince1970: $0) : nil }

@@ -129,6 +129,8 @@ final class AgentReportStore: ObservableObject {
 
     func start() {
         guard task == nil else { return }
+        // Read the saved replies now, so the session X-ray has them when first asked.
+        _ = AgentHistoryStore.shared
         // The same lines, posted: for agents that can't write a file, or run in a container.
         StatusEndpoint.shared.route("POST", "/v1/agent-reports") { request in
             let accepted = AgentReportStore.shared.ingest(request.body)
@@ -228,6 +230,7 @@ final class AgentReportStore: ObservableObject {
                 waiting.removeAll { $0.sameCaller(as: report) && $0.time <= report.time }
                 guard age < Self.shownLimit else { continue }
                 replies.append(report)
+                AgentHistoryStore.shared.add(SavedReply(report))
                 // Only tokens of a server this app watches are its to count, and only as they happen.
                 if age < Self.countLimit, report.prompt + report.output > 0, watched.contains(report.server) {
                     RequestLedger.shared.note(RequestNote(server: report.server, model: report.model, client: report.agent,
