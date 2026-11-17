@@ -67,8 +67,8 @@ ApplicationWindow {
                 SidebarRow { Layout.fillWidth: true; page: "performance"; text: "Performance" }
                 SidebarRow { Layout.fillWidth: true; page: "sessions"; text: "Sessions" }
                 SidebarRow { Layout.fillWidth: true; page: "lab"; text: "Tuning Lab" }
-                SidebarRow { Layout.fillWidth: true; page: "gizmo"; text: "Gizmo" }
                 SidebarRow { Layout.fillWidth: true; page: "room"; text: "Machine Room" }
+                SidebarRow { Layout.fillWidth: true; page: "gizmo"; text: "Gizmo" }
 
                 Label {
                     text: "ENGINES"; font.pixelSize: 10; font.weight: Font.DemiBold; opacity: 0.5

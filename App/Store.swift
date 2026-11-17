@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, usage, performance, sessions, lab, gizmo, room, settings
+    case home, usage, performance, sessions, lab, room, gizmo, settings
     var id: String { rawValue }
     var title: String {
         switch self {
