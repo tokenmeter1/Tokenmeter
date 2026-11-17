@@ -60,6 +60,46 @@ extension TokenmeterService {
         }
     }
 
+    /// The Tuning Lab: its state, a run started or stopped, a run deleted, and two runs compared.
+    @MainActor static func registerLabRoutes() {
+        let endpoint = StatusEndpoint.shared
+        endpoint.route("GET", "/lab") { request in
+            historyEncoded(LabSource.state(MachineScope(request.value("machine"))))
+        }
+        endpoint.route("POST", "/lab/run") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            guard let server = fields["server"] as? String, !server.isEmpty else {
+                return .text("Send JSON with server (an id from GET /lab), and optionally basis (\"synthetic\" or \"traffic\"), mode (\"full\" or \"quick\") and note.\n", code: 400)
+            }
+            if let problem = TuningLab.shared.start(server: server, basis: fields["basis"] as? String ?? "synthetic",
+                                                    mode: fields["mode"] as? String ?? "full", note: fields["note"] as? String ?? "") {
+                return .text(problem + "\n", code: 409)
+            }
+            return historyEncoded(LabSource.state(.all))
+        }
+        endpoint.route("POST", "/lab/cancel") { request in
+            if let refusal = refusal(request) { return refusal }
+            TuningLab.shared.cancel()
+            return historyEncoded(LabSource.state(.all))
+        }
+        endpoint.route("DELETE", "/lab/run") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let id = request.value("id"), TuningLab.shared.runs.contains(where: { $0.id == id }) else {
+                return .text("No run of this machine has that id.\n", code: 404)
+            }
+            TuningLab.shared.remove(id)
+            return historyEncoded(LabSource.state(.all))
+        }
+        endpoint.route("GET", "/lab/compare") { request in
+            guard let a = request.value("a"), let b = request.value("b"),
+                  let comparison = LabSource.compare(MachineScope(request.value("machine")), a: a, b: b) else {
+                return .text("Name two runs from GET /lab as a and b.\n", code: 404)
+            }
+            return historyEncoded(comparison)
+        }
+    }
+
     private struct MarkersAnswer: Encodable {
         let markers: [ChangeMarker]
     }

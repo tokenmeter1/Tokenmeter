@@ -77,6 +77,18 @@ With the oh-my-pi reporter (or any agent sending [format 2 reports](../../agents
 
 Agent replies and events are kept for 30 days, and shared with connected machines along with the usage history.
 
+## Tuning Lab
+
+A batch test you run against one of your servers, on Mac and Linux, so you can change one thing (context size, quantization, parallel slots, a cache setting), run it again and see what the change did. Tokenmeter never changes the server itself.
+
+- **The tests:** a short chat (first-token time), a long prompt sent cold and then again warm (reading speed and whether the cache holds it), a long fixed-length reply (writing speed), and two and four requests at once (throughput and waiting). Temperature 0, one discarded warm-up request, then five repeats of each, reported as the middle value with the spread. **Quick** runs three repeats and leaves out four at once.
+- **Request sizes:** fixed (200 and 8,000 prompt tokens, 64 and 512 written, with the long prompt cut to fit a small context), or **like your traffic**: sized from the server's last 14 days of logged requests for that model (the middle request for the short tests, the 90th percentile for the long ones). Only the sizes are used; the words are the lab's own.
+- **Energy:** the whole machine's mean watts during each request and its joules above the idle draw measured just before the run, for a server on this computer or on a connected machine whose charts this one reads.
+- **A quiet machine:** before a run the lab warns about running on battery, heat throttling, memory pressure, other programs using the processor, or the server already answering requests. A run with any of these, or with heat or memory pressure during it, is marked so you know its figures may be off.
+- **Compare:** pick two runs. Each figure says Better or Worse only when the gap is wider than the two runs' own spread and at least 3%; otherwise "No real difference". The page warns when the model changed (the lab measures speed and energy, not how good the answers are), when the sizes or servers differ, and when either run was noisy.
+
+Runs are kept in `lab-runs.json` (the latest 200), and the latest 50 are shared with connected machines along with the usage history. The lab's own requests are kept out of Usage, Gizmo and the Performance history.
+
 ## Gizmo
 
 A mascot that turns token use into rewards. See [Gizmo](Gizmo.md).

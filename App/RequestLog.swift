@@ -171,6 +171,8 @@ final class RequestLogStore: ObservableObject {
 
     func add(_ row: LoggedRequest) {
         guard row.prompt + row.output > 0 else { return }
+        // The Tuning Lab's requests would move the typical speeds the Performance page compares against.
+        guard !TuningLab.shared.excludes(server: row.server) else { return }
         var row = row
         if row.outsideBy == nil, let index = outside.firstIndex(where: { $0.matches(row) }) {
             row.join(outside.remove(at: index))
@@ -207,6 +209,7 @@ final class RequestLogStore: ObservableObject {
     /// server.
     func addOutside(_ timing: OutsideTiming) {
         guard timing.prompt + timing.output > 0 || timing.totalMs != nil else { return }
+        guard !TuningLab.shared.excludes(server: timing.server) else { return }
         if let index = unsaved.lastIndex(where: { timing.matches($0) }) {
             let original = unsaved[index]
             var row = original

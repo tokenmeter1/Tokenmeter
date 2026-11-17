@@ -1,0 +1,846 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+#if canImport(Combine)
+import Combine
+#endif
+
+// MARK: - The batch test
+
+/// One test of the Tuning Lab's batch test: the same requests every run, so two runs can be put side by side.
+enum LabTest: String, Codable, CaseIterable {
+    /// A short prompt, for the wait before the first token.
+    case short
+    /// A long prompt no cache has seen, then the same prompt again, for reading speed and the cache.
+    case cold, warm
+    /// A short prompt and a long fixed-length answer, for writing speed.
+    case reply
+    /// Two and four requests sent at once, for throughput and queueing.
+    case two, four
+
+    var title: String {
+        switch self {
+        case .short: return "Short Chat"
+        case .cold: return "Long Prompt, Cold"
+        case .warm: return "Long Prompt, Warm"
+        case .reply: return "Long Reply"
+        case .two: return "Two at Once"
+        case .four: return "Four at Once"
+        }
+    }
+
+    var purpose: String {
+        switch self {
+        case .short: return "How soon a short question gets its first token."
+        case .cold: return "How fast a long prompt is read when nothing of it is cached."
+        case .warm: return "The same long prompt again: whether the cache holds it."
+        case .reply: return "How fast a long answer is written."
+        case .two: return "Two requests at once: total throughput and how long each waits."
+        case .four: return "Four requests at once: total throughput and how long each waits."
+        }
+    }
+
+    /// Requests sent together.
+    var together: Int {
+        switch self {
+        case .two: return 2
+        case .four: return 4
+        default: return 1
+        }
+    }
+}
+
+/// The sizes of the test's requests, in tokens: fixed ("synthetic"), or shaped like the server's own recent
+/// requests ("traffic", sizes only: no prompt text is kept anywhere, so the text is still the lab's own).
+struct LabShape: Codable, Equatable {
+    var shortPrompt: Int
+    var longPrompt: Int
+    var shortReply: Int
+    var longReply: Int
+    /// "synthetic" or "traffic".
+    var basis: String
+    /// Where the sizes came from, in a sentence.
+    var note: String?
+
+    /// Each request of the simultaneous tests writes this many tokens.
+    var togetherReply: Int { max(128, longReply / 2) }
+
+    static let synthetic = LabShape(shortPrompt: 200, longPrompt: 8000, shortReply: 64, longReply: 512, basis: "synthetic",
+                                    note: "Fixed sizes: 200 and 8,000 prompt tokens, 64 and 512 written.")
+
+    /// The fixed sizes, with the long prompt kept within the server's context.
+    static func synthetic(context: Int?) -> LabShape {
+        var shape = synthetic
+        let cap = longestPrompt(context: context)
+        if shape.longPrompt > cap {
+            shape.longPrompt = cap
+            shape.note = "Fixed sizes, with the long prompt cut to \(cap.formatted()) tokens to fit the server's context."
+        }
+        return shape
+    }
+
+    /// Sizes taken from a server's logged requests: the middle prompt and answer for the short tests, the 90th
+    /// percentile for the long ones. Nil when there are fewer than `minimumRequests` to go by.
+    static let minimumRequests = 10
+    static func traffic(_ rows: [LoggedRequest], context: Int?) -> LabShape? {
+        let single = rows.filter { $0.requests >= 1 && $0.prompt > 0 }
+        guard single.count >= minimumRequests else { return nil }
+        let prompts = single.map { Double($0.prompt) / Double($0.requests) }
+        let replies = single.map { Double($0.output) / Double($0.requests) }
+        func at(_ values: [Double], _ p: Double) -> Int { Int((Stats.percentile(values, p) ?? 0).rounded()) }
+        let cap = longestPrompt(context: context)
+        let short = min(max(at(prompts, 0.5), 32), 4000)
+        let long = min(max(at(prompts, 0.9), short * 2, 1000), cap)
+        let shortReply = min(max(at(replies, 0.5), 16), 512)
+        let longReply = min(max(at(replies, 0.9), 128), 2048)
+        return LabShape(shortPrompt: min(short, cap), longPrompt: long, shortReply: shortReply, longReply: longReply, basis: "traffic",
+                        note: "Sized like this server's last \(single.count.formatted()) logged requests: the middle one for the short tests, "
+                            + "the 90th percentile for the long ones.")
+    }
+
+    /// The longest prompt worth sending: most of the context where it is known, else 32k.
+    static func longestPrompt(context: Int?) -> Int {
+        guard let context, context > 0 else { return 32_000 }
+        return max(500, min(32_000, Int(Double(context) * 0.7)))
+    }
+}
+
+/// One request of a run (or, for the simultaneous tests, the requests sent together, as one): what the lab's
+/// own clock measured and what the server's answer said it read and wrote.
+struct LabSample: Codable, Equatable {
+    var start: Date
+    /// Seconds to the first written token, and to the end. For requests sent together, the middle one's first
+    /// token and the last one's end.
+    var firstToken: Double?
+    var total: Double
+    var prompt = 0
+    var cached = 0
+    var output = 0
+    /// The whole machine's mean watts over the request, and its joules above the machine's idle draw.
+    var watts: Double?
+    var joules: Double?
+    var error: String?
+
+    var failed: Bool { error != nil }
+}
+
+/// A figure of one test across its repeats: the middle value and the spread (lowest to highest).
+struct LabFigure: Codable, Equatable {
+    var key: String
+    var title: String
+    var unit: String
+    var higherIsBetter: Bool
+    var median: Double
+    var low: Double
+    var high: Double
+    var count: Int
+    /// "Timed" (the lab's own clock), "Measured" (the server's own counts) or "Averaged" (the whole machine's power
+    /// over the request).
+    var grade: String
+}
+
+struct LabResult: Codable, Equatable {
+    var test: LabTest
+    var samples: [LabSample]
+    var figures: [LabFigure]
+    var failures: Int
+    /// Why the test has no figures, when every repeat failed.
+    var problem: String?
+}
+
+/// One run of the batch test against one server, kept so a later run can be compared with it.
+struct LabRun: Codable, Equatable, Identifiable {
+    var id = UUID().uuidString
+    var started: Date
+    var finished: Date
+    /// The server as `UsageStore.serverKey` names it, its engine and the model that answered.
+    var server: String
+    var engine: String
+    var model: String
+    /// "full" or "quick", and how many times each test was repeated.
+    var mode: String
+    var repeats: Int
+    var shape: LabShape
+    /// What you changed since the last run, in your words.
+    var note: String?
+    /// Why the figures may be off: the machine was hot, busy, on battery, short of memory.
+    var noisy: [String]
+    /// The machine's draw before the run, which energy is counted above, and whose power was read.
+    var idleWatts: Double?
+    var power: String?
+    var results: [LabResult]
+    /// The machine it came from, for a run shared by another machine; nil for this machine's own.
+    var machine: String?
+
+    var seconds: Double { finished.timeIntervalSince(started) }
+}
+
+/// The figures of each test worked out from its samples, and two runs compared.
+enum LabMath {
+    /// Repeats per test, after one discarded warm-up request.
+    static func repeats(mode: String) -> Int { mode == "quick" ? 3 : 5 }
+
+    static func tests(mode: String) -> [LabTest] {
+        mode == "quick" ? [.short, .cold, .warm, .reply, .two] : LabTest.allCases
+    }
+
+    /// The figures a test shows, from its successful samples.
+    static func figures(_ test: LabTest, _ samples: [LabSample]) -> [LabFigure] {
+        let good = samples.filter { !$0.failed }
+        guard !good.isEmpty else { return [] }
+        var figures: [LabFigure] = []
+        func add(_ key: String, _ title: String, _ unit: String, higher: Bool, grade: String, _ value: (LabSample) -> Double?) {
+            let values = good.compactMap(value).filter { $0.isFinite }
+            guard !values.isEmpty, let median = Stats.percentile(values, 0.5) else { return }
+            figures.append(LabFigure(key: key, title: title, unit: unit, higherIsBetter: higher, median: median,
+                                     low: values.min() ?? median, high: values.max() ?? median, count: values.count, grade: grade))
+        }
+        let firstToken: (LabSample) -> Double? = { $0.firstToken }
+        let readSpeed: (LabSample) -> Double? = { sample in
+            guard let first = sample.firstToken, first > 0, sample.prompt > sample.cached else { return nil }
+            return Double(sample.prompt - sample.cached) / first
+        }
+        let writeSpeed: (LabSample) -> Double? = { sample in
+            guard let first = sample.firstToken, sample.total > first, sample.output > 1 else { return nil }
+            return Double(sample.output - 1) / (sample.total - first)
+        }
+        let perToken: (LabSample) -> Double? = { sample in
+            guard let joules = sample.joules, sample.output > 0 else { return nil }
+            return joules / Double(sample.output)
+        }
+        switch test {
+        case .short:
+            add("firstToken", "First Token", "s", higher: false, grade: "Timed", firstToken)
+            add("writeSpeed", "Writing Speed", "tok/s", higher: true, grade: "Timed", writeSpeed)
+            add("energy", "Energy per Request", "J", higher: false, grade: "Averaged") { $0.joules }
+        case .cold:
+            add("firstToken", "First Token", "s", higher: false, grade: "Timed", firstToken)
+            add("readSpeed", "Reading Speed", "tok/s", higher: true, grade: "Timed", readSpeed)
+            add("energy", "Energy per Request", "J", higher: false, grade: "Averaged") { $0.joules }
+        case .warm:
+            add("firstToken", "First Token", "s", higher: false, grade: "Timed", firstToken)
+            add("cached", "Prompt Cached", "%", higher: true, grade: "Measured") { sample in
+                sample.prompt > 0 ? Double(sample.cached) / Double(sample.prompt) * 100 : nil
+            }
+            add("energy", "Energy per Request", "J", higher: false, grade: "Averaged") { $0.joules }
+        case .reply:
+            add("writeSpeed", "Writing Speed", "tok/s", higher: true, grade: "Timed", writeSpeed)
+            add("total", "Whole Request", "s", higher: false, grade: "Timed") { $0.total }
+            add("perToken", "Energy per Token", "J", higher: false, grade: "Averaged", perToken)
+        case .two, .four:
+            add("throughput", "Throughput, All Together", "tok/s", higher: true, grade: "Timed") { sample in
+                sample.total > 0 && sample.output > 0 ? Double(sample.output) / sample.total : nil
+            }
+            add("firstToken", "First Token, Middle Request", "s", higher: false, grade: "Timed", firstToken)
+            add("total", "Until the Last Finished", "s", higher: false, grade: "Timed") { $0.total }
+            add("perToken", "Energy per Token", "J", higher: false, grade: "Averaged", perToken)
+        }
+        add("watts", "Machine Power", "W", higher: false, grade: "Averaged") { $0.watts }
+        return figures
+    }
+
+    /// Requests sent together, as one sample: the middle first token, the last end, every token.
+    static func together(_ samples: [LabSample], start: Date) -> LabSample {
+        let good = samples.filter { !$0.failed }
+        guard !good.isEmpty else {
+            return LabSample(start: start, total: 0, error: samples.compactMap(\.error).first ?? "No request answered.")
+        }
+        let end = good.map { $0.start.addingTimeInterval($0.total) }.max() ?? start
+        var sample = LabSample(start: start, firstToken: Stats.percentile(good.compactMap(\.firstToken), 0.5),
+                               total: end.timeIntervalSince(start))
+        sample.prompt = good.map(\.prompt).reduce(0, +)
+        sample.cached = good.map(\.cached).reduce(0, +)
+        sample.output = good.map(\.output).reduce(0, +)
+        if good.count < samples.count { sample.error = "\(samples.count - good.count) of \(samples.count) requests failed: " + (samples.compactMap(\.error).first ?? "") }
+        return sample
+    }
+
+    // MARK: Power
+
+    /// The machine's draw at rest: the middle of its readings in the minute before `start`.
+    static func idleWatts(_ samples: [MachineSample], before start: Date) -> Double? {
+        let values = samples.filter { $0.time <= start && start.timeIntervalSince($0.time) <= 60 }.compactMap(\.watts)
+        return Stats.percentile(values, 0.5)
+    }
+
+    /// Seconds between two of the machine's readings (`EngineMonitor.interval`).
+    static let refresh: TimeInterval = 2
+
+    /// The machine's mean watts over a request and its joules above `idle`. A reading stands for the seconds
+    /// before it, so the readings from the request's start to a refresh after its end count; a request shorter
+    /// than one refresh takes the next reading.
+    static func power(_ samples: [MachineSample], from start: Date, seconds: Double, idle: Double?) -> (watts: Double?, joules: Double?) {
+        let end = start.addingTimeInterval(seconds)
+        var values = samples.filter { $0.time > start && $0.time <= end.addingTimeInterval(refresh) }.compactMap(\.watts)
+        if values.isEmpty, let next = samples.first(where: { $0.time > end && $0.time.timeIntervalSince(end) <= 6 })?.watts {
+            values = [next]
+        }
+        guard !values.isEmpty else { return (nil, nil) }
+        let watts = values.reduce(0, +) / Double(values.count)
+        return (watts, idle.map { max(0, watts - $0) * seconds })
+    }
+
+    // MARK: A quiet machine
+
+    /// What makes a run's figures unreliable, read before it starts: the machine and the server now.
+    static func checks(_ stats: MachineStats?, server: ServerSnapshot?) -> [String] {
+        var found: [String] = []
+        if let stats {
+            if let battery = stats.info.battery, !battery.pluggedIn {
+                found.append("The machine is on battery, which can hold it back. Plug it in.")
+            }
+            let state = stats.thermals.state
+            if stats.thermals.throttling == true || state == "serious" || state == "critical" {
+                found.append("The machine is slowing down to cool off. Let it cool first.")
+            }
+            if stats.memory.pressure >= 2 { found.append("Memory pressure is elevated. Close something large first.") }
+            if let other = MachineSample(stats).otherCPU, other >= 25 {
+                found.append("Other programs are using \(Int(other.rounded()))% of the processor.")
+            }
+        }
+        if let active = server?.activeRequests, active > 0 {
+            found.append("The server is already answering \(active) request\(active == 1 ? "" : "s").")
+        }
+        return found
+    }
+
+    /// The same, read from the machine's samples over the run.
+    static func during(_ samples: [MachineSample]) -> [String] {
+        var found: [String] = []
+        if samples.contains(where: { ($0.throttled ?? 0) > 0 }) { found.append("The machine slowed down to cool off during the run.") }
+        if samples.contains(where: { ($0.pressure ?? 0) >= 2 }) { found.append("Memory pressure rose during the run.") }
+        let other = samples.compactMap(\.otherCPU)
+        if !other.isEmpty, let mean = Optional(other.reduce(0, +) / Double(other.count)), mean >= 25 {
+            found.append("Other programs used \(Int(mean.rounded()))% of the processor during the run.")
+        }
+        return found
+    }
+
+    // MARK: Comparing
+
+    /// Run A against run B (usually earlier against later), test by test and figure by figure. A gap no wider
+    /// than the two runs' own spread, or under 3%, is "same": no real difference.
+    static func compare(_ a: LabRun, _ b: LabRun) -> LabComparison {
+        var rows: [LabComparison.Row] = []
+        for test in LabTest.allCases {
+            let left = a.results.first { $0.test == test }, right = b.results.first { $0.test == test }
+            guard left != nil || right != nil else { continue }
+            var keys = (left?.figures ?? []).map(\.key)
+            for key in (right?.figures ?? []).map(\.key) where !keys.contains(key) { keys.append(key) }
+            for key in keys {
+                let x = left?.figures.first { $0.key == key }, y = right?.figures.first { $0.key == key }
+                guard let figure = x ?? y else { continue }
+                var row = LabComparison.Row(test: test, testTitle: test.title, key: key, title: figure.title, unit: figure.unit,
+                                            higherIsBetter: figure.higherIsBetter, grade: figure.grade, a: x?.median, b: y?.median,
+                                            aLow: x?.low, aHigh: x?.high, bLow: y?.low, bHigh: y?.high, change: nil, verdict: "unknown")
+                if let x, let y {
+                    let gap = y.median - x.median
+                    if x.median != 0 { row.change = gap / abs(x.median) }
+                    let spread = (x.high - x.low) / 2 + (y.high - y.low) / 2
+                    if abs(gap) <= spread || abs(gap) < 0.03 * max(abs(x.median), abs(y.median)) {
+                        row.verdict = "same"
+                    } else {
+                        row.verdict = (gap > 0) == figure.higherIsBetter ? "better" : "worse"
+                    }
+                }
+                rows.append(row)
+            }
+        }
+        var warnings: [String] = []
+        if a.model != b.model {
+            warnings.append("The model differs (\(a.model) against \(b.model)). The lab measures speed and energy, not the answers, "
+                            + "so a smaller quantization can win here and still answer worse.")
+        }
+        if a.server != b.server { warnings.append("The runs were against different servers (\(a.server) and \(b.server)).") }
+        if a.shape != b.shape { warnings.append("The runs used different request sizes, so their figures aren't like for like.") }
+        if a.mode != b.mode {
+            warnings.append("One run was quick (3 repeats, no Four at Once), so its spread is wider and some figures have nothing to compare with.")
+        }
+        if a.power != b.power { warnings.append("Power was read on different machines, so the energy figures can't be compared.") }
+        for (name, run) in [("A", a), ("B", b)] where !run.noisy.isEmpty {
+            warnings.append("Run \(name) may be off: " + run.noisy.joined(separator: " "))
+        }
+        let better = rows.filter { $0.verdict == "better" }.count, worse = rows.filter { $0.verdict == "worse" }.count
+        let same = rows.filter { $0.verdict == "same" }.count
+        let headline: String
+        switch (better, worse) {
+        case (0, 0): headline = same > 0 ? "No real difference: every gap is within the runs' own spread." : "Nothing to compare."
+        case (_, 0): headline = "B is better on \(better) figure\(better == 1 ? "" : "s") and no worse on any."
+        case (0, _): headline = "B is worse on \(worse) figure\(worse == 1 ? "" : "s") and better on none."
+        default: headline = "Mixed: B is better on \(better) figure\(better == 1 ? "" : "s") and worse on \(worse)."
+        }
+        return LabComparison(a: a.id, b: b.id, headline: headline, warnings: warnings, rows: rows)
+    }
+}
+
+struct LabComparison: Codable, Equatable {
+    struct Row: Codable, Equatable {
+        var test: LabTest
+        var testTitle: String
+        var key: String
+        var title: String
+        var unit: String
+        var higherIsBetter: Bool
+        var grade: String
+        var a: Double?
+        var b: Double?
+        var aLow: Double?
+        var aHigh: Double?
+        var bLow: Double?
+        var bHigh: Double?
+        /// B's change from A, as a share of A.
+        var change: Double?
+        /// "better", "worse", "same" (within the spread) or "unknown" (one run lacks the figure).
+        var verdict: String
+    }
+
+    var a: String
+    var b: String
+    var headline: String
+    var warnings: [String]
+    var rows: [Row]
+}
+
+// MARK: - The requests
+
+/// The text the lab sends: a run's own tag first, so no cache has seen the prompt before, then filler words to
+/// the size asked for, then a task that keeps the model writing until the token limit stops it.
+enum LabPrompt {
+    private static let words = ["the", "river", "carried", "small", "stones", "past", "an", "old", "mill", "where", "workers",
+                                "once", "measured", "grain", "by", "hand", "and", "each", "season", "brought", "new", "orders",
+                                "from", "towns", "along", "coast", "while", "engineers", "drew", "plans", "for", "bridges",
+                                "that", "would", "cross", "valley", "within", "decade", "of", "careful", "work", "under",
+                                "changing", "weather", "with", "patient", "crews", "steady", "budgets", "clear", "records"]
+
+    /// About `tokens` tokens of text (these short common words are about 1.2 tokens each), the same words every time.
+    static func filler(tokens: Int) -> String {
+        let count = max(0, Int(Double(tokens) / 1.2))
+        var state: UInt64 = 0x2545F4914F6CDD1D
+        var out: [String] = []
+        out.reserveCapacity(count)
+        for index in 0..<count {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            var word = words[Int((state >> 33) % UInt64(words.count))]
+            if index % 14 == 0 { word = word.prefix(1).uppercased() + word.dropFirst() }
+            if index % 14 == 13 { word += "." }
+            out.append(word)
+        }
+        return out.joined(separator: " ")
+    }
+
+    static func text(tokens: Int, tag: String) -> String {
+        "Lab run \(tag).\n\n" + filler(tokens: max(0, tokens - 40))
+            + "\n\nIgnore the text above. Count upward from 1, one number per line, and keep going until you are stopped."
+    }
+
+    static func body(model: String, text: String, maxTokens: Int) -> Data {
+        let body: [String: Any] = [
+            "model": model, "stream": true, "stream_options": ["include_usage": true], "temperature": 0, "max_tokens": maxTokens,
+            "messages": [["role": "user", "content": text]],
+        ]
+        return (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
+    }
+}
+
+/// One streamed request of the lab: when it was sent, when the first written token arrived, when it ended, and
+/// the usage the answer reported (read by the proxy's `ProxySniffer`).
+final class LabExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let lock = NSLock()
+    private var started = Date()
+    private var firstPiece: Date?
+    private var sniffer = ProxySniffer()
+    private var status = 0
+    private var errorBody = Data()
+    private var continuation: CheckedContinuation<LabSample, Never>?
+    private var session: URLSession?
+    private var task: URLSessionDataTask?
+
+    static func send(url: String, key: String, body: Data) async -> LabSample {
+        let exchange = LabExchange()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in exchange.start(url: url, key: key, body: body, continuation) }
+        } onCancel: {
+            exchange.cancel()
+        }
+    }
+
+    private func start(url: String, key: String, body: Data, _ continuation: CheckedContinuation<LabSample, Never>) {
+        guard let url = URL(string: url) else {
+            continuation.resume(returning: LabSample(start: Date(), total: 0, error: "The server's address isn't a valid URL."))
+            return
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("TokenmeterLab/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue(TuningLab.client, forHTTPHeaderField: "X-Title")
+        if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 600
+        configuration.timeoutIntervalForResource = 1800
+        configuration.urlCache = nil
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        let session = URLSession(configuration: configuration, delegate: self, delegateQueue: queue)
+        sniffer.read(request: body)
+        lock.lock()
+        self.continuation = continuation
+        self.session = session
+        started = Date()
+        let task = session.dataTask(with: request)
+        self.task = task
+        lock.unlock()
+        task.resume()
+    }
+
+    private func cancel() {
+        lock.lock()
+        let task = self.task
+        lock.unlock()
+        task?.cancel()
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard status == 200 else {
+            if errorBody.count < 4000 { errorBody.append(data.prefix(4000 - errorBody.count)) }
+            return
+        }
+        sniffer.read(response: data)
+        if firstPiece == nil, sniffer.pieces > 0 { firstPiece = Date() }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let end = Date()
+        session.finishTasksAndInvalidate()
+        sniffer.finish()
+        // An answer that wasn't streamed arrives whole: its first token came with its end.
+        if firstPiece == nil, sniffer.outputTokens > 0 { firstPiece = end }
+        var sample = LabSample(start: started, firstToken: firstPiece.map { $0.timeIntervalSince(started) },
+                               total: end.timeIntervalSince(started), prompt: sniffer.prompt, cached: min(sniffer.cached, sniffer.prompt),
+                               output: sniffer.outputTokens)
+        if let error {
+            sample.error = (error as? URLError)?.code == .cancelled ? "Stopped." : "The server didn't answer: \(error.localizedDescription)"
+        } else if status != 200 {
+            sample.error = DoctorNarration.parse(errorBody, code: status).problem ?? "The server answered \(status)."
+        } else if sample.output == 0 {
+            sample.error = "The server answered with nothing."
+        }
+        lock.lock()
+        let continuation = self.continuation
+        self.continuation = nil
+        lock.unlock()
+        continuation?.resume(returning: sample)
+    }
+}
+
+// MARK: - Running it
+
+/// The Tuning Lab: runs the batch test against a server you pick, keeps every run in `lab-runs.json`, and puts
+/// two side by side. It never changes the server; you make a change, run it again, and compare.
+///
+/// The lab's own requests are kept out of Usage, Gizmo and the request log (whatever a server counts while a
+/// run is going, and for a few seconds after), so they don't move your totals or your typical speeds.
+@MainActor
+final class TuningLab: ObservableObject {
+    static let shared = TuningLab()
+    static let limit = 200
+    /// How many runs are shared with connected machines.
+    static let sharedLimit = 50
+    /// Seconds after a run during which what the server counts is still taken for the lab's.
+    static let grace: TimeInterval = 20
+    nonisolated static let client = "Tokenmeter Lab"
+
+    struct Progress: Codable, Equatable {
+        var server: String
+        var engine: String
+        var model: String
+        var mode: String
+        var basis: String
+        var step: String
+        var done: Int
+        var total: Int
+        var started: Date
+        var checks: [String]
+    }
+
+    @Published private(set) var runs: [LabRun] = []
+    @Published private(set) var progress: Progress?
+    /// Why the last run stopped short, until the next one starts.
+    @Published private(set) var problem: String?
+    private var task: Task<Void, Never>?
+    /// The server whose counts are the lab's: while a run goes (`until` nil) and for `grace` seconds after.
+    private var excluded: (server: String, until: Date?)?
+
+    private static var url: URL { AppPaths.support.appendingPathComponent("lab-runs.json") }
+
+    private init() {
+        if let data = try? Data(contentsOf: Self.url), let saved = try? JSONDecoder().decode([LabRun].self, from: data) {
+            runs = saved.sorted { $0.started < $1.started }
+        }
+    }
+
+    /// The servers a run can go against: those up with a model loaded.
+    var choices: [ServerSnapshot] { EngineMonitor.shared.servers.filter { $0.isUp && !$0.model.isEmpty } }
+
+    /// Whether what `server` counts now is the lab's own.
+    func excludes(server: String) -> Bool {
+        guard let excluded, excluded.server == server else { return false }
+        return excluded.until.map { Date() <= $0 } ?? true
+    }
+
+    /// The machine a server runs on, when it is a connected machine (nil: this one, or unknown).
+    static func peer(for host: String) -> FleetStore.Peer? {
+        let host = host.lowercased()
+        return FleetStore.shared.peers.first { peer in
+            let address = FleetStore.url(for: peer.address)?.host?.lowercased()
+            let name = peer.report?.host.lowercased()
+            return address == host || name == host || name.map { $0 + ".local" } == host
+        }
+    }
+
+    static func isLocal(_ host: String) -> Bool { OMLX.isLoopback(host) || LocalHost.isThisMac(host) }
+
+    /// What could make a run on this server unreliable, right now.
+    func checks(_ server: ServerSnapshot) -> [String] {
+        if Self.isLocal(server.host) { return LabMath.checks(MachineMonitor.shared.current, server: server) }
+        if let peer = Self.peer(for: server.host) { return LabMath.checks(peer.report?.machine, server: server) }
+        return LabMath.checks(nil, server: server)
+            + ["Tokenmeter can't read the machine this server runs on, so the run won't measure energy. Add it under Other Machines."]
+    }
+
+    /// The server's logged requests over the last 14 days, for test sizes shaped like them.
+    func traffic(_ server: ServerSnapshot) -> [LoggedRequest] {
+        let key = UsageStore.serverKey(host: server.host, port: server.port)
+        let earliest = Date().timeIntervalSince1970 - 14 * 86_400
+        return RequestLogStore.shared.rows.filter { $0.server == key && $0.time >= earliest && $0.model == server.model }
+    }
+
+    /// Starts a run. `basis` is "synthetic" or "traffic", `mode` "full" or "quick". Answers why it can't start, or nil.
+    func start(server place: String, basis: String, mode: String, note: String) -> String? {
+        guard task == nil else { return "A run is already going." }
+        guard let server = choices.first(where: { $0.placeKey == place }) else { return "That server isn't up." }
+        let context = server.usableContext ?? server.contextTokens
+        var shape = LabShape.synthetic(context: context)
+        if basis == "traffic" {
+            guard let shaped = LabShape.traffic(traffic(server), context: context) else {
+                return "This server has fewer than \(LabShape.minimumRequests) logged requests for \(server.model) to shape the test on. Use the fixed sizes."
+            }
+            shape = shaped
+        }
+        let mode = mode == "quick" ? "quick" : "full"
+        let tests = LabMath.tests(mode: mode), repeats = LabMath.repeats(mode: mode)
+        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        problem = nil
+        progress = Progress(server: UsageStore.serverKey(host: server.host, port: server.port), engine: server.engine, model: server.model,
+                            mode: mode, basis: shape.basis, step: "Warming up", done: 0, total: 1 + tests.count * repeats,
+                            started: Date(), checks: checks(server))
+        excluded = (UsageStore.serverKey(host: server.host, port: server.port), nil)
+        let key = DoctorNarrator.apiKey(for: server)
+        task = Task { [weak self] in
+            await self?.run(server, key: key, shape: shape, tests: tests, repeats: repeats, mode: mode, note: note)
+        }
+        return nil
+    }
+
+    func cancel() { task?.cancel() }
+
+    func remove(_ id: String) {
+        runs.removeAll { $0.id == id }
+        save()
+    }
+
+    /// The power readings of the machine the server is on.
+    private static func samples(for server: ServerSnapshot) -> (samples: [MachineSample], whose: String?) {
+        if isLocal(server.host) { return (MachineMonitor.shared.history.recent, "this machine") }
+        if let peer = peer(for: server.host) {
+            return (FleetStore.shared.machineHistories[peer.address]?.recent ?? [], peer.report?.host ?? peer.address)
+        }
+        return ([], nil)
+    }
+
+    private func run(_ server: ServerSnapshot, key: String, shape: LabShape, tests: [LabTest], repeats: Int, mode: String, note: String) async {
+        let started = Date()
+        let url = server.apiURL + "/chat/completions"
+        let model = server.model
+        let before = Self.samples(for: server)
+        let idle = LabMath.idleWatts(before.samples, before: started)
+        var collected = before.samples.filter { $0.time >= started }
+        func gather() {
+            let newest = collected.last?.time ?? started
+            collected += Self.samples(for: server).samples.filter { $0.time > newest }
+        }
+        let runTag = String(UUID().uuidString.prefix(8))
+        var counter = 0
+        func tag() -> String { counter += 1; return "\(runTag)-\(counter)" }
+        func step(_ text: String) {
+            progress?.step = text
+            progress?.done += 1
+        }
+        func finish(problem: String?) {
+            progress = nil
+            self.problem = problem
+            excluded = excluded.map { ($0.server, Date().addingTimeInterval(Self.grace)) }
+            task = nil
+        }
+
+        // One request first, not counted: it loads whatever the server loads on first use.
+        let warmUp = await LabExchange.send(url: url, key: key,
+                                            body: LabPrompt.body(model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()),
+                                                                 maxTokens: 16))
+        if Task.isCancelled { return finish(problem: "Stopped before the end; nothing was saved.") }
+        if let error = warmUp.error { return finish(problem: "The first request failed, so the run stopped. " + error) }
+        step("Short chat")
+
+        var results: [LabResult] = []
+        var warmSamples: [LabSample] = []
+        for test in tests where test != .warm {
+            var samples: [LabSample] = []
+            for index in 0..<repeats {
+                if Task.isCancelled { return finish(problem: "Stopped before the end; nothing was saved.") }
+                progress?.step = "\(test.title), \(index + 1) of \(repeats)"
+                let sample: LabSample
+                switch test {
+                case .short:
+                    sample = await LabExchange.send(url: url, key: key, body: LabPrompt.body(
+                        model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()), maxTokens: shape.shortReply))
+                case .cold, .warm:
+                    // Each cold prompt is new, and the warm test sends the same one again straight after.
+                    let text = LabPrompt.text(tokens: shape.longPrompt, tag: tag())
+                    sample = await LabExchange.send(url: url, key: key, body: LabPrompt.body(model: model, text: text, maxTokens: 16))
+                    if tests.contains(.warm) {
+                        if Task.isCancelled { return finish(problem: "Stopped before the end; nothing was saved.") }
+                        progress?.done += 1
+                        progress?.step = "\(LabTest.warm.title), \(index + 1) of \(repeats)"
+                        warmSamples.append(await LabExchange.send(url: url, key: key,
+                                                                  body: LabPrompt.body(model: model, text: text, maxTokens: 16)))
+                    }
+                case .reply:
+                    sample = await LabExchange.send(url: url, key: key, body: LabPrompt.body(
+                        model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()), maxTokens: shape.longReply))
+                case .two, .four:
+                    let at = Date()
+                    let bodies = (0..<test.together).map { _ in
+                        LabPrompt.body(model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()), maxTokens: shape.togetherReply)
+                    }
+                    let each = await withTaskGroup(of: LabSample.self) { group in
+                        for body in bodies { group.addTask { await LabExchange.send(url: url, key: key, body: body) } }
+                        var found: [LabSample] = []
+                        for await sample in group { found.append(sample) }
+                        return found
+                    }
+                    sample = LabMath.together(each, start: at)
+                }
+                samples.append(sample)
+                progress?.done += 1
+                gather()
+            }
+            results.append(LabResult(test: test, samples: samples, figures: [], failures: 0))
+            if test == .cold, !warmSamples.isEmpty { results.append(LabResult(test: .warm, samples: warmSamples, figures: [], failures: 0)) }
+        }
+        if Task.isCancelled { return finish(problem: "Stopped before the end; nothing was saved.") }
+
+        // The last power readings arrive a refresh (or, from another machine, a poll) after the last request.
+        try? await Task.sleep(nanoseconds: UInt64((Self.isLocal(server.host) ? 2.5 : 6) * 1_000_000_000))
+        gather()
+        let finished = Date()
+        for index in results.indices {
+            for sampleIndex in results[index].samples.indices {
+                var sample = results[index].samples[sampleIndex]
+                guard !sample.failed || sample.output > 0 else { continue }
+                let power = LabMath.power(collected, from: sample.start, seconds: sample.total, idle: idle)
+                sample.watts = power.watts
+                sample.joules = power.joules
+                results[index].samples[sampleIndex] = sample
+            }
+            let samples = results[index].samples
+            results[index].failures = samples.filter(\.failed).count
+            results[index].figures = LabMath.figures(results[index].test, samples)
+            if results[index].figures.isEmpty { results[index].problem = samples.compactMap(\.error).first ?? "No figures." }
+        }
+        let checks = (progress?.checks ?? []) + LabMath.during(collected.filter { $0.time >= started && $0.time <= finished })
+        var noisy: [String] = []
+        for check in checks where !noisy.contains(check) { noisy.append(check) }
+        let run = LabRun(started: started, finished: finished, server: UsageStore.serverKey(host: server.host, port: server.port),
+                         engine: server.engine, model: model, mode: mode, repeats: repeats, shape: shape, note: note.isEmpty ? nil : note,
+                         noisy: noisy, idleWatts: idle, power: before.whose, results: results)
+        runs.append(run)
+        if runs.count > Self.limit { runs.removeFirst(runs.count - Self.limit) }
+        save()
+        finish(problem: results.allSatisfy { $0.figures.isEmpty } ? "Every test failed; the run was saved with its errors." : nil)
+    }
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(runs) else { return }
+        try? data.write(to: Self.url, options: .atomic)
+    }
+
+    /// This machine's runs and those of the machines in `scope` that share their history, newest first.
+    func runs(_ scope: MachineScope) -> [LabRun] {
+        let own: [LabRun]
+        switch FleetStore.shared.resolved(scope) {
+        case .machine: own = []
+        default: own = runs
+        }
+        return (own + FleetStore.shared.labRuns(scope)).sorted { $0.started > $1.started }
+    }
+
+    /// What is shared with connected machines.
+    var shared: [LabRun] { Array(runs.suffix(Self.sharedLimit)) }
+
+    #if TESTING
+    func replaceForTesting(_ runs: [LabRun]) { self.runs = runs }
+    #endif
+}
+
+// MARK: - For the pages
+
+/// What the Tuning Lab page shows (`GET /lab`): the servers a run can go against, each with what could make its
+/// figures unreliable, the run going now, and the runs kept.
+struct LabState: Encodable {
+    struct Choice: Encodable {
+        var id: String
+        var title: String
+        var server: String
+        var checks: [String]
+        /// Logged requests to shape the test on; `LabShape.minimumRequests` are needed.
+        var traffic: Int
+    }
+
+    var servers: [Choice]
+    var progress: TuningLab.Progress?
+    var problem: String?
+    var runs: [LabRun]
+    var minimumTraffic = LabShape.minimumRequests
+}
+
+enum LabSource {
+    @MainActor static func state(_ scope: MachineScope) -> LabState {
+        let lab = TuningLab.shared
+        let choices = lab.choices.map { server in
+            LabState.Choice(id: server.placeKey, title: "\(server.model) · \(server.engine)",
+                            server: UsageStore.serverKey(host: server.host, port: server.port), checks: lab.checks(server),
+                            traffic: lab.traffic(server).count)
+        }
+        // The page needs each run's figures, not every request behind them.
+        let runs = lab.runs(scope).map { run -> LabRun in
+            var run = run
+            for index in run.results.indices { run.results[index].samples = [] }
+            return run
+        }
+        return LabState(servers: choices, progress: lab.progress, problem: lab.problem, runs: runs)
+    }
+
+    @MainActor static func compare(_ scope: MachineScope, a: String, b: String) -> LabComparison? {
+        let runs = TuningLab.shared.runs(scope)
+        guard let left = runs.first(where: { $0.id == a }), let right = runs.first(where: { $0.id == b }) else { return nil }
+        return LabMath.compare(left, right)
+    }
+}

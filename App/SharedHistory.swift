@@ -38,6 +38,8 @@ struct SharedHistory: Codable {
     var markers: [ChangeMarker]?
     /// What coding agents reported finishing since `since`, for that machine's session X-ray. Missing from older versions.
     var agents: [SavedReply]?
+    /// The latest Tuning Lab runs made on that machine. Missing from older versions.
+    var lab: [LabRun]?
 
     static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -63,7 +65,8 @@ struct SharedHistory: Codable {
         if agents.count > rowLimit { agents.removeFirst(agents.count - rowLimit) }
         return SharedHistory(host: StatusReport.machineName, days: UsageStore.shared.days, servers: UsageStore.shared.servers,
                              activity: ActivityStore.shared.days, rows: rows,
-                             gizmo: GizmoStore.shared.share, markers: MarkerStore.shared.markers, agents: agents)
+                             gizmo: GizmoStore.shared.share, markers: MarkerStore.shared.markers, agents: agents,
+                             lab: TuningLab.shared.shared)
     }
 
     /// Adds the route to the status endpoint. It refuses everyone until the setting is on.
@@ -348,6 +351,30 @@ extension FleetStore {
                 }
                 marker.machine = host
                 found.append(marker)
+            }
+        }
+        return found
+    }
+
+    /// The Tuning Lab runs of the machines in `scope` that share their history (this machine's own come from
+    /// `TuningLab`), with their servers named as this machine knows them and the machine's name on each.
+    func labRuns(_ scope: MachineScope) -> [LabRun] {
+        let addresses: [String]
+        switch resolved(scope) {
+        case .here: return []
+        case .machine(let address): addresses = [address]
+        case .all: addresses = peers.map(\.address)
+        }
+        var found: [LabRun] = []
+        for address in addresses {
+            guard let history = histories[address], let peer = peers.first(where: { $0.address == address }) else { continue }
+            let host = peer.report?.host ?? history.host
+            let known = UsageStore.shared.servers
+            for var run in history.lab ?? [] {
+                let choices = names(for: run.server, on: peer, called: host)
+                run.server = choices.first { known[$0] != nil } ?? choices.first ?? run.server
+                run.machine = host
+                found.append(run)
             }
         }
         return found
