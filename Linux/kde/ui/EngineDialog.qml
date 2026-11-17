@@ -15,7 +15,10 @@ Dialog {
     modal: true
     anchors.centerIn: parent
     width: 460
-    standardButtons: Dialog.Save | Dialog.Cancel
+    // The dialog is as tall as its fields, notes and buttons. The buttons sit in the content, not the style's footer,
+    // and the height is bound to the content's own, so a note that wraps to several lines always grows the dialog
+    // (Plasma's style otherwise laid the buttons over the last lines of a long note).
+    contentHeight: form.implicitHeight
 
     function show(saved) {
         engine = saved || null
@@ -42,7 +45,8 @@ Dialog {
     }
 
     ColumnLayout {
-        width: parent.width
+        id: form
+        width: dialog.availableWidth
         spacing: 12
         GridLayout {
             Layout.fillWidth: true
@@ -80,14 +84,22 @@ Dialog {
             }
         }
         Label {
-            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.65
+            Layout.fillWidth: true; Layout.preferredWidth: form.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.65
             visible: dialog.kind && dialog.kind.remoteOnly
             text: dialog.kind ? dialog.kind.name + " runs on Apple silicon Macs only. Enter the Mac's address, and start the server so it listens on the network, not only on 127.0.0.1." : ""
         }
         Label {
-            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.65
+            Layout.fillWidth: true; Layout.preferredWidth: form.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.65
             visible: text !== ""; text: dialog.kind && dialog.kind.note ? dialog.kind.note : ""
         }
-        Label { id: problem; Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#ef4444"; visible: text !== "" }
+        Label { id: problem; Layout.fillWidth: true; Layout.preferredWidth: form.width; wrapMode: Text.Wrap; color: "#ef4444"; visible: text !== "" }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            spacing: 8
+            Item { Layout.fillWidth: true }
+            Button { text: "Save"; icon.name: "document-save"; highlighted: true; onClicked: dialog.accept() }
+            Button { text: "Cancel"; icon.name: "dialog-cancel"; onClicked: dialog.reject() }
+        }
     }
 }
