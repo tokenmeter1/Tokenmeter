@@ -5,6 +5,12 @@ import SwiftUI
 /// be shown; this paints it, animates only what is really happening, and draws nothing while the page is shut.
 struct MachineRoomView: View {
     @State private var scene = CampusScene()
+    /// Everything there is to say about each building and plot, for the drawer.
+    @State private var drawers: [RoomDrawer] = []
+    /// The activity feed, newest first.
+    @State private var entries: [RoomEvents.Entry] = []
+    /// The building or plot whose drawer is open; empty for none.
+    @State private var opened = ""
     @State private var hover: Hovered?
     /// Whether the page is the one showing. Nothing is drawn or polled while it isn't.
     @State private var showing = false
@@ -28,6 +34,7 @@ struct MachineRoomView: View {
                 mechanic
                 stage
                 legend
+                feed
                 Text(scene.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: Metrics.column, alignment: .leading)
@@ -63,13 +70,16 @@ struct MachineRoomView: View {
                     case .ended: hover = nil
                     }
                 }
+                // A click opens the drawer for whatever the pointer is over, and clicking the ground shuts it.
+                .onTapGesture { open(what: hover) }
             }
             if scene.buildings.isEmpty {
                 Text("No engine is running yet. Add one under Engines and a building goes up for it.")
                     .font(.callout).foregroundStyle(RoomColors.ink.opacity(0.7))
                     .padding(22)
             }
-            hoverCard
+            if opened.isEmpty { hoverCard }
+            drawer
             motionButton
         }
         .frame(height: stageHeight)
@@ -185,8 +195,174 @@ struct MachineRoomView: View {
     }
 
     private func look() {
-        let next = CampusScene.current
+        let campus = CampusStore.shared.current()
+        let next = CampusScene.withMechanic(campus)
         if next != scene { scene = next }
+        let found = RoomDrawers.current(campus)
+        if found != drawers { drawers = found }
+        let lines = RoomEvents.entries(CampusStore.shared.feed)
+        if lines != entries { entries = lines }
+        // A building that has gone leaves no drawer behind.
+        if !opened.isEmpty, !found.contains(where: { $0.id == opened }) { opened = "" }
+    }
+
+    /// Opens the drawer for what the pointer is over, or shuts the open one when the click was on the ground.
+    private func open(what: Hovered?) {
+        switch what {
+        case .building(let building, _): opened = opened == building.id ? "" : building.id
+        case .plot(let plot, _): opened = opened == plot.id ? "" : plot.id
+        case nil: opened = ""
+        }
+    }
+
+    // MARK: The drawer
+
+    /// The open drawer, over the right of the stage: everything Tokenmeter knows about one building or one
+    /// machine, in the eight sections, each figure with where it came from or why it is missing.
+    @ViewBuilder private var drawer: some View {
+        if let drawer = drawers.first(where: { $0.id == opened }) {
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 0) {
+                    drawerHead(drawer)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            ForEach(drawer.sections) { section in
+                                drawerSection(section)
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 16)
+                    }
+                }
+                .frame(width: 360)
+                .background(RoomColors.surface.opacity(0.98))
+                .overlay(alignment: .leading) { Rectangle().fill(RoomColors.ink.opacity(0.12)).frame(width: 1) }
+            }
+            .padding(.top, 44)
+            .transition(.move(edge: .trailing))
+        }
+    }
+
+    private func drawerHead(_ drawer: RoomDrawer) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Circle().fill(RoomColors.of(drawer.tone)).frame(width: 9, height: 9)
+                Text(drawer.title).font(.headline).foregroundStyle(RoomColors.ink)
+                Spacer(minLength: 0)
+                Button {
+                    opened = ""
+                } label: {
+                    Image(systemName: "xmark").font(.caption.weight(.bold))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(RoomColors.ink.opacity(0.6))
+                .help("Shut the drawer")
+            }
+            if !drawer.subtitle.isEmpty {
+                Text(drawer.subtitle).font(.caption).foregroundStyle(RoomColors.ink.opacity(0.6))
+            }
+            Text(drawer.state).font(.caption.weight(.medium)).foregroundStyle(RoomColors.of(drawer.tone))
+            if !drawer.badges.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(drawer.badges, id: \.self) { badge in
+                        Text(badge).font(.caption2.weight(.medium))
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(RoomColors.blue.opacity(0.18), in: Capsule())
+                            .foregroundStyle(RoomColors.blue)
+                    }
+                }
+            }
+            if !drawer.trouble.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(drawer.trouble).font(.caption.weight(.semibold)).foregroundStyle(RoomColors.amber)
+                    if !drawer.advice.isEmpty {
+                        Text(drawer.advice).font(.caption2).foregroundStyle(RoomColors.ink.opacity(0.75))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoomColors.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+        .padding(14)
+    }
+
+    private func drawerSection(_ section: DrawerSection) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(section.title.uppercased()).font(.caption2.weight(.bold))
+                .foregroundStyle(RoomColors.ink.opacity(0.45))
+            if !section.note.isEmpty {
+                Text(section.note).font(.caption2).foregroundStyle(RoomColors.ink.opacity(0.55))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if section.rows.isEmpty {
+                Text(section.empty).font(.caption2).foregroundStyle(RoomColors.grey)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(section.rows.enumerated()), id: \.offset) { _, row in
+                drawerRow(row)
+            }
+        }
+    }
+
+    private func drawerRow(_ row: DrawerRow) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(row.name).font(.caption).foregroundStyle(RoomColors.ink.opacity(0.6))
+                .frame(width: 128, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(row.text).font(.caption.weight(.medium))
+                        .foregroundStyle(row.known ? RoomColors.of(row.tone) : RoomColors.grey)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !row.pill.isEmpty {
+                        Text(row.pill).font(.caption2)
+                            .padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(RoomColors.of(row.tone).opacity(0.16), in: Capsule())
+                            .foregroundStyle(RoomColors.of(row.tone))
+                    }
+                }
+                if !row.detail.isEmpty {
+                    Text(row.detail).font(.caption2).foregroundStyle(RoomColors.ink.opacity(0.42))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { if !row.opens.isEmpty { opened = row.opens } }
+    }
+
+    // MARK: The activity feed
+
+    /// What just happened, newest first: the same events that move the campus, in words. Clicking a line opens
+    /// the drawer of the building it happened at.
+    @ViewBuilder private var feed: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("WHAT JUST HAPPENED").font(.caption.weight(.bold)).foregroundStyle(RoomColors.ink.opacity(0.5))
+            if entries.isEmpty {
+                Text("Nothing yet. A request starting, a queue forming, a model loading or a server going quiet all turn up here.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(entries) { entry in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(entry.time).font(.caption2.monospacedDigit()).foregroundStyle(RoomColors.ink.opacity(0.4))
+                    Circle().fill(RoomColors.of(entry.tone)).frame(width: 7, height: 7)
+                    Text(entry.text).font(.caption).foregroundStyle(RoomColors.ink.opacity(0.85))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    let id = entry.facility.isEmpty ? entry.machineID : entry.facility
+                    if drawers.contains(where: { $0.id == id }) { opened = id }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoomColors.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
     }
 
     // MARK: Painting the campus
@@ -225,7 +401,10 @@ struct MachineRoomView: View {
         context.fill(ground, with: .color(RoomColors.surface.opacity(plot.online ? 0.9 : 0.55)))
         context.stroke(ground, with: .color(tone.opacity(plot.online ? 0.55 : 0.3)),
                        style: StrokeStyle(lineWidth: 1.5, dash: plot.online ? [] : [5, 4]))
-
+        // The machine whose drawer is open.
+        if plot.id == opened {
+            context.stroke(ground, with: .color(RoomColors.ink.opacity(0.6)), lineWidth: 2.5)
+        }
     }
 
     /// A machine's name and figures, on the ground in front of its plot (or behind it, for a plot in the far
@@ -280,6 +459,20 @@ struct MachineRoomView: View {
         roof.addLine(to: corner(half, half, height))
         roof.addLine(to: corner(-half, half, height))
         roof.closeSubpath()
+
+        // The building whose drawer is open stands in a ring on the ground, so the drawer is clearly about it.
+        if building.id == opened {
+            var ring = Path()
+            let edge = half + 0.55
+            ring.move(to: corner(-edge, -edge))
+            ring.addLine(to: corner(edge, -edge))
+            ring.addLine(to: corner(edge, edge))
+            ring.addLine(to: corner(-edge, edge))
+            ring.closeSubpath()
+            context.fill(ring, with: .color(RoomColors.ink.opacity(0.07)))
+            context.stroke(ring, with: .color(RoomColors.ink.opacity(0.55)),
+                           style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+        }
 
         let lit = building.state == "loading" && clock > 0
             ? 0.4 + 0.35 * (0.5 + 0.5 * sin(clock * 3)) : building.lit
@@ -372,9 +565,10 @@ struct MachineRoomView: View {
         let plate = CGRect(x: at.x - size.width / 2 - 5, y: at.y - size.height - 3, width: size.width + 10, height: size.height + 3)
         context.fill(Path(roundedRect: plate, cornerRadius: 4), with: .color(RoomColors.background.opacity(0.82)))
         context.draw(name, at: at, anchor: .bottom)
-        // The figures belong to the pointer: spelling them out under every building at once would bury the
-        // campus in text.
-        if building.id == hoveredID {
+        // The figures belong to the pointer, and to the building whose drawer is open: spelling them out under
+        // every building at once would bury the campus in text.
+        let spelled = building.id == hoveredID || building.id == opened
+        if spelled {
             let caption = context.resolve(Text("\(building.engine) · \(building.caption)").font(.caption2)
                 .foregroundColor(RoomColors.ink.opacity(0.75)))
             let captionSize = caption.measure(in: CGSize(width: 320, height: 40))
@@ -385,7 +579,7 @@ struct MachineRoomView: View {
             context.draw(caption, at: over, anchor: .bottom)
         }
 
-        var above = CGPoint(x: at.x, y: at.y - size.height - (building.id == hoveredID ? 34 : 14))
+        var above = CGPoint(x: at.x, y: at.y - size.height - (spelled ? 34 : 14))
         for badge in building.badges {
             context.draw(Text(badge).font(.caption2.weight(.medium)).foregroundColor(RoomColors.blue),
                          at: above, anchor: .center)

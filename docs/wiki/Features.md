@@ -150,6 +150,27 @@ Point at a building or a plot for its figures, each with where it came from. A f
 
 Gizmo stands in as the mechanic: the bar at the top says the most serious thing the Doctor found and what to try, and a mark sits on the building it is about. Nothing is drawn or animated while the page isn't showing, and the Motion button stops everything moving (Reduce Motion does too).
 
+### The drawer
+
+![A building's drawer and the activity feed](../images/linux-machine-room-drawer.png)
+
+Click a building and its drawer opens over the right of the campus; click the ground, the building again or the ✕ to shut it. The building stands in a ring while its drawer is open. What the Doctor found sits at the top with the whole advice, and under it are eight sections:
+
+- **Overview:** the engine, its address, the machine, its state, and how much of the building the engine's reports allow the room to draw.
+- **Right now:** requests being answered, how many it serves at once, the queue, the writing and prompt speeds, how full the context is and how much came from the cache.
+- **Models loaded:** each model with what it is doing, its memory and its context.
+- **Performance, the last hour:** the requests Tokenmeter timed, the tokens they wrote, and the middle speed, first-token wait and queue wait.
+- **Memory and the machine:** the model's memory beside the machine's memory, graphics card, power and hottest sensor.
+- **Recent requests:** the last six, each with its tokens in and out, its speed and its wait for the first token.
+- **What this engine reports:** every figure the room could want, marked Reported, Last known, Not switched on, Not supported or Unavailable, with the source or the flag that turns it on. This is the answer to "why is that part of the building missing".
+- **The last hour:** the busiest moment, the longest queue, the fastest it wrote and how much of the time it was answering, from the room's own history.
+
+Click a plot for the machine's drawer instead: the engines on it (click one to open it), what the machine is doing and its last hour.
+
+### What just happened
+
+Under the campus is a feed of what changed, newest first: requests starting and finishing, a queue forming or clearing, a model loading or unloading, a server going quiet or coming back, and anything the Doctor finds. The lines use the campus's colours, and clicking one opens the drawer of the building it happened at. Only engines that count their requests raise request lines; for the others the feed says nothing rather than guess. It fills whether the page is open or not; the page shows the newest 24 lines.
+
 ## Menu bar (Mac) and widget (Linux)
 
 ![Menu bar](../images/mac-menubar.png)

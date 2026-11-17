@@ -507,16 +507,24 @@ extension TokenmeterService {
         /// has to paint it.
         let scene: CampusScene
         let campus: CampusState
-        /// The latest events, newest last, for the activity feed.
+        /// The latest events, newest last, for anything that wants them raw.
         let feed: [RoomEvent]
+        /// The feed as the page shows it, newest first.
+        let entries: [RoomEvents.Entry]
+        /// Everything there is to say about each building and plot, for the drawer: one per facility, one per
+        /// machine. Built here so the KDE drawer holds the same account as the Mac's.
+        let drawers: [RoomDrawer]
         /// The oldest moment still kept in memory, so the page knows how far back a replay can start without
         /// a file read; the replay route gives the whole recorded span.
         let recordedFrom: Date?
 
         @MainActor init() {
-            scene = CampusScene.current
-            campus = CampusStore.shared.current()
+            let campus = CampusStore.shared.current()
+            self.campus = campus
+            scene = CampusScene.withMechanic(campus)
             feed = CampusStore.shared.feed
+            entries = RoomEvents.entries(feed)
+            drawers = RoomDrawers.current(campus)
             recordedFrom = RoomRecorder.shared.recent.first?.at
         }
     }
