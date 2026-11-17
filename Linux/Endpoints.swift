@@ -138,6 +138,16 @@ extension TokenmeterService {
         endpoint.route("GET", "/gizmo") { _ in json(GizmoAnswer()) }
         // The machine room: every server as a room, for the KDE app to animate.
         endpoint.route("GET", "/room") { _ in json(MachineRoom.current) }
+        // The campus: the same machines and engines as facilities, each figure saying whether it may be drawn,
+        // with what just happened and the activity feed. The redesigned page reads this.
+        endpoint.route("GET", "/room/campus") { _ in json(CampusAnswer()) }
+        // The campus as it was: the recorded frames of a span, for the replay.
+        endpoint.route("GET", "/room/history") { request in
+            let minutes = request.value("minutes").flatMap(Double.init) ?? 60
+            let span = min(max(minutes, 1), Double(RoomRecorder.keepDays) * 24 * 60)
+            let now = Date()
+            return json(ReplayAnswer(from: now.addingTimeInterval(-span * 60), to: now))
+        }
         endpoint.route("POST", "/gizmo") { request in
             if let refusal = refusal(request) { return refusal }
             let fields = request.fields, gizmo = GizmoStore.shared
@@ -489,6 +499,37 @@ extension TokenmeterService {
         format.dateFormat = "EEEEE"
         return format
     }()
+
+    /// `GET /room/campus`: the campus as the redesigned Machine Room draws it. Every figure carries whether it
+    /// may be drawn and where it came from, so the KDE app leaves a part out rather than inventing it.
+    private struct CampusAnswer: Encodable {
+        let campus: CampusState
+        /// The latest events, newest last, for the activity feed.
+        let feed: [RoomEvent]
+        /// The oldest moment still kept in memory, so the page knows how far back a replay can start without
+        /// a file read; the replay route gives the whole recorded span.
+        let recordedFrom: Date?
+
+        @MainActor init() {
+            campus = CampusStore.shared.current()
+            feed = CampusStore.shared.feed
+            recordedFrom = RoomRecorder.shared.recent.first?.at
+        }
+    }
+
+    /// `GET /room/history?minutes=60`: the recorded frames of a span, oldest first, for the replay.
+    private struct ReplayAnswer: Encodable {
+        let from: Date, to: Date
+        let frames: [RoomFrame]
+        let recordedFrom: Date?
+
+        @MainActor init(from: Date, to: Date) {
+            self.from = from
+            self.to = to
+            frames = RoomRecorder.shared.frames(from: from, to: to)
+            recordedFrom = frames.first?.at
+        }
+    }
 
     /// `GET /gizmo`: the Gizmo page, with its sentences already written, since the rewards, missions and voice
     /// are worked out here by the same code as on the Mac. The KDE app draws Gizmo and lays the cards out.

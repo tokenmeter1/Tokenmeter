@@ -1,0 +1,304 @@
+import Foundation
+#if canImport(Combine)
+import Combine
+#endif
+
+/// One moment of the campus, small enough to keep: what each facility was doing and what each machine was
+/// like. Written only when something changed (and once every five minutes while anything is online), so the
+/// Machine Room can be replayed later. The queue, the busy desks, the models loaded and whether a server was
+/// answering are nowhere else in Tokenmeter's history, which is why this exists.
+struct RoomFrame: Codable, Equatable {
+    struct Facility: Codable, Equatable {
+        var id: String
+        var machine: String
+        var engine: String
+        /// "online", "loading", "stopping", "offline" or "failed".
+        var state: String
+        var models: [String] = []
+        /// Each left out when the engine didn't report it, so a replay shows the same gaps as the live room.
+        var active: Int?
+        var desks: Int?
+        var waiting: Int?
+        var served: Int?
+        var tps: Double?
+    }
+
+    struct Plot: Codable, Equatable {
+        var id: String
+        var name: String
+        var online: Bool
+        var gpu: Double?
+        var watts: Double?
+        var hottest: Double?
+        var throttling = false
+    }
+
+    var at: Date
+    var plots: [Plot] = []
+    var facilities: [Facility] = []
+
+    init(_ state: CampusState) {
+        at = state.at
+        plots = state.plots.map {
+            Plot(id: $0.id, name: $0.name, online: $0.online, gpu: $0.gpuPercent.value, watts: $0.watts.value,
+                 hottest: $0.hottestCelsius.value, throttling: $0.throttling)
+        }
+        facilities = state.facilities.map { facility in
+            Facility(id: facility.id, machine: facility.machine, engine: facility.engine, state: facility.connection,
+                     models: facility.modules.map(\.model),
+                     active: facility.active.known ? facility.active.value : nil,
+                     desks: facility.desks.known ? facility.desks.value : nil,
+                     waiting: facility.waiting.known ? facility.waiting.value : nil,
+                     served: facility.served.known ? facility.served.value : nil,
+                     tps: facility.throughput.known ? facility.throughput.value : nil)
+        }
+    }
+
+    /// Whether anything is running: without that, nothing is recorded between changes.
+    var anythingOnline: Bool { facilities.contains { $0.state == "online" || $0.state == "loading" } }
+
+    /// Whether this moment is worth a frame of its own next to `other`: anything counted changed, or the speed
+    /// moved by more than a few tokens a second. Speeds move at every poll, so comparing them exactly would
+    /// write a frame every two seconds and fill the history with noise.
+    func differs(from other: RoomFrame) -> Bool {
+        guard plots.count == other.plots.count, facilities.count == other.facilities.count else { return true }
+        for (plot, was) in zip(plots, other.plots) {
+            if plot.id != was.id || plot.online != was.online || plot.throttling != was.throttling { return true }
+            if Self.step(plot.gpu, 10) != Self.step(was.gpu, 10) { return true }
+            if Self.step(plot.watts, 10) != Self.step(was.watts, 10) { return true }
+            if Self.step(plot.hottest, 5) != Self.step(was.hottest, 5) { return true }
+        }
+        for (facility, was) in zip(facilities, other.facilities) {
+            if facility.id != was.id || facility.state != was.state || facility.models != was.models { return true }
+            if facility.active != was.active || facility.desks != was.desks { return true }
+            if facility.waiting != was.waiting || facility.served != was.served { return true }
+            if Self.step(facility.tps, 5) != Self.step(was.tps, 5) { return true }
+        }
+        return false
+    }
+
+    /// A figure rounded to a step, so small moves don't count as a change. Nil stays nil, which does.
+    private static func step(_ value: Double?, _ step: Double) -> Double? {
+        value.map { ($0 / step).rounded() * step }
+    }
+}
+
+// MARK: - The recorder
+
+/// Keeps the campus's history: a frame whenever the room changed. The live room never reads it; the replay
+/// (which feeds the recorded frames back through the same event step) does.
+@MainActor
+final class RoomRecorder: ObservableObject {
+    static let shared = RoomRecorder()
+    nonisolated static let keepDays = 14
+    /// Frames kept in the file at most; the oldest go first.
+    nonisolated static let limit = 120_000
+    /// Frames kept in memory, so a replay of the last few hours needs no file read.
+    static let memorySpan: TimeInterval = 6 * 3600
+    /// While anything is online, a frame at least this often even when nothing changed, so a replay knows the
+    /// room was still there.
+    static let heartbeat: TimeInterval = 300
+
+    /// The last few hours, oldest first.
+    @Published private(set) var recent: [RoomFrame] = []
+    private var lastWritten: RoomFrame?
+    private var unsaved: [RoomFrame] = []
+    private var pendingSave: Task<Void, Never>?
+
+    private static var url: URL { AppPaths.support.appendingPathComponent("room-history.jsonl") }
+    private static let writer = DispatchQueue(label: "tokenmeter.room.save", qos: .utility)
+
+    private init() {}
+
+    /// Records this moment if it is worth a frame. Called at every poll, from `EngineMonitor`, so the history
+    /// is kept whether or not the Machine Room is open.
+    func record(_ state: CampusState, now: Date = Date()) {
+        let frame = RoomFrame(state)
+        guard !frame.facilities.isEmpty || !frame.plots.isEmpty else { return }
+        if let last = lastWritten {
+            let due = now.timeIntervalSince(last.at) >= Self.heartbeat && frame.anythingOnline
+            guard frame.differs(from: last) || due else { return }
+        }
+        lastWritten = frame
+        recent.append(frame)
+        if let first = recent.firstIndex(where: { frame.at.timeIntervalSince($0.at) <= Self.memorySpan }), first > 0 {
+            recent.removeFirst(first)
+        }
+        unsaved.append(frame)
+        guard pendingSave == nil else { return }
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            self?.flush(wait: false)
+        }
+    }
+
+    /// Writes what hasn't been saved yet. Called from the recorder itself every ten seconds, and when the app
+    /// or the service stops.
+    func flush(wait: Bool) {
+        pendingSave?.cancel()
+        pendingSave = nil
+        let frames = unsaved
+        unsaved = []
+        guard !frames.isEmpty else { return }
+        let url = Self.url
+        if wait {
+            Self.writer.sync { Self.append(frames, to: url) }
+        } else {
+            Self.writer.async { Self.append(frames, to: url) }
+        }
+    }
+
+    /// The frames between two times, oldest first: from memory when the span is recent, else from the file.
+    func frames(from: Date, to: Date = Date()) -> [RoomFrame] {
+        let inMemory = recent.filter { $0.at >= from && $0.at <= to }
+        if let earliest = recent.first?.at, from >= earliest { return inMemory }
+        flush(wait: true)
+        let saved = Self.read(Self.url).filter { $0.at >= from && $0.at <= to }
+        let latest = saved.last?.at ?? .distantPast
+        return saved + inMemory.filter { $0.at > latest }
+    }
+
+    /// The oldest frame's time, so a replay knows how far back it can go; nil when nothing is recorded.
+    func earliest() -> Date? {
+        flush(wait: true)
+        return Self.read(Self.url).first?.at ?? recent.first?.at
+    }
+
+    // MARK: The file
+
+    private nonisolated static func append(_ frames: [RoomFrame], to url: URL) {
+        let encoder = StatusReport.encoder
+        var data = Data()
+        for frame in frames {
+            guard let line = try? encoder.encode(frame) else { continue }
+            data.append(line)
+            data.append(UInt8(ascii: "\n"))
+        }
+        guard !data.isEmpty else { return }
+        if let handle = try? FileHandle(forWritingTo: url) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+        } else {
+            try? data.write(to: url, options: .atomic)
+        }
+        prune(url)
+    }
+
+    /// Drops frames past `keepDays` or over the limit, rewriting the file when it did.
+    private nonisolated static func prune(_ url: URL) {
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? Int, size > 2_000_000 else { return }
+        let frames = read(url)
+        let earliest = Date().addingTimeInterval(-Double(keepDays) * 86_400)
+        var kept = frames.filter { $0.at >= earliest }
+        if kept.count > limit { kept.removeFirst(kept.count - limit) }
+        guard kept.count != frames.count else { return }
+        let encoder = StatusReport.encoder
+        var data = Data()
+        for frame in kept {
+            guard let line = try? encoder.encode(frame) else { continue }
+            data.append(line)
+            data.append(UInt8(ascii: "\n"))
+        }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    /// Every saved frame, oldest first.
+    private nonisolated static func read(_ url: URL) -> [RoomFrame] {
+        guard let data = try? Data(contentsOf: url) else { return [] }
+        let decoder = StatusReport.decoder
+        var frames: [RoomFrame] = []
+        for line in data.split(separator: UInt8(ascii: "\n")) {
+            guard let frame = try? decoder.decode(RoomFrame.self, from: Data(line)) else { continue }
+            frames.append(frame)
+        }
+        return frames.sorted { $0.at < $1.at }
+    }
+}
+
+// MARK: - The campus as it is now
+
+/// Holds the campus between polls: it builds the facilities from what the engines reported, works out what
+/// happened since the poll before, keeps the activity feed, and hands each moment to the recorder. Both the
+/// Mac app's Machine Room and the Linux service's `/room/campus` read it, so they draw the same thing.
+@MainActor
+final class CampusStore: ObservableObject {
+    static let shared = CampusStore()
+    /// Where the user's own concurrency numbers are kept, by endpoint ("127.0.0.1:8080"). The engine editor
+    /// writes them; until it does, the desk count falls back to what the engine or the room has seen.
+    static let concurrencyKey = "facilityConcurrency"
+
+    @Published private(set) var state = CampusState(at: Date())
+    /// The latest events, newest last, for the activity feed.
+    @Published private(set) var feed: [RoomEvent] = []
+    /// The most requests each facility has been seen answering at once, for engines that never report a limit.
+    private var peaks: [String: Int] = [:]
+
+    private init() {}
+
+    /// Builds the campus from this machine's report and the connected machines'.
+    @discardableResult
+    func refresh(here: StatusReport, others: [(id: String, report: StatusReport, online: Bool)],
+                 configured: [String: Int] = [:], now: Date = Date()) -> CampusState {
+        let previous = state.facilities.isEmpty && state.plots.isEmpty ? nil : state
+        let before = Dictionary(state.facilities.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var campus = CampusState(at: now)
+        campus.plots = [Facility.plot(here, id: "here", remote: false, now: now)]
+        campus.facilities = Facility.facilities(here, machineID: "here", previous: before, peaks: peaks,
+                                                configured: configuredDesks(here, "here", configured), now: now)
+        for other in others {
+            campus.plots.append(Facility.plot(other.report, id: other.id, remote: true, online: other.online, now: now))
+            campus.facilities += Facility.facilities(other.report, machineID: other.id, previous: before, peaks: peaks,
+                                                     configured: configuredDesks(other.report, other.id, configured), now: now)
+        }
+        for facility in campus.facilities {
+            if let active = facility.active.value, active > peaks[facility.id] ?? 0 { peaks[facility.id] = active }
+        }
+        // A facility nothing has seen for a while is forgotten, so its peak doesn't outlive the engine.
+        let known = Set(campus.facilities.map(\.id))
+        peaks = peaks.filter { known.contains($0.key) }
+
+        campus.events = RoomEvents.between(previous, campus)
+        state = campus
+        if !campus.events.isEmpty {
+            feed += campus.events
+            if feed.count > RoomEvents.keep { feed.removeFirst(feed.count - RoomEvents.keep) }
+        }
+        RoomRecorder.shared.record(campus, now: now)
+        return campus
+    }
+
+    /// This machine and the connected ones, read from the live stores. Called at every poll by `EngineMonitor`,
+    /// so the recorder keeps the history and the feed fills whether the page is open or not.
+    @discardableResult
+    func sample(now: Date = Date()) -> CampusState {
+        var here = StatusReport.current(history: false)
+        here.doctor = DoctorStore.shared.findings
+        let others = FleetStore.shared.peers.compactMap { peer in
+            peer.report.map { (id: peer.address, report: $0, online: peer.isOnline) }
+        }
+        return refresh(here: here, others: others, now: now)
+    }
+
+    /// The campus for a page that has just asked: what the last poll built, rebuilt when that is older than a
+    /// poll or two (the monitor slows down while no window is open).
+    func current(now: Date = Date()) -> CampusState {
+        guard now.timeIntervalSince(state.at) <= 5, !(state.plots.isEmpty && state.facilities.isEmpty) else {
+            return sample(now: now)
+        }
+        return state
+    }
+
+    /// The user's concurrency numbers, as facility ids.
+    private func configuredDesks(_ report: StatusReport, _ machineID: String, _ given: [String: Int]) -> [String: Int] {
+        var found = given
+        let saved = Prefs.defaults.dictionary(forKey: Self.concurrencyKey) as? [String: Int] ?? [:]
+        guard !saved.isEmpty else { return found }
+        for card in report.servers {
+            let endpoint = "\(card.host):\(card.port)"
+            guard let desks = saved[endpoint] ?? saved["\(report.host):\(card.port)"] else { continue }
+            found[Facility.id(machine: machineID, host: card.host, port: card.port, engine: card.engine)] = desks
+        }
+        return found
+    }
+}
