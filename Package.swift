@@ -14,6 +14,8 @@ let sources = [
     "App/AlertRules.swift",
     "App/Alerts.swift",
     "App/CampusPainter.swift",
+    "App/RoomInside.swift",
+    "App/RoomInsidePainter.swift",
     "App/CampusScene.swift",
     "App/CloudPricing.swift",
     "App/CommandLine.swift",

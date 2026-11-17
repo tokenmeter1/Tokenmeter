@@ -21,6 +21,9 @@ struct RoomEvent: Codable, Equatable, Identifiable {
     var text: String = ""
     /// 0 ordinary, 1 worth knowing, 2 slowing things down, 3 serious.
     var severity: Int = 0
+    /// For a request that started or finished: how many requests the engine was answering afterwards, when it
+    /// says. The inside of a building uses it to pick the desk a courier goes to.
+    var level: Int?
 
     var id: String { "\(kind)|\(facility)|\(subject)|\(at.timeIntervalSince1970)" }
 }
@@ -40,9 +43,10 @@ enum RoomEvents {
         let facilitiesBefore = Dictionary(before.facilities.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         func event(_ kind: String, _ facility: FacilityState, _ subject: String, count: Int = 1, _ text: String,
-                   severity: Int = 0) -> RoomEvent {
+                   severity: Int = 0, level: Int? = nil) -> RoomEvent {
             RoomEvent(kind: kind, at: now, facility: facility.id, machineID: facility.machineID,
-                      machine: facility.machine, subject: subject, count: count, text: text, severity: severity)
+                      machine: facility.machine, subject: subject, count: count, text: text, severity: severity,
+                      level: level)
         }
 
         for facility in after.facilities {
@@ -98,14 +102,16 @@ enum RoomEvents {
                     : activeNow != nil && activeWas != nil ? max(0, activeWas! - activeNow!) : 0
                 if finished > 0 {
                     events.append(event("requestFinished", facility, subject, count: finished,
-                                        "\(finished) \(finished == 1 ? "request" : "requests") finished"))
+                                        "\(finished) \(finished == 1 ? "request" : "requests") finished",
+                                        level: activeNow))
                 }
                 // Requests that started: what the active count gained, plus what finished in between.
                 if let activeNow, let activeWas {
                     let started = max(0, activeNow - activeWas) + (servedNow != nil ? finished : 0)
                     if started > 0 {
                         events.append(event("requestStarted", facility, subject, count: started,
-                                            "\(started) \(started == 1 ? "request" : "requests") started"))
+                                            "\(started) \(started == 1 ? "request" : "requests") started",
+                                            level: activeNow))
                     }
                 }
                 // The queue.
