@@ -28,6 +28,9 @@ struct AgentReporter: Identifiable {
         case hookScript(agent: String, settings: URL)
         /// Lines at the end of a settings file, between two marker comments.
         case textBlock(file: URL, lines: String)
+        /// A marked block of loader patch entries in every profile's cordis.patch.yml under `profiles` (DeepSeek
+        /// Harness keeps one patch layer per profile).
+        case profilePatches(profiles: URL, lines: String)
     }
 
     /// The name the agent reports under, such as "oh-my-pi".
@@ -48,6 +51,7 @@ struct AgentReporter: Identifiable {
         case .none: return files[0].url
         case .hookScript(_, let settings): return settings
         case .textBlock(let file, _): return file
+        case .profilePatches(let profiles, _): return profiles
         }
     }
 
@@ -77,8 +81,53 @@ struct AgentReporter: Identifiable {
             hooked("mistral-vibe", "Mistral Vibe", folder: ".vibe", settings: ".vibe/hooks.toml",
                    coverage: "Partial: each reply's tokens, read from the session's journal at the end of a turn, without times. Tasks and tools.",
                    after: "Requests count when the active model's provider is a server Tokenmeter watches."),
+            AgentReporter(id: "pi", title: "Pi", home: home.appendingPathComponent(".pi"),
+                          files: [File(url: home.appendingPathComponent(".pi/agent/extensions/tokenmeter.ts"),
+                                       source: AgentReporterSources.pi + "\n")],
+                          coverage: "Every request: server, tokens, time and the wait for the first token. Tasks, tools and compaction.",
+                          afterInstall: "Restart Pi."),
+            AgentReporter(id: "opencode", title: "OpenCode", home: home.appendingPathComponent(".config/opencode"),
+                          files: [File(url: home.appendingPathComponent(".config/opencode/plugins/tokenmeter.ts"),
+                                       source: AgentReporterSources.openCode + "\n")],
+                          coverage: "Every request: server, tokens, time and the wait for the first token. Tasks, tools, retries and compaction. OpenCode 2 only.",
+                          afterInstall: "Restart OpenCode."),
+            AgentReporter(id: "openclaw", title: "OpenClaw", home: home.appendingPathComponent(".openclaw"),
+                          files: [
+                              File(url: home.appendingPathComponent(".openclaw/extensions/tokenmeter/index.ts"),
+                                   source: AgentReporterSources.openClaw + "\n"),
+                              File(url: home.appendingPathComponent(".openclaw/extensions/tokenmeter/package.json"),
+                                   source: AgentReporterSources.openClawPackage + "\n"),
+                              File(url: home.appendingPathComponent(".openclaw/extensions/tokenmeter/openclaw.plugin.json"),
+                                   source: AgentReporterSources.openClawManifest + "\n"),
+                          ],
+                          coverage: "Every request: server, tokens, time and the wait for the first byte; tokens arrive when a run ends. Tasks, tools and compaction.",
+                          afterInstall: "Run `openclaw plugins enable tokenmeter` and `openclaw config set plugins.entries.tokenmeter.hooks.allowConversationAccess true` (the tokens are read from the run's messages), then restart the gateway."),
+            AgentReporter(id: "hermes", title: "Hermes Agent", home: home.appendingPathComponent(".hermes"),
+                          files: [
+                              File(url: home.appendingPathComponent(".hermes/plugins/tokenmeter/__init__.py"),
+                                   source: AgentReporterSources.hermes + "\n"),
+                              File(url: home.appendingPathComponent(".hermes/plugins/tokenmeter/plugin.yaml"),
+                                   source: AgentReporterSources.hermesManifest + "\n"),
+                          ],
+                          coverage: "Every request: server, tokens, time and the wait for the first token. Tasks, tools, retries and compaction.",
+                          afterInstall: "Run `hermes plugins enable tokenmeter`, then restart Hermes."),
+            AgentReporter(id: "deepseek-harness", title: "DeepSeek Harness", home: home.appendingPathComponent(".dsh"),
+                          files: [File(url: deepSeekPlugin, source: AgentReporterSources.deepSeekHarness + "\n")],
+                          hookup: .profilePatches(profiles: home.appendingPathComponent(".dsh/profiles"), lines: """
+                              - insert:
+                                  - id: tokenmeter
+                                    name: '\(deepSeekPlugin.path)'
+                                    config: {}
+                              """),
+                          coverage: "Every request to a server through its OpenAI-compatible providers: server, tokens, time and the wait for the first token. Turns, tools, retries and compaction.",
+                          afterInstall: "Restart dsh. A profile made after installing needs Install again."),
         ]
     }()
+
+    /// DeepSeek Harness loads its plugin by path, from its own folder.
+    static var deepSeekPlugin: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".dsh/tokenmeter/tokenmeter.mjs")
+    }
 
     /// Where the shared hook script goes: Tokenmeter's own folder, next to the reports.
     static var hookScript: URL {
@@ -102,6 +151,10 @@ struct AgentReporter: Identifiable {
             let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
             guard text.contains(Self.blockStart) else { return .notInstalled }
             if Self.replacingBlock(in: text, with: lines) != text { outdated = true }
+        case .profilePatches(let profiles, let lines):
+            let texts = Self.profilePatchFiles(in: profiles).map { (try? String(contentsOf: $0, encoding: .utf8)) ?? "" }
+            guard texts.contains(where: { $0.contains(Self.blockStart) }) else { return .notInstalled }
+            if texts.contains(where: { Self.addingPatch(in: $0, lines: lines) != $0 }) { outdated = true }
         }
         return outdated ? .outdated : .installed
     }
@@ -116,6 +169,12 @@ struct AgentReporter: Identifiable {
         case .none: break
         case .hookScript(let agent, _): try Self.runHookScript("install", agent)
         case .textBlock(let file, let lines): try Self.edit(file) { Self.replacingBlock(in: $0, with: lines) }
+        case .profilePatches(let profiles, let lines):
+            let patches = Self.profilePatchFiles(in: profiles)
+            guard !patches.isEmpty else {
+                throw Failure(message: "DeepSeek Harness has no profile yet: run dsh once, then install again.")
+            }
+            for patch in patches { try Self.edit(patch) { Self.addingPatch(in: $0, lines: lines) } }
         }
     }
 
@@ -125,6 +184,8 @@ struct AgentReporter: Identifiable {
         case .hookScript(let agent, _): try Self.runHookScript("remove", agent)
         case .textBlock(let file, _):
             if FileManager.default.fileExists(atPath: file.path) { try Self.edit(file) { Self.replacingBlock(in: $0, with: nil) } }
+        case .profilePatches(let profiles, _):
+            for patch in Self.profilePatchFiles(in: profiles) { try Self.edit(patch) { Self.removingPatch(in: $0) } }
         }
         for file in files where !file.shared && FileManager.default.fileExists(atPath: file.url.path) {
             try FileManager.default.removeItem(at: file.url)
@@ -173,6 +234,39 @@ struct AgentReporter: Identifiable {
         let body = lines.hasSuffix("\n") ? lines : lines + "\n"
         let kept = rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "" : (rest.hasSuffix("\n") ? rest : rest + "\n") + "\n"
         return kept + blockStart + "\n" + body + blockEnd + "\n"
+    }
+
+    /// The patch file of each profile folder under `profiles`: those dsh has made, and so will read.
+    static func profilePatchFiles(in profiles: URL) -> [URL] {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: profiles, includingPropertiesForKeys: nil)) ?? []
+        return folders.filter { FileManager.default.fileExists(atPath: $0.appendingPathComponent("package.json").path) }
+            .map { $0.appendingPathComponent("cordis.patch.yml") }
+            .sorted { $0.path < $1.path }
+    }
+
+    /// A patch list with the marked entries in it. dsh writes a new profile's list as `[]`, which can't take more
+    /// entries below it, so an empty list loses that line.
+    static func addingPatch(in text: String, lines: String) -> String {
+        let rest = replacingBlock(in: text, with: nil)
+        let entries = rest.split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty && !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+        var base = rest
+        if entries.count == 1, entries[0].trimmingCharacters(in: .whitespaces) == "[]" {
+            base = rest.split(separator: "\n", omittingEmptySubsequences: false)
+                .filter { $0.trimmingCharacters(in: .whitespaces) != "[]" }.joined(separator: "\n")
+        }
+        return replacingBlock(in: base, with: lines)
+    }
+
+    /// The patch list without the marked entries; an empty list goes back to `[]`.
+    static func removingPatch(in text: String) -> String {
+        let rest = replacingBlock(in: text, with: nil)
+        let entries = rest.split(separator: "\n").filter {
+            let line = $0.trimmingCharacters(in: .whitespaces)
+            return !line.isEmpty && !line.hasPrefix("#")
+        }
+        guard entries.isEmpty, text.contains(blockStart) else { return rest }
+        return (rest.hasSuffix("\n") || rest.isEmpty ? rest : rest + "\n") + "[]\n"
     }
 
     private static func edit(_ file: URL, _ change: (String) -> String) throws {

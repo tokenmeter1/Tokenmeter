@@ -1,0 +1,13 @@
+name: tokenmeter
+version: "1.0"
+description: Reports each model request's server, model, tokens and timing to Tokenmeter. Never reads prompts or replies.
+provides_hooks:
+  - pre_api_request
+  - post_api_request
+  - api_request_error
+  - pre_llm_call
+  - post_llm_call
+  - agent_loop_stopped
+  - pre_tool_call
+  - post_tool_call
+  - post_compaction

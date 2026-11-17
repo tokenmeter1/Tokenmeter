@@ -1,0 +1,7 @@
+{
+  "id": "tokenmeter",
+  "name": "Tokenmeter",
+  "description": "Reports each model request's server, model, tokens and timing to Tokenmeter. Never reads prompts or replies.",
+  "activation": { "onStartup": true },
+  "configSchema": { "type": "object", "additionalProperties": false }
+}
