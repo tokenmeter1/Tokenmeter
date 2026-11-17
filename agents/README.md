@@ -13,14 +13,43 @@ report every request without checking where it went. A report never contains a p
 
 ## Agents
 
-| Agent | Reporter | Install |
-| --- | --- | --- |
-| [oh-my-pi](https://github.com/can1357/oh-my-pi) | [`oh-my-pi/tokenmeter.ts`](oh-my-pi/tokenmeter.ts) | Settings → Agents → Install, or copy the file to `~/.omp/agent/extensions/` |
+| Agent | Reporter | What it reports | Install |
+| --- | --- | --- | --- |
+| [oh-my-pi](https://github.com/can1357/oh-my-pi) | [`oh-my-pi/tokenmeter.ts`](oh-my-pi/tokenmeter.ts), an extension | Every request with the wait for the first token; tasks, tools, retries, compaction | Settings → Agents, or copy the file to `~/.omp/agent/extensions/` |
+| [Claude Code](https://code.claude.com) | [`hooks/tokenmeter_hook.py`](hooks/tokenmeter_hook.py) on its hooks | Each reply's tokens and time from the session transcript, no wait for the first token; tasks, tools, compaction | Settings → Agents, or `python3 tokenmeter_hook.py install claude-code` |
+| [Codex](https://github.com/openai/codex) | the same script on its model-request hooks | Every request's tokens and time, no wait for the first token; tasks, tools, retries, compaction | Settings → Agents, or `… install codex`, then approve the hooks when Codex asks |
+| [GitHub Copilot CLI](https://github.com/github/copilot-cli) | the same script on its hooks | Each model call's tokens and time from the session's `events.jsonl` when the agent stops; tasks, tools | Settings → Agents, or `… install copilot-cli` |
+| [Mistral Vibe](https://github.com/mistralai/mistral-vibe) | the same script on its `hooks.toml` hooks | Partial: each reply's tokens from the session journal at the end of a turn, without times; tasks, tools | Settings → Agents, or `… install mistral-vibe` |
 
-To add an agent that has an extension or hook system, write a reporter for it under `agents/<agent>/`, run
-`scripts/embed-agents.sh` (and add the file to it) and list the agent in `AgentReporter.all`
-(`App/AgentInstaller.swift`), so Settings can install it. Nothing else in the app changes: every reporter
-writes the same lines.
+Requests to a server Tokenmeter doesn't watch are ignored, so each agent counts only when it talks to a local (or
+watched) server: Claude Code through `ANTHROPIC_BASE_URL`, Codex through a `model_providers` entry with a `base_url`
+or its `--oss` providers, Copilot CLI through `COPILOT_PROVIDER_BASE_URL`, Vibe through the active model's provider.
+
+### The hook script
+
+Claude Code, Codex, Copilot CLI and Vibe run commands on their hooks rather than loading extensions, so they share
+one script, [`hooks/tokenmeter_hook.py`](hooks/tokenmeter_hook.py) (Python 3.8 or newer, standard library only).
+Settings copies it to `~/.tokenmeter/agents/tokenmeter_hook.py` and runs it with `install <agent>`, which adds its
+hooks to the agent's settings next to the hooks already there:
+
+| Agent | Settings it changes | Hooks |
+| --- | --- | --- |
+| Claude Code | `~/.claude/settings.json` (`CLAUDE_CONFIG_DIR`) | `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`, `PreCompact`, `PostCompact`, `SubagentStop`, `Stop`, `StopFailure`, `SessionEnd`, all `async` |
+| Codex | `~/.codex/hooks.json` (`CODEX_HOME`) | `PreModelRequest`, `PostModelRequest`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostCompact`, `Stop`, all `async` |
+| Copilot CLI | its own `~/.copilot/hooks/tokenmeter.json` (`COPILOT_HOME`) | `userPromptSubmitted`, `preToolUse`, `postToolUse`, `postToolUseFailure`, `agentStop`, `sessionEnd` |
+| Mistral Vibe | `~/.vibe/hooks.toml` (`VIBE_HOME`), between two marker comments | `pre_agent`, `post_agent`, `pre_tool`, `post_tool` |
+
+`remove <agent>` takes them out again and `status <agent>` prints whether they are in. A hook run reads the event
+on stdin, prints nothing and always exits 0. What a session's hooks need to remember between runs (how far the
+transcript was read, when a request started) is kept in `~/.tokenmeter/reports/.state/` and forgotten after a week.
+`python3 agents/hooks/test_tokenmeter_hook.py` checks the script against made-up events of each agent.
+
+### Adding an agent
+
+To add an agent that has an extension or hook system, write a reporter for it under `agents/<agent>/` (or teach
+the hook script its hooks), run `scripts/embed-agents.sh` (and add the file to it) and list the agent in
+`AgentReporter.all` (`App/AgentInstaller.swift`), so Settings can install it. Nothing else in the app changes:
+every reporter writes the same lines.
 
 ## Sending reports
 

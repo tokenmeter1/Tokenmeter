@@ -285,7 +285,7 @@ Flickable {
 
         Section {
             title: "Coding Agents"
-            note: "A reporter is a small extension that tells Tokenmeter about each request the agent makes: the server, the model, the tokens and the wait for the first token. Tokenmeter then counts those tokens under the agent's name and shows its requests on the Monitor page. Prompts and replies are never written. Restart the agent after installing.\n\nAny agent or script can report by adding lines to a file in the reports folder. The format is described in agents/README.md of the Tokenmeter repository."
+            note: "A reporter is a small extension or a set of hooks that tells Tokenmeter about each request the agent makes: the server, the model, the tokens and the time it took. Tokenmeter then counts those tokens under the agent's name and shows its requests on the Monitor and Sessions pages. Prompts and replies are never written. Hooks run python3. Restart the agent after installing.\n\nAny agent or script can report by adding lines to a file in the reports folder. The format is described in agents/README.md of the Tokenmeter repository."
             Repeater {
                 model: backend.agents.reporters || []
                 RowLayout {
@@ -302,7 +302,9 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: 2
                         Label { text: modelData.title }
+                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.coverage || ""; font.pixelSize: 11; opacity: 0.6; visible: text !== "" }
                         Label { text: page.tilde(modelData.file); font.pixelSize: 11; opacity: 0.6; visible: modelData.state !== "missing" }
+                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.afterInstall || ""; font.pixelSize: 11; opacity: 0.6; visible: modelData.state === "installed" && text !== "" }
                     }
                     Label { text: "Not found on this computer"; opacity: 0.6; visible: modelData.state === "missing" }
                     Label { text: "Reporting"; color: Format.gizmo.green; visible: modelData.state === "installed" }
