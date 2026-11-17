@@ -14,15 +14,16 @@ final class EngineMonitor: ObservableObject {
     private let kapitsa = KapitsaEngine()
     private let omlx = OMLXEngine()
     /// The engines read over HTTP, in the order they claim ports on this Mac. Several default to port 8000
-    /// (oMLX, MTPLX, Splash, vLLM, and Lemonade before 2026), llama.cpp, NInfer, Basalt and the Strata app share 8080 with
+    /// (oMLX, MTPLX, Splash, vLLM, and Lemonade before 2026), llama.cpp, NInfer, Adamant, Basalt and the Strata app share 8080 with
     /// Kapitsa (`strata serve` uses 8095), LM Studio uses
     /// 1234, Ollama 11434 and Lemonade 13305; each identifies its own server by how it answers, and a port one
     /// engine claimed is skipped by the ones after it. Lemonade comes before llama.cpp because it claims the ports
-    /// of the `llama-server` processes it runs for its models, and Basalt and Strata because they answer llama.cpp's
-    /// /props and /slots too.
+    /// of the `llama-server` processes it runs for its models, and Adamant, Basalt and Strata because they answer
+    /// llama.cpp's /props and /slots too. Adamant answers exactly like Basalt and comes first; the two split servers on
+    /// this machine by their GPUs (see `AdamantEngine`).
     /// Kapitsa, oMLX, MTPLX and Splash run on Apple silicon only: off a Mac they find nothing locally and read the
     /// Macs added as engines. `KapitsaRemoteEngine` reads Kapitsa servers on other machines, and has no local ports.
-    private let http: [HTTPEngine] = [MTPLXEngine(), SplashEngine(), VLLMEngine(), LemonadeEngine(), NinferEngine(), BasaltEngine(), StrataEngine(), LlamaCppEngine(), LMStudioEngine(), OllamaEngine(),
+    private let http: [HTTPEngine] = [MTPLXEngine(), SplashEngine(), VLLMEngine(), LemonadeEngine(), NinferEngine(), AdamantEngine(), BasaltEngine(), StrataEngine(), LlamaCppEngine(), LMStudioEngine(), OllamaEngine(),
                                       KapitsaRemoteEngine()]
 
     init() { engines = [kapitsa, omlx] + http }

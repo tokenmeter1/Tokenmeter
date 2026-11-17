@@ -2,7 +2,7 @@
 
 **See how fast your local AI models run, and how many tokens you use.**
 
-Tokenmeter watches the LLM servers on your computer (Kapitsa, oMLX, MTPLX, Splash, vLLM, llama.cpp, LM Studio, Ollama, Lemonade, NInfer, Basalt, Strata) and shows their speed, GPU load and memory live, and counts every token they read and write. A Servers page per machine shows what each computer draws and how hard it works. It loads no models itself, so it works however you start your servers.
+Tokenmeter watches the LLM servers on your computer (Kapitsa, oMLX, MTPLX, Splash, vLLM, llama.cpp, LM Studio, Ollama, Lemonade, NInfer, Adamant, Basalt, Strata) and shows their speed, GPU load and memory live, and counts every token they read and write. A Servers page per machine shows what each computer draws and how hard it works. It loads no models itself, so it works however you start your servers.
 
 It runs on **macOS** (menu bar app) and **Linux** (KDE app and Plasma widget).
 

@@ -18,6 +18,7 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
     case ninfer
     case strata
     case basalt
+    case adamant
 
     var id: String { rawValue }
     var displayName: String {
@@ -34,12 +35,13 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
         case .ninfer: return "NInfer"
         case .strata: return "Strata"
         case .basalt: return "Basalt"
+        case .adamant: return "Adamant"
         }
     }
     /// The port the engine serves on unless told otherwise.
     var defaultPort: Int {
         switch self {
-        case .kapitsa, .llamacpp, .ninfer, .basalt: return 8080
+        case .kapitsa, .llamacpp, .ninfer, .basalt, .adamant: return 8080
         case .strata: return 8095
         case .omlx, .mtplx, .splash, .vllm: return 8000
         case .lmstudio: return 1234
@@ -93,6 +95,12 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
             return "Basalt runs on Linux or Windows with an NVIDIA Blackwell GPU: add it by that machine's address (start it with --host 0.0.0.0). Figures come from its /health and /metrics. Add the API key if it was started with --api-key."
             #else
             return "Figures come from Basalt's /health and /metrics: live speed, slots, totals, recent requests, experts in VRAM and on disk, model swaps and the GPUs. Add the API key if it was started with --api-key."
+            #endif
+        case .adamant:
+            #if os(macOS)
+            return "Adamant runs on Linux or Windows with an NVIDIA RTX 40 or 30-series (Ada or Ampere) GPU: add it by that machine's address (start it with --host 0.0.0.0). Figures come from its /health and /metrics, as for Basalt. Add the API key if it was started with --api-key."
+            #else
+            return "Figures come from Adamant's /health and /metrics, as for Basalt: live speed, slots, totals, recent requests, experts in VRAM, on a peer GPU and on disk, model swaps and the GPUs. Add the API key if it was started with --api-key."
             #endif
         }
     }
