@@ -603,12 +603,13 @@ struct MachineRoomView: View {
             Text(drawer.state).font(.caption.weight(.medium)).foregroundStyle(RoomColors.of(drawer.tone))
             // A building can be entered: the same as a double-click on it.
             if insides.contains(where: { $0.id == drawer.id }) {
-                Button("Go inside") { enter(drawer.id) }
+                // The one thing to do from here, so it is the one filled button in the drawer.
+                Button("Go inside  →") { enter(drawer.id) }
                     .buttonStyle(.plain)
-                    .font(.caption.weight(.medium))
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(RoomColors.ink.opacity(0.2)))
-                    .foregroundStyle(RoomColors.ink.opacity(0.85))
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(RoomColors.blue, in: RoundedRectangle(cornerRadius: 8))
+                    .foregroundStyle(RoomColors.color("#0B111E"))
             }
             if !drawer.badges.isEmpty {
                 HStack(spacing: 6) {
