@@ -740,6 +740,20 @@ enum Tests {
         let one = RequestServers.only("192.168.1.242:8000", rows: [a, b], activity: activity)
         equal(one.rows.map(\.model), ["m2"], "only that server's rows")
         equal(one.activity["2026-11-16"]?.keys.sorted(), ["omlx:x:8000"], "only its models' activity")
+
+        // Idle servers tie at no busy time; they keep name order however the dictionary comes back.
+        var idle: [String: ServerActivity] = [:]
+        for name in ["zeta", "Alpha", "mid", "beta", "omega", "kappa"] {
+            idle["omlx:\(name):8000"] = ServerActivity(engine: "oMLX", model: name, port: 8000, up: 600, busy: 0)
+        }
+        idle["omlx:busy:8000"] = ServerActivity(engine: "oMLX", model: "busy", port: 8000, up: 600, busy: 30)
+        let want = ["busy", "Alpha", "beta", "kappa", "mid", "omega", "zeta"]
+        for _ in 0..<20 {
+            let shuffled = Dictionary(uniqueKeysWithValues: idle.shuffled())
+            let order = RequestAnalysis(rows: [], activity: ["2026-11-16": shuffled], since: nil).servers.map(\.activity.model)
+            if order != want { return equal(order, want, "busiest first, then idle servers by name") }
+        }
+        checks += 1
     }
 
     static func cloudMatch() {

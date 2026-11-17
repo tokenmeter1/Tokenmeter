@@ -442,6 +442,15 @@ struct RequestAnalysis {
     var wattHours = 0.0
     var tokensPerWattHour: Double?
 
+    /// Busiest first; servers equally busy (idle ones at zero above all) stay in name order, so the table doesn't
+    /// shuffle them each time it refreshes.
+    static func busierFirst(_ a: Server, _ b: Server) -> Bool {
+        if a.activity.busy != b.activity.busy { return a.activity.busy > b.activity.busy }
+        let left = (a.activity.model.lowercased(), a.activity.engine.lowercased(), a.activity.port, a.id)
+        let right = (b.activity.model.lowercased(), b.activity.engine.lowercased(), b.activity.port, b.id)
+        return left < right
+    }
+
     private static let bucketEdges: [(limit: Int, label: String)] = [
         (1_000, "under 1K"), (4_000, "1K–4K"), (16_000, "4K–16K"), (64_000, "16K–64K"), (Int.max, "over 64K"),
     ]
@@ -494,10 +503,11 @@ struct RequestAnalysis {
         }
         tokensPerWattHour = all.tokensPerWattHour
         servers = byServer.map { Server(id: $0.key, activity: $0.value) }.filter { $0.activity.up >= 60 }
-            .sorted { $0.activity.busy > $1.activity.busy }
+            .sorted(by: Self.busierFirst)
 
-        models = byModel.values.sorted { $0.requests > $1.requests }
-        clients = byClient.values.sorted { $0.requests > $1.requests }
+        // Ties fall back to the name: the dictionaries above come back in a different order on every refresh.
+        models = byModel.values.sorted { ($0.requests, $1.id) > ($1.requests, $0.id) }
+        clients = byClient.values.sorted { ($0.requests, $1.id) > ($1.requests, $0.id) }
         self.buckets = buckets.filter { $0.group.requests > 0 }
 
         // The trend follows the five busiest models, so the chart stays readable.
