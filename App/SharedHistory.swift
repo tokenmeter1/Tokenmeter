@@ -34,6 +34,8 @@ struct SharedHistory: Codable {
     var rows: [LoggedRequest]
     /// Gizmo's choices, seen awards and missions, so connected machines show one Gizmo. Missing from older versions.
     var gizmo: GizmoShare?
+    /// The notes of changes made on that machine, for its history chart and comparisons. Missing from older versions.
+    var markers: [ChangeMarker]?
 
     static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -56,7 +58,7 @@ struct SharedHistory: Codable {
         if rows.count > rowLimit { rows.removeFirst(rows.count - rowLimit) }
         return SharedHistory(host: StatusReport.machineName, days: UsageStore.shared.days, servers: UsageStore.shared.servers,
                              activity: ActivityStore.shared.days, rows: rows,
-                             gizmo: GizmoStore.shared.share)
+                             gizmo: GizmoStore.shared.share, markers: MarkerStore.shared.markers)
     }
 
     /// Adds the route to the status endpoint. It refuses everyone until the setting is on.
@@ -286,6 +288,32 @@ extension FleetStore {
             }
             return row
         }
+    }
+
+    /// The change notes of the machines in `scope` that share their history (this machine's own come from
+    /// `MarkerStore`), with their servers named as this machine knows them and the machine's name on each.
+    func markers(_ scope: MachineScope) -> [ChangeMarker] {
+        let addresses: [String]
+        switch resolved(scope) {
+        case .here: return []
+        case .machine(let address): addresses = [address]
+        case .all: addresses = peers.map(\.address)
+        }
+        var found: [ChangeMarker] = []
+        for address in addresses {
+            guard let history = histories[address], let peer = peers.first(where: { $0.address == address }) else { continue }
+            let host = peer.report?.host ?? history.host
+            let known = UsageStore.shared.servers
+            for var marker in history.markers ?? [] {
+                if let server = marker.server {
+                    let choices = names(for: server, on: peer, called: host)
+                    marker.server = choices.first { known[$0] != nil } ?? choices.first ?? server
+                }
+                marker.machine = host
+                found.append(marker)
+            }
+        }
+        return found
     }
 
     /// How long each server was busy, the same way. Another machine's servers are filed under its address and
