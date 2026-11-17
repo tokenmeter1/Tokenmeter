@@ -10,6 +10,11 @@ struct ProxySniffer {
     private(set) var prompt = 0
     private(set) var cached = 0
     private(set) var output = 0
+    /// The engine's own times for the request, in milliseconds, where its reply carries them: llama.cpp's
+    /// `timings` (prompt and generation) and Ollama's native durations (loading, prompt and generation).
+    private(set) var prefillMs: Double?
+    private(set) var decodeMs: Double?
+    private(set) var loadMs: Double?
     /// Streamed pieces that carried text, a rough count of output tokens when the answer has no usage block.
     private(set) var pieces = 0
     private var line = Data()
@@ -107,6 +112,16 @@ struct ProxySniffer {
         // Ollama's native API: prompt_eval_count and eval_count on the last line.
         if let value = JSONValue.int(json["eval_count"]) { output = max(output, value) }
         if let value = JSONValue.int(json["prompt_eval_count"]) { prompt = max(prompt, value) }
+        // Ollama's native API also gives its durations in nanoseconds.
+        func milliseconds(_ value: Any?) -> Double? { JSONValue.double(value).flatMap { $0 > 0 ? $0 / 1_000_000 : nil } }
+        if let value = milliseconds(json["prompt_eval_duration"]) { prefillMs = value }
+        if let value = milliseconds(json["eval_duration"]) { decodeMs = value }
+        if let value = milliseconds(json["load_duration"]) { loadMs = value }
+        // llama.cpp: timings {prompt_ms, predicted_ms}, in milliseconds.
+        if let timings = json["timings"] as? [String: Any] {
+            if let value = JSONValue.double(timings["prompt_ms"]), value > 0 { prefillMs = value }
+            if let value = JSONValue.double(timings["predicted_ms"]), value > 0 { decodeMs = value }
+        }
         // llama.cpp: timings {prompt_n (newly read), cache_n, predicted_n}.
         if let timings = json["timings"] as? [String: Any], prompt == 0 {
             let reused = JSONValue.int(timings["cache_n"]) ?? 0

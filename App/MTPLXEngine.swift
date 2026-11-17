@@ -141,6 +141,7 @@ final class MTPLXEngine: HTTPEngine {
         }
         stat.firstTokenMs = JSONValue.double(row["ttft_s"]).map { $0 * 1000 }
         stat.totalMs = (JSONValue.double(row["request_elapsed_s"]) ?? JSONValue.double(row["elapsed_s"])).map { $0 * 1000 }
+        stat.queueMs = JSONValue.double(row["queue_wait_s"]).map { $0 * 1000 }
         if let drafted = JSONValue.double(row["drafted_tokens"]), drafted > 0 {
             stat.acceptance = min(1, Double(acceptedTokens(row) ?? 0) / drafted)
         }

@@ -34,11 +34,26 @@ struct LoggedRequest: Codable, Equatable {
     /// Share of drafted tokens accepted (speculative decoding), and tool calls made, where the engine says.
     var acceptance: Double?
     var toolCalls: Int?
+    /// True when the engine listed this request with its own figures (rather than totals between readings).
+    var perRequest: Bool?
+    /// Milliseconds from arrival to the last token, waiting in the queue, and loading the model, where the
+    /// engine says.
+    var totalMs: Double?
+    var queueMs: Double?
+    var loadMs: Double?
+    /// The conversation the request belongs to: the engine's cache session, or the agent's session.
+    var session: String?
+    /// Who timed the request from outside the engine ("proxy" or an agent's name), and what they measured:
+    /// the wait for the first token and the whole request, in milliseconds.
+    var outsideBy: String?
+    var outsideFirstTokenMs: Double?
+    var outsideTotalMs: Double?
 
     enum CodingKeys: String, CodingKey {
         case time = "t", server = "s", engine = "e", model = "m", client = "c", requests = "n", prompt = "p",
              cached = "k", output = "o", prefillMs = "pf", decodeMs = "dc", firstTokenMs = "ft",
-             tokensPerSecond = "tps", finish = "f", acceptance = "a", toolCalls = "tc"
+             tokensPerSecond = "tps", finish = "f", acceptance = "a", toolCalls = "tc", perRequest = "pr", totalMs = "tt",
+             queueMs = "q", loadMs = "ld", session = "ss", outsideBy = "ob", outsideFirstTokenMs = "oft", outsideTotalMs = "ot"
     }
 
     /// A row for requests an engine reported as totals.
@@ -66,6 +81,10 @@ struct LoggedRequest: Codable, Equatable {
         firstTokenMs = request.firstTokenMs.flatMap { $0 > 0 ? $0 : nil }
         acceptance = request.acceptance
         toolCalls = request.toolCalls
+        perRequest = true
+        totalMs = request.totalMs.flatMap { $0 > 0 ? $0 : nil }
+        queueMs = request.queueMs.flatMap { $0 > 0 ? $0 : nil }
+        session = request.session
     }
 
     var date: Date { Date(timeIntervalSince1970: time) }
@@ -83,9 +102,11 @@ struct LoggedRequest: Codable, Equatable {
         return Double(prompt - cached) * 1000 / prefillMs
     }
 
-    /// Seconds to the first token of one request: measured, else the time spent reading the prompt.
+    /// Seconds to the first token of one request: measured by the engine, else by the proxy or an agent, else
+    /// the time spent reading the prompt.
     var firstToken: Double? {
         if let firstTokenMs, firstTokenMs > 0 { return firstTokenMs / 1000 }
+        if let outsideFirstTokenMs, outsideFirstTokenMs > 0 { return outsideFirstTokenMs / 1000 }
         guard let prefillMs, prefillMs > 0 else { return nil }
         return prefillMs / 1000 / Double(max(1, requests))
     }
@@ -150,13 +171,79 @@ final class RequestLogStore: ObservableObject {
 
     func add(_ row: LoggedRequest) {
         guard row.prompt + row.output > 0 else { return }
+        var row = row
+        if row.outsideBy == nil, let index = outside.firstIndex(where: { $0.matches(row) }) {
+            row.join(outside.remove(at: index))
+        }
+        if !outsideOnly.contains(row.engine) { engineLogged[row.server] = Date() }
+        append(row)
+    }
+
+    private func append(_ row: LoggedRequest) {
         rows.append(row)
         if rows.count > Self.limit + 1000 { rows.removeFirst(rows.count - Self.limit) }
         unsaved.append(row)
         guard pendingSave == nil else { return }
+        // Rows wait a while before they are written, so a proxy or agent timing that arrives after the
+        // engine's row can still be joined to it.
         pendingSave = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            try? await Task.sleep(nanoseconds: UInt64(OutsideTiming.window * 1_000_000_000))
             self?.flush(wait: false)
+        }
+    }
+
+    // MARK: Timings from outside the engine
+
+    /// Proxy and agent timings not joined to an engine's row yet, oldest first.
+    private var outside: [OutsideTiming] = []
+    /// When an engine last logged a row for each server: a timing for a server no engine logs becomes a row.
+    private var engineLogged: [String: Date] = [:]
+    /// Engine names given to rows that only the proxy or an agent saw.
+    private var outsideOnly: Set<String> = []
+    private var outsideSweep: Task<Void, Never>?
+
+    /// A request the proxy or a coding agent timed. Joined to the engine's row for the same request when there
+    /// is one (now or within `OutsideTiming.window` seconds); kept as a row of its own when no engine logs that
+    /// server.
+    func addOutside(_ timing: OutsideTiming) {
+        guard timing.prompt + timing.output > 0 || timing.totalMs != nil else { return }
+        if let index = unsaved.lastIndex(where: { timing.matches($0) }) {
+            let original = unsaved[index]
+            var row = original
+            row.join(timing)
+            unsaved[index] = row
+            if let kept = rows.lastIndex(of: original) { rows[kept] = row }
+            return
+        }
+        outside.append(timing)
+        if outside.count > 500 { outside.removeFirst(outside.count - 500) }
+        guard outsideSweep == nil else { return }
+        outsideSweep = Task { [weak self] in
+            while let self, !self.outside.isEmpty, !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                self.settleOutside()
+            }
+            self?.outsideSweep = nil
+        }
+    }
+
+    /// Timings that waited their window: rows of their own where no engine logged their server lately.
+    func settleOutside(now: Date = Date()) {
+        let due = outside.filter { now.timeIntervalSince($0.at) > OutsideTiming.window }
+        guard !due.isEmpty else { return }
+        outside.removeAll { now.timeIntervalSince($0.at) > OutsideTiming.window }
+        for timing in due {
+            if let last = engineLogged[timing.server], now.timeIntervalSince(last) < 3600 { continue }
+            // The proxy and an agent can both time a request that went through the proxy: one row for it.
+            if let index = rows.indices.suffix(200).last(where: { timing.sameRequest(as: rows[$0]) }) {
+                if rows[index].client == nil, timing.by != "proxy" { rows[index].client = timing.by }
+                if rows[index].session == nil { rows[index].session = timing.session }
+                if let unsavedIndex = unsaved.lastIndex(where: { timing.sameRequest(as: $0) }) { unsaved[unsavedIndex] = rows[index] }
+                continue
+            }
+            let engine = timing.by == "proxy" ? "Proxy" : timing.by
+            outsideOnly.insert(engine)
+            append(LoggedRequest(outside: timing, engine: engine))
         }
     }
 
@@ -345,6 +432,8 @@ struct RequestAnalysis {
     /// Rows counted, and how many of them stand for several requests an engine reported together.
     var rows = 0
     var batchedRows = 0
+    /// Requests by how their timings were obtained (`Evidence`).
+    var coverage = EvidenceCoverage()
     /// Seconds of prompt reading the cache saved, model by model.
     var cacheSavedSeconds: Double?
     var wattHours = 0.0
@@ -365,6 +454,7 @@ struct RequestAnalysis {
         for row in log where row.time >= start {
             rows += 1
             if row.requests > 1 { batchedRows += 1 }
+            coverage.add(row.trace.evidence, requests: row.requests)
             all.add(row)
             byModel[row.model, default: Group(id: row.model)].add(row)
             let client = row.client ?? DayUsage.unidentified

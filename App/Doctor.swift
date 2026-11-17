@@ -296,7 +296,7 @@ final class DoctorStore {
         // The log is oldest first, so the last week is at its end.
         let rows = RequestLogStore.shared.rows
         let first = rows.lastIndex { $0.time < earliest }.map { $0 + 1 } ?? 0
-        latest = Doctor.diagnose(Doctor.Input(stats: machine.current, recent: machine.history.recent, minutes: machine.history.minutes,
+        latest = Doctor.diagnose(Doctor.Input(stats: machine.current, recent: machine.history.recent, minutes: machine.history.samples("day"),
                                               servers: EngineMonitor.shared.servers.map(StatusReport.server),
                                               rows: Array(rows[first...]), now: now))
         DoctorLog.shared.note(latest, at: now)
