@@ -64,7 +64,11 @@ CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds 
 
 ## Releases
 
-Pushing a tag such as `v0.2.0` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarball and the Flatpak.
+The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.3.0 now). Pushing a tag such as `v0.3.0` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarball and the Flatpak.
+
+## Screenshots
+
+The images in `docs/images` are shown in the README and this wiki. Mac screenshots are always taken in the dark theme. The Linux ones are the KDE app rendered in Breeze Dark from the sample answers in `Linux/kde/mock` (see [Linux/README.md](../../Linux/README.md#the-pages)); keep new ones dark too.
 
 ## Adding an engine
 

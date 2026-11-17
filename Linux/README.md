@@ -69,7 +69,7 @@ They run without a service on the sample answers in `kde/mock`:
     QML_XHR_ALLOW_FILE_READ=1 qml6 app/main.qml -- --mock "file://$PWD/mock"
     QML_XHR_ALLOW_FILE_READ=1 qml6 app/main.qml -- --mock "file://$PWD/mock" --page usage
 
-`--page` takes `monitor`, `usage`, `performance`, `gizmo`, `engines` or `settings`. Each sample file is named
+`--page` takes `monitor`, `usage`, `performance`, `sessions`, `lab`, `gizmo`, `room`, `engines` or `settings`, or `server:here` and `dig:here` for this machine's Servers and Dig Deeper pages. Each sample file is named
 after its route (`mock/gizmo.json` for `GET /gizmo`); sample data can't be changed, so switches and buttons that
 change a setting do nothing there.
 
