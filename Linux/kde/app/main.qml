@@ -12,7 +12,7 @@ ApplicationWindow {
     visible: true
     title: "Tokenmeter"
 
-    // "monitor", "usage", "performance", "gizmo", "engines", "settings", a saved engine's id for that engine's
+    // "monitor", "usage", "performance", "gizmo", "room", "engines", "settings", a saved engine's id for that engine's
     // own Usage page, the key of an engine saved on another machine ("remote:<machine>/<id>"), or a machine of
     // the Servers section ("server:here", or "server:" and the address it was added by).
     property string current: {
@@ -63,6 +63,7 @@ ApplicationWindow {
                 SidebarRow { Layout.fillWidth: true; page: "usage"; text: "Usage" }
                 SidebarRow { Layout.fillWidth: true; page: "performance"; text: "Performance" }
                 SidebarRow { Layout.fillWidth: true; page: "gizmo"; text: "Gizmo" }
+                SidebarRow { Layout.fillWidth: true; page: "room"; text: "Machine Room" }
                 SidebarRow { Layout.fillWidth: true; page: "engines"; text: "Engines" }
                 SidebarRow { Layout.fillWidth: true; page: "settings"; text: "Settings" }
 
@@ -138,7 +139,7 @@ ApplicationWindow {
             Layout.fillWidth: true; Layout.fillHeight: true
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
-            currentIndex: window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            currentIndex: window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             MonitorPage { backend: backend; onUsageRequested: window.current = "usage" }
             UsagePage { backend: backend; engine: window.engine; active: StackLayout.isCurrentItem }
             EnginesPage {
@@ -151,6 +152,7 @@ ApplicationWindow {
             SettingsPage { backend: backend; active: StackLayout.isCurrentItem }
             RemoteEnginePage { backend: backend; shared: window.shared }
             ServerPage { backend: backend; serverId: window.serverPage ? window.current.slice(7) : "here"; active: StackLayout.isCurrentItem }
+            RoomPage { backend: backend; active: StackLayout.isCurrentItem }
         }
     }
 }

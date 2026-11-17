@@ -48,6 +48,8 @@ enum Tests {
         doctor()
         specialties()
         narrator()
+        battles()
+        machineRoom()
         print(failures == 0 ? "\(checks) checks passed." : "\(failures) of \(checks) checks failed.")
         exit(failures == 0 ? 0 : 1)
     }

@@ -20,6 +20,8 @@ let sources = [
     "App/EngineConfig.swift",
     "App/EngineMonitor.swift",
     "App/Fleet.swift",
+    "App/GizmoBattles.swift",
+    "App/MachineRoom.swift",
     "App/GizmoLines.swift",
     "App/GizmoMissions.swift",
     "App/GizmoPersonality.swift",

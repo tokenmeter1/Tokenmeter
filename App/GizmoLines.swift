@@ -383,5 +383,27 @@ extension GizmoPersonality {
                 #"New certification on file: {title}. A badge will be issued pending procurement."#,
             ],
         ],
+        .cup: [
+            .sarcastic: [
+                #"{machine} took last week's Machine Cup, {score}. The other machines are saying it was rigged."#,
+                #"Machine Cup result: {machine}, {score}. It won by working well, not by working more. Take notes."#,
+                #"{machine} won the cup {score}. It has asked for nothing. That's how you know it's the good one."#,
+            ],
+            .wholesome: [
+                #"{machine} won last week's Machine Cup, {score}! Everyone played fair and I'm proud of all of them."#,
+                #"The cup goes to {machine}, {score}. Such careful work all week!"#,
+                #"Last week's Machine Cup: {machine}, {score}. A lovely week of work from every machine."#,
+            ],
+            .unhinged: [
+                #"{machine} HAS TAKEN THE MACHINE CUP, {score}. THE OTHERS WEEP COOLANT."#,
+                #"THE CUP. {machine}. {score}. I polished it with thermal paste and I regret nothing."#,
+                #"{machine} wins {score} and now it will not stop humming the anthem."#,
+            ],
+            .corporate: [
+                #"Weekly performance review complete: {machine} is top performer, {score}. A cup has been allocated."#,
+                #"Per the Machine Cup scorecard, {machine} leads the cohort {score}. Other assets are on an improvement plan."#,
+                #"Recognition notice: {machine} secured last week's Machine Cup, {score}. No budget impact."#,
+            ],
+        ],
     ]
 }
