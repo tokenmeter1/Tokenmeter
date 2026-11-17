@@ -69,8 +69,6 @@ ApplicationWindow {
                 SidebarRow { Layout.fillWidth: true; page: "lab"; text: "Tuning Lab" }
                 SidebarRow { Layout.fillWidth: true; page: "gizmo"; text: "Gizmo" }
                 SidebarRow { Layout.fillWidth: true; page: "room"; text: "Machine Room" }
-                SidebarRow { Layout.fillWidth: true; page: "engines"; text: "Engines" }
-                SidebarRow { Layout.fillWidth: true; page: "settings"; text: "Settings" }
 
                 Label {
                     text: "ENGINES"; font.pixelSize: 10; font.weight: Font.DemiBold; opacity: 0.5
@@ -116,6 +114,13 @@ ApplicationWindow {
                         }
                     }
                 }
+                // Last, like the Mac's App section: managing engines, then Settings.
+                Label {
+                    text: "APP"; font.pixelSize: 10; font.weight: Font.DemiBold; opacity: 0.5
+                    Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
+                }
+                SidebarRow { Layout.fillWidth: true; page: "engines"; text: "Engines" }
+                SidebarRow { Layout.fillWidth: true; page: "settings"; text: "Settings" }
                 Item { Layout.fillHeight: true }
 
                 RowLayout {
