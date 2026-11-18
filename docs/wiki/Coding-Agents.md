@@ -42,6 +42,14 @@ Tokenmeter keeps every reporter and the setup script in `~/.tokenmeter/kit`. The
 
 A VM that shares a folder with the host (UTM, Parallels, virtiofs and the like) works the same way: share `~/.tokenmeter` and run `setup.py` from the shared copy of `kit`.
 
+**On a VM or another computer.** Over the network, when no folder is shared:
+
+1. Switch on **Accept Agent Reports From Other Machines**. This opens the [status endpoint](Status-Endpoint.md) to your network (as Let Other Machines Read It does); reports and the setup files then need Tokenmeter's key.
+2. Pick the address the other machine reaches this one at (a VM usually reaches its host at its bridge address, such as 192.168.64.1 in UTM or 192.168.122.1 with libvirt), and run the command Set Up shows there:
+   `curl -fsS 'http://192.168.1.30:7733/agents/setup.py?key=…' | python3 - install claude-code`
+
+The script comes from Tokenmeter with its address and key written in. It downloads the reporter, installs it, and has every reporter on that machine post its reports to Tokenmeter instead of writing a file. Nothing else is installed there; it needs python3 and curl. **New Key** makes a new key, and machines set up with the old one stop being heard until they are set up again.
+
 **Forget** takes an agent off the Elsewhere list; `setup.py remove <agent>` there stops it reporting.
 
 ## Any other agent, script or hook

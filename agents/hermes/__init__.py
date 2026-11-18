@@ -20,6 +20,7 @@ import os
 import re
 import threading
 import time
+import urllib.request
 
 AGENT = os.environ.get("TOKENMETER_AGENT") or "hermes"
 _lock = threading.Lock()
@@ -38,6 +39,19 @@ def _setup():
 
 _SETUP = _setup()
 MACHINE = os.environ.get("TOKENMETER_MACHINE") or _SETUP.get("machine") or ""
+# Tokenmeter's address and key, where its setup script set this machine up to report over the network.
+SERVER = os.environ.get("TOKENMETER_URL") or _SETUP.get("url") or ""
+KEY = os.environ.get("TOKENMETER_KEY") or _SETUP.get("key") or ""
+
+
+def _post(text):
+    request = urllib.request.Request(SERVER.rstrip("/") + "/v1/agent-reports", data=(text + "\n").encode("utf-8"),
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + KEY})
+    try:
+        with urllib.request.urlopen(request, timeout=3) as answer:
+            answer.read()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _file():
@@ -55,6 +69,10 @@ def _report(event):
         line.update({key: value for key, value in event.items() if value is not None and value != ""})
         text = json.dumps(line, separators=(",", ":"))
         if len(text) > 4000:
+            return
+        if SERVER:
+            # Off the agent's thread, so a slow network never holds it up.
+            threading.Thread(target=_post, args=(text,), daemon=True).start()
             return
         folder, path = _file()
         with _lock:

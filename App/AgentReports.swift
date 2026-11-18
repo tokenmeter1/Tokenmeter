@@ -173,10 +173,15 @@ final class AgentReportStore: ObservableObject {
         AgentFolders.readLoginShell()
         Task.detached(priority: .utility) { try? AgentKit.write() }
         // The same lines, posted: for agents that can't write a file, or run in a container.
+        // Other machines (a VM, another computer) post with the key their setup command carried.
         StatusEndpoint.shared.route("POST", "/v1/agent-reports") { request in
+            guard AgentNetwork.allows(request) else { return AgentNetwork.refusal }
             let accepted = AgentReportStore.shared.ingest(request.body)
             return LocalResponse(code: 200, type: "application/json", body: Data("{\"accepted\":\(accepted)}\n".utf8))
         }
+        // The setup script and the reporters it installs, for `curl … | python3 - install <agent>` on another machine.
+        StatusEndpoint.shared.route("GET", "/agents/setup.py") { request in AgentNetwork.setupScript(for: request) }
+        StatusEndpoint.shared.route("GET", "/agents/kit") { request in AgentNetwork.kitFile(for: request) }
         task = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }

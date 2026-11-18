@@ -8,6 +8,13 @@
 #   python3 /tokenmeter/kit/setup.py status <agent> [--home FOLDER]
 #   python3 /tokenmeter/kit/setup.py list
 #
+# On a VM or another computer that shares no folder, Tokenmeter serves this script itself, with its address and key
+# written in, and the reporters then post their reports to it over the network:
+#
+#   curl -fsS 'http://<tokenmeter's machine>:7733/agents/setup.py?key=<key>' | python3 - install <agent>
+#
+# (or --server http://<machine>:7733 --key <key> with a copy of the kit). The key is in Settings → Agents → Set Up.
+#
 # It puts the agent's reporter in place, as Settings → Agents does on Tokenmeter's own machine, and tells the
 # reporters on this machine where their reports go (~/.tokenmeter/reporter.json) and which name to sign them with,
 # so Settings shows the agent under Elsewhere. --name gives that name (the host name otherwise), and --home the
@@ -20,8 +27,15 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.parse
+import urllib.request
 
-KIT = os.path.dirname(os.path.abspath(__file__))
+SERVER = ""  # written in when Tokenmeter serves this script
+KEY = ""  # written in when Tokenmeter serves this script
+
+# Where this script is; nothing when it was piped into python3, and then the kit comes from SERVER.
+_HERE = globals().get("__file__")
+KIT = os.path.dirname(os.path.abspath(_HERE)) if _HERE and _HERE != "<stdin>" else ""
 HOME = os.path.expanduser("~")
 TOKENMETER = os.path.join(HOME, ".tokenmeter")
 
@@ -116,6 +130,8 @@ def detect_place():
 
 def shared_reports():
     """The reports folder next to this kit, when the kit is in a shared copy of Tokenmeter's folder."""
+    if not KIT or SERVER:
+        return None
     folder = os.path.join(os.path.dirname(KIT), "reports")
     return folder if os.path.isdir(folder) and os.path.basename(KIT) == "kit" else None
 
@@ -145,9 +161,17 @@ def write_setup(values):
 
 
 def configure(name, reports):
-    """Tells this machine's reporters where reports go and which name to sign them with; returns (folder, machine),
-    with machine empty when this is Tokenmeter's own machine."""
+    """Tells this machine's reporters where reports go and which name to sign them with; returns (folder, machine,
+    place), with machine empty when this is Tokenmeter's own machine."""
     place = detect_place()
+    if SERVER:
+        # Over the network: the reporters post to Tokenmeter's machine instead of writing a file.
+        machine = (name or socket.gethostname() or place).strip()[:80]
+        values = read_setup()
+        values.pop("reportsDir", None)
+        values.update({"url": SERVER, "key": KEY, "machine": machine, "place": place})
+        write_setup(values)
+        return os.path.join(TOKENMETER, "reports"), machine, place
     reports = reports or shared_reports() or os.path.join(TOKENMETER, "reports")
     usual = os.path.join(TOKENMETER, "reports")
     elsewhere = bool(name) or place != "computer" or not same_folder(reports, usual)
@@ -163,6 +187,8 @@ def configure(name, reports):
     values = read_setup()
     values["machine"] = machine
     values["place"] = place
+    values.pop("url", None)
+    values.pop("key", None)
     if same_folder(reports, usual):
         values.pop("reportsDir", None)
     else:
@@ -174,6 +200,17 @@ def configure(name, reports):
 def say_hello(agent, reports, machine, place):
     """Tells Tokenmeter the reporter is in place, so Settings shows the agent under Elsewhere right away."""
     line = {"v": 2, "event": "hello", "agent": agent, "machine": machine, "place": place, "time": int(time.time() * 1000)}
+    if SERVER:
+        request = urllib.request.Request(SERVER.rstrip("/") + "/v1/agent-reports",
+                                         data=json.dumps(line, separators=(",", ":")).encode() + b"\n",
+                                         headers={"Content-Type": "application/json", "Authorization": "Bearer " + KEY})
+        try:
+            with urllib.request.urlopen(request, timeout=10) as answer:
+                answer.read()
+        except OSError as error:
+            raise Failure("The reporter is installed, but Tokenmeter at %s didn't answer (%s). Check that this machine "
+                          "can reach it and that Accept Reports From Other Machines is on." % (SERVER, error))
+        return
     os.makedirs(reports, exist_ok=True)
     name = re.sub(r"[^A-Za-z0-9._-]+", "-", agent)
     with open(os.path.join(reports, name + ".jsonl"), "a", encoding="utf-8") as file:
@@ -183,7 +220,15 @@ def say_hello(agent, reports, machine, place):
 # -- Files -------------------------------------------------------------------------------------------------------------
 
 def source(path):
-    """A reporter file from the kit."""
+    """A reporter file from the kit, or from Tokenmeter over the network."""
+    if SERVER:
+        url = "%s/agents/kit?file=%s&key=%s" % (SERVER.rstrip("/"), urllib.parse.quote(path), urllib.parse.quote(KEY))
+        try:
+            with urllib.request.urlopen(url, timeout=20) as answer:
+                text = answer.read().decode("utf-8")
+        except OSError as error:
+            raise Failure("Couldn't fetch %s from Tokenmeter at %s: %s" % (path, SERVER, error))
+        return text if text.endswith("\n") else text + "\n"
     try:
         with open(os.path.join(KIT, path), encoding="utf-8") as file:
             text = file.read()
@@ -324,18 +369,18 @@ def status(agent, home):
 
 
 def options(argv):
-    """The words and the --name, --home and --reports options."""
+    """The words and the --name, --home, --reports, --server and --key options."""
     words, values = [], {}
     index = 0
     while index < len(argv):
         word = argv[index]
-        if word in ("--name", "--home", "--reports"):
+        if word in ("--name", "--home", "--reports", "--server", "--key"):
             if index + 1 >= len(argv):
                 raise Failure("%s needs a value." % word)
             values[word[2:]] = argv[index + 1]
             index += 2
             continue
-        if word.startswith(("--name=", "--home=", "--reports=")):
+        if word.startswith(("--name=", "--home=", "--reports=", "--server=", "--key=")):
             key, value = word[2:].split("=", 1)
             values[key] = value
         else:
@@ -345,8 +390,13 @@ def options(argv):
 
 
 def main(argv):
+    global SERVER, KEY
     try:
         words, values = options(argv)
+        if values.get("server"):
+            SERVER = values["server"].rstrip("/")
+            SERVER = SERVER if "://" in SERVER else "http://" + SERVER
+            KEY = values.get("key", KEY)
         if words[:1] == ["list"]:
             for agent, spec in AGENTS.items():
                 print("%-18s %s" % (agent, spec["title"]))
@@ -374,7 +424,8 @@ def main(argv):
             say_hello(agent, reports, machine, place)
         print("Installed Tokenmeter's reporter for %s in %s." % (title, home))
         if machine:
-            print("Reports go to %s, signed %s. Tokenmeter shows it under Elsewhere in Settings → Agents." % (reports, machine))
+            where = SERVER if SERVER else reports
+            print("Reports go to %s, signed %s. Tokenmeter shows it under Elsewhere in Settings → Agents." % (where, machine))
         print(AGENTS[agent]["after"])
         return 0
     except Failure as error:
