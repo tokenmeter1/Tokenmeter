@@ -228,7 +228,9 @@ Flickable {
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
                     visible: page.lab !== null && (page.lab.servers || []).length === 0 && !page.progress
-                    text: "No server with a model loaded is up on this computer. Start one, or add one under Engines."
+                    text: "No server with a model loaded is up on " + (page.backend.machineScope === "here" ? "this computer"
+                          : page.backend.machineScope === "all" || page.backend.machineScope === "" ? "this computer or the connected machines"
+                          : "that machine") + ". Start one, or add one under Engines."
                 }
                 GridLayout {
                     Layout.fillWidth: true
@@ -238,7 +240,7 @@ Flickable {
                     ComboBox {
                         Layout.fillWidth: true
                         model: page.lab ? page.lab.servers || [] : []
-                        textRole: "title"
+                        textRole: "label"
                         currentIndex: Math.max(0, (page.lab ? page.lab.servers || [] : []).findIndex(function (s) { return page.choice && s.id === page.choice.id }))
                         onActivated: function (index) { page.server = page.lab.servers[index].id }
                     }

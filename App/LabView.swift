@@ -93,7 +93,7 @@ struct LabView: View {
                     GridRow {
                         Text("Server").foregroundStyle(.secondary)
                         Picker("Server", selection: Binding(get: { choice.id }, set: { server = $0 })) {
-                            ForEach(state.servers, id: \.id) { Text($0.title).tag($0.id) }
+                            ForEach(state.servers, id: \.id) { Text($0.label).tag($0.id) }
                         }
                         .labelsHidden()
                     }
@@ -207,13 +207,25 @@ struct LabView: View {
                     if !shown.isEmpty { Text(shown).font(.callout).foregroundStyle(Tone.red) }
                 }
             } else {
-                Text("No server with a model loaded is up on this Mac. Start one, or add one under Engines.")
+                Text(Self.nothingUp(MachineScope(machine)))
                     .font(.callout).foregroundStyle(.secondary)
             }
             Text("Temperature 0 and fixed answer lengths. The lab's requests are kept out of Usage, Gizmo and the Performance history. It measures speed and energy only, not how good the answers are.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Why there is no server to pick, for the machines the page shows.
+    @MainActor static func nothingUp(_ scope: MachineScope) -> String {
+        let where_: String
+        switch scope {
+        case .here: where_ = "this Mac"
+        case .all: where_ = FleetStore.shared.peers.isEmpty ? "this Mac" : "this Mac or the connected machines"
+        case .machine(let address):
+            where_ = FleetStore.shared.peers.first { $0.address == address }?.report?.host ?? address
+        }
+        return "No server with a model loaded is up on \(where_). Start one, or add one under Engines."
     }
 
     /// The long prompt a run would send with the fixed sizes: the size picked, cut to fit the server's context.

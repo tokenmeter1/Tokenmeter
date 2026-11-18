@@ -704,8 +704,53 @@ final class TuningLab: ObservableObject {
         }
     }
 
-    /// The servers a run can go against: those up with a model loaded.
-    var choices: [ServerSnapshot] { EngineMonitor.shared.servers.filter { $0.isUp && !$0.model.isEmpty } }
+    /// The servers a run can go against: those up with a model loaded, on this machine and on the connected
+    /// machines.
+    var choices: [ServerSnapshot] { choices(.all) }
+
+    /// The same, for the machines the page shows: this machine's servers, then those other machines report
+    /// (the cards they have on the Monitor), reached at the machine's address. The lab sends its requests from
+    /// here either way.
+    func choices(_ scope: MachineScope) -> [ServerSnapshot] {
+        var found: [ServerSnapshot] = []
+        if case .machine = scope {} else { found = EngineMonitor.shared.servers.filter { $0.isUp && !$0.model.isEmpty } }
+        if case .here = scope { return found }
+        for card in FleetStore.shared.remoteCards where card.server.isUp && !card.server.model.isEmpty {
+            if case .machine(let address) = scope, address != card.machine { continue }
+            found.append(Self.snapshot(card))
+        }
+        return found
+    }
+
+    /// Another machine's server as the lab reaches it: a server it runs itself ("127.0.0.1" there) is at the
+    /// machine's own address.
+    static func snapshot(_ card: FleetStore.RemoteCard) -> ServerSnapshot {
+        let reported = card.server
+        let address = FleetStore.url(for: card.machine)?.host ?? card.machine
+        var server = ServerSnapshot(id: reported.id, engine: reported.engine, model: reported.model, port: reported.port,
+                                    host: OMLX.isLoopback(reported.host) || LocalHost.isThisMac(reported.host) ? address : reported.host,
+                                    status: .online)
+        server.machine = card.machine
+        server.machineName = card.machineName
+        server.generationTPS = reported.generationTPS
+        server.activeRequests = reported.activeRequests
+        server.slots = reported.slots
+        server.memoryUsedGB = reported.memoryUsedGB
+        server.memoryBudgetGB = reported.memoryBudgetGB
+        server.contextTokens = reported.contextTokens
+        server.usableContext = reported.usableContext
+        server.version = reported.version
+        server.extras = reported.extras ?? EngineExtras()
+        return server
+    }
+
+    /// The connected machine a server key ("host:port") is on, by the address it was added under.
+    static func machine(ofKey key: String) -> String? {
+        guard let colon = key.lastIndex(of: ":") else { return nil }
+        let host = String(key[..<colon])
+        guard host != "localhost" else { return nil }
+        return peer(for: host)?.address
+    }
 
     /// Whether what `server` counts now is the lab's own.
     func excludes(server: String) -> Bool {
@@ -728,7 +773,12 @@ final class TuningLab: ObservableObject {
     /// What could make a run on this server unreliable, right now.
     func checks(_ server: ServerSnapshot) -> [String] {
         if Self.isLocal(server.host) { return LabMath.checks(MachineMonitor.shared.current, server: server) }
-        if let peer = Self.peer(for: server.host) { return LabMath.checks(peer.report?.machine, server: server) }
+        if let peer = Self.peer(for: server.host) {
+            let name = server.machineName ?? peer.report?.host ?? peer.address
+            return LabMath.checks(peer.report?.machine, server: server)
+                + ["The requests go from this machine to \(name) over the network, so every time includes the trip there and back.",
+                   "\(name) counts the lab's requests in its own Usage, since only a run started there is kept out of it."]
+        }
         return LabMath.checks(nil, server: server)
             + ["Tokenmeter can't read the machine this server runs on, so the run won't measure energy. Add it under Other Machines."]
     }
@@ -737,6 +787,12 @@ final class TuningLab: ObservableObject {
     func traffic(_ server: ServerSnapshot) -> [LoggedRequest] {
         let key = UsageStore.serverKey(host: server.host, port: server.port)
         let earliest = Date().timeIntervalSince1970 - 14 * 86_400
+        // Another machine's server: the requests it logged, when it shares its history.
+        if let machine = server.machine {
+            return FleetStore.shared.requests(.machine(machine)).filter {
+                $0.server.hasSuffix(":\(server.port)") && $0.time >= earliest && $0.model == server.model
+            }
+        }
         return RequestLogStore.shared.rows.filter { $0.server == key && $0.time >= earliest && $0.model == server.model }
     }
 
@@ -853,7 +909,14 @@ final class TuningLab: ObservableObject {
                                             body: LabPrompt.body(model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()),
                                                                  maxTokens: 16))
         if Task.isCancelled { return finish(problem: "Stopped before the end; nothing was saved.") }
-        if let error = warmUp.error { return finish(problem: "The first request failed, so the run stopped. " + error) }
+        if let error = warmUp.error {
+            var problem = "The first request failed, so the run stopped. " + error
+            if let name = server.machineName {
+                problem += " The lab sends its requests from this machine, so the server on \(name) must answer on the network at "
+                    + server.apiURL + ", not only on \(name) itself. If it needs an API key, add it under Engines with that address and its key."
+            }
+            return finish(problem: problem)
+        }
         step("Short chat")
 
         var results: [LabResult] = []
@@ -950,7 +1013,8 @@ final class TuningLab: ObservableObject {
     func runs(_ scope: MachineScope) -> [LabRun] {
         let own: [LabRun]
         switch FleetStore.shared.resolved(scope) {
-        case .machine: own = []
+        // The machine's own runs, and this machine's runs on its servers.
+        case .machine(let address): own = runs.filter { Self.machine(ofKey: $0.server) == address }
         default: own = runs
         }
         return (own + FleetStore.shared.labRuns(scope)).sorted { $0.started > $1.started }
@@ -984,6 +1048,10 @@ struct LabState: Encodable {
         var profiles: [LabProfile]
         /// The server's context in tokens, where known: a longer fixed prompt is cut to fit it.
         var context: Int?
+        /// The connected machine the server runs on, by name; nil for this machine's.
+        var machine: String?
+        /// The title with the machine, for the server picker.
+        var label: String
     }
 
     var servers: [Choice]
@@ -1021,7 +1089,7 @@ enum LabSource {
     @MainActor static func state(_ scope: MachineScope) -> LabState {
         let lab = TuningLab.shared
         var recipes: [String: [LabChange]] = [:]
-        let choices = lab.choices.map { server -> LabState.Choice in
+        let choices = lab.choices(scope).map { server -> LabState.Choice in
             let key = UsageStore.serverKey(host: server.host, port: server.port)
             let traffic = lab.traffic(server)
             let preview = lab.preview(server)
@@ -1031,7 +1099,8 @@ enum LabSource {
             return LabState.Choice(id: server.placeKey, title: "\(server.model) · \(server.engine)", server: key, checks: lab.checks(server),
                                    traffic: traffic.count, preview: preview, suggestions: suggestions,
                                    profiles: LabProfiles.pick(earlier, share: LabProfiles.storedShare, now: preview.settings),
-                                   context: server.usableContext ?? server.contextTokens)
+                                   context: server.usableContext ?? server.contextTokens, machine: server.machineName,
+                                   label: "\(server.model) · \(server.engine)" + (server.machineName.map { " · on \($0)" } ?? ""))
         }
         // The page needs each run's figures, not every request behind them.
         let runs = lab.runs(scope).map { run -> LabRun in

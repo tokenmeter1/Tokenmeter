@@ -6,6 +6,7 @@ struct MainWindow: View {
     @ObservedObject var store = AppStore.shared
     @ObservedObject var monitor = EngineMonitor.shared
     @ObservedObject var engines = EngineConfigStore.shared
+    @ObservedObject var fleet = FleetStore.shared
 
     /// The sidebar's selection: a page, a saved engine, whose row opens that engine's Usage, or an engine saved
     /// on another machine, whose row opens what that machine says about it.
@@ -96,14 +97,21 @@ struct MainWindow: View {
         Label(page.title, systemImage: page.symbol).tag(SidebarItem.page(page))
     }
 
+    /// This Mac's servers that are up, then those of the connected machines (their Monitor cards), so a model
+    /// loaded on another machine counts here too.
     private var sidebarFooter: some View {
-        let online = monitor.servers.filter(\.isUp)
+        let online = monitor.servers.filter(\.isUp).map { (model: $0.model, machine: String?.none, tps: $0.generationTPS ?? 0) }
+            + fleet.remoteCards.filter { $0.server.isUp }
+                .map { (model: $0.server.model, machine: Optional($0.machineName), tps: $0.server.generationTPS ?? 0) }
+        let throughput = online.map(\.tps).reduce(0, +)
+        let title = online.count == 1 ? online[0].model + (online[0].machine.map { " on \($0)" } ?? "")
+            : online.isEmpty ? "No Server Running" : "\(online.count) Servers Online"
         return HStack(spacing: 8) {
             Circle().fill(online.isEmpty ? Color.secondary.opacity(0.5) : Tone.green).frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 1) {
-                Text(online.count == 1 ? online[0].model : online.isEmpty ? "No Server Running" : "\(online.count) Servers Online")
+                Text(title)
                     .font(.caption.weight(.medium)).lineLimit(1)
-                Text(online.isEmpty ? "Watching for servers" : String(format: "%.1f tok/s", monitor.totalThroughput))
+                Text(online.isEmpty ? "Watching for servers" : String(format: "%.1f tok/s", throughput))
                     .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer()
