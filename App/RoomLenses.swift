@@ -14,6 +14,8 @@ struct RoomTraffic {
     var notes: [RequestNote] = []
     /// True when as many notes are kept as ever are, so older ones may have been dropped.
     var notesFull = false
+    /// The day the usage is of, as the cards say it: "today", or "that day" in a replay.
+    var day = "today"
 }
 
 enum RoomLenses {
@@ -276,7 +278,7 @@ struct RoomTopology: Encodable, Equatable {
                 let recent = notes.filter { $0.at >= hourAgo }
                 let more = traffic.notesFull && (traffic.notes.first?.at ?? now) >= hourAgo
                 figures.append(["\(recent.count)\(more ? "+" : "")", "Requests in the last hour"])
-                figures.append([RoomLenses.short(tokens(name)), "Tokens today"])
+                figures.append([RoomLenses.short(tokens(name)), "Tokens \(traffic.day)"])
                 average(notes.compactMap(\.ttftMs), "Average wait for the first token")
                 average(notes.compactMap(\.durationMs), "Average request time")
                 prompt = notes.reduce(0) { $0 + $1.prompt }
@@ -286,8 +288,8 @@ struct RoomTopology: Encodable, Equatable {
                                 "Requests in the last hour"])
                 prompt = rows.reduce(0) { $0 + $1.prompt }
                 cached = rows.reduce(0) { $0 + $1.cached }
-                figures.append([RoomLenses.short(prompt), "Prompt tokens today"])
-                figures.append([RoomLenses.short(rows.reduce(0) { $0 + $1.output }), "Tokens written today"])
+                figures.append([RoomLenses.short(prompt), "Prompt tokens \(traffic.day)"])
+                figures.append([RoomLenses.short(rows.reduce(0) { $0 + $1.output }), "Tokens written \(traffic.day)"])
                 average(rows.compactMap { $0.firstToken.map { $0 * 1000 } }, "Average wait for the first token")
                 average(rows.compactMap { $0.outsideTotalMs ?? $0.totalMs }, "Average request time")
             }
@@ -296,7 +298,7 @@ struct RoomTopology: Encodable, Equatable {
                 figures.append(["\(Int((Double(cached) / Double(prompt) * 100).rounded()))%", "Of its prompt tokens came from cache"])
             }
             let sessions = Set(rows.compactMap(\.session)).count
-            if agent, sessions > 0 { figures.append(["\(sessions)", sessions == 1 ? "Agent session today" : "Agent sessions today"]) }
+            if agent, sessions > 0 { figures.append(["\(sessions)", sessions == 1 ? "Agent session \(traffic.day)" : "Agent sessions \(traffic.day)"]) }
             let last = max(rows.last?.time ?? 0, notes.last?.at.timeIntervalSince1970 ?? 0)
             let seen = last > 0 ? " · last request \(RoomDrawers.ago(Date(timeIntervalSince1970: last), now: now))" : ""
             let note = agent ? "Reported by the agent itself, so its sessions are known."
@@ -322,7 +324,7 @@ struct RoomTopology: Encodable, Equatable {
             let all = counted.reduce(0) { $0 + $1.values.reduce(0, +) }
             let unnamed = counted.reduce(0) { $0 + ($1[DayUsage.unidentified] ?? 0) }
             if all > 0 {
-                figures.append(["\(Int((Double(unnamed) / Double(all) * 100).rounded()))%", "Of today's tokens here with no client name"])
+                figures.append(["\(Int((Double(unnamed) / Double(all) * 100).rounded()))%", traffic.day == "today" ? "Of today's tokens here with no client name" : "Of that day's tokens here with no client name"])
             }
             var note = "Point these clients at the Tokenmeter proxy, or install an agent reporter, to name them and time their requests."
             if nameless.contains(where: { $0.machineID != "here" }) {
@@ -490,13 +492,29 @@ extension RoomTraffic {
     /// What the usage store, the request log and the ledger hold about today. The Mac's Machine Room and the
     /// Linux service's `/room/campus` both read this.
     @MainActor static func current(now: Date = Date()) -> RoomTraffic {
-        let day = UsageStore.dayFormat.string(from: now)
-        let start = Calendar.current.startOfDay(for: now).timeIntervalSince1970
+        RoomTraffic(usage: usage(on: now), requests: requests(on: now, until: now), notes: RequestLedger.shared.recent,
+                    notesFull: RequestLedger.shared.recent.count >= 50)
+    }
+
+    /// The same for a replayed moment: that day's use, and the requests timed that day up to the moment. The
+    /// ledger's notes are only the latest, so a replay has none.
+    @MainActor static func replayed(at moment: Date, now: Date = Date()) -> RoomTraffic {
+        RoomTraffic(usage: usage(on: moment), requests: requests(on: moment, until: moment),
+                    day: Calendar.current.isDate(moment, inSameDayAs: now) ? "today" : "that day")
+    }
+
+    @MainActor private static func usage(on date: Date) -> [String: DayUsage] {
+        let day = UsageStore.dayFormat.string(from: date)
+        return UsageStore.shared.servers.compactMapValues { $0[day] }
+    }
+
+    /// The requests timed on a day up to a moment of it, oldest first.
+    @MainActor static func requests(on date: Date, until: Date) -> [LoggedRequest] {
+        let start = Calendar.current.startOfDay(for: date).timeIntervalSince1970, end = until.timeIntervalSince1970
         let rows = RequestLogStore.shared.rows
-        // The log is oldest first, so today's rows are its tail.
-        let from = (rows.lastIndex { $0.time < start } ?? -1) + 1
-        return RoomTraffic(usage: UsageStore.shared.servers.compactMapValues { $0[day] },
-                           requests: Array(rows[from...]), notes: RequestLedger.shared.recent,
-                           notesFull: RequestLedger.shared.recent.count >= 50)
+        // The log is oldest first, so a day's rows are one stretch of it, found from the end.
+        let to = (rows.lastIndex { $0.time <= end } ?? -1) + 1
+        let from = (rows[..<to].lastIndex { $0.time < start } ?? -1) + 1
+        return Array(rows[from..<to])
     }
 }

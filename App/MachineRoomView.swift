@@ -33,6 +33,13 @@ struct MachineRoomView: View {
     @State private var guideHeld = 0.0
     @State private var guideUntil = 0.0
     @State private var guideLag = 0.0
+    /// The replay: the scrubber's track, the moment being replayed (nil while the room is live), when the
+    /// scrubber was put there, and what there is to say about that moment.
+    @State private var timeline = RoomReplay.Timeline()
+    @State private var replayAt: Date?
+    @State private var replaySet = Date()
+    @State private var replayNote = ""
+    @State private var replayRecorded = true
     /// Whether the page is the one showing. Nothing is drawn or polled while it isn't.
     @State private var showing = false
     @State private var motion = !Prefs.defaults.bool(forKey: MachineRoomView.stillKey)
@@ -76,9 +83,9 @@ struct MachineRoomView: View {
             let wide = column >= 900
             let stageWidth = wide ? column - Self.feedWidth - Self.gap : column
             // Beside the feed the stage is as tall as the window allows, so a large window gives the campus
-            // and the drawer its whole height. What is kept back is the line of totals, the legend, the note
-            // and the space around them.
-            let spare = wide ? Double(page.size.height) - 250 : 0
+            // and the drawer its whole height. What is kept back is the line of totals, the legend, the replay
+            // scrubber, the note and the space around them.
+            let spare = wide ? Double(page.size.height) - 308 : 0
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     totals
@@ -91,6 +98,7 @@ struct MachineRoomView: View {
                         shown(width: stageWidth, spare: spare)
                         feed(lines: 6)
                     }
+                    RoomReplayBar(timeline: timeline, at: replayAt, note: replayNote) { seek($0) }
                     Text(scene.note).font(.caption).foregroundStyle(RoomColors.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -188,7 +196,7 @@ struct MachineRoomView: View {
                         if moving {
                             TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
                                 canvas(size: size, clock: timeline.date.timeIntervalSince(began),
-                                       now: timeline.date.timeIntervalSince1970)
+                                       now: timeline.date.timeIntervalSince1970 + replayShift)
                             }
                         } else {
                             canvas(size: size, clock: 0, now: 0)
@@ -208,7 +216,8 @@ struct MachineRoomView: View {
                     .onTapGesture { open(what: hover) }
                 }
                 if scene.buildings.isEmpty, room == nil {
-                    Text("No engine is running yet. Add one under Engines and a building goes up for it.")
+                    Text(replayAt == nil ? "No engine is running yet. Add one under Engines and a building goes up for it."
+                         : replayRecorded ? "Nothing was running at this moment." : "There is no recording of this moment.")
                         .font(.callout).foregroundStyle(RoomColors.muted)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -252,7 +261,7 @@ struct MachineRoomView: View {
     private func follow(_ point: CGPoint, size: CGSize, in room: RoomInside) {
         let view = CampusProjection(reach: RoomInside.reach, width: Double(size.width), height: Double(size.height))
         var painter = CampusPainter(view: view, clock: moving ? Date().timeIntervalSince(began) : 0)
-        _ = painter.paint(inside: room, now: moving ? Date().timeIntervalSince1970 : 0, pinned: pinned)
+        _ = painter.paint(inside: room, now: moving ? Date().timeIntervalSince1970 + replayShift : 0, pinned: pinned)
         guard let hit = painter.hits.last(where: { $0.holds(Double(point.x), Double(point.y)) }),
               let tip = room.tip(hit.tip) else {
             hover = nil
@@ -287,17 +296,18 @@ struct MachineRoomView: View {
     // MARK: Gizmo's line, the legend and the hover card
 
     /// Where Gizmo is on its rounds at a moment of the page's clock: it stands still while it gives the
-    /// Doctor's finding, and with motion off it stays at its first stop.
+    /// Doctor's finding, and with motion off or over a replayed moment it stays at its first stop.
     private func guideClock(_ clock: Double) -> Double {
-        guard moving else { return 0 }
+        guard moving, replayAt == nil else { return 0 }
         return clock < guideUntil ? guideHeld - guideLag : clock - guideLag - (guideUntil - guideHeld)
     }
 
     /// What Gizmo is saying on the campus: the Doctor's finding when it is asked or stands still, else what it
-    /// finds at the stop it has reached, and nothing while it walks.
+    /// finds at the stop it has reached, and nothing while it walks. Over a replayed moment it doesn't make its
+    /// rounds: it says which moment this is.
     private func guideSays(_ clock: Double) -> String {
         let route = scene.guide.route
-        guard moving, clock >= guideUntil, route.count > 1, let place = scene.guide.place(guideClock(clock)) else {
+        guard moving, replayAt == nil, clock >= guideUntil, route.count > 1, let place = scene.guide.place(guideClock(clock)) else {
             return scene.mechanic
         }
         return route.indices.contains(place.stop) ? route[place.stop].say : ""
@@ -517,23 +527,65 @@ struct MachineRoomView: View {
     }
 
     private func look() {
-        let campus = CampusStore.shared.current()
-        let next = CampusScene.withMechanic(campus)
+        show(replayAt)
+    }
+
+    /// How far the couriers' clock is from this Mac's while a moment is replayed: their errands are timed on
+    /// the recording's clock, which runs on from the moment the scrubber was put there.
+    private var replayShift: Double { replayAt.map { $0.timeIntervalSince(replaySet) } ?? 0 }
+
+    /// Goes to a recorded moment, or back to the live room with nil.
+    private func seek(_ moment: Date?) {
+        guard moment != replayAt else { return }
+        replayAt = moment
+        replaySet = Date()
+        // What had happened by then is history: it launches no parcels.
+        heard = nil
+        leaving = [:]
+        show(moment)
+    }
+
+    /// Builds everything the page shows: the room as it is now, or as it was recorded at `moment`. The same
+    /// scene, drawers, rooms and lenses either way, so a replay shows what the live room showed.
+    private func show(_ moment: Date?) {
+        let now = Date()
+        let track = RoomReplayStore.shared.timeline(now: now)
+        if track != timeline { timeline = track }
+        let campus: CampusState, next: CampusScene, events: [RoomEvent], frames: [RoomFrame], found: [RoomDrawer]
+        let traffic: RoomTraffic, at: Date
+        if let moment {
+            let then = RoomReplayStore.shared.moment(at: moment, now: now)
+            campus = then.state
+            next = CampusScene.of(campus, mechanic: RoomReplay.words(then, now: now))
+            events = then.feed
+            frames = then.frames
+            at = then.at
+            traffic = RoomTraffic.replayed(at: at, now: now)
+            found = RoomDrawers.all(campus, requests: traffic.requests, frames: frames, now: at)
+            let note = RoomReplay.note(then, now: now)
+            if note != replayNote { replayNote = note }
+            if then.recorded != replayRecorded { replayRecorded = then.recorded }
+        } else {
+            campus = CampusStore.shared.current()
+            next = CampusScene.withMechanic(campus)
+            events = CampusStore.shared.feed
+            frames = RoomRecorder.shared.recent
+            at = now
+            traffic = RoomTraffic.current()
+            found = RoomDrawers.current(campus)
+        }
         if next != scene { scene = next }
-        let found = RoomDrawers.current(campus)
         if found != drawers { drawers = found }
-        let lines = RoomEvents.entries(CampusStore.shared.feed)
+        let lines = RoomEvents.entries(events)
         depart(lines)
         if lines != entries { entries = lines }
-        let rooms = RoomInside.all(campus, scene: next, events: CampusStore.shared.feed, frames: RoomRecorder.shared.recent,
-                                   now: Date())
+        let rooms = RoomInside.all(campus, scene: next, events: events, frames: frames, now: at)
         if rooms != insides { insides = rooms }
         let rows = RoomLane.all(campus, scene: next)
         if rows != lanes { lanes = rows }
-        let traffic = RoomTraffic.current()
-        let boxes = RoomTopology.of(campus, scene: next, traffic: traffic, now: Date())
+        let boxes = RoomTopology.of(campus, scene: next, traffic: traffic, now: at)
         if boxes != topology { topology = boxes }
-        let bars = RoomMeasures.of(campus, scene: next, traffic: traffic, now: Date())
+        let bars = RoomMeasures.of(campus, scene: next, traffic: traffic, now: at)
         if bars != measures { measures = bars }
         // A building that has gone leaves no drawer behind, and nobody stays inside it.
         if !opened.isEmpty, !found.contains(where: { $0.id == opened }) { opened = "" }
@@ -716,7 +768,7 @@ struct MachineRoomView: View {
     /// drawer of the building it happened at.
     private func feed(lines: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("LIVE ACTIVITY").font(.system(size: 11, weight: .bold)).kerning(0.9)
+            Text(replayAt.map { "ACTIVITY UP TO \(RoomReplay.time($0, now: Date()).uppercased())" } ?? "LIVE ACTIVITY").font(.system(size: 11, weight: .bold)).kerning(0.9)
                 .foregroundStyle(RoomColors.muted)
                 .padding(.bottom, 8)
             if entries.isEmpty {

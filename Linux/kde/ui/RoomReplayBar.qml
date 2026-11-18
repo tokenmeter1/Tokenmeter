@@ -1,0 +1,163 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "CampusPainter.js" as Painter
+
+// The Machine Room's replay scrubber: the last day along a track, with a mark where a queue formed, a machine
+// slowed down or something stopped answering. Dragging the handle back shows the room as it was recorded at
+// that moment; the right end is now. The service works the track out (RoomReplay.Timeline in
+// App/RoomReplay.swift); this draws it and says which moment was asked for.
+Rectangle {
+    id: bar
+    // { from, to, recordedShare, markers: [{ at, share, tone, text }] }, in seconds since 1970.
+    property var timeline: null
+    // The moment being replayed, in seconds since 1970; 0 while the room is live.
+    property real at: 0
+    // The line beside the track while a moment is replayed.
+    property string note: ""
+    // Asks for a moment; 0 asks for the live room.
+    signal moved(real at)
+
+    readonly property var colors: Painter.C
+    function alpha(hex, amount) { var c = Qt.color(hex); return Qt.rgba(c.r, c.g, c.b, amount) }
+    readonly property bool replaying: at > 0 || track.dragging
+    readonly property bool known: timeline !== null && timeline.to > timeline.from
+    // Where the handle is, 0 to 1: under the pointer while it is dragged, else at the replayed moment, else now.
+    readonly property real share: track.dragging ? track.dragged
+        : at > 0 && known ? Math.max(0, Math.min(1, (at - timeline.from) / (timeline.to - timeline.from))) : 1
+    readonly property real moment: known ? timeline.from + (timeline.to - timeline.from) * share : 0
+    // "14:02", or "yesterday 21:10" for a moment of the day before.
+    function clock(seconds) {
+        var then = new Date(seconds * 1000), today = known ? new Date(timeline.to * 1000) : new Date()
+        var text = Qt.formatTime(then, "HH:mm")
+        return then.getDate() === today.getDate() ? text : "yesterday " + text
+    }
+
+    implicitHeight: Math.max(44, row.implicitHeight + 18)
+    radius: 12
+    color: colors.surface
+    border.color: alpha(colors.ink, 0.08)
+
+    RowLayout {
+        id: row
+        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 14 }
+        spacing: 14
+
+        Row {
+            spacing: 7
+            Layout.alignment: Qt.AlignVCenter
+            Rectangle {
+                width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
+                color: bar.replaying ? bar.colors.amber : bar.colors.green
+            }
+            Label {
+                text: bar.replaying ? "Replaying " + bar.clock(bar.moment) : "Live"
+                color: bar.colors.ink; font.pixelSize: 13; font.weight: Font.Bold
+            }
+        }
+
+        Item {
+            id: track
+            Layout.fillWidth: true
+            Layout.minimumWidth: 160
+            implicitHeight: 26
+            property bool dragging: false
+            property real dragged: 1
+            // The mark under the pointer, if any, for its words and for a click that goes to its moment.
+            property var near: null
+            function shareAt(x) { return Math.max(0, Math.min(1, (x - 7) / Math.max(1, width - 14))) }
+            function place(share) { return 7 + share * (width - 14) }
+            function markAt(x, y) {
+                if (!bar.known || y > 12) return null
+                var marks = bar.timeline.markers, best = null, reach = 6
+                for (var i = 0; i < marks.length; i++) {
+                    var away = Math.abs(place(marks[i].share) - x)
+                    if (away <= reach) { reach = away; best = marks[i] }
+                }
+                return best
+            }
+            // The end of the track is now: letting go there goes back to the live room.
+            function ask(share) { bar.moved(share >= 0.997 || !bar.known ? 0 : bar.timeline.from + (bar.timeline.to - bar.timeline.from) * share) }
+
+            // The rail: dim where nothing was recorded, violet from where the recording starts to the handle.
+            Rectangle {
+                x: 7; y: 15; width: parent.width - 14; height: 5; radius: 2.5
+                color: bar.alpha(bar.colors.ink, 0.1)
+            }
+            Rectangle {
+                readonly property real start: bar.known ? Math.min(bar.share, bar.timeline.recordedShare) : 1
+                x: track.place(start); y: 15; height: 5; radius: 2.5
+                width: Math.max(0, track.place(bar.share) - x)
+                color: bar.colors.violet
+            }
+            // What happened along the way.
+            Repeater {
+                model: bar.known ? bar.timeline.markers : []
+                Rectangle {
+                    x: track.place(modelData.share) - 1.5; y: 2; width: 3; height: 8; radius: 1.5
+                    color: Painter.tone(modelData.tone)
+                    opacity: track.near === null || track.near.at === modelData.at ? 1 : 0.55
+                }
+            }
+            Rectangle {
+                x: track.place(bar.share) - 7; y: 10.5; width: 14; height: 14; radius: 7
+                color: bar.colors.violet
+                border.color: bar.alpha(bar.colors.ink, track.dragging || area.containsMouse ? 0.7 : 0); border.width: 1.5
+            }
+
+            MouseArea {
+                id: area
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onPressed: function (mouse) {
+                    var mark = track.markAt(mouse.x, mouse.y)
+                    // A click on a mark goes to its moment; anywhere else takes the handle with it.
+                    if (mark !== null) { bar.moved(mark.at); return }
+                    track.dragged = track.shareAt(mouse.x)
+                    track.dragging = true
+                    follow.restart()
+                }
+                onPositionChanged: function (mouse) {
+                    if (track.dragging) { track.dragged = track.shareAt(mouse.x); return }
+                    track.near = track.markAt(mouse.x, mouse.y)
+                }
+                onReleased: {
+                    if (!track.dragging) return
+                    follow.stop()
+                    track.ask(track.dragged)
+                    track.dragging = false
+                }
+                onExited: track.near = null
+                ToolTip.visible: track.near !== null && !track.dragging
+                ToolTip.text: track.near !== null ? track.near.text : ""
+            }
+            // While the handle is dragged the room follows it, a few times a second rather than at every move.
+            Timer {
+                id: follow
+                interval: 180; repeat: true
+                property real asked: -1
+                onTriggered: if (track.dragging && asked !== track.dragged) { asked = track.dragged; track.ask(track.dragged) }
+            }
+        }
+
+        Label {
+            Layout.maximumWidth: Math.max(180, bar.width * 0.36)
+            Layout.alignment: Qt.AlignVCenter
+            wrapMode: Text.Wrap
+            color: bar.colors.muted; font.pixelSize: 12
+            text: !bar.known || bar.timeline.recordedShare >= 1 ? "Nothing is recorded yet. The room is recorded while Tokenmeter runs."
+                : bar.replaying ? (bar.note !== "" ? bar.note : "The room as it was recorded.")
+                : "Drag back to replay the last 24 hours. A mark is a queue forming, a machine slowing down or something going away."
+        }
+
+        Rectangle {
+            visible: bar.at > 0
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: liveLabel.implicitWidth + 24; implicitHeight: 28; radius: 8
+            color: liveArea.containsMouse ? Qt.lighter(bar.colors.blue, 1.12) : bar.colors.blue
+            Label { id: liveLabel; anchors.centerIn: parent; text: "Back to live"; color: "#0B111E"; font.pixelSize: 12; font.weight: Font.DemiBold }
+            MouseArea { id: liveArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.moved(0) }
+        }
+    }
+}

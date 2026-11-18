@@ -7721,7 +7721,7 @@
           "y" : 12.2
         },
         "busy" : 0,
-        "caption" : "Not running · last seen 525947 min ago",
+        "caption" : "Not running · last seen 525963 min ago",
         "deskColumns" : 1,
         "desks" : 0,
         "engine" : "llama.cpp",
@@ -8336,6 +8336,41 @@
         "tone" : "amber"
       }
     ]
+  },
+  "timeline" : {
+    "from" : 1763324535,
+    "markers" : [
+      {
+        "at" : 1763374935,
+        "id" : "1763374935.0|queue formed on Qwen3-Coder-30B",
+        "share" : 0.5833333333333334,
+        "text" : "10:22 queue formed on Qwen3-Coder-30B",
+        "tone" : "amber"
+      },
+      {
+        "at" : 1763379135,
+        "id" : "1763379135.0|Studio slowed down to cool off",
+        "share" : 0.6319444444444444,
+        "text" : "11:32 Studio slowed down to cool off",
+        "tone" : "red"
+      },
+      {
+        "at" : 1763381235,
+        "id" : "1763381235.0|Rack box stopped answering",
+        "share" : 0.65625,
+        "text" : "12:07 Rack box stopped answering",
+        "tone" : "grey"
+      },
+      {
+        "at" : 1763410335,
+        "id" : "1763410335.0|queue formed on Qwen3-Coder-30B",
+        "share" : 0.9930555555555556,
+        "text" : "20:12 queue formed on Qwen3-Coder-30B",
+        "tone" : "amber"
+      }
+    ],
+    "recordedShare" : 0,
+    "to" : 1763410935
   },
   "topology" : {
     "clients" : [

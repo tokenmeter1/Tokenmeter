@@ -21,6 +21,8 @@ struct RoomFrame: Codable, Equatable {
         var waiting: Int?
         var served: Int?
         var tps: Double?
+        /// The memory the model holds, in GB. Recorded since the replay came in, so older frames have none.
+        var memory: Double?
     }
 
     struct Plot: Codable, Equatable {
@@ -31,6 +33,8 @@ struct RoomFrame: Codable, Equatable {
         var watts: Double?
         var hottest: Double?
         var throttling = false
+        /// How much of the machine's memory is in use, 0 to 1. Recorded since the replay came in.
+        var memoryShare: Double?
     }
 
     var at: Date
@@ -41,7 +45,8 @@ struct RoomFrame: Codable, Equatable {
         at = state.at
         plots = state.plots.map {
             Plot(id: $0.id, name: $0.name, online: $0.online, gpu: $0.gpuPercent.value, watts: $0.watts.value,
-                 hottest: $0.hottestCelsius.value, throttling: $0.throttling)
+                 hottest: $0.hottestCelsius.value, throttling: $0.throttling,
+                 memoryShare: $0.memoryUsedShare.known ? $0.memoryUsedShare.value : nil)
         }
         facilities = state.facilities.map { facility in
             Facility(id: facility.id, machine: facility.machine, engine: facility.engine, state: facility.connection,
@@ -50,7 +55,8 @@ struct RoomFrame: Codable, Equatable {
                      desks: facility.desks.known ? facility.desks.value : nil,
                      waiting: facility.waiting.known ? facility.waiting.value : nil,
                      served: facility.served.known ? facility.served.value : nil,
-                     tps: facility.throughput.known ? facility.throughput.value : nil)
+                     tps: facility.throughput.known ? facility.throughput.value : nil,
+                     memory: facility.memoryGB.known ? facility.memoryGB.value : nil)
         }
     }
 
@@ -67,12 +73,14 @@ struct RoomFrame: Codable, Equatable {
             if Self.step(plot.gpu, 10) != Self.step(was.gpu, 10) { return true }
             if Self.step(plot.watts, 10) != Self.step(was.watts, 10) { return true }
             if Self.step(plot.hottest, 5) != Self.step(was.hottest, 5) { return true }
+            if Self.step(plot.memoryShare, 0.1) != Self.step(was.memoryShare, 0.1) { return true }
         }
         for (facility, was) in zip(facilities, other.facilities) {
             if facility.id != was.id || facility.state != was.state || facility.models != was.models { return true }
             if facility.active != was.active || facility.desks != was.desks { return true }
             if facility.waiting != was.waiting || facility.served != was.served { return true }
             if Self.step(facility.tps, 5) != Self.step(was.tps, 5) { return true }
+            if Self.step(facility.memory, 1) != Self.step(was.memory, 1) { return true }
         }
         return false
     }

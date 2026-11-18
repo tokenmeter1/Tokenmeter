@@ -140,7 +140,10 @@ extension TokenmeterService {
         endpoint.route("GET", "/room") { _ in json(MachineRoom.current) }
         // The campus: the same machines and engines as facilities, each figure saying whether it may be drawn,
         // with what just happened and the activity feed. The redesigned page reads this.
-        endpoint.route("GET", "/room/campus") { _ in json(CampusAnswer()) }
+        endpoint.route("GET", "/room/campus") { request in
+            // `?at=` (seconds since 1970) asks for the room as it was at a moment of the last day.
+            json(CampusAnswer(at: request.value("at").flatMap(Double.init).map { Date(timeIntervalSince1970: $0) }))
+        }
         // The campus as it was: the recorded frames of a span, for the replay.
         endpoint.route("GET", "/room/history") { request in
             let minutes = request.value("minutes").flatMap(Double.init) ?? 60
@@ -530,20 +533,55 @@ extension TokenmeterService {
         /// a file read; the replay route gives the whole recorded span.
         let recordedFrom: Date?
 
-        @MainActor init() {
-            let campus = CampusStore.shared.current()
-            self.campus = campus
-            scene = CampusScene.withMechanic(campus)
-            feed = CampusStore.shared.feed
-            entries = RoomEvents.entries(feed)
-            drawers = RoomDrawers.current(campus)
-            insides = RoomInside.all(campus, scene: scene, events: feed, frames: RoomRecorder.shared.recent, now: Date())
-            lanes = RoomLane.all(campus, scene: scene)
-            let traffic = RoomTraffic.current()
-            topology = RoomTopology.of(campus, scene: scene, traffic: traffic, now: Date())
-            measures = RoomMeasures.of(campus, scene: scene, traffic: traffic, now: Date())
-            clock = Date().timeIntervalSince1970
+        /// The replay's scrubber: the last day, where the recording starts in it, and the marks along it.
+        let timeline: RoomReplay.Timeline
+        /// Set when the answer is a recorded moment (`?at=` seconds since 1970) and not the room as it is now.
+        let replay: Replay?
+
+        struct Replay: Encodable {
+            let at: Double
+            /// "Replaying 14:02", and the line beside the scrubber.
+            let label: String
+            let note: String
+            /// False when nothing was recorded at that moment.
+            let recorded: Bool
+        }
+
+        @MainActor init(at moment: Date? = nil) {
+            let now = Date()
+            timeline = RoomReplayStore.shared.timeline(now: now)
             recordedFrom = RoomRecorder.shared.recent.first?.at
+            guard let moment else {
+                let campus = CampusStore.shared.current()
+                self.campus = campus
+                scene = CampusScene.withMechanic(campus)
+                feed = CampusStore.shared.feed
+                entries = RoomEvents.entries(feed)
+                drawers = RoomDrawers.current(campus)
+                insides = RoomInside.all(campus, scene: scene, events: feed, frames: RoomRecorder.shared.recent, now: now)
+                lanes = RoomLane.all(campus, scene: scene)
+                let traffic = RoomTraffic.current()
+                topology = RoomTopology.of(campus, scene: scene, traffic: traffic, now: now)
+                measures = RoomMeasures.of(campus, scene: scene, traffic: traffic, now: now)
+                clock = now.timeIntervalSince1970
+                replay = nil
+                return
+            }
+            // The room as it was: the same scene, drawers, rooms and lenses, built from the recorded frame.
+            let then = RoomReplayStore.shared.moment(at: moment, now: now)
+            campus = then.state
+            scene = CampusScene.of(campus, mechanic: RoomReplay.words(then, now: now))
+            feed = then.feed
+            entries = RoomEvents.entries(feed)
+            let traffic = RoomTraffic.replayed(at: then.at, now: now)
+            drawers = RoomDrawers.all(campus, requests: traffic.requests, frames: then.frames, now: then.at)
+            insides = RoomInside.all(campus, scene: scene, events: feed, frames: then.frames, now: then.at)
+            lanes = RoomLane.all(campus, scene: scene)
+            topology = RoomTopology.of(campus, scene: scene, traffic: traffic, now: then.at)
+            measures = RoomMeasures.of(campus, scene: scene, traffic: traffic, now: then.at)
+            clock = then.at.timeIntervalSince1970
+            replay = Replay(at: then.at.timeIntervalSince1970, label: RoomReplay.label(then.at, now: now),
+                            note: RoomReplay.note(then, now: now), recorded: then.recorded)
         }
     }
 
