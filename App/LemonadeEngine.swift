@@ -114,7 +114,7 @@ final class LemonadeEngine: HTTPEngine {
         } else if let recent {
             reading.model = recent
         } else {
-            reading.model = "No model loaded"
+            reading.model = ServerSnapshot.noModel
             notes.append("Lemonade is running with no model loaded; it loads one on its first request.")
         }
 

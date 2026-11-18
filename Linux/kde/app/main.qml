@@ -176,8 +176,8 @@ ApplicationWindow {
                     Layout.margins: 14
                     spacing: 8
                     // This computer's servers that are up, then the connected machines' (their Monitor cards).
-                    readonly property var up: backend.online.map(function (s) { return { model: s.model, machine: "", tps: s.generationTPS || 0 } })
-                        .concat(backend.remoteCards.filter(function (c) { return c.server.status === "online" })
+                    readonly property var up: backend.online.filter(Format.serving).map(function (s) { return { model: s.model, machine: "", tps: s.generationTPS || 0 } })
+                        .concat(backend.remoteCards.filter(function (c) { return Format.serving(c.server) })
                                 .map(function (c) { return { model: c.server.model, machine: c.machineName, tps: c.server.generationTPS || 0 } }))
                     Rectangle { width: 8; height: 8; radius: 4; color: parent.up.length > 0 ? Format.tones(palette.window).green : Format.tones(palette.window).grey }
                     ColumnLayout {

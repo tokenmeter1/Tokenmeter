@@ -97,7 +97,7 @@ final class LMStudioEngine: HTTPEngine {
         reading.identified = true
         reading.detailed = true
         guard !loaded.isEmpty else {
-            reading.model = "No model loaded"
+            reading.model = ServerSnapshot.noModel
             reading.warning = "LM Studio is running with no model loaded."
             return reading
         }

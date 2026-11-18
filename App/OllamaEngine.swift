@@ -57,7 +57,7 @@ final class OllamaEngine: HTTPEngine {
             return reading
         }
         guard !models.isEmpty else {
-            reading.model = "No model loaded"
+            reading.model = ServerSnapshot.noModel
             reading.warning = "Ollama is running with no model in memory; it loads one on its first request."
             return reading
         }

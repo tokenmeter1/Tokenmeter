@@ -96,6 +96,8 @@ struct StatusReport: Codable, Equatable {
         var figures: [String: Provenance]?
 
         var isUp: Bool { status == "online" }
+        /// Up with a model loaded (see `ServerSnapshot.hasModel`).
+        var isServing: Bool { isUp && ServerSnapshot.hasModel(model) }
     }
 
     /// An engine saved on this machine (added under Engines), as another machine's Tokenmeter lists it: what it

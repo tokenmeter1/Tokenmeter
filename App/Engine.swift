@@ -81,6 +81,12 @@ struct ServerSnapshot: Identifiable, Equatable {
 
     var isUp: Bool { status == .online }
 
+    /// What an engine that is running with nothing loaded (LM Studio, Ollama, Lemonade) shows as its model.
+    static let noModel = "No model loaded"
+    /// Whether a model is loaded: a server up with none has nothing to serve, measure or add to a total.
+    var hasModel: Bool { Self.hasModel(model) }
+    static func hasModel(_ model: String) -> Bool { !model.isEmpty && model != noModel }
+
     /// The base URL clients send OpenAI-style requests to.
     var apiURL: String {
         "http://\(host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host):\(port)/v1"

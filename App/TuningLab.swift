@@ -713,9 +713,9 @@ final class TuningLab: ObservableObject {
     /// here either way.
     func choices(_ scope: MachineScope) -> [ServerSnapshot] {
         var found: [ServerSnapshot] = []
-        if case .machine = scope {} else { found = EngineMonitor.shared.servers.filter { $0.isUp && !$0.model.isEmpty } }
+        if case .machine = scope {} else { found = EngineMonitor.shared.servers.filter { $0.isUp && $0.hasModel } }
         if case .here = scope { return found }
-        for card in FleetStore.shared.remoteCards where card.server.isUp && !card.server.model.isEmpty {
+        for card in FleetStore.shared.remoteCards where card.server.isServing {
             if case .machine(let address) = scope, address != card.machine { continue }
             found.append(Self.snapshot(card))
         }
