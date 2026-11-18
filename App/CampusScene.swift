@@ -242,7 +242,7 @@ struct CampusScene: Encodable, Equatable {
     static let legendItems = [LegendItem(tone: "violet", label: "A lit workstation is one request being answered"),
                               LegendItem(tone: "amber", label: "A parcel on the road is one request waiting"),
                               LegendItem(tone: "blue", label: "The stream shows speed, not a token count"),
-                              LegendItem(tone: "pink", label: "Pink coming in: prompts being read"),
+                              LegendItem(tone: "pink", label: "Pink coming in: prompts, faster while being read"),
                               LegendItem(tone: "green", label: "A tower is the machine: its bars are its load"),
                               LegendItem(tone: "grey", label: "Dashed and dark: not running")]
 
@@ -707,6 +707,8 @@ extension CampusScene {
         // Loaded, with nothing known about the work on it: neither busy nor quiet can be claimed.
         if art == "windows", tone == "green" { tone = "grey" }
         let inflow = inflow(facility, active: active, queue: queue)
+        let arriving = arrivals(facility, active: active, queue: queue, flow: flow)
+        let incoming = incoming(inflow, requests: arriving)
         // Prompts come in on the far side of the lane from the stream, past the waiting parcels, to the door.
         let side = behind ? -0.2 : 0.2
         let inPath = [Spot(x: -1.4, y: lane + side), Spot(x: entry.x - 0.26, y: lane + side),
@@ -730,7 +732,7 @@ extension CampusScene {
                         desks: desks.drawn, busy: desks.busy, deskColumns: min(4, max(1, desks.drawn)),
                         limitKnown: desks.known, queue: queue,
                         stream: flow, streamDots: dots(flow), streamSpeed: speed(flow),
-                        inflow: inflow, inflowDots: dots(inflow), inflowSpeed: speed(inflow),
+                        inflow: inflow, inflowDots: incoming.dots, inflowSpeed: incoming.speed,
                         lit: state == "working" ? 1 : state == "idle" ? 0.45 : state == "loading" ? 0.6 : 0.12,
                         activityUnknown: art == "windows", labelBelow: !behind,
                         entry: entry, entryFront: behind, lane: lane, path: [entry, Spot(x: entry.x, y: lane)], inPath: inPath,
@@ -838,6 +840,24 @@ extension CampusScene {
         let reading = max(0, facility.promptThroughput.value ?? 0)
         if facility.active.known || queue >= 0, active + max(0, queue) == 0 { return 0 }
         return reading
+    }
+
+    /// Requests the building is taking in: the ones running and waiting when the engine counts them, else one
+    /// while tokens flow out (something was asked of it).
+    static func arrivals(_ facility: FacilityState, active: Int, queue: Int, flow: Double) -> Int {
+        guard facility.isUp else { return 0 }
+        if facility.active.known || queue >= 0 { return active + max(0, queue) }
+        return flow > 0.05 ? 1 : 0
+    }
+
+    /// The pink dots coming in. While the engine reads a prompt they follow its prompt speed, like the stream
+    /// going out. Most engines read a prompt in a moment and then only write (oMLX's prefill speed is 0 while
+    /// it answers), so between those moments a building with requests still takes data in: a steady trickle,
+    /// a little busier for each request running or waiting.
+    static func incoming(_ inflow: Double, requests: Int) -> (dots: Int, speed: Double) {
+        if inflow > 0.05 { return (dots(inflow), speed(inflow)) }
+        guard requests > 0 else { return (0, 0) }
+        return (min(12, 3 + 2 * requests), 0.9)
     }
 
     /// Dots on the stream: more of them the faster the engine writes, but never a crowd.

@@ -51,7 +51,15 @@ extension Tests {
         equal(quiet.tone, "violet", "a building answering a request with nobody waiting is violet")
 
         // MARK: Prompts coming in: pink dots on the parcels' side of the road, only while there is work.
-        equal(full.inflowDots, 0, "an engine that doesn't report its prompt speed has nothing coming in")
+        equal(full.inflow, 0, "an engine that doesn't report its prompt speed reads nothing measured")
+        equal(full.inflowDots, 12, "but its 2 running and 3 waiting requests still bring data in, as a trickle")
+        equal(full.inflowSpeed, 0.9, "at an easy pace")
+        var writing = card("oMLX", port: 8000, tps: 165, active: 1, slots: 1)
+        writing.promptTPS = 0
+        let omlx = CampusScene.of(campus([("here", report("studio", [writing]), true)])).buildings[0]
+        equal(omlx.inflowDots, 5, "oMLX's prefill speed is 0 while it writes, yet its one request still shows data coming in")
+        let coreOnly = CampusScene.of(campus([("here", report("forge", [card("Kapitsa", port: 8000, tps: 39.5)]), true)])).buildings[0]
+        equal(coreOnly.inflowDots, 5, "an engine that counts no requests takes data in while it writes")
         var reading = card("llama.cpp", tps: 48, active: 2, waiting: 3, slots: 4)
         reading.promptTPS = 900
         let readingScene = CampusScene.of(campus([("here", report("forge", [reading]), true)]))
