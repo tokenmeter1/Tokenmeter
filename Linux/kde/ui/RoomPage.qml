@@ -111,6 +111,14 @@ Flickable {
         page.load()
     }
 
+    // The owner's own layout: whether anything was arranged, and asking the service to make two connected
+    // machines, or two buildings on one machine, trade places (see RoomLayout in App/RoomLayout.swift).
+    property bool arranged: false
+    function arrange(body) {
+        if (page.replaying) body.at = Math.round(page.replayAt)
+        backend.send("POST", "/room/layout", body, function (error) { if (error === "") page.load() })
+    }
+
     function load() {
         var asked = page.replayAt
         backend.get(asked > 0 ? "/room/campus?at=" + Math.round(asked) : "/room/campus", function (answer) {
@@ -118,6 +126,7 @@ Flickable {
             if (asked !== page.replayAt) return
             page.timeline = answer.timeline !== undefined ? answer.timeline : null
             page.replay = asked > 0 && answer.replay !== undefined ? answer.replay : null
+            page.arranged = answer.arranged === true
             page.scene = answer.scene
             page.drawers = answer.drawers !== undefined ? answer.drawers : []
             page.entries = answer.entries !== undefined ? answer.entries : []
@@ -327,8 +336,12 @@ Flickable {
                     }
                     if (!page.scene || !view) return
                     var guide = page.guidePlace
-                    Painter.paint(c, page.scene, view, page.clock, pointer.overBuilding ? pointer.overBuilding.id : "",
-                                  page.opened, page.leaving,
+                    // While something is dragged, the outlines are for it and for what it would trade places with.
+                    var hovered = pointer.dragging ? (pointer.dropOn && pointer.grabbed.building ? pointer.dropOn.id : "")
+                        : pointer.overBuilding ? pointer.overBuilding.id : ""
+                    var marked = !pointer.dragging ? page.opened
+                        : pointer.grabbed.building || !pointer.dropOn ? pointer.grabbed.id : pointer.dropOn.id
+                    Painter.paint(c, page.scene, view, page.clock, hovered, marked, page.leaving,
                                   guide ? { x: guide.x, y: guide.y, walking: guide.walking, facing: guide.facing,
                                             speaking: page.guideSays !== "" } : undefined)
                 }
@@ -405,7 +418,7 @@ Flickable {
                 id: card
                 readonly property var over: pointer.onGuide ? pointer.guideCard
                     : page.room ? pointer.overHit : pointer.overBuilding ? pointer.overBuilding : pointer.overPlot
-                visible: over !== null && over !== undefined && page.opened === ""
+                visible: over !== null && over !== undefined && page.opened === "" && !pointer.dragging
                 width: 290
                 height: cardColumn.implicitHeight + 24
                 radius: 12
@@ -491,7 +504,65 @@ Flickable {
                 readonly property bool onGuide: !page.room && containsMouse && canvas.view !== null
                                                 && Painter.guideHolds(canvas.view, page.guidePlace, mouseX, mouseY)
                 readonly property var guideCard: ({ name: "Gizmo", detail: "Click for the Doctor's latest finding.", rows: [], foot: "" })
-                cursorShape: onGuide || overBuilding || overPlot || (overHit && overHit.desk >= 0) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                // The owner's own layout: what was picked up ({ id, name, building, plot }), whether it has been
+                // moved far enough to be a drag and not a click, and what it is over that it could trade places with.
+                property var grabbed: null
+                // The page scrolls when it is dragged; something picked up is dragged across the campus instead.
+                preventStealing: grabbed !== null
+                property bool dragging: false
+                property var dropOn: null
+                property real pressedX: 0
+                property real pressedY: 0
+                // A drag ends in a release, which is also a click: that click opens nothing.
+                property bool dropped: false
+                // What could be picked up at a point: a building with another on its machine to trade places
+                // with, or a connected machine with another connected machine. This machine stays in front.
+                function liftable(x, y) {
+                    var i, found = Painter.buildingAt(page.scene, canvas.view, x, y)
+                    if (found) {
+                        for (i = 0; i < page.scene.buildings.length; i++) {
+                            var other = page.scene.buildings[i]
+                            if (other.plot === found.plot && other.id !== found.id)
+                                return { id: found.id, name: found.model, building: true, plot: found.plot }
+                        }
+                        return null
+                    }
+                    var ground = Painter.plotAt(page.scene, canvas.view, x, y)
+                    if (!ground || !ground.remote) return null
+                    for (i = 0; i < page.scene.plots.length; i++) {
+                        if (page.scene.plots[i].remote && page.scene.plots[i].id !== ground.id)
+                            return { id: ground.id, name: ground.name, building: false, plot: ground.id }
+                    }
+                    return null
+                }
+                // What the thing picked up would trade places with at a point, if anything.
+                function target(x, y) {
+                    var found = Painter.buildingAt(page.scene, canvas.view, x, y)
+                    if (grabbed.building) return found && found.plot === grabbed.plot && found.id !== grabbed.id ? found : null
+                    var ground = null
+                    if (found) {
+                        for (var i = 0; i < page.scene.plots.length; i++) if (page.scene.plots[i].id === found.plot) ground = page.scene.plots[i]
+                    } else {
+                        ground = Painter.plotAt(page.scene, canvas.view, x, y)
+                    }
+                    return ground && ground.remote && ground.id !== grabbed.id ? ground : null
+                }
+                function letGo() { grabbed = null; dragging = false; dropOn = null; canvas.requestPaint() }
+                onPressed: function (mouse) {
+                    dropped = false
+                    if (page.room || !page.scene || !canvas.view || onGuide) return
+                    grabbed = liftable(mouse.x, mouse.y)
+                    pressedX = mouse.x; pressedY = mouse.y
+                }
+                onReleased: {
+                    if (dragging) {
+                        dropped = true
+                        if (dropOn) page.arrange({ move: grabbed.id, onto: dropOn.id })
+                    }
+                    letGo()
+                }
+                onCanceled: letGo()
+                cursorShape: dragging ? Qt.ClosedHandCursor : onGuide || overBuilding || overPlot || (overHit && overHit.desk >= 0) ? Qt.PointingHandCursor : Qt.ArrowCursor
                 function place(mouse) {
                     // The card stands beside the pointer, never under it: on the left when there is no room on
                     // the right. A card under the pointer would cover what is being pointed at.
@@ -517,6 +588,17 @@ Flickable {
                     }
                     if (!page.scene || !canvas.view) return
                     overHit = null
+                    if (grabbed && pressed && !dragging && Math.abs(mouse.x - pressedX) + Math.abs(mouse.y - pressedY) > 8) {
+                        dragging = true
+                        overBuilding = null; overPlot = null
+                    }
+                    if (dragging) {
+                        var onto = target(mouse.x, mouse.y)
+                        if ((onto ? onto.id : "") !== (dropOn ? dropOn.id : "")) { dropOn = onto; canvas.requestPaint() }
+                        carried.x = Math.min(Math.max(8, mouse.x + 14), Math.max(8, stage.width - carried.width - 8))
+                        carried.y = Math.min(Math.max(8, mouse.y + 16), Math.max(8, canvas.height - carried.height - 8))
+                        return
+                    }
                     var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
                     var changed = (found ? found.id : "") !== (overBuilding ? overBuilding.id : "")
                     overBuilding = found
@@ -533,6 +615,7 @@ Flickable {
                         return
                     }
                     if (!page.scene || !canvas.view) return
+                    if (dropped) { dropped = false; return }
                     // A click on Gizmo asks it for the Doctor's finding.
                     if (onGuide) { page.tell(); return }
                     var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
@@ -549,6 +632,25 @@ Flickable {
                     if (onGuide) return
                     var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
                     if (found) page.enter(found.id)
+                }
+            }
+
+            // What is being dragged, beside the pointer, and what letting go would do.
+            Rectangle {
+                id: carried
+                visible: pointer.dragging
+                width: carriedLabel.implicitWidth + 22; height: 28; radius: 8
+                color: Qt.rgba(12 / 255, 17 / 255, 29 / 255, 0.94)
+                border.color: pointer.dropOn ? page.colors.blue : page.alpha(page.colors.ink, 0.2)
+                Label {
+                    id: carriedLabel
+                    anchors.centerIn: parent
+                    font.pixelSize: 12
+                    color: pointer.dropOn ? page.colors.ink : page.colors.muted
+                    text: !pointer.grabbed ? ""
+                        : pointer.dropOn ? pointer.grabbed.name + " trades places with " + (pointer.grabbed.building ? pointer.dropOn.model : pointer.dropOn.name)
+                        : pointer.grabbed.building ? "Drop " + pointer.grabbed.name + " on another building of this machine"
+                        : "Drop " + pointer.grabbed.name + " on another connected machine"
                 }
             }
 
@@ -794,10 +896,29 @@ Flickable {
                             }
                         }
                     }
-                    Label {
-                        width: parent.width; wrapMode: Text.Wrap
-                        text: "Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Click Gizmo for the Doctor's latest finding."
-                        color: page.colors.muted; font.pixelSize: 12
+                    RowLayout {
+                        width: parent.width
+                        spacing: 14
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: "Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Drag a building onto another of its machine, or a connected machine onto another, and they trade places. Click Gizmo for the Doctor's latest finding."
+                            color: page.colors.muted; font.pixelSize: 12
+                        }
+                        // Back to the campus as the Monitor lists it, once something was moved.
+                        Rectangle {
+                            visible: page.arranged
+                            Layout.alignment: Qt.AlignTop
+                            implicitWidth: resetLabel.implicitWidth + 22; implicitHeight: 26; radius: 8
+                            color: resetArea.containsMouse ? page.alpha(page.colors.ink, 0.08) : "transparent"
+                            border.color: page.alpha(page.colors.ink, 0.16)
+                            Label { id: resetLabel; anchors.centerIn: parent; text: "Reset layout"; color: page.alpha(page.colors.ink, 0.85); font.pixelSize: 12 }
+                            MouseArea {
+                                id: resetArea
+                                anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: page.arrange({ reset: true })
+                            }
+                        }
                     }
                 }
             }

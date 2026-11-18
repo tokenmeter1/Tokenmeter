@@ -144,6 +144,27 @@ extension TokenmeterService {
             // `?at=` (seconds since 1970) asks for the room as it was at a moment of the last day.
             json(CampusAnswer(at: request.value("at").flatMap(Double.init).map { Date(timeIntervalSince1970: $0) }))
         }
+        // The campus as its owner arranged it: `{"move": id, "onto": id}` makes two connected machines, or two
+        // buildings on one machine, trade places (with `at` when the page shows a recorded moment), and
+        // `{"reset": true}` puts the campus back as the monitor lists it.
+        endpoint.route("POST", "/room/layout") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields, layout = RoomLayoutStore.shared
+            if fields["reset"] as? Bool == true {
+                layout.reset()
+                return json(["arranged": false])
+            }
+            guard let id = fields["move"] as? String, let target = fields["onto"] as? String else {
+                return .text("Send move and onto, or reset.\n", code: 400)
+            }
+            let campus = ((fields["at"] as? NSNumber)?.doubleValue).map {
+                RoomReplayStore.shared.moment(at: Date(timeIntervalSince1970: $0), now: Date()).state
+            } ?? CampusStore.shared.current()
+            guard layout.move(id, onto: target, in: campus) else {
+                return .text("Those two can't trade places: this machine stays in front, and a building stays on its own machine.\n", code: 400)
+            }
+            return json(["arranged": layout.isArranged])
+        }
         // The campus as it was: the recorded frames of a span, for the replay.
         endpoint.route("GET", "/room/history") { request in
             let minutes = request.value("minutes").flatMap(Double.init) ?? 60
@@ -537,6 +558,8 @@ extension TokenmeterService {
         let timeline: RoomReplay.Timeline
         /// Set when the answer is a recorded moment (`?at=` seconds since 1970) and not the room as it is now.
         let replay: Replay?
+        /// Whether the campus was arranged by hand (`POST /room/layout`), so the page can offer to put it back.
+        let arranged: Bool
 
         struct Replay: Encodable {
             let at: Double
@@ -549,10 +572,11 @@ extension TokenmeterService {
 
         @MainActor init(at moment: Date? = nil) {
             let now = Date()
+            arranged = RoomLayoutStore.shared.isArranged
             timeline = RoomReplayStore.shared.timeline(now: now)
             recordedFrom = RoomRecorder.shared.recent.first?.at
             guard let moment else {
-                let campus = CampusStore.shared.current()
+                let campus = RoomLayoutStore.shared.arranged(CampusStore.shared.current())
                 self.campus = campus
                 scene = CampusScene.withMechanic(campus)
                 feed = CampusStore.shared.feed
@@ -569,7 +593,7 @@ extension TokenmeterService {
             }
             // The room as it was: the same scene, drawers, rooms and lenses, built from the recorded frame.
             let then = RoomReplayStore.shared.moment(at: moment, now: now)
-            campus = then.state
+            campus = RoomLayoutStore.shared.arranged(then.state)
             scene = CampusScene.of(campus, mechanic: RoomReplay.words(then, now: now))
             feed = then.feed
             entries = RoomEvents.entries(feed)

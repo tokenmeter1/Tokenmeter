@@ -232,6 +232,16 @@ The marks above the track are moments worth going back to: amber where a queue f
 
 The room is recorded while Tokenmeter runs, whether the page is open or not, and kept for 14 days; the bar covers the last day of it. The part of the track before the recording starts is dim, and a moment when Tokenmeter wasn't running says so and draws nothing, never the last thing it knew. A replayed figure is the one the engine reported then, so a figure it didn't report is still a dash with the reason.
 
+### Your own layout
+
+![Dragging a building onto another](../images/linux-machine-room-layout.png)
+
+The campus keeps its plan (this machine in front, a road across each plot, a door on the road for every building), and you decide who stands where on it. Drag a building onto another building of the same machine and the two trade places. Drag a connected machine, by its tower or its ground, onto another connected machine and the two trade plots. While you drag, both are outlined and a line beside the pointer says what letting go will do; let go anywhere else and nothing moves.
+
+A server that holds several models moves whole, so its models stay together on their pad; dropped on one of its own models, a model only trades places with that one. This machine stays in front, and a building stays on its own machine. A building or a machine that turns up later stands after the ones you arranged, and one that goes away has its place back when it returns.
+
+The arrangement is kept on the machine it was made on (the Mac app's preferences, or the Linux service's), and the Activity, Topology and Performance lenses and the replay follow the same order. **Reset layout**, under the campus once something was moved, puts everything back as the Monitor lists it.
+
 ## Menu bar (Mac) and widget (Linux)
 
 ![Menu bar](../images/mac-menubar.png)

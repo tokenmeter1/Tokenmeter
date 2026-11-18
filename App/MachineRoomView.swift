@@ -40,6 +40,14 @@ struct MachineRoomView: View {
     @State private var replaySet = Date()
     @State private var replayNote = ""
     @State private var replayRecorded = true
+    /// The owner's own layout: the campus as the monitor lists it (what an arrangement is worked out from),
+    /// whether anything was arranged, and while something is dragged what was picked up, what it would trade
+    /// places with and where the pointer is.
+    @State private var plain = CampusState(at: .distantPast)
+    @State private var arranged = false
+    @State private var lifted: Lifted?
+    @State private var dropOn: Lifted?
+    @State private var dragAt = CGPoint.zero
     /// Whether the page is the one showing. Nothing is drawn or polled while it isn't.
     @State private var showing = false
     @State private var motion = !Prefs.defaults.bool(forKey: MachineRoomView.stillKey)
@@ -65,6 +73,16 @@ struct MachineRoomView: View {
         case part(title: String, sub: String, rows: [[String]], foot: String, desk: Int, at: CGPoint)
     }
 
+    /// A building or a connected machine picked up to be moved, or the one it would trade places with.
+    private struct Lifted: Equatable {
+        var id: String
+        var name: String
+        /// A building; else a machine.
+        var building: Bool
+        /// The machine it stands on (itself, for a machine).
+        var plot: String
+    }
+
     /// The room being looked into, if any.
     private var room: RoomInside? { inside.isEmpty ? nil : insides.first { $0.id == inside } }
 
@@ -85,7 +103,7 @@ struct MachineRoomView: View {
             // Beside the feed the stage is as tall as the window allows, so a large window gives the campus
             // and the drawer its whole height. What is kept back is the line of totals, the legend, the replay
             // scrubber, the note and the space around them.
-            let spare = wide ? Double(page.size.height) - 308 : 0
+            let spare = wide ? Double(page.size.height) - 324 : 0
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     totals
@@ -214,6 +232,13 @@ struct MachineRoomView: View {
                         if room == nil, case .building(let building, _) = hover { enter(building.id) }
                     }
                     .onTapGesture { open(what: hover) }
+                    // Dragging a building onto another of its machine, or a connected machine onto another,
+                    // makes the two trade places.
+                    .gesture(
+                        DragGesture(minimumDistance: 8)
+                            .onChanged { value in carry(from: value.startLocation, to: value.location, size: size) }
+                            .onEnded { _ in drop() }
+                    )
                 }
                 if scene.buildings.isEmpty, room == nil {
                     Text(replayAt == nil ? "No engine is running yet. Add one under Engines and a building goes up for it."
@@ -226,7 +251,8 @@ struct MachineRoomView: View {
                 }
                 bubble
                 if let room { roomNote(room) }
-                if opened.isEmpty { hoverCard(stageWidth: width) }
+                if opened.isEmpty, lifted == nil { hoverCard(stageWidth: width) }
+                if let lifted { carried(lifted, stageWidth: width, stageHeight: height) }
                 drawer
                 if room != nil { back }
             }
@@ -249,7 +275,13 @@ struct MachineRoomView: View {
                 return
             }
             let view = CampusProjection(scene: scene, width: size.width, height: size.height)
-            var painter = CampusPainter(scene: scene, view: view, clock: clock, hovered: hoveredID, opened: opened,
+            // While something is dragged, the outlines are for it and for what it would trade places with.
+            var marked = opened, pointed = hoveredID
+            if let lifted {
+                pointed = lifted.building ? dropOn?.id ?? "" : ""
+                marked = lifted.building ? lifted.id : dropOn?.id ?? lifted.id
+            }
+            var painter = CampusPainter(scene: scene, view: view, clock: clock, hovered: pointed, opened: marked,
                                         leaving: leaving)
             painter.guide = scene.guide.place(guideClock(clock))
             painter.speaking = !guideSays(clock).isEmpty
@@ -434,12 +466,98 @@ struct MachineRoomView: View {
                     }
                 }
             }
-            Text("Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Click Gizmo for the Doctor's latest finding.")
-                .font(.system(size: 12)).foregroundStyle(RoomColors.muted)
+            HStack(alignment: .top, spacing: 14) {
+                Text("Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Drag a building onto another of its machine, or a connected machine onto another, and they trade places. Click Gizmo for the Doctor's latest finding.")
+                    .font(.system(size: 12)).foregroundStyle(RoomColors.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Back to the campus as the Monitor lists it, once something was moved.
+                if arranged {
+                    Button("Reset layout") {
+                        RoomLayoutStore.shared.reset()
+                        look()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 11).padding(.vertical, 5)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(RoomColors.ink.opacity(0.16)))
+                    .foregroundStyle(RoomColors.ink.opacity(0.85))
+                }
+            }
         }
         .padding(.horizontal, 14).padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .top) { Rectangle().fill(RoomColors.ink.opacity(0.08)).frame(height: 1) }
+    }
+
+    // MARK: The owner's own layout
+
+    /// What could be picked up at a point of the stage: a building with another on its machine to trade places
+    /// with, or a connected machine with another connected machine. This machine stays in front.
+    private func liftable(at point: CGPoint, size: CGSize) -> Lifted? {
+        let view = CampusProjection(scene: scene, width: size.width, height: size.height)
+        let at = (x: Double(point.x), y: Double(point.y))
+        if let building = view.building(at: at, in: scene) {
+            guard scene.buildings.contains(where: { $0.plot == building.plot && $0.id != building.id }) else { return nil }
+            return Lifted(id: building.id, name: building.model, building: true, plot: building.plot)
+        }
+        guard let plot = view.plot(at: at, in: scene), plot.remote,
+              scene.plots.contains(where: { $0.remote && $0.id != plot.id }) else { return nil }
+        return Lifted(id: plot.id, name: plot.name, building: false, plot: plot.id)
+    }
+
+    /// What the thing picked up would trade places with at a point, if anything.
+    private func target(of lifted: Lifted, at point: CGPoint, size: CGSize) -> Lifted? {
+        let view = CampusProjection(scene: scene, width: size.width, height: size.height)
+        let at = (x: Double(point.x), y: Double(point.y))
+        let building = view.building(at: at, in: scene)
+        if lifted.building {
+            guard let building, building.plot == lifted.plot, building.id != lifted.id else { return nil }
+            return Lifted(id: building.id, name: building.model, building: true, plot: building.plot)
+        }
+        let plot = building.flatMap { found in scene.plots.first { $0.id == found.plot } } ?? view.plot(at: at, in: scene)
+        guard let plot, plot.remote, plot.id != lifted.id else { return nil }
+        return Lifted(id: plot.id, name: plot.name, building: false, plot: plot.id)
+    }
+
+    /// A drag across the campus: what was under the pointer when it started is picked up, if it can be.
+    private func carry(from start: CGPoint, to point: CGPoint, size: CGSize) {
+        guard room == nil else { return }
+        if lifted == nil {
+            guard !guideUnder(start, stage: size, clock: Date().timeIntervalSince(began)),
+                  let found = liftable(at: start, size: size) else { return }
+            lifted = found
+            hover = nil
+        }
+        guard let lifted else { return }
+        let onto = target(of: lifted, at: point, size: size)
+        if onto != dropOn { dropOn = onto }
+        dragAt = point
+    }
+
+    /// Letting go: the two trade places, and the arrangement is kept.
+    private func drop() {
+        if let lifted, let dropOn, RoomLayoutStore.shared.move(lifted.id, onto: dropOn.id, in: plain) { look() }
+        lifted = nil
+        dropOn = nil
+    }
+
+    /// What is being dragged, beside the pointer, and what letting go would do.
+    private func carried(_ lifted: Lifted, stageWidth: Double, stageHeight: Double) -> some View {
+        let words = dropOn.map { "\(lifted.name) trades places with \($0.name)" }
+            ?? (lifted.building ? "Drop \(lifted.name) on another building of this machine"
+                : "Drop \(lifted.name) on another connected machine")
+        return Text(words)
+            .font(.system(size: 12))
+            .foregroundStyle(dropOn == nil ? RoomColors.muted : RoomColors.ink)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 11).padding(.vertical, 6)
+            .background(RoomColors.color("#0C111D").opacity(0.94), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(dropOn == nil ? RoomColors.ink.opacity(0.2) : RoomColors.blue))
+            .offset(x: min(max(8, Double(dragAt.x) + 14), max(8, stageWidth - 330)),
+                    y: min(max(8, Double(dragAt.y) + 16), max(8, stageHeight - 36)))
+            .allowsHitTesting(false)
     }
 
     @ViewBuilder private func hoverCard(stageWidth: Double) -> some View {
@@ -553,9 +671,13 @@ struct MachineRoomView: View {
         if track != timeline { timeline = track }
         let campus: CampusState, next: CampusScene, events: [RoomEvent], frames: [RoomFrame], found: [RoomDrawer]
         let traffic: RoomTraffic, at: Date
+        // The campus stands as its owner arranged it, now and in a replay.
+        let layout = RoomLayoutStore.shared
+        if layout.isArranged != arranged { arranged = layout.isArranged }
         if let moment {
             let then = RoomReplayStore.shared.moment(at: moment, now: now)
-            campus = then.state
+            if then.state != plain { plain = then.state }
+            campus = layout.arranged(then.state)
             next = CampusScene.of(campus, mechanic: RoomReplay.words(then, now: now))
             events = then.feed
             frames = then.frames
@@ -566,7 +688,9 @@ struct MachineRoomView: View {
             if note != replayNote { replayNote = note }
             if then.recorded != replayRecorded { replayRecorded = then.recorded }
         } else {
-            campus = CampusStore.shared.current()
+            let current = CampusStore.shared.current()
+            if current != plain { plain = current }
+            campus = layout.arranged(current)
             next = CampusScene.withMechanic(campus)
             events = CampusStore.shared.feed
             frames = RoomRecorder.shared.recent

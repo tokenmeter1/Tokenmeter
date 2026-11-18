@@ -1,4 +1,5 @@
 {
+  "arranged" : false,
   "campus" : {
     "at" : "2025-11-17T20:22:15Z",
     "events" : [
@@ -7721,7 +7722,7 @@
           "y" : 12.2
         },
         "busy" : 0,
-        "caption" : "Not running · last seen 525963 min ago",
+        "caption" : "Not running · last seen 525988 min ago",
         "deskColumns" : 1,
         "desks" : 0,
         "engine" : "llama.cpp",
