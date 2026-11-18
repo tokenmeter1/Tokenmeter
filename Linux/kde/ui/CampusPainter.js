@@ -5,7 +5,7 @@
 // and the labels. It is the same drawing, stroke for stroke, as App/CampusPainter.swift makes on the Mac, from
 // the same scene, so a change to one belongs in the other.
 
-var C = { background: "#101522", surface: "#1A2334", violet: "#9675FF", blue: "#48B8FF", green: "#42D6A4",
+var C = { background: "#101522", surface: "#1A2334", violet: "#9675FF", blue: "#48B8FF", pink: "#F07FD2", green: "#42D6A4",
           amber: "#FFB45C", red: "#FF6378", grey: "#6C7A94", ink: "#E8EDF7", muted: "#93A0BA" }
 
 function tone(name) { return C[name] !== undefined ? C[name] : C.grey }
@@ -506,6 +506,23 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         }
     }
 
+    // Prompts coming in: pink dots from off the machine's far end, along the waiting parcels' side of the road,
+    // up to the door, as many and as fast as the prompt tokens the engine reads a second.
+    function incoming(f) {
+        var path = f.inPath || [], whole = pathLength(path), points = [], i
+        if (!(f.inflowDots > 0) || path.length < 2 || whole <= 0) return
+        for (i = 0; i < path.length; i++) points.push(P(path[i].x, path[i].y, 0.02))
+        line(points, rgba(C.pink, 0.13), U * 0.09)
+        for (i = 0; i < f.inflowDots; i++) {
+            var travelled = (clock * f.inflowSpeed + i * whole / f.inflowDots) % whole
+            var spot = along(path, travelled)
+            var p = P(spot[0], spot[1], 0.12 + 0.05 * Math.sin(clock * 3 + i + 1.5))
+            var fade = Math.min(1, travelled * 2.5, (whole - travelled) * 1.2)
+            glow(p, U * 0.24, C.pink, 0.55 * fade)
+            dot(p, 1.6, rgba("#FFE0F5", fade))
+        }
+    }
+
     // What moves on the road: the tokens a building writes, a parcel for each request it has just finished,
     // and the parcels waiting at its door.
     function flow(f) {
@@ -523,6 +540,7 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
                 dot(p, 1.7, rgba("#D6EEFF", fade))
             }
         }
+        incoming(f)
         var gone = leaving[f.id] || []
         for (i = 0; i < gone.length; i++) {
             var since = clock - gone[i]
