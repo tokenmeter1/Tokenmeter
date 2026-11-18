@@ -106,15 +106,22 @@ struct MainWindow: View {
         let throughput = online.map(\.tps).reduce(0, +)
         let title = online.count == 1 ? online[0].model + (online[0].machine.map { " on \($0)" } ?? "")
             : online.isEmpty ? "No Server Running" : "\(online.count) Servers Online"
-        return HStack(spacing: 8) {
-            Circle().fill(online.isEmpty ? Color.secondary.opacity(0.5) : Tone.green).frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.caption.weight(.medium)).lineLimit(1)
-                Text(online.isEmpty ? "Watching for servers" : String(format: "%.1f tok/s", throughput))
-                    .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Circle().fill(online.isEmpty ? Color.secondary.opacity(0.5) : Tone.green).frame(width: 8, height: 8)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.caption.weight(.medium)).lineLimit(1)
+                    Text(online.isEmpty ? "Watching for servers" : String(format: "%.1f tok/s", throughput))
+                        .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                }
+                Spacer()
             }
-            Spacer()
+            // The app's version, from its Info.plist (build-library-app.sh writes it; StatusReport.releaseVersion
+            // where there is none), the same one Settings and the status JSON give.
+            Text("Tokenmeter \(StatusReport.appVersion)")
+                .font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
+                .textSelection(.enabled)
         }.padding(12)
     }
 }

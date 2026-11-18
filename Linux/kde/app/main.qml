@@ -271,6 +271,13 @@ ApplicationWindow {
                         }
                     }
                 }
+                // The version the service reports (StatusReport.releaseVersion, the same one Settings shows).
+                Label {
+                    visible: text !== ""
+                    Layout.leftMargin: 14; Layout.bottomMargin: 12; Layout.topMargin: -6
+                    font.pixelSize: 10; color: window.room.muted
+                    text: backend.snapshot && backend.snapshot.version ? "Tokenmeter " + backend.snapshot.version : ""
+                }
             }
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: window.room.line }
         }
