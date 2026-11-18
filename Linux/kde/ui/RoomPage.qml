@@ -188,9 +188,10 @@ Flickable {
     }
 
     contentWidth: width
-    contentHeight: column.height + 40
+    contentHeight: column.height + 40 + replayFlag.height + replayDock.height
     clip: true
-    ScrollBar.vertical: ScrollBar {}
+    // Above the docked replay bars, so it stops where they start.
+    ScrollBar.vertical: ScrollBar { z: 3; topPadding: replayFlag.height; bottomPadding: replayDock.height }
     readonly property real columnWidth: Math.min(1500, width - 32)
     // The feed stands beside the campus when there is room, and under it when there isn't. The Topology lens takes
     // the whole width, so its four columns stay readable, and the feed goes under it.
@@ -198,9 +199,77 @@ Flickable {
 
     Rectangle { parent: page; anchors.fill: parent; color: page.colors.background; z: -1 }
 
+    // While a moment is replayed, an orange bar pinned across the top of the window says at a glance that what
+    // is shown isn't live, on every lens and inside a building alike. Like the scrubber, it never moves.
+    Rectangle {
+        id: replayFlag
+        parent: page
+        z: 2
+        visible: page.replaying
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: visible ? 64 : 0
+        color: page.colors.background
+        Rectangle {
+            x: (page.width - width) / 2; y: 12
+            width: page.columnWidth; height: 40; radius: 10
+            color: page.colors.amber
+            RowLayout {
+                anchors { fill: parent; leftMargin: 14; rightMargin: 6 }
+                spacing: 10
+                Rectangle { width: 9; height: 9; radius: 4.5; color: Format.darkTones.onTone }
+                Label {
+                    text: "REPLAY"; color: Format.darkTones.onTone
+                    font.pixelSize: 13; font.weight: Font.Black; font.letterSpacing: 1.2
+                }
+                Label {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: page.replay && page.replay.recorded === false
+                        ? "Not live. There is no recording of " + replayBar.clock(page.replayAt) + "."
+                        : "Not live. This is the room as it was at " + replayBar.clock(page.replayAt) + "."
+                    color: Format.darkTones.onTone; font.pixelSize: 13; font.weight: Font.DemiBold
+                }
+                Rectangle {
+                    implicitWidth: flagLive.implicitWidth + 24; implicitHeight: 28; radius: 8
+                    color: flagLiveArea.containsMouse ? page.alpha(Format.darkTones.onTone, 0.85) : Format.darkTones.onTone
+                    Label {
+                        id: flagLive; anchors.centerIn: parent; text: "Back to live"
+                        color: page.colors.amber; font.pixelSize: 12; font.weight: Font.DemiBold
+                    }
+                    MouseArea {
+                        id: flagLiveArea; anchors.fill: parent; hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor; onClicked: page.seek(0)
+                    }
+                }
+            }
+        }
+    }
+
+    // The replay: the last day, and the room as it was at any moment of it. It is docked to the bottom of the
+    // window rather than laid out with the page, so it never moves while its handle is dragged, however much a
+    // replayed moment changes the height of what is above it.
+    Rectangle {
+        id: replayDock
+        parent: page
+        z: 2
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: replayBar.height + 24
+        color: page.colors.background
+        Rectangle { width: parent.width; height: 1; color: page.alpha(page.colors.ink, 0.06) }
+        RoomReplayBar {
+            id: replayBar
+            x: (page.width - width) / 2; y: 12
+            width: page.columnWidth
+            timeline: page.timeline
+            at: page.replayAt
+            note: page.replay && page.replay.note !== undefined ? page.replay.note : ""
+            onMoved: function (at) { page.seek(at) }
+        }
+    }
+
     ColumnLayout {
         id: column
-        x: (page.width - width) / 2; y: 20
+        x: (page.width - width) / 2; y: 20 + replayFlag.height
         width: page.columnWidth
         spacing: 14
 
@@ -301,7 +370,7 @@ Flickable {
                 // As tall as the campus needs, and, beside the feed, as tall as the window allows, so a large
                 // window gives the campus and the drawer its whole height rather than leaving it empty below.
                 readonly property real fitted: page.scene && width > 0 ? Math.min(720, Painter.stageHeight(page.scene, width, 24)) : 320
-                readonly property real spare: page.wide ? page.height - 40 - totalsRow.height - about.height - replayBar.height
+                readonly property real spare: page.wide ? page.height - 40 - replayFlag.height - totalsRow.height - about.height - replayDock.height
                                                          - 3 * column.spacing - legendBar.height : 0
                 height: Math.max(fitted, spare)
                 readonly property real tick: page.moving ? page.clock : 0
@@ -1104,16 +1173,6 @@ Flickable {
                 }
             }
         }
-        }
-
-        // The replay: the last day, and the room as it was at any moment of it.
-        RoomReplayBar {
-            id: replayBar
-            Layout.fillWidth: true
-            timeline: page.timeline
-            at: page.replayAt
-            note: page.replay && page.replay.note !== undefined ? page.replay.note : ""
-            onMoved: function (at) { page.seek(at) }
         }
 
         Label {
