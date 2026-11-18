@@ -116,6 +116,10 @@ QtObject {
     // machines that stopped answering), newest first, and how many days are kept; see `GET /insights/history`.
     property var insightsHistory: ({ days: 90, choices: [30, 90, 180, 365], events: [] })
     function refreshHistory() { get("/insights/history", function (answer) { backend.insightsHistory = answer }) }
+    // Visibility: how much of each engine, here and on the connected machines, Tokenmeter can see; see
+    // `GET /insights/visibility`.
+    property var visibility: ({ engines: 0, machines: 0, rows: [], unlocks: [], never: [] })
+    function refreshVisibility() { get("/insights/visibility", function (answer) { backend.visibility = answer }) }
     function setRetention(days) { send("POST", "/insights/retention", { days: days }, function (error, answer) { if (answer) backend.insightsHistory = answer }) }
     function setSensitivity(level) { send("POST", "/insights/sensitivity", { level: level }, function (error, answer) { if (answer) backend.insights = answer }) }
 

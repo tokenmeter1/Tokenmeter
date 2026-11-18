@@ -6,7 +6,7 @@ import SwiftUI
 /// models loaded for the first time, machines that stopped answering). Insights notice; the Doctor investigates.
 struct InsightsView: View {
     enum Tab: String, CaseIterable, Identifiable {
-        case overview, anomalies, forecasts, history
+        case overview, anomalies, forecasts, history, visibility
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -14,6 +14,7 @@ struct InsightsView: View {
             case .anomalies: return "Anomalies"
             case .forecasts: return "Forecasts"
             case .history: return "History"
+            case .visibility: return "Visibility"
             }
         }
     }
@@ -22,6 +23,7 @@ struct InsightsView: View {
     @AppStorage(InsightSensitivity.key, store: Prefs.defaults) private var sensitivity = InsightSensitivity.normal
     @State private var report: InsightsReport?
     @State private var history: InsightsHistory?
+    @State private var visibility: VisibilityReport?
     @AppStorage("insightsHistoryFilter") private var filter = "all"
     @AppStorage(InsightRetention.key, store: Prefs.defaults) private var keepDays = InsightRetention.standard
 
@@ -46,6 +48,7 @@ struct InsightsView: View {
                 case .anomalies: anomalies(report)
                 case .forecasts: forecastsTab(report.forecasts)
                 case .history: historyTab()
+                case .visibility: visibilityTab()
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(40)
@@ -55,6 +58,7 @@ struct InsightsView: View {
             while !Task.isCancelled {
                 self.report = InsightsReport.current()
                 if tab == .history { self.history = InsightStore.shared.history() }
+                if tab == .visibility { self.visibility = Visibility.current() }
                 try? await Task.sleep(for: .seconds(15))
             }
         }
@@ -89,6 +93,7 @@ struct InsightsView: View {
         } else {
             ForEach(report.open) { InsightCard(insight: $0, doctor: doctor(for: $0, report), expanded: false) }
         }
+        fleet(report)
         if !report.learning.isEmpty { learning(report.learning) }
     }
 
@@ -99,6 +104,7 @@ struct InsightsView: View {
                 .frame(maxWidth: .infinity).padding(.vertical, 20).card()
         }
         ForEach(report.open) { InsightCard(insight: $0, doctor: doctor(for: $0, report), expanded: true) }
+        fleet(report)
         if !report.recent.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Earlier Today").font(.headline)
@@ -114,6 +120,105 @@ struct InsightsView: View {
                     }
                 }
             }.card()
+        }
+    }
+
+    /// The connected machines' findings, from those that share their usage history.
+    @ViewBuilder private func fleet(_ report: InsightsReport) -> some View {
+        let machines = (report.fleet ?? []).filter { !$0.open.isEmpty }
+        let silent = report.notSharing ?? []
+        if !machines.isEmpty || !silent.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("On Other Machines").font(.headline)
+                ForEach(machines) { machine in
+                    Text(machine.name).font(.callout.weight(.semibold))
+                    ForEach(machine.open) { insight in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Circle().fill(insight.priority >= 2 ? Tone.amber : Tone.blue).frame(width: 8, height: 8)
+                            Text(insight.title).font(.callout)
+                            Text(insight.subject).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text("since " + insight.opened.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                if !silent.isEmpty {
+                    Text(silent.count == 1
+                         ? "\(silent[0]) doesn't share its usage history, so its findings stay there. Switch on Share Usage History in its Tokenmeter settings to see them here."
+                         : "\(ForecastStore.list(silent)) don't share their usage history, so their findings stay there. Switch on Share Usage History in their Tokenmeter settings to see them here.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).card()
+        }
+    }
+
+    @ViewBuilder private func visibilityTab() -> some View {
+        let report = visibility
+        Text("How much of each engine Tokenmeter can actually see, and what would let it see more.").font(.callout).foregroundStyle(.secondary)
+            .onAppear { visibility = Visibility.current() }
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Telemetry Coverage Across the Fleet").font(.headline)
+            Text("\(report?.engines ?? 0) engine\(report?.engines == 1 ? "" : "s") on \(report?.machines ?? 0) machine\(report?.machines == 1 ? "" : "s")")
+                .font(.caption).foregroundStyle(.secondary)
+            if (report?.rows ?? []).isEmpty {
+                Text("No engine is running. Each one shows here once it answers.").font(.callout).foregroundStyle(.secondary)
+            } else {
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                    GridRow {
+                        Text("Engine")
+                        ForEach(Visibility.columns, id: \.self) { Text($0).frame(width: 78, alignment: .leading) }
+                        Text("Visible").gridColumnAlignment(.trailing)
+                    }.font(.caption).foregroundStyle(.secondary)
+                    ForEach(report?.rows ?? []) { row in
+                        GridRow {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(row.engine).font(.callout.weight(.semibold))
+                                Text(row.place).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            ForEach(row.cells, id: \.group) { cell in
+                                Text(cell.label).font(.caption.weight(cell.state == "none" || cell.state == "notApplicable" ? .regular : .semibold))
+                                    .underline(cell.state == "switchable")
+                                    .foregroundStyle(Self.cellColor(cell.state))
+                                    .frame(width: 78, alignment: .leading)
+                                    .help("\(cell.group): \(cell.detail)")
+                            }
+                            Text(row.count).font(.callout.monospacedDigit())
+                        }
+                    }
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).card()
+        if let unlocks = report?.unlocks, !unlocks.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Unlock More").font(.headline)
+                Text("Steps you can take, ordered by how much each one shows. Tokenmeter does not take them for you.").font(.caption).foregroundStyle(.secondary)
+                ForEach(unlocks) { unlock in
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(unlock.step).font(.callout.weight(.semibold))
+                            Text(unlock.gain).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 8)
+                        Text(unlock.enables).font(.caption).foregroundStyle(Tone.blue)
+                    }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).card()
+        }
+        if let never = report?.never, !never.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Never Visible").font(.headline)
+                Text(never.joined(separator: ". ") + ". No setting changes that. Findings that need them stay off for those engines and are never shown as zero.")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity, alignment: .leading).card()
+        }
+    }
+
+    static func cellColor(_ state: String) -> Color {
+        switch state {
+        case "good": return Tone.green
+        case "partial": return Tone.amber
+        case "timed", "switchable": return Tone.blue
+        default: return GradeStyle.grey
         }
     }
 
@@ -235,6 +340,40 @@ struct InsightsView: View {
         let end = insight.resolved ?? insight.updated
         let minutes = max(1, Int(end.timeIntervalSince(insight.opened) / 60))
         return minutes < 120 ? "lasted \(minutes) min" : "lasted \(minutes / 60) h"
+    }
+}
+
+/// What Insights noticed, in one line, while anything needs attention: on the Monitor and in the menu bar.
+struct InsightsBanner: View {
+    var compact = false
+    var open: () -> Void
+    @State private var headline: String?
+
+    var body: some View {
+        // A stack rather than a Group, so it exists (and its task runs) while there is nothing to show.
+        VStack(alignment: .leading, spacing: 0) {
+            if let headline {
+                if compact {
+                    Button(action: open) {
+                        Label(headline, systemImage: "lightbulb").font(.caption).foregroundStyle(Tone.amber).lineLimit(2).multilineTextAlignment(.leading)
+                    }.buttonStyle(.plain)
+                } else {
+                    HStack(spacing: 12) {
+                        Text(headline).font(.callout).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Button("Open Insights", action: open).controlSize(.small)
+                    }
+                    .card(padding: 14)
+                    .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 14).fill(Tone.amber).frame(width: 3) }
+                }
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                headline = InsightOutlet.headline(InsightStore.shared.insights.filter(\.isOpen))
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
     }
 }
 

@@ -1,0 +1,335 @@
+{
+ "engines": 6,
+ "machines": 2,
+ "rows": [
+  {
+   "id": "1",
+   "engine": "vLLM",
+   "place": "forge · Llama-3.3-70B",
+   "cells": [
+    {
+     "group": "Request activity",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Throughput",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Latency",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Queue",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Memory",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Cache",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Hardware",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    }
+   ],
+   "visible": 12,
+   "applicable": 14
+  },
+  {
+   "id": "2",
+   "engine": "oMLX",
+   "place": "studio · Qwen3.8-Flash-Next",
+   "cells": [
+    {
+     "group": "Request activity",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Throughput",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Latency",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Queue",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Memory",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Cache",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Hardware",
+     "state": "partial",
+     "label": "Partial",
+     "detail": "Sample"
+    }
+   ],
+   "visible": 12,
+   "applicable": 13
+  },
+  {
+   "id": "3",
+   "engine": "MTPLX",
+   "place": "studio · Gemma-3-27B",
+   "cells": [
+    {
+     "group": "Request activity",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Throughput",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Latency",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Queue",
+     "state": "notApplicable",
+     "label": "Not applicable",
+     "detail": "Sample"
+    },
+    {
+     "group": "Memory",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Cache",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Hardware",
+     "state": "partial",
+     "label": "Partial",
+     "detail": "Sample"
+    }
+   ],
+   "visible": 11,
+   "applicable": 13
+  },
+  {
+   "id": "4",
+   "engine": "llama.cpp",
+   "place": "forge · Qwen3-Coder-30B",
+   "cells": [
+    {
+     "group": "Request activity",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Throughput",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Latency",
+     "state": "partial",
+     "label": "Partial",
+     "detail": "Sample"
+    },
+    {
+     "group": "Queue",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Memory",
+     "state": "partial",
+     "label": "Partial",
+     "detail": "Sample"
+    },
+    {
+     "group": "Cache",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Hardware",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    }
+   ],
+   "visible": 11,
+   "applicable": 14
+  },
+  {
+   "id": "5",
+   "engine": "llama.cpp",
+   "place": "forge · Phi-4",
+   "cells": [
+    {
+     "group": "Request activity",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Throughput",
+     "state": "switchable",
+     "label": "Can switch on",
+     "detail": "Sample"
+    },
+    {
+     "group": "Latency",
+     "state": "switchable",
+     "label": "Can switch on",
+     "detail": "Sample"
+    },
+    {
+     "group": "Queue",
+     "state": "switchable",
+     "label": "Can switch on",
+     "detail": "Sample"
+    },
+    {
+     "group": "Memory",
+     "state": "partial",
+     "label": "Partial",
+     "detail": "Sample"
+    },
+    {
+     "group": "Cache",
+     "state": "switchable",
+     "label": "Can switch on",
+     "detail": "Sample"
+    },
+    {
+     "group": "Hardware",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    }
+   ],
+   "visible": 5,
+   "applicable": 14
+  },
+  {
+   "id": "6",
+   "engine": "LM Studio",
+   "place": "studio · Mistral-Small-24B",
+   "cells": [
+    {
+     "group": "Request activity",
+     "state": "none",
+     "label": "Not visible",
+     "detail": "Sample"
+    },
+    {
+     "group": "Throughput",
+     "state": "none",
+     "label": "Not visible",
+     "detail": "Sample"
+    },
+    {
+     "group": "Latency",
+     "state": "none",
+     "label": "Not visible",
+     "detail": "Sample"
+    },
+    {
+     "group": "Queue",
+     "state": "none",
+     "label": "Not visible",
+     "detail": "Sample"
+    },
+    {
+     "group": "Memory",
+     "state": "good",
+     "label": "Good",
+     "detail": "Sample"
+    },
+    {
+     "group": "Cache",
+     "state": "none",
+     "label": "Not visible",
+     "detail": "Sample"
+    },
+    {
+     "group": "Hardware",
+     "state": "partial",
+     "label": "Partial",
+     "detail": "Sample"
+    }
+   ],
+   "visible": 4,
+   "applicable": 14
+  }
+ ],
+ "unlocks": [
+  {
+   "step": "Send LM Studio's requests on studio through Tokenmeter's proxy",
+   "gain": "Makes request activity, speed and latency visible, timed from outside the engine.",
+   "enables": "Unlocks up to 8 figures",
+   "weight": 8
+  },
+  {
+   "step": "Start llama-server with --metrics",
+   "gain": "Makes generation speed, prompt speed, queue wait, waiting requests and prompt cache share visible for Phi-4 on forge.",
+   "enables": "Unlocks 5 figures",
+   "weight": 5
+  },
+  {
+   "step": "Switch on Share Usage History on spark",
+   "gain": "Lets this machine show spark's findings and forecasts beside its own.",
+   "enables": "Enables fleet findings",
+   "weight": 0
+  }
+ ],
+ "never": [
+  "LM Studio exposes no cache and queue"
+ ]
+}

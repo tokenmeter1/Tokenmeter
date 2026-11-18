@@ -33,7 +33,7 @@ enum GizmoPersonality {
     /// a lower one waits for the next time the page opens.
     enum Trigger: String, Codable, CaseIterable {
         case pageOpen, inactivity, announcement, lateNight, streakKept, returnAfterGap, firstOfDay, streakBroken
-        case inputSpike, hugeOutput, softCap, diagnosis, missionDone, boardCleared, recalibration, dailyRecord, specialty, cup, milestone
+        case inputSpike, hugeOutput, softCap, diagnosis, insight, missionDone, boardCleared, recalibration, dailyRecord, specialty, cup, milestone
 
         var priority: Int { Self.allCases.firstIndex(of: self) ?? 0 }
         /// Event reactions stay up this long before Gizmo goes back to small talk.

@@ -134,6 +134,7 @@ struct MenuBarPanel: View {
             if monitor.servers.count > Self.limit {
                 Text("and \(monitor.servers.count - Self.limit) more").font(.caption).foregroundStyle(.secondary)
             }
+            InsightsBanner(compact: true) { store.page = .insights; openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
             GizmoMenuSection()
             Divider()
             HStack(spacing: 12) {

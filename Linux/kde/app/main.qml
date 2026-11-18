@@ -165,7 +165,7 @@ ApplicationWindow {
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
             currentIndex: window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
-            MonitorPage { backend: backend; onUsageRequested: window.current = "usage" }
+            MonitorPage { backend: backend; onUsageRequested: window.current = "usage"; onInsightsRequested: window.current = "insights" }
             // All use, or a saved engine's, which also has a Telemetry tab: what Tokenmeter can see of it.
             Item {
                 id: usageTabs

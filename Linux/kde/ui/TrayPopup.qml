@@ -57,6 +57,16 @@ Item {
             text: "Start the service with `systemctl --user start tokenmeter`, or run `tokenmeter serve` in a terminal."
         }
 
+        // What Insights noticed, in one line; a click opens it in the app.
+        Label {
+            Layout.fillWidth: true
+            visible: backend.connected && !!(backend.insights || {}).headline
+            text: "<a href=\"insights\">" + ((backend.insights || {}).headline || "") + "</a>"
+            textFormat: Text.StyledText; wrapMode: Text.Wrap; font.pixelSize: 11
+            linkColor: popup.tones.amber
+            onLinkActivated: popup.openRequested("insights")
+        }
+
         LineChart {
             Layout.fillWidth: true
             implicitHeight: 54

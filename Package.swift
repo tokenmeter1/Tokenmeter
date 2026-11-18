@@ -32,7 +32,7 @@ let sources = [
     "App/Confidence.swift",
     "App/Evidence.swift",
     "App/Facility.swift",
-    "App/Insights.swift", "App/Changes.swift", "App/Forecasts.swift",
+    "App/Insights.swift", "App/Changes.swift", "App/Forecasts.swift", "App/Visibility.swift",
     "App/Fleet.swift",
     "App/GizmoBattles.swift",
     "App/MachineRoom.swift",

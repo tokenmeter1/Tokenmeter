@@ -42,6 +42,16 @@ Flickable {
         return days
     }
     function toneColor(name) { return name === "amber" ? tones.amber : name === "green" ? tones.green : name === "grey" ? tones.grey : tones.blue }
+    readonly property var fleet: (report.fleet || []).filter(function (m) { return (m.open || []).length > 0 })
+    readonly property var visibilityReport: backend.visibility || ({})
+    function cellColor(state) {
+        return state === "good" ? tones.green : state === "partial" ? tones.amber : state === "timed" || state === "switchable" ? tones.blue : tones.grey
+    }
+    Timer {
+        interval: 15000; repeat: true; triggeredOnStart: true
+        running: page.visible && page.tab === "visibility"
+        onTriggered: page.backend.refreshVisibility()
+    }
     Timer {
         interval: 15000; repeat: true; triggeredOnStart: true
         running: page.visible && page.tab === "history"
@@ -89,7 +99,7 @@ Flickable {
             Repeater {
                 model: [{ id: "overview", title: "Overview" }, { id: "anomalies", title: "Anomalies" + (page.open.length > 0 ? " · " + page.open.length : "") },
                         { id: "forecasts", title: "Forecasts" + (page.forecasts.length > 0 ? " · " + page.forecasts.length : "") },
-                        { id: "history", title: "History" }]
+                        { id: "history", title: "History" }, { id: "visibility", title: "Visibility" }]
                 Button {
                     text: modelData.title
                     checkable: true; autoExclusive: true
@@ -156,6 +166,41 @@ Flickable {
                 onDoctorRequested: page.doctorRequested()
             }
         }
+        // MARK: The connected machines' findings, from those that share their usage history.
+        Card {
+            Layout.fillWidth: true
+            visible: (page.tab === "overview" || page.tab === "anomalies") && (page.fleet.length > 0 || (page.report.notSharing || []).length > 0)
+            ColumnLayout {
+                width: parent.width
+                spacing: 8
+                Label { text: "On Other Machines"; font.bold: true }
+                Repeater {
+                    model: page.fleet
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Label { text: modelData.name; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Repeater {
+                            model: modelData.open
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+                                Rectangle { width: 8; height: 8; radius: 4; color: modelData.priority >= 2 ? page.tones.amber : page.tones.blue }
+                                Label { text: modelData.title; font.pixelSize: 12 }
+                                Label { text: [modelData.model, modelData.engine, modelData.server].filter(function (s) { return !!s }).join(" · "); font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true; elide: Text.ElideRight }
+                                Label { text: "since " + new Date(modelData.opened).toLocaleTimeString(Qt.locale(), "HH:mm"); font.pixelSize: 11; opacity: 0.6 }
+                            }
+                        }
+                    }
+                }
+                Label {
+                    visible: (page.report.notSharing || []).length > 0
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    text: (page.report.notSharing || []).join(", ") + ((page.report.notSharing || []).length === 1 ? " doesn't share its usage history, so its findings stay there. Switch on Share Usage History in its" : " don't share their usage history, so their findings stay there. Switch on Share Usage History in their") + " Tokenmeter settings to see them here."
+                }
+            }
+        }
+
         Card {
             Layout.fillWidth: true
             visible: page.tab === "overview" && page.learning.length > 0
@@ -267,6 +312,124 @@ Flickable {
             visible: page.tab === "forecasts" && (page.forecastReport.notForecast || []).length > 0
             Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
             text: "Not forecast: " + (page.forecastReport.notForecast || []).join("; ") + "."
+        }
+
+        // MARK: Visibility: how much of each engine Tokenmeter can see, and what would show more.
+        Label {
+            visible: page.tab === "visibility"
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.7
+            text: "How much of each engine Tokenmeter can actually see, and what would let it see more."
+        }
+        Card {
+            Layout.fillWidth: true
+            visible: page.tab === "visibility"
+            ColumnLayout {
+                width: parent.width
+                spacing: 10
+                Label { text: "Telemetry Coverage Across the Fleet"; font.bold: true }
+                Label {
+                    text: (page.visibilityReport.engines || 0) + " engine" + (page.visibilityReport.engines === 1 ? "" : "s") + " on " + (page.visibilityReport.machines || 0) + " machine" + (page.visibilityReport.machines === 1 ? "" : "s")
+                    font.pixelSize: 11; opacity: 0.6
+                }
+                Label {
+                    visible: (page.visibilityReport.rows || []).length === 0
+                    text: "No engine is running. Each one shows here once it answers."
+                    font.pixelSize: 12; opacity: 0.7
+                }
+                // The header, laid out like the rows below so the columns line up.
+                RowLayout {
+                    visible: (page.visibilityReport.rows || []).length > 0
+                    Layout.fillWidth: true
+                    spacing: 12
+                    Label { text: "Engine"; font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true }
+                    Repeater {
+                        model: ["Request activity", "Throughput", "Latency", "Queue", "Memory", "Cache", "Hardware"]
+                        Label { text: modelData; font.pixelSize: 11; opacity: 0.6; Layout.preferredWidth: 78; wrapMode: Text.Wrap }
+                    }
+                    Label { text: "Visible"; font.pixelSize: 11; opacity: 0.6; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
+                }
+                Repeater {
+                    model: page.visibilityReport.rows || []
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        ColumnLayout {
+                            spacing: 0
+                            Layout.fillWidth: true
+                            Label { text: modelData.engine; font.pixelSize: 12; font.weight: Font.DemiBold }
+                            Label { text: modelData.place; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideRight; Layout.fillWidth: true }
+                        }
+                        Repeater {
+                            model: modelData.cells
+                            Label {
+                                Layout.preferredWidth: 78
+                                text: modelData.label
+                                font.pixelSize: 11
+                                font.weight: modelData.state === "none" || modelData.state === "notApplicable" ? Font.Normal : Font.DemiBold
+                                font.underline: modelData.state === "switchable"
+                                color: page.cellColor(modelData.state)
+                                opacity: modelData.state === "notApplicable" ? 0.6 : 1
+                                wrapMode: Text.Wrap
+                                HoverHandler { id: cellHover }
+                                ToolTip.visible: cellHover.hovered; ToolTip.delay: 300
+                                ToolTip.text: modelData.group + ": " + modelData.detail
+                            }
+                        }
+                        Label { text: modelData.visible + " of " + modelData.applicable; font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 16
+                    Repeater {
+                        model: [{ s: "good", t: "Good", d: "every figure in the group is reported" }, { s: "partial", t: "Partial", d: "some figures, or averaged ones" },
+                                { s: "timed", t: "Timed", d: "by the proxy, from outside the engine" }, { s: "switchable", t: "Can switch on", d: "the engine could report it" },
+                                { s: "none", t: "Not visible", d: "nothing reports it" }]
+                        Label {
+                            text: "<b>" + modelData.t + "</b> " + modelData.d
+                            textFormat: Text.StyledText
+                            font.pixelSize: 10; color: page.cellColor(modelData.s)
+                        }
+                    }
+                }
+            }
+        }
+        Card {
+            Layout.fillWidth: true
+            visible: page.tab === "visibility" && (page.visibilityReport.unlocks || []).length > 0
+            ColumnLayout {
+                width: parent.width
+                spacing: 8
+                Label { text: "Unlock More"; font.bold: true }
+                Label { text: "Steps you can take, ordered by how much each one shows. Tokenmeter does not take them for you."; font.pixelSize: 11; opacity: 0.6; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                Repeater {
+                    model: page.visibilityReport.unlocks || []
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+                            Label { text: modelData.step; font.pixelSize: 12; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            Label { text: modelData.gain; font.pixelSize: 11; opacity: 0.7; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                        }
+                        Label { text: modelData.enables; font.pixelSize: 11; color: page.tones.blue; Layout.alignment: Qt.AlignTop }
+                    }
+                }
+            }
+        }
+        Card {
+            Layout.fillWidth: true
+            visible: page.tab === "visibility" && (page.visibilityReport.never || []).length > 0
+            ColumnLayout {
+                width: parent.width
+                spacing: 6
+                Label { text: "Never Visible"; font.bold: true }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                    text: (page.visibilityReport.never || []).join(". ") + ". No setting changes that. Findings that need them stay off for those engines and are never shown as zero."
+                }
+            }
         }
 
         // MARK: History: every finding's moments and every change, by day.

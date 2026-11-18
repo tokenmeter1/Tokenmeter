@@ -128,7 +128,7 @@ Flickable {
 
         Section {
             title: "Alerts"
-            note: "Tokenmeter sends a desktop notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free."
+            note: "Tokenmeter sends a desktop notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held."
                   + (page.settings.notifications === false ? " This desktop has no notify-send command (the libnotify tools), so alerts are only written to the service's log until it is installed." : "")
             Repeater {
                 model: [
@@ -137,7 +137,9 @@ Flickable {
                     { key: "alertSwapGrowth", label: "Swap Grows While a Model Is Working" },
                     { key: "alertTooHot", label: "A Machine Runs Hot or Throttles" },
                     { key: "alertDiskFull", label: "A Machine's Disk Is Nearly Full" },
-                    { key: "alertMachineOffline", label: "Another Machine Stops Answering" }
+                    { key: "alertMachineOffline", label: "Another Machine Stops Answering" },
+                    { key: "alertInsights", label: "Insights Finds Something High Priority" },
+                    { key: "alertForecasts", label: "A Trusted Forecast Is Made" }
                 ]
                 RowLayout {
                     width: parent.width
