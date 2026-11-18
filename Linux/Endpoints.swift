@@ -76,6 +76,20 @@ extension TokenmeterService {
             Prefs.defaults.synchronize()
             return insights()
         }
+        // History: every finding's moments and every change seen (restarts, new versions, context sizes, models
+        // loaded for the first time, machines that stopped answering), newest first, and how long it is kept.
+        func history() -> LocalResponse {
+            LocalResponse(body: (try? StatusReport.encode(InsightStore.shared.history())) ?? Data("{}".utf8))
+        }
+        endpoint.route("GET", "/insights/history") { _ in history() }
+        endpoint.route("POST", "/insights/retention") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let days = JSONValue.int(request.fields["days"]), InsightStore.shared.setRetention(days) else {
+                return .text("Send JSON with days: 30, 90, 180 or 365.\n", code: 400)
+            }
+            Prefs.defaults.synchronize()
+            return history()
+        }
 
         endpoint.route("GET", "/settings") { _ in json(SettingsAnswer()) }
         endpoint.route("POST", "/settings") { request in

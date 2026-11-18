@@ -88,6 +88,8 @@ enum TokenmeterService {
         ProxyStore.shared.start()
         AgentReportStore.shared.start()
         FleetStore.shared.start()
+        // Insights watch from the start, so changes and findings are kept while no app is open.
+        InsightStore.shared.start()
         // Gizmo listens from the start, so it can react to requests while its page is closed.
         _ = GizmoStore.shared
         while true { try? await Task.sleep(nanoseconds: 3_600_000_000_000) }
