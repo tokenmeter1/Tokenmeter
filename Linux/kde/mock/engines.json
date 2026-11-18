@@ -34,105 +34,2687 @@
    "name": "llama.cpp",
    "defaultPort": 8080,
    "note": "Start llama-server with --metrics for speed and token totals; without it the card shows the model, slots and requests from /props and /slots.",
-   "remoteOnly": false
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "hint": "Start llama-server with --metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start llama-server with --metrics and it reports this.",
+      "source": "llama.cpp /metrics"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "hint": "Start llama-server with --metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start llama-server with --metrics and it reports this.",
+      "source": "llama.cpp /metrics"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From llama.cpp /slots.",
+      "source": "llama.cpp /slots"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "hint": "Start llama-server with --metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start llama-server with --metrics and it reports this.",
+      "source": "llama.cpp /metrics"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From llama.cpp /props.",
+      "source": "llama.cpp /props"
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "llama.cpp keeps no request counter.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "hint": "Start llama-server with --metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start llama-server with --metrics and it reports this.",
+      "source": "llama.cpp /metrics"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "hint": "Start llama-server with --metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start llama-server with --metrics and it reports this.",
+      "source": "llama.cpp /metrics"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "llama.cpp doesn't report the model's memory.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From llama.cpp /slots.",
+      "source": "llama.cpp /slots"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "hint": "Start llama-server with --metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start llama-server with --metrics and it reports this.",
+      "source": "llama.cpp /metrics"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "llama.cpp doesn't time the first token. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "llama.cpp doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "llama.cpp doesn't time the wait before a request starts.",
+      "source": ""
+     }
+    }
+   ]
   },
   {
    "id": "ollama",
    "name": "Ollama",
    "defaultPort": 11434,
    "note": "Figures come from Ollama's /api/ps: the models in memory, their size, context and how much is on the GPU. Ollama reports no live speed or token counts.",
-   "remoteOnly": false
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama reports no speed. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama reports no speed. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama's /api/ps lists the models in memory, not the requests on them. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama reports no queue.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama reports no slot limit (OLLAMA_NUM_PARALLEL isn't in its API).",
+      "source": ""
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama keeps no request counter.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Ollama /api/ps.",
+      "source": "Ollama /api/ps"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Ollama /api/ps.",
+      "source": "Ollama /api/ps"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama reports nothing about the prompt cache.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama doesn't time the first token. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Ollama doesn't time the wait before a request starts.",
+      "source": ""
+     }
+    }
+   ]
   },
   {
    "id": "vllm",
    "name": "vLLM",
    "defaultPort": 8000,
    "note": "Works with vLLM (its Prometheus /metrics). Add the API key if the server was started with --api-key.",
-   "remoteOnly": false
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "vLLM reports how many requests it is running, not the limit it was started with.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From vLLM /metrics.",
+      "source": "vLLM /metrics"
+     }
+    }
+   ]
   },
   {
    "id": "sglang",
    "name": "SGLang",
    "defaultPort": 30000,
    "note": "Figures come from SGLang's /model_info and /metrics, which needs --enable-metrics; without it newer releases still give live speed and requests from /v1/loads. Add the API key if it was started with --api-key.",
-   "remoteOnly": false
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From SGLang's own decode speed.",
+      "source": "SGLang's own decode speed"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "SGLang reports its writing speed only.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From SGLang /metrics or /v1/loads.",
+      "source": "SGLang /metrics or /v1/loads"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From SGLang /metrics or /v1/loads.",
+      "source": "SGLang /metrics or /v1/loads"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "SGLang reports the requests it is running, not the --max-running-requests limit it was started with.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "hint": "Start SGLang with --enable-metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start SGLang with --enable-metrics and it reports this.",
+      "source": "SGLang /metrics"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "hint": "Start SGLang with --enable-metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start SGLang with --enable-metrics and it reports this.",
+      "source": "SGLang /metrics"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "hint": "Start SGLang with --enable-metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start SGLang with --enable-metrics and it reports this.",
+      "source": "SGLang /metrics"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From SGLang /metrics or /v1/loads.",
+      "source": "SGLang /metrics or /v1/loads"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "hint": "Start SGLang with --enable-metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start SGLang with --enable-metrics and it reports this.",
+      "source": "SGLang /metrics"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "hint": "Start SGLang with --enable-metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start SGLang with --enable-metrics and it reports this.",
+      "source": "SGLang /metrics"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "hint": "Start SGLang with --enable-metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start SGLang with --enable-metrics and it reports this.",
+      "source": "SGLang /metrics"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "hint": "Start SGLang with --enable-metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start SGLang with --enable-metrics and it reports this.",
+      "source": "SGLang /metrics"
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "hint": "Start SGLang with --enable-metrics and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Start SGLang with --enable-metrics and it reports this.",
+      "source": "SGLang /metrics"
+     }
+    }
+   ]
   },
   {
    "id": "trtllm",
    "name": "TensorRT-LLM",
    "defaultPort": 8000,
    "note": "Figures come from trtllm-serve's /v1/models and /prometheus/metrics. Put enable_iter_perf_stats: true and return_perf_metrics: true in its --extra_llm_api_options file for live speed, token totals and Usage. NVIDIA's DGX Spark guides use port 8355.",
-   "remoteOnly": false
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's engine steps"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's engine steps"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's performance metrics"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's performance metrics"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's active-request limit"
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's performance metrics"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's performance metrics"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's performance metrics"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's performance metrics"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's performance metrics"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's performance metrics"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's performance metrics"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's performance metrics"
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "hint": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this.",
+      "source": "TensorRT-LLM's performance metrics"
+     }
+    }
+   ]
   },
   {
    "id": "lmstudio",
    "name": "LM Studio",
    "defaultPort": 1234,
    "note": "Figures come from LM Studio's /api/v1/models: the loaded model, its context and parallel slots. LM Studio reports no live speed.",
-   "remoteOnly": false
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LM Studio reports no speed. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LM Studio reports no speed. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LM Studio reports the loaded models, not the requests on them. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LM Studio reports no queue.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From LM Studio /api/v1/models.",
+      "source": "LM Studio /api/v1/models"
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LM Studio keeps no request counter.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LM Studio keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LM Studio keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From LM Studio /api/v1/models.",
+      "source": "LM Studio /api/v1/models"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From LM Studio /api/v1/models.",
+      "source": "LM Studio /api/v1/models"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LM Studio reports nothing about the prompt cache.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LM Studio doesn't time the first token. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LM Studio doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LM Studio doesn't time the wait before a request starts.",
+      "source": ""
+     }
+    }
+   ]
   },
   {
    "id": "lemonade",
    "name": "Lemonade",
    "defaultPort": 13305,
    "note": "Figures come from Lemonade's /api/v1/health, /stats and /system-stats: the loaded model, live speed, totals and the GPU's memory. Lemonade before its 2026 releases listened on 8000 and reports no totals. Add the key if LEMONADE_API_KEY is set.",
-   "remoteOnly": false
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Lemonade /stats.",
+      "source": "Lemonade /stats"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Lemonade /stats.",
+      "source": "Lemonade /stats"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Lemonade /api/v1/health.",
+      "source": "Lemonade /api/v1/health"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "notApplicable"
+      },
+      "grade": "unknown",
+      "method": "Lemonade says whether it is busy, not what is behind it.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Lemonade's --parallel setting.",
+      "source": "Lemonade's --parallel setting"
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Lemonade /stats.",
+      "source": "Lemonade /stats"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Lemonade /stats.",
+      "source": "Lemonade /stats"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Lemonade /stats.",
+      "source": "Lemonade /stats"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Lemonade /system-stats.",
+      "source": "Lemonade /system-stats"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Lemonade /stats.",
+      "source": "Lemonade /stats"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Lemonade /stats.",
+      "source": "Lemonade /stats"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Lemonade /stats.",
+      "source": "Lemonade /stats"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Lemonade doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "notApplicable"
+      },
+      "grade": "unknown",
+      "method": "Lemonade reports no queue.",
+      "source": ""
+     }
+    }
+   ]
   },
   {
    "id": "ninfer",
    "name": "NInfer",
    "defaultPort": 8080,
    "note": "Figures come from ninfer-serve's /metrics and /monitor/info. Add the API key if it was started with --api-key (or server.api_key in its config).",
-   "remoteOnly": false
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer's token totals between two readings.",
+      "source": "NInfer's token totals between two readings"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer's token totals between two readings.",
+      "source": "NInfer's token totals between two readings"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer /metrics.",
+      "source": "NInfer /metrics"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer /metrics.",
+      "source": "NInfer /metrics"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer /monitor/info (max_concurrency).",
+      "source": "NInfer /monitor/info (max_concurrency)"
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer /metrics.",
+      "source": "NInfer /metrics"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer /metrics.",
+      "source": "NInfer /metrics"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer /metrics.",
+      "source": "NInfer /metrics"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer /monitor/info.",
+      "source": "NInfer /monitor/info"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer /metrics.",
+      "source": "NInfer /metrics"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer /metrics.",
+      "source": "NInfer /metrics"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer /metrics.",
+      "source": "NInfer /metrics"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "NInfer doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From NInfer /metrics.",
+      "source": "NInfer /metrics"
+     }
+    }
+   ]
   },
   {
    "id": "adamant",
    "name": "Adamant",
    "defaultPort": 8080,
    "note": "Figures come from Adamant's /health and /metrics, as for Basalt: live speed, slots, totals, recent requests, experts in VRAM, on a peer GPU and on disk, model swaps and the GPUs. Add the API key if it was started with --api-key.",
-   "remoteOnly": false
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant /metrics.",
+      "source": "Adamant /metrics"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant /metrics.",
+      "source": "Adamant /metrics"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant /metrics.",
+      "source": "Adamant /metrics"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant /metrics.",
+      "source": "Adamant /metrics"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant /metrics (slots).",
+      "source": "Adamant /metrics (slots)"
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant /metrics.",
+      "source": "Adamant /metrics"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant /metrics.",
+      "source": "Adamant /metrics"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant /metrics.",
+      "source": "Adamant /metrics"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant /metrics.",
+      "source": "Adamant /metrics"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant /metrics.",
+      "source": "Adamant /metrics"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant /metrics.",
+      "source": "Adamant /metrics"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant's recent requests.",
+      "source": "Adamant's recent requests"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Adamant's recent requests.",
+      "source": "Adamant's recent requests"
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Adamant doesn't time the wait before a request starts.",
+      "source": ""
+     }
+    }
+   ]
   },
   {
    "id": "basalt",
    "name": "Basalt",
    "defaultPort": 8080,
    "note": "Figures come from Basalt's /health and /metrics: live speed, slots, totals, recent requests, experts in VRAM and on disk, model swaps and the GPUs. Add the API key if it was started with --api-key.",
-   "remoteOnly": false
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt /metrics.",
+      "source": "Basalt /metrics"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt /metrics.",
+      "source": "Basalt /metrics"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt /metrics.",
+      "source": "Basalt /metrics"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt /metrics.",
+      "source": "Basalt /metrics"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt /metrics (slots).",
+      "source": "Basalt /metrics (slots)"
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt /metrics.",
+      "source": "Basalt /metrics"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt /metrics.",
+      "source": "Basalt /metrics"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt /metrics.",
+      "source": "Basalt /metrics"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt /metrics.",
+      "source": "Basalt /metrics"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt /metrics.",
+      "source": "Basalt /metrics"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt /metrics.",
+      "source": "Basalt /metrics"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt's recent requests.",
+      "source": "Basalt's recent requests"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Basalt's recent requests.",
+      "source": "Basalt's recent requests"
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Basalt doesn't time the wait before a request starts.",
+      "source": ""
+     }
+    }
+   ]
   },
   {
    "id": "strata",
    "name": "Strata",
    "defaultPort": 8095,
    "note": "Figures come from Strata's /health and /metrics: live speed, slots, totals, recent requests, experts in VRAM and the GPU. `strata serve` uses port 8095, the Strata app 8080. Add the API key if it has one (--api-key, STRATA_API_KEY or \"api_key\" in its config).",
-   "remoteOnly": false
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata /metrics.",
+      "source": "Strata /metrics"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata /metrics.",
+      "source": "Strata /metrics"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata /metrics.",
+      "source": "Strata /metrics"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata /metrics.",
+      "source": "Strata /metrics"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata /metrics (slots).",
+      "source": "Strata /metrics (slots)"
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata /metrics.",
+      "source": "Strata /metrics"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata /metrics.",
+      "source": "Strata /metrics"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata /metrics.",
+      "source": "Strata /metrics"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata /metrics.",
+      "source": "Strata /metrics"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata /metrics.",
+      "source": "Strata /metrics"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata /metrics.",
+      "source": "Strata /metrics"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata's recent requests.",
+      "source": "Strata's recent requests"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Strata's recent requests.",
+      "source": "Strata's recent requests"
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Strata doesn't time the wait before a request starts.",
+      "source": ""
+     }
+    }
+   ]
   },
   {
    "id": "kapitsa",
    "name": "Kapitsa",
    "defaultPort": 8080,
    "remoteOnly": true,
-   "note": "Over the network Kapitsa says only which model it serves. For live speed, requests and totals, also run Tokenmeter on that Mac with its status endpoint on and Let Other Machines Read It switched on (port 7733)."
+   "note": "Over the network Kapitsa says only which model it serves. For live speed, requests and totals, also run Tokenmeter on that Mac with its status endpoint on and Let Other Machines Read It switched on (port 7733).",
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Kapitsa's control socket, or its log.",
+      "source": "Kapitsa's control socket, or its log"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Kapitsa's control socket, or its log.",
+      "source": "Kapitsa's control socket, or its log"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "hint": "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+      "source": "Kapitsa's control socket"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "hint": "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+      "source": "Kapitsa's control socket"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "hint": "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+      "source": "Kapitsa's control socket"
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "hint": "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+      "source": "Kapitsa's control socket"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Kapitsa's control socket, or its log.",
+      "source": "Kapitsa's control socket, or its log"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Kapitsa's control socket, or its log.",
+      "source": "Kapitsa's control socket, or its log"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Kapitsa's control socket.",
+      "source": "Kapitsa's control socket"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Kapitsa's control socket.",
+      "source": "Kapitsa's control socket"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Kapitsa's control socket.",
+      "source": "Kapitsa's control socket"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Kapitsa's control socket.",
+      "source": "Kapitsa's control socket"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Kapitsa's control socket.",
+      "source": "Kapitsa's control socket"
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Kapitsa doesn't time the wait before a request starts.",
+      "source": ""
+     }
+    }
+   ]
   },
   {
    "id": "omlx",
    "name": "oMLX",
    "defaultPort": 8000,
    "remoteOnly": true,
-   "note": "Live speed comes from oMLX's admin API, which needs the server's main API key. Without it the card shows totals, requests and memory."
+   "note": "Live speed comes from oMLX's admin API, which needs the server's main API key. Without it the card shows totals, requests and memory.",
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX's admin API.",
+      "source": "oMLX's admin API"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX's admin API.",
+      "source": "oMLX's admin API"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX /api/status.",
+      "source": "oMLX /api/status"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX /api/status.",
+      "source": "oMLX /api/status"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "oMLX takes every request that arrives; it has no slot limit to report.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX /api/status.",
+      "source": "oMLX /api/status"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX /api/status.",
+      "source": "oMLX /api/status"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX /api/status.",
+      "source": "oMLX /api/status"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX /api/status.",
+      "source": "oMLX /api/status"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX /api/status.",
+      "source": "oMLX /api/status"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX /api/status.",
+      "source": "oMLX /api/status"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX's usage history.",
+      "source": "oMLX's usage history"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From oMLX's usage history.",
+      "source": "oMLX's usage history"
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "oMLX doesn't time the wait before a request starts.",
+      "source": ""
+     }
+    }
+   ]
   },
   {
    "id": "mtplx",
    "name": "MTPLX",
    "defaultPort": 8000,
    "remoteOnly": true,
-   "note": "Figures come from MTPLX's dashboard snapshot (/v1/mtplx/snapshot). Add the API key if the server was started with --api-key."
+   "note": "Figures come from MTPLX's dashboard snapshot (/v1/mtplx/snapshot). Add the API key if the server was started with --api-key.",
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "notApplicable"
+      },
+      "grade": "unknown",
+      "method": "MTPLX reports no queue.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "MTPLX reports no slot limit.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From MTPLX /v1/mtplx/snapshot.",
+      "source": "MTPLX /v1/mtplx/snapshot"
+     }
+    }
+   ]
   },
   {
    "id": "splash",
    "name": "Splash",
    "defaultPort": 8000,
    "remoteOnly": true,
-   "note": "Figures come from Splash's /status. Add the API key if the server has one (SPLASH_API_KEY, or the Splash app's key)."
+   "note": "Figures come from Splash's /status. Add the API key if the server has one (SPLASH_API_KEY, or the Splash app's key).",
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash's token totals between two readings.",
+      "source": "Splash's token totals between two readings"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash's token totals between two readings.",
+      "source": "Splash's token totals between two readings"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash /status.",
+      "source": "Splash /status"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash /status.",
+      "source": "Splash /status"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Splash reports no slot limit.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash /status.",
+      "source": "Splash /status"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash /status.",
+      "source": "Splash /status"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash /status.",
+      "source": "Splash /status"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash /status.",
+      "source": "Splash /status"
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash /status.",
+      "source": "Splash /status"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash /status.",
+      "source": "Splash /status"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash /status.",
+      "source": "Splash /status"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "Splash doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From Splash /status.",
+      "source": "Splash /status"
+     }
+    }
+   ]
   }
  ]
 }

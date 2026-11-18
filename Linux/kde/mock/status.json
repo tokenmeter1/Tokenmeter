@@ -1102,7 +1102,7 @@
       "state": "notSupported"
      },
      "source": "",
-     "method": "llama.cpp keeps no request counter. A parcel leaves the room when a slot frees."
+     "method": "llama.cpp keeps no request counter."
     },
     "tokensGenerated": {
      "grade": "measured",

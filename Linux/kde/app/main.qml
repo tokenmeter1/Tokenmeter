@@ -152,7 +152,28 @@ ApplicationWindow {
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
             currentIndex: window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             MonitorPage { backend: backend; onUsageRequested: window.current = "usage" }
-            UsagePage { backend: backend; engine: window.engine; active: StackLayout.isCurrentItem }
+            // All use, or a saved engine's, which also has a Telemetry tab: what Tokenmeter can see of it.
+            Item {
+                id: usageTabs
+                property string tab: "usage"
+                readonly property bool telemetry: window.engine !== null && tab === "telemetry"
+                UsagePage { anchors.fill: parent; visible: !usageTabs.telemetry; backend: backend; engine: window.engine; active: usageTabs.StackLayout.isCurrentItem && visible }
+                TelemetryPage { anchors.fill: parent; visible: usageTabs.telemetry; backend: backend; engine: window.engine }
+                Row {
+                    visible: window.engine !== null
+                    anchors.top: parent.top; anchors.right: parent.right; anchors.topMargin: 24; anchors.rightMargin: 28
+                    Repeater {
+                        model: [{ id: "usage", title: "Usage" }, { id: "telemetry", title: "Telemetry" }]
+                        Button {
+                            text: modelData.title
+                            checkable: true; autoExclusive: true
+                            checked: usageTabs.tab === modelData.id
+                            flat: !checked
+                            onClicked: usageTabs.tab = modelData.id
+                        }
+                    }
+                }
+            }
             EnginesPage {
                 backend: backend
                 onUsageRequested: function (engine) { window.current = engine.id }

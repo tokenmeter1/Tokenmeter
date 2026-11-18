@@ -33,20 +33,20 @@ enum ServerFigure: String, CaseIterable, Codable {
 
     var label: String {
         switch self {
-        case .generationTPS: return "Generation"
-        case .promptTPS: return "Prompt"
-        case .activeRequests: return "Active Requests"
-        case .deferredRequests: return "Deferred Requests"
-        case .slots: return "Slots"
-        case .requestsServed: return "Requests"
-        case .tokensGenerated: return "Tokens Generated"
-        case .promptTokens: return "Prompt Tokens"
-        case .memoryUsedGB: return "Model Memory"
-        case .contextUsedFraction: return "Context in Use"
-        case .cacheHitRate: return "Cache Hit Rate"
-        case .firstToken: return "First Token"
-        case .requestLatency: return "Request Time"
-        case .queueWait: return "Queue Wait"
+        case .generationTPS: return "Generation speed"
+        case .promptTPS: return "Prompt speed"
+        case .activeRequests: return "Active requests"
+        case .deferredRequests: return "Waiting requests"
+        case .slots: return "Parallel slots"
+        case .requestsServed: return "Requests served"
+        case .tokensGenerated: return "Tokens written"
+        case .promptTokens: return "Prompt tokens read"
+        case .memoryUsedGB: return "Model memory"
+        case .contextUsedFraction: return "Context in use"
+        case .cacheHitRate: return "Prompt cache share"
+        case .firstToken: return "First token time"
+        case .requestLatency: return "Request time"
+        case .queueWait: return "Queue wait"
         }
     }
 }
@@ -104,7 +104,10 @@ enum Confidence {
         case .activeRequests: return table.active
         case .deferredRequests: return table.waiting
         case .slots: return table.desks
-        case .requestsServed: return table.served
+        case .requestsServed:
+            // The room's own wording talks of parcels; a card speaks plainly.
+            if kind == .llamacpp { return .never("llama.cpp keeps no request counter.") }
+            return table.served
         case .memoryUsedGB: return table.memory
         case .contextUsedFraction: return table.context
         case .cacheHitRate: return table.cache
@@ -262,5 +265,61 @@ enum Confidence {
             ServerFigure.activeRequests.rawValue: total(.activeRequests) { $0.activeRequests.map(Double.init) },
             ServerFigure.deferredRequests.rawValue: total(.deferredRequests) { $0.deferredRequests.map(Double.init) },
         ]
+    }
+}
+
+// MARK: - Telemetry coverage
+
+/// One line of an engine's Telemetry tab: a figure, and how it is known or why it isn't.
+struct TelemetryRow: Codable, Equatable, Identifiable {
+    var figure: String
+    var label: String
+    var provenance: Provenance
+    var id: String { figure }
+}
+
+/// How much of an engine Tokenmeter can see: the figures known now out of the ones that apply to it, and why the
+/// rest are missing. A figure with nothing to report (a queue on an engine that never queues) doesn't count.
+struct TelemetryCoverage: Codable, Equatable {
+    var visible = 0
+    var applicable = 0
+    /// Missing now, but the engine could report them once something is switched on.
+    var switchable = 0
+    /// The engine can never report them.
+    var never = 0
+    /// The engine usually reports them but didn't this time.
+    var missing = 0
+
+    init(_ rows: [TelemetryRow]) {
+        for row in rows {
+            switch row.provenance.availability {
+            case .notApplicable: continue
+            case .reported, .stale: visible += row.provenance.known ? 1 : 0; missing += row.provenance.known ? 0 : 1
+            case .notEnabled: switchable += 1
+            case .notSupported: never += 1
+            case .unavailable: missing += 1
+            }
+            applicable += 1
+        }
+    }
+
+    /// "11 of 14 visible".
+    var summary: String { "\(visible) of \(applicable) visible" }
+}
+
+extension Confidence {
+    /// An engine's Telemetry lines, in the order a server card shows the figures. With `figures` (a server that
+    /// is online), each line says how that figure is known now; without, it says what the engine can report at
+    /// all, a figure it reports reading as "didn't answer" since nothing answered.
+    static func telemetry(kind: EngineKind?, figures: [String: Provenance]? = nil) -> [TelemetryRow] {
+        ServerFigure.allCases.map { figure in
+            let provenance = figures?[figure.rawValue] ?? {
+                let capability = self.capability(figure, kind: kind)
+                var missing = Provenance.missing(capability.missing, note: capability.note)
+                missing.source = capability.source
+                return missing
+            }()
+            return TelemetryRow(figure: figure.rawValue, label: figure.label, provenance: provenance)
+        }
     }
 }

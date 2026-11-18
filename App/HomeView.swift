@@ -536,6 +536,10 @@ private struct ServerTile: View {
                 }
             }
         }
+        if snapshot.isUp {
+            // How much of this server Tokenmeter can see; clicking lists each figure.
+            TelemetryMeter(rows: Confidence.telemetry(kind: Facility.kind(of: snapshot.engine), figures: Confidence.figures(of: snapshot)))
+        }
         if snapshot.generationTPS != nil { sparkline }
         if let slots = snapshot.slots { slotDots(slots) }
         if let used = snapshot.memoryUsedGB {

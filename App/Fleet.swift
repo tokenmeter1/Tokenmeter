@@ -612,6 +612,9 @@ struct RemoteServerCard: View {
                 }
             }
         }
+        if let figures = server.figures, server.isUp {
+            TelemetryMeter(rows: Confidence.telemetry(kind: Facility.kind(of: server.engine), figures: figures))
+        }
         if let extras = server.extras { ServerInsights(extras: extras, figures: server.figures ?? [:]) }
         if let warning = server.warning {
             Text(warning).font(.caption).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)

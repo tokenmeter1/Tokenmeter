@@ -198,10 +198,14 @@ enum TokenmeterService {
         let note: String?
         /// Runs on Apple silicon only, so it is added by a Mac's address, never this machine's.
         let remoteOnly: Bool
+        /// What an engine of this kind can report, figure by figure, for its Telemetry tab while none of its
+        /// servers answers; a server that does carries its own grades in `GET /status`.
+        let telemetry: [TelemetryRow]
 
         init(_ kind: EngineKind) {
             id = kind.rawValue; name = kind.displayName; defaultPort = kind.defaultPort; note = kind.note
             remoteOnly = kind.appleSiliconOnly
+            telemetry = Confidence.telemetry(kind: kind)
         }
     }
 

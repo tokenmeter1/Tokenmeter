@@ -54,6 +54,7 @@ enum Tests {
         machineRoom()
         facilities()
         confidence()
+        telemetryCoverage()
         campusScene()
         roomDrawer()
         roomInside()

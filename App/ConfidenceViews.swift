@@ -177,3 +177,168 @@ extension MonitorTotals {
                           method: "The sum over \(online) online server\(online == 1 ? "" : "s").")
     }
 }
+
+// MARK: - Telemetry coverage
+
+/// How much of a server Tokenmeter can see, as a row of segments: one per figure that applies, in its grade's
+/// colour when known and its reason's colour when not, with "11 of 14 visible" beside it. Clicking it lists the
+/// figures when `details` is on.
+struct TelemetryMeter: View {
+    let rows: [TelemetryRow]
+    var title = "Telemetry"
+    var details = true
+    @State private var open = false
+
+    private var shown: [TelemetryRow] { rows.filter { $0.provenance.availability != .notApplicable } }
+
+    var body: some View {
+        let coverage = TelemetryCoverage(rows)
+        if !shown.isEmpty {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text(title).font(.caption).foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Text(coverage.summary + (coverage.switchable > 0 ? "  ·  \(coverage.switchable) can be switched on" : ""))
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 2) {
+                    ForEach(shown) { row in
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(Self.color(row.provenance).opacity(row.provenance.known ? 0.9 : 0.55))
+                            .frame(height: 6)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { if details { open.toggle() } }
+                .help("What Tokenmeter can see of this server. Click for each figure.")
+                .popover(isPresented: $open, arrowEdge: .bottom) {
+                    TelemetryList(rows: rows).padding(14).frame(width: 520)
+                }
+            }
+        }
+    }
+
+    static func color(_ provenance: Provenance) -> Color {
+        provenance.known ? GradeStyle.mark(provenance.grade) : GradeStyle.dash(provenance.availability).color
+    }
+}
+
+/// An engine's figures one per line: the grade's dot or the reason's dash, the figure, the grade or reason in its
+/// colour, and where it comes from or what to switch on. Figures with nothing to report are left out.
+struct TelemetryList: View {
+    let rows: [TelemetryRow]
+
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 9) {
+            ForEach(rows.filter { $0.provenance.availability != .notApplicable }) { row in
+                let p = row.provenance
+                let dash = GradeStyle.dash(p.availability)
+                GridRow {
+                    Group {
+                        if p.known { FigureMark(name: row.label, figure: p, size: 8) } else {
+                            Capsule().fill(dash.color).frame(width: 10, height: 2.5)
+                        }
+                    }.frame(width: 12)
+                    Text(row.label).font(.callout)
+                    Text(p.known ? p.grade.label : dash.label).underline(!p.known && p.availability.state == "notEnabled")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(p.known ? GradeStyle.word(p.grade) : dash.color)
+                    Text(p.known ? p.source : Self.note(p)).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private static func note(_ p: Provenance) -> String {
+        if case .notEnabled(let hint) = p.availability, !hint.isEmpty { return hint }
+        return p.method
+    }
+}
+
+/// A saved engine's Telemetry tab: what Tokenmeter can and cannot see of it, figure by figure. Each server the
+/// engine runs gets its coverage and figures; while none answers, the engine kind's table says what it can
+/// report at all.
+struct TelemetryView: View {
+    let engine: EngineConfig
+    @ObservedObject var monitor = EngineMonitor.shared
+
+    private var servers: [ServerSnapshot] {
+        monitor.servers.filter { server in
+            server.port == engine.port && (server.host == engine.server || (OMLX.isLoopback(server.host) && OMLX.isLoopback(engine.server)))
+        }.filter(\.isUp)
+    }
+
+    var body: some View {
+        let servers = self.servers
+        VStack(alignment: .leading, spacing: Metrics.section) {
+            ForEach(servers) { server in
+                let rows = Confidence.telemetry(kind: engine.kind, figures: Confidence.figures(of: server))
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(server.model).font(.headline).lineLimit(1).truncationMode(.middle)
+                    TelemetryMeter(rows: rows, title: "Telemetry coverage", details: false)
+                    TelemetryList(rows: rows)
+                }.card()
+            }
+            if servers.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Not Answering Now").font(.headline)
+                    Text("Nothing answers at \(engine.address) right now, so no figure is known. Below is what \(engine.kind.displayName) can report once it does, and what it never can.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    TelemetryList(rows: Confidence.telemetry(kind: engine.kind))
+                }.card()
+            }
+            legend.card()
+        }
+    }
+
+    private var legend: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("The Dots").font(.headline)
+            Text("A dot says how a figure is known; a dash says it isn't known, and its colour says why. A dash is never zero. White stands for the engine or the machine, blue for Tokenmeter itself, violet for a judgment.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ForEach([Evidence.measured, .timed, .averaged, .calculated, .declared, .inferred], id: \.self) { grade in
+                HStack(spacing: 6) {
+                    GradeMark(grade: grade, size: 8)
+                    Text(grade.label).font(.caption.weight(.semibold)).foregroundStyle(GradeStyle.word(grade))
+                    Text(grade.meaning).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            HStack(spacing: 16) {
+                ForEach([Availability.unavailable, .notEnabled(hint: ""), .notSupported], id: \.state) { state in
+                    let dash = GradeStyle.dash(state)
+                    HStack(spacing: 6) {
+                        Capsule().fill(dash.color).frame(width: 10, height: 2.5)
+                        Text(dash.label).font(.caption.weight(.semibold)).foregroundStyle(dash.color)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A saved engine's page: its Usage, or its Telemetry.
+struct EngineView: View {
+    let engine: EngineConfig
+    @AppStorage("engineTab") private var tab = "usage"
+
+    var body: some View {
+        Group {
+            if tab == "telemetry" {
+                PageScaffold(title: engine.name, subtitle: "\(engine.kind.displayName) · \(engine.address). What Tokenmeter can and cannot see of this engine.") {
+                    TelemetryView(engine: engine)
+                }
+            } else {
+                UsageView(engine: engine)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            Picker("View", selection: $tab) {
+                Text("Usage").tag("usage")
+                Text("Telemetry").tag("telemetry")
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .padding(.top, 28).padding(.trailing, Metrics.gutter)
+        }
+    }
+}

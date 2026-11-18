@@ -197,3 +197,49 @@ function total(servers, field) {
     return { value: sum, figure: { grade: "calculated", availability: { state: "reported" }, source: "every online server",
         method: "The sum over " + online.length + " online server" + (online.length === 1 ? "" : "s") + "." } }
 }
+
+// The figures a server card shows, in order, with the names the Telemetry tab gives them; the same as
+// `ServerFigure` in App/Confidence.swift.
+var figureOrder = [
+    ["generationTPS", "Generation speed"], ["promptTPS", "Prompt speed"], ["activeRequests", "Active requests"],
+    ["deferredRequests", "Waiting requests"], ["slots", "Parallel slots"], ["requestsServed", "Requests served"],
+    ["tokensGenerated", "Tokens written"], ["promptTokens", "Prompt tokens read"], ["memoryUsedGB", "Model memory"],
+    ["contextUsedFraction", "Context in use"], ["cacheHitRate", "Prompt cache share"], ["firstToken", "First token time"],
+    ["requestLatency", "Request time"], ["queueWait", "Queue wait"]
+]
+
+// A server's Telemetry lines, [{ figure, label, provenance }]: its own grades when it sent them, else the
+// engine kind's table (`kindRows`, from `GET /engines`), else none.
+function telemetryRows(server, kindRows) {
+    var figures = server && server.figures ? server.figures : null
+    if (!figures) return kindRows || []
+    var rows = []
+    for (var i = 0; i < figureOrder.length; i++) {
+        var key = figureOrder[i][0]
+        if (figures[key]) rows.push({ figure: key, label: figureOrder[i][1], provenance: figures[key] })
+    }
+    return rows
+}
+
+// How much of an engine Tokenmeter sees: { visible, applicable, switchable, never, missing }, leaving out what
+// doesn't apply; the same count as `TelemetryCoverage`.
+function coverage(rows) {
+    var c = { visible: 0, applicable: 0, switchable: 0, never: 0, missing: 0 }
+    for (var i = 0; i < rows.length; i++) {
+        var p = rows[i].provenance || {}, state = p.availability ? p.availability.state : "notSupported"
+        if (state === "notApplicable") continue
+        c.applicable++
+        if ((state === "reported" || state === "stale") && p.grade && p.grade !== "unknown") c.visible++
+        else if (state === "notEnabled") c.switchable++
+        else if (state === "notSupported") c.never++
+        else c.missing++
+    }
+    return c
+}
+
+// The colour of one figure's segment in a Telemetry meter: its grade's mark when known, its dash's otherwise.
+function segmentColor(provenance, window) {
+    var p = provenance || {}, state = p.availability ? p.availability.state : "notSupported"
+    if ((state === "reported" || state === "stale") && p.grade && p.grade !== "unknown") return grades(window)[p.grade].mark
+    return availability(state, window).color
+}
