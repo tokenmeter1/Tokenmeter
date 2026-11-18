@@ -503,9 +503,10 @@ Flickable {
                         visible: page.gpuCores > 0
                         font.pixelSize: 11; opacity: 0.6
                         text: page.gpuCores + " cores" + (page.info.gpuCoreKind ? " (" + page.info.gpuCoreKind + "s)" : "")
-                              + " · busy together, so the bars rise and fall as one"
+                              + " · the GPU doesn't report each core's load, simulated"
                     }
-                    // A bar per GPU core, all at the GPU's one load figure: no driver reports each core's own.
+                    // A bar per GPU core. No driver reports each core's own load, so each bar is the GPU's one load
+                    // figure give or take up to 5 points, drawn afresh with every reading; an idle GPU stays flat.
                     Item {
                         id: gpuCoreRow
                         visible: page.gpuCores > 0
@@ -523,7 +524,9 @@ Flickable {
                                 Rectangle {
                                     anchors.bottom: parent.bottom
                                     width: parent.width; radius: parent.radius
-                                    height: parent.height * Math.min(1, gpuCoreRow.load / 100)
+                                    // Re-drawn whenever the load changes.
+                                    readonly property real shown: gpuCoreRow.load > 0 ? Math.max(0, Math.min(100, gpuCoreRow.load + (Math.random() * 10 - 5))) : 0
+                                    height: parent.height * shown / 100
                                     color: page.tones.violet
                                     Behavior on height { NumberAnimation { duration: 250 } }
                                 }
@@ -533,7 +536,7 @@ Flickable {
                         ToolTip.visible: gpuCoreHover.hovered
                         ToolTip.text: "All " + page.gpuCores + " GPU cores share one load figure: "
                                       + (page.gpu && Format.has(page.gpu.percent) ? Math.round(page.gpu.percent) + "%" : "not reported")
-                                      + ". The GPU doesn't report each core's own load."
+                                      + "."
                     }
                 }
             }
