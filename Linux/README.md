@@ -74,7 +74,8 @@ They run without a service on the sample answers in `kde/mock`:
 
 `--page` takes `monitor`, `usage`, `performance`, `sessions`, `lab`, `gizmo`, `room`, `engines` or `settings`, or `server:here` and `dig:here` for this machine's Servers and Dig Deeper pages. Each sample file is named
 after its route (`mock/gizmo.json` for `GET /gizmo`); sample data can't be changed, so switches and buttons that
-change a setting do nothing there.
+change a setting do nothing there. With `--mock` the window also leaves alone the size and place it keeps
+(the `Window` group of `~/.config/tokenmeter-kde.conf`), so it always opens at 1180 x 800.
 
 (`qml6` is `qml-qt6` or `/usr/lib/qt6/bin/qml` on some distributions.) The pages use only Qt Quick and Qt Quick
 Controls. Every page of the window wears the Machine Room's colours, whatever the Plasma colour scheme: `app/main.qml`

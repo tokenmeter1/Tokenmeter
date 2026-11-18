@@ -317,6 +317,8 @@ struct TokenmeterApp: App {
             // dark, so its sheets, alerts and controls match the Room's navy and `Tone` gives the Room's own colours.
             // (Only the window and the panel: the menu bar glyph keeps following the menu bar.)
             MainWindow().tint(RoomColors.blue).preferredColorScheme(.dark)
+                // Opens where it was left, at the size it was left (see WindowFrame.swift).
+                .background(WindowFrameKeeper())
         }
         .defaultSize(width: 1180, height: 800)
         .windowResizability(.contentMinSize)
