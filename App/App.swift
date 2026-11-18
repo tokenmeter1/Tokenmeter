@@ -54,7 +54,7 @@ struct MainWindow: View {
                     } else if let remote = store.remoteEngine {
                         RemoteEngineView(remote: remote).id(remote)
                     } else if let id = store.engine, let engine = engines.engines.first(where: { $0.id == id }) {
-                        UsageView(engine: engine).id(engine.id)
+                        EngineView(engine: engine).id(engine.id)
                     } else {
                         switch store.page {
                         case .home: HomeView()

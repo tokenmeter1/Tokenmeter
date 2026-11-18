@@ -103,3 +103,29 @@ extension Tests {
         equal(coverage.inferred, 3, "calculated and declared count with the worked-out ones")
     }
 }
+
+extension Tests {
+    static func telemetryCoverage() {
+        var llama = ServerSnapshot(id: "llama.cpp:8080", engine: "llama.cpp", model: "q", port: 8080, status: .online)
+        llama.generationTPS = 40; llama.activeRequests = 1; llama.slots = 4; llama.contextUsedFraction = 0.2
+        let rows = Confidence.telemetry(kind: .llamacpp, figures: Confidence.figures(of: llama))
+        equal(rows.count, ServerFigure.allCases.count, "a line per figure")
+        equal(rows.first?.label, "Generation speed", "in the card's order, named plainly")
+        let coverage = TelemetryCoverage(rows)
+        equal(coverage.visible, 4, "the figures known now")
+        equal(coverage.applicable, 14, "every figure applies to llama.cpp")
+        equal(coverage.never, 5, "served, memory, first token, request time and queue wait it never reports")
+        equal(coverage.switchable, 5, "prompt speed, the queue, the cache and token counts need --metrics")
+        equal(coverage.missing, 0, "nothing it reports went unanswered")
+        equal(coverage.summary, "4 of 14 visible", "the meter's words")
+
+        let offline = Confidence.telemetry(kind: .lemonade)
+        equal(offline.first { $0.figure == "generationTPS" }?.provenance.availability, .unavailable, "offline: a figure it reports didn't answer")
+        equal(offline.first { $0.figure == "generationTPS" }?.provenance.source, "Lemonade /stats", "and names where it would come from")
+        let lemonade = TelemetryCoverage(offline)
+        equal(lemonade.applicable, 12, "the queue and its wait don't count on an engine with no queue")
+        equal(lemonade.visible, 0, "nothing is known while it doesn't answer")
+        equal(Confidence.telemetry(kind: .llamacpp).first { $0.figure == "requestsServed" }?.provenance.method,
+              "llama.cpp keeps no request counter.", "a card speaks plainly, without the room's parcels")
+    }
+}
