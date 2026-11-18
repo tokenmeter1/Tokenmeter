@@ -120,7 +120,7 @@ Add servers on other ports or other machines, and see the engines your other mac
 
 ### Menu bar and widget
 
-Always one click away, in the Mac menu bar or the Plasma system tray.
+Always one click away, in the Mac menu bar or the Linux notification area (an icon that starts at login, plus an optional Plasma widget).
 
 ![Menu bar panel on macOS](docs/images/mac-menubar.png)
 

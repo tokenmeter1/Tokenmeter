@@ -23,7 +23,7 @@ How to install and use it is in the wiki: [Install on Linux](../docs/wiki/Instal
 | `tests/gpu.sh` | Checks which graphics card is reported on made-up computers (fake sysfs, nvidia-smi and NVIDIA library) |
 | `tests/machines.sh` | Checks sharing the endpoint, watching another machine and its engines, and the Monitor's routes against a running service |
 | `install.sh`, `tokenmeter.service` | The per-user installer and the systemd user unit |
-| `flatpak/` | The Flatpak: its manifest, a small Qt window that opens `kde/app/main.qml` (install.sh compiles it too when it can, so Plasma shows Tokenmeter's task bar icon), `tokenmeter-app` (its command) and `host-setup.sh`, which installs the service and widget outside the sandbox |
+| `flatpak/` | The Flatpak: its manifest, a small Qt window that opens `kde/app/main.qml` (install.sh compiles it too when it can, so Plasma shows Tokenmeter's task bar icon) and, with `--tray`, is Tokenmeter's icon in the notification area (`window/tray.cpp`), `tokenmeter-app` (its command) and `host-setup.sh`, which installs the service and widget outside the sandbox |
 
 ## The service
 
