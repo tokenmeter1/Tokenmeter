@@ -26,12 +26,6 @@ What Tokenmeter notices on its own: each model against its own normal, what the 
 
 ![Insights visibility](docs/images/linux-insights-visibility.png)
 
-### Topology
-
-Which clients use which proxy, engine and model, as observed in the last day. Every line says how it is known, and nothing is drawn only because two things share a machine.
-
-![Topology](docs/images/linux-topology.png)
-
 ### Usage
 
 Every token counted by day, model and app, and what it would have cost in the cloud.
@@ -92,7 +86,9 @@ The **Activity** tab shows the same state as one lane per model.
 
 ![The Activity lens](docs/images/linux-machine-room-activity.png)
 
-The **Topology** button opens the [Topology](#topology) page.
+The **Topology** tab is who talks to what, as observed in the last day: clients, proxies, engines and models, each line saying how it is known. Nothing is drawn only because two things share a machine.
+
+![The Topology lens](docs/images/linux-machine-room-topology.png)
 
 The **Performance** tab puts every building and machine on shared scales.
 
@@ -163,7 +159,7 @@ Linux/install.sh
 The [wiki](docs/wiki/Home.md) has everything else:
 
 - [Install on macOS](docs/wiki/Install-macOS.md) and [on Linux](docs/wiki/Install-Linux.md), and [uninstalling](docs/wiki/Uninstall.md)
-- [What each page shows](docs/wiki/Features.md): Monitor, [Insights](docs/wiki/Features.md#insights), [Topology](docs/wiki/Features.md#topology), Servers, [Why Is It Slow?](docs/wiki/Features.md#why-is-it-slow) and [Dig Deeper](docs/wiki/Features.md#dig-deeper), Usage, Performance, [Sessions](docs/wiki/Features.md#sessions), [Tuning Lab](docs/wiki/Features.md#tuning-lab), [Machine Room](docs/wiki/Features.md#machine-room)
+- [What each page shows](docs/wiki/Features.md): Monitor, [Insights](docs/wiki/Features.md#insights), Servers, [Why Is It Slow?](docs/wiki/Features.md#why-is-it-slow) and [Dig Deeper](docs/wiki/Features.md#dig-deeper), Usage, Performance, [Sessions](docs/wiki/Features.md#sessions), [Tuning Lab](docs/wiki/Features.md#tuning-lab), [Machine Room](docs/wiki/Features.md#machine-room)
 - [Engines](docs/wiki/Engines.md): supported servers, adding one by hand, servers on other machines
 - How-tos: [status endpoint and command line](docs/wiki/Status-Endpoint.md), [proxy mode](docs/wiki/Proxy-Mode.md), [alerts](docs/wiki/Alerts.md), [coding agents](docs/wiki/Coding-Agents.md), [MCP server for agents](docs/wiki/MCP-Server.md), [Gizmo](docs/wiki/Gizmo.md), [power readings](docs/wiki/Power.md)
 - [Troubleshooting](docs/wiki/Troubleshooting.md) and [building from source](docs/wiki/Development.md)

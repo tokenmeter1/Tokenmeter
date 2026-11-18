@@ -34,7 +34,7 @@ Nothing that is fine is drawn in amber or red, and a chart never gives a line gr
 
 Insights is what Tokenmeter notices on its own. It learns each model's normal on each server from its own history, and says when one drifts from it, what an engine reports that you should know, what is likely to happen next, and what changed. Insights notice; [Why Is It Slow?](#why-is-it-slow) investigates. The sidebar shows how many findings are open.
 
-**How a figure is known.** Every figure in Insights, the Telemetry tab and the Topology page carries a dot for how Tokenmeter knows it: solid white for measured or reported by the engine, a white ring for averaged, solid blue for timed by Tokenmeter (its proxy or an agent's report), a blue ring for calculated from other figures, a dotted violet ring for inferred, and a white square ring for declared by you. A figure that isn't known is a dash with the reason ("Didn't answer", "Can be switched on", "Not supported"), never a zero.
+**How a figure is known.** Every figure in Insights, the Telemetry tab and the Machine Room's Topology lens carries a dot for how Tokenmeter knows it: solid white for measured or reported by the engine, a white ring for averaged, solid blue for timed by Tokenmeter (its proxy or an agent's report), a blue ring for calculated from other figures, a dotted violet ring for inferred, and a white square ring for declared by you. A figure that isn't known is a dash with the reason ("Didn't answer", "Can be switched on", "Not supported"), never a zero.
 
 - **Overview:** what needs attention, highest priority first, with the evidence behind it (the normal it was compared to, the requests it rests on, and what changed around the same time), and the models still learning their normal. **This is normal** puts a finding away and teaches Insights that this is how that model runs now. Findings from connected machines that share their usage history are listed under their machine's name.
 - **Anomalies:** every drift from normal (slower writing, a longer wait for the first token, a lower cache hit rate, requests queueing) and every fact the engine reported (a server that restarted, ran out of context or swapped), open and recent.
@@ -45,18 +45,6 @@ Insights is what Tokenmeter notices on its own. It learns each model's normal on
 **Sensitivity** (Conservative, Normal, Aggressive) sets how big and how lasting a drift must be before it is a finding. Changing it looks over the stored history again. High-priority findings can send a [notification](Alerts.md), and so can a forecast of a kind that has held often enough; the Monitor, the menu bar, the Plasma widget and [Gizmo](Gizmo.md) say the most pressing one, and coding agents can ask through the [MCP server](MCP-Server.md#the-tools).
 
 A saved engine's page has a **Telemetry** tab: every figure Tokenmeter could read from that engine, its dot, where it comes from, and what would switch on the ones that are missing.
-
-## Topology
-
-![Topology](../images/linux-topology.png)
-
-Who talks to what, as observed in the last 24 hours: the clients on the left, Tokenmeter's proxies, the engines with a frame round each machine's, and the models they hold. A line is drawn only when something was seen, and it says how it is known:
-
-- **Reported** (white): a coding agent reported its requests to that engine, or the engine named the client in its own list of requests. An engine's line to its model is the engine saying what it holds.
-- **Timed** (blue): Tokenmeter's [proxy](Proxy-Mode.md) passed the requests on and timed them. The number on the line is how many requests in the last day.
-- **Declared** (dashed): a proxy route you set up that no request has gone through yet.
-
-No line means nothing was observed. Nothing is drawn only because two things share a machine. An engine says its port and how many of its figures are visible; a model says its memory, its open findings, or "limited view" when less than half of its engine's figures can be seen. A stopped engine is dim, and a machine that isn't answering has a dashed frame. Click an engine to open its machine's page. The **Topology** button above the [Machine Room](#machine-room) opens this page.
 
 ## Servers
 
@@ -245,7 +233,19 @@ The room claims no more than the engine reports. Engines say how many requests a
 
 ![The Activity lens](../images/linux-machine-room-activity.png)
 
-The **Campus**, **Activity** and **Performance** tabs above the room switch between three views of the same state, and **Topology** opens the [Topology](#topology) page. Activity is a lane for each building: who is waiting (a cell for each request, up to nine), which workstations are busy, and how fast tokens leave, as a bar on a scale all the lanes share. A part the engine doesn't report says "not reported", "not visible" or "unknown" in place of a figure. Click a lane's name to open that building on the campus.
+The **Campus**, **Activity**, **Topology** and **Performance** tabs above the room switch between four views. Activity is a lane for each building: who is waiting (a cell for each request, up to nine), which workstations are busy, and how fast tokens leave, as a bar on a scale all the lanes share. A part the engine doesn't report says "not reported", "not visible" or "unknown" in place of a figure. Click a lane's name to open that building on the campus.
+
+### The Topology lens
+
+![The Topology lens](../images/linux-machine-room-topology.png)
+
+Topology is who talks to what, as observed in the last 24 hours: the clients on the left, Tokenmeter's proxies, the engines with a frame round each machine's, and the models they hold. A line is drawn only when something was seen, and it says how it is known:
+
+- **Reported** (white): a coding agent reported its requests to that engine, or the engine named the client in its own list of requests. An engine's line to its model is the engine saying what it holds.
+- **Timed** (blue): Tokenmeter's [proxy](Proxy-Mode.md) passed the requests on and timed them. The number on the line is how many requests in the last day.
+- **Declared** (dashed): a proxy route you set up that no request has gone through yet.
+
+No line means nothing was observed. Nothing is drawn only because two things share a machine. An engine says its port and how many of its figures are visible; a model says its memory, its open findings, or "limited view" when less than half of its engine's figures can be seen. A stopped engine is dim, and a machine that isn't answering has a dashed frame. Click an engine to open its machine's page. It is always the last day as it is now, also while the room replays an earlier moment.
 
 ### The Performance lens
 

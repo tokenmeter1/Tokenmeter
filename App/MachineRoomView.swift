@@ -4,8 +4,8 @@ import SwiftUI
 /// building is one model on one engine. What there is to draw comes from `CampusScene`, which decides which
 /// parts of a building may be shown, and `CampusPainter` turns it into strokes; this lays the room out around
 /// the campus, carries the strokes out, and draws nothing while the page is shut. A double-click on a building
-/// goes inside it (`RoomInside`), and the Activity lens shows the same state as lanes (`RoomLane`). The Performance
-/// lens is in RoomLensViews.swift; the Topology button opens the Topology page (TopologyView.swift).
+/// goes inside it (`RoomInside`), and the Activity lens shows the same state as lanes (`RoomLane`). The Topology
+/// lens is in TopologyView.swift and the Performance lens in RoomLensViews.swift.
 struct MachineRoomView: View {
     @State private var scene = CampusScene()
     /// Everything there is to say about each building and plot, for the drawer.
@@ -20,8 +20,7 @@ struct MachineRoomView: View {
     @State private var lanes: [RoomLane] = []
     /// The Performance lens.
     @State private var measures = RoomMeasures()
-    /// Which lens is showing: "campus", "activity" or "performance". Topology is a page of its own, which its
-    /// button opens.
+    /// Which lens is showing: "campus", "activity", "topology" or "performance".
     @State private var lens = "campus"
     /// The building whose inside is showing; empty for the campus.
     @State private var inside = ""
@@ -97,8 +96,9 @@ struct MachineRoomView: View {
     var body: some View {
         GeometryReader { page in
             let column = max(320, min(Self.widest, Double(page.size.width) - 48))
-            // The feed stands beside the campus when there is room, and under it when there isn't.
-            let wide = column >= 900
+            // The feed stands beside the campus when there is room, and under it when there isn't. The Topology
+            // lens takes the whole width, so its four columns stay readable, and the feed goes under it.
+            let wide = column >= 900 && lens != "topology"
             let stageWidth = wide ? column - Self.feedWidth - Self.gap : column
             // Beside the feed the stage is as tall as the window allows, so a large window gives the campus
             // and the drawer its whole height. What is kept back is the line of totals, the legend, the replay
@@ -169,9 +169,7 @@ struct MachineRoomView: View {
         HStack(spacing: 2) {
             ForEach([("campus", "Campus"), ("activity", "Activity"), ("topology", "Topology"), ("performance", "Performance")],
                     id: \.0) { item in
-                Button(item.1) {
-                    if item.0 == "topology" { AppStore.shared.page = .topology } else { lens = item.0 }
-                }
+                Button(item.1) { lens = item.0 }
                     .buttonStyle(.plain)
                     .font(.system(size: 12))
                     .padding(.horizontal, 12).padding(.vertical, 6)
@@ -189,6 +187,8 @@ struct MachineRoomView: View {
         switch lens {
         case "activity":
             activity
+        case "topology":
+            TopologyView(width: width)
         case "performance":
             RoomMeasuresView(measures: measures, width: width)
         default:
