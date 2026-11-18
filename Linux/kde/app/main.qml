@@ -64,6 +64,20 @@ ApplicationWindow {
                 spacing: 0
 
                 SidebarRow { Layout.fillWidth: true; page: "monitor"; text: "Monitor" }
+                SidebarRow {
+                    id: insightsRow
+                    Layout.fillWidth: true; page: "insights"; text: "Insights"
+                    rightPadding: 34
+                    // How many findings are open, while any is.
+                    Rectangle {
+                        readonly property int count: (backend.insights.open || []).length
+                        visible: count > 0
+                        anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                        radius: height / 2; height: 16; width: Math.max(16, badge.implicitWidth + 10)
+                        color: Format.tones(palette.window).amber
+                        Label { id: badge; anchors.centerIn: parent; text: parent.count; font.pixelSize: 10; font.weight: Font.DemiBold; color: Format.tones(palette.window).onTone }
+                    }
+                }
                 SidebarRow { Layout.fillWidth: true; page: "usage"; text: "Usage" }
                 SidebarRow { Layout.fillWidth: true; page: "performance"; text: "Performance" }
                 SidebarRow { Layout.fillWidth: true; page: "sessions"; text: "Sessions" }
@@ -150,7 +164,7 @@ ApplicationWindow {
             Layout.fillWidth: true; Layout.fillHeight: true
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
-            currentIndex: window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            currentIndex: window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             MonitorPage { backend: backend; onUsageRequested: window.current = "usage" }
             // All use, or a saved engine's, which also has a Telemetry tab: what Tokenmeter can see of it.
             Item {
@@ -197,6 +211,7 @@ ApplicationWindow {
             }
             SessionsPage { backend: backend; active: StackLayout.isCurrentItem }
             LabPage { id: labPage; backend: backend; active: StackLayout.isCurrentItem }
+            InsightsPage { backend: backend; onDoctorRequested: window.current = "server:here" }
         }
     }
 }
