@@ -67,16 +67,17 @@ Flickable {
     property real guideUntil: 0
     property real guideLag: 0
     readonly property bool guideTelling: page.motion && page.clock < page.guideUntil
-    readonly property real guideClock: !page.motion ? 0
+    readonly property real guideClock: !page.motion || page.replaying ? 0
         : page.clock < page.guideUntil ? page.guideHeld - page.guideLag
         : page.clock - page.guideLag - (page.guideUntil - page.guideHeld)
     readonly property var guidePlace: page.scene && page.scene.guide ? Painter.guidePlace(page.scene.guide, page.guideClock) : null
     // What Gizmo is saying on the campus: the Doctor's finding when it is asked or stands still, else what
-    // it finds at the stop it has reached; "" while it walks.
+    // it finds at the stop it has reached; "" while it walks. Over a replayed moment it doesn't make its rounds:
+    // it stands by the tower and says which moment this is.
     readonly property string guideSays: {
         if (!page.scene) return ""
         var place = page.guidePlace
-        if (!page.motion || page.guideTelling || !place || page.scene.guide.route.length < 2) return page.scene.mechanic
+        if (!page.motion || page.replaying || page.guideTelling || !place || page.scene.guide.route.length < 2) return page.scene.mechanic
         return place.stop >= 0 ? page.scene.guide.route[place.stop].say : ""
     }
     function tell() {
@@ -93,8 +94,30 @@ Flickable {
     property var leaving: ({})
     property var heard: null
 
+    // The replay: the scrubber's track as the service works it out, the moment being replayed (seconds since
+    // 1970; 0 while the room is live), and what the service says about that moment.
+    property var timeline: null
+    property real replayAt: 0
+    property var replay: null
+    readonly property bool replaying: replayAt > 0
+    // Goes to a recorded moment, or back to the live room with 0.
+    function seek(at) {
+        if (at === page.replayAt) return
+        page.replayAt = at
+        if (at === 0) page.replay = null
+        // What had happened by then is history: it launches no parcels.
+        page.heard = null
+        page.leaving = ({})
+        page.load()
+    }
+
     function load() {
-        backend.get("/room/campus", function (answer) {
+        var asked = page.replayAt
+        backend.get(asked > 0 ? "/room/campus?at=" + Math.round(asked) : "/room/campus", function (answer) {
+            // An answer about a moment the scrubber has since left.
+            if (asked !== page.replayAt) return
+            page.timeline = answer.timeline !== undefined ? answer.timeline : null
+            page.replay = asked > 0 && answer.replay !== undefined ? answer.replay : null
             page.scene = answer.scene
             page.drawers = answer.drawers !== undefined ? answer.drawers : []
             page.entries = answer.entries !== undefined ? answer.entries : []
@@ -136,7 +159,14 @@ Flickable {
 
     onActiveChanged: if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
     Component.onCompleted: if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
-    Timer { interval: 2000; running: page.active; repeat: true; onTriggered: page.load() }
+    // A replayed moment doesn't change, so it is asked for once; only the scrubber's track moves on with the day.
+    Timer { interval: 2000; running: page.active && !page.replaying; repeat: true; onTriggered: page.load() }
+    Timer {
+        interval: 30000; running: page.active && page.replaying; repeat: true
+        onTriggered: backend.get("/room/campus", function (answer) {
+            if (page.replaying && answer.timeline !== undefined) page.timeline = answer.timeline
+        })
+    }
     Timer { interval: 40; running: page.moving; repeat: true; onTriggered: page.clock += 0.04 }
 
     // The room is always dark, whatever the desktop theme, because the campus is lit from inside. The same
@@ -261,7 +291,8 @@ Flickable {
                 // As tall as the campus needs, and, beside the feed, as tall as the window allows, so a large
                 // window gives the campus and the drawer its whole height rather than leaving it empty below.
                 readonly property real fitted: page.scene && width > 0 ? Math.min(720, Painter.stageHeight(page.scene, width, 24)) : 320
-                readonly property real spare: page.wide ? page.height - 40 - totalsRow.height - about.height - 2 * column.spacing - legendBar.height : 0
+                readonly property real spare: page.wide ? page.height - 40 - totalsRow.height - about.height - replayBar.height
+                                                         - 3 * column.spacing - legendBar.height : 0
                 height: Math.max(fitted, spare)
                 readonly property real tick: page.moving ? page.clock : 0
                 onTickChanged: if (page.active) requestPaint()
@@ -361,7 +392,9 @@ Flickable {
                 visible: page.scene !== null && page.scene.buildings.length === 0
                 wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
                 color: page.colors.muted; font.pixelSize: 13
-                text: "No engine is running yet. Add one under Engines and a building goes up for it."
+                text: !page.replaying ? "No engine is running yet. Add one under Engines and a building goes up for it."
+                    : page.replay && page.replay.recorded === false ? "There is no recording of this moment."
+                    : "Nothing was running at this moment."
             }
 
             // The hover card. It follows the pointer, so nothing on it may react to the pointer: a tooltip of
@@ -907,7 +940,7 @@ Flickable {
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
                 spacing: 0
                 Label {
-                    text: "LIVE ACTIVITY"; bottomPadding: 8
+                    text: page.replaying ? "ACTIVITY UP TO " + replayBar.clock(page.replayAt).toUpperCase() : "LIVE ACTIVITY"; bottomPadding: 8
                     color: page.colors.muted; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 0.9
                 }
                 Label {
@@ -948,6 +981,16 @@ Flickable {
                 }
             }
         }
+        }
+
+        // The replay: the last day, and the room as it was at any moment of it.
+        RoomReplayBar {
+            id: replayBar
+            Layout.fillWidth: true
+            timeline: page.timeline
+            at: page.replayAt
+            note: page.replay && page.replay.note !== undefined ? page.replay.note : ""
+            onMoved: function (at) { page.seek(at) }
         }
 
         Label {

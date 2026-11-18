@@ -222,6 +222,16 @@ Point at a box for its figures. A client's card has its requests in the last hou
 
 Performance is one measure per panel, so buildings and machines compare on a shared scale: output in tokens a second, the typical wait for the first token over the last hour, and memory for each building, then power, temperature and tokens per watt-hour for each machine. A figure nobody reports is named where its bar would be ("not reported", "none timed", "loading", "unreachable"), never drawn as zero. Point at a row for the reason. The line under the panels opens the [Performance](#performance) page for the history.
 
+### Replay
+
+![Replaying the Machine Room](../images/linux-machine-room-replay.png)
+
+The bar under the room is the last 24 hours, with now at its right end. Drag the handle back and the whole room goes to that moment: the campus, the drawer, the inside of a building and the three lenses all show what was recorded then, the label says "Replaying 10:24", Gizmo stops its rounds, stands by the tower and says which moment you are looking at, and the feed lists the hour before it. Let go at the right end, or press **Back to live**, to return to now.
+
+The marks above the track are moments worth going back to: amber where a queue formed, red where a machine started slowing itself down to cool off or a server failed, grey where a machine or a server went away. Point at a mark for what happened and click it to go there.
+
+The room is recorded while Tokenmeter runs, whether the page is open or not, and kept for 14 days; the bar covers the last day of it. The part of the track before the recording starts is dim, and a moment when Tokenmeter wasn't running says so and draws nothing, never the last thing it knew. A replayed figure is the one the engine reported then, so a figure it didn't report is still a dash with the reason.
+
 ## Menu bar (Mac) and widget (Linux)
 
 ![Menu bar](../images/mac-menubar.png)

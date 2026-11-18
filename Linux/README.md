@@ -55,7 +55,7 @@ endpoint is open to the network other machines can read `/`, `/status`, `/metric
 | `GET /costs?range=&server=&machine=`, `GET /costs/models?q=`, `POST /costs` | Cloud prices: the comparison, searching models, choosing one or fetching prices again |
 | `GET`, `POST /gizmo` | The Gizmo page, and its actions (`open`, `close`, `seen`, `wear`, `preset`, `recalibrate`, `humor`, `notify`, `reset`) |
 | `GET /room` | The Machine Room: every server as a room (desks, requests waiting, tokens flowing) with the Doctor's top finding |
-| `GET /room/campus` | The Machine Room page: the campus scene, each building's drawer and inside (`insides`), the Activity lanes (`lanes`), the Topology lens (`topology`), the Performance lens's panels (`measures`), the live feed and the service's clock |
+| `GET /room/campus` | The Machine Room page: the campus scene, each building's drawer and inside (`insides`), the Activity lanes (`lanes`), the Topology lens (`topology`), the Performance lens's panels (`measures`), the live feed, the replay bar's track and marks (`timeline`) and the service's clock. `?at=<seconds since 1970>` answers with the room as it was recorded at that moment, with `replay` saying which moment and whether anything was recorded |
 
 The rewards, missions, proxy, alerts and analysis are the Mac app's own code (`App/Gizmo*.swift`, `App/Proxy.swift`,
 `App/Alerts.swift`, `App/RequestLog.swift`), so a change there changes both. The Gizmo answer carries its
