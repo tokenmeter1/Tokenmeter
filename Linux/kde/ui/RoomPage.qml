@@ -188,15 +188,38 @@ Flickable {
     }
 
     contentWidth: width
-    contentHeight: column.height + 40
+    contentHeight: column.height + 40 + replayDock.height
     clip: true
-    ScrollBar.vertical: ScrollBar {}
+    // Above the docked replay bar, so it stops where the bar starts.
+    ScrollBar.vertical: ScrollBar { z: 3; bottomPadding: replayDock.height }
     readonly property real columnWidth: Math.min(1500, width - 32)
     // The feed stands beside the campus when there is room, and under it when there isn't. The Topology lens takes
     // the whole width, so its four columns stay readable, and the feed goes under it.
     readonly property bool wide: columnWidth >= 900 && lens !== "topology"
 
     Rectangle { parent: page; anchors.fill: parent; color: page.colors.background; z: -1 }
+
+    // The replay: the last day, and the room as it was at any moment of it. It is docked to the bottom of the
+    // window rather than laid out with the page, so it never moves while its handle is dragged, however much a
+    // replayed moment changes the height of what is above it.
+    Rectangle {
+        id: replayDock
+        parent: page
+        z: 2
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: replayBar.height + 24
+        color: page.colors.background
+        Rectangle { width: parent.width; height: 1; color: page.alpha(page.colors.ink, 0.06) }
+        RoomReplayBar {
+            id: replayBar
+            x: (page.width - width) / 2; y: 12
+            width: page.columnWidth
+            timeline: page.timeline
+            at: page.replayAt
+            note: page.replay && page.replay.note !== undefined ? page.replay.note : ""
+            onMoved: function (at) { page.seek(at) }
+        }
+    }
 
     ColumnLayout {
         id: column
@@ -301,7 +324,7 @@ Flickable {
                 // As tall as the campus needs, and, beside the feed, as tall as the window allows, so a large
                 // window gives the campus and the drawer its whole height rather than leaving it empty below.
                 readonly property real fitted: page.scene && width > 0 ? Math.min(720, Painter.stageHeight(page.scene, width, 24)) : 320
-                readonly property real spare: page.wide ? page.height - 40 - totalsRow.height - about.height - replayBar.height
+                readonly property real spare: page.wide ? page.height - 40 - totalsRow.height - about.height - replayDock.height
                                                          - 3 * column.spacing - legendBar.height : 0
                 height: Math.max(fitted, spare)
                 readonly property real tick: page.moving ? page.clock : 0
@@ -1104,16 +1127,6 @@ Flickable {
                 }
             }
         }
-        }
-
-        // The replay: the last day, and the room as it was at any moment of it.
-        RoomReplayBar {
-            id: replayBar
-            Layout.fillWidth: true
-            timeline: page.timeline
-            at: page.replayAt
-            note: page.replay && page.replay.note !== undefined ? page.replay.note : ""
-            onMoved: function (at) { page.seek(at) }
         }
 
         Label {

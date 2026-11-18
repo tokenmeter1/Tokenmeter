@@ -116,7 +116,6 @@ struct MachineRoomView: View {
                         shown(width: stageWidth, spare: spare)
                         feed(lines: 6)
                     }
-                    RoomReplayBar(timeline: timeline, at: replayAt, note: replayNote) { seek($0) }
                     Text(scene.note).font(.caption).foregroundStyle(RoomColors.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -124,6 +123,16 @@ struct MachineRoomView: View {
                 .padding(.top, 20)
                 .padding(.bottom, 40)
                 .frame(maxWidth: .infinity)
+            }
+            // The replay scrubber is docked to the bottom of the window rather than laid out with the page, so it
+            // never moves while its handle is dragged, however much a replayed moment changes what is above it.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                RoomReplayBar(timeline: timeline, at: replayAt, note: replayNote) { seek($0) }
+                    .frame(width: column)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+                    .background(RoomColors.background)
+                    .overlay(alignment: .top) { Rectangle().fill(RoomColors.ink.opacity(0.06)).frame(height: 1) }
             }
         }
         .background(RoomColors.background)
