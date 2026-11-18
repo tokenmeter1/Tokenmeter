@@ -112,6 +112,11 @@ QtObject {
     property var insights: ({ open: [], recent: [], learning: [], doctor: [], sensitivity: "normal" })
     function refreshInsights() { get("/insights", function (answer) { backend.insights = answer }) }
     function markNormal(id) { send("POST", "/insights/normal", { id: id }, function (error, answer) { if (answer) backend.insights = answer }) }
+    // The History tab: findings' moments and the changes seen (restarts, versions, context sizes, new models,
+    // machines that stopped answering), newest first, and how many days are kept; see `GET /insights/history`.
+    property var insightsHistory: ({ days: 90, choices: [30, 90, 180, 365], events: [] })
+    function refreshHistory() { get("/insights/history", function (answer) { backend.insightsHistory = answer }) }
+    function setRetention(days) { send("POST", "/insights/retention", { days: days }, function (error, answer) { if (answer) backend.insightsHistory = answer }) }
     function setSensitivity(level) { send("POST", "/insights/sensitivity", { level: level }, function (error, answer) { if (answer) backend.insights = answer }) }
 
     // What coding agents reported lately, and the agents that can be taught to report; see `GET /agents`.

@@ -2,17 +2,27 @@ import SwiftUI
 
 /// The Insights section: what Tokenmeter noticed on its own. Overview leads with what needs attention and the
 /// models still learning their normal; Anomalies lists every drift from normal and engine-reported fact with its
-/// evidence. Insights notice; the Doctor, on the machine's page, investigates.
+/// evidence; History keeps every finding's moments and every change seen (restarts, new versions and context sizes,
+/// models loaded for the first time, machines that stopped answering). Insights notice; the Doctor investigates.
 struct InsightsView: View {
     enum Tab: String, CaseIterable, Identifiable {
-        case overview, anomalies
+        case overview, anomalies, history
         var id: String { rawValue }
-        var title: String { self == .overview ? "Overview" : "Anomalies" }
+        var title: String {
+            switch self {
+            case .overview: return "Overview"
+            case .anomalies: return "Anomalies"
+            case .history: return "History"
+            }
+        }
     }
 
     @AppStorage("insightsTab") private var tab = Tab.overview
     @AppStorage(InsightSensitivity.key, store: Prefs.defaults) private var sensitivity = InsightSensitivity.normal
     @State private var report: InsightsReport?
+    @State private var history: InsightsHistory?
+    @AppStorage("insightsHistoryFilter") private var filter = "all"
+    @AppStorage(InsightRetention.key, store: Prefs.defaults) private var keepDays = InsightRetention.standard
 
     var body: some View {
         let report = self.report
@@ -33,6 +43,7 @@ struct InsightsView: View {
                 switch tab {
                 case .overview: overview(report)
                 case .anomalies: anomalies(report)
+                case .history: historyTab()
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(40)
@@ -41,6 +52,7 @@ struct InsightsView: View {
         .task(id: sensitivity) {
             while !Task.isCancelled {
                 self.report = InsightsReport.current()
+                if tab == .history { self.history = InsightStore.shared.history() }
                 try? await Task.sleep(for: .seconds(15))
             }
         }
@@ -95,6 +107,58 @@ struct InsightsView: View {
         }
     }
 
+    @ViewBuilder private func historyTab() -> some View {
+        HStack(spacing: 12) {
+            Picker("Show", selection: $filter) {
+                Text("All").tag("all")
+                Text("Findings").tag("findings")
+                Text("Changes").tag("changes")
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            Spacer(minLength: 0)
+            Picker("Keep", selection: Binding(get: { keepDays }, set: { days in
+                _ = InsightStore.shared.setRetention(days)
+                history = InsightStore.shared.history()
+            })) {
+                ForEach(InsightRetention.choices, id: \.self) { Text(InsightRetention.label($0)).tag($0) }
+            }
+            .fixedSize()
+            .help("How long findings and changes are kept on this Mac. A shorter time forgets what is older at once.")
+        }
+        .onAppear { history = InsightStore.shared.history() }
+        let events = (history?.events ?? []).filter { filter == "all" || (filter == "changes" ? $0.type == "change" : $0.type == "finding") }
+        if events.isEmpty {
+            ContentUnavailableView("Nothing Yet", systemImage: "clock.arrow.circlepath",
+                                   description: Text("Findings and changes (restarts, new versions and context sizes, models loaded for the first time, machines that stop answering) show here as they happen."))
+                .frame(maxWidth: .infinity).padding(.vertical, 20).card()
+        }
+        ForEach(Self.byDay(events)) { day in
+            VStack(alignment: .leading, spacing: 10) {
+                Text(day.title).font(.headline)
+                ForEach(day.events) { HistoryRow(event: $0) }
+            }.card()
+        }
+    }
+
+    /// The events under "Today", "Yesterday", a weekday this week, or a date, newest first.
+    struct HistoryDay: Identifiable {
+        var title: String
+        var events: [HistoryEvent]
+        var id: String { title }
+    }
+
+    static func byDay(_ events: [HistoryEvent], now: Date = Date()) -> [HistoryDay] {
+        let calendar = Calendar.current
+        var days: [HistoryDay] = []
+        for event in events {
+            let ago = calendar.dateComponents([.day], from: calendar.startOfDay(for: event.time), to: calendar.startOfDay(for: now)).day ?? 0
+            let title = ago == 0 ? "Today" : ago == 1 ? "Yesterday"
+                : event.time.formatted(ago < 7 ? Date.FormatStyle.dateTime.weekday(.wide) : Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            if days.last?.title == title { days[days.count - 1].events.append(event) } else { days.append(HistoryDay(title: title, events: [event])) }
+        }
+        return days
+    }
+
     private func learning(_ rows: [InsightLearning]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Still Learning Their Normal").font(.headline)
@@ -130,6 +194,45 @@ struct InsightsView: View {
         let end = insight.resolved ?? insight.updated
         let minutes = max(1, Int(end.timeIntervalSince(insight.opened) / 60))
         return minutes < 120 ? "lasted \(minutes) min" : "lasted \(minutes / 60) h"
+    }
+}
+
+/// A line of History: when, a tag in its state colour that never wraps, what and about what, and for a change how
+/// it is known.
+struct HistoryRow: View {
+    let event: HistoryEvent
+
+    private var tint: Color {
+        switch event.tone {
+        case "amber": return Tone.amber
+        case "green": return Tone.green
+        case "grey": return GradeStyle.grey
+        default: return Tone.blue
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(event.time.formatted(date: .omitted, time: .shortened)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .frame(width: 48, alignment: .leading)
+            Text(event.tag).font(.caption2.weight(.semibold)).lineLimit(1).fixedSize()
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Capsule().fill(tint.opacity(0.18))).foregroundStyle(tint)
+                .frame(width: 104, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(event.title).font(.callout.weight(.medium)).lineLimit(1)
+                    Text(event.subject).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if !event.detail.isEmpty {
+                    Text(event.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+            if let grade = event.grade {
+                GradeMark(grade: grade, size: 7).help("\(grade.label). \(grade.meaning)")
+            }
+        }
     }
 }
 

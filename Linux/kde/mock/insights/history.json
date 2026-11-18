@@ -1,0 +1,138 @@
+{
+ "days": 90,
+ "choices": [
+  30,
+  90,
+  180,
+  365
+ ],
+ "events": [
+  {
+   "id": "e0",
+   "time": "2026-11-12T22:59:40Z",
+   "type": "finding",
+   "tag": "Engine reports",
+   "tone": "amber",
+   "title": "Requests are queuing · 4 of 4 slots busy",
+   "subject": "Qwen3-Coder-30B-A3B-Q4_K_M · llama.cpp · localhost:8080",
+   "detail": "3 requests are waiting for a free slot."
+  },
+  {
+   "id": "e1",
+   "time": "2026-11-12T22:41:12Z",
+   "type": "finding",
+   "tag": "Anomaly",
+   "tone": "blue",
+   "title": "The prompt cache stopped helping",
+   "subject": "Qwen3-Coder-30B-A3B-Q4_K_M · llama.cpp · localhost:8080",
+   "detail": "4% of prompt tokens come from the cache now, against 71% usually."
+  },
+  {
+   "id": "e2",
+   "time": "2026-11-12T22:38:05Z",
+   "type": "change",
+   "tag": "Restart",
+   "tone": "blue",
+   "title": "Engine restarted",
+   "subject": "Qwen3-Coder-30B-A3B-Q4_K_M · llama.cpp · localhost:8080",
+   "detail": "The engine reports it started again at 22:37.",
+   "grade": "measured"
+  },
+  {
+   "id": "e3",
+   "time": "2026-11-12T22:38:05Z",
+   "type": "change",
+   "tag": "Context",
+   "tone": "blue",
+   "title": "Context size grew",
+   "subject": "Qwen3-Coder-30B-A3B-Q4_K_M · llama.cpp · localhost:8080",
+   "detail": "64K tokens of context, after 32K.",
+   "grade": "measured"
+  },
+  {
+   "id": "e4",
+   "time": "2026-11-12T22:36:50Z",
+   "type": "change",
+   "tag": "Stopped",
+   "tone": "amber",
+   "title": "Stopped serving",
+   "subject": "Qwen3-Coder-30B-A3B-Q4_K_M · llama.cpp · localhost:8080",
+   "detail": "Last answered at 22:36.",
+   "grade": "measured"
+  },
+  {
+   "id": "e5",
+   "time": "2026-11-12T19:12:00Z",
+   "type": "finding",
+   "tag": "Resolved",
+   "tone": "green",
+   "title": "Slower than its normal by 22%",
+   "subject": "gemma-3-27b-it · oMLX · localhost:8000",
+   "detail": "Lasted 34 min."
+  },
+  {
+   "id": "e6",
+   "time": "2026-11-12T18:38:00Z",
+   "type": "finding",
+   "tag": "Anomaly",
+   "tone": "blue",
+   "title": "Slower than its normal by 22%",
+   "subject": "gemma-3-27b-it · oMLX · localhost:8000",
+   "detail": "Writing at 14.2 tok/s, against 18.3 tok/s it usually manages."
+  },
+  {
+   "id": "e7",
+   "time": "2026-11-12T09:02:31Z",
+   "type": "change",
+   "tag": "New model",
+   "tone": "blue",
+   "title": "First time this model is loaded",
+   "subject": "gpt-oss-120b · vLLM · spark.local:8000",
+   "detail": "Tokenmeter has no history for it yet, so it starts learning its normal now.",
+   "grade": "calculated"
+  },
+  {
+   "id": "e8",
+   "time": "2026-11-11T23:40:10Z",
+   "type": "change",
+   "tag": "Reachable",
+   "tone": "green",
+   "title": "spark answers again",
+   "subject": "spark.local",
+   "detail": "Back after 3 hours without answering.",
+   "grade": "measured"
+  },
+  {
+   "id": "e9",
+   "time": "2026-11-11T20:31:44Z",
+   "type": "change",
+   "tag": "Unreachable",
+   "tone": "amber",
+   "title": "spark stopped answering",
+   "subject": "spark.local",
+   "detail": "No answer since 20:31. Last try: No answer in 6 seconds.",
+   "grade": "measured"
+  },
+  {
+   "id": "e10",
+   "time": "2026-11-11T14:05:00Z",
+   "type": "finding",
+   "tag": "Marked normal",
+   "tone": "grey",
+   "title": "First token time above normal by 41%",
+   "subject": "Qwen3-Coder-30B-A3B-Q4_K_M · llama.cpp · localhost:8080",
+   "detail": "Lasted 2 h."
+  },
+  {
+   "id": "e11",
+   "time": "2026-11-10T16:20:18Z",
+   "type": "change",
+   "tag": "Version",
+   "tone": "blue",
+   "title": "Engine version changed",
+   "subject": "Qwen3-Coder-30B-A3B-Q4_K_M · llama.cpp · localhost:8080",
+   "detail": "Version b6102, after b6045.",
+   "grade": "measured"
+  }
+ ]
+}

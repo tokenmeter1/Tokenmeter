@@ -87,6 +87,7 @@ final class AppStore: ObservableObject {
         FleetStore.shared.start()
         ProxyStore.shared.start()
         AgentReportStore.shared.start()
+        InsightStore.shared.start()
         // Gizmo listens from launch, so it can react to requests while its page is closed.
         _ = GizmoStore.shared
     }

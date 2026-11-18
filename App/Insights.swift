@@ -153,6 +153,8 @@ enum Insights {
         var sensitivity: InsightSensitivity
         /// Rules the person marked normal: they need twice the gap before they open again.
         var widened: Set<String> = []
+        /// What changed lately (restarts, new settings), handed to the findings as evidence.
+        var changes: [Change] = []
     }
 
     struct Result: Equatable {
@@ -241,8 +243,12 @@ enum Insights {
             InsightLine(label: "Gap from normal", value: percent(drop), grade: .calculated),
         ]
         let longer = longerPrompts(history, now)
+        let changed = changes(now, row, input)
+        evidence.observed += changed.map(line)
         if let longer {
             evidence.inferred = [InsightLine(label: "Likely contributing factor", value: "Prompts are \(longer) longer than usual, and longer contexts write more slowly", grade: .inferred)]
+        } else if let reset = changed.last(where: \.resets) {
+            evidence.inferred = [InsightLine(label: "Likely contributing factor", value: "\(reset.title) at \(ChangeWatch.clock(reset.time)), just before it slowed", grade: .inferred)]
         }
         evidence.missing = machineMissing(input)
         evidence.alternatives = ["Another model or program sharing the machine", "The machine slowing down to cool off",
@@ -270,8 +276,12 @@ enum Insights {
             InsightLine(label: "Its normal (median of \(before.count) requests, \(days(history)))", value: seconds(normal), grade: .calculated),
             InsightLine(label: "Gap from normal", value: "+" + percent(rise), grade: .calculated),
         ]
+        let changed = changes(now, row, input)
+        evidence.observed += changed.map(line)
         if let longer = longerPrompts(history, now) {
             evidence.inferred = [InsightLine(label: "Likely contributing factor", value: "Prompts are \(longer) longer than usual", grade: .inferred)]
+        } else if let reset = changed.last(where: \.resets) {
+            evidence.inferred = [InsightLine(label: "Likely contributing factor", value: "\(reset.title) at \(ChangeWatch.clock(reset.time)), which empties the prompt cache", grade: .inferred)]
         } else if now.contains(where: { ($0.queueMs ?? 0) > 0 }) {
             evidence.inferred = [InsightLine(label: "Likely contributing factor", value: "Requests waited in the queue before starting", grade: .inferred)]
         }
@@ -302,9 +312,18 @@ enum Insights {
             InsightLine(label: "Share from the cache now", value: percent(current.share), grade: .calculated),
             InsightLine(label: "Its normal share (\(days(history)))", value: percent(before.share), grade: .calculated),
         ]
-        evidence.inferred = [InsightLine(label: "Likely contributing factor", value: "The start of each prompt changes between requests, or the cache was cleared", grade: .inferred)]
-        evidence.missing = ["Whether the engine restarted or the context size changed."]
-        evidence.alternatives = ["A new client or agent that sends different prompts", "A model reload, which empties the cache"]
+        let changed = changes(now, row, input)
+        evidence.observed += changed.map(line)
+        if let reset = changed.last(where: \.resets) {
+            evidence.inferred = [InsightLine(label: "Likely contributing factor", value: "\(reset.title) at \(ChangeWatch.clock(reset.time)), which empties the prompt cache", grade: .inferred)]
+            evidence.alternatives = ["A new client or agent that sends different prompts"]
+        } else {
+            evidence.inferred = [InsightLine(label: "Likely contributing factor", value: "The start of each prompt changes between requests, or the cache was cleared", grade: .inferred)]
+            evidence.alternatives = ["A new client or agent that sends different prompts", "A model reload, which empties the cache"]
+            // Only a server whose start time Tokenmeter can read would show a restart; for the rest it is unknown.
+            let watched = input.servers.contains { UsageStore.serverKey(host: $0.host, port: $0.port) == row.server && $0.startedAt != nil }
+            if !watched { evidence.missing = ["Whether the engine restarted: it doesn't report when it started."] }
+        }
         return Insight(id: id, rule: id, kind: "cache", state: "open", priority: current.share < 0.05 ? 2 : 1,
                        title: "The prompt cache stopped helping",
                        summary: "\(percent(current.share)) of prompt tokens come from the cache now, against \(percent(before.share)) usually.",
@@ -345,6 +364,20 @@ enum Insights {
         return percent(median / normal - 1)
     }
 
+    /// What changed on this model's server shortly before or while it drifted: from an hour before the
+    /// recent requests began. Oldest first.
+    private static func changes(_ now: [LoggedRequest], _ row: LoggedRequest, _ input: Input) -> [Change] {
+        let since = (now.first?.time ?? input.now.timeIntervalSince1970) - recentWindow
+        return input.changes.filter { change in
+            change.server == row.server && change.kind != "firstModel" && change.time.timeIntervalSince1970 >= since
+                && (change.model.isEmpty || change.model == row.model || change.kind == "model")
+        }.sorted { $0.time < $1.time }
+    }
+
+    private static func line(_ change: Change) -> InsightLine {
+        InsightLine(label: change.title, value: "at " + ChangeWatch.clock(change.time), grade: change.grade)
+    }
+
     private static func machineMissing(_ input: Input) -> [String] {
         input.servers.isEmpty ? ["No live reading of the server, so nothing about its slots or queue right now."] : []
     }
@@ -363,29 +396,65 @@ enum Insights {
 // MARK: - The findings over time
 
 /// Every finding with its life: open while the rule holds, resolved when it stops, or marked normal by the
-/// person, which keeps it out of the way and widens that rule for the subject. Kept in `insights.json` for
-/// `keepDays` days.
+/// person, which keeps it out of the way and widens that rule for the subject. With the changes seen between
+/// readings, kept in `insights.json` for as long as the History setting says (90 days unless changed).
 @MainActor final class InsightStore {
     static let shared = InsightStore()
     static let every: TimeInterval = 30
-    nonisolated static let keepDays: Double = 90
+    /// How often the engines and machines are compared for changes.
+    static let watchEvery: UInt64 = 15
+    nonisolated static var keepDays: Double { Double(InsightRetention.days) }
 
     private(set) var insights: [Insight] = []
     private(set) var learning: [InsightLearning] = []
+    private(set) var changes: [Change] = []
+    private var watch = ChangeWatch()
     private var at = Date.distantPast
     /// When the sensitivity last changed, so the next look re-runs the rules at once.
     private var sensitivity = InsightSensitivity.current
+    private var task: Task<Void, Never>?
 
     private static var url: URL { AppPaths.support.appendingPathComponent("insights.json") }
 
     private struct Saved: Codable {
         var insights: [Insight]
+        /// Left out by versions before change detection.
+        var changes: [Change]?
+        var watch: ChangeWatch?
     }
 
     private init() {
         if let data = try? Data(contentsOf: Self.url), let saved = try? StatusReport.decoder.decode(Saved.self, from: data) {
             insights = saved.insights
+            changes = saved.changes ?? []
+            watch = saved.watch ?? ChangeWatch()
         }
+    }
+
+    /// Watches from launch, so changes and findings are recorded while no page is open.
+    func start() {
+        guard task == nil else { return }
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.observe()
+                _ = self?.current()
+                try? await Task.sleep(nanoseconds: Self.watchEvery * 1_000_000_000)
+            }
+        }
+    }
+
+    /// Compares the engines and machines with the last reading and keeps what changed.
+    func observe(now: Date = Date()) {
+        let servers = EngineMonitor.shared.servers.map(StatusReport.server)
+        let peers = FleetStore.shared.peers.map { ChangeWatch.Peer(address: $0.address, name: $0.report?.host ?? $0.address,
+                                                                    online: $0.isOnline, problem: $0.problem) }
+        let known = watch.seeded ? [] : Array(Set(RequestLogStore.shared.rows.map(\.model)))
+        let before = watch
+        let found = watch.observe(servers: servers, peers: peers, knownModels: known, now: now)
+        guard !found.isEmpty || watch != before else { return }
+        changes = Self.trim(changes + found, now: now)
+        if !found.isEmpty { at = .distantPast }
+        save()
     }
 
     /// Looks again when it is time (or the sensitivity changed), and answers with every finding, newest first.
@@ -399,11 +468,35 @@ enum Insights {
             let first = rows.lastIndex { $0.time < earliest }.map { $0 + 1 } ?? 0
             let result = Insights.detect(Insights.Input(rows: Array(rows[first...]),
                                                         servers: EngineMonitor.shared.servers.map(StatusReport.server),
-                                                        now: now, sensitivity: level, widened: widened))
+                                                        now: now, sensitivity: level, widened: widened, changes: changes))
             apply(result.found, now: now)
             learning = result.learning
         }
         return insights
+    }
+
+    /// The History tab: every finding's moments and every change, within the kept days.
+    func history(now: Date = Date()) -> InsightsHistory {
+        let all = current(now: now)
+        let since = now.addingTimeInterval(-Self.keepDays * 86_400)
+        return InsightsHistory(days: InsightRetention.days, choices: InsightRetention.choices,
+                               events: InsightsHistory.events(insights: all, changes: changes, since: since))
+    }
+
+    /// Keeps history for this many days from now on, and forgets what is older at once.
+    func setRetention(_ days: Int, now: Date = Date()) -> Bool {
+        guard InsightRetention.choices.contains(days) else { return false }
+        Prefs.defaults.set(days, forKey: InsightRetention.key)
+        insights = Self.merge(insights, insights.filter(\.isOpen), now: now)
+        changes = Self.trim(changes, now: now)
+        save()
+        return true
+    }
+
+    /// The changes newer than `keepDays`, oldest first.
+    nonisolated static func trim(_ changes: [Change], now: Date) -> [Change] {
+        let earliest = now.addingTimeInterval(-keepDays * 86_400)
+        return changes.filter { $0.time >= earliest }.sorted { $0.time < $1.time }
     }
 
     /// The rules the person marked normal at some point: they need twice the gap now.
@@ -453,7 +546,7 @@ enum Insights {
     }
 
     private func save() {
-        guard let data = try? StatusReport.encode(Saved(insights: insights)) else { return }
+        guard let data = try? StatusReport.encode(Saved(insights: insights, changes: changes, watch: watch)) else { return }
         try? data.write(to: Self.url, options: .atomic)
     }
 }
