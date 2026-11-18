@@ -129,6 +129,28 @@ enum MachineScope: Hashable {
 }
 
 extension DayUsage {
+    /// A day's use made up from logged requests, the way `UsageStore.record` counts them.
+    init(rows: [LoggedRequest], calendar: Calendar = .current) {
+        self.init()
+        for row in rows {
+            let prompt = max(0, row.prompt), output = max(0, row.output), cached = min(max(0, row.cached), prompt)
+            let tokens = prompt + output
+            guard tokens > 0 else { continue }
+            requests += max(1, row.requests)
+            self.prompt += prompt
+            self.cached += cached
+            self.output += output
+            if !row.model.isEmpty {
+                models[row.model, default: 0] += tokens
+                modelTokens[row.model, default: TokenSplit()] += TokenSplit(prompt: prompt, cached: cached, output: output)
+            }
+            let named = row.client ?? ""
+            let client = named.isEmpty || named == "—" ? DayUsage.unidentified : named
+            clients[client, default: 0] += tokens
+            add(tokens, hour: calendar.component(.hour, from: row.date))
+        }
+    }
+
     /// This day's use without another's, for taking out what was counted twice. Nothing goes below zero.
     func subtracting(_ other: DayUsage) -> DayUsage {
         var rest = self
@@ -223,6 +245,9 @@ extension FleetStore {
         let history: SharedHistory
         let twice: [String: Set<String>]
         let names: (String) -> [String]
+        /// Of those server days, what that machine counted while this one's Tokenmeter wasn't running (its
+        /// logged requests then), by server and day: this machine missed it, so it adds to this machine's count.
+        var missed: [String: [String: DayUsage]] = [:]
     }
 
     /// Every machine's days together. A server day two machines both count is counted once, and the fuller count
@@ -238,10 +263,13 @@ extension FleetStore {
                 for (server, taken) in other.twice where taken.contains(day) {
                     guard let counted = other.history.servers[server]?[day] else { continue }
                     let mine = other.names(server).first { ownServers[$0]?[day] != nil }
-                    if let mine, let count = ownServers[mine]?[day], counted.total > count.total {
+                    let missed = other.missed[server]?[day]
+                    if let mine, let count = ownServers[mine]?[day], counted.total > count.total + (missed?.total ?? 0) {
                         if givenWay.insert(mine + "|" + day).inserted { days[day] = days[day]?.subtracting(count) }
                     } else {
                         usage = usage.subtracting(counted)
+                        // What only that machine saw, while this one wasn't running, still counts.
+                        if let missed { usage = usage.adding(missed) }
                     }
                 }
                 guard usage.total > 0 else { continue }
@@ -258,17 +286,34 @@ extension FleetStore {
         case .machine(let address): return UsageHistory(days: histories[address]?.days ?? [:])
         case .all:
             let twice = countedTwice()
+            let down = RoomRecorder.shared.downtime()
             let others = peers.compactMap { peer -> Shared? in
                 guard let history = histories[peer.address] else { return nil }
                 let host = peer.report?.host ?? history.host
-                return Shared(history: history, twice: twice[peer.address] ?? [:], names: { self.names(for: $0, on: peer, called: host) })
+                let taken = twice[peer.address] ?? [:]
+                return Shared(history: history, twice: taken, names: { self.names(for: $0, on: peer, called: host) },
+                              missed: Self.missed(history.rows, twice: taken, down: down))
             }
             return UsageHistory(days: Self.combined(own: UsageStore.shared.days, ownServers: UsageStore.shared.servers, others: others))
         }
     }
 
+    /// Another machine's logged requests on the server days both machines count, made while this machine's
+    /// Tokenmeter wasn't running (`RoomRecorder.downtime`), added up by server and day.
+    static func missed(_ rows: [LoggedRequest], twice: [String: Set<String>], down: [DateInterval]) -> [String: [String: DayUsage]] {
+        guard !twice.isEmpty, !down.isEmpty else { return [:] }
+        var found: [String: [String: [LoggedRequest]]] = [:]
+        for row in rows where RoomBackfill.covers(down, row.time) {
+            let day = UsageStore.dayFormat.string(from: row.date)
+            guard twice[row.server]?.contains(day) == true else { continue }
+            found[row.server, default: [:]][day, default: []].append(row)
+        }
+        return found.mapValues { $0.mapValues { DayUsage(rows: $0) } }
+    }
+
     /// The logged requests, the same way. Another machine's rows name their server as this machine knows it
-    /// (its own "localhost" becomes its address), so one server reads the same from either machine.
+    /// (its own "localhost" becomes its address), so one server reads the same from either machine. On a
+    /// server day both count, this machine's rows stand, with the other's from while this one wasn't running.
     func requests(_ scope: MachineScope) -> [LoggedRequest] {
         switch resolved(scope) {
         case .here: return RequestLogStore.shared.rows
@@ -276,6 +321,7 @@ extension FleetStore {
         case .all:
             var rows = RequestLogStore.shared.rows
             let twice = countedTwice()
+            let down = RoomRecorder.shared.downtime()
             for peer in peers {
                 guard let history = histories[peer.address] else { continue }
                 guard let taken = twice[peer.address], !taken.isEmpty else {
@@ -284,7 +330,7 @@ extension FleetStore {
                 }
                 rows += renamed(history.rows.filter { row in
                     guard let days = taken[row.server] else { return true }
-                    return !days.contains(UsageStore.dayFormat.string(from: row.date))
+                    return !days.contains(UsageStore.dayFormat.string(from: row.date)) || RoomBackfill.covers(down, row.time)
                 }, from: peer.address)
             }
             return rows

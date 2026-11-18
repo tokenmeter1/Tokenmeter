@@ -66,6 +66,7 @@ enum Tests {
         campusGuide()
         roomLenses()
         roomReplay()
+        roomBackfill()
         roomLayout()
         traces()
         digDeeper()

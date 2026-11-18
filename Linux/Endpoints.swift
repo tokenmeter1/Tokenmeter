@@ -22,6 +22,7 @@ final class StatusEndpoint {
     /// The usage history is answered only once it is shared in Settings (`SharedHistory`); the rest (saved
     /// engines' keys, settings, agents' projects) stays on this machine.
     static let sharedPaths: Set<String> = ["/", "/status", "/metrics", SharedHistory.path, MachineHistory.path,
+                                           SharedInsights.path, SharedRoom.path,
                                            // Asked for with the agents' key, which their handlers check.
                                            "/agents/setup.py", "/agents/kit"]
 

@@ -93,6 +93,9 @@ enum RoomReplay {
         /// False when there is no recording of this moment: before the first frame, or while Tokenmeter
         /// wasn't running.
         var recorded = true
+        /// The machines whose recordings filled this moment in, "Studio, Forge", when this machine's Tokenmeter
+        /// wasn't running then (`RoomBackfill`); nil for a moment it recorded itself.
+        var filled: String? = nil
     }
 
     /// The campus at a moment: the last frame written before it, since a frame stands until the next one.
@@ -134,7 +137,7 @@ enum RoomReplay {
             let id = campus.facilities[position].id
             campus.facilities[position].lastSeen = frames[...index].last { $0.facilities.contains { $0.id == id && $0.state == "online" } }?.at
         }
-        return Moment(at: at, state: campus, feed: feed, frames: Array(frames[...index]))
+        return Moment(at: at, state: campus, feed: feed, frames: Array(frames[...index]), filled: frame.filled)
     }
 
     // MARK: Words
@@ -150,8 +153,13 @@ enum RoomReplay {
 
     /// The line beside the scrubber for a replayed moment.
     static func note(_ moment: Moment, now: Date) -> String {
-        moment.recorded ? "The room as it was recorded. The figures are the ones the engines reported then."
-            : "Nothing was recorded at \(time(moment.at, now: now)). Tokenmeter wasn't running, or hadn't started recording."
+        guard moment.recorded else {
+            return "Nothing was recorded at \(time(moment.at, now: now)). Tokenmeter wasn't running, or hadn't started recording."
+        }
+        if let filled = moment.filled {
+            return "Tokenmeter wasn't running here then. This moment is filled in from what \(filled) recorded; this machine's own buildings are greyed out, since nothing here was watching them."
+        }
+        return "The room as it was recorded. The figures are the ones the engines reported then."
     }
 
     /// Gizmo's line over a replayed campus: it doesn't diagnose the past, it says what is being looked at.
@@ -162,6 +170,7 @@ enum RoomReplay {
         let what = waiting > 0 ? "\(waiting) \(waiting == 1 ? "request was" : "requests were") waiting in line."
             : busy > 0 ? "\(busy) \(busy == 1 ? "model was" : "models were") at work."
             : moment.state.facilities.contains(where: \.isUp) ? "It was quiet." : "Nothing was running."
+        if let filled = moment.filled { return "This is the room at \(time(moment.at, now: now)), from \(filled)'s recording. \(what)" }
         return "This is the room at \(time(moment.at, now: now)). \(what)"
     }
 
@@ -259,6 +268,8 @@ final class RoomReplayStore {
 
     private var day: [RoomFrame] = []
     private var loaded = false
+    /// The other machines' frames the day was read with: when more arrive, it is read again.
+    private var borrowedVersion = 0
     private var marked: (frames: Int, last: Date?, slot: Int, timeline: RoomReplay.Timeline)?
 
     private init() {}
@@ -267,12 +278,14 @@ final class RoomReplayStore {
     /// one, since that frame still stood when the span began.
     func frames(now: Date = Date()) -> [RoomFrame] {
         let from = now.addingTimeInterval(-RoomReplay.span)
+        if loaded, borrowedVersion != RoomRecorder.shared.borrowedVersion { loaded = false }
         if loaded {
             let latest = day.last?.at ?? .distantPast
             day += RoomRecorder.shared.recent.filter { $0.at > latest }
         } else {
             // A day more than the span, so the frame standing at its start is among them.
             day = RoomRecorder.shared.frames(from: from.addingTimeInterval(-RoomReplay.span), to: now)
+            borrowedVersion = RoomRecorder.shared.borrowedVersion
             loaded = true
         }
         let standing = (day.lastIndex { $0.at < from } ?? 0)

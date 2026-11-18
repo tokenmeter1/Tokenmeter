@@ -40,6 +40,12 @@ struct RoomFrame: Codable, Equatable {
     var at: Date
     var plots: [Plot] = []
     var facilities: [Facility] = []
+    /// True on the first frame Tokenmeter wrote after it started, so the stretch before it is known to be one
+    /// it wasn't running. Missing from frames written before backfilling came in.
+    var start: Bool?
+    /// Set on a moment this machine didn't record itself but put together from what connected machines
+    /// recorded of themselves then (`RoomBackfill`): their names, "Studio, Forge". Never written to the file.
+    var filled: String?
 
     init(_ state: CampusState) {
         at = state.at
@@ -94,7 +100,9 @@ struct RoomFrame: Codable, Equatable {
 // MARK: - The recorder
 
 /// Keeps the campus's history: a frame whenever the room changed. The live room never reads it; the replay
-/// (which feeds the recorded frames back through the same event step) does.
+/// (which feeds the recorded frames back through the same event step) does. What the connected machines
+/// recorded of themselves while this one wasn't running is kept beside it (`borrowed`) and put into the gaps
+/// when the frames are read.
 @MainActor
 final class RoomRecorder: ObservableObject {
     static let shared = RoomRecorder()
@@ -103,8 +111,8 @@ final class RoomRecorder: ObservableObject {
     nonisolated static let limit = 120_000
     /// Frames kept in memory, so a replay of the last few hours needs no file read.
     static let memorySpan: TimeInterval = 6 * 3600
-    /// While anything is online, a frame at least this often even when nothing changed, so a replay knows the
-    /// room was still there.
+    /// A frame at least this often even when nothing changed, so a replay knows the room was still there and
+    /// a longer stretch without one means Tokenmeter wasn't running (`RoomBackfill.downtime`).
     static let heartbeat: TimeInterval = 300
 
     /// The last few hours, oldest first.
@@ -121,11 +129,15 @@ final class RoomRecorder: ObservableObject {
     /// Records this moment if it is worth a frame. Called at every poll, from `EngineMonitor`, so the history
     /// is kept whether or not the Machine Room is open.
     func record(_ state: CampusState, now: Date = Date()) {
-        let frame = RoomFrame(state)
+        var frame = RoomFrame(state)
         guard !frame.facilities.isEmpty || !frame.plots.isEmpty else { return }
         if let last = lastWritten {
-            let due = now.timeIntervalSince(last.at) >= Self.heartbeat && frame.anythingOnline
+            let due = now.timeIntervalSince(last.at) >= Self.heartbeat
             guard frame.differs(from: last) || due else { return }
+            // Nothing written for a long while (the machine slept): a stretch to fill, worked out again.
+            if now.timeIntervalSince(last.at) > RoomReplay.silence { downtimeFound = nil }
+        } else {
+            frame.start = true
         }
         lastWritten = frame
         recent.append(frame)
@@ -156,8 +168,20 @@ final class RoomRecorder: ObservableObject {
         }
     }
 
-    /// The frames between two times, oldest first: from memory when the span is recent, else from the file.
+    /// The frames between two times, oldest first, with the stretches this machine wasn't running filled in
+    /// from what the connected machines recorded then, where they did (`RoomBackfill.compose`).
     func frames(from: Date, to: Date = Date()) -> [RoomFrame] {
+        let own = ownFrames(from: from, to: to)
+        loadBorrowed()
+        guard !borrowed.isEmpty else { return own }
+        let gaps = downtime().filter { $0.end > from && $0.start < to }
+        guard !gaps.isEmpty else { return own }
+        return RoomBackfill.compose(own: own, borrowed: borrowed, downtime: gaps).filter { $0.at >= from && $0.at <= to }
+    }
+
+    /// The frames this machine wrote itself between two times, oldest first: from memory when the span is
+    /// recent, else from the file.
+    func ownFrames(from: Date, to: Date = Date()) -> [RoomFrame] {
         let inMemory = recent.filter { $0.at >= from && $0.at <= to }
         if let earliest = recent.first?.at, from >= earliest { return inMemory }
         flush(wait: true)
@@ -170,6 +194,68 @@ final class RoomRecorder: ObservableObject {
     func earliest() -> Date? {
         flush(wait: true)
         return Self.read(Self.url).first?.at ?? recent.first?.at
+    }
+
+    // MARK: The stretches it wasn't running
+
+    private var downtimeFound: [DateInterval]?
+
+    /// When Tokenmeter wasn't running here over the days the history keeps, oldest first. Worked out once a
+    /// run, after its first frame: the stretches only change when Tokenmeter starts again.
+    func downtime(now: Date = Date()) -> [DateInterval] {
+        if let downtimeFound { return downtimeFound }
+        guard lastWritten != nil else { return [] }
+        let found = RoomBackfill.downtime(ownFrames(from: now.addingTimeInterval(-Double(Self.keepDays) * 86_400), to: now))
+        downtimeFound = found
+        return found
+    }
+
+    // MARK: Other machines' frames
+
+    /// What each connected machine recorded of itself while this one wasn't running, by the address it was
+    /// added under, oldest first, already named the way this machine names it (`RoomBackfill.translate`).
+    private(set) var borrowed: [String: [RoomFrame]] = [:]
+    /// Changes when `borrowed` does, so a replay that has read the frames reads them again.
+    private(set) var borrowedVersion = 0
+    private var borrowedLoaded = false
+    private static var borrowedURL: URL { AppPaths.support.appendingPathComponent("room-borrowed.json") }
+
+    /// Keeps a machine's frames of a stretch this one wasn't running, in place of any it had sent of it before.
+    func borrow(_ frames: [RoomFrame], from address: String, during gap: DateInterval, now: Date = Date()) {
+        loadBorrowed()
+        let earliest = now.addingTimeInterval(-Double(Self.keepDays) * 86_400)
+        var kept = (borrowed[address] ?? []).filter { !gap.contains($0.at) && $0.at >= earliest }
+        let known = Set(kept.map(\.at))
+        kept += frames.filter { !known.contains($0.at) && $0.at >= earliest }
+        kept.sort { $0.at < $1.at }
+        guard kept != borrowed[address] ?? [] else { return }
+        borrowed[address] = kept.isEmpty ? nil : kept
+        borrowedVersion += 1
+        let all = borrowed, url = Self.borrowedURL
+        Self.writer.async {
+            guard let data = try? StatusReport.encoder.encode(all) else { return }
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    /// Forgets a machine's frames, when it is removed.
+    func forget(_ address: String) {
+        loadBorrowed()
+        guard borrowed.removeValue(forKey: address) != nil else { return }
+        borrowedVersion += 1
+        let all = borrowed, url = Self.borrowedURL
+        Self.writer.async {
+            guard let data = try? StatusReport.encoder.encode(all) else { return }
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    private func loadBorrowed() {
+        guard !borrowedLoaded else { return }
+        borrowedLoaded = true
+        guard let data = try? Data(contentsOf: Self.borrowedURL),
+              let saved = try? StatusReport.decoder.decode([String: [RoomFrame]].self, from: data) else { return }
+        borrowed = saved.mapValues { $0.sorted { $0.at < $1.at } }
     }
 
     // MARK: The file
