@@ -72,6 +72,7 @@ enum Tests {
         phaseHistory()
         xRay()
         lab()
+        labRemote()
         gpuLoad()
         mcp()
         spark()

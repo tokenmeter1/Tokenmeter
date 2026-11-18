@@ -175,18 +175,25 @@ ApplicationWindow {
                 RowLayout {
                     Layout.margins: 14
                     spacing: 8
-                    Rectangle { width: 8; height: 8; radius: 4; color: backend.online.length > 0 ? Format.tones(palette.window).green : Format.tones(palette.window).grey }
+                    // This computer's servers that are up, then the connected machines' (their Monitor cards).
+                    readonly property var up: backend.online.map(function (s) { return { model: s.model, machine: "", tps: s.generationTPS || 0 } })
+                        .concat(backend.remoteCards.filter(function (c) { return c.server.status === "online" })
+                                .map(function (c) { return { model: c.server.model, machine: c.machineName, tps: c.server.generationTPS || 0 } }))
+                    Rectangle { width: 8; height: 8; radius: 4; color: parent.up.length > 0 ? Format.tones(palette.window).green : Format.tones(palette.window).grey }
                     ColumnLayout {
                         spacing: 1
                         Label {
                             Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 11; font.weight: Font.Medium
+                            readonly property var up: parent.parent.up
                             text: !backend.connected ? "Service Not Running"
-                                : backend.online.length === 1 ? backend.online[0].model
-                                : backend.online.length === 0 ? "No Server Running" : backend.online.length + " Servers Online"
+                                : up.length === 1 ? up[0].model + (up[0].machine ? " on " + up[0].machine : "")
+                                : up.length === 0 ? "No Server Running" : up.length + " Servers Online"
                         }
                         Label {
                             font.pixelSize: 10; opacity: 0.6
-                            text: backend.online.length === 0 ? "Watching for servers" : backend.totalThroughput.toFixed(1) + " tok/s"
+                            readonly property var up: parent.parent.up
+                            text: up.length === 0 ? "Watching for servers"
+                                : up.reduce(function (sum, s) { return sum + s.tps }, 0).toFixed(1) + " tok/s"
                         }
                     }
                 }

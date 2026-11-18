@@ -32,6 +32,10 @@ struct ServerSnapshot: Identifiable, Equatable {
     var port: Int
     /// Where the server answers: this Mac unless it is a saved server elsewhere.
     var host = "127.0.0.1"
+    /// For a connected machine's server (the Tuning Lab only): the address the machine was added under, and its
+    /// name. Nil for the servers this machine watches.
+    var machine: String?
+    var machineName: String?
     var status: Status
     /// Whether the figures come from the engine's own status interface (richer) rather than only its API or log.
     var detailed = false
@@ -86,7 +90,8 @@ struct ServerSnapshot: Identifiable, Equatable {
     /// Kapitsa server), and the model for a server with a card per model. A card's place and colour are saved
     /// under it.
     var placeKey: String {
-        "\(id.split(separator: ":").first ?? Substring(id)):\(port)" + (cardKey.map { ":\($0)" } ?? "")
+        if let machine { return machine + "/" + id }
+        return "\(id.split(separator: ":").first ?? Substring(id)):\(port)" + (cardKey.map { ":\($0)" } ?? "")
     }
 }
 

@@ -120,6 +120,25 @@ extension Tests {
         labChoices()
     }
 
+    /// Another machine's server, as the lab reaches it: at that machine's address, under its own place key.
+    @MainActor static func labRemote() {
+        var reported = StatusReport.Server(id: "omlx:8000:qwen3", engine: "oMLX", model: "qwen3-30b", host: "127.0.0.1", port: 8000, status: "online")
+        reported.usableContext = 32_768
+        reported.slots = 4
+        let server = TuningLab.snapshot(FleetStore.RemoteCard(machine: "192.168.1.242:7733", machineName: "studio", server: reported))
+        equal(server.host, "192.168.1.242", "a server the machine runs itself is at its address")
+        equal(server.apiURL, "http://192.168.1.242:8000/v1", "requests go to that machine")
+        equal(server.placeKey, "192.168.1.242:7733/omlx:8000:qwen3", "picked by machine and server")
+        equal(server.machineName, "studio", "named by its machine")
+        expect(server.isUp && server.usableContext == 32_768 && server.slots == 4, "settings the lab reads come along")
+        reported.host = "10.0.0.5"
+        equal(TuningLab.snapshot(FleetStore.RemoteCard(machine: "studio.local", machineName: "studio", server: reported)).host, "10.0.0.5",
+              "a server it watches elsewhere keeps its own address")
+        equal(TuningLab.snapshot(FleetStore.RemoteCard(machine: "studio.local", machineName: "studio", server: reported)).machine, "studio.local",
+              "the machine it was added under")
+        equal(TuningLab.machine(ofKey: "localhost:8000"), nil, "this machine's server")
+    }
+
     /// The long prompt's size and the number of requests at once, picked for a run; runs from before both read and
     /// shared the old way.
     static func labChoices() {
