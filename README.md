@@ -4,34 +4,125 @@
 
 Tokenmeter watches the LLM servers on your computer (Kapitsa, oMLX, MTPLX, Splash, vLLM, SGLang, TensorRT-LLM, llama.cpp, LM Studio, Ollama, Lemonade, NInfer, Adamant, Basalt, Strata) and shows their speed, GPU load and memory live, and counts every token they read and write. A Servers page per machine shows what each computer draws and how hard it works, and tells you why a model is slow. A Tuning Lab measures what a setting change really did. It loads no models itself, so it works however you start your servers.
 
+It also hears from your coding agents (oh-my-pi, Claude Code, Codex, GitHub Copilot CLI, Mistral Vibe, Pi, OpenCode, OpenClaw, Hermes Agent, DeepSeek Harness), so each request is counted under the agent that made it.
+
 It runs on **macOS** (menu bar app) and **Linux** (KDE app and Plasma widget).
 
 ![Tokenmeter's Monitor on a Mac](docs/images/mac-monitor.png)
 
 ## What you get
 
-| | |
-|---|---|
-| **Monitor:** every server's speed, requests, memory and cache, with live charts. | **Usage:** every token counted by day, model and app, and what it would have cost in the cloud. |
-| ![Monitor](docs/images/linux-monitor.png) | ![Usage](docs/images/linux-usage.png) |
-| **Servers:** each of your machines' power, CPU and GPU, memory, temperatures, disk and network, and the engines running on it. | **Why Is It Slow?:** plain findings on what is slowing your models down and one thing to try, with **Explain** to have a local model put them in plain words. |
-| ![Servers](docs/images/linux-servers.png) | ![Why Is It Slow?](docs/images/linux-doctor.png) |
-| **Dig Deeper:** your slowest requests, where each one's extra seconds went, and what the machine was doing at the time. | **Performance:** first token and writing speed per model, speed over time, and before/after a change you marked. |
-| ![Dig Deeper](docs/images/linux-dig-deeper.png) | ![Performance over time](docs/images/linux-performance-history.png) |
-| **Sessions:** a coding agent's session as a story: model time, tool time, waiting for you, and each task's energy. | **Tuning Lab:** the same batch test before and after you change a server setting, with suggestions and best profiles. |
-| ![Sessions](docs/images/linux-sessions.png) | ![Tuning Lab](docs/images/linux-tuning-lab.png) |
-| **Gizmo:** a mascot that turns your token use into stars, levels and missions, with titles for working well and a weekly Machine Cup between your machines. | **Machine Room:** your machines as an isometric campus: a tower for each machine with its load and a fan that spins with it, a building for each loaded model, a lit workstation for every request being answered, parcels queuing on the road and tokens streaming out. Click a building for everything it reports, double-click to go inside and watch couriers carry each request to a desk, and a live feed beside it says what just happened. Gizmo walks the roads and says what it finds at each door. Tabs show the same state as lanes, as a map of clients, engines and models, and as bars on shared scales, a bar under the room replays the last 24 hours, and dragging a building or a connected machine onto another rearranges the campus. |
-| ![Gizmo specialties and Machine Cup](docs/images/linux-gizmo-specialties-cup.png) | ![Machine Room](docs/images/linux-machine-room.png) |
-| **Engines:** add servers on other ports or other machines, and see the engines your other machines run. | **Gizmo:** levels, missions, streaks and a wardrobe, the same Gizmo on all your connected machines. |
-| ![Engines](docs/images/linux-engines.png) | ![Gizmo](docs/images/linux-gizmo.png) |
+### Monitor
 
-Always one click away, in the Mac menu bar or the Plasma system tray:
+Every server's speed, requests, memory and cache, with live charts.
 
-| macOS menu bar | KDE Plasma widget |
-|---|---|
-| ![Menu bar panel](docs/images/mac-menubar.png) | ![Plasma widget](docs/images/linux-widget.png) |
+![Monitor](docs/images/linux-monitor.png)
 
-Your coding agents can ask it too: Tokenmeter is an [MCP server](docs/wiki/MCP-Server.md) that tells an agent which server is free, why one is slow, and what its last session cost in time and energy.
+### Usage
+
+Every token counted by day, model and app, and what it would have cost in the cloud.
+
+![Usage](docs/images/linux-usage.png)
+
+### Servers
+
+Each of your machines' power, CPU and GPU, memory, temperatures, disk and network, and the engines running on it.
+
+![Servers](docs/images/linux-servers.png)
+
+### Why Is It Slow?
+
+Plain findings on what is slowing your models down and one thing to try, with **Explain** to have a local model put them in plain words.
+
+![Why Is It Slow?](docs/images/linux-doctor.png)
+
+### Dig Deeper
+
+Your slowest requests, where each one's extra seconds went, and what the machine was doing at the time.
+
+![Dig Deeper](docs/images/linux-dig-deeper.png)
+
+### Performance
+
+First token and writing speed per model, speed over time, and before and after a change you marked.
+
+![Performance over time](docs/images/linux-performance-history.png)
+
+### Sessions
+
+A coding agent's session as a story: model time, tool time, waiting for you, and each task's energy.
+
+![Sessions](docs/images/linux-sessions.png)
+
+### Tuning Lab
+
+The same batch test before and after you change a server setting, with suggestions and best profiles.
+
+![Tuning Lab](docs/images/linux-tuning-lab.png)
+
+### Machine Room
+
+Your machines as an isometric campus. A tower for each machine shows its load, and its fan spins faster the harder it works. Each loaded model is a building, a lit workstation is a request being answered, parcels queue on the road and tokens stream out. A live feed beside it says what just happened, and Gizmo walks the roads and says what it finds at each door.
+
+![The Machine Room campus, live](docs/images/linux-machine-room-campus.gif)
+
+Click a building for everything it reports.
+
+![A building's drawer](docs/images/linux-machine-room-drawer.png)
+
+Double-click it to go inside and watch couriers carry each request to a desk, stop at the prompt cache, and carry each answer out.
+
+![Inside a building, live](docs/images/linux-machine-room-inside.gif)
+
+The **Activity** tab shows the same state as one lane per model.
+
+![The Activity lens](docs/images/linux-machine-room-activity.png)
+
+The **Topology** tab is a map of which clients use which engines and models.
+
+![The Topology lens](docs/images/linux-machine-room-topology.png)
+
+The **Performance** tab puts every building and machine on shared scales.
+
+![The Performance lens](docs/images/linux-machine-room-performance.png)
+
+The bar under the room replays the last 24 hours.
+
+![Replaying the Machine Room](docs/images/linux-machine-room-replay.png)
+
+Drag a building or a connected machine onto another and the two trade places.
+
+![Dragging a building onto another](docs/images/linux-machine-room-layout.png)
+
+### Gizmo
+
+A mascot that turns your token use into stars, levels, missions, streaks and a wardrobe, the same Gizmo on all your connected machines.
+
+![Gizmo](docs/images/linux-gizmo.png)
+
+It also earns titles for working well, and your machines play each other for a weekly Machine Cup.
+
+![Gizmo specialties and Machine Cup](docs/images/linux-gizmo-specialties-cup.png)
+
+### Engines
+
+Add servers on other ports or other machines, and see the engines your other machines run.
+
+![Engines](docs/images/linux-engines.png)
+
+### Menu bar and widget
+
+Always one click away, in the Mac menu bar or the Plasma system tray.
+
+![Menu bar panel on macOS](docs/images/mac-menubar.png)
+
+![Plasma widget on Linux](docs/images/linux-widget.png)
+
+### Coding agents
+
+A coding agent can report every request it makes, so Tokenmeter knows which agent asked, how long the first token took, and the agent's tasks, tools, retries and compaction for the Sessions page. Reporters are included for **oh-my-pi, Claude Code, Codex, GitHub Copilot CLI, Mistral Vibe, Pi, OpenCode, OpenClaw, Hermes Agent and DeepSeek Harness**, and any other agent or script can report in the same format. [What each one sends →](docs/wiki/Coding-Agents.md)
+
+Your agents can ask it too: Tokenmeter is an [MCP server](docs/wiki/MCP-Server.md) that tells an agent which server is free, why one is slow, and what its last session cost in time and energy.
 
 ## Install
 
