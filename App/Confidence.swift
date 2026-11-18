@@ -244,7 +244,8 @@ enum Confidence {
     /// could add to it did. One server that never reports its speed makes the fleet's speed unknown, rather
     /// than a sum that silently leaves it out.
     static func totals(_ servers: [StatusReport.Server]) -> [String: Provenance] {
-        let online = servers.filter(\.isUp)
+        // A server up with no model loaded has nothing to add (see `ServerSnapshot.hasModel`).
+        let online = servers.filter(\.isServing)
         func total(_ figure: ServerFigure, _ value: (StatusReport.Server) -> Double?) -> Provenance {
             guard !online.isEmpty else {
                 return .missing(.notApplicable, note: "No server is online.")

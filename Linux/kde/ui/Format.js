@@ -189,8 +189,12 @@ function availability(state, window) {
 
 // A figure summed over servers, with how it is known: `value` is null unless every online server reported it,
 // so one server that can't say makes the total a dash rather than a sum that quietly leaves it out.
+// Up with a model loaded: LM Studio, Ollama and Lemonade stay up with none ("No model loaded"), and have nothing
+// to serve or add to a total (`ServerSnapshot.hasModel`).
+function serving(server) { return server.status === "online" && !!server.model && server.model !== "No model loaded" }
+
 function total(servers, field) {
-    var online = servers.filter(function (s) { return s.status === "online" })
+    var online = servers.filter(serving)
     if (online.length === 0) return { value: null, figure: { grade: "unknown", availability: { state: "notApplicable" }, source: "", method: "No server is online." } }
     var sum = 0, missing = []
     for (var i = 0; i < online.length; i++) {

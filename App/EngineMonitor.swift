@@ -335,15 +335,17 @@ struct MonitorTotals {
 }
 
 extension MonitorTotals.Figures {
+    /// A server up with no model loaded counts as idle: it has nothing to add, so it neither makes a total
+    /// unknown nor counts as online.
     init(_ server: ServerSnapshot) {
-        self.init(online: server.isUp, throughput: server.generationTPS, tokensGenerated: server.tokensGenerated,
+        self.init(online: server.isUp && server.hasModel, throughput: server.generationTPS, tokensGenerated: server.tokensGenerated,
                   promptTokens: server.promptTokens, activeRequests: server.activeRequests,
                   deferredRequests: server.deferredRequests, slots: server.slots,
                   nothingToAdd: Self.nothingToAdd(Confidence.figures(of: server)))
     }
 
     init(_ server: StatusReport.Server) {
-        self.init(online: server.status == "online", throughput: server.generationTPS, tokensGenerated: server.tokensGenerated,
+        self.init(online: server.isServing, throughput: server.generationTPS, tokensGenerated: server.tokensGenerated,
                   promptTokens: server.promptTokens, activeRequests: server.activeRequests,
                   deferredRequests: server.deferredRequests, slots: server.slots,
                   nothingToAdd: Self.nothingToAdd(server.figures ?? [:]))

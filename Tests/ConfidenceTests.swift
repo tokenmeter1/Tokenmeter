@@ -95,6 +95,27 @@ extension Tests {
         equal(monitor.known("tokensGenerated", monitor.tokensGenerated), 11, "a total every server has is shown")
         equal(MonitorTotals([]).known("activeRequests", 0), nil, "no server online: a dash, not 0")
 
+        // A server up with no model loaded (LM Studio, Ollama, Lemonade) is idle: another machine's busy server
+        // still gets its totals.
+        var idle = ServerSnapshot(id: "lmstudio:1234", engine: "LM Studio", model: ServerSnapshot.noModel, port: 1234, status: .online)
+        expect(idle.isUp && !idle.hasModel, "up with nothing loaded")
+        var busy = StatusReport.Server(id: "omlx:8000", engine: "oMLX", model: "qwen3", host: "127.0.0.1", port: 8000, status: "online")
+        busy.generationTPS = 40
+        busy.tokensGenerated = 900
+        busy.promptTokens = 3000
+        busy.activeRequests = 1
+        busy.deferredRequests = 0
+        let mixed = MonitorTotals([MonitorTotals.Figures(idle), MonitorTotals.Figures(busy)])
+        equal(mixed.known("throughput", mixed.throughput), 40, "the idle server doesn't make the speed a dash")
+        equal(mixed.known("deferredRequests", mixed.deferredRequests), 0, "nor the queue")
+        equal(mixed.online, 1, "only the busy server counts as online")
+        var idleReport = StatusReport.Server(id: "lmstudio:1234", engine: "LM Studio", model: ServerSnapshot.noModel, host: "127.0.0.1", port: 1234, status: "online")
+        equal(Confidence.totals([idleReport, busy])["generationTPS"]?.grade, .calculated, "the report's totals skip it too")
+        idleReport.model = ""
+        expect(!idleReport.isServing, "an empty model is nothing loaded")
+        idle.model = "qwen3"
+        expect(idle.hasModel, "a model loaded")
+
         // MARK: The grades in order, and the new ones counted as worked out.
         expect(Evidence.calculated < Evidence.declared && Evidence.declared < Evidence.inferred, "calculated and declared rank between averaged and inferred")
         var coverage = EvidenceCoverage()

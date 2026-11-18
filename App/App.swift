@@ -100,8 +100,8 @@ struct MainWindow: View {
     /// This Mac's servers that are up, then those of the connected machines (their Monitor cards), so a model
     /// loaded on another machine counts here too.
     private var sidebarFooter: some View {
-        let online = monitor.servers.filter(\.isUp).map { (model: $0.model, machine: String?.none, tps: $0.generationTPS ?? 0) }
-            + fleet.remoteCards.filter { $0.server.isUp }
+        let online = monitor.servers.filter { $0.isUp && $0.hasModel }.map { (model: $0.model, machine: String?.none, tps: $0.generationTPS ?? 0) }
+            + fleet.remoteCards.filter { $0.server.isServing }
                 .map { (model: $0.server.model, machine: Optional($0.machineName), tps: $0.server.generationTPS ?? 0) }
         let throughput = online.map(\.tps).reduce(0, +)
         let title = online.count == 1 ? online[0].model + (online[0].machine.map { " on \($0)" } ?? "")

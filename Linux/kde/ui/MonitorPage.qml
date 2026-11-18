@@ -53,7 +53,7 @@ Flickable {
         for (var i = 0; i < chosen.length; i++) sum += chosen[i].server[field] || 0
         return sum
     }
-    readonly property var chosenOnline: chosen.filter(function (c) { return c.server.status === "online" })
+    readonly property var chosenOnline: chosen.filter(function (c) { return Format.serving(c.server) })
     readonly property real throughput: total("generationTPS")
     // A total with how it is known: null unless every online server reported it (Format.total).
     function known(field) { return Format.total(chosen.map(function (c) { return c.server }), field) }
