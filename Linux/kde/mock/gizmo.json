@@ -6,6 +6,7 @@
   "Spare Antenna",
   "Studio Headphones",
   "Racing Scarf",
+  "Hi-Vis Vest",
   "Wizard Hat",
   "Night Lantern"
  ],
@@ -160,7 +161,7 @@
    "id": "level-4",
    "kind": "evolution",
    "title": "Evolved into Gizmo Mk II",
-   "detail": "Level 4, Cache Wrangler, at 10M lifetime tokens · Nov 5, 2026",
+   "detail": "Level 4, Cache Wrangler, at 10M lifetime tokens, with the Hi-Vis Vest · Nov 5, 2026",
    "isNew": false
   }
  ],
@@ -177,7 +178,7 @@
   }
  ],
  "announcement": "Today your models wrote about as much as a long magazine feature. Nobody asked them to. Well. You did.",
- "wardrobeDetail": "6 of 15 unlocked · one per slot",
+ "wardrobeDetail": "7 of 16 unlocked · one per slot",
  "wardrobe": [
   {
    "name": "Spare Antenna",
@@ -203,6 +204,13 @@
   {
    "name": "Racing Scarf",
    "slot": "neck",
+   "owned": true,
+   "wearing": true,
+   "detail": "Wearing"
+  },
+  {
+   "name": "Hi-Vis Vest",
+   "slot": "body",
    "owned": true,
    "wearing": true,
    "detail": "Wearing"

@@ -100,22 +100,36 @@ struct GizmoEconomy: Codable, Equatable {
 }
 
 /// Gizmo's levels: lifetime tokens on a 1-2-5 ladder of lifetime units. Every level unlocks an accessory, except
-/// every third (10, 100 and 1,000 units), where Gizmo evolves instead.
+/// every third (10, 100 and 1,000 units), where Gizmo evolves instead; the first evolution also hands out the
+/// Hi-Vis Vest.
 enum GizmoLevels {
     struct Level {
         let multiple: Int
         let name: String
-        /// The accessory this level unlocks; nil where Gizmo evolves.
+        /// The accessory this level unlocks; nil for an evolution that brings none.
         let accessory: String?
         /// The stage Gizmo evolves into here, 1 to 3; nil for an accessory level.
         let evolution: Int?
+
+        /// What reaching it brings: "evolves into Gizmo Mk II and unlocks the Hi-Vis Vest", "unlocks the Monocle".
+        var reward: String {
+            let item = accessory.map { "unlocks the \($0)" }
+            guard let evolution else { return item ?? "" }
+            return "evolves into \(GizmoLevels.stages[evolution])" + (item.map { " and \($0)" } ?? "")
+        }
+
+        /// Its row among the rewards still to come: "Evolve into Gizmo Mk II + Hi-Vis Vest", "Monocle".
+        var lockedTitle: String {
+            guard let evolution else { return accessory ?? name }
+            return "Evolve into \(GizmoLevels.stages[evolution])" + (accessory.map { " + \($0)" } ?? "")
+        }
     }
 
     static let levels: [Level] = [
         Level(multiple: 1, name: "Prompt Goblin", accessory: "Spare Antenna", evolution: nil),
         Level(multiple: 2, name: "Context Cadet", accessory: "Tiny Hard Hat", evolution: nil),
         Level(multiple: 5, name: "Token Inferno", accessory: "Studio Headphones", evolution: nil),
-        Level(multiple: 10, name: "Cache Wrangler", accessory: nil, evolution: 1),
+        Level(multiple: 10, name: "Cache Wrangler", accessory: "Hi-Vis Vest", evolution: 1),
         Level(multiple: 20, name: "Throughput Baron", accessory: "Racing Scarf", evolution: nil),
         Level(multiple: 50, name: "Token Overlord", accessory: "Monocle", evolution: nil),
         Level(multiple: 100, name: "KV Cache Sorcerer", accessory: nil, evolution: 2),
@@ -252,7 +266,8 @@ struct GizmoLedger: Equatable {
                 if let stage = level.evolution {
                     ledger.awards.append(GizmoAward(id: "level-\(ledger.level)", kind: .evolution,
                                                     title: "Evolved into \(GizmoLevels.stages[stage])",
-                                                    detail: "Level \(ledger.level), \(level.name), at \(compactTokens(GizmoLevels.threshold(ledger.level, economy))) lifetime tokens", day: key))
+                                                    detail: "Level \(ledger.level), \(level.name), at \(compactTokens(GizmoLevels.threshold(ledger.level, economy))) lifetime tokens"
+                                                        + (level.accessory.map { ", with the \($0)" } ?? ""), day: key))
                 } else {
                     ledger.awards.append(GizmoAward(id: "level-\(ledger.level)", kind: .level,
                                                     title: "Level \(ledger.level): \(level.name)",
@@ -294,6 +309,7 @@ enum GizmoAccessory: String, CaseIterable, Identifiable {
     case hardHat = "Tiny Hard Hat"
     case headphones = "Studio Headphones"
     case scarf = "Racing Scarf"
+    case vest = "Hi-Vis Vest"
     case monocle = "Monocle"
     case cape = "Cape"
     case crown = "Tiny Crown"
@@ -307,7 +323,7 @@ enum GizmoAccessory: String, CaseIterable, Identifiable {
     case lantern = "Night Lantern"
     case wrench = "Trusty Wrench"
 
-    enum Slot: String, CaseIterable { case antenna, head, ears, face, neck, back, above, hand }
+    enum Slot: String, CaseIterable { case antenna, head, ears, face, neck, body, back, above, hand }
 
     var id: String { rawValue }
 
@@ -319,6 +335,7 @@ enum GizmoAccessory: String, CaseIterable, Identifiable {
         case .headphones: return .ears
         case .monocle: return .face
         case .scarf: return .neck
+        case .vest: return .body
         case .cape, .jetpack, .slayerSword: return .back
         case .halo, .secondHalo: return .above
         }
@@ -330,6 +347,7 @@ enum GizmoAccessory: String, CaseIterable, Identifiable {
         case .hardHat: return "helmet"
         case .headphones: return "headphones"
         case .scarf: return "wind"
+        case .vest: return "figure.stand"
         case .monocle: return "eyeglasses"
         case .cape: return "theatermasks"
         case .crown: return "crown"

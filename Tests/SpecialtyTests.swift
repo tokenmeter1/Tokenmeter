@@ -94,6 +94,14 @@ extension Tests {
         equal(GizmoAccessory.hardHat.unlockedBy.hasPrefix("Level "), true, "level accessories still say their level")
         equal(GizmoAccessory.outfit(unlocked: ["Tiny Hard Hat", "Night Lantern"], choices: [:]).map(\.rawValue), ["Tiny Hard Hat", "Night Lantern"],
               "a specialty's accessory is worn in its own slot")
+        equal(GizmoAccessory.vest.unlockedBy, "Level 4", "the Hi-Vis Vest comes with the first evolution")
+        equal(GizmoAccessory.vest.slot, .body, "the vest has a slot of its own")
+        equal(GizmoAccessory.outfit(unlocked: ["Racing Scarf", "Hi-Vis Vest"], choices: [:]).map(\.rawValue), ["Racing Scarf", "Hi-Vis Vest"],
+              "the vest is worn with the scarf")
+        equal(GizmoLevels.levels[3].reward, "evolves into Gizmo Mk II and unlocks the Hi-Vis Vest", "the first evolution brings the vest")
+        equal(GizmoLevels.levels[3].lockedTitle, "Evolve into Gizmo Mk II + Hi-Vis Vest", "and says so before it comes")
+        equal(GizmoLevels.levels[6].reward, "evolves into Turbo Gizmo", "later evolutions bring none")
+        equal(GizmoLevels.levels[4].lockedTitle, "Racing Scarf", "an accessory level names its accessory")
 
         var context = GizmoPersonality.Context()
         context.title = "Green Baron"

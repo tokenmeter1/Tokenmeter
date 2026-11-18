@@ -900,7 +900,7 @@ extension TokenmeterService {
             levelTitle = ledger.nextLevel.map { "Next level: \($0.name)" } ?? "Top level: \(ledger.levelName)"
             if let next = ledger.nextLevel, let end = ledger.levelEnd {
                 levelDetail = "Level \(ledger.level) · \(compactTokens(ledger.lifetime)) of \(compactTokens(end)) · "
-                    + (next.evolution.map { "evolves into \(GizmoLevels.stages[$0])" } ?? "unlocks the \(next.accessory ?? "")")
+                    + next.reward
             } else {
                 levelDetail = ""
             }
@@ -942,7 +942,7 @@ extension TokenmeterService {
             var locked: [Locked] = []
             if let next = ledger.nextLevel, let end = ledger.levelEnd {
                 locked.append(Locked(kind: next.evolution == nil ? "level" : "evolution",
-                                     title: next.evolution.map { "Evolve into \(GizmoLevels.stages[$0])" } ?? next.accessory ?? next.name,
+                                     title: next.lockedTitle,
                                      detail: "At \(compactTokens(end)) lifetime tokens"))
             }
             if let badge = ledger.nextStreakBadge {
