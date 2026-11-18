@@ -51,6 +51,9 @@ struct GizmoState: Codable, Equatable {
     /// When the economy, humor and outfit were last chosen by hand, here or on a connected machine, so the
     /// latest choice wins everywhere (see `GizmoShare`).
     var changed: [String: Date] = [:]
+    /// Accessories ever unlocked, here or on a connected machine. They stay unlocked when the economy is repriced
+    /// or a machine's history goes, so an accessory once earned is never taken away.
+    var kept: Set<String> = []
 
     static let sizesKept = 200
     static let boardsKept = 90
@@ -60,7 +63,7 @@ struct GizmoState: Codable, Equatable {
     // Tolerates missing fields, so a file from an older or newer version still loads.
     private enum CodingKeys: String, CodingKey {
         case economy, seen, backfilledAt, humor, recentLines, speech, promptSizes, outputSizes, lastActivity, lastStreak
-        case notedStarDay, notedCapDay, notedLateNight, boards, weeksDone, outfit, notify, changed
+        case notedStarDay, notedCapDay, notedLateNight, boards, weeksDone, outfit, notify, changed, kept
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -82,6 +85,7 @@ struct GizmoState: Codable, Equatable {
         outfit = (try? c.decodeIfPresent([String: String].self, forKey: .outfit)) ?? [:]
         notify = (try? c.decodeIfPresent(Bool.self, forKey: .notify)) ?? false
         changed = (try? c.decodeIfPresent([String: Date].self, forKey: .changed)) ?? [:]
+        kept = (try? c.decodeIfPresent(Set<String>.self, forKey: .kept)) ?? []
     }
 }
 
@@ -179,9 +183,26 @@ final class GizmoStore: ObservableObject {
     /// What Gizmo is wearing.
     var outfit: [GizmoAccessory] { GizmoAccessory.outfit(unlocked: unlockedAccessories, choices: state.outfit) }
 
-    /// What levels have unlocked, then what specialties have.
+    /// What levels have unlocked, then what specialties have, then any earned before and kept (see `GizmoState.kept`).
     var unlockedAccessories: [String] {
+        let earned = earnedAccessories
+        return earned + GizmoAccessory.allCases.map(\.rawValue).filter { state.kept.contains($0) && !earned.contains($0) }
+    }
+
+    /// What the current rewards unlock.
+    private var earnedAccessories: [String] {
         ledger.accessories + specialties.filter { $0.tier >= GizmoSpecialty.accessoryTier }.map(\.specialty.accessory.rawValue)
+    }
+
+    /// Keeps what is unlocked now, and what the levels already seen had unlocked: a level seen on any machine
+    /// ("level-6") was earned, even if the economy has since been repriced past it.
+    private func keepUnlocks() {
+        var kept = state.kept.union(earnedAccessories)
+        let seenLevel = state.seen.compactMap { $0.hasPrefix("level-") ? Int($0.dropFirst(6)) : nil }.max() ?? 0
+        kept.formUnion(GizmoLevels.levels.prefix(min(seenLevel, GizmoLevels.levels.count)).compactMap(\.accessory))
+        guard kept != state.kept else { return }
+        state.kept = kept
+        save()
     }
     /// Gold from specialty titles.
     var specialtyGold: Int { specialties.map(\.gold).reduce(0, +) }
@@ -331,6 +352,8 @@ final class GizmoStore: ObservableObject {
         state = GizmoState()
         state.humor = kept.humor
         state.changed = kept.changed
+        // Accessories once earned stay earned.
+        state.kept = kept.kept
         backfill(history)
     }
 
@@ -361,6 +384,7 @@ final class GizmoStore: ObservableObject {
         ensureBoard()
         let finished = checkMissions()
         let titles = refreshSpecialties()
+        defer { keepUnlocks() }
         guard react else {
             // Titles already earned when Gizmo first counts them are on the page, not announced one by one.
             if !titles.isEmpty { state.seen.formUnion(titles.map(\.id)); save() }

@@ -719,7 +719,7 @@ Flickable {
             }
             RowLayout {
                 width: parent.width
-                Label { text: "Forget which rewards you've seen and recount them from your usage history"; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.7 }
+                Label { text: "Forget which rewards you've seen and recount them from your usage history (unlocked accessories stay)"; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.7 }
                 Button { text: "Reset Gizmo…"; onClicked: resetDialog.open() }
             }
         }
