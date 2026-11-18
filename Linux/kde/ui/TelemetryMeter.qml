@@ -5,7 +5,7 @@ import "Format.js" as Format
 
 // How much of a server Tokenmeter can see, as a row of segments: one per figure that applies, in its grade's
 // colour when known and its reason's colour when not, with "11 of 14 visible" beside it. Clicking it lists the
-// figures (`TelemetryList`) when `details` is on.
+// figures (`TelemetryList`, compact) when `details` is on.
 ColumnLayout {
     id: meter
     property var rows: []
@@ -52,11 +52,19 @@ ColumnLayout {
         id: list
         parent: bar
         y: bar.height + 6
-        width: Math.min(560, meter.width)
-        padding: 14
+        padding: 8
         margins: 8
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle { radius: 10; color: palette.window; border.color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.18) }
-        TelemetryList { width: parent.width; rows: meter.rows }
+        // Short lines that stay inside the popover: each figure's explanation is a tooltip on hovering it.
+        ColumnLayout {
+            spacing: 4
+            TelemetryList { Layout.preferredWidth: 360; rows: meter.rows; compact: true }
+            Label {
+                Layout.leftMargin: 6; Layout.topMargin: 4
+                text: "Hover a figure for why it's missing or where it comes from."
+                font.pixelSize: 10; opacity: 0.5
+            }
+        }
     }
 }
