@@ -143,6 +143,30 @@
     ],
     "asOf": "2026-11-12T23:01:10Z"
    }
+  },
+  {
+   "id": "studio.local/slower|localhost:8000|gemma-3-27b-it@1",
+   "rule": "slower|localhost:8000|gemma-3-27b-it",
+   "kind": "slower",
+   "state": "open",
+   "priority": 1,
+   "title": "Slower than its normal by 18%",
+   "summary": "Writing at 15.0 tok/s, against 18.3 tok/s it usually manages.",
+   "model": "gemma-3-27b-it",
+   "engine": "oMLX",
+   "server": "localhost:8000",
+   "source": "anomaly",
+   "opened": "2026-11-12T22:31:00Z",
+   "updated": "2026-11-12T23:03:00Z",
+   "evidence": {
+    "observed": [],
+    "calculated": [],
+    "inferred": [],
+    "missing": [],
+    "alternatives": [],
+    "asOf": "2026-11-12T23:03:00Z"
+   },
+   "machine": "studio"
   }
  ],
  "recent": [
@@ -268,6 +292,16 @@
    "days": 0.4,
    "needRequests": 30,
    "needDays": 3
+  },
+  {
+   "model": "Llama-3.3-70B",
+   "engine": "vLLM",
+   "server": "localhost:8000",
+   "requests": 31,
+   "days": 2.4,
+   "needRequests": 50,
+   "needDays": 5,
+   "machine": "studio"
   }
  ],
  "doctor": [
@@ -475,6 +509,25 @@
      "Dust in the fans or vents",
      "A different mix of work at the same power"
     ]
+   },
+   {
+    "id": "studio.local/thermal|here@trend",
+    "key": "thermal|here",
+    "kind": "thermal",
+    "family": "trend",
+    "title": "Llama-3.3-70B is slowing down",
+    "subject": "Llama-3.3-70B · vLLM · localhost:8000 · on studio · over 14 days",
+    "summary": "At about 85 W, the hottest sensor reads 6 °C higher than 14 days ago, and time spent throttled rose from 0% to 4%.",
+    "made": "2026-11-18T04:03:41Z",
+    "assumes": "Work at the same power heats the machine the same way, so a difference is the machine's.",
+    "restsOn": "412 minutes now and 388 minutes 14 days ago at 85 W ± 15%.",
+    "scoring": "A trend, not a deadline: it isn't scored.",
+    "alternatives": [
+     "A warmer room",
+     "Dust in the fans or vents",
+     "A different mix of work at the same power"
+    ],
+    "machine": "studio"
    }
   ],
   "record": [
@@ -493,6 +546,15 @@
     "scored": 11,
     "note": "Low confidence, never notifies",
     "tone": "amber"
+   },
+   {
+    "kind": "memory",
+    "label": "Memory headroom",
+    "held": 4,
+    "scored": 5,
+    "note": "Notifies",
+    "tone": "green",
+    "machine": "studio"
    }
   ],
   "outlook": {
@@ -654,6 +716,165 @@
   },
   "notForecast": [
    "queue build-up on LM Studio and Ollama, because their queues are not visible"
+  ],
+  "outlooks": [
+   {
+    "gauge": {
+     "label": "Memory headroom",
+     "state": "In use · 57%",
+     "fraction": 0.57,
+     "detail": "Estimated memory budget consumed: 54.8 of 96.0 GB"
+    },
+    "text": "Steady over the last 30 minutes, with 41.2 GB free.",
+    "chart": {
+     "unit": "GB",
+     "points": [
+      {
+       "time": "2026-11-18T03:28:41Z",
+       "value": 45.1
+      },
+      {
+       "time": "2026-11-18T03:29:41Z",
+       "value": 45.3
+      },
+      {
+       "time": "2026-11-18T03:30:41Z",
+       "value": 45.6
+      },
+      {
+       "time": "2026-11-18T03:31:41Z",
+       "value": 46.3
+      },
+      {
+       "time": "2026-11-18T03:32:41Z",
+       "value": 46.4
+      },
+      {
+       "time": "2026-11-18T03:33:41Z",
+       "value": 46.8
+      },
+      {
+       "time": "2026-11-18T03:34:41Z",
+       "value": 47.4
+      },
+      {
+       "time": "2026-11-18T03:35:41Z",
+       "value": 47.5
+      },
+      {
+       "time": "2026-11-18T03:36:41Z",
+       "value": 47.9
+      },
+      {
+       "time": "2026-11-18T03:37:41Z",
+       "value": 48.5
+      },
+      {
+       "time": "2026-11-18T03:38:41Z",
+       "value": 48.6
+      },
+      {
+       "time": "2026-11-18T03:39:41Z",
+       "value": 49.0
+      },
+      {
+       "time": "2026-11-18T03:40:41Z",
+       "value": 49.6
+      },
+      {
+       "time": "2026-11-18T03:41:41Z",
+       "value": 49.7
+      },
+      {
+       "time": "2026-11-18T03:42:41Z",
+       "value": 50.1
+      },
+      {
+       "time": "2026-11-18T03:43:41Z",
+       "value": 50.7
+      },
+      {
+       "time": "2026-11-18T03:44:41Z",
+       "value": 50.8
+      },
+      {
+       "time": "2026-11-18T03:45:41Z",
+       "value": 51.2
+      },
+      {
+       "time": "2026-11-18T03:46:41Z",
+       "value": 51.8
+      },
+      {
+       "time": "2026-11-18T03:47:41Z",
+       "value": 51.9
+      },
+      {
+       "time": "2026-11-18T03:48:41Z",
+       "value": 52.3
+      },
+      {
+       "time": "2026-11-18T03:49:41Z",
+       "value": 52.9
+      },
+      {
+       "time": "2026-11-18T03:50:41Z",
+       "value": 53.0
+      },
+      {
+       "time": "2026-11-18T03:51:41Z",
+       "value": 53.4
+      },
+      {
+       "time": "2026-11-18T03:52:41Z",
+       "value": 54.0
+      },
+      {
+       "time": "2026-11-18T03:53:41Z",
+       "value": 54.1
+      },
+      {
+       "time": "2026-11-18T03:54:41Z",
+       "value": 54.5
+      },
+      {
+       "time": "2026-11-18T03:55:41Z",
+       "value": 55.1
+      },
+      {
+       "time": "2026-11-18T03:56:41Z",
+       "value": 55.3
+      },
+      {
+       "time": "2026-11-18T03:57:41Z",
+       "value": 55.6
+      }
+     ],
+     "limit": 64,
+     "limitLabel": "64 GB limit",
+     "fast": [
+      {
+       "time": "2026-11-18T03:57:41Z",
+       "value": 55.6
+      },
+      {
+       "time": "2026-11-18T04:09:41Z",
+       "value": 64
+      }
+     ],
+     "slow": [
+      {
+       "time": "2026-11-18T03:57:41Z",
+       "value": 55.6
+      },
+      {
+       "time": "2026-11-18T04:22:41Z",
+       "value": 64
+      }
+     ]
+    },
+    "machine": "studio"
+   }
   ]
  },
  "headline": "3 need attention · Requests are queuing · 4 of 4 slots busy · Qwen3-Coder-30B-A3B-Q4_K_M (localhost:8080)",

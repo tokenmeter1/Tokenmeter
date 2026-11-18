@@ -92,9 +92,13 @@ struct SharedHistory: Codable {
             guard isShared else {
                 return .text("This machine doesn't share its usage history, and so not its findings either.\n", code: 403)
             }
-            let report = InsightsReport.current()
+            let report = InsightsReport.local()
+            let history = InsightStore.shared.history().events.filter { $0.machine == nil }
             let shared = SharedInsights(host: StatusReport.machineName, open: report.open,
-                                        forecasts: (report.forecasts?.forecasts ?? []).filter(\.isDeadline))
+                                        forecasts: report.forecasts?.forecasts ?? [], recent: report.recent, learning: report.learning,
+                                        record: report.forecasts?.record, outlook: report.forecasts?.outlook,
+                                        notForecast: report.forecasts?.notForecast,
+                                        history: Array(history.prefix(SharedInsights.historyLimit)))
             return LocalResponse(body: (try? StatusReport.encode(shared)) ?? Data("{}".utf8))
         }
     }

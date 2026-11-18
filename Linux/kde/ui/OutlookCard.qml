@@ -17,7 +17,7 @@ Card {
         spacing: 8
         RowLayout {
             Layout.fillWidth: true
-            Label { text: "Capacity Outlook"; font.bold: true }
+            Label { text: "Capacity Outlook" + (card.outlook.machine ? " · " + card.outlook.machine : ""); font.bold: true }
             Item { Layout.fillWidth: true }
             Label { text: card.gauge.state || ""; font.pixelSize: 11; font.weight: Font.DemiBold; color: card.close ? card.tones.amber : palette.text }
         }

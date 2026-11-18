@@ -253,7 +253,7 @@ final class FleetStore: ObservableObject {
     /// The connected machines' findings, by machine, for the Insights pages; only those that share.
     var fleetInsights: [FleetInsights] {
         peers.compactMap { peer in
-            insights[peer.address].map { FleetInsights(machine: peer.address, name: $0.host, open: $0.open, forecasts: $0.forecasts) }
+            insights[peer.address].map { FleetInsights(machine: peer.address, shared: $0) }
         }
     }
 

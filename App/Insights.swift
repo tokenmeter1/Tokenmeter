@@ -126,9 +126,12 @@ struct Insight: Codable, Equatable, Identifiable {
     var updated: Date
     var resolved: Date?
     var evidence: InsightEvidence
+    /// The connected machine it was found on, by name; nil on this machine. Set where the fleet's findings are
+    /// put together, never by the machine that found it.
+    var machine: String? = nil
 
-    /// "Qwen3-Coder-30B · llama.cpp · localhost:8080".
-    var subject: String { [model, engine, server].filter { !$0.isEmpty }.joined(separator: " · ") }
+    /// "Qwen3-Coder-30B · llama.cpp · localhost:8080", and "· on spark" for another machine's.
+    var subject: String { ([model, engine, server] + [machine.map { "on \($0)" } ?? ""]).filter { !$0.isEmpty }.joined(separator: " · ") }
     var isOpen: Bool { state == "open" }
 }
 
@@ -141,7 +144,9 @@ struct InsightLearning: Codable, Equatable, Identifiable {
     var days: Double
     var needRequests: Int
     var needDays: Double
-    var id: String { "\(server)|\(model)" }
+    /// The connected machine it is learning on, by name; nil on this machine.
+    var machine: String? = nil
+    var id: String { "\(machine ?? "")|\(server)|\(model)" }
 }
 
 enum Insights {
@@ -570,7 +575,13 @@ struct InsightsReport: Codable, Equatable {
     /// "3 need attention · Requests are queuing · Qwen3 (localhost:8080)" for the Monitor and the tray; nil when none.
     var headline: String?
 
+    /// This machine's and every connected machine's that shares them, as the apps show it.
     @MainActor static func current(now: Date = Date()) -> InsightsReport {
+        FleetMerge.report(local(now: now), fleet: FleetStore.shared.fleetInsights)
+    }
+
+    /// This machine's own findings and forecasts only: what it shares with the others.
+    @MainActor static func local(now: Date = Date()) -> InsightsReport {
         let all = InsightStore.shared.current(now: now)
         let day = now.addingTimeInterval(-86_400)
         return InsightsReport(sensitivity: .current,
@@ -579,7 +590,7 @@ struct InsightsReport: Codable, Equatable {
                               learning: InsightStore.shared.learning,
                               doctor: DoctorStore.shared.findings,
                               forecasts: ForecastStore.shared.report(now: now),
-                              fleet: FleetStore.shared.fleetInsights,
+                              fleet: nil,
                               notSharing: FleetStore.shared.notSharing,
                               headline: InsightOutlet.headline(all.filter(\.isOpen)))
     }

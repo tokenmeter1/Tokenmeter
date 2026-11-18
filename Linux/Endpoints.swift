@@ -79,7 +79,7 @@ extension TokenmeterService {
         // History: every finding's moments and every change seen (restarts, new versions, context sizes, models
         // loaded for the first time, machines that stopped answering), newest first, and how long it is kept.
         func history() -> LocalResponse {
-            LocalResponse(body: (try? StatusReport.encode(InsightStore.shared.history())) ?? Data("{}".utf8))
+            LocalResponse(body: (try? StatusReport.encode(InsightsHistory.current())) ?? Data("{}".utf8))
         }
         endpoint.route("GET", "/insights/history") { _ in history() }
         // Visibility: how much of each engine, here and on the connected machines, Tokenmeter can see.

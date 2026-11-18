@@ -311,16 +311,58 @@
  ],
  "unlocks": [
   {
-   "step": "Send LM Studio's requests on studio through Tokenmeter's proxy",
-   "gain": "Makes request activity, speed and latency visible, timed from outside the engine.",
+   "step": "Send its requests through Tokenmeter's proxy on studio.",
+   "gain": "Times request activity, throughput and latency from outside the engine.",
    "enables": "Unlocks up to 8 figures",
-   "weight": 8
+   "weight": 8,
+   "row": "6",
+   "engine": "LM Studio",
+   "place": "studio · Mistral-Small-24B"
   },
   {
-   "step": "Start llama-server with --metrics",
-   "gain": "Makes generation speed, prompt speed, queue wait, waiting requests and prompt cache share visible for Phi-4 on forge.",
+   "step": "Start llama-server with --metrics and it reports this.",
+   "gain": "Makes generation speed, prompt speed, queue wait, waiting requests and prompt cache share visible.",
    "enables": "Unlocks 5 figures",
-   "weight": 5
+   "weight": 5,
+   "row": "5",
+   "engine": "llama.cpp",
+   "place": "forge · Phi-4"
+  },
+  {
+   "step": "Nothing to switch on for Llama-3.3-70B on forge",
+   "gain": "Every figure it can report is visible.",
+   "enables": "Nothing more to unlock",
+   "weight": 0,
+   "row": "1",
+   "engine": "vLLM",
+   "place": "forge · Llama-3.3-70B"
+  },
+  {
+   "step": "Nothing to switch on for Qwen3.8-Flash-Next on studio",
+   "gain": "Every figure it can report is visible.",
+   "enables": "Nothing more to unlock",
+   "weight": 0,
+   "row": "2",
+   "engine": "oMLX",
+   "place": "studio · Qwen3.8-Flash-Next"
+  },
+  {
+   "step": "Nothing to switch on for Gemma-3-27B on studio",
+   "gain": "Every figure it can report is visible.",
+   "enables": "Nothing more to unlock",
+   "weight": 0,
+   "row": "3",
+   "engine": "MTPLX",
+   "place": "studio · Gemma-3-27B"
+  },
+  {
+   "step": "Nothing to switch on for Qwen3-Coder-30B on forge",
+   "gain": "Every figure it can report is visible.",
+   "enables": "Nothing more to unlock",
+   "weight": 0,
+   "row": "4",
+   "engine": "llama.cpp",
+   "place": "forge · Qwen3-Coder-30B"
   },
   {
    "step": "Switch on Share Usage History on spark",
@@ -330,6 +372,6 @@
   }
  ],
  "never": [
-  "LM Studio exposes no cache and queue"
+  "LM Studio exposes no request activity, throughput, latency, queue and cache for Mistral-Small-24B on studio"
  ]
 }

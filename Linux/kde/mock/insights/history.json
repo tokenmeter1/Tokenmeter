@@ -18,6 +18,17 @@
    "detail": "3 requests are waiting for a free slot."
   },
   {
+   "id": "studio.local/x1",
+   "time": "2026-11-12T22:59:40Z",
+   "type": "finding",
+   "tag": "Engine reports",
+   "tone": "amber",
+   "title": "Requests are queuing · 4 of 4 slots busy",
+   "subject": "Qwen3-Coder-30B-A3B-Q4_K_M · llama.cpp · localhost:8080 · on studio",
+   "detail": "3 requests are waiting for a free slot.",
+   "machine": "studio"
+  },
+  {
    "id": "e1",
    "time": "2026-11-12T22:41:12Z",
    "type": "finding",
