@@ -13,7 +13,7 @@ extension Tests {
         equal((future?["result"] as? [String: Any])?["protocolVersion"] as? String, MCP.protocolVersions[0], "an unknown version gets the newest")
         expect(MCP.common(["jsonrpc": "2.0", "method": "notifications/initialized"]) == nil, "a notification gets no answer")
         let list = (MCP.common(["jsonrpc": "2.0", "id": 3, "method": "tools/list"])?["result"] as? [String: Any])?["tools"] as? [[String: Any]] ?? []
-        equal(list.compactMap { $0["name"] as? String }, ["servers", "why_slow", "last_session", "tuning_lab", "report_task"], "five tools")
+        equal(list.compactMap { $0["name"] as? String }, ["servers", "why_slow", "last_session", "tuning_lab", "report_task", "insights"], "six tools")
         expect(list.allSatisfy { ($0["description"] as? String ?? "").count <= 100 }, "each description is one short line")
         let listed = (try? JSONSerialization.data(withJSONObject: list)).map(\.count) ?? 0
         expect(listed < 2500, "the tool list stays small in the prompt: \(listed) bytes")

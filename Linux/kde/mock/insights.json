@@ -655,5 +655,41 @@
   "notForecast": [
    "queue build-up on LM Studio and Ollama, because their queues are not visible"
   ]
- }
+ },
+ "headline": "3 need attention · Requests are queuing · 4 of 4 slots busy · Qwen3-Coder-30B-A3B-Q4_K_M (localhost:8080)",
+ "fleet": [
+  {
+   "machine": "studio.local",
+   "name": "studio",
+   "open": [
+    {
+     "id": "slower|localhost:8000|gemma-3-27b-it@1",
+     "rule": "slower|localhost:8000|gemma-3-27b-it",
+     "kind": "slower",
+     "state": "open",
+     "priority": 1,
+     "title": "Slower than its normal by 18%",
+     "summary": "Writing at 15.0 tok/s, against 18.3 tok/s it usually manages.",
+     "model": "gemma-3-27b-it",
+     "engine": "oMLX",
+     "server": "localhost:8000",
+     "source": "anomaly",
+     "opened": "2026-11-12T22:31:00Z",
+     "updated": "2026-11-12T23:03:00Z",
+     "evidence": {
+      "observed": [],
+      "calculated": [],
+      "inferred": [],
+      "missing": [],
+      "alternatives": [],
+      "asOf": "2026-11-12T23:03:00Z"
+     }
+    }
+   ],
+   "forecasts": []
+  }
+ ],
+ "notSharing": [
+  "spark"
+ ]
 }

@@ -12,6 +12,7 @@ Flickable {
     readonly property var tones: Format.tones(palette.window)
     property Backend backend
     signal usageRequested()
+    signal insightsRequested()
 
     contentWidth: width
     contentHeight: column.height + 48
@@ -164,6 +165,20 @@ Flickable {
             Label {
                 width: parent.width; wrapMode: Text.Wrap
                 text: (backend.error || "Connecting to the Tokenmeter service…") + " Start it with `tokenmeter serve`, or enable it at login with `systemctl --user enable --now tokenmeter`."
+            }
+        }
+
+        // What Insights noticed, in one line, while anything needs attention.
+        Card {
+            Layout.fillWidth: true
+            visible: backend.connected && !!(backend.insights || {}).headline
+            accent: page.tones.amber
+            padding: 14
+            RowLayout {
+                width: parent.width
+                spacing: 12
+                Label { text: (backend.insights || {}).headline || ""; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
+                Button { text: "Open Insights"; flat: true; onClicked: page.insightsRequested() }
             }
         }
 

@@ -19,10 +19,17 @@ PlasmoidItem {
         detailed: false
     }
 
+    // What Insights noticed, read every half minute: the widget isn't detailed, so the backend doesn't ask by itself.
+    Timer { interval: 30000; running: true; repeat: true; triggeredOnStart: true; onTriggered: backend.refreshInsights() }
+    readonly property string headline: (backend.insights || {}).headline || ""
+    // A high-priority finding asks for attention, as a tray icon does.
+    Plasmoid.status: (backend.insights.open || []).some(function (i) { return i.priority >= 2 }) ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.ActiveStatus
+
     toolTipMainText: "Tokenmeter"
-    toolTipSubText: !backend.connected ? "The Tokenmeter service isn't running"
+    toolTipSubText: (!backend.connected ? "The Tokenmeter service isn't running"
         : backend.online.length === 0 ? "No server running"
-        : backend.totalThroughput.toFixed(1) + " tok/s · " + backend.online.length + (backend.online.length === 1 ? " server online" : " servers online")
+        : backend.totalThroughput.toFixed(1) + " tok/s · " + backend.online.length + (backend.online.length === 1 ? " server online" : " servers online"))
+        + (root.headline ? "\n" + root.headline : "")
 
     // Runs a command: the way a widget starts the app.
     P5Support.DataSource {

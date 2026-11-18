@@ -268,6 +268,22 @@ final class GizmoStore: ObservableObject {
         save()
     }
 
+    /// Findings Insights opened that Gizmo has mentioned, so each is said once.
+    private var noticed: Set<String> = []
+    private var noticedPrimed = false
+
+    /// Speaks up about a new high-priority finding of Insights (a drift from normal, never a guessed cause).
+    /// What was open when Tokenmeter started is taken as already known. Called as the monitor samples.
+    func checkInsights() {
+        let open = InsightStore.shared.insights.filter { $0.isOpen && $0.priority >= 2 }
+        guard noticedPrimed else { noticed = Set(open.map(\.id)); noticedPrimed = true; return }
+        guard let news = open.first(where: { !noticed.contains($0.id) }) else { return }
+        noticed.insert(news.id)
+        let what = news.title.prefix(1).lowercased() + news.title.dropFirst()
+        say(.insight) { $0.problem = news.model.isEmpty ? String(what) : "\(what) (\(news.model))" }
+        save()
+    }
+
     private static func diagnosisKey(_ found: PlacedFinding) -> String { "\(found.machine ?? "")/\(found.finding.id)" }
 
     private static func describe(_ found: PlacedFinding, in context: inout GizmoPersonality.Context) {

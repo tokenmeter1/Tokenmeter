@@ -563,6 +563,12 @@ struct InsightsReport: Codable, Equatable {
     var doctor: [DoctorFinding]
     /// What is likely to happen next, the track record, and the Capacity outlook; left out by versions before it.
     var forecasts: ForecastsReport?
+    /// The connected machines' findings and forecasts, from those that share their usage history; and the names
+    /// of the ones that answer but don't share. Left out by versions before it.
+    var fleet: [FleetInsights]?
+    var notSharing: [String]?
+    /// "3 need attention · Requests are queuing · Qwen3 (localhost:8080)" for the Monitor and the tray; nil when none.
+    var headline: String?
 
     @MainActor static func current(now: Date = Date()) -> InsightsReport {
         let all = InsightStore.shared.current(now: now)
@@ -572,6 +578,9 @@ struct InsightsReport: Codable, Equatable {
                               recent: all.filter { !$0.isOpen && ($0.resolved ?? $0.updated) >= day },
                               learning: InsightStore.shared.learning,
                               doctor: DoctorStore.shared.findings,
-                              forecasts: ForecastStore.shared.report(now: now))
+                              forecasts: ForecastStore.shared.report(now: now),
+                              fleet: FleetStore.shared.fleetInsights,
+                              notSharing: FleetStore.shared.notSharing,
+                              headline: InsightOutlet.headline(all.filter(\.isOpen)))
     }
 }

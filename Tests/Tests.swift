@@ -58,6 +58,7 @@ enum Tests {
         insights()
         changes()
         forecasts()
+        visibility()
         campusScene()
         roomDrawer()
         roomInside()

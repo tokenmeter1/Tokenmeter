@@ -12,7 +12,15 @@ final class AlertCenter {
     enum Key: String, CaseIterable {
         case serverDown = "alertServerDown", memoryPressure = "alertMemoryPressure", swapGrowth = "alertSwapGrowth"
         case tooHot = "alertTooHot", diskFull = "alertDiskFull", machineOffline = "alertMachineOffline"
+        /// Insights: a new high-priority finding (or worth knowing, at Aggressive), and a forecast whose kind has a
+        /// track record trusted enough to notify.
+        case insights = "alertInsights", forecasts = "alertForecasts"
     }
+
+    /// Findings and forecasts already notified, so each is said once.
+    private var notified: Set<String> = []
+    /// Whether what was open at launch has been noted, so a restart doesn't repeat it all.
+    private var primed = false
 
     private var rules = AlertRules()
     private var task: Task<Void, Never>?
@@ -42,6 +50,7 @@ final class AlertCenter {
     }
 
     private func check() {
+        checkInsights()
         let options = self.options
         // With every alert off there is nothing to remember either.
         guard options.any else { rules = AlertRules(); return }
@@ -55,6 +64,27 @@ final class AlertCenter {
                                                stats: peer.report?.machine))
         }
         for alert in rules.check(machines: machines, options: options) { post(alert) }
+    }
+
+    /// New findings and trusted forecasts, each said once.
+    private func checkInsights() {
+        let defaults = Prefs.defaults
+        let findings = defaults.bool(forKey: Key.insights.rawValue), predictions = defaults.bool(forKey: Key.forecasts.rawValue)
+        let insights = InsightStore.shared.insights
+        let forecasts = ForecastStore.shared.forecasts
+        guard primed else {
+            notified = Set(insights.filter(\.isOpen).map(\.id) + forecasts.filter { $0.outcome == nil }.map(\.id))
+            primed = true
+            return
+        }
+        guard findings || predictions else { return }
+        let alerts = InsightOutlet.due(insights: insights, forecasts: forecasts, record: Forecasts.record(forecasts, now: Date()),
+                                       sensitivity: .current, notified: notified, findings: findings, predictions: predictions)
+        for alert in alerts {
+            notified.insert(alert.id)
+            post(alert)
+        }
+        if notified.count > 500 { notified = Set(insights.map(\.id) + forecasts.map(\.id)) }
     }
 
     #if canImport(UserNotifications)

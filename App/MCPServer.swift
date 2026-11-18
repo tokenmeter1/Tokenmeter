@@ -8,7 +8,7 @@ import Foundation
 /// `tokenmeter mcp`, which passes each message to that endpoint (`MCPBridge`) and answers what it can by itself
 /// when Tokenmeter isn't running.
 ///
-/// Kept small on purpose: five tools with one-line descriptions, and short plain-text answers, because every
+/// Kept small on purpose: six tools with one-line descriptions, and short plain-text answers, because every
 /// tool's description is in each prompt the agent sends.
 enum MCP {
     static let path = "/mcp"
@@ -43,6 +43,8 @@ enum MCP {
                  ["event": ["type": "string", "enum": ["start", "end"]], "ok": ["type": "boolean"],
                   "project": ["type": "string", "description": "Working folder"]],
                  required: ["event"], readOnly: false),
+            tool("insights", "What Tokenmeter noticed: drifts from normal, forecasts and recent changes, with evidence.",
+                 ["server": server]),
         ]
     }
 
@@ -180,6 +182,10 @@ enum MCP {
                        note: arguments["note"] as? String ?? "", now: now)
         case "report_task":
             return reportTask(arguments, agent: agent, session: session, now: now)
+        case "insights":
+            let report = InsightsReport.current(now: now)
+            let changes = InsightStore.shared.changes.filter { now.timeIntervalSince($0.time) <= 86_400 }
+            return (insightsText(report, changes: changes, server: server, now: now), false)
         default:
             return nil
         }
@@ -290,6 +296,40 @@ enum MCP {
             }
         }
         lines.append(free.isEmpty ? "Free now: none." : "Free now: " + free.joined(separator: "; ") + ".")
+        return lines.joined(separator: "\n")
+    }
+
+    /// Open findings with their evidence in one line each, forecasts as ranges, and the last day's changes.
+    static func insightsText(_ report: InsightsReport, changes: [Change], server: String, now: Date) -> String {
+        func about(_ text: String) -> Bool { server.isEmpty || matches(server, text) }
+        var lines: [String] = []
+        let open = report.open.filter { about($0.subject) }
+        if open.isEmpty {
+            lines.append("Nothing needs attention: every model with enough history is within its normal.")
+        } else {
+            lines.append("Needs attention:")
+            for insight in open {
+                var line = "- \(insight.title) · \(insight.subject) · since \(ChangeWatch.clock(insight.opened)). \(insight.summary)"
+                if let factor = insight.evidence.inferred.first { line += " Likely factor (a judgment): \(factor.value)." }
+                lines.append(line)
+            }
+        }
+        for machine in report.fleet ?? [] where !machine.open.isEmpty {
+            lines.append("On \(machine.name): " + machine.open.filter { about($0.subject) }.map(\.title).joined(separator: "; "))
+        }
+        let forecasts = (report.forecasts?.forecasts ?? []).filter { about($0.subject) }
+        if !forecasts.isEmpty {
+            lines.append("Forecasts (predictions, not facts):")
+            for forecast in forecasts { lines.append("- \(forecast.title) · \(forecast.subject). \(forecast.summary)") }
+        }
+        let recent = changes.filter { about($0.subject) }.suffix(8)
+        if !recent.isEmpty {
+            lines.append("Changes, last day:")
+            for change in recent.reversed() { lines.append("- \(ChangeWatch.clock(change.time)) \(change.title) · \(change.subject). \(change.detail)") }
+        }
+        if !report.learning.isEmpty {
+            lines.append("Still learning their normal: " + report.learning.map(\.model).joined(separator: ", ") + ".")
+        }
         return lines.joined(separator: "\n")
     }
 

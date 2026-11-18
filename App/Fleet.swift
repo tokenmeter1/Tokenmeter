@@ -45,6 +45,9 @@ final class FleetStore: ObservableObject {
     /// Seconds between two looks at the machines' histories.
     private static let historyInterval = 30.0
 
+    /// The findings and forecasts of the machines that share their usage history, by address (`SharedInsights`).
+    @Published private(set) var insights: [String: SharedInsights] = [:]
+
     /// Each machine's charts for the Servers page (`MachineHistory`), by address: fetched with its status, only
     /// what is new each time, and kept in memory only.
     @Published private(set) var machineHistories: [String: MachineHistory] = [:]
@@ -67,6 +70,7 @@ final class FleetStore: ObservableObject {
     func remove(_ address: String) {
         peers.removeAll { $0.address == address }
         historyRefused.remove(address)
+        insights[address] = nil
         if histories.removeValue(forKey: address) != nil { historyVersion += 1 }
         machineHistories.removeValue(forKey: address)
         save()
@@ -215,6 +219,42 @@ final class FleetStore: ObservableObject {
             }
         }
         if changed { historyVersion += 1 }
+        // Findings come with the history: only from machines that share it, and dropped when they stop.
+        let sharing = Set(histories.keys)
+        insights = insights.filter { sharing.contains($0.key) }
+        guard everyone, !sharing.isEmpty else { return }
+        let found = await withTaskGroup(of: (String, SharedInsights?).self) { group in
+            for address in sharing { group.addTask { (address, await FleetStore.fetchInsights(address)) } }
+            var found: [(String, SharedInsights?)] = []
+            for await answer in group { found.append(answer) }
+            return found
+        }
+        for (address, answer) in found where histories[address] != nil {
+            if let answer { insights[address] = answer } else { insights[address] = nil }
+        }
+    }
+
+    private nonisolated static func fetchInsights(_ address: String) async -> SharedInsights? {
+        guard let status = url(for: address), var parts = URLComponents(url: status, resolvingAgainstBaseURL: false) else { return nil }
+        parts.path = SharedInsights.path
+        parts.query = nil
+        guard let url = parts.url else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        guard let (data, response) = try? await HTTPFetch.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? StatusReport.decoder.decode(SharedInsights.self, from: data)
+    }
+
+    /// The machines that answer but don't share their usage history, by name.
+    var notSharing: [String] {
+        peers.filter { $0.isOnline && historyRefused.contains($0.address) }.map { $0.report?.host ?? $0.address }
+    }
+
+    /// The connected machines' findings, by machine, for the Insights pages; only those that share.
+    var fleetInsights: [FleetInsights] {
+        peers.compactMap { peer in
+            insights[peer.address].map { FleetInsights(machine: peer.address, name: $0.host, open: $0.open, forecasts: $0.forecasts) }
+        }
     }
 
     /// Asks each machine that answers, and reports its own figures, for its charts since the last answer.

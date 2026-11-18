@@ -357,6 +357,29 @@ extension GizmoPersonality {
                 #"Our mechanic (also me) has completed an inspection. {problem}. {fix}"#,
             ],
         ],
+        // Insights noticed something on its own: {problem} is the finding and what it is about.
+        .insight: [
+            .sarcastic: [
+                #"Nobody asked, but I noticed: {problem}. It's in Insights, with the evidence."#,
+                #"I compared it with its own normal. {problem}. Not my fault, I just keep the records."#,
+                #"Fun fact you didn't want: {problem}."#,
+            ],
+            .wholesome: [
+                #"I noticed something worth a look: {problem}. The evidence is in Insights."#,
+                #"Just keeping an eye out for you: {problem}."#,
+                #"Small heads-up: {problem}. It might be nothing, but I wrote down why I think so."#,
+            ],
+            .unhinged: [
+                #"THE NUMBERS MOVED. {problem}. I HAVE EVIDENCE. SO MUCH EVIDENCE."#,
+                #"I've been watching. Always watching. {problem}."#,
+                #"Something drifted and I FELT it. {problem}."#,
+            ],
+            .corporate: [
+                #"Monitoring has identified a deviation from baseline: {problem}. Supporting evidence is attached in Insights."#,
+                #"Variance report: {problem}. No root cause is asserted at this time."#,
+                #"For your awareness: {problem}. Please review at your convenience."#,
+            ],
+        ],
         .specialty: [
             .sarcastic: [
                 #"You're now a {title}. Earned by doing less, better. I didn't know you had it in you."#,

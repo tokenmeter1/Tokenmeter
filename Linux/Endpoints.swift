@@ -82,6 +82,10 @@ extension TokenmeterService {
             LocalResponse(body: (try? StatusReport.encode(InsightStore.shared.history())) ?? Data("{}".utf8))
         }
         endpoint.route("GET", "/insights/history") { _ in history() }
+        // Visibility: how much of each engine, here and on the connected machines, Tokenmeter can see.
+        endpoint.route("GET", "/insights/visibility") { _ in
+            LocalResponse(body: (try? StatusReport.encode(Visibility.current())) ?? Data("{}".utf8))
+        }
         endpoint.route("POST", "/insights/retention") { request in
             if let refusal = refusal(request) { return refusal }
             guard let days = JSONValue.int(request.fields["days"]), InsightStore.shared.setRetention(days) else {
@@ -246,6 +250,7 @@ extension TokenmeterService {
     private struct SettingsAnswer: Encodable {
         let alertServerDown: Bool, alertMemoryPressure: Bool, alertSwapGrowth: Bool
         let alertTooHot: Bool, alertDiskFull: Bool, alertMachineOffline: Bool
+        let alertInsights: Bool, alertForecasts: Bool
         /// False where `notify-send` isn't installed: alerts then only reach the service's journal.
         let notifications: Bool
         /// Whether other machines can read the status endpoint, and whether that was set on the command line
@@ -271,6 +276,8 @@ extension TokenmeterService {
             alertTooHot = options.tooHot
             alertDiskFull = options.diskFull
             alertMachineOffline = options.machineOffline
+            alertInsights = Prefs.defaults.bool(forKey: AlertCenter.Key.insights.rawValue)
+            alertForecasts = Prefs.defaults.bool(forKey: AlertCenter.Key.forecasts.rawValue)
             notifications = DesktopNotification.available
             shareStatus = TokenmeterService.sharing
             shareHistory = SharedHistory.isShared

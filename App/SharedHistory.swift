@@ -87,6 +87,16 @@ struct SharedHistory: Codable {
             }
             return LocalResponse(body: data)
         }
+        // The findings and forecasts, under the same setting: a machine that shares its history shares these.
+        StatusEndpoint.shared.route("GET", SharedInsights.path) { _ in
+            guard isShared else {
+                return .text("This machine doesn't share its usage history, and so not its findings either.\n", code: 403)
+            }
+            let report = InsightsReport.current()
+            let shared = SharedInsights(host: StatusReport.machineName, open: report.open,
+                                        forecasts: (report.forecasts?.forecasts ?? []).filter(\.isDeadline))
+            return LocalResponse(body: (try? StatusReport.encode(shared)) ?? Data("{}".utf8))
+        }
     }
 }
 
