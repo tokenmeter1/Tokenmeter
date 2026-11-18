@@ -18,6 +18,20 @@ Every server's speed, requests, memory and cache, with live charts.
 
 ![Monitor](docs/images/linux-monitor.png)
 
+### Insights
+
+What Tokenmeter notices on its own: each model against its own normal, what the engines report, forecasts of memory and queues running out (scored afterwards, so you can see how often they hold), a history of every restart, new version and model change, and how much of each engine it can actually see, with the steps that would show more. Every figure carries a dot for how it is known: reported, timed, calculated, inferred or declared.
+
+![Insights forecasts](docs/images/linux-insights-forecasts.png)
+
+![Insights visibility](docs/images/linux-insights-visibility.png)
+
+### Topology
+
+Which clients use which proxy, engine and model, as observed in the last day. Every line says how it is known, and nothing is drawn only because two things share a machine.
+
+![Topology](docs/images/linux-topology.png)
+
 ### Usage
 
 Every token counted by day, model and app, and what it would have cost in the cloud.
@@ -78,9 +92,7 @@ The **Activity** tab shows the same state as one lane per model.
 
 ![The Activity lens](docs/images/linux-machine-room-activity.png)
 
-The **Topology** tab is a map of which clients use which engines and models.
-
-![The Topology lens](docs/images/linux-machine-room-topology.png)
+The **Topology** button opens the [Topology](#topology) page.
 
 The **Performance** tab puts every building and machine on shared scales.
 
@@ -122,7 +134,7 @@ Always one click away, in the Mac menu bar or the Plasma system tray.
 
 A coding agent can report every request it makes, so Tokenmeter knows which agent asked, how long the first token took, and the agent's tasks, tools, retries and compaction for the Sessions page. Reporters are included for **oh-my-pi, Claude Code, Codex, GitHub Copilot CLI, Mistral Vibe, Pi, OpenCode, OpenClaw, Hermes Agent and DeepSeek Harness**, and any other agent or script can report in the same format. [What each one sends →](docs/wiki/Coding-Agents.md)
 
-Your agents can ask it too: Tokenmeter is an [MCP server](docs/wiki/MCP-Server.md) that tells an agent which server is free, why one is slow, and what its last session cost in time and energy.
+Your agents can ask it too: Tokenmeter is an [MCP server](docs/wiki/MCP-Server.md) that tells an agent which server is free, why one is slow, what Insights noticed, and what its last session cost in time and energy.
 
 ## Install
 
@@ -151,7 +163,7 @@ Linux/install.sh
 The [wiki](docs/wiki/Home.md) has everything else:
 
 - [Install on macOS](docs/wiki/Install-macOS.md) and [on Linux](docs/wiki/Install-Linux.md), and [uninstalling](docs/wiki/Uninstall.md)
-- [What each page shows](docs/wiki/Features.md): Monitor, Servers, [Why Is It Slow?](docs/wiki/Features.md#why-is-it-slow) and [Dig Deeper](docs/wiki/Features.md#dig-deeper), Usage, Performance, [Sessions](docs/wiki/Features.md#sessions), [Tuning Lab](docs/wiki/Features.md#tuning-lab), [Machine Room](docs/wiki/Features.md#machine-room)
+- [What each page shows](docs/wiki/Features.md): Monitor, [Insights](docs/wiki/Features.md#insights), [Topology](docs/wiki/Features.md#topology), Servers, [Why Is It Slow?](docs/wiki/Features.md#why-is-it-slow) and [Dig Deeper](docs/wiki/Features.md#dig-deeper), Usage, Performance, [Sessions](docs/wiki/Features.md#sessions), [Tuning Lab](docs/wiki/Features.md#tuning-lab), [Machine Room](docs/wiki/Features.md#machine-room)
 - [Engines](docs/wiki/Engines.md): supported servers, adding one by hand, servers on other machines
 - How-tos: [status endpoint and command line](docs/wiki/Status-Endpoint.md), [proxy mode](docs/wiki/Proxy-Mode.md), [alerts](docs/wiki/Alerts.md), [coding agents](docs/wiki/Coding-Agents.md), [MCP server for agents](docs/wiki/MCP-Server.md), [Gizmo](docs/wiki/Gizmo.md), [power readings](docs/wiki/Power.md)
 - [Troubleshooting](docs/wiki/Troubleshooting.md) and [building from source](docs/wiki/Development.md)

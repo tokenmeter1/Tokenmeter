@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, insights, usage, performance, sessions, lab, room, gizmo, settings
+    case home, insights, usage, performance, sessions, lab, room, topology, gizmo, settings
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -14,6 +14,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .lab: return "Tuning Lab"
         case .gizmo: return "Gizmo"
         case .room: return "Machine Room"
+        case .topology: return "Topology"
         case .settings: return "Settings"
         }
     }
@@ -27,6 +28,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .lab: return "flask"
         case .gizmo: return "star.circle"
         case .room: return "shippingbox"
+        case .topology: return "point.3.connected.trianglepath.dotted"
         case .settings: return "gearshape"
         }
     }

@@ -33,6 +33,8 @@ final class ProxyStore: ObservableObject {
     @Published private(set) var routes: [ProxyRoute] = []
     /// Why a route isn't listening, by route id.
     @Published private(set) var problems: [UUID: String] = [:]
+    /// Who each proxy passed requests on for in the last day, in this run of Tokenmeter: the Topology page's lines.
+    @Published private(set) var sightings: [ProxySighting] = []
     #if canImport(Network)
     private var listeners: [UUID: NWListener] = [:]
     private let queue = DispatchQueue(label: "tokenmeter.proxy")
@@ -64,6 +66,17 @@ final class ProxyStore: ObservableObject {
         save()
         listen(route)
         return nil
+    }
+
+    /// Notes that a proxy passed on a request from `client`.
+    func saw(_ client: String, listenPort: Int, server: String, at: Date) {
+        sightings.removeAll { at.timeIntervalSince($0.last) > Topology.span }
+        if let index = sightings.firstIndex(where: { $0.listenPort == listenPort && $0.client == client && $0.server == server }) {
+            sightings[index].requests += 1
+            sightings[index].last = at
+        } else {
+            sightings.append(ProxySighting(listenPort: listenPort, client: client, server: server, requests: 1, last: at))
+        }
     }
 
     func remove(_ id: UUID) {
@@ -320,9 +333,11 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
                                    prompt: note.prompt, cached: note.cached, output: sniffer.output, firstTokenMs: note.ttftMs,
                                    totalMs: note.durationMs, prefillMs: sniffer.prefillMs, decodeMs: sniffer.decodeMs,
                                    loadMs: sniffer.loadMs)
+        let port = self.route.listenPort
         Task { @MainActor in
             RequestLedger.shared.note(note)
             RequestLogStore.shared.addOutside(timing)
+            ProxyStore.shared.saw(note.client, listenPort: port, server: note.server, at: now)
         }
     }
 }

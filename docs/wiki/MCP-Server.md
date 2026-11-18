@@ -1,6 +1,6 @@
 # MCP server
 
-Tokenmeter is also an [MCP](https://modelcontextprotocol.io) server. A coding agent that supports MCP (Claude Code, Codex, opencode, Cursor, Zed and others) can ask it which local server is free, why one is slow, and what its last session cost in time and energy. It can also start a Tuning Lab run, and tell Tokenmeter when a task starts and ends.
+Tokenmeter is also an [MCP](https://modelcontextprotocol.io) server. A coding agent that supports MCP (Claude Code, Codex, opencode, Cursor, Zed and others) can ask it which local server is free, why one is slow, what Insights noticed, and what its last session cost in time and energy. It can also start a Tuning Lab run, and tell Tokenmeter when a task starts and ends.
 
 Every answer comes from what Tokenmeter already measured on your machine. Asking costs your inference server nothing and is answered in milliseconds.
 
@@ -12,13 +12,14 @@ Every answer comes from what Tokenmeter already measured on your machine. Asking
 | `why_slow` | What the [Doctor](Features.md#why-is-it-slow) finds now, with its evidence and the fix to try. Then the slowest request of the last day, [dug into](Features.md#dig-deeper): where its extra seconds went, how each figure is known, what stays unexplained and what was ruled out. `server` narrows it to one server. |
 | `last_session` | The latest [session](Features.md#sessions): how long it ran, model time, tool time, time waiting for you, requests and tasks, tokens, how big the context got, energy above idle, compactions, retries and errors, the tools it used, and the last task. `agent` picks an agent by name. |
 | `tuning_lab` | `status` (the default): the run going now, or the latest run's figures for each test and the fastest, best-throughput and quietest profiles. `start` begins a run on the server you name (`quick` for a shorter one, `note` for what you changed). The run sends requests to that server for a few minutes. `cancel` stops it. |
+| `insights` | What [Insights](Features.md#insights) noticed: the open findings, highest priority first, with model, engine and server; the forecasts waiting, as predictions; what connected machines that share their history found; and the changes of the last day (restarts, new versions, models loaded). `server` narrows it to one server. |
 | `report_task` | `event: "start"` or `"end"` (with `ok`), and optionally `project`. See [Reporting tasks](#reporting-tasks). |
 
 The answers are a few lines of plain text, not raw history.
 
 ### What it costs the agent
 
-Each tool's name, short description and arguments are sent with every prompt: about 500 tokens for the five, the size of a short paragraph of instructions. On a local model that adds a little to the first reply when the prompt cache misses, and nothing once it is cached. Tools are called only when the agent decides to, and an agent that loads tools only when needed (Claude Code can) doesn't pay even that until it uses one.
+Each tool's name, short description and arguments are sent with every prompt: about 600 tokens for the six, the size of a short paragraph of instructions. On a local model that adds a little to the first reply when the prompt cache misses, and nothing once it is cached. Tools are called only when the agent decides to, and an agent that loads tools only when needed (Claude Code can) doesn't pay even that until it uses one.
 
 ## Setting it up
 
