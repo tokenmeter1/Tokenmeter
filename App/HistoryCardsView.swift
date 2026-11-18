@@ -221,17 +221,20 @@ struct SpeedOverTime: View {
                 Picker("Days", selection: $days) {
                     ForEach([1, 3, 7, 14, 30], id: \.self) { Text($0 == 1 ? "1 day" : "\($0) days").tag($0) }
                 }
-                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer()
                 Picker("Model", selection: $model) {
                     Text("Every model").tag("")
                     ForEach(chart.models, id: \.self) { Text($0).tag($0) }
                 }
-                .labelsHidden().frame(maxWidth: 200)
+                // As wide as the longest model name; on a narrow window only this
+                // menu gives up width, so the day buttons stay whole.
+                .labelsHidden().frame(minWidth: 120)
+                .help(model.isEmpty ? "Every model" : model)
                 Picker("Beside", selection: $overlay) {
                     ForEach(HistoryOverlay.allCases) { Text($0.label).tag($0) }
                 }
-                .labelsHidden().frame(maxWidth: 200)
+                .labelsHidden().fixedSize()
             }
             Chart {
                 ForEach(segments) { segment in
