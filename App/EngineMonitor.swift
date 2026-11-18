@@ -393,8 +393,6 @@ enum GPUStats {
             guard IORegistryEntryCreateCFProperties(entry, &properties, kCFAllocatorDefault, 0) == KERN_SUCCESS,
                   let dictionary = properties?.takeRetainedValue() as? [String: Any],
                   let performance = dictionary["PerformanceStatistics"] as? [String: Any] else { continue }
-            // Apple silicon's AGXAccelerator says how many GPU cores the chip has.
-            if let cores = (dictionary["gpu-core-count"] as? NSNumber)?.intValue, cores > 0 { reading.cores = (reading.cores ?? 0) + cores }
             if let value = (performance["Device Utilization %"] as? NSNumber)?.doubleValue {
                 reading.utilization = max(reading.utilization ?? 0, value)
             }
@@ -403,8 +401,38 @@ enum GPUStats {
             }
             if reading.name == nil { reading.name = dictionary["model"] as? String }
         }
+        reading.cores = coreCount
         return reading
     }
+
+    /// How many GPU cores the chip has, found once: `gpu-core-count` on the accelerator or anywhere above or below it
+    /// in the registry (where it sits differs between chips), else what System Information says.
+    private static let coreCount: Int? = {
+        var iterator: io_iterator_t = 0
+        if IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS {
+            defer { IOObjectRelease(iterator) }
+            var entry = IOIteratorNext(iterator)
+            while entry != 0 {
+                defer { IOObjectRelease(entry); entry = IOIteratorNext(iterator) }
+                let options = IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)
+                for found in [IORegistryEntryCreateCFProperty(entry, "gpu-core-count" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue(),
+                              IORegistryEntrySearchCFProperty(entry, kIOServicePlane, "gpu-core-count" as CFString, kCFAllocatorDefault, options),
+                              IORegistryEntrySearchCFProperty(entry, kIOServicePlane, "gpu-core-count" as CFString, kCFAllocatorDefault,
+                                                              IOOptionBits(kIORegistryIterateRecursively))] {
+                    if let cores = (found as? NSNumber)?.intValue, cores > 0 { return cores }
+                }
+            }
+        }
+        // System Information: "sppci_cores": "10" on the graphics entry.
+        guard let result = try? Kapitsa.runSync("/usr/sbin/system_profiler", ["-json", "SPDisplaysDataType"], timeout: 15), result.code == 0,
+              let json = try? JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [String: Any],
+              let displays = json["SPDisplaysDataType"] as? [[String: Any]] else { return nil }
+        for display in displays {
+            if let text = display["sppci_cores"] as? String, let cores = Int(text.filter(\.isNumber)), cores > 0 { return cores }
+            if let cores = (display["sppci_cores"] as? NSNumber)?.intValue, cores > 0 { return cores }
+        }
+        return nil
+    }()
 
     /// "Apple M3 Ultra", from the CPU brand string.
     static var chipName: String {

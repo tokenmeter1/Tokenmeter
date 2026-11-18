@@ -429,7 +429,7 @@ private struct GPUCard: View {
                 if let cores = info.gpuCores, cores > 0 {
                     Text("\(cores) cores" + (info.gpuCoreKind.map { " (\($0)s)" } ?? "") + " · the GPU doesn't report each core's load, simulated")
                         .font(.caption).foregroundStyle(.secondary)
-                    GPUCoreBars(count: min(cores, 512), load: gpu.percent ?? 0)
+                    GPUCoreBars(count: min(cores, 80), load: gpu.percent ?? 0)
                         .help("All \(cores) GPU cores share one load figure: \(gpu.percent.map(percentText) ?? "not reported").")
                 }
             } else {
@@ -441,7 +441,7 @@ private struct GPUCard: View {
     }
 }
 
-/// A bar per GPU core. No driver reports each core's own load, so each bar is the GPU's one load figure give or
+/// A bar per GPU core, at most 80 (an RTX 5090's 170 then share them). No driver reports each core's own load, so each bar is the GPU's one load figure give or
 /// take up to 5 points, drawn afresh with every reading; an idle GPU stays flat. Drawn as one canvas so a card with a
 /// hundred or more cores stays cheap, the gaps closing up as the bars get thin.
 private struct GPUCoreBars: View {
@@ -454,7 +454,7 @@ private struct GPUCoreBars: View {
         Canvas { context, size in
             guard count > 0 else { return }
             let slot = size.width / CGFloat(count)
-            let gap: CGFloat = slot >= 6 ? 2 : slot >= 3 ? 1 : 0
+            let gap: CGFloat = slot >= 6 ? 2 : slot >= 2 ? 1 : 0
             let corner: CGFloat = slot >= 6 ? 2 : 0
             for index in 0..<count {
                 let x = CGFloat(index) * slot + gap / 2

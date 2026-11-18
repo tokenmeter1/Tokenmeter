@@ -39,8 +39,10 @@ Flickable {
     readonly property bool live: report !== null && report.online === true && stats !== null
     readonly property var info: stats ? stats.info : ({})
     readonly property var cpu: stats ? stats.cpu : ({ cores: [] })
-    // GPU cores, capped so a many-card machine still draws bars a pixel wide.
-    readonly property int gpuCores: Math.min(512, info.gpuCores || 0)
+    // GPU cores, and the bars drawn for them: at most 80, so a big card (an RTX 5090 has 170) still shows
+    // separate lines, each then standing for a few cores.
+    readonly property int gpuCores: info.gpuCores || 0
+    readonly property int gpuBars: Math.min(80, gpuCores)
     readonly property var gpu: stats && stats.gpu ? stats.gpu : null
     readonly property var memory: stats ? stats.memory : ({})
     readonly property var thermals: stats ? stats.thermals : ({})
@@ -512,10 +514,10 @@ Flickable {
                         visible: page.gpuCores > 0
                         Layout.fillWidth: true; implicitHeight: 56
                         readonly property real load: page.gpu && Format.has(page.gpu.percent) ? page.gpu.percent : 0
-                        readonly property real slot: page.gpuCores > 0 ? width / page.gpuCores : 0
-                        readonly property real gap: slot >= 6 ? 3 : slot >= 3 ? 1 : 0
+                        readonly property real slot: page.gpuBars > 0 ? width / page.gpuBars : 0
+                        readonly property real gap: slot >= 6 ? 3 : slot >= 2 ? 1 : 0
                         Repeater {
-                            model: page.gpuCores
+                            model: page.gpuBars
                             Rectangle {
                                 x: index * gpuCoreRow.slot + gpuCoreRow.gap / 2
                                 width: Math.max(1, gpuCoreRow.slot - gpuCoreRow.gap); height: gpuCoreRow.height
