@@ -39,10 +39,15 @@ struct EngineDetails: View {
             || extras.toolParsing != nil || !requests.isEmpty
     }
 
+    /// The width of every panel in the grid, padding included.
+    static let panelWidth: CGFloat = 200
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let speculation = extras.speculation { SpeculationPanel(speculation: speculation).detailPanel() }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 14, alignment: .top)], spacing: 14) {
+            // Each panel is a fixed, narrow box, so several sit side by side and a lone panel doesn't stretch.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: EngineDetails.panelWidth, maximum: EngineDetails.panelWidth), spacing: 12, alignment: .top)],
+                      alignment: .leading, spacing: 12) {
                 if requests.contains(where: { $0.tokensPerSecond > 0 }) {
                     RequestTrend(title: "Decode Throughput", unit: "tok/s", values: requests.map(\.tokensPerSecond),
                                  format: { String(format: "%.1f", $0) }).detailPanel()
@@ -70,7 +75,7 @@ struct EngineDetails: View {
 
 private extension View {
     func detailPanel() -> some View {
-        padding(14)
+        padding(12)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.03)))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.07)))
@@ -308,10 +313,9 @@ private struct ContextWindowPanel: View {
             }
             .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
             StackedBar(parts: [(Double(request.cached), Tone.blueSoft), (Double(fresh), Tone.blue), (Double(request.output), Tone.violet)])
-            HStack(spacing: 10) {
-                key("cached", compactTokens(request.cached), Tone.blueSoft)
-                key("fresh prefill", compactTokens(fresh), Tone.blue)
-                key("reply", compactTokens(request.output), Tone.violet)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { keys(fresh) }
+                VStack(alignment: .leading, spacing: 4) { keys(fresh) }
             }
             if let messages = request.messages {
                 DetailRow(label: "Messages", value: messages.formatted())
@@ -320,6 +324,12 @@ private struct ContextWindowPanel: View {
                 DetailRow(label: "Thinking tokens", value: thinking.formatted())
             }
         }
+    }
+
+    @ViewBuilder private func keys(_ fresh: Int) -> some View {
+        key("cached", compactTokens(request.cached), Tone.blueSoft)
+        key("fresh prefill", compactTokens(fresh), Tone.blue)
+        key("reply", compactTokens(request.output), Tone.violet)
     }
 
     private func key(_ label: String, _ value: String, _ color: Color) -> some View {
@@ -400,22 +410,31 @@ private struct CachePanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             PanelTitle(text: "KV Cache")
-            HStack(spacing: 6) {
-                if let source = cache.source { Badge(text: "\(source.uppercased()) CACHE", color: Tone.blue) }
-                if let hit = cache.hit { Badge(text: hit ? "SESSION HIT" : "MISS", color: hit ? Tone.green : Tone.amber) }
-                if cache.ssdHit == true { Badge(text: "SSD HIT", color: Tone.green) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { badges }
+                VStack(alignment: .leading, spacing: 4) { badges }
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in DetailRow(label: row.0, value: row.1) }
             if let used = cache.diskBytes, let limit = cache.diskLimitBytes, limit > 0 {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("SSD cache").font(.caption).foregroundStyle(.secondary)
-                    HStack(spacing: 8) {
-                        ProgressView(value: min(1, used / limit)).tint(Tone.blue)
-                        Text(String(format: "%.1f / %.0f GB", used / 1_073_741_824, limit / 1_073_741_824)).font(.caption.monospacedDigit()).fixedSize()
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text("SSD cache").foregroundStyle(.secondary)
+                        Spacer(minLength: 8)
+                        Text(String(format: "%.1f / %.0f GB", used / 1_073_741_824, limit / 1_073_741_824)).monospacedDigit().fontWeight(.medium)
                     }
+                    .font(.caption)
+                    ProgressView(value: min(1, used / limit)).tint(Tone.blue)
                 }
             }
         }
+    }
+}
+
+private extension CachePanel {
+    @ViewBuilder var badges: some View {
+        if let source = cache.source { Badge(text: "\(source.uppercased()) CACHE", color: Tone.blue) }
+        if let hit = cache.hit { Badge(text: hit ? "SESSION HIT" : "MISS", color: hit ? Tone.green : Tone.amber) }
+        if cache.ssdHit == true { Badge(text: "SSD HIT", color: Tone.green) }
     }
 }
 

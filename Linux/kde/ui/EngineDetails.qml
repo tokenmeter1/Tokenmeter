@@ -26,7 +26,9 @@ Card {
     readonly property var cache: extras.cache || null
     readonly property var parsing: extras.toolParsing || null
     readonly property var breakdown: extras.decodeBreakdown || []
-    readonly property int columns: Math.max(1, Math.floor((width - 40 + 14) / 260))
+    // Every panel in the grid is a fixed, narrow box, so several sit side by side and a lone one doesn't stretch.
+    readonly property int panelWidth: 200
+    readonly property int columns: Math.max(1, Math.floor((width - 40 + 12) / (panelWidth + 12)))
 
     function percent(share) { return (share * 100).toFixed(0) + "%" }
     function ms(value) { return Format.has(value) ? Format.duration(value / 1000) : "—" }
@@ -49,7 +51,7 @@ Card {
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.08) }
     }
-    component Panel: Card { padding: 14; Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop }
+    component Panel: Card { padding: 12; Layout.preferredWidth: details.panelWidth; Layout.maximumWidth: details.panelWidth; Layout.alignment: Qt.AlignTop }
     component Key: Row {
         property string label
         property string value
@@ -176,7 +178,7 @@ Card {
             Layout.fillWidth: true
             visible: !details.folded && (details.requests.length > 0 || details.breakdown.length > 0 || !!details.cache || !!details.parsing)
             columns: details.columns
-            columnSpacing: 14; rowSpacing: 14
+            columnSpacing: 12; rowSpacing: 12
 
             Panel {
                 id: decodePanel
@@ -312,12 +314,24 @@ Card {
                         }
                         Row2 { label: modelData[0]; value: modelData[1] }
                     }
-                    Meter {
-                        Layout.fillWidth: true
+                    // The SSD tier: its figure on the label's line and the bar below, to fit the narrow panel.
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 5
                         visible: Format.has(cachePanel.c.diskBytes) && cachePanel.c.diskLimitBytes > 0
-                        title: "SSD cache"; tint: details.tones.blue
-                        fraction: cachePanel.c.diskLimitBytes > 0 ? cachePanel.c.diskBytes / cachePanel.c.diskLimitBytes : 0
-                        value: cachePanel.c.diskLimitBytes > 0 ? (cachePanel.c.diskBytes / 1073741824).toFixed(1) + " / " + (cachePanel.c.diskLimitBytes / 1073741824).toFixed(0) + " GB" : ""
+                        readonly property real fraction: cachePanel.c.diskLimitBytes > 0 ? Math.min(1, cachePanel.c.diskBytes / cachePanel.c.diskLimitBytes) : 0
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { text: "SSD cache"; font.pixelSize: 11; opacity: 0.65; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Label {
+                                text: cachePanel.c.diskLimitBytes > 0 ? (cachePanel.c.diskBytes / 1073741824).toFixed(1) + " / " + (cachePanel.c.diskLimitBytes / 1073741824).toFixed(0) + " GB" : ""
+                                font.pixelSize: 11; font.family: "monospace"; font.weight: Font.Medium
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true; height: 6; radius: 3
+                            color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12)
+                            Rectangle { width: parent.parent.fraction * parent.width; height: parent.height; radius: 3; color: details.tones.blue }
+                        }
                     }
                 }
             }
