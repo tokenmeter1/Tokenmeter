@@ -68,18 +68,22 @@ and lays the cards out.
 They run without a service on the sample answers in `kde/mock`:
 
     cd Linux/kde
-    QML_XHR_ALLOW_FILE_READ=1 qml6 app/main.qml -- --mock "file://$PWD/mock"
-    QML_XHR_ALLOW_FILE_READ=1 qml6 app/main.qml -- --mock "file://$PWD/mock" --page usage
+    export QT_QUICK_CONTROLS_STYLE=RoomStyle QML_IMPORT_PATH="$PWD/ui" QML_XHR_ALLOW_FILE_READ=1
+    qml6 app/main.qml -- --mock "file://$PWD/mock"
+    qml6 app/main.qml -- --mock "file://$PWD/mock" --page usage
 
 `--page` takes `monitor`, `usage`, `performance`, `sessions`, `lab`, `gizmo`, `room`, `engines` or `settings`, or `server:here` and `dig:here` for this machine's Servers and Dig Deeper pages. Each sample file is named
 after its route (`mock/gizmo.json` for `GET /gizmo`); sample data can't be changed, so switches and buttons that
 change a setting do nothing there.
 
 (`qml6` is `qml-qt6` or `/usr/lib/qt6/bin/qml` on some distributions.) The pages use only Qt Quick and Qt Quick
-Controls and take their colours from the palette, so they follow the Plasma colour scheme in the app and the
-Plasma theme in the widget. The state colours (violet answering, blue loading, green healthy, amber warning, red
-serious, grey not running) come from `Format.tones(palette.window)` in `kde/ui/Format.js`: the Machine Room's
-own on a dark scheme, a deeper shade of each on a light one. The Machine Room page itself is always dark.
+Controls. Every page of the window wears the Machine Room's colours, whatever the Plasma colour scheme: `app/main.qml`
+gives the window the Room's navy palette (`Format.room` in `kde/ui/Format.js`), panels are `Card`s in the Room's
+surface colour, and `QT_QUICK_CONTROLS_STYLE=RoomStyle` draws buttons, fields, switches and menus as the Room
+does (`kde/ui/RoomStyle`, Fusion underneath; without it the pages still take the palette, in plain Fusion or
+your desktop's controls). The state colours (violet answering, blue loading, green healthy, amber warning, red
+serious, grey not running) come from `Format.tones(palette.window)`. The widget keeps following the Plasma theme,
+since Plasma draws its pop-up, with the same state colours (a deeper shade of each on a light theme).
 
 To try the widget without installing it, copy `kde/ui` to `kde/plasmoid/contents/ui/shared` and run
 `plasmoidviewer -a kde/plasmoid` (from the `plasma-sdk` package).

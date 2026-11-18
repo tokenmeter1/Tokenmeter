@@ -13,6 +13,31 @@ ApplicationWindow {
     visible: true
     title: "Tokenmeter"
 
+    // Every page wears the Machine Room's colours, whatever the desktop's theme: the window hands them to every
+    // control as its palette, and pages that colour themselves from `palette` follow.
+    readonly property var room: Format.room
+    color: room.background
+    palette.window: room.background
+    palette.windowText: room.ink
+    palette.base: room.field
+    palette.alternateBase: room.surface
+    palette.text: room.ink
+    palette.button: room.raised
+    palette.buttonText: room.ink
+    palette.brightText: "#ffffff"
+    palette.highlight: room.accent
+    palette.highlightedText: room.onAccent
+    palette.placeholderText: room.faint
+    palette.toolTipBase: room.raised
+    palette.toolTipText: room.ink
+    palette.link: room.accent
+    palette.linkVisited: Format.darkTones.lilac
+    palette.light: "#2c3850"
+    palette.midlight: "#253046"
+    palette.mid: "#1c2536"
+    palette.dark: "#0a0f1a"
+    palette.shadow: "#05080f"
+
     // "monitor", "usage", "performance", "gizmo", "room", "engines", "settings", a saved engine's id for that engine's
     // own Usage page, the key of an engine saved on another machine ("remote:<machine>/<id>"), or a machine of
     // the Servers section ("server:here", or "server:" and the address it was added by), or that machine's Dig Deeper
@@ -44,8 +69,17 @@ ApplicationWindow {
         highlighted: window.current === page
         onClicked: window.current = page
         leftPadding: 16
+        rightPadding: 16
+        implicitHeight: 28
+        // Like the Machine Room's lens tabs: the chosen row lit in ink, with the Room's blue at its edge.
+        contentItem: Label {
+            text: parent.text; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
+            color: parent.highlighted ? window.room.ink : window.room.soft
+            font.weight: parent.highlighted ? Font.DemiBold : Font.Normal
+        }
         background: Rectangle {
-            color: parent.highlighted ? palette.highlight : parent.hovered ? Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.06) : "transparent"
+            color: parent.highlighted ? Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.1) : parent.hovered ? Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.05) : "transparent"
+            Rectangle { visible: parent.parent.highlighted; width: 3; height: parent.height; color: window.room.accent }
         }
     }
 
@@ -56,7 +90,7 @@ ApplicationWindow {
         Rectangle {
             Layout.fillHeight: true
             Layout.preferredWidth: 215
-            color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.03)
+            color: window.room.sidebar
 
             ColumnLayout {
                 anchors.fill: parent
@@ -86,7 +120,7 @@ ApplicationWindow {
                 SidebarRow { Layout.fillWidth: true; page: "gizmo"; text: "Gizmo" }
 
                 Label {
-                    text: "ENGINES"; font.pixelSize: 10; font.weight: Font.DemiBold; opacity: 0.5
+                    text: "ENGINES"; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
                     Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
                     visible: backend.engines.length + backend.sharedEngines.length > 0
                 }
@@ -104,13 +138,13 @@ ApplicationWindow {
                         RemoteMark {
                             anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
                             from: modelData.machineName
-                            tint: row.highlighted ? palette.highlightedText : palette.text
+                            tint: window.room.ink
                         }
                     }
                 }
                 // This computer first, then the machines added under Other Machines, each with whether it answers.
                 Label {
-                    text: "SERVERS"; font.pixelSize: 10; font.weight: Font.DemiBold; opacity: 0.5
+                    text: "SERVERS"; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
                     Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
                 }
                 Repeater {
@@ -131,7 +165,7 @@ ApplicationWindow {
                 }
                 // Last, like the Mac's App section: managing engines, then Settings.
                 Label {
-                    text: "APP"; font.pixelSize: 10; font.weight: Font.DemiBold; opacity: 0.5
+                    text: "APP"; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
                     Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
                 }
                 SidebarRow { Layout.fillWidth: true; page: "engines"; text: "Engines" }
@@ -157,7 +191,7 @@ ApplicationWindow {
                     }
                 }
             }
-            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.1) }
+            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: window.room.line }
         }
 
         StackLayout {

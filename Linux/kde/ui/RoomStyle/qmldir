@@ -1,0 +1,16 @@
+module RoomStyle
+# Tokenmeter's controls in the Machine Room's look: rounded, flat, ink on navy, the Room's blue for what is chosen.
+# The window opens with QT_QUICK_CONTROLS_STYLE=RoomStyle and this folder's parent on the import path; any control
+# not drawn here is Fusion's, in the palette main.qml sets.
+import QtQuick.Controls.Fusion auto
+Button 6.0 Button.qml
+ToolButton 6.0 ToolButton.qml
+ComboBox 6.0 ComboBox.qml
+TextField 6.0 TextField.qml
+CheckBox 6.0 CheckBox.qml
+Switch 6.0 Switch.qml
+ScrollBar 6.0 ScrollBar.qml
+ToolTip 6.0 ToolTip.qml
+Dialog 6.0 Dialog.qml
+Popup 6.0 Popup.qml
+Menu 6.0 Menu.qml

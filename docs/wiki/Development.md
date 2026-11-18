@@ -68,7 +68,7 @@ The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scri
 
 ## Screenshots
 
-The images in `docs/images` are shown in the README and this wiki. Mac screenshots are always taken in the dark theme. The Linux ones are the KDE app rendered in Breeze Dark from the sample answers in `Linux/kde/mock` (see [Linux/README.md](../../Linux/README.md#the-pages)); keep new ones dark too.
+The images in `docs/images` are shown in the README and this wiki. Mac screenshots are always taken in the dark theme. The Linux ones are the KDE app rendered from the sample answers in `Linux/kde/mock` with `QT_QUICK_CONTROLS_STYLE=RoomStyle` (see [Linux/README.md](../../Linux/README.md#the-pages)); the window always wears the Machine Room's colours, so no dark colour scheme is needed.
 
 ## Adding an engine
 
