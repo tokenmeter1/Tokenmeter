@@ -266,10 +266,11 @@ enum RoomReplay {
 final class RoomReplayStore {
     static let shared = RoomReplayStore()
 
+    /// This machine's own frames of the day, and the day with the connected machines' put in (`RoomBackfill`),
+    /// worked out again when either changes.
     private var day: [RoomFrame] = []
     private var loaded = false
-    /// The other machines' frames the day was read with: when more arrive, it is read again.
-    private var borrowedVersion = 0
+    private var together: (count: Int, last: Date?, version: Int, frames: [RoomFrame])?
     private var marked: (frames: Int, last: Date?, slot: Int, timeline: RoomReplay.Timeline)?
 
     private init() {}
@@ -278,19 +279,29 @@ final class RoomReplayStore {
     /// one, since that frame still stood when the span began.
     func frames(now: Date = Date()) -> [RoomFrame] {
         let from = now.addingTimeInterval(-RoomReplay.span)
-        if loaded, borrowedVersion != RoomRecorder.shared.borrowedVersion { loaded = false }
         if loaded {
             let latest = day.last?.at ?? .distantPast
             day += RoomRecorder.shared.recent.filter { $0.at > latest }
         } else {
             // A day more than the span, so the frame standing at its start is among them.
-            day = RoomRecorder.shared.frames(from: from.addingTimeInterval(-RoomReplay.span), to: now)
-            borrowedVersion = RoomRecorder.shared.borrowedVersion
+            day = RoomRecorder.shared.ownFrames(from: from.addingTimeInterval(-RoomReplay.span), to: now)
             loaded = true
         }
         let standing = (day.lastIndex { $0.at < from } ?? 0)
         if standing > 0 { day.removeFirst(standing) }
-        return day
+        let version = RoomRecorder.shared.borrowedVersion
+        if let together, together.count == day.count, together.last == day.last?.at, together.version == version {
+            return trimmed(together.frames, from: from)
+        }
+        let frames = RoomRecorder.shared.combined(day)
+        together = (day.count, day.last?.at, version, frames)
+        return trimmed(frames, from: from)
+    }
+
+    /// The frames from the one standing at `from` on.
+    private func trimmed(_ frames: [RoomFrame], from: Date) -> [RoomFrame] {
+        guard let standing = frames.lastIndex(where: { $0.at < from }), standing > 0 else { return frames }
+        return Array(frames[standing...])
     }
 
     /// The scrubber for now. Worked out again only when a frame was added or half a minute has passed.

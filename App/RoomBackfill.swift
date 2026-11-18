@@ -3,15 +3,16 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Fills the stretches this machine's Tokenmeter wasn't running with what the connected machines recorded of
-/// themselves then, so the Machine Room's replay (and the request log, see `FleetStore.requests`) has no hole
-/// where another machine was watching all along.
+/// One Machine Room history for all the connected machines: each machine's replay shows every machine that
+/// shares its history as that machine recorded itself, so a stretch one Tokenmeter wasn't running (or a
+/// machine added only lately) is there all the same. The request log does the same for the stretches this
+/// machine wasn't running (see `FleetStore.requests`).
 ///
 /// A machine that shares its usage history also answers `GET /shared/room?from=&to=` with the Machine Room
-/// frames it recorded of itself between two times (`SharedRoom`). When a machine comes back and finds a
-/// stretch it has no frames of (`downtime`), it asks each connected machine for that stretch, keeps the
-/// answers beside its own recording (`RoomRecorder.borrow`) and puts them into the gap when the frames are
-/// read (`compose`). Its own frames are never changed, and frames that were filled in are never handed on.
+/// frames it recorded of itself between two times (`SharedRoom`). Each machine keeps the last day of every
+/// connected machine's frames beside its own recording (`RoomRecorder.borrow`), fetching only what is new,
+/// and puts them together when the frames are read (`compose`). Its own frames are never changed, and only a
+/// machine's own frames are ever handed on.
 enum RoomBackfill {
     /// How far back a stretch is asked for: as far as the replay's scrubber reaches.
     static let reach: TimeInterval = RoomReplay.span
@@ -59,47 +60,65 @@ enum RoomBackfill {
         }
     }
 
-    // MARK: Putting them into the gaps
+    // MARK: Putting them together
 
-    /// This machine's frames with each stretch it wasn't recording filled in. A filled moment starts from this
-    /// machine's last frame before the stretch with everything in it stopped (this machine wasn't recording,
-    /// so nothing it watched is known), then takes each connected machine's own plot and buildings from the
-    /// frame that machine had last written. A machine that had gone quiet itself by then is left stopped, and
-    /// a moment no machine recorded stays a gap.
-    static func compose(own: [RoomFrame], borrowed: [String: [RoomFrame]], downtime: [DateInterval]) -> [RoomFrame] {
-        var frames = own
-        let sources = borrowed.keys.sorted()
-        for gap in downtime {
-            guard let base = own.last(where: { $0.at <= gap.start }) else { continue }
-            let stopped = stopped(base)
-            var times: Set<Date> = []
+    /// Every machine's own recording in one timeline. At each moment any machine wrote a frame, this machine's
+    /// frame stands for itself (and for any machine that doesn't share), and each connected machine that
+    /// shares is drawn from its own recording: that machine was watching itself all along, while this one only
+    /// saw it while both were running and connected. Where this machine wasn't recording (`downtime`, or a
+    /// silence after a frame with something running, or before its first frame) it is greyed out and the
+    /// moment says whose recordings fill it (`filled`). A machine whose own recording had gone quiet by then
+    /// keeps what this machine saw of it, and a moment nobody recorded stays a gap.
+    static func compose(own: [RoomFrame], borrowed: [String: [RoomFrame]], downtime: [DateInterval],
+                        here: String = "This machine") -> [RoomFrame] {
+        let sources = borrowed.keys.sorted().filter { !(borrowed[$0] ?? []).isEmpty }
+        guard !sources.isEmpty else { return own }
+        var times = Set(own.map(\.at))
+        for address in sources { for frame in borrowed[address] ?? [] { times.insert(frame.at) } }
+        let alone = RoomFrame.Plot(id: "here", name: here, online: false)
+        var mine = -1
+        var theirs = Dictionary(uniqueKeysWithValues: sources.map { ($0, -1) })
+        var gap = 0
+        var frames: [RoomFrame] = []
+        frames.reserveCapacity(times.count)
+        for at in times.sorted() {
+            // The frame each machine had last written by then.
+            while mine + 1 < own.count, own[mine + 1].at <= at { mine += 1 }
             for address in sources {
-                for frame in borrowed[address] ?? [] where frame.at > gap.start && frame.at < gap.end { times.insert(frame.at) }
+                let list = borrowed[address] ?? []
+                var index = theirs[address] ?? -1
+                while index + 1 < list.count, list[index + 1].at <= at { index += 1 }
+                theirs[address] = index
             }
-            // What the machines had last written stands at the start of the stretch.
-            times.insert(gap.start.addingTimeInterval(1))
-            for at in times.sorted() where at < gap.end {
-                var moment = stopped
-                moment.at = at
-                var names: [String] = []
-                for address in sources {
-                    guard let theirs = borrowed[address]?.last(where: { $0.at <= at }) else { continue }
-                    // That machine wasn't recording either by then.
-                    if theirs.anythingOnline, at.timeIntervalSince(theirs.at) > RoomReplay.silence { continue }
-                    if at.timeIntervalSince(theirs.at) > gap.duration + RoomReplay.silence { continue }
-                    for plot in theirs.plots {
-                        if let place = moment.plots.firstIndex(where: { $0.id == plot.id }) { moment.plots[place] = plot } else { moment.plots.append(plot) }
-                    }
-                    moment.facilities.removeAll { $0.id.hasPrefix(address + "|") }
-                    moment.facilities += theirs.facilities
-                    if let name = theirs.plots.first?.name, !names.contains(name) { names.append(name) }
+            while gap < downtime.count, downtime[gap].end <= at { gap += 1 }
+            let down = gap < downtime.count && downtime[gap].start < at
+            let last = mine >= 0 ? own[mine] : nil
+            let recorded = last.map { !down && !($0.anythingOnline && at.timeIntervalSince($0.at) > RoomReplay.silence) } ?? false
+            var nobody = RoomFrame(CampusState(at: at))
+            nobody.plots = [alone]
+            var moment = recorded ? last! : stopped(last ?? nobody)
+            moment.at = at
+            moment.start = nil
+            moment.filled = nil
+            var names: [String] = []
+            for address in sources {
+                guard let index = theirs[address], index >= 0, let frame = borrowed[address]?[index] else { continue }
+                // That machine wasn't recording itself by then.
+                if frame.anythingOnline, at.timeIntervalSince(frame.at) > RoomReplay.silence { continue }
+                for plot in frame.plots {
+                    if let place = moment.plots.firstIndex(where: { $0.id == plot.id }) { moment.plots[place] = plot } else { moment.plots.append(plot) }
                 }
+                moment.facilities.removeAll { $0.id.hasPrefix(address + "|") }
+                moment.facilities += frame.facilities
+                if let name = frame.plots.first?.name, !names.contains(name) { names.append(name) }
+            }
+            if !recorded {
                 guard !names.isEmpty else { continue }
                 moment.filled = names.joined(separator: ", ")
-                frames.append(moment)
             }
+            frames.append(moment)
         }
-        return frames.sorted { $0.at < $1.at }
+        return frames
     }
 
     /// A frame with every machine stopped and every building shut: what is known of a moment nobody here recorded.
@@ -166,48 +185,46 @@ struct SharedRoom: Codable {
 
 // MARK: - Asking for them
 
-/// Asks the connected machines for the stretches this one wasn't recording, once each, after they have sent
-/// their history (so only machines that share it are asked). Called by `FleetStore` with each history.
+/// Keeps each connected machine's own recording of the last day: the whole day the first time, then what it
+/// recorded since, with each history (so only machines that share it are asked). Called by `FleetStore`.
 @MainActor
 final class RoomBackfillStore {
     static let shared = RoomBackfillStore()
-    /// How long to wait before asking a machine again for a stretch it didn't answer.
+    /// How long to wait before asking a machine again when it didn't answer (an older version, say).
     static let retry: TimeInterval = 300
 
-    /// "address|start of the stretch": asked and answered.
-    private var done: Set<String> = []
-    /// "address|start": when it was last asked without an answer.
+    /// When each machine was last asked without an answer.
     private var tried: [String: Date] = [:]
     private var asking: Set<String> = []
 
     private init() {}
 
     func check(_ address: String, now: Date = Date()) {
-        let gaps = RoomRecorder.shared.downtime(now: now).filter { $0.end > now.addingTimeInterval(-RoomBackfill.reach) }
-        for gap in gaps {
-            let key = "\(address)|\(Int(gap.start.timeIntervalSince1970))"
-            guard !done.contains(key), !asking.contains(key) else { continue }
-            if let last = tried[key], now.timeIntervalSince(last) < Self.retry { continue }
-            asking.insert(key)
-            let from = max(gap.start, now.addingTimeInterval(-RoomBackfill.reach))
-            Task { [weak self] in
-                let answer = await Self.fetch(address, from: from, to: gap.end)
-                guard let self else { return }
-                self.asking.remove(key)
-                guard let answer, FleetStore.shared.peers.contains(where: { $0.address == address }) else {
-                    self.tried[key] = Date()
-                    return
-                }
-                self.done.insert(key)
-                RoomRecorder.shared.borrow(RoomBackfill.translate(answer.frames, address: address), from: address, during: gap)
+        guard !asking.contains(address) else { return }
+        if let last = tried[address], now.timeIntervalSince(last) < Self.retry { return }
+        let start = now.addingTimeInterval(-RoomBackfill.reach)
+        // What it sent before stands; only the frames after its latest are asked for.
+        let known = RoomRecorder.shared.borrowedFrames(address).last?.at
+        let from = max(start, known.map { $0.addingTimeInterval(0.001) } ?? start)
+        asking.insert(address)
+        Task { [weak self] in
+            let answer = await Self.fetch(address, from: from, to: now)
+            guard let self else { return }
+            self.asking.remove(address)
+            guard let answer, FleetStore.shared.peers.contains(where: { $0.address == address }) else {
+                self.tried[address] = Date()
+                return
             }
+            self.tried[address] = nil
+            // The standing frame comes back with each answer; it is already kept.
+            let frames = RoomBackfill.translate(answer.frames, address: address).filter { known == nil || $0.at > known! }
+            RoomRecorder.shared.borrow(frames, from: address, now: now)
         }
     }
 
-    /// Forgets what was asked of a machine and what it sent, when it is removed.
+    /// Forgets what a machine sent, when it is removed.
     func forget(_ address: String) {
-        done = done.filter { !$0.hasPrefix(address + "|") }
-        tried = tried.filter { !$0.key.hasPrefix(address + "|") }
+        tried[address] = nil
         RoomRecorder.shared.forget(address)
     }
 
@@ -215,7 +232,7 @@ final class RoomBackfillStore {
         guard let status = FleetStore.url(for: address), var parts = URLComponents(url: status, resolvingAgainstBaseURL: false) else { return nil }
         parts.path = SharedRoom.path
         parts.queryItems = [URLQueryItem(name: "from", value: String(format: "%.3f", from.timeIntervalSince1970)),
-                            URLQueryItem(name: "to", value: String(format: "%.3f", to.timeIntervalSince1970))]
+                            URLQueryItem(name: "to", value: String(format: "%.3f", to.timeIntervalSince1970 + 60))]
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 20

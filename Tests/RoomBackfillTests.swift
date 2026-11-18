@@ -56,11 +56,11 @@ extension Tests {
         var running = named[0]
         running.at = at(182)
         let borrowed = ["studio.local": [before, named[0], later, running]]
-        let filled = RoomBackfill.compose(own: own, borrowed: borrowed, downtime: [down[0]])
+        let filled = RoomBackfill.compose(own: own, borrowed: borrowed, downtime: [down[0]], here: "Forge")
+        equal(filled.map(\.at), [0, 50, 60, 90, 150, 180, 182, 185, 260, 265].map(at), "a moment at every frame any machine wrote")
         let added = filled.filter { $0.filled != nil }
-        equal(added.map(\.at), [at(60).addingTimeInterval(1), at(90), at(150)], "a filled moment at each of Studio's frames, from the start")
-        equal(filled.count, own.count + added.count, "this machine's own frames are all kept")
-        equal(filled.map(\.at), filled.map(\.at).sorted(), "in time order")
+        // At 50 minutes this machine's last frame, with something running, was 50 minutes old: not recorded either.
+        equal(added.map(\.at), [at(50), at(90), at(150)], "filled where this machine wasn't recording and Studio was")
         let mid = added[1]
         equal(mid.filled, "Studio", "says whose recording it is")
         equal(mid.plots.map(\.id), ["here", "studio.local"], "the same plots, in the same places")
@@ -69,10 +69,23 @@ extension Tests {
         equal(mid.facilities.first { $0.id.hasPrefix("here|") }?.state, "offline", "this machine's buildings shut")
         equal(mid.facilities.first { $0.id.hasPrefix("here|") }?.tps, nil, "with no figures")
         equal(mid.facilities.filter { $0.id.hasPrefix("studio.local|") }.map(\.tps), [55], "Studio's building from its frame")
-        equal(added[0].facilities.filter { $0.id.hasPrefix("studio.local|") }.map(\.tps), [30],
-              "at the start, Studio as it had last recorded itself")
         equal(added[2].facilities.filter { $0.id.hasPrefix("studio.local|") }.map(\.tps), [12], "and its later frame")
-        expect(!filled.contains { $0.filled != nil && $0.at >= at(180) }, "nothing filled in once Tokenmeter ran again")
+        // While both ran, Studio still comes from its own recording.
+        let both = filled.first { $0.at == at(60) }
+        equal(both?.filled, nil, "a moment this machine recorded is its own")
+        equal(both?.plots.first { $0.id == "here" }?.online, true, "with this machine as it recorded itself")
+        equal(both?.facilities.filter { $0.id.hasPrefix("studio.local|") }.map(\.tps), [30], "and Studio from Studio's recording")
+        let after = filled.first { $0.at == at(185) }
+        equal(after?.facilities.filter { $0.id.hasPrefix("studio.local|") }.map(\.tps), [55], "Studio's latest frame, three minutes old")
+        let stale = filled.first { $0.at == at(260) }
+        equal(stale, own[4], "Studio's recording long gone quiet: this machine's own view of it stands")
+        equal(filled.first { $0.at == at(180) }, { var f = own[2]; f.start = nil; return f }(), "and its own frames, unmarked")
+        // A machine added only lately: this machine has no frame at all before its first.
+        let late = RoomBackfill.compose(own: [own[2]], borrowed: borrowed, downtime: [], here: "Forge")
+        equal(late.first?.at, at(50), "Studio's earlier recording is there")
+        equal(late.first?.plots.map(\.id), ["here", "studio.local"], "with this machine, greyed out")
+        equal(late.first?.plots.first?.name, "Forge", "under its name")
+        equal(late.first?.filled, "Studio", "filled from Studio")
 
         // A machine that went quiet itself partway through: moments after that stay unrecorded.
         let quiet = RoomBackfill.compose(own: own, borrowed: ["studio.local": [named[0]]], downtime: [down[0]])
@@ -90,6 +103,7 @@ extension Tests {
         equal(replayed.state.plots.first { $0.id == "here" }?.online, false, "and this machine greyed out")
         let ownMoment = RoomReplay.moment(at: at(183), frames: filled)
         equal(ownMoment.filled, nil, "this machine's own moments are its own")
+        equal(ownMoment.state.plots.map(\.online), [true, true], "both machines up")
         // A stretch nobody recorded is still a gap.
         let nobody = RoomBackfill.compose(own: own, borrowed: [:], downtime: down)
         equal(nobody, own, "nothing borrowed, nothing filled")
