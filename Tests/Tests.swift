@@ -53,6 +53,7 @@ enum Tests {
         battles()
         machineRoom()
         facilities()
+        confidence()
         campusScene()
         roomDrawer()
         roomInside()
@@ -336,7 +337,9 @@ enum Tests {
         let json = report.json()
         let text = String(decoding: json, as: UTF8.self)
         expect(text.contains("\"schema\":1"), "schema in the JSON")
-        expect(!text.contains("promptTPS"), "a figure that isn't reported is left out")
+        // The figure's name still appears among the grades (saying why it is missing), never with a value.
+        expect(!text.contains("\"promptTPS\":0") && !text.contains("\"promptTPS\":null"), "a figure that isn't reported is left out")
+        expect(text.contains("\"promptTPS\":{"), "and its grade says why")
         expect(text.contains("2023-11-14T22:13:20Z"), "ISO 8601 time")
         equal(try? StatusReport.decoder.decode(StatusReport.self, from: json), report, "JSON round trip")
 

@@ -54,6 +54,8 @@ Flickable {
     }
     readonly property var chosenOnline: chosen.filter(function (c) { return c.server.status === "online" })
     readonly property real throughput: total("generationTPS")
+    // A total with how it is known: null unless every online server reported it (Format.total).
+    function known(field) { return Format.total(chosen.map(function (c) { return c.server }), field) }
     readonly property var slots: {
         var busy = 0, all = 0
         for (var i = 0; i < chosenOnline.length; i++) {
@@ -172,11 +174,27 @@ Flickable {
                 width: parent.width
                 spacing: 28
                 Stat { title: "Servers Online"; valueSize: 22; value: page.chosenOnline.length + "/" + page.chosen.length; tint: page.chosenOnline.length > 0 ? page.tones.green : palette.text }
-                Stat { title: "Total Throughput"; valueSize: 22; value: page.throughput.toFixed(1); unit: "tok/s" }
-                Stat { title: "Tokens Generated"; valueSize: 22; value: Format.compactTokens(page.total("tokensGenerated")) }
-                Stat { title: "Prompt Tokens"; valueSize: 22; value: Format.compactTokens(page.total("promptTokens")) }
-                Stat { title: "Active Requests"; valueSize: 22; value: String(page.total("activeRequests")) }
-                Stat { title: "Deferred Requests"; valueSize: 22; value: String(page.total("deferredRequests")) }
+                // Each total is a dash, never a zero, unless every online server reported its part.
+                Stat {
+                    readonly property var sum: page.known("generationTPS")
+                    title: "Total Throughput"; valueSize: 22; value: Format.fixed(sum.value, 1); unit: "tok/s"; figure: sum.figure
+                }
+                Stat {
+                    readonly property var sum: page.known("tokensGenerated")
+                    title: "Tokens Generated"; valueSize: 22; value: Format.compactTokens(sum.value); figure: sum.figure
+                }
+                Stat {
+                    readonly property var sum: page.known("promptTokens")
+                    title: "Prompt Tokens"; valueSize: 22; value: Format.compactTokens(sum.value); figure: sum.figure
+                }
+                Stat {
+                    readonly property var sum: page.known("activeRequests")
+                    title: "Active Requests"; valueSize: 22; value: Format.has(sum.value) ? String(sum.value) : "—"; figure: sum.figure
+                }
+                Stat {
+                    readonly property var sum: page.known("deferredRequests")
+                    title: "Deferred Requests"; valueSize: 22; value: Format.has(sum.value) ? String(sum.value) : "—"; figure: sum.figure
+                }
                 Meter {
                     width: 150
                     property var slots: page.slots

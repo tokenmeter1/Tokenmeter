@@ -315,7 +315,14 @@ Flickable {
                             readonly property int count: evidenceCard.coverage ? evidenceCard.coverage[modelData.key] : 0
                             visible: count > 0
                             spacing: 2
-                            Label { text: modelData.label; font.pixelSize: 11; opacity: 0.6 }
+                            Row {
+                                spacing: 5
+                                ConfidenceDot {
+                                    figure: ({ grade: modelData.key, availability: { state: "reported" }, source: "", method: modelData.tip })
+                                    name: modelData.label; size: 7; anchors.verticalCenter: parent.verticalCenter
+                                }
+                                Label { text: modelData.label; font.pixelSize: 11; color: Format.grades(palette.window)[modelData.key].word }
+                            }
                             Label { text: Format.grouped(count); font.pixelSize: 18; font.bold: true }
                             Label { text: Math.round(count / Math.max(1, evidenceCard.total) * 100) + "%"; font.pixelSize: 10; opacity: 0.6 }
                             ToolTip.text: modelData.tip

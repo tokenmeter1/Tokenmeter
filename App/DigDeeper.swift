@@ -43,8 +43,8 @@ enum DigDeeper {
         var weight: Double {
             switch evidence {
             case .measured, .timed: return seconds
-            case .averaged: return seconds * 0.8
-            case .inferred: return seconds * 0.6
+            case .averaged, .calculated: return seconds * 0.8
+            case .declared, .inferred: return seconds * 0.6
             case .unknown: return 0
             }
         }

@@ -1,0 +1,105 @@
+import Foundation
+
+/// Telemetry Confidence: every figure on a server card says how it is known, or why it is missing, and a total
+/// some server can't add to is unknown rather than a sum that leaves it out.
+extension Tests {
+    static func confidence() {
+        func snapshot(_ engine: String, status: ServerSnapshot.Status = .online) -> ServerSnapshot {
+            ServerSnapshot(id: "\(engine):8080", engine: engine, model: "qwen3", port: 8080, status: status)
+        }
+
+        // MARK: A known figure carries its grade, source and method.
+        var vllm = snapshot("vLLM")
+        vllm.generationTPS = 42
+        vllm.cacheHitRate = 0.5
+        vllm.extras.firstToken = 0.31
+        var figures = Confidence.figures(of: vllm)
+        equal(figures["generationTPS"]?.grade, .averaged, "vLLM's speed is its token totals between two readings")
+        equal(figures["generationTPS"]?.availability, .reported, "it was reported")
+        equal(figures["generationTPS"]?.source, "vLLM /metrics", "it names the source")
+        equal(figures["cacheHitRate"]?.grade, .calculated, "a hit rate is arithmetic on known counts")
+        equal(figures["firstToken"]?.grade, .calculated, "a median from a histogram is calculated")
+        expect(figures["firstToken"]?.caveat?.contains("bucket") == true, "and says it is as fine as the buckets")
+        equal(figures.count, ServerFigure.allCases.count, "every figure graded")
+
+        // MARK: A missing figure says why, and never reads as known.
+        equal(figures["activeRequests"]?.availability, .unavailable, "vLLM reports it but didn't this time")
+        equal(figures["activeRequests"]?.known, false, "a missing figure isn't known")
+        equal(figures["activeRequests"]?.grade, .unknown, "and has no grade")
+        equal(figures["slots"]?.availability, .notSupported, "vLLM never reports its slot limit")
+
+        var llama = snapshot("llama.cpp")
+        llama.activeRequests = 1
+        llama.slots = 4
+        figures = Confidence.figures(of: llama)
+        if case .notEnabled(let hint)? = figures["generationTPS"]?.availability {
+            expect(hint.contains("--metrics"), "the hint says what to switch on")
+        } else {
+            expect(false, "llama.cpp's speed can be switched on")
+        }
+        equal(figures["slots"]?.grade, .measured, "llama.cpp's slot limit is its own")
+        equal(figures["firstToken"]?.availability, .notSupported, "llama.cpp doesn't time the first token")
+        expect(figures["firstToken"]?.method.contains("proxy") == true, "and the proxy can")
+
+        figures = Confidence.figures(of: snapshot("Ollama"))
+        equal(figures["generationTPS"]?.availability, .notSupported, "Ollama reports no speed")
+        equal(figures["queueWait"]?.availability, .notSupported, "nor a queue wait")
+        equal(Confidence.figures(of: snapshot("Lemonade"))["queueWait"]?.availability, .notApplicable, "Lemonade has no queue to time")
+
+        var kapitsa = snapshot("Kapitsa")
+        kapitsa.generationTPS = 30
+        kapitsa.extras.firstToken = 0.4
+        kapitsa.recentRequests = [RequestStat(id: 1, prompt: 100, cached: 0, prefillMs: 200, output: 50, decodeMs: 1000, tokensPerSecond: 50, finish: "stop", draftYield: nil)]
+        figures = Confidence.figures(of: kapitsa)
+        equal(figures["generationTPS"]?.grade, .measured, "Kapitsa's speed is its own")
+        equal(figures["firstToken"]?.grade, .calculated, "a median of finished requests is calculated")
+        equal(figures["firstToken"]?.caveat, nil, "with no caveat while it has rows")
+
+        // MARK: Only an online server is graded.
+        equal(Confidence.figures(of: snapshot("vLLM", status: .offline)).count, 0, "an offline server gets no grades")
+
+        // MARK: The status JSON carries the grades, and a reader gets them back.
+        let server = StatusReport.server(vllm)
+        equal(server.figures?["generationTPS"]?.grade, .averaged, "the report carries each figure's grade")
+        let report = StatusReport(host: "forge", time: Date(), servers: [server])
+        let decoded = try? StatusReport.decoder.decode(StatusReport.self, from: report.json())
+        equal(decoded?.servers.first?.figures?["generationTPS"], server.figures?["generationTPS"], "grades survive the JSON")
+        let older = Data(#"{"schema":1,"app":"Tokenmeter","host":"old","time":"2026-11-01T00:00:00Z","totals":{"online":1,"servers":1,"throughput":1,"tokensGenerated":0,"promptTokens":0,"activeRequests":0,"deferredRequests":0},"system":{"memoryTotalGB":0,"memoryAvailableGB":0,"memoryPressure":0,"swapUsedGB":0},"today":{"requests":0,"prompt":0,"cached":0,"output":0},"servers":[{"id":"x","engine":"vLLM","model":"m","host":"h","port":1,"status":"online","generationTPS":3}]}"#.utf8)
+        let old = try? StatusReport.decoder.decode(StatusReport.self, from: older)
+        expect(old != nil, "a report from before grades still reads")
+        equal(old?.servers.first?.figures, nil, "and its figures have no grade")
+
+        // MARK: Totals are a dash, not a partial sum or a zero.
+        var a = StatusReport.Server(id: "a", engine: "vLLM", model: "m", host: "h", port: 1, status: "online")
+        a.generationTPS = 10; a.activeRequests = 1
+        var b = StatusReport.Server(id: "b", engine: "Ollama", model: "n", host: "h", port: 2, status: "online")
+        b.activeRequests = 0
+        let totals = StatusReport.totals([a, b])
+        equal(totals.figures?["generationTPS"]?.availability, .unavailable, "one server without a speed makes the total unknown")
+        expect(totals.figures?["generationTPS"]?.method.contains("n (Ollama)") == true, "and names the server")
+        equal(totals.figures?["activeRequests"]?.grade, .calculated, "a total every server reports is calculated")
+        var c = StatusReport.server(snapshot("Lemonade"))
+        c.activeRequests = 2
+        equal(StatusReport.totals([a, c]).figures?["deferredRequests"]?.grade, .unknown, "vLLM's missing queue makes the queue total unknown")
+        var d = a
+        d.deferredRequests = 1
+        equal(StatusReport.totals([d, c]).figures?["deferredRequests"]?.grade, .calculated, "an engine with no queue has nothing to add")
+        let none = StatusReport.totals([])
+        equal(none.figures?["generationTPS"]?.availability, .notApplicable, "no server online: nothing to total")
+
+        let monitor = MonitorTotals([
+            .init(online: true, throughput: 10, tokensGenerated: 5, promptTokens: nil, activeRequests: 1, deferredRequests: nil, slots: nil),
+            .init(online: true, throughput: nil, tokensGenerated: 6, promptTokens: nil, activeRequests: 0, deferredRequests: nil, slots: nil),
+        ])
+        equal(monitor.known("throughput", monitor.throughput), nil, "the summary bar's speed is a dash")
+        equal(monitor.known("tokensGenerated", monitor.tokensGenerated), 11, "a total every server has is shown")
+        equal(MonitorTotals([]).known("activeRequests", 0), nil, "no server online: a dash, not 0")
+
+        // MARK: The grades in order, and the new ones counted as worked out.
+        expect(Evidence.calculated < Evidence.declared && Evidence.declared < Evidence.inferred, "calculated and declared rank between averaged and inferred")
+        var coverage = EvidenceCoverage()
+        coverage.add(.calculated, requests: 2)
+        coverage.add(.declared, requests: 1)
+        equal(coverage.inferred, 3, "calculated and declared count with the worked-out ones")
+    }
+}

@@ -20,6 +20,10 @@ struct StatusReport: Codable, Equatable {
         var promptTokens = 0
         var activeRequests = 0
         var deferredRequests = 0
+        /// Which of these totals are known, by figure name ("generationTPS", "tokensGenerated"…): a total some
+        /// online server can't add to is unknown, and shown as a dash rather than as a sum that leaves it out.
+        /// Left out by versions before it.
+        var figures: [String: Provenance]?
     }
 
     struct System: Codable, Equatable {
@@ -86,6 +90,10 @@ struct StatusReport: Codable, Equatable {
         var extras: EngineExtras?
         /// The latest finished requests the engine listed, newest last; left out when it lists none.
         var requests: [RequestStat]?
+        /// How each figure above is known, or why it is missing, by the figure's name ("generationTPS",
+        /// "firstToken"…). Only for a server that is online; left out by versions before it, whose figures then
+        /// show without a grade.
+        var figures: [String: Provenance]?
 
         var isUp: Bool { status == "online" }
     }
@@ -158,6 +166,8 @@ struct StatusReport: Codable, Equatable {
                       processDetail: snapshot.processDetail, failure: failure)
         if snapshot.extras != EngineExtras() { server.extras = snapshot.extras }
         if !snapshot.recentRequests.isEmpty { server.requests = Array(snapshot.recentRequests.suffix(32)) }
+        let figures = Confidence.figures(of: snapshot)
+        if !figures.isEmpty { server.figures = figures }
         return server
     }
 
@@ -173,6 +183,7 @@ struct StatusReport: Codable, Equatable {
             totals.activeRequests += server.activeRequests ?? 0
             totals.deferredRequests += server.deferredRequests ?? 0
         }
+        totals.figures = Confidence.totals(servers)
         return totals
     }
 

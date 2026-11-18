@@ -282,6 +282,9 @@ struct MonitorTotals {
         var activeRequests: Int?
         var deferredRequests: Int?
         var slots: Int?
+        /// Totals this server has nothing to add to (a queue on an engine that never queues): its missing value
+        /// there is no reason to call the total unknown.
+        var nothingToAdd: Set<String> = []
     }
 
     var servers = 0
@@ -292,9 +295,29 @@ struct MonitorTotals {
     var activeRequests = 0
     var deferredRequests = 0
     var slots: (busy: Int, total: Int) = (0, 0)
+    /// The totals that aren't known, by name ("throughput", "tokensGenerated", "promptTokens", "activeRequests",
+    /// "deferredRequests"): some online server doesn't report its part, so the sum would quietly leave it out.
+    /// The summary bar shows a dash for these, never the partial sum or a zero. With no server online, every
+    /// one of them is unknown.
+    var unknown: Set<String> = []
+
+    /// A total, or nil when it isn't known.
+    func known<Value>(_ name: String, _ value: Value) -> Value? { unknown.contains(name) ? nil : value }
 
     init(_ figures: [Figures]) {
         servers = figures.count
+        let up = figures.filter(\.online)
+        if up.isEmpty { unknown = ["throughput", "tokensGenerated", "promptTokens", "activeRequests", "deferredRequests"] }
+        for server in up {
+            func check(_ name: String, _ value: Any?) {
+                if value == nil, !server.nothingToAdd.contains(name) { unknown.insert(name) }
+            }
+            check("throughput", server.throughput)
+            check("tokensGenerated", server.tokensGenerated)
+            check("promptTokens", server.promptTokens)
+            check("activeRequests", server.activeRequests)
+            check("deferredRequests", server.deferredRequests)
+        }
         for server in figures {
             if server.online { online += 1 }
             throughput += server.throughput ?? 0
@@ -314,13 +337,22 @@ extension MonitorTotals.Figures {
     init(_ server: ServerSnapshot) {
         self.init(online: server.isUp, throughput: server.generationTPS, tokensGenerated: server.tokensGenerated,
                   promptTokens: server.promptTokens, activeRequests: server.activeRequests,
-                  deferredRequests: server.deferredRequests, slots: server.slots)
+                  deferredRequests: server.deferredRequests, slots: server.slots,
+                  nothingToAdd: Self.nothingToAdd(Confidence.figures(of: server)))
     }
 
     init(_ server: StatusReport.Server) {
         self.init(online: server.status == "online", throughput: server.generationTPS, tokensGenerated: server.tokensGenerated,
                   promptTokens: server.promptTokens, activeRequests: server.activeRequests,
-                  deferredRequests: server.deferredRequests, slots: server.slots)
+                  deferredRequests: server.deferredRequests, slots: server.slots,
+                  nothingToAdd: Self.nothingToAdd(server.figures ?? [:]))
+    }
+
+    /// The totals' names whose figure the grades call not applicable.
+    private static func nothingToAdd(_ figures: [String: Provenance]) -> Set<String> {
+        let names = ["generationTPS": "throughput", "tokensGenerated": "tokensGenerated", "promptTokens": "promptTokens",
+                     "activeRequests": "activeRequests", "deferredRequests": "deferredRequests"]
+        return Set(figures.compactMap { key, figure in figure.availability == .notApplicable ? names[key] : nil })
     }
 }
 

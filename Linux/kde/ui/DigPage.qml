@@ -53,7 +53,7 @@ Flickable {
         if (sortKey === key) ascending = !ascending
         else { sortKey = key; ascending = key === "model" }
     }
-    readonly property var evidenceRank: ["measured", "timed", "averaged", "inferred", "unknown"]
+    readonly property var evidenceRank: Format.gradeOrder
     // The same order as DigDeeper.sorted on the Mac: ties keep their slowest-first place.
     function sorted(list) {
         if (!sortKey) return list
@@ -110,7 +110,12 @@ Flickable {
         var d = new Date(iso), now = new Date()
         return d.toDateString() === now.toDateString() ? "Today" : d.toLocaleDateString(Qt.locale(), "d MMM")
     }
-    readonly property var gradeColor: ({ measured: page.tones.green, timed: page.tones.blue, averaged: page.tones.amber, inferred: page.tones.pink, unknown: page.tones.slate })
+    // The grades' word colours, the same on every page (Format.grades).
+    readonly property var gradeColor: {
+        var g = Format.grades(palette.window), colors = {}
+        for (var key in g) colors[key] = g[key].word
+        return colors
+    }
     function gradeLabel(grade) { return grade ? grade.charAt(0).toUpperCase() + grade.slice(1) : "Unknown" }
     readonly property var phases: [
         { key: "queue", label: "Queue", color: page.tones.grey },
@@ -226,7 +231,14 @@ Flickable {
                                 color: modelData.slow ? page.tones.amber : palette.text; opacity: modelData.slow ? 1 : 0.6
                                 font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight
                             }
-                            Label { text: page.gradeLabel(modelData.evidence); color: page.gradeColor[modelData.evidence] || page.tones.slate; font.pixelSize: 11; Layout.preferredWidth: 70 }
+                            Row {
+                                Layout.preferredWidth: 84; spacing: 5
+                                ConfidenceDot {
+                                    figure: ({ grade: modelData.evidence, availability: { state: "reported" }, source: "", method: Format.gradeMeaning[modelData.evidence] || "" })
+                                    name: page.gradeLabel(modelData.evidence); size: 7; anchors.verticalCenter: parent.verticalCenter
+                                }
+                                Label { text: page.gradeLabel(modelData.evidence); color: page.gradeColor[modelData.evidence] || page.tones.slate; font.pixelSize: 11 }
+                            }
                         }
                     }
                 }

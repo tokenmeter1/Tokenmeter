@@ -133,3 +133,67 @@ function day(time) {
     var d = new Date(time * 1000)
     return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()] + " " + d.getDate()
 }
+
+// How a figure is known, drawn the same on every page: a dot says how a figure is known, a dash says it is not
+// known and why. White stands for the engine or the machine, blue for Tokenmeter itself, violet for a judgment;
+// a solid mark is direct, a ring is derived and a dotted ring is a guess. `mark` is the dot's colour, `word` the
+// grade's name in text, `shape` one of "dot", "ring", "dotted" or "square". Same as `GradeStyle` in the Mac
+// app (App/ConfidenceViews.swift). The light set is deeper so it reads on white.
+var gradeOrder = ["measured", "timed", "averaged", "calculated", "declared", "inferred", "unknown"]
+function grades(window) {
+    var light = window && window.hslLightness !== undefined && window.hslLightness >= 0.5
+    var ink = light ? "#2b3140" : "#e8ecf5", blue = light ? "#1f6fb2" : "#48b8ff", blueWord = light ? "#1f6fb2" : "#8fd3ff"
+    var violet = light ? "#6b4fd8" : "#b9a6ff", violetWord = light ? "#6b4fd8" : "#c4b3ff", grey = light ? "#6b7385" : "#a3aec6"
+    return {
+        measured: { label: "Measured", shape: "dot", mark: ink, word: ink },
+        averaged: { label: "Averaged", shape: "ring", mark: ink, word: ink },
+        timed: { label: "Timed", shape: "dot", mark: blue, word: blueWord },
+        calculated: { label: "Calculated", shape: "ring", mark: blue, word: blueWord },
+        inferred: { label: "Inferred", shape: "dotted", mark: violet, word: violetWord },
+        declared: { label: "Declared", shape: "square", mark: ink, word: ink },
+        unknown: { label: "Unknown", shape: "dash", mark: grey, word: grey }
+    }
+}
+
+// What each grade means, for a tooltip or the provenance card; the same sentences as `Evidence.meaning`.
+var gradeMeaning = {
+    measured: "The engine reported it.",
+    timed: "Clocked from outside the engine, by Tokenmeter's proxy or a coding agent.",
+    averaged: "The engine's totals between two readings.",
+    calculated: "Exact arithmetic by Tokenmeter on figures that are known.",
+    declared: "Something you told Tokenmeter.",
+    inferred: "An estimate or a judgment, worked out from other figures.",
+    unknown: "Nothing reports it."
+}
+
+// Why a figure is or isn't there: the dash's colour and its word. Reported shows the grade's dot instead.
+function availability(state, window) {
+    var light = window && window.hslLightness !== undefined && window.hslLightness >= 0.5
+    switch (state) {
+    case "reported": return { label: "Reported", color: light ? "#0a8560" : "#7fe8c4" }
+    case "stale": return { label: "Last known", color: light ? "#a86200" : "#ffb45c" }
+    case "unavailable": return { label: "Didn't answer", color: light ? "#a86200" : "#ffb45c" }
+    case "notEnabled": return { label: "Can be switched on", color: light ? "#1f6fb2" : "#8fd3ff", link: true }
+    case "notApplicable": return { label: "Not applicable", color: light ? "#6b7385" : "#a3aec6", hidden: true }
+    default: return { label: "Not supported", color: light ? "#6b7385" : "#a3aec6" }
+    }
+}
+
+// A figure summed over servers, with how it is known: `value` is null unless every online server reported it,
+// so one server that can't say makes the total a dash rather than a sum that quietly leaves it out.
+function total(servers, field) {
+    var online = servers.filter(function (s) { return s.status === "online" })
+    if (online.length === 0) return { value: null, figure: { grade: "unknown", availability: { state: "notApplicable" }, source: "", method: "No server is online." } }
+    var sum = 0, missing = []
+    for (var i = 0; i < online.length; i++) {
+        var v = online[i][field]
+        var f = online[i].figures ? online[i].figures[field] : null
+        if ((v === undefined || v === null) && f && f.availability && f.availability.state === "notApplicable") continue
+        if (v === undefined || v === null) missing.push(online[i].model + " (" + online[i].engine + ")")
+        else sum += v
+    }
+    if (missing.length > 0) return { value: null, figure: { grade: "unknown", availability: { state: "unavailable" }, source: "",
+        method: "Not every server reports it: " + missing.join(", ") + "." } }
+    return { value: sum, figure: { grade: "calculated", availability: { state: "reported" }, source: "every online server",
+        method: "The sum over " + online.length + " online server" + (online.length === 1 ? "" : "s") + "." } }
+}

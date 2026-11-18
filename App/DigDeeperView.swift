@@ -137,16 +137,9 @@ struct DigDeeperView: View {
     }
 }
 
+/// A grade's word colour, the same on every page (`GradeStyle`).
 enum EvidenceColor {
-    static func of(_ evidence: Evidence) -> Color {
-        switch evidence {
-        case .measured: return Tone.green
-        case .timed: return Tone.blue
-        case .averaged: return Tone.amber
-        case .inferred: return Tone.pink
-        case .unknown: return .secondary
-        }
-    }
+    static func of(_ evidence: Evidence) -> Color { GradeStyle.word(evidence) }
 }
 
 /// One request: its timeline, the machine at the time, and where its extra seconds went.
