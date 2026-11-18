@@ -57,6 +57,7 @@ enum Tests {
         telemetryCoverage()
         insights()
         changes()
+        forecasts()
         campusScene()
         roomDrawer()
         roomInside()

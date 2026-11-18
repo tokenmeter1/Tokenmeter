@@ -20,6 +20,9 @@ Flickable {
     readonly property var levels: [
         { id: "conservative", title: "Conservative" }, { id: "normal", title: "Normal" }, { id: "aggressive", title: "Aggressive" }
     ]
+    readonly property var forecastReport: report.forecasts || ({})
+    readonly property var forecasts: forecastReport.forecasts || []
+    readonly property var record: forecastReport.record || []
     readonly property var history: backend.insightsHistory || ({})
     property string historyFilter: "all"
     readonly property var historyEvents: (history.events || []).filter(function (e) {
@@ -85,6 +88,7 @@ Flickable {
             spacing: 0
             Repeater {
                 model: [{ id: "overview", title: "Overview" }, { id: "anomalies", title: "Anomalies" + (page.open.length > 0 ? " · " + page.open.length : "") },
+                        { id: "forecasts", title: "Forecasts" + (page.forecasts.length > 0 ? " · " + page.forecasts.length : "") },
                         { id: "history", title: "History" }]
                 Button {
                     text: modelData.title
@@ -121,9 +125,15 @@ Flickable {
                 Stat { title: "Resolved Today"; valueSize: 22; value: String(page.recent.filter(function (i) { return i.state === "resolved" }).length) }
             }
         }
+        OutlookCard {
+            Layout.fillWidth: true
+            visible: page.tab === "overview" && !!page.forecastReport.outlook
+            outlook: page.forecastReport.outlook || ({})
+            onForecastsRequested: page.tab = "forecasts"
+        }
         Card {
             Layout.fillWidth: true
-            visible: page.open.length === 0 && page.tab !== "history"
+            visible: page.open.length === 0 && (page.tab === "overview" || page.tab === "anomalies")
             Column {
                 width: parent.width; spacing: 6; topPadding: 18; bottomPadding: 18
                 Label { anchors.horizontalCenter: parent.horizontalCenter; text: page.tab === "overview" ? "Nothing Needs Attention" : "No Anomalies"; font.pixelSize: 16; font.bold: true }
@@ -138,7 +148,7 @@ Flickable {
             model: page.open
             InsightCard {
                 Layout.fillWidth: true
-                visible: page.tab !== "history"
+                visible: page.tab === "overview" || page.tab === "anomalies"
                 insight: modelData
                 expanded: page.tab === "anomalies"
                 doctor: page.hasDoctor(modelData)
@@ -205,6 +215,60 @@ Flickable {
             }
         }
     
+        // MARK: Forecasts: what is likely to happen next, and how far each kind has been right.
+        Label {
+            visible: page.tab === "forecasts"
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.7
+            text: "What is likely to happen next. Every item here is a prediction, not an engine-reported fact."
+        }
+        Card {
+            Layout.fillWidth: true
+            visible: page.tab === "forecasts"
+            ColumnLayout {
+                width: parent.width
+                spacing: 8
+                Label { text: "Track Record"; font.bold: true }
+                Label { text: "How past forecasts turned out on this computer, last 30 days"; font.pixelSize: 11; opacity: 0.6 }
+                Label {
+                    visible: page.record.length === 0
+                    text: "No forecast has come due yet. Each is scored when its time comes, and a kind notifies only once most of its forecasts held."
+                    font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                }
+                Repeater {
+                    model: page.record
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Label { text: modelData.label; font.pixelSize: 12; Layout.preferredWidth: 200 }
+                        Label { text: modelData.held + " of " + modelData.scored + " held"; font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 130 }
+                        Label { text: modelData.note; font.pixelSize: 11; color: page.toneColor(modelData.tone); Layout.fillWidth: true }
+                    }
+                }
+            }
+        }
+        Card {
+            Layout.fillWidth: true
+            visible: page.tab === "forecasts" && page.forecasts.length === 0
+            Column {
+                width: parent.width; spacing: 6; topPadding: 18; bottomPadding: 18
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Nothing Forecast"; font.pixelSize: 16; font.bold: true }
+                Label {
+                    width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
+                    text: "Nothing is heading for a limit within the hour, and no slow trend stands out over the last two weeks."
+                }
+            }
+        }
+        Repeater {
+            model: page.tab === "forecasts" ? page.forecasts : []
+            ForecastCard { Layout.fillWidth: true; forecast: modelData }
+        }
+        Label {
+            visible: page.tab === "forecasts" && (page.forecastReport.notForecast || []).length > 0
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+            text: "Not forecast: " + (page.forecastReport.notForecast || []).join("; ") + "."
+        }
+
         // MARK: History: every finding's moments and every change, by day.
         RowLayout {
             Layout.fillWidth: true

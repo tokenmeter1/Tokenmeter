@@ -6,12 +6,13 @@ import SwiftUI
 /// models loaded for the first time, machines that stopped answering). Insights notice; the Doctor investigates.
 struct InsightsView: View {
     enum Tab: String, CaseIterable, Identifiable {
-        case overview, anomalies, history
+        case overview, anomalies, forecasts, history
         var id: String { rawValue }
         var title: String {
             switch self {
             case .overview: return "Overview"
             case .anomalies: return "Anomalies"
+            case .forecasts: return "Forecasts"
             case .history: return "History"
             }
         }
@@ -43,6 +44,7 @@ struct InsightsView: View {
                 switch tab {
                 case .overview: overview(report)
                 case .anomalies: anomalies(report)
+                case .forecasts: forecastsTab(report.forecasts)
                 case .history: historyTab()
                 }
             } else {
@@ -59,8 +61,13 @@ struct InsightsView: View {
     }
 
     private func title(_ tab: Tab, _ report: InsightsReport?) -> String {
-        guard tab == .anomalies, let count = report?.open.count, count > 0 else { return tab.title }
-        return "\(tab.title) · \(count)"
+        let count: Int
+        switch tab {
+        case .anomalies: count = report?.open.count ?? 0
+        case .forecasts: count = report?.forecasts?.forecasts.count ?? 0
+        default: count = 0
+        }
+        return count > 0 ? "\(tab.title) · \(count)" : tab.title
     }
 
     @ViewBuilder private func overview(_ report: InsightsReport) -> some View {
@@ -72,6 +79,9 @@ struct InsightsView: View {
             figure("Resolved Today", "\(report.recent.filter { $0.state == "resolved" }.count)", tint: .primary)
             Spacer(minLength: 0)
         }.card(padding: 22)
+        if let outlook = report.forecasts?.outlook {
+            OutlookCard(outlook: outlook) { tab = .forecasts }
+        }
         if report.open.isEmpty {
             ContentUnavailableView("Nothing Needs Attention", systemImage: "checkmark.circle",
                                    description: Text("Every model with enough history is within its normal, and no engine reports trouble."))
@@ -104,6 +114,37 @@ struct InsightsView: View {
                     }
                 }
             }.card()
+        }
+    }
+
+    @ViewBuilder private func forecastsTab(_ report: ForecastsReport?) -> some View {
+        Text("What is likely to happen next. Every item here is a prediction, not an engine-reported fact.")
+            .font(.callout).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Track Record").font(.headline)
+            Text("How past forecasts turned out on this Mac, last 30 days").font(.caption).foregroundStyle(.secondary)
+            if let record = report?.record, !record.isEmpty {
+                ForEach(record) { row in
+                    HStack(spacing: 12) {
+                        Text(row.label).font(.callout).frame(width: 200, alignment: .leading)
+                        Text("\(row.held) of \(row.scored) held").font(.callout.monospacedDigit()).frame(width: 130, alignment: .leading)
+                        Text(row.note).font(.caption).foregroundStyle(row.tone == "green" ? Tone.green : row.tone == "amber" ? Tone.amber : GradeStyle.grey)
+                        Spacer(minLength: 0)
+                    }
+                }
+            } else {
+                Text("No forecast has come due yet. Each is scored when its time comes, and a kind notifies only once most of its forecasts held.")
+                    .font(.caption).fixedSize(horizontal: false, vertical: true)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).card()
+        if (report?.forecasts ?? []).isEmpty {
+            ContentUnavailableView("Nothing Forecast", systemImage: "chart.line.uptrend.xyaxis",
+                                   description: Text("Nothing is heading for a limit within the hour, and no slow trend stands out over the last two weeks."))
+                .frame(maxWidth: .infinity).padding(.vertical, 20).card()
+        }
+        ForEach(report?.forecasts ?? []) { ForecastCard(forecast: $0) }
+        if let blind = report?.notForecast, !blind.isEmpty {
+            Text("Not forecast: " + blind.joined(separator: "; ") + ".").font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -194,6 +235,155 @@ struct InsightsView: View {
         let end = insight.resolved ?? insight.updated
         let minutes = max(1, Int(end.timeIntervalSince(insight.opened) / 60))
         return minutes < 120 ? "lasted \(minutes) min" : "lasted \(minutes / 60) h"
+    }
+}
+
+/// Capacity outlook: memory now and where it is heading, on the Overview.
+struct OutlookCard: View {
+    let outlook: CapacityOutlook
+    var open: () -> Void
+
+    var body: some View {
+        let close = outlook.gauge.fraction >= 0.85
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Capacity Outlook").font(.headline)
+                Spacer()
+                Text(outlook.gauge.state).font(.caption.weight(.semibold)).foregroundStyle(close ? Tone.amber : .primary)
+            }
+            ProgressView(value: outlook.gauge.fraction).tint(close ? Tone.amber : Tone.blue)
+            Text(outlook.gauge.detail).font(.caption).foregroundStyle(.secondary)
+            Text(outlook.text).font(.callout).fixedSize(horizontal: false, vertical: true)
+            if outlook.forecast != nil {
+                HStack {
+                    Text("Prediction, not an engine-reported fact.").font(.caption.italic()).foregroundStyle(Tone.violet)
+                    Spacer()
+                    Button("Forecast", action: open).controlSize(.small)
+                }
+            }
+        }.card()
+    }
+}
+
+/// One forecast: a prediction, never a fact. A deadline gives a range, what it assumes, what it rests on and when
+/// it will be scored; a slow trend says it isn't scored. Violet, the colour of what is judged.
+struct ForecastCard: View {
+    let forecast: Forecast
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(forecast.isDeadline ? "Forecast" : "Slow trend")
+                    .font(.caption2.weight(.semibold)).padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(Capsule().fill(Tone.violet.opacity(0.18))).foregroundStyle(Tone.violet)
+                Text(forecast.title).font(.headline)
+            }
+            Text(forecast.subject + (forecast.isDeadline ? " · made " + forecast.made.formatted(.relative(presentation: .named)) : ""))
+                .font(.caption).foregroundStyle(.secondary)
+            if let gauge = forecast.gauge {
+                let close = gauge.fraction >= 0.85
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(gauge.label).font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(gauge.state).font(.caption.weight(.semibold)).foregroundStyle(close ? Tone.amber : .primary)
+                    }
+                    ProgressView(value: gauge.fraction).tint(close ? Tone.amber : Tone.blue)
+                    Text(gauge.detail).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Text(forecast.summary).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Text("Prediction, not an engine-reported fact.").font(.caption.italic()).foregroundStyle(Tone.violet)
+            if let chart = forecast.chart {
+                ForecastChartView(chart: chart).frame(height: 150)
+                Text(chart.unit == "GB" ? "Memory in use, GB. The shaded area is the range of the forecast." : "Requests waiting. The shaded area is the range of the forecast.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            HStack(alignment: .top, spacing: 18) {
+                part("It assumes", forecast.assumes)
+                part("It rests on", forecast.restsOn)
+                part(forecast.isDeadline ? "It will be scored" : "Scoring", forecast.scoring)
+            }
+            if !forecast.alternatives.isEmpty {
+                Text("Other explanations: " + forecast.alternatives.map { $0.prefix(1).lowercased() + $0.dropFirst() }.joined(separator: ", ") + ".")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .card()
+        .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 14).fill(Tone.violet).frame(width: 3) }
+    }
+
+    private func part(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text(text).font(.caption).fixedSize(horizontal: false, vertical: true)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// What was read (a line), the limit it is heading for (dashed), and the range it projects to (shaded).
+struct ForecastChartView: View {
+    let chart: ForecastChart
+
+    var body: some View {
+        GeometryReader { proxy in
+            let all = chart.points + chart.fast + chart.slow
+            let t0 = all.map(\.time).min() ?? Date(), t1 = max((all.map(\.time).max() ?? Date()).timeIntervalSince(t0), 1)
+            let top = max(all.map(\.value).max() ?? 1, chart.limit ?? 0)
+            let floor = max(0, (all.map(\.value).min() ?? 0) - (top - (all.map(\.value).min() ?? 0)) * 0.25)
+            let span = max(top * 1.04 - floor, 0.001)
+            let left: CGFloat = 36, bottom: CGFloat = 18
+            let width = proxy.size.width - left - 4, height = proxy.size.height - bottom
+            let at = { (p: ForecastPoint) -> CGPoint in
+                CGPoint(x: left + CGFloat(p.time.timeIntervalSince(t0) / t1) * width, y: height * (1 - CGFloat((p.value - floor) / span)))
+            }
+            ZStack(alignment: .topLeading) {
+                if chart.fast.count == 2, chart.slow.count == 2 {
+                    Path { path in
+                        path.move(to: at(chart.fast[0])); path.addLine(to: at(chart.fast[1])); path.addLine(to: at(chart.slow[1])); path.closeSubpath()
+                    }.fill(Tone.violet.opacity(0.2))
+                    Path { path in
+                        for end in [chart.fast, chart.slow] {
+                            path.move(to: at(end[0]))
+                            path.addLine(to: at(end[1]))
+                        }
+                    }.stroke(Tone.violet, style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
+                }
+                if let limit = chart.limit {
+                    let y = height * (1 - CGFloat((limit - floor) / span))
+                    Path { path in path.move(to: CGPoint(x: left, y: y)); path.addLine(to: CGPoint(x: proxy.size.width - 4, y: y)) }
+                        .stroke(Tone.amber, style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    Text(chart.limitLabel ?? "").font(.caption2).foregroundStyle(Tone.amber).offset(x: left + 4, y: y - 14)
+                }
+                Path { path in
+                    for (index, point) in chart.points.enumerated() {
+                        if index == 0 { path.move(to: at(point)) } else { path.addLine(to: at(point)) }
+                    }
+                }.stroke(Tone.blue, lineWidth: 2)
+                if let last = chart.points.last {
+                    Text(String(format: "%.1f", last.value)).font(.caption2).foregroundStyle(.secondary)
+                        .frame(width: left - 6, alignment: .trailing).offset(y: at(last).y - 7)
+                }
+                Text(String(format: "%.0f", floor)).font(.caption2).foregroundStyle(.secondary)
+                    .frame(width: left - 6, alignment: .trailing).offset(y: height - 7)
+                ForEach(marks, id: \.self) { time in
+                    Text(label(time)).font(.caption2).foregroundStyle(.secondary)
+                        .fixedSize()
+                        .position(x: min(proxy.size.width - 24, max(left + 24, at(ForecastPoint(time: time, value: floor)).x)), y: height + 10)
+                }
+            }
+        }
+    }
+
+    private var marks: [Date] {
+        var times = [chart.points.first?.time, chart.points.last?.time, chart.fast.last?.time].compactMap { $0 }
+        if let slow = chart.slow.last?.time, slow != chart.fast.last?.time { times.append(slow) }
+        return times
+    }
+
+    private func label(_ time: Date) -> String {
+        let minutes = Int((time.timeIntervalSince(chart.points.last?.time ?? time) / 60).rounded())
+        return minutes == 0 ? "now" : minutes > 0 ? "+\(minutes) min" : "\(-minutes) min ago"
     }
 }
 
