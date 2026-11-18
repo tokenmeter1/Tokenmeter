@@ -333,7 +333,7 @@ struct AgentSettings: View {
             } footer: {
                 Text("Any agent or script can report by adding lines to a file in this folder. The format is described in agents/README.md of the Tokenmeter repository.")
             }
-        }.formStyle(.grouped)
+        }.formStyle(.grouped).scrollContentBackground(.hidden)
     }
 
     private func run(_ action: () throws -> Void) {

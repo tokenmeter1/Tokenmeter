@@ -44,6 +44,9 @@ struct MainWindow: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { sidebarFooter }
+            // The Machine Room's darker plate behind the page list.
+            .scrollContentBackground(.hidden)
+            .background(RoomColors.sidebar)
             .engineSheets()
             .navigationSplitViewColumnWidth(min: 200, ideal: 215, max: 260)
         } detail: {
@@ -70,6 +73,8 @@ struct MainWindow: View {
                         }
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Every page on the Machine Room's navy ground.
+                .background(RoomColors.background)
                 if !store.notice.isEmpty {
                     Divider()
                     HStack {
@@ -147,6 +152,7 @@ struct MenuBarPanel: View {
         }
         .padding(14)
         .frame(width: 340)
+        .roomPage()
     }
 }
 
@@ -300,7 +306,10 @@ struct TokenmeterApp: App {
 
     var body: some Scene {
         Window("Tokenmeter", id: "main") {
-            MainWindow().tint(Color(red: 0.29, green: 0.55, blue: 0.76))
+            // Every page wears the Machine Room's colours, whatever the Mac's appearance: the window is always
+            // dark, so its sheets, alerts and controls match the Room's navy and `Tone` gives the Room's own colours.
+            // (Only the window and the panel: the menu bar glyph keeps following the menu bar.)
+            MainWindow().tint(RoomColors.blue).preferredColorScheme(.dark)
         }
         .defaultSize(width: 1180, height: 800)
         .windowResizability(.contentMinSize)

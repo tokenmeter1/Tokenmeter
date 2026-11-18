@@ -166,6 +166,8 @@ fi
 cat > "$bin/tokenmeter-app" <<LAUNCHER
 #!/bin/sh
 # Opens the Tokenmeter window: the compiled one if install.sh built it, else with Qt's QML runtime.
+# The controls wear the Machine Room's colours (ui/RoomStyle), whatever the desktop's theme.
+export QT_QUICK_CONTROLS_STYLE=RoomStyle QML_IMPORT_PATH="$share/tokenmeter-kde/ui\${QML_IMPORT_PATH:+:\$QML_IMPORT_PATH}"
 if [ -x "$bin/tokenmeter-window" ]; then
   exec "$bin/tokenmeter-window" "\$@"
 fi

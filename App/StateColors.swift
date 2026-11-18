@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The state colours, the same on every page as in the Machine Room: violet for a request being answered,
 /// blue for data and a model loading, green for healthy, amber for a warning, red for something serious and
-/// grey for what isn't running. The Machine Room is always dark and draws them as `RoomPalette` has them; the
-/// other pages follow the Mac's appearance, so in light mode they take a deeper shade that reads on white.
+/// grey for what isn't running. Every page of the window is dark like the Machine Room (`roomPage()`), so they are
+/// drawn as `RoomPalette` has them; the deeper light shades are only for anything shown in a light appearance.
 /// Pink, indigo and the paler ones stand for no state: they tell chart lines apart.
 enum Tone {
     static let violet = pair(RoomPalette.violet, "#6B46E5")

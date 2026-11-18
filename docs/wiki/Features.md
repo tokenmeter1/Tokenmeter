@@ -15,7 +15,7 @@ A colour means the same thing on every page, and it is the Machine Room's meanin
 | **Red** | Serious | A failure or an error, critical pressure or heat, throttling, a nearly full disk, a change that made things worse |
 | **Grey** | Not running, or not known | A server or machine that doesn't answer, time spent waiting in line or waiting for you |
 
-Nothing that is fine is drawn in amber or red, and a chart never gives a line green, amber or red just to tell it apart: lines that stand for no state take blue, violet, pink and paler shades of them. The Machine Room is always dark. The other pages follow your Mac's appearance or your Plasma colour scheme, and on a light one the same colours are a deeper shade so they read on white. Gizmo's stars and awards keep their own colours.
+Nothing that is fine is drawn in amber or red, and a chart never gives a line green, amber or red just to tell it apart: lines that stand for no state take blue, violet, pink and paler shades of them. Every page wears the Machine Room's colours on the Mac and on KDE, whatever your system appearance or Plasma colour scheme: the navy ground, its panels, ink-coloured text and the Room's blue for what is chosen. Only the Plasma widget follows the Plasma theme (Plasma draws its pop-up), with a deeper shade of each state colour on a light one. Gizmo's stars and awards keep their own colours.
 
 ## Monitor
 

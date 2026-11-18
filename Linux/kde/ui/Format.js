@@ -54,6 +54,14 @@ var lightTones = {
     blueSoft: "#9cc8ea", greySoft: "#c9cfda", onTone: "#ffffff"
 }
 
+// The Machine Room's look, which every page of the window wears: the navy ground, the panels on it, the ink and
+// the quieter second lines. main.qml hands it to every control as the window's palette, so a page that colours
+// itself from `palette` is already in it; `Format.tones(palette.window)` then gives the Room's own state colours.
+var room = {
+    background: "#101522", sidebar: "#0c111d", surface: "#1a2334", raised: "#222d42", field: "#0d1320",
+    ink: "#e8edf7", soft: "#c5ccdb", muted: "#93a0ba", faint: "#5d6a84", line: "#263045", accent: "#48b8ff", onAccent: "#0b111e"
+}
+
 // The set for a page whose window has this colour: `Format.tones(palette.window)`.
 function tones(window) {
     return window && window.hslLightness !== undefined && window.hslLightness >= 0.5 ? lightTones : darkTones

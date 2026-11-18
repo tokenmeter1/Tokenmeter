@@ -2,12 +2,17 @@
 // A QApplication (rather than a QGuiApplication) so that Plasma's style
 // and colours reach the pages, as they do when Qt's `qml` tool opens them.
 #include <QApplication>
+#include <QDir>
+#include <QFileInfo>
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QUrl>
 
 int main(int argc, char *argv[])
 {
+    // Every page wears the Machine Room's colours: main.qml sets them as the window's palette and the controls are
+    // RoomStyle's (ui/RoomStyle, Fusion underneath), not Plasma's, which would draw them in the desktop's theme.
+    qputenv("QT_QUICK_CONTROLS_STYLE", "RoomStyle");
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("Tokenmeter"));
     app.setOrganizationName(QStringLiteral("Tokenmeter"));
@@ -20,6 +25,8 @@ int main(int argc, char *argv[])
     const QString page = qEnvironmentVariableIsSet("TOKENMETER_QML") ? qEnvironmentVariable("TOKENMETER_QML")
                                                                     : QStringLiteral(TOKENMETER_QML);
     QQmlApplicationEngine engine;
+    // RoomStyle lives in the pages' ui folder, next to app/.
+    engine.addImportPath(QDir::cleanPath(QFileInfo(page).absolutePath() + QStringLiteral("/../ui")));
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     // main.qml reads --page and --mock from the arguments, which it gets as they were given.

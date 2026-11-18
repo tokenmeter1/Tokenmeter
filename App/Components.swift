@@ -20,8 +20,17 @@ extension View {
     func card(padding: CGFloat = Metrics.cardPadding) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.035)))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.07)))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(RoomColors.surface))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(RoomColors.line))
+    }
+
+    /// The Machine Room's look for a whole page, sheet or panel: dark, on the navy ground, with the Room's blue for
+    /// what is chosen. In the dark appearance `Tone` gives the Room's own state colours.
+    func roomPage() -> some View {
+        self.tint(RoomColors.blue)
+            .preferredColorScheme(.dark)
+            .scrollContentBackground(.hidden)
+            .background(RoomColors.background)
     }
 }
 

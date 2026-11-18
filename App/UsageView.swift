@@ -72,7 +72,7 @@ struct UsageView: View {
         }
         .task { await prices.refreshIfStale() }
         .sheet(isPresented: $choosingModel) {
-            CloudModelPicker(prices: prices, selection: $costModel)
+            CloudModelPicker(prices: prices, selection: $costModel).roomPage()
         }
     }
 
