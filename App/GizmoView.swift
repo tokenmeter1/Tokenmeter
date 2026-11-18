@@ -456,7 +456,7 @@ struct GizmoSettings: View {
             Section {
                 Button("Reset Gizmo…", role: .destructive) { confirmingReset = true }
             } footer: {
-                Text("Forgets which rewards you’ve seen and recounts them from your usage history, as on first launch. Your usage isn’t touched.")
+                Text("Forgets which rewards you’ve seen and recounts them from your usage history, as on first launch. Accessories you’ve unlocked stay, and your usage isn’t touched.")
             }
         }
         .formStyle(.grouped).scrollContentBackground(.hidden)

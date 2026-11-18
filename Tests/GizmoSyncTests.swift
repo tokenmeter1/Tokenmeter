@@ -49,6 +49,19 @@ extension Tests {
         expect(a.boards["2026-11-16"]?.missions[1].completedAt != nil, "a mission done on the other machine is done")
         expect(!a.merge(b.share, from: "fedora", here: "studio"), "merging again changes nothing")
 
+        // Accessories unlocked on either machine stay unlocked on both; an older machine sends none.
+        var keeper = GizmoState(), other2 = GizmoState()
+        keeper.kept = ["Monocle"]
+        other2.kept = ["Racing Scarf"]
+        keeper.merge(other2.share, from: "b", here: "a")
+        equal(keeper.kept, ["Monocle", "Racing Scarf"], "unlocks from both machines")
+        var older = other2.share
+        older.kept = nil
+        expect(!keeper.merge(older, from: "b", here: "a"), "a share without unlocks takes none away")
+        let encoded = try? JSONEncoder().encode(older)
+        let decoded2 = encoded.flatMap { try? JSONDecoder().decode(GizmoShare.self, from: $0) }
+        expect(decoded2 != nil && decoded2?.kept == nil, "a share from an older version still decodes")
+
         // Boards drawn from different histories: the one with more done stays, on both.
         var other = macBoard
         other.missions = [GizmoMission(kind: .nightOwl, tier: .stretch, target: 1)]
