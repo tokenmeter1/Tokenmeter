@@ -58,7 +58,7 @@ extension Tests {
 
 /// Installing reporters: files, and the marked block of lines some agents' settings get.
 extension Tests {
-    static func agentInstaller() {
+    @MainActor static func agentInstaller() {
         let start = AgentReporter.blockStart, end = AgentReporter.blockEnd
         equal(AgentReporter.replacingBlock(in: "", with: "a = 1"), "\(start)\na = 1\n\(end)\n", "a block in an empty file")
         let mine = "- name: mine\n  config: {}\n"
@@ -137,5 +137,77 @@ extension Tests {
         let ids = AgentReporter.all.map(\.id)
         equal(Set(ids).count, ids.count, "every reporter has its own name")
         expect(AgentReporter.all.allSatisfy { !$0.files.isEmpty && !$0.coverage.isEmpty }, "every reporter has a file and says what it reports")
+        equal(ids, AgentReporter.usualFolders.map(\.id), "every agent has a reporter")
+        agentsElsewhere()
+    }
+
+    /// An agent in another folder, a container or a VM.
+    @MainActor static func agentsElsewhere() {
+        // Another folder: every file and setting moves with it, and the hook script hears of it through the agent's variable.
+        let custom = URL(fileURLWithPath: "/work/claude", isDirectory: true)
+        let claude = AgentReporter.make("claude-code", home: custom, custom: true)
+        equal(claude?.file.path, "/work/claude/settings.json", "the settings in the chosen folder")
+        if case .hookScript(_, _, let env)? = claude?.hookup {
+            equal(env, ["CLAUDE_CONFIG_DIR": "/work/claude"], "the hook script is told the folder")
+        } else { expect(false, "Claude Code runs the hook script") }
+        if case .hookScript(_, _, let env)? = AgentReporter.make("claude-code", home: custom)?.hookup {
+            expect(env.isEmpty, "the usual folder needs no variable")
+        }
+        equal(AgentReporter.make("copilot-cli", home: custom)?.file.path, "/work/claude/hooks/tokenmeter.json", "Copilot's own hooks file")
+        equal(AgentReporter.make("oh-my-pi", home: URL(fileURLWithPath: "/x/omp"))?.files.first?.url.path,
+              "/x/omp/agent/extensions/tokenmeter.ts", "a plugin in the chosen folder")
+        if case .profilePatches(_, let lines)? = AgentReporter.make("deepseek-harness", home: URL(fileURLWithPath: "/x/dsh"))?.hookup {
+            expect(lines.contains("'/x/dsh/tokenmeter/tokenmeter.mjs'"), "dsh loads the plugin from its chosen folder")
+        }
+        expect(AgentReporter.make("nope", home: custom) == nil, "an unknown agent")
+        let user = FileManager.default.homeDirectoryForCurrentUser
+        equal(AgentReporter.all.first { $0.id == "opencode" }?.usualHome, user.appendingPathComponent(".config/opencode", isDirectory: true),
+              "the usual folder is kept for Settings")
+
+        let env = "noise from a profile\n__tokenmeter_env__\nPATH=/bin\nCODEX_HOME=/work/codex\nCLAUDE_CONFIG_DIR=/a=b\n"
+        equal(AgentFolders.parseEnvironment(env), ["CODEX_HOME": "/work/codex", "CLAUDE_CONFIG_DIR": "/a=b"], "the agents' variables from the login shell")
+        expect(AgentFolders.parseEnvironment("CODEX_HOME=/x\n").isEmpty, "nothing before the marker")
+
+        // A container's name for this machine counts as this machine.
+        equal(UsageStore.serverKey(host: "host.docker.internal", port: 8080), "localhost:8080", "Docker's name for the host")
+        equal(UsageStore.serverKey(host: "host.containers.internal", port: 8080), "localhost:8080", "Podman's name for the host")
+        equal(UsageStore.serverKey(host: "studio.example", port: 8080), "studio.example:8080", "another machine stays itself")
+
+        // The setup script says hello; reports from there carry the machine's name.
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let hello = AgentReport.parse(Data(#"{"v":2,"event":"hello","agent":"claude-code","machine":"dev-box","place":"Docker","time":1799999990000}"#.utf8), now: now)
+        equal(hello?.event, .hello, "a hello")
+        equal(hello?.machine, "dev-box", "the machine")
+        equal(hello?.place, "docker", "the place, in lower case")
+        expect(AgentReport.parse(Data(#"{"v":2,"event":"hello","agent":"claude-code"}"#.utf8)) == nil, "a hello names its machine")
+        let store = ElsewhereStore.shared
+        store.reset()
+        if let hello { store.note(hello) }
+        equal(store.agents.map(\.id), ["claude-code@dev-box"], "the agent is elsewhere")
+        equal(store.agents.first?.placeTitle, "Docker container", "in a Docker container")
+        expect(store.agents.first?.reporting == false, "not reporting yet")
+        expect(store.agents.first?.status(now: now).contains("waiting") == true, "waiting for the first request")
+        let reply = AgentReport.parse(Data(#"{"v":2,"event":"reply","agent":"claude-code","machine":"dev-box","baseUrl":"http://host.docker.internal:8080","model":"m","outputTokens":5,"time":1799999995000}"#.utf8), now: now)
+        if let reply { store.note(reply) }
+        equal(reply?.server, "localhost:8080", "its server is this machine's")
+        expect(store.agents.first?.reporting == true, "reporting")
+        equal(store.agents.first?.status(now: now), "Last request 5 s ago", "when it last reported")
+        if let local = AgentReport.parse(Data(#"{"event":"reply","agent":"claude-code","baseUrl":"http://127.0.0.1:8080","model":"m"}"#.utf8), now: now) {
+            store.note(local)
+        }
+        equal(store.agents.count, 1, "a report without a machine is this machine's own")
+        store.forget("claude-code@dev-box")
+        expect(store.agents.isEmpty, "forgotten")
+
+        // The kit a container installs from.
+        let kit = FileManager.default.temporaryDirectory.appendingPathComponent("tokenmeter-kit-\(UUID().uuidString)/kit")
+        defer { try? FileManager.default.removeItem(at: kit.deletingLastPathComponent()) }
+        do { try AgentKit.write(to: kit) } catch { expect(false, "write the kit: \(error)") }
+        equal(try? String(contentsOf: kit.appendingPathComponent("setup.py"), encoding: .utf8), AgentReporterSources.setupScript + "\n", "the setup script")
+        expect(FileManager.default.fileExists(atPath: kit.appendingPathComponent("openclaw/openclaw.plugin.json").path), "every reporter file")
+        expect(FileManager.default.fileExists(atPath: kit.deletingLastPathComponent().appendingPathComponent("reports").path), "the reports folder")
+        equal(AgentKit.dockerCommand("codex"), "python3 /tokenmeter/kit/setup.py install codex", "the command")
+        equal(AgentKit.dockerCommand("codex", name: "my box"), "python3 /tokenmeter/kit/setup.py install codex --name 'my box'", "a name is quoted")
+        equal(AgentKit.quoted("it's"), "'it'\\''s'", "a quote in a name")
     }
 }

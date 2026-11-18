@@ -25,8 +25,24 @@ AGENT = os.environ.get("TOKENMETER_AGENT") or "hermes"
 _lock = threading.Lock()
 
 
+def _setup():
+    """What Tokenmeter's setup script wrote where the agent runs in a container, a VM or on another computer: the
+    reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine."""
+    try:
+        with open(os.path.join(os.path.expanduser("~"), ".tokenmeter", "reporter.json"), encoding="utf-8") as file:
+            value = json.load(file)
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+_SETUP = _setup()
+MACHINE = os.environ.get("TOKENMETER_MACHINE") or _SETUP.get("machine") or ""
+
+
 def _file():
-    folder = os.environ.get("TOKENMETER_REPORTS_DIR") or os.path.join(os.path.expanduser("~"), ".tokenmeter", "reports")
+    folder = (os.environ.get("TOKENMETER_REPORTS_DIR") or _SETUP.get("reportsDir")
+              or os.path.join(os.path.expanduser("~"), ".tokenmeter", "reports"))
     return folder, os.path.join(folder, re.sub(r"[^A-Za-z0-9._-]+", "-", AGENT) + ".jsonl")
 
 
@@ -34,6 +50,8 @@ def _report(event):
     """Appends one event. Reporting must never disturb the agent, so every failure is swallowed."""
     try:
         line = {"v": 2, "agent": AGENT, "time": int(time.time() * 1000)}
+        if MACHINE:
+            line["machine"] = MACHINE
         line.update({key: value for key, value in event.items() if value is not None and value != ""})
         text = json.dumps(line, separators=(",", ":"))
         if len(text) > 4000:

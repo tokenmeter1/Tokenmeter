@@ -14,6 +14,9 @@ struct AgentReport: Identifiable, Equatable {
     enum Event: String {
         case start, reply
         case taskStart = "task_start", taskEnd = "task_end", toolStart = "tool_start", toolEnd = "tool_end", retry, compaction
+        /// Tokenmeter's setup script installed the agent's reporter on another machine (a container, a VM or
+        /// another computer) named by `machine`.
+        case hello
 
         /// Whether it is about one model request, which names its server and model.
         var isRequest: Bool { self == .start || self == .reply }
@@ -51,6 +54,10 @@ struct AgentReport: Identifiable, Equatable {
     var attempt: Int?
     var tokensBefore: Int?
     var tokensAfter: Int?
+    /// Set where the agent runs somewhere else: the container's or computer's name, and what kind of place it is
+    /// ("docker", "container", "vm" or "computer").
+    var machine = ""
+    var place = ""
 
     /// The server's key in `UsageStore`, such as "localhost:8080".
     var server: String { UsageStore.serverKey(host: host, port: port) }
@@ -87,6 +94,8 @@ struct AgentReport: Identifiable, Equatable {
         let model = text(object["model"])
         let address = (object["baseUrl"] as? String).flatMap({ endpoint(of: $0) })
         if event.isRequest, model == nil || address == nil { return nil }
+        let machine = text(object["machine"]).map { String($0.prefix(80)) } ?? ""
+        if event == .hello, machine.isEmpty { return nil }
         // Times are milliseconds since 1970; a missing or future one counts as now.
         let time = JSONValue.double(object["time"]).map { Date(timeIntervalSince1970: $0 / 1000) } ?? now
         var report = AgentReport(event: event, agent: agent, time: min(time, now), host: address?.host ?? "",
@@ -107,6 +116,8 @@ struct AgentReport: Identifiable, Equatable {
         report.attempt = JSONValue.int(object["attempt"])
         report.tokensBefore = JSONValue.int(object["tokensBefore"]).flatMap { $0 > 0 ? $0 : nil }
         report.tokensAfter = JSONValue.int(object["tokensAfter"]).flatMap { $0 > 0 ? $0 : nil }
+        report.machine = machine
+        report.place = text(object["place"]).map { String($0.prefix(20)).lowercased() } ?? ""
         return report
     }
 
@@ -157,6 +168,10 @@ final class AgentReportStore: ObservableObject {
         guard task == nil else { return }
         // Read the saved replies now, so the session X-ray has them when first asked.
         _ = AgentHistoryStore.shared
+        // An agent's folder may be named by a variable set in the login shell; the kit is put in place for
+        // containers and VMs that share Tokenmeter's folder.
+        AgentFolders.readLoginShell()
+        Task.detached(priority: .utility) { try? AgentKit.write() }
         // The same lines, posted: for agents that can't write a file, or run in a container.
         StatusEndpoint.shared.route("POST", "/v1/agent-reports") { request in
             let accepted = AgentReportStore.shared.ingest(request.body)
@@ -247,7 +262,10 @@ final class AgentReportStore: ObservableObject {
             report.id = nextID
             nextID += 1
             let age = now.timeIntervalSince(report.time)
+            ElsewhereStore.shared.note(report)
             switch report.event {
+            case .hello:
+                continue
             case .taskStart, .taskEnd, .toolStart, .toolEnd, .retry, .compaction:
                 // Kept for the session X-ray only.
                 if age < Self.shownLimit { AgentHistoryStore.shared.add(SavedReply(report)) }

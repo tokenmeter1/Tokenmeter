@@ -1,57 +1,184 @@
 {
- "folder": "/home/sam/.tokenmeter/reports",
- "reporters": [
-  {
-   "id": "oh-my-pi",
-   "title": "oh-my-pi",
-   "state": "installed",
-   "file": "/home/sam/.omp/agent/extensions/tokenmeter.ts"
+  "folder": "/home/sam/.tokenmeter/reports",
+  "reporters": [
+    {
+      "id": "oh-my-pi",
+      "title": "oh-my-pi",
+      "state": "installed",
+      "file": "/home/sam/.omp/agent/extensions/tokenmeter.ts",
+      "coverage": "Every request: server, tokens, time and the wait for the first token. Tasks, tools, retries and compaction.",
+      "afterInstall": "Restart oh-my-pi.",
+      "home": "/home/sam/.omp",
+      "usualHome": "/home/sam/.omp",
+      "location": "usual",
+      "variable": "",
+      "dockerCommand": "python3 /tokenmeter/kit/setup.py install oh-my-pi"
+    },
+    {
+      "id": "claude-code",
+      "title": "Claude Code",
+      "state": "missing",
+      "file": "/home/sam/.claude/settings.json",
+      "coverage": "",
+      "afterInstall": "",
+      "home": "/home/sam/.claude",
+      "usualHome": "/home/sam/.claude",
+      "location": "usual",
+      "variable": "CLAUDE_CONFIG_DIR",
+      "dockerCommand": "python3 /tokenmeter/kit/setup.py install claude-code"
+    },
+    {
+      "id": "codex",
+      "title": "Codex",
+      "state": "notInstalled",
+      "file": "/home/sam/work/codex-home/hooks.json",
+      "coverage": "Every request: server, tokens and time; not the wait for the first token. Tasks, tools, retries and compaction.",
+      "afterInstall": "",
+      "home": "/home/sam/work/codex-home",
+      "usualHome": "/home/sam/.codex",
+      "location": "chosen",
+      "variable": "CODEX_HOME",
+      "dockerCommand": "python3 /tokenmeter/kit/setup.py install codex"
+    },
+    {
+      "id": "copilot-cli",
+      "title": "GitHub Copilot CLI",
+      "state": "missing",
+      "file": "/home/sam/.copilot/hooks/tokenmeter.json",
+      "coverage": "",
+      "afterInstall": "",
+      "home": "/home/sam/.copilot",
+      "usualHome": "/home/sam/.copilot",
+      "location": "usual",
+      "variable": "COPILOT_HOME",
+      "dockerCommand": "python3 /tokenmeter/kit/setup.py install copilot-cli"
+    },
+    {
+      "id": "mistral-vibe",
+      "title": "Mistral Vibe",
+      "state": "missing",
+      "file": "/home/sam/.vibe/hooks.toml",
+      "coverage": "",
+      "afterInstall": "",
+      "home": "/home/sam/.vibe",
+      "usualHome": "/home/sam/.vibe",
+      "location": "usual",
+      "variable": "VIBE_HOME",
+      "dockerCommand": "python3 /tokenmeter/kit/setup.py install mistral-vibe"
+    },
+    {
+      "id": "pi",
+      "title": "Pi",
+      "state": "missing",
+      "file": "/home/sam/.pi/agent/extensions/tokenmeter.ts",
+      "coverage": "",
+      "afterInstall": "",
+      "home": "/home/sam/.pi",
+      "usualHome": "/home/sam/.pi",
+      "location": "usual",
+      "variable": "",
+      "dockerCommand": "python3 /tokenmeter/kit/setup.py install pi"
+    },
+    {
+      "id": "opencode",
+      "title": "OpenCode",
+      "state": "missing",
+      "file": "/home/sam/.config/opencode/plugins/tokenmeter.ts",
+      "coverage": "",
+      "afterInstall": "",
+      "home": "/home/sam/.config/opencode",
+      "usualHome": "/home/sam/.config/opencode",
+      "location": "usual",
+      "variable": "",
+      "dockerCommand": "python3 /tokenmeter/kit/setup.py install opencode"
+    },
+    {
+      "id": "hermes",
+      "title": "Hermes Agent",
+      "state": "missing",
+      "file": "/home/sam/.hermes/plugins/tokenmeter/__init__.py",
+      "coverage": "",
+      "afterInstall": "",
+      "home": "/home/sam/.hermes",
+      "usualHome": "/home/sam/.hermes",
+      "location": "usual",
+      "variable": "",
+      "dockerCommand": "python3 /tokenmeter/kit/setup.py install hermes"
+    }
+  ],
+  "waiting": [
+    {
+      "time": 1794533577.9078484,
+      "agent": "oh-my-pi",
+      "project": "tokenmeter",
+      "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+      "place": ":8080",
+      "finish": "",
+      "error": ""
+    }
+  ],
+  "replies": [
+    {
+      "time": 1794533541.9078484,
+      "agent": "oh-my-pi",
+      "project": "tokenmeter",
+      "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+      "place": ":8080",
+      "firstTokenMs": 412,
+      "tokensPerSecond": 58.3,
+      "finish": "stop",
+      "error": ""
+    },
+    {
+      "time": 1794533486.9078484,
+      "agent": "oh-my-pi",
+      "project": "tokenmeter",
+      "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+      "place": ":8080",
+      "firstTokenMs": 1830,
+      "tokensPerSecond": 54.9,
+      "finish": "toolUse",
+      "error": ""
+    },
+    {
+      "time": 1794533321.9078484,
+      "agent": "oh-my-pi",
+      "project": "site",
+      "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+      "place": ":8080",
+      "firstTokenMs": 655,
+      "tokensPerSecond": 0,
+      "finish": "",
+      "error": "connection reset"
+    }
+  ],
+  "elsewhere": [
+    {
+      "id": "claude-code@dev-box",
+      "agent": "claude-code",
+      "title": "Claude Code",
+      "machine": "dev-box",
+      "place": "docker",
+      "placeTitle": "Docker container",
+      "placePill": "Docker",
+      "status": "Last request 12 s ago",
+      "reporting": true
+    },
+    {
+      "id": "opencode@ubuntu-vm",
+      "agent": "opencode",
+      "title": "OpenCode",
+      "machine": "ubuntu-vm",
+      "place": "vm",
+      "placeTitle": "VM",
+      "placePill": "VM",
+      "status": "Set up; waiting for the agent's first request",
+      "reporting": false
+    }
+  ],
+  "kit": {
+    "folder": "/home/sam/.tokenmeter/kit",
+    "dockerOption": "-v /home/sam/.tokenmeter:/tokenmeter",
+    "composeLine": "- /home/sam/.tokenmeter:/tokenmeter"
   }
- ],
- "waiting": [
-  {
-   "time": 1794533577.9078484,
-   "agent": "oh-my-pi",
-   "project": "tokenmeter",
-   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
-   "place": ":8080",
-   "finish": "",
-   "error": ""
-  }
- ],
- "replies": [
-  {
-   "time": 1794533541.9078484,
-   "agent": "oh-my-pi",
-   "project": "tokenmeter",
-   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
-   "place": ":8080",
-   "firstTokenMs": 412,
-   "tokensPerSecond": 58.3,
-   "finish": "stop",
-   "error": ""
-  },
-  {
-   "time": 1794533486.9078484,
-   "agent": "oh-my-pi",
-   "project": "tokenmeter",
-   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
-   "place": ":8080",
-   "firstTokenMs": 1830,
-   "tokensPerSecond": 54.9,
-   "finish": "toolUse",
-   "error": ""
-  },
-  {
-   "time": 1794533321.9078484,
-   "agent": "oh-my-pi",
-   "project": "site",
-   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
-   "place": ":8080",
-   "firstTokenMs": 655,
-   "tokensPerSecond": 0,
-   "finish": "",
-   "error": "connection reset"
-  }
- ]
 }

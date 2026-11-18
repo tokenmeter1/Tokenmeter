@@ -8,7 +8,7 @@ Reports carry the server, model, token counts and timings, never a prompt, a rep
 
 ## Installing a reporter
 
-Settings › **Agents** (on Linux, Settings › Coding Agents) lists every agent Tokenmeter can teach to report, with what it reports. **Install** puts the reporter in place, **Remove** takes it out again, and a reporter from an older Tokenmeter shows **Update**. An agent that isn't on the computer shows as not found. Restart the agent after installing.
+Settings › **Agents** (on Linux, Settings › Coding Agents) lists every agent Tokenmeter can teach to report, with what it reports. **Install** puts the reporter in place, **Remove** takes it out again, and a reporter from an older Tokenmeter shows **Update**. Restart the agent after installing. Agents that aren't in their usual folder are folded under **Not Found on This Mac** (on Linux, Not Found on This Computer), each with the folder Tokenmeter looked in and a **Set Up…** button; see [Agents somewhere else](#agents-somewhere-else).
 
 | Agent | How it reports | What Tokenmeter gets | Left to do |
 | --- | --- | --- | --- |
@@ -26,6 +26,23 @@ Settings › **Agents** (on Linux, Settings › Coding Agents) lists every agent
 The hooks (Claude Code, Codex, Copilot CLI, Vibe) run one small script, `~/.tokenmeter/agents/tokenmeter_hook.py`, with **python3**, which macOS has once the Xcode command line tools are installed and Linux distributions have by default. Installing adds Tokenmeter's hooks next to the ones you have and leaves those alone; Remove takes out only Tokenmeter's.
 
 For an agent whose reporter can't time requests, or to see every request whatever the agent, [proxy mode](Proxy-Mode.md) times each request at the server's door, first token included.
+
+## Agents somewhere else
+
+**Set Up…** asks where the agent runs and shows the steps for each answer.
+
+**In another folder.** Choose the agent's own folder, the one it uses instead of `~/.claude`, `~/.codex` and so on, and **Use This Folder and Install**. Tokenmeter remembers the folder for that agent and looks there from now on. The row's **…** menu changes it later or goes back to the usual folder. Claude Code, Codex, Copilot CLI and Vibe also say where their folder is through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME` and `VIBE_HOME`; Tokenmeter reads those from your login shell, so an agent moved that way is found without choosing anything.
+
+**In a Docker container.** Two steps, with no network and no port to open:
+
+1. Share Tokenmeter's folder with the container: `docker run -v ~/.tokenmeter:/tokenmeter …`, or under the service's `volumes:` in a compose file.
+2. Inside the container, run `python3 /tokenmeter/kit/setup.py install <agent>` (add `--name dev-box` to give it a name; the container's host name otherwise).
+
+Tokenmeter keeps every reporter and the setup script in `~/.tokenmeter/kit`. The script installs the reporter just as Settings does, tells the container's reporters to write to the shared reports folder and to sign their reports with the container's name, and says hello: the agent appears at once under **Elsewhere** as waiting, and turns green on its first request. Requests to `host.docker.internal`, `host.containers.internal` and the like count as the host's own servers. The container needs python3; run the command again when the container is made anew, or add it to the image. Share the folder at `/tokenmeter` rather than at the container's own `~/.tokenmeter`, or the reports can't carry the container's name.
+
+A VM that shares a folder with the host (UTM, Parallels, virtiofs and the like) works the same way: share `~/.tokenmeter` and run `setup.py` from the shared copy of `kit`.
+
+**Forget** takes an agent off the Elsewhere list; `setup.py remove <agent>` there stops it reporting.
 
 ## Any other agent, script or hook
 

@@ -20,12 +20,23 @@
 // JSON line per event to ~/.tokenmeter/reports/<agent>.jsonl, described in agents/README.md of the Tokenmeter
 // repository.
 
+import { readFileSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const AGENT = process.env.TOKENMETER_AGENT || "openclaw";
-const DIR = process.env.TOKENMETER_REPORTS_DIR || join(homedir(), ".tokenmeter", "reports");
+/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
+ * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
+const SETUP: any = (() => {
+  try {
+    return JSON.parse(readFileSync(join(homedir(), ".tokenmeter", "reporter.json"), "utf8")) || {};
+  } catch {
+    return {};
+  }
+})();
+const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), ".tokenmeter", "reports");
+const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || "";
 const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`);
 
 /** Where OpenClaw's local providers listen when their config names no baseUrl. */
@@ -46,7 +57,7 @@ async function report(event: Record<string, unknown>): Promise<void> {
   try {
     ready ??= mkdir(DIR, { recursive: true });
     await ready;
-    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`);
+    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`);
   } catch {
     ready = undefined;
   }

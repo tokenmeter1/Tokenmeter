@@ -138,6 +138,10 @@ extension TokenmeterService {
         endpoint.route("POST", "/agents") { request in
             if let refusal = refusal(request) { return refusal }
             let fields = request.fields
+            if fields["action"] as? String == "forget" {
+                ElsewhereStore.shared.forget(fields["id"] as? String ?? "")
+                return json(AgentsAnswer())
+            }
             guard let reporter = AgentReporter.all.first(where: { $0.id == fields["id"] as? String }) else {
                 return .text("No agent has that id.\n", code: 404)
             }
@@ -145,7 +149,16 @@ extension TokenmeterService {
                 switch fields["action"] as? String {
                 case "install": try reporter.install()
                 case "remove": try reporter.remove()
-                default: return .text("The action is install or remove.\n", code: 400)
+                case "locate":
+                    // A folder chosen for the agent; an empty one goes back to the usual folder.
+                    let folder = (fields["folder"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let path = (folder as NSString).expandingTildeInPath
+                    var isFolder: ObjCBool = false
+                    if !folder.isEmpty, !FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) || !isFolder.boolValue {
+                        return .text("There is no folder at \(folder).\n", code: 400)
+                    }
+                    AgentFolders.choose(folder, for: reporter.id)
+                default: return .text("The action is install, remove, locate or forget.\n", code: 400)
                 }
             } catch {
                 return .text("\(error.localizedDescription)\n", code: 400)
@@ -335,6 +348,20 @@ extension TokenmeterService {
             let file: String
             /// What the agent's reports carry, and what is left to do by hand after installing.
             let coverage: String, afterInstall: String
+            /// The agent's folder, the usual one, and how the folder was found: "usual", "chosen" (in Settings)
+            /// or "variable" (the agent's own variable, named in `variable`, set in the login shell).
+            let home: String, usualHome: String, location: String, variable: String
+            /// The command that installs this reporter inside a container that shares Tokenmeter's folder.
+            let dockerCommand: String
+        }
+        struct Elsewhere: Encodable {
+            let id: String, agent: String, title: String, machine: String
+            let place: String, placeTitle: String, placePill: String
+            let status: String, reporting: Bool
+        }
+        /// What a Docker container needs to share Tokenmeter's folder.
+        struct Kit: Encodable {
+            let folder: String, dockerOption: String, composeLine: String
         }
         struct Report: Encodable {
             /// Seconds since 1970.
@@ -347,6 +374,8 @@ extension TokenmeterService {
             let finish: String, error: String
         }
         let reporters: [Reporter]
+        let elsewhere: [Elsewhere]
+        let kit: Kit
         let folder: String
         let waiting: [Report]
         let replies: [Report]
@@ -361,8 +390,19 @@ extension TokenmeterService {
                 case .installed: state = "installed"
                 }
                 return Reporter(id: reporter.id, title: reporter.title, state: state, file: reporter.file.path,
-                                coverage: reporter.coverage, afterInstall: reporter.afterInstall ?? "")
+                                coverage: reporter.coverage, afterInstall: reporter.afterInstall ?? "",
+                                home: reporter.home.path, usualHome: reporter.usualHome?.path ?? reporter.home.path,
+                                location: reporter.location.rawValue, variable: AgentFolders.variables[reporter.id] ?? "",
+                                dockerCommand: AgentKit.dockerCommand(reporter.id))
             }
+            let titles = Dictionary(AgentReporter.all.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+            let now = Date()
+            elsewhere = ElsewhereStore.shared.agents.map {
+                Elsewhere(id: $0.id, agent: $0.agent, title: titles[$0.agent] ?? $0.agent, machine: $0.machine,
+                          place: $0.place, placeTitle: $0.placeTitle, placePill: $0.placePill,
+                          status: $0.status(now: now), reporting: $0.reporting)
+            }
+            kit = Kit(folder: AgentKit.folder.path, dockerOption: AgentKit.dockerOption, composeLine: AgentKit.composeLine)
             folder = AgentReportStore.folder.path
             let store = AgentReportStore.shared
             let watched = AgentReportStore.watchedServers(EngineMonitor.shared.servers, EngineConfigStore.shared.engines)

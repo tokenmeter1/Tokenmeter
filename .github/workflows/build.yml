@@ -33,6 +33,8 @@ jobs:
         run: python3 agents/hooks/test_tokenmeter_hook.py
       - name: Hermes plugin
         run: python3 agents/hermes/test_hermes_plugin.py
+      - name: Check the setup script
+        run: python3 agents/test_setup.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22
