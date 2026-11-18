@@ -212,7 +212,13 @@ struct TelemetryMeter: View {
                 .onTapGesture { if details { open.toggle() } }
                 .help("What Tokenmeter can see of this server. Click for each figure.")
                 .popover(isPresented: $open, arrowEdge: .bottom) {
-                    TelemetryList(rows: rows).padding(14).frame(width: 520)
+                    // Short lines that stay inside the popover: each figure's explanation is a tooltip on it.
+                    VStack(alignment: .leading, spacing: 6) {
+                        TelemetryList(rows: rows, compact: true)
+                        Text("Hover a figure for why it's missing or where it comes from.")
+                            .font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 6)
+                    }
+                    .padding(8).frame(width: 360)
                 }
             }
         }
@@ -224,11 +230,25 @@ struct TelemetryMeter: View {
 }
 
 /// An engine's figures one per line: the grade's dot or the reason's dash, the figure, the grade or reason in its
-/// colour, and where it comes from or what to switch on. Figures with nothing to report are left out.
+/// colour, and where it comes from or what to switch on. Figures with nothing to report are left out. `compact`
+/// (the Monitor card's popover) leaves the explanation out of the line and shows it as a tooltip on hovering it.
 struct TelemetryList: View {
     let rows: [TelemetryRow]
+    var compact = false
 
     var body: some View {
+        if compact {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(rows.filter { $0.provenance.availability != .notApplicable }) { row in
+                    CompactTelemetryLine(row: row)
+                }
+            }
+        } else {
+            grid
+        }
+    }
+
+    private var grid: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 9) {
             ForEach(rows.filter { $0.provenance.availability != .notApplicable }) { row in
                 let p = row.provenance
@@ -250,9 +270,39 @@ struct TelemetryList: View {
         }
     }
 
-    private static func note(_ p: Provenance) -> String {
+    static func note(_ p: Provenance) -> String {
         if case .notEnabled(let hint) = p.availability, !hint.isEmpty { return hint }
         return p.method
+    }
+}
+
+/// One figure in the compact list: its mark or dash, its name and its grade or reason, lit while hovered, with
+/// where it comes from (or why it is missing) as the tooltip.
+private struct CompactTelemetryLine: View {
+    let row: TelemetryRow
+    @State private var hovered = false
+
+    var body: some View {
+        let p = row.provenance
+        let dash = GradeStyle.dash(p.availability)
+        let note = p.known ? p.source : TelemetryList.note(p)
+        HStack(spacing: 10) {
+            Group {
+                if p.known { FigureMark(name: row.label, figure: p, size: 8) } else {
+                    Capsule().fill(dash.color).frame(width: 10, height: 2.5)
+                }
+            }.frame(width: 12)
+            Text(row.label).font(.callout).lineLimit(1).frame(width: 150, alignment: .leading)
+            Text(p.known ? p.grade.label : dash.label).underline(!p.known && p.availability.state == "notEnabled")
+                .font(.callout.weight(.semibold)).lineLimit(1)
+                .foregroundStyle(p.known ? GradeStyle.word(p.grade) : dash.color)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 6).padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(hovered && !note.isEmpty ? 0.07 : 0)))
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .help(note)
     }
 }
 
