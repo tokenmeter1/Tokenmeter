@@ -1,13 +1,14 @@
 # Gizmo
 
-Gizmo is a small mascot that turns your token use into rewards.
+Gizmo is a small android mascot, the same one that walks the Machine Room, that turns your token use into rewards.
 
 ![Gizmo](../images/linux-gizmo.png)
 
 ## How it works
 
 - **Stars:** blue for input tokens, purple for output tokens, and gold for every few of those and for missions.
-- **Levels** on lifetime tokens. Each unlocks an accessory, and Gizmo evolves every third level (four stages in all). The **wardrobe** lets you choose what Gizmo wears.
+- **Levels** on lifetime tokens. Each unlocks an accessory, and Gizmo evolves every third level (four stages in all), bolting on machinery: Mk II gets shoulder caps, lit boots and load bars on its chest, Turbo a fan pack and ear vents, Prime gold trim and a gold antenna light. The first evolution also brings the **Hi-Vis Vest**. The **wardrobe** lets you choose what Gizmo wears, one item per slot.
+- **Mood:** Gizmo's visor is a gauge. The needle swings right and the dial turns from grey to blue, amber and red as today gets busier than a typical day.
 - **Daily missions**, a weekly goal, streaks, and a trophy for each record day.
 - **Specialties:** titles for working well, beside the stars for working much. A finished day counts toward one when it had a real day's work and met the specialty's rule; volume alone earns nothing here. Three titles each (at 3, 10 and 30 days), with gold for each and an accessory with the second.
   - **Cache Apprentice, Cache Whisperer, Cache Wizard:** at least half of the day's input came from the prompt cache. Wizard Hat.

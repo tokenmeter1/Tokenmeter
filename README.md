@@ -104,7 +104,7 @@ Drag a building or a connected machine onto another and the two trade places.
 
 ### Gizmo
 
-A mascot that turns your token use into stars, levels, missions, streaks and a wardrobe, the same Gizmo on all your connected machines.
+An android mascot, the same one that walks the Machine Room, that turns your token use into stars, levels, missions, streaks and a wardrobe. It is the same Gizmo on all your connected machines.
 
 ![Gizmo](docs/images/linux-gizmo.png)
 

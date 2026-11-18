@@ -202,7 +202,7 @@ struct GizmoView: View {
                 Spacer()
                 if let next = ledger.nextLevel, let end = ledger.levelEnd {
                     Text("Level \(ledger.level) · \(compactTokens(ledger.lifetime)) of \(compactTokens(end)) · "
-                         + (next.evolution.map { "evolves into \(GizmoLevels.stages[$0])" } ?? "unlocks the \(next.accessory ?? "")"))
+                         + next.reward)
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -305,7 +305,7 @@ struct GizmoView: View {
             }
             if let next = ledger.nextLevel, let end = ledger.levelEnd {
                 LockedRow(symbol: next.evolution == nil ? "gift" : "sparkles",
-                          title: next.evolution.map { "Evolve into \(GizmoLevels.stages[$0])" } ?? next.accessory ?? next.name,
+                          title: next.lockedTitle,
                           detail: "At \(compactTokens(end)) lifetime tokens")
             }
             if let badge = ledger.nextStreakBadge {
