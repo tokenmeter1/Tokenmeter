@@ -171,12 +171,14 @@ final class RoomRecorder: ObservableObject {
     /// The frames between two times, oldest first, with the stretches this machine wasn't running filled in
     /// from what the connected machines recorded then, where they did (`RoomBackfill.compose`).
     func frames(from: Date, to: Date = Date()) -> [RoomFrame] {
-        let own = ownFrames(from: from, to: to)
+        combined(ownFrames(from: from, to: to)).filter { $0.at >= from && $0.at <= to }
+    }
+
+    /// This machine's frames put together with the connected machines' own recordings (`RoomBackfill.compose`).
+    func combined(_ own: [RoomFrame]) -> [RoomFrame] {
         loadBorrowed()
         guard !borrowed.isEmpty else { return own }
-        let gaps = downtime().filter { $0.end > from && $0.start < to }
-        guard !gaps.isEmpty else { return own }
-        return RoomBackfill.compose(own: own, borrowed: borrowed, downtime: gaps).filter { $0.at >= from && $0.at <= to }
+        return RoomBackfill.compose(own: own, borrowed: borrowed, downtime: downtime(), here: StatusReport.machineName)
     }
 
     /// The frames this machine wrote itself between two times, oldest first: from memory when the span is
@@ -220,15 +222,25 @@ final class RoomRecorder: ObservableObject {
     private var borrowedLoaded = false
     private static var borrowedURL: URL { AppPaths.support.appendingPathComponent("room-borrowed.json") }
 
-    /// Keeps a machine's frames of a stretch this one wasn't running, in place of any it had sent of it before.
-    func borrow(_ frames: [RoomFrame], from address: String, during gap: DateInterval, now: Date = Date()) {
+    /// How long another machine's frames are kept: the replay's day, and the frame standing at its start.
+    static let borrowedSpan: TimeInterval = 2 * RoomReplay.span
+
+    /// A connected machine's frames as kept, oldest first.
+    func borrowedFrames(_ address: String) -> [RoomFrame] {
         loadBorrowed()
-        let earliest = now.addingTimeInterval(-Double(Self.keepDays) * 86_400)
-        var kept = (borrowed[address] ?? []).filter { !gap.contains($0.at) && $0.at >= earliest }
-        let known = Set(kept.map(\.at))
-        kept += frames.filter { !known.contains($0.at) && $0.at >= earliest }
+        return borrowed[address] ?? []
+    }
+
+    /// Adds a machine's newer frames to those it sent before, dropping what is older than `borrowedSpan`.
+    func borrow(_ frames: [RoomFrame], from address: String, now: Date = Date()) {
+        loadBorrowed()
+        let earliest = now.addingTimeInterval(-Self.borrowedSpan)
+        let before = borrowed[address] ?? []
+        let known = Set(before.map(\.at))
+        var kept = before + frames.filter { !known.contains($0.at) }
         kept.sort { $0.at < $1.at }
-        guard kept != borrowed[address] ?? [] else { return }
+        if let standing = kept.lastIndex(where: { $0.at < earliest }), standing > 0 { kept.removeFirst(standing) }
+        guard kept != before else { return }
         borrowed[address] = kept.isEmpty ? nil : kept
         borrowedVersion += 1
         let all = borrowed, url = Self.borrowedURL
