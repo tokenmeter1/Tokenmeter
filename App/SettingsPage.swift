@@ -221,7 +221,7 @@ struct GeneralSettings: View {
             } footer: {
                 Text("Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. The proxy answers this Mac only.")
             }
-        }.formStyle(.grouped)
+        }.formStyle(.grouped).scrollContentBackground(.hidden)
     }
 }
 
@@ -263,6 +263,6 @@ struct AboutSettings: View {
                 Link("Tokenmeter on GitHub", destination: URL(string: "https://github.com/tokenmeter1/Tokenmeter")!)
             }.font(.callout)
         }
-        .formStyle(.grouped)
+        .formStyle(.grouped).scrollContentBackground(.hidden)
     }
 }

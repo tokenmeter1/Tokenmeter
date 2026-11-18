@@ -235,7 +235,7 @@ private struct EngineSheets: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $store.editing) { draft in
-                EngineEditor(original: draft.original) { store.save($0) }
+                EngineEditor(original: draft.original) { store.save($0) }.roomPage()
             }
             .alert("Are you sure you want to delete “\(store.deleting?.name ?? "")”?",
                    isPresented: Binding(get: { store.deleting != nil }, set: { if !$0 { store.deleting = nil } }),

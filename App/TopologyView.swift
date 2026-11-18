@@ -107,7 +107,7 @@ struct TopologyView: View {
                         .font(.system(size: 10 * k))
                         .foregroundStyle(edge.grade == "timed" ? Tone.blue : .secondary)
                         .padding(.horizontal, 4)
-                        .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 3))
+                        .background(RoomColors.background, in: RoundedRectangle(cornerRadius: 3))
                         .fixedSize()
                         .position(x: (left(a) + a.width * k + left(b)) / 2, y: ((a.y + b.y) / 2 + TopologyMap.box / 2) * k)
                 }

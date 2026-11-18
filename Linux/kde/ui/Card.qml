@@ -1,17 +1,17 @@
 import QtQuick
+import "Format.js" as Format
 
-// The rounded panel every section sits in.
+// The rounded panel every section sits in: a Machine Room panel, the surface colour on the navy ground.
 Rectangle {
     id: card
     default property alias content: inner.data
     property int padding: 20
     property color accent: "transparent"
-    readonly property SystemPalette colors: SystemPalette {}
 
     implicitHeight: inner.childrenRect.height + padding * 2
-    radius: 12
-    color: Qt.rgba(colors.text.r, colors.text.g, colors.text.b, 0.04)
-    border.color: Qt.rgba(colors.text.r, colors.text.g, colors.text.b, 0.09)
+    radius: 14
+    color: Format.room.surface
+    border.color: Format.room.line
     border.width: 1
     clip: true
 

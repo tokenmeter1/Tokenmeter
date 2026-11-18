@@ -1112,10 +1112,16 @@ struct MachineRoomView: View {
 }
 
 /// The Machine Room's palette as SwiftUI colours. The room is always dark, whatever the system theme, because
-/// the campus is lit from inside.
+/// the campus is lit from inside, and every other page wears the same colours (see `View.roomPage()`).
 enum RoomColors {
     static let background = color(RoomPalette.background)
     static let surface = color(RoomPalette.surface)
+    /// The sidebar: a shade darker than the ground, like the Room's floating plates.
+    static let sidebar = color("#0C111D")
+    /// A panel raised above a surface: menus, pop-overs, a sheet's fields.
+    static let raised = color("#222D42")
+    /// The faint edge of a panel.
+    static let line = color("#263045")
     static let violet = color(RoomPalette.violet)
     static let blue = color(RoomPalette.blue)
     static let green = color(RoomPalette.green)

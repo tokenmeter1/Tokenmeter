@@ -706,7 +706,7 @@ private struct DoctorCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
-        .sheet(isPresented: $digging) { DigDeeperView(machine: machine, name: name) }
+        .sheet(isPresented: $digging) { DigDeeperView(machine: machine, name: name).roomPage() }
     }
 
     /// A model you already run can put the findings into plain words. Nothing is asked until Explain is pressed.

@@ -459,7 +459,7 @@ struct GizmoSettings: View {
                 Text("Forgets which rewards you’ve seen and recounts them from your usage history, as on first launch. Your usage isn’t touched.")
             }
         }
-        .formStyle(.grouped)
+        .formStyle(.grouped).scrollContentBackground(.hidden)
         .confirmationDialog("Reset Gizmo?", isPresented: $confirmingReset) {
             Button("Reset", role: .destructive) { gizmo.reset() }
         } message: {
