@@ -37,7 +37,7 @@ Card {
         }
         Label { text: card.insight.title || ""; font.bold: true; font.pixelSize: 14; Layout.fillWidth: true; wrapMode: Text.Wrap }
         Label {
-            text: [card.insight.model, card.insight.engine, card.insight.server].filter(function (s) { return !!s }).join(" · ")
+            text: [card.insight.model, card.insight.engine, card.insight.server, card.insight.machine ? "on " + card.insight.machine : ""].filter(function (s) { return !!s }).join(" · ")
             font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true; elide: Text.ElideRight
         }
         Label { text: card.insight.summary || ""; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
@@ -46,13 +46,18 @@ Card {
             spacing: 8
             Button { text: card.expanded ? "Hide Evidence" : "Evidence"; onClicked: card.expanded = !card.expanded }
             Button {
-                visible: card.insight.source === "anomaly"
+                visible: card.insight.source === "anomaly" && !card.insight.machine
                 text: "Mark as Normal"
                 onClicked: card.backend.markNormal(card.insight.id)
                 ToolTip.visible: hovered; ToolTip.delay: 600
                 ToolTip.text: "Says this is normal for it: the finding closes and this rule needs twice the gap before it opens again."
             }
             Button { visible: card.doctor; text: "Investigate in Doctor"; onClicked: card.doctorRequested() }
+            Label {
+                visible: card.insight.source === "anomaly" && !!card.insight.machine
+                text: "Found on " + (card.insight.machine || "") + ": mark it normal there."
+                font.pixelSize: 11; opacity: 0.6
+            }
         }
     }
 }

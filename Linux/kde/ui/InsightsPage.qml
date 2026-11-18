@@ -42,7 +42,13 @@ Flickable {
         return days
     }
     function toneColor(name) { return name === "amber" ? tones.amber : name === "green" ? tones.green : name === "grey" ? tones.grey : tones.blue }
-    readonly property var fleet: (report.fleet || []).filter(function (m) { return (m.open || []).length > 0 })
+    // The connected machines whose findings, forecasts and History are put together with this machine's.
+    readonly property var fleet: report.fleet || []
+    readonly property var outlooks: {
+        var others = forecastReport.outlooks || []
+        var here = forecastReport.outlook ? [others.length > 0 ? Object.assign({}, forecastReport.outlook, { machine: "this machine" }) : forecastReport.outlook] : []
+        return here.concat(others)
+    }
     readonly property var visibilityReport: backend.visibility || ({})
     function cellColor(state) {
         return state === "good" ? tones.green : state === "partial" ? tones.amber : state === "timed" || state === "switchable" ? tones.blue : tones.grey
@@ -67,6 +73,7 @@ Flickable {
         var found = report.doctor || []
         for (var i = 0; i < found.length; i++) {
             var subject = found[i].subject
+            if (insight.machine) return false
             if (subject === insight.model || subject === insight.server || (!subject && insight.kind === "slower")) return true
         }
         return false
@@ -135,11 +142,13 @@ Flickable {
                 Stat { title: "Resolved Today"; valueSize: 22; value: String(page.recent.filter(function (i) { return i.state === "resolved" }).length) }
             }
         }
-        OutlookCard {
-            Layout.fillWidth: true
-            visible: page.tab === "overview" && !!page.forecastReport.outlook
-            outlook: page.forecastReport.outlook || ({})
-            onForecastsRequested: page.tab = "forecasts"
+        Repeater {
+            model: page.tab === "overview" ? page.outlooks : []
+            OutlookCard {
+                Layout.fillWidth: true
+                outlook: modelData
+                onForecastsRequested: page.tab = "forecasts"
+            }
         }
         Card {
             Layout.fillWidth: true
@@ -166,32 +175,18 @@ Flickable {
                 onDoctorRequested: page.doctorRequested()
             }
         }
-        // MARK: The connected machines' findings, from those that share their usage history.
+        // MARK: Which connected machines are in it, and which keep theirs to themselves.
         Card {
             Layout.fillWidth: true
-            visible: (page.tab === "overview" || page.tab === "anomalies") && (page.fleet.length > 0 || (page.report.notSharing || []).length > 0)
+            visible: page.tab !== "visibility" && (page.fleet.length > 0 || (page.report.notSharing || []).length > 0)
             ColumnLayout {
                 width: parent.width
-                spacing: 8
-                Label { text: "On Other Machines"; font.bold: true }
-                Repeater {
-                    model: page.fleet
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Label { text: modelData.name; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Repeater {
-                            model: modelData.open
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                Rectangle { width: 8; height: 8; radius: 4; color: modelData.priority >= 2 ? page.tones.amber : page.tones.blue }
-                                Label { text: modelData.title; font.pixelSize: 12 }
-                                Label { text: [modelData.model, modelData.engine, modelData.server].filter(function (s) { return !!s }).join(" · "); font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true; elide: Text.ElideRight }
-                                Label { text: "since " + new Date(modelData.opened).toLocaleTimeString(Qt.locale(), "HH:mm"); font.pixelSize: 11; opacity: 0.6 }
-                            }
-                        }
-                    }
+                spacing: 6
+                Label { text: "Across the Fleet"; font.bold: true }
+                Label {
+                    visible: page.fleet.length > 0
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                    text: "This machine's findings, forecasts and history, with " + page.fleet.map(function (m) { return m.name }).join(", ") + "'s. Each one from another machine says where it is; it is marked normal there."
                 }
                 Label {
                     visible: (page.report.notSharing || []).length > 0
@@ -218,7 +213,7 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: 10
                         Label { text: modelData.model; font.pixelSize: 12; elide: Text.ElideMiddle; Layout.preferredWidth: 260 }
-                        Label { text: modelData.engine + " · " + modelData.server; font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Label { text: modelData.engine + " · " + modelData.server + (modelData.machine ? " · on " + modelData.machine : ""); font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true; elide: Text.ElideRight }
                         Label {
                             text: modelData.requests + " of " + modelData.needRequests + " requests · " + modelData.days.toFixed(1) + " of " + modelData.needDays.toFixed(0) + " days"
                             font.pixelSize: 11; font.family: "monospace"; opacity: 0.7
@@ -253,7 +248,7 @@ Flickable {
                             font.pixelSize: 11; font.weight: Font.DemiBold; Layout.preferredWidth: 100
                         }
                         Label { text: modelData.title; font.pixelSize: 12 }
-                        Label { text: [modelData.model, modelData.engine, modelData.server].join(" · "); font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Label { text: [modelData.model, modelData.engine, modelData.server, modelData.machine ? "on " + modelData.machine : ""].filter(function (s) { return !!s }).join(" · "); font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true; elide: Text.ElideRight }
                         Label { text: page.lasted(modelData); font.pixelSize: 11; opacity: 0.6 }
                     }
                 }
@@ -273,7 +268,7 @@ Flickable {
                 width: parent.width
                 spacing: 8
                 Label { text: "Track Record"; font.bold: true }
-                Label { text: "How past forecasts turned out on this computer, last 30 days"; font.pixelSize: 11; opacity: 0.6 }
+                Label { text: "How past forecasts turned out on each machine, last 30 days"; font.pixelSize: 11; opacity: 0.6 }
                 Label {
                     visible: page.record.length === 0
                     text: "No forecast has come due yet. Each is scored when its time comes, and a kind notifies only once most of its forecasts held."
@@ -284,7 +279,7 @@ Flickable {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 12
-                        Label { text: modelData.label; font.pixelSize: 12; Layout.preferredWidth: 200 }
+                        Label { text: modelData.label + (modelData.machine ? " · " + modelData.machine : ""); font.pixelSize: 12; Layout.preferredWidth: 260; elide: Text.ElideRight }
                         Label { text: modelData.held + " of " + modelData.scored + " held"; font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 130 }
                         Label { text: modelData.note; font.pixelSize: 11; color: page.toneColor(modelData.tone); Layout.fillWidth: true }
                     }
@@ -401,7 +396,7 @@ Flickable {
                 width: parent.width
                 spacing: 8
                 Label { text: "Unlock More"; font.bold: true }
-                Label { text: "Steps you can take, ordered by how much each one shows. Tokenmeter does not take them for you."; font.pixelSize: 11; opacity: 0.6; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                Label { text: "A step for each engine in the table, on every machine, ordered by how much each one shows. Tokenmeter does not take them for you."; font.pixelSize: 11; opacity: 0.6; wrapMode: Text.Wrap; Layout.fillWidth: true }
                 Repeater {
                     model: page.visibilityReport.unlocks || []
                     RowLayout {
@@ -410,10 +405,11 @@ Flickable {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 1
+                            Label { visible: !!modelData.engine; text: (modelData.engine || "") + " · " + (modelData.place || ""); font.pixelSize: 11; opacity: 0.6; elide: Text.ElideRight; Layout.fillWidth: true }
                             Label { text: modelData.step; font.pixelSize: 12; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
                             Label { text: modelData.gain; font.pixelSize: 11; opacity: 0.7; wrapMode: Text.Wrap; Layout.fillWidth: true }
                         }
-                        Label { text: modelData.enables; font.pixelSize: 11; color: page.tones.blue; Layout.alignment: Qt.AlignTop }
+                        Label { text: modelData.enables; font.pixelSize: 11; color: modelData.weight > 0 || !modelData.engine ? page.tones.blue : page.tones.grey; Layout.alignment: Qt.AlignTop }
                     }
                 }
             }
@@ -425,9 +421,13 @@ Flickable {
                 width: parent.width
                 spacing: 6
                 Label { text: "Never Visible"; font.bold: true }
+                Repeater {
+                    model: page.visibilityReport.never || []
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; text: "•  " + modelData + "." }
+                }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
-                    text: (page.visibilityReport.never || []).join(". ") + ". No setting changes that. Findings that need them stay off for those engines and are never shown as zero."
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    text: "No setting changes that. Findings that need them stay off for those engines and are never shown as zero."
                 }
             }
         }
@@ -455,7 +455,7 @@ Flickable {
                 currentIndex: Math.max(0, choices.indexOf(page.history.days || 90))
                 onActivated: function (index) { page.backend.setRetention(choices[index]) }
                 ToolTip.visible: hovered; ToolTip.delay: 600
-                ToolTip.text: "How long findings and changes are kept on this computer. A shorter time forgets what is older at once."
+                ToolTip.text: "How long findings and changes are kept on this computer. A shorter time forgets what is older at once. Each connected machine keeps its own for as long as it is set to."
             }
         }
         Card {

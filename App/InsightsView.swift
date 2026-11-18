@@ -57,7 +57,7 @@ struct InsightsView: View {
         .task(id: sensitivity) {
             while !Task.isCancelled {
                 self.report = InsightsReport.current()
-                if tab == .history { self.history = InsightStore.shared.history() }
+                if tab == .history { self.history = InsightsHistory.current() }
                 if tab == .visibility { self.visibility = Visibility.current() }
                 try? await Task.sleep(for: .seconds(15))
             }
@@ -83,9 +83,7 @@ struct InsightsView: View {
             figure("Resolved Today", "\(report.recent.filter { $0.state == "resolved" }.count)", tint: .primary)
             Spacer(minLength: 0)
         }.card(padding: 22)
-        if let outlook = report.forecasts?.outlook {
-            OutlookCard(outlook: outlook) { tab = .forecasts }
-        }
+        ForEach(Self.outlooks(report.forecasts), id: \.machine) { outlook in OutlookCard(outlook: outlook) { tab = .forecasts } }
         if report.open.isEmpty {
             ContentUnavailableView("Nothing Needs Attention", systemImage: "checkmark.circle",
                                    description: Text("Every model with enough history is within its normal, and no engine reports trouble."))
@@ -123,24 +121,16 @@ struct InsightsView: View {
         }
     }
 
-    /// The connected machines' findings, from those that share their usage history.
+    /// Which connected machines are put together with this one, and which keep theirs to themselves.
     @ViewBuilder private func fleet(_ report: InsightsReport) -> some View {
-        let machines = (report.fleet ?? []).filter { !$0.open.isEmpty }
+        let machines = report.fleet ?? []
         let silent = report.notSharing ?? []
         if !machines.isEmpty || !silent.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("On Other Machines").font(.headline)
-                ForEach(machines) { machine in
-                    Text(machine.name).font(.callout.weight(.semibold))
-                    ForEach(machine.open) { insight in
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Circle().fill(insight.priority >= 2 ? Tone.amber : Tone.blue).frame(width: 8, height: 8)
-                            Text(insight.title).font(.callout)
-                            Text(insight.subject).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            Spacer(minLength: 8)
-                            Text("since " + insight.opened.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Across the Fleet").font(.headline)
+                if !machines.isEmpty {
+                    Text("This Mac's findings, forecasts and history, with \(ForecastStore.list(machines.map(\.name)))'s. Each one from another machine says where it is; it is marked normal there.")
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
                 }
                 if !silent.isEmpty {
                     Text(silent.count == 1
@@ -191,15 +181,18 @@ struct InsightsView: View {
         if let unlocks = report?.unlocks, !unlocks.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Unlock More").font(.headline)
-                Text("Steps you can take, ordered by how much each one shows. Tokenmeter does not take them for you.").font(.caption).foregroundStyle(.secondary)
+                Text("A step for each engine in the table, on every machine, ordered by how much each one shows. Tokenmeter does not take them for you.").font(.caption).foregroundStyle(.secondary)
                 ForEach(unlocks) { unlock in
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(unlock.step).font(.callout.weight(.semibold))
+                            if !unlock.engine.isEmpty {
+                                Text("\(unlock.engine) · \(unlock.place)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Text(unlock.step).font(.callout.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                             Text(unlock.gain).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 8)
-                        Text(unlock.enables).font(.caption).foregroundStyle(Tone.blue)
+                        Text(unlock.enables).font(.caption).foregroundStyle(unlock.weight > 0 || unlock.engine.isEmpty ? Tone.blue : GradeStyle.grey)
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).card()
@@ -207,8 +200,11 @@ struct InsightsView: View {
         if let never = report?.never, !never.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Never Visible").font(.headline)
-                Text(never.joined(separator: ". ") + ". No setting changes that. Findings that need them stay off for those engines and are never shown as zero.")
-                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+                ForEach(never, id: \.self) { line in
+                    Text("•  " + line + ".").font(.callout).fixedSize(horizontal: false, vertical: true)
+                }
+                Text("No setting changes that. Findings that need them stay off for those engines and are never shown as zero.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity, alignment: .leading).card()
         }
     }
@@ -227,11 +223,11 @@ struct InsightsView: View {
             .font(.callout).foregroundStyle(.secondary)
         VStack(alignment: .leading, spacing: 8) {
             Text("Track Record").font(.headline)
-            Text("How past forecasts turned out on this Mac, last 30 days").font(.caption).foregroundStyle(.secondary)
+            Text("How past forecasts turned out on each machine, last 30 days").font(.caption).foregroundStyle(.secondary)
             if let record = report?.record, !record.isEmpty {
                 ForEach(record) { row in
                     HStack(spacing: 12) {
-                        Text(row.label).font(.callout).frame(width: 200, alignment: .leading)
+                        Text(row.label + (row.machine.map { " · \($0)" } ?? "")).font(.callout).lineLimit(1).frame(width: 260, alignment: .leading)
                         Text("\(row.held) of \(row.scored) held").font(.callout.monospacedDigit()).frame(width: 130, alignment: .leading)
                         Text(row.note).font(.caption).foregroundStyle(row.tone == "green" ? Tone.green : row.tone == "amber" ? Tone.amber : GradeStyle.grey)
                         Spacer(minLength: 0)
@@ -264,14 +260,14 @@ struct InsightsView: View {
             Spacer(minLength: 0)
             Picker("Keep", selection: Binding(get: { keepDays }, set: { days in
                 _ = InsightStore.shared.setRetention(days)
-                history = InsightStore.shared.history()
+                history = InsightsHistory.current()
             })) {
                 ForEach(InsightRetention.choices, id: \.self) { Text(InsightRetention.label($0)).tag($0) }
             }
             .fixedSize()
-            .help("How long findings and changes are kept on this Mac. A shorter time forgets what is older at once.")
+            .help("How long findings and changes are kept on this Mac. A shorter time forgets what is older at once. Each connected machine keeps its own for as long as it is set to.")
         }
-        .onAppear { history = InsightStore.shared.history() }
+        .onAppear { history = InsightsHistory.current() }
         let events = (history?.events ?? []).filter { filter == "all" || (filter == "changes" ? $0.type == "change" : $0.type == "finding") }
         if events.isEmpty {
             ContentUnavailableView("Nothing Yet", systemImage: "clock.arrow.circlepath",
@@ -313,7 +309,7 @@ struct InsightsView: View {
             ForEach(rows) { row in
                 HStack(spacing: 10) {
                     Text(row.model).font(.callout).lineLimit(1)
-                    Text("\(row.engine) · \(row.server)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text("\(row.engine) · \(row.server)" + (row.machine.map { " · on \($0)" } ?? "")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     Spacer(minLength: 8)
                     Text("\(row.requests) of \(row.needRequests) requests · \(String(format: "%.1f", row.days)) of \(String(format: "%.0f", row.needDays)) days")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -332,8 +328,17 @@ struct InsightsView: View {
     }
 
     /// The Doctor's finding about the same model or server, if it has one now.
+    /// This Mac's Capacity outlook and the connected machines', each named once there is more than one.
+    static func outlooks(_ report: ForecastsReport?) -> [CapacityOutlook] {
+        let others = report?.outlooks ?? []
+        guard var here = report?.outlook else { return others }
+        if !others.isEmpty { here.machine = "this Mac" }
+        return [here] + others
+    }
+
     private func doctor(for insight: Insight, _ report: InsightsReport) -> DoctorFinding? {
-        report.doctor.first { $0.subject == insight.model || $0.subject == insight.server } ?? report.doctor.first { $0.subject == nil && insight.kind == "slower" }
+        guard insight.machine == nil else { return nil }
+        return report.doctor.first { $0.subject == insight.model || $0.subject == insight.server } ?? report.doctor.first { $0.subject == nil && insight.kind == "slower" }
     }
 
     static func lasted(_ insight: Insight) -> String {
@@ -386,7 +391,7 @@ struct OutlookCard: View {
         let close = outlook.gauge.fraction >= 0.85
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Capacity Outlook").font(.headline)
+                Text("Capacity Outlook" + (outlook.machine.map { " · \($0)" } ?? "")).font(.headline)
                 Spacer()
                 Text(outlook.gauge.state).font(.caption.weight(.semibold)).foregroundStyle(close ? Tone.amber : .primary)
             }
@@ -591,7 +596,9 @@ struct InsightCard: View {
             if expanded { EvidencePanel(evidence: insight.evidence) }
             HStack(spacing: 10) {
                 Button(expanded ? "Hide Evidence" : "Evidence") { withAnimation(.snappy) { expanded.toggle() } }
-                if insight.source == "anomaly" {
+                if insight.source == "anomaly", let machine = insight.machine {
+                    Text("Found on \(machine): mark it normal there.").font(.caption).foregroundStyle(.secondary)
+                } else if insight.source == "anomaly" {
                     Button(marked ? "Marked Normal" : "Mark as Normal") {
                         marked = InsightStore.shared.markNormal(insight.id)
                     }

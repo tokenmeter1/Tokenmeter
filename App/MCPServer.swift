@@ -314,9 +314,6 @@ enum MCP {
                 lines.append(line)
             }
         }
-        for machine in report.fleet ?? [] where !machine.open.isEmpty {
-            lines.append("On \(machine.name): " + machine.open.filter { about($0.subject) }.map(\.title).joined(separator: "; "))
-        }
         let forecasts = (report.forecasts?.forecasts ?? []).filter { about($0.subject) }
         if !forecasts.isEmpty {
             lines.append("Forecasts (predictions, not facts):")

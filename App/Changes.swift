@@ -237,6 +237,8 @@ struct HistoryEvent: Codable, Equatable, Identifiable {
     var subject: String
     var detail: String
     var grade: Evidence?
+    /// The connected machine it happened on, by name; nil on this machine.
+    var machine: String? = nil
 }
 
 /// What `GET /insights/history` answers, and the History tab shows: newest first.

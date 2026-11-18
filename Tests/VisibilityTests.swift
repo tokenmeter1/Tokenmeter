@@ -43,11 +43,29 @@ extension Tests {
         expect(report.unlocks.contains { $0.step == "Switch on Share Usage History on spark" && $0.enables == "Enables fleet findings" },
                "a machine that doesn't share is a step")
         equal(report.unlocks.last?.step, "Switch on Share Usage History on spark", "fleet steps come last")
-        let weights = report.unlocks.dropLast().map(\.weight)
+        let weights = report.unlocks.dropLast().map { $0.weight }
         equal(weights, weights.sorted(by: >), "the rest ordered by how much each shows")
         let row = report.rows.first { $0.engine == "LM Studio" }
         expect(row != nil, "LM Studio has a row")
         expect(report.never.contains { $0.hasPrefix("LM Studio exposes no ") }, "what LM Studio can never show is named: \(report.never)")
+        equal(report.unlocks.count, report.rows.count + 1, "a step for every row, and the fleet step: \(report.unlocks.map { $0.step })")
+
+        // MARK: The connected machines count the same.
+        let spark = Visibility.Machine(name: "spark", servers: [server("Ollama", model: "gemma3", port: 11434), server("llama.cpp", model: "qwen3", port: 8080)],
+                                       system: StatusReport.System(gpuPercent: 10), id: "10.0.0.7")
+        let fleet = Visibility.report(machines + [spark])
+        equal(fleet.rows.count, 4, "the connected machine's engines are rows")
+        equal(fleet.machines, 2, "on two machines")
+        equal(fleet.unlocks.count, fleet.rows.count, "Unlock More has as many items as the table has rows")
+        equal(Set(fleet.unlocks.map { $0.row }), Set(fleet.rows.map { $0.id }), "one for each row")
+        let sparkSteps = fleet.unlocks.filter { $0.place.hasPrefix("spark") }
+        equal(sparkSteps.count, 2, "the connected machine's engines have their steps")
+        expect(sparkSteps.contains { $0.engine == "Ollama" && $0.step.contains("proxy on spark") }, "a blind engine there is timed through the proxy there: \(sparkSteps)")
+        expect(fleet.never.contains { $0.hasPrefix("Ollama exposes no ") && $0.hasSuffix("for gemma3 on spark") },
+               "Never Visible names the connected machine's engines and models: \(fleet.never)")
+        expect(fleet.never.contains { $0.hasSuffix("for mistral on forge") }, "and this machine's: \(fleet.never)")
+        let weights2 = fleet.unlocks.map { $0.weight }
+        equal(weights2, weights2.sorted(by: >), "the most first")
 
         let bare = Visibility.hardwareCell(Visibility.Machine(name: "x", servers: []))
         equal(bare.state, "none", "no hardware readings: Not visible")
@@ -63,9 +81,9 @@ extension Tests {
         }
         let open = [finding("a", priority: 2), finding("b", priority: 1), finding("c", priority: 2, state: "resolved")]
         let due = InsightOutlet.due(insights: open, forecasts: [], record: [], sensitivity: .normal, notified: [], findings: true, predictions: true)
-        equal(due.map(\.id), ["a"], "only the open high-priority finding notifies at Normal")
+        equal(due.map { $0.id }, ["a"], "only the open high-priority finding notifies at Normal")
         equal(due.first?.body, "Writing at 28 tok/s, against 40 tok/s it usually manages. qwen3 · llama.cpp · localhost:8080.", "with what and where")
-        equal(InsightOutlet.due(insights: open, forecasts: [], record: [], sensitivity: .aggressive, notified: [], findings: true, predictions: true).map(\.id),
+        equal(InsightOutlet.due(insights: open, forecasts: [], record: [], sensitivity: .aggressive, notified: [], findings: true, predictions: true).map { $0.id },
               ["a", "b"], "worth knowing too at Aggressive")
         equal(InsightOutlet.due(insights: open, forecasts: [], record: [], sensitivity: .normal, notified: ["a"], findings: true, predictions: true).count, 0,
               "each said once")
@@ -93,16 +111,53 @@ extension Tests {
         let data = try? StatusReport.encode(shared)
         equal(data.flatMap { try? StatusReport.decoder.decode(SharedInsights.self, from: $0) }, shared, "a machine's findings survive JSON")
 
+        // MARK: The fleet put together.
+        var peerForecast = forecast
+        peerForecast.subject = "qwen3 · llama.cpp · localhost:8080"
+        var trend = forecast; trend.family = "trend"; trend.id = "thermal|here@trend"; trend.subject = "spark · Heat · over 9 days"
+        let learningRow = InsightLearning(model: "gemma", engine: "Ollama", server: "localhost:11434", requests: 3, days: 1, needRequests: 50, needDays: 5)
+        let event = HistoryEvent(id: "e1", time: now, type: "change", tag: "Restart", tone: "blue", title: "Engine restarted",
+                                 subject: "qwen3 · llama.cpp", detail: "", grade: nil)
+        let seen = HistoryEvent(id: "e2", time: now, type: "change", tag: "Unreachable", tone: "amber", title: "forge stopped answering",
+                                subject: "forge", detail: "", grade: nil)
+        let sparkFleet = FleetInsights(machine: "10.0.0.7", shared: SharedInsights(
+            host: "spark", open: [finding("p", priority: 2), finding("q", priority: 1, state: "resolved")], forecasts: [peerForecast, trend],
+            recent: [finding("r", priority: 1, state: "resolved")], learning: [learningRow],
+            record: [ForecastRecord(kind: "memory", label: "Memory headroom", held: 2, scored: 3, note: "", tone: "grey")],
+            outlook: nil, notForecast: ["queue build-up on Ollama, because its queue is not visible"], history: [event, seen]))
+        let local = InsightsReport(sensitivity: .normal, open: [finding("a", priority: 1)], recent: [], learning: [], doctor: [],
+                                   forecasts: ForecastsReport(forecasts: [forecast], record: [trusted], outlook: nil, notForecast: []))
+        let merged = FleetMerge.report(local, fleet: [sparkFleet])
+        equal(merged.open.map { $0.id }, ["10.0.0.7/p", "a"], "every open finding in the fleet, high priority first, and only open ones")
+        equal(merged.open.first?.machine, "spark", "marked with its machine")
+        equal(merged.open.first?.subject, "qwen3 · llama.cpp · localhost:8080 · on spark", "and its subject says where")
+        equal(merged.open.last?.machine, nil, "this machine's own stay unmarked")
+        equal(merged.recent.map { $0.id }, ["10.0.0.7/r"], "closed today, across the fleet")
+        equal(merged.learning.map { $0.machine }, ["spark"], "still learning, across the fleet")
+        equal(merged.forecasts?.forecasts.count, 3, "every machine's forecasts")
+        equal(merged.forecasts?.forecasts.last?.subject, "spark · Heat · over 9 days", "a subject that names its machine isn't named twice")
+        expect(merged.forecasts?.forecasts.contains { $0.subject == "qwen3 · llama.cpp · localhost:8080 · on spark" } == true, "one that doesn't is")
+        equal(merged.forecasts?.record.map { $0.id }, ["|memory", "spark|memory"], "a track record per machine")
+        equal(merged.forecasts?.notForecast, ["queue build-up on Ollama, because its queue is not visible on spark"], "what isn't forecast, by machine")
+        equal(merged.headline?.hasPrefix("2 need attention"), true, "the headline counts the fleet")
+        let history = FleetMerge.history(InsightsHistory(days: 90, choices: [90], events: []), fleet: [sparkFleet])
+        equal(history.events.map { $0.subject }, ["qwen3 · llama.cpp · on spark"], "another machine's History, without its view of who answered")
+        let roundTrip = (try? StatusReport.encode(sparkFleet)).flatMap { try? StatusReport.decoder.decode(FleetInsights.self, from: $0) }
+        equal(roundTrip, sparkFleet, "the fleet survives JSON")
+        let old = try? StatusReport.decoder.decode(SharedInsights.self, from: Data(#"{"host":"old","open":[],"forecasts":[]}"#.utf8))
+        equal(old.map { FleetInsights(machine: "x", shared: $0).history.count }, 0, "an older machine shares findings and forecasts only")
+
         // MARK: MCP and Gizmo say it.
-        let insightsReport = InsightsReport(sensitivity: .normal, open: [finding("a", priority: 2)], recent: [], learning: [], doctor: [],
-                                            forecasts: ForecastsReport(forecasts: [forecast], record: [], outlook: nil, notForecast: []),
-                                            fleet: [FleetInsights(machine: "studio.local", name: "studio", open: [finding("s", priority: 1)], forecasts: [])])
+        let studio = FleetInsights(machine: "studio.local", shared: SharedInsights(host: "studio", open: [finding("s", priority: 1)], forecasts: []))
+        let insightsReport = FleetMerge.report(InsightsReport(sensitivity: .normal, open: [finding("a", priority: 2)], recent: [], learning: [], doctor: [],
+                                                              forecasts: ForecastsReport(forecasts: [forecast], record: [], outlook: nil, notForecast: [])),
+                                               fleet: [studio])
         let change = Change(id: "r", kind: "restart", time: now, title: "Engine restarted", detail: "Started again at 14:02.",
                             server: "localhost:8080", engine: "llama.cpp", model: "qwen3", grade: .measured)
         let text = MCP.insightsText(insightsReport, changes: [change], server: "", now: now)
         expect(text.contains("Needs attention:\n- Slower than its normal by 30% · qwen3 · llama.cpp · localhost:8080"), "MCP lists the finding: \(text)")
         expect(text.contains("Forecasts (predictions, not facts):"), "forecasts as predictions")
-        expect(text.contains("On studio: Slower than its normal by 30%"), "the connected machines' findings")
+        expect(text.contains("- Slower than its normal by 30% · qwen3 · llama.cpp · localhost:8080 · on studio"), "the connected machines' findings, by machine: \(text)")
         expect(text.contains("Engine restarted · qwen3 · llama.cpp · localhost:8080"), "and the changes")
         equal(MCP.insightsText(insightsReport, changes: [], server: "gemma", now: now).hasPrefix("Nothing needs attention"), true, "filtered by server")
         for mode in GizmoPersonality.HumorMode.allCases {

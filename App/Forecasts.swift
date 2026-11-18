@@ -66,6 +66,8 @@ struct Forecast: Codable, Equatable, Identifiable {
     /// nil while waiting; "held", "missed", or "unscored" when Tokenmeter wasn't watching at the time.
     var outcome: String?
     var scored: Date?
+    /// The connected machine that made it, by name; nil on this machine.
+    var machine: String? = nil
 
     var isDeadline: Bool { family == "deadline" }
 }
@@ -80,7 +82,9 @@ struct ForecastRecord: Codable, Equatable, Identifiable {
     var note: String
     /// "green", "amber" or "grey".
     var tone: String
-    var id: String { kind }
+    /// The connected machine whose record it is, by name; nil on this machine.
+    var machine: String? = nil
+    var id: String { (machine ?? "") + "|" + kind }
 
     /// A kind needs this many scored, and this share held, before it may notify.
     static let fewest = 3
@@ -96,6 +100,8 @@ struct CapacityOutlook: Codable, Equatable {
     var chart: ForecastChart
     /// The memory forecast it comes from, when there is one.
     var forecast: String?
+    /// The connected machine it is about, by name; nil on this machine.
+    var machine: String? = nil
 }
 
 /// What the Forecasts tab shows.
@@ -106,6 +112,8 @@ struct ForecastsReport: Codable, Equatable {
     var outlook: CapacityOutlook?
     /// What isn't forecast because it can't be seen ("queue build-up on LM Studio and Ollama").
     var notForecast: [String]
+    /// The connected machines' Capacity outlooks, each with its machine; left out by versions before it.
+    var outlooks: [CapacityOutlook]? = nil
 }
 
 enum Forecasts {
