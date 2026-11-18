@@ -268,11 +268,37 @@ private struct SessionTimeline: View {
                 Label("Waiting for you", systemImage: "square.fill").foregroundStyle(Tone.grey).font(.caption)
                 Label("Prompt from cache", systemImage: "square.fill").foregroundStyle(Tone.blue.opacity(0.3)).font(.caption)
             }
-            ForEach(Array(story.marks.enumerated()), id: \.offset) { _, mark in
-                Text("\(mark.time.formatted(date: .omitted, time: .shortened))  \(mark.detail)")
-                    .font(.caption).foregroundStyle(Self.markColors[mark.kind] ?? .secondary)
-            }
+            if !story.marks.isEmpty { events }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private static let eventCap = 200
+    private static let eventsShown = 20
+    private static let eventRowHeight: CGFloat = 18
+
+    /// What happened, newest first: at most the 200 most recent, about 20 rows showing and a scroll bar for the rest,
+    /// so a long session doesn't stretch the page.
+    private var events: some View {
+        let latest = Array(story.marks.suffix(Self.eventCap).reversed())
+        let total = story.marks.count
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(total > Self.eventCap ? "Latest \(Self.eventCap) of \(total) events, newest first"
+                 : "\(total) \(total == 1 ? "event" : "events"), newest first")
+                .font(.caption).foregroundStyle(.secondary)
+            ScrollView(.vertical) {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(latest.enumerated()), id: \.offset) { _, mark in
+                        Text("\(mark.time.formatted(date: .omitted, time: .shortened))  \(mark.detail)")
+                            .font(.caption).foregroundStyle(Self.markColors[mark.kind] ?? .secondary)
+                            .lineLimit(1).truncationMode(.tail).help(mark.detail)
+                            .frame(maxWidth: .infinity, minHeight: Self.eventRowHeight, maxHeight: Self.eventRowHeight, alignment: .leading)
+                    }
+                }
+                .padding(.trailing, latest.count > Self.eventsShown ? 12 : 0)
+            }
+            .scrollIndicators(latest.count > Self.eventsShown ? .visible : .hidden)
+            .frame(height: CGFloat(min(latest.count, Self.eventsShown)) * Self.eventRowHeight)
+        }
     }
 }

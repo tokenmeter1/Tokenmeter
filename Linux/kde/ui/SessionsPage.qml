@@ -365,12 +365,49 @@ Flickable {
                         Label { text: "Prompt from cache"; font.pixelSize: 11 }
                     }
                 }
-                Repeater {
-                    model: page.story ? page.story.marks : []
-                    Label {
-                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11
-                        color: page.markColors[modelData.kind] || palette.text
-                        text: page.clock(modelData.time) + "  " + modelData.detail
+                // What happened, newest first: at most the 200 most recent, about 20 rows showing and a scroll bar for the rest,
+                // so a long session doesn't stretch the page.
+                Label {
+                    visible: events.total > 0; font.pixelSize: 11; opacity: 0.6
+                    text: events.total > events.cap ? "Latest " + events.cap + " of " + events.total + " events, newest first"
+                        : events.total + (events.total === 1 ? " event" : " events") + ", newest first"
+                }
+                Rectangle {
+                    width: parent.width
+                    height: events.height + 12
+                    visible: events.count > 0
+                    radius: 6
+                    color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.03)
+                    border.color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12)
+                    ListView {
+                        id: events
+                        readonly property int cap: 200
+                        readonly property int shown: 20
+                        readonly property int rowHeight: 18
+                        readonly property int total: page.story ? page.story.marks.length : 0
+                        readonly property bool scrolls: count > shown
+                        x: 10; y: 6
+                        width: parent.width - 14
+                        height: Math.min(count, shown) * rowHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: page.story ? page.story.marks.slice(-cap).reverse() : []
+                        ScrollBar.vertical: ScrollBar {
+                            policy: events.scrolls ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                            contentItem: Rectangle {
+                                implicitWidth: 6; radius: 3
+                                color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, parent.pressed ? 0.6 : parent.hovered ? 0.45 : 0.3)
+                            }
+                            background: Item {}
+                        }
+                        delegate: Label {
+                            width: events.width - (events.scrolls ? 14 : 0); height: events.rowHeight
+                            verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; font.pixelSize: 11
+                            color: page.markColors[modelData.kind] || palette.text
+                            text: page.clock(modelData.time) + "  " + modelData.detail
+                            ToolTip.text: text; ToolTip.visible: truncated && rowHover.hovered; ToolTip.delay: 400
+                            HoverHandler { id: rowHover }
+                        }
                     }
                 }
             }
