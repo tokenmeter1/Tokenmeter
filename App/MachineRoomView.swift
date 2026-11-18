@@ -103,7 +103,7 @@ struct MachineRoomView: View {
             // Beside the feed the stage is as tall as the window allows, so a large window gives the campus
             // and the drawer its whole height. What is kept back is the line of totals, the legend, the replay
             // scrubber, the note and the space around them.
-            let spare = wide ? Double(page.size.height) - 324 : 0
+            let spare = wide ? Double(page.size.height) - 324 - (replayAt == nil ? 0 : 64) : 0
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     totals
@@ -123,6 +123,17 @@ struct MachineRoomView: View {
                 .padding(.top, 20)
                 .padding(.bottom, 40)
                 .frame(maxWidth: .infinity)
+            }
+            // While a moment is replayed, an orange bar pinned across the top says at a glance that what is shown
+            // isn't live, on every lens and inside a building alike. Like the scrubber, it never moves.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let at = replayAt {
+                    replayFlag(at)
+                        .frame(width: column)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity)
+                        .background(RoomColors.background)
+                }
             }
             // The replay scrubber is docked to the bottom of the window rather than laid out with the page, so it
             // never moves while its handle is dragged, however much a replayed moment changes what is above it.
@@ -657,6 +668,29 @@ struct MachineRoomView: View {
     /// How far the couriers' clock is from this Mac's while a moment is replayed: their errands are timed on
     /// the recording's clock, which runs on from the moment the scrubber was put there.
     private var replayShift: Double { replayAt.map { $0.timeIntervalSince(replaySet) } ?? 0 }
+
+    /// The orange "not live" bar over a replayed moment.
+    private func replayFlag(_ at: Date) -> some View {
+        let ink = RoomColors.background
+        let when = RoomReplay.time(at, now: Date())
+        return HStack(spacing: 10) {
+            Circle().fill(ink).frame(width: 9, height: 9)
+            Text("REPLAY").font(.system(size: 13, weight: .black)).tracking(1.2).foregroundStyle(ink).fixedSize()
+            Text(replayRecorded ? "Not live. This is the room as it was at \(when)." : "Not live. There is no recording of \(when).")
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(ink)
+                .lineLimit(1).truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Back to live") { seek(nil) }
+                .buttonStyle(.plain)
+                .font(.system(size: 12, weight: .semibold))
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(ink, in: RoundedRectangle(cornerRadius: 8))
+                .foregroundStyle(RoomColors.amber)
+        }
+        .padding(.leading, 14).padding(.trailing, 6)
+        .frame(height: 40)
+        .background(RoomColors.amber, in: RoundedRectangle(cornerRadius: 10))
+    }
 
     /// Goes to a recorded moment, or back to the live room with nil.
     private func seek(_ moment: Date?) {
