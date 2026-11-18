@@ -166,7 +166,7 @@ ApplicationWindow {
                 onDigRequested: window.current = "dig:" + serverId
                 onLabRequested: function (finding) { labPage.ask(finding); window.current = "lab" }
             }
-            RoomPage { backend: backend; active: StackLayout.isCurrentItem }
+            RoomPage { backend: backend; active: StackLayout.isCurrentItem; onPerformanceRequested: window.current = "performance" }
             DigPage {
                 backend: backend; active: StackLayout.isCurrentItem
                 machineId: window.digPage ? window.current.slice(4) : "here"

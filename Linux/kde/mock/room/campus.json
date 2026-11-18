@@ -1418,7 +1418,7 @@
               "name" : "First token",
               "opens" : "",
               "pill" : "",
-              "text" : "0.34 s",
+              "text" : "2.90 s",
               "tone" : "blue"
             },
             {
@@ -1501,57 +1501,57 @@
           "note" : "",
           "rows" : [
             {
-              "detail" : "Qwen3-Coder-30B",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:21:45",
               "opens" : "",
               "pill" : "",
-              "text" : "1.5k in, 380 out · 58 tok\/s · 0.28 s to the first token",
+              "text" : "1.5k in, 380 out · 58 tok\/s · 2.70 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Qwen3-Coder-30B",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:18:35",
               "opens" : "",
               "pill" : "",
-              "text" : "1.5k in, 420 out · 61 tok\/s · 0.34 s to the first token",
+              "text" : "1.5k in, 420 out · 61 tok\/s · 2.90 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Qwen3-Coder-30B",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:15:25",
               "opens" : "",
               "pill" : "",
-              "text" : "1.6k in, 460 out · 64 tok\/s · 0.40 s to the first token",
+              "text" : "1.6k in, 460 out · 64 tok\/s · 3.10 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Qwen3-Coder-30B",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:12:15",
               "opens" : "",
               "pill" : "",
-              "text" : "1.7k in, 500 out · 67 tok\/s · 0.28 s to the first token",
+              "text" : "1.7k in, 500 out · 67 tok\/s · 2.70 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Qwen3-Coder-30B",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:09:05",
               "opens" : "",
               "pill" : "",
-              "text" : "1.7k in, 540 out · 58 tok\/s · 0.34 s to the first token",
+              "text" : "1.7k in, 540 out · 58 tok\/s · 2.90 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Qwen3-Coder-30B",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:05:55",
               "opens" : "",
               "pill" : "",
-              "text" : "1.8k in, 580 out · 61 tok\/s · 0.40 s to the first token",
+              "text" : "1.8k in, 580 out · 61 tok\/s · 3.10 s to the first token",
               "tone" : "ink"
             }
           ],
@@ -2195,6 +2195,51 @@
           "note" : "",
           "rows" : [
             {
+              "detail" : "Timed in the last hour.",
+              "known" : true,
+              "name" : "Requests",
+              "opens" : "",
+              "pill" : "",
+              "text" : "5",
+              "tone" : "violet"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "Tokens written",
+              "opens" : "",
+              "pill" : "",
+              "text" : "5.2k",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "No request in the last hour was timed for this.",
+              "known" : false,
+              "name" : "Typical speed",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
+              "detail" : "The middle of 5 requests.",
+              "known" : true,
+              "name" : "First token",
+              "opens" : "",
+              "pill" : "",
+              "text" : "0.40 s",
+              "tone" : "blue"
+            },
+            {
+              "detail" : "No request in the last hour was timed for this.",
+              "known" : false,
+              "name" : "Waited for a desk",
+              "opens" : "",
+              "pill" : "",
+              "text" : "—",
+              "tone" : "grey"
+            },
+            {
               "detail" : "From vLLM \/metrics.",
               "known" : true,
               "name" : "Finished since it started",
@@ -2264,7 +2309,51 @@
           "id" : "requests",
           "note" : "",
           "rows" : [
-
+            {
+              "detail" : "Gemma-3-12B · timed by proxy",
+              "known" : true,
+              "name" : "20:21:25",
+              "opens" : "",
+              "pill" : "",
+              "text" : "2.4k in, 900 out · 0.38 s to the first token",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "Gemma-3-12B · timed by proxy",
+              "known" : true,
+              "name" : "20:14:35",
+              "opens" : "",
+              "pill" : "",
+              "text" : "2.5k in, 970 out · 0.40 s to the first token",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "Gemma-3-12B · timed by proxy",
+              "known" : true,
+              "name" : "20:07:45",
+              "opens" : "",
+              "pill" : "",
+              "text" : "2.6k in, 1.0k out · 0.42 s to the first token",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "Gemma-3-12B · timed by proxy",
+              "known" : true,
+              "name" : "20:00:55",
+              "opens" : "",
+              "pill" : "",
+              "text" : "2.7k in, 1.1k out · 0.38 s to the first token",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "Gemma-3-12B · timed by proxy",
+              "known" : true,
+              "name" : "19:54:05",
+              "opens" : "",
+              "pill" : "",
+              "text" : "2.8k in, 1.2k out · 0.40 s to the first token",
+              "tone" : "ink"
+            }
           ],
           "title" : "Recent requests"
         },
@@ -6727,6 +6816,256 @@
       "waitingText" : "unknown"
     }
   ],
+  "measures" : {
+    "panels" : [
+      {
+        "bars" : [
+          {
+            "id" : "here|127.0.0.1:8080|llama.cpp",
+            "name" : "Qwen3-Coder-30B",
+            "share" : 0.4266666666666667,
+            "text" : "64",
+            "tip" : "Qwen3-Coder-30B: 64 tokens a second"
+          },
+          {
+            "id" : "here|127.0.0.1:1234|LM Studio",
+            "name" : "Phi-4-mini",
+            "share" : -1,
+            "text" : "not reported",
+            "tip" : "Phi-4-mini: This engine never reports it."
+          },
+          {
+            "id" : "here|127.0.0.1:8000|vLLM",
+            "name" : "Gemma-3-12B",
+            "share" : 0.9533333333333334,
+            "text" : "143",
+            "tip" : "Gemma-3-12B: 143 tokens a second"
+          },
+          {
+            "id" : "studio.local|studio.local:8000|Kapitsa",
+            "name" : "DeepSeek-R2-70B",
+            "share" : 0.2633333333333333,
+            "text" : "39.5",
+            "tip" : "DeepSeek-R2-70B: 39.5 tokens a second"
+          },
+          {
+            "id" : "studio.local|studio.local:8010|oMLX",
+            "name" : "Qwen3.8-Flash-Next",
+            "share" : -1,
+            "text" : "loading",
+            "tip" : "Qwen3.8-Flash-Next: loading"
+          },
+          {
+            "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+            "name" : "bge-m3-mlx-8bit",
+            "share" : -1,
+            "text" : "not reported",
+            "tip" : "bge-m3-mlx-8bit: The engine usually reports it, but didn't answer with it this time."
+          },
+          {
+            "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+            "name" : "Coder",
+            "share" : -1,
+            "text" : "unreachable",
+            "tip" : "Coder: unreachable"
+          }
+        ],
+        "id" : "output",
+        "title" : "Output, tok\/s"
+      },
+      {
+        "bars" : [
+          {
+            "id" : "here|127.0.0.1:8080|llama.cpp",
+            "name" : "Qwen3-Coder-30B",
+            "share" : 0.725,
+            "text" : "2.9",
+            "tip" : "Qwen3-Coder-30B: 2.9 seconds, typical of the last hour"
+          },
+          {
+            "id" : "here|127.0.0.1:1234|LM Studio",
+            "name" : "Phi-4-mini",
+            "share" : -1,
+            "text" : "none timed",
+            "tip" : "Phi-4-mini: no request was timed in the last hour. Tokenmeter times a request when the engine lists it, or when it goes through the proxy."
+          },
+          {
+            "id" : "here|127.0.0.1:8000|vLLM",
+            "name" : "Gemma-3-12B",
+            "share" : 0.1,
+            "text" : "0.4",
+            "tip" : "Gemma-3-12B: 0.4 seconds, typical of the last hour"
+          },
+          {
+            "id" : "studio.local|studio.local:8000|Kapitsa",
+            "name" : "DeepSeek-R2-70B",
+            "share" : -1,
+            "text" : "timed on that machine",
+            "tip" : "DeepSeek-R2-70B: requests on a connected machine are timed on that machine."
+          },
+          {
+            "id" : "studio.local|studio.local:8010|oMLX",
+            "name" : "Qwen3.8-Flash-Next",
+            "share" : -1,
+            "text" : "timed on that machine",
+            "tip" : "Qwen3.8-Flash-Next: requests on a connected machine are timed on that machine."
+          },
+          {
+            "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+            "name" : "bge-m3-mlx-8bit",
+            "share" : -1,
+            "text" : "timed on that machine",
+            "tip" : "bge-m3-mlx-8bit: requests on a connected machine are timed on that machine."
+          },
+          {
+            "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+            "name" : "Coder",
+            "share" : -1,
+            "text" : "unreachable",
+            "tip" : "Coder: unreachable"
+          }
+        ],
+        "id" : "first",
+        "title" : "Time to first token, s"
+      },
+      {
+        "bars" : [
+          {
+            "id" : "here|127.0.0.1:8080|llama.cpp",
+            "name" : "Qwen3-Coder-30B",
+            "share" : 0.334375,
+            "text" : "21.4",
+            "tip" : "Qwen3-Coder-30B: 21.4 GB"
+          },
+          {
+            "id" : "here|127.0.0.1:1234|LM Studio",
+            "name" : "Phi-4-mini",
+            "share" : 0.0484375,
+            "text" : "3.1",
+            "tip" : "Phi-4-mini: 3.1 GB"
+          },
+          {
+            "id" : "here|127.0.0.1:8000|vLLM",
+            "name" : "Gemma-3-12B",
+            "share" : 0.20625,
+            "text" : "13.2",
+            "tip" : "Gemma-3-12B: 13.2 GB"
+          },
+          {
+            "id" : "studio.local|studio.local:8000|Kapitsa",
+            "name" : "DeepSeek-R2-70B",
+            "share" : 0.6890625,
+            "text" : "44.1",
+            "tip" : "DeepSeek-R2-70B: 44.1 GB"
+          },
+          {
+            "id" : "studio.local|studio.local:8010|oMLX",
+            "name" : "Qwen3.8-Flash-Next",
+            "share" : -1,
+            "text" : "unknown",
+            "tip" : "Qwen3.8-Flash-Next: unknown"
+          },
+          {
+            "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+            "name" : "bge-m3-mlx-8bit",
+            "share" : 0.01875,
+            "text" : "1.2",
+            "tip" : "bge-m3-mlx-8bit: 1.2 GB"
+          },
+          {
+            "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+            "name" : "Coder",
+            "share" : -1,
+            "text" : "unknown",
+            "tip" : "Coder: unknown"
+          }
+        ],
+        "id" : "memory",
+        "title" : "Memory, GB"
+      },
+      {
+        "bars" : [
+          {
+            "id" : "here",
+            "name" : "Forge",
+            "share" : 0.824,
+            "text" : "412",
+            "tip" : "Forge: 412 W"
+          },
+          {
+            "id" : "studio.local",
+            "name" : "Studio",
+            "share" : 0.296,
+            "text" : "148",
+            "tip" : "Studio: 148 W"
+          },
+          {
+            "id" : "192.168.1.40",
+            "name" : "Rack box",
+            "share" : -1,
+            "text" : "unreachable",
+            "tip" : "Rack box: unreachable"
+          }
+        ],
+        "id" : "power",
+        "title" : "Power by machine, W"
+      },
+      {
+        "bars" : [
+          {
+            "id" : "here",
+            "name" : "Forge",
+            "share" : 0.5545454545454546,
+            "text" : "61",
+            "tip" : "Forge: 61°"
+          },
+          {
+            "id" : "studio.local",
+            "name" : "Studio",
+            "share" : 0.8818181818181818,
+            "text" : "97",
+            "tip" : "Studio: 97°, slowing down"
+          },
+          {
+            "id" : "192.168.1.40",
+            "name" : "Rack box",
+            "share" : -1,
+            "text" : "unreachable",
+            "tip" : "Rack box: unreachable"
+          }
+        ],
+        "id" : "heat",
+        "title" : "Temperature by machine, °C"
+      },
+      {
+        "bars" : [
+          {
+            "id" : "here",
+            "name" : "Forge",
+            "share" : 0.45225,
+            "text" : "1809",
+            "tip" : "Forge: 1809 tokens for a watt-hour, right now"
+          },
+          {
+            "id" : "studio.local",
+            "name" : "Studio",
+            "share" : 0.24025,
+            "text" : "961",
+            "tip" : "Studio: 961 tokens for a watt-hour, right now"
+          },
+          {
+            "id" : "192.168.1.40",
+            "name" : "Rack box",
+            "share" : -1,
+            "text" : "unreachable",
+            "tip" : "Rack box: unreachable"
+          }
+        ],
+        "id" : "efficiency",
+        "title" : "Tokens per watt-hour, by machine"
+      }
+    ]
+  },
   "recordedFrom" : "2025-11-17T20:12:15Z",
   "scene" : {
     "buildings" : [
@@ -7382,7 +7721,7 @@
           "y" : 12.2
         },
         "busy" : 0,
-        "caption" : "Not running · last seen 525918 min ago",
+        "caption" : "Not running · last seen 525947 min ago",
         "deskColumns" : 1,
         "desks" : 0,
         "engine" : "llama.cpp",
@@ -7997,5 +8336,474 @@
         "tone" : "amber"
       }
     ]
+  },
+  "topology" : {
+    "clients" : [
+      {
+        "id" : "oh-my-pi",
+        "known" : true,
+        "name" : "oh-my-pi",
+        "tip" : {
+          "foot" : "Reported by the agent itself, so its sessions are known.",
+          "rows" : [
+            [
+              "7",
+              "Requests in the last hour"
+            ],
+            [
+              "11.6k",
+              "Prompt tokens today"
+            ],
+            [
+              "3.5k",
+              "Tokens written today"
+            ],
+            [
+              "2.9 s",
+              "Average wait for the first token"
+            ],
+            [
+              "11.4 s",
+              "Average request time"
+            ],
+            [
+              "19%",
+              "Of its prompt tokens came from cache"
+            ],
+            [
+              "3",
+              "Agent sessions today"
+            ]
+          ],
+          "status" : "",
+          "sub" : "agent report · last request a moment ago",
+          "title" : "oh-my-pi",
+          "tone" : ""
+        },
+        "to" : [
+          "here|127.0.0.1:8080|llama.cpp"
+        ],
+        "via" : "agent report",
+        "y" : 60
+      },
+      {
+        "id" : "Open WebUI",
+        "known" : true,
+        "name" : "Open WebUI",
+        "tip" : {
+          "foot" : "Seen by the proxy, so every request is timed. Sessions and tool time are not known.",
+          "rows" : [
+            [
+              "5",
+              "Requests in the last hour"
+            ],
+            [
+              "137k",
+              "Tokens today"
+            ],
+            [
+              "0.4 s",
+              "Average wait for the first token"
+            ],
+            [
+              "12.6 s",
+              "Average request time"
+            ]
+          ],
+          "status" : "",
+          "sub" : "through the proxy · last request 1 min ago",
+          "title" : "Open WebUI",
+          "tone" : ""
+        },
+        "to" : [
+          "here|127.0.0.1:8000|vLLM"
+        ],
+        "via" : "through the proxy",
+        "y" : 180
+      },
+      {
+        "id" : "unknown",
+        "known" : false,
+        "name" : "Unknown clients",
+        "tip" : {
+          "foot" : "Point these clients at the Tokenmeter proxy, or install an agent reporter, to name them and time their requests. Requests to a connected machine are named on that machine.",
+          "rows" : [
+            [
+              "3",
+              "Engines whose clients are not all known"
+            ],
+            [
+              "5%",
+              "Of today's tokens here with no client name"
+            ]
+          ],
+          "status" : "",
+          "sub" : "not observed · requests reach these engines directly",
+          "title" : "Unknown clients",
+          "tone" : ""
+        },
+        "to" : [
+          "here|127.0.0.1:1234|LM Studio",
+          "studio.local|studio.local:8000|Kapitsa",
+          "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit"
+        ],
+        "via" : "not observed",
+        "y" : 300
+      }
+    ],
+    "engines" : [
+      {
+        "dim" : false,
+        "holds" : "21.4 GB",
+        "id" : "here|127.0.0.1:8080|llama.cpp",
+        "model" : "Qwen3-Coder-30B",
+        "modelTip" : {
+          "foot" : "",
+          "rows" : [
+            [
+              "21.4 GB",
+              "In memory"
+            ],
+            [
+              "32k",
+              "Context window"
+            ]
+          ],
+          "status" : "",
+          "sub" : "Qwen3-Coder-30B",
+          "title" : "Model vault",
+          "tone" : ""
+        },
+        "name" : "llama.cpp :8080",
+        "status" : "Queueing",
+        "tip" : {
+          "foot" : "Clients: oh-my-pi. Double-click to go inside.",
+          "rows" : [
+            [
+              "4 \/ 4",
+              "Slots answering a request"
+            ],
+            [
+              "6",
+              "Waiting for a slot"
+            ],
+            [
+              "64.0",
+              "Tokens a second out"
+            ],
+            [
+              "2.9 s",
+              "Wait for the first token"
+            ],
+            [
+              "1,286",
+              "Finished since start"
+            ],
+            [
+              "21.4 GB",
+              "Memory"
+            ]
+          ],
+          "status" : "Queueing",
+          "sub" : "Qwen3-Coder-30B · Forge",
+          "title" : "llama.cpp · port 8080",
+          "tone" : "amber"
+        },
+        "tone" : "amber",
+        "y" : 40
+      },
+      {
+        "dim" : false,
+        "holds" : "3.1 GB",
+        "id" : "here|127.0.0.1:1234|LM Studio",
+        "model" : "Phi-4-mini",
+        "modelTip" : {
+          "foot" : "",
+          "rows" : [
+            [
+              "3.1 GB",
+              "In memory"
+            ],
+            [
+              "16k",
+              "Context window"
+            ]
+          ],
+          "status" : "",
+          "sub" : "Phi-4-mini",
+          "title" : "Model vault",
+          "tone" : ""
+        },
+        "name" : "LM Studio :1234",
+        "status" : "Loaded · activity not visible",
+        "tip" : {
+          "foot" : "Clients: not known. Double-click to go inside.",
+          "rows" : [
+            [
+              "–",
+              "Activity not visible"
+            ],
+            [
+              "3.1 GB",
+              "Memory"
+            ]
+          ],
+          "status" : "Loaded · activity not visible",
+          "sub" : "Phi-4-mini · Forge",
+          "title" : "LM Studio · port 1234",
+          "tone" : "grey"
+        },
+        "tone" : "grey",
+        "y" : 105
+      },
+      {
+        "dim" : false,
+        "holds" : "13.2 GB",
+        "id" : "here|127.0.0.1:8000|vLLM",
+        "model" : "Gemma-3-12B",
+        "modelTip" : {
+          "foot" : "",
+          "rows" : [
+            [
+              "13.2 GB",
+              "In memory"
+            ],
+            [
+              "128k",
+              "Context window"
+            ]
+          ],
+          "status" : "",
+          "sub" : "Gemma-3-12B",
+          "title" : "Model vault",
+          "tone" : ""
+        },
+        "name" : "vLLM :8000",
+        "status" : "Active",
+        "tip" : {
+          "foot" : "Clients: Open WebUI. Double-click to go inside.",
+          "rows" : [
+            [
+              "3 \/ 8",
+              "Slots answering a request"
+            ],
+            [
+              "0",
+              "Waiting for a slot"
+            ],
+            [
+              "143.0",
+              "Tokens a second out"
+            ],
+            [
+              "0.4 s",
+              "Wait for the first token"
+            ],
+            [
+              "5,310",
+              "Finished since start"
+            ],
+            [
+              "13.2 GB",
+              "Memory"
+            ]
+          ],
+          "status" : "Active",
+          "sub" : "Gemma-3-12B · Forge",
+          "title" : "vLLM · port 8000",
+          "tone" : "violet"
+        },
+        "tone" : "violet",
+        "y" : 170
+      },
+      {
+        "dim" : false,
+        "holds" : "44.1 GB",
+        "id" : "studio.local|studio.local:8000|Kapitsa",
+        "model" : "DeepSeek-R2-70B",
+        "modelTip" : {
+          "foot" : "",
+          "rows" : [
+            [
+              "44.1 GB",
+              "In memory"
+            ],
+            [
+              "64k",
+              "Context window"
+            ]
+          ],
+          "status" : "",
+          "sub" : "DeepSeek-R2-70B",
+          "title" : "Model vault",
+          "tone" : ""
+        },
+        "name" : "Kapitsa :8000",
+        "status" : "Generating",
+        "tip" : {
+          "foot" : "Clients: not known. Double-click to go inside.",
+          "rows" : [
+            [
+              "39.5",
+              "Tokens a second out"
+            ],
+            [
+              "–",
+              "Requests not reported"
+            ],
+            [
+              "44.1 GB",
+              "Memory"
+            ]
+          ],
+          "status" : "Generating",
+          "sub" : "DeepSeek-R2-70B · Studio",
+          "title" : "Kapitsa · port 8000",
+          "tone" : "violet"
+        },
+        "tone" : "violet",
+        "y" : 255
+      },
+      {
+        "dim" : false,
+        "holds" : "loading",
+        "id" : "studio.local|studio.local:8010|oMLX",
+        "model" : "Qwen3.8-Flash-Next",
+        "modelTip" : {
+          "foot" : "",
+          "rows" : [
+            [
+              "–",
+              "In memory"
+            ]
+          ],
+          "status" : "",
+          "sub" : "Qwen3.8-Flash-Next",
+          "title" : "Model vault",
+          "tone" : ""
+        },
+        "name" : "oMLX :8010",
+        "status" : "Loading the model",
+        "tip" : {
+          "foot" : "Clients: none seen. Double-click to go inside.",
+          "rows" : [
+            [
+              "–",
+              "Loaded so far"
+            ]
+          ],
+          "status" : "Loading the model",
+          "sub" : "Qwen3.8-Flash-Next · Studio",
+          "title" : "oMLX · port 8010",
+          "tone" : "blue"
+        },
+        "tone" : "blue",
+        "y" : 320
+      },
+      {
+        "dim" : false,
+        "holds" : "1.2 GB",
+        "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+        "model" : "bge-m3-mlx-8bit",
+        "modelTip" : {
+          "foot" : "",
+          "rows" : [
+            [
+              "1.2 GB",
+              "In memory"
+            ],
+            [
+              "8k",
+              "Context window"
+            ]
+          ],
+          "status" : "",
+          "sub" : "bge-m3-mlx-8bit",
+          "title" : "Model vault",
+          "tone" : ""
+        },
+        "name" : "oMLX :8010",
+        "status" : "Loaded · activity not visible",
+        "tip" : {
+          "foot" : "Clients: not known. Double-click to go inside.",
+          "rows" : [
+            [
+              "–",
+              "Activity not visible"
+            ],
+            [
+              "1.2 GB",
+              "Memory"
+            ]
+          ],
+          "status" : "Loaded · activity not visible",
+          "sub" : "bge-m3-mlx-8bit · Studio",
+          "title" : "oMLX · port 8010",
+          "tone" : "grey"
+        },
+        "tone" : "grey",
+        "y" : 385
+      },
+      {
+        "dim" : true,
+        "holds" : "stale",
+        "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+        "model" : "Coder",
+        "modelTip" : {
+          "foot" : "",
+          "rows" : [
+            [
+              "–",
+              "In memory"
+            ]
+          ],
+          "status" : "",
+          "sub" : "Coder",
+          "title" : "Model vault",
+          "tone" : ""
+        },
+        "name" : "llama.cpp :8080",
+        "status" : "Unreachable · last seen 2 h ago",
+        "tip" : {
+          "foot" : "Clients: none seen. Double-click to go inside.",
+          "rows" : [
+            [
+              "2 h ago",
+              "Last seen"
+            ]
+          ],
+          "status" : "Unreachable · last seen 2 h ago",
+          "sub" : "Coder · Rack box",
+          "title" : "llama.cpp · port 8080",
+          "tone" : "grey"
+        },
+        "tone" : "grey",
+        "y" : 470
+      }
+    ],
+    "frames" : [
+      {
+        "dashed" : false,
+        "height" : 190,
+        "id" : "here",
+        "name" : "FORGE",
+        "y" : 32
+      },
+      {
+        "dashed" : false,
+        "height" : 190,
+        "id" : "studio.local",
+        "name" : "STUDIO",
+        "y" : 247
+      },
+      {
+        "dashed" : true,
+        "height" : 60,
+        "id" : "192.168.1.40",
+        "name" : "RACK BOX · UNREACHABLE",
+        "y" : 462
+      }
+    ],
+    "height" : 547
   }
 }

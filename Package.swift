@@ -17,6 +17,7 @@ let sources = [
     "App/CampusPainter.swift",
     "App/RoomInside.swift",
     "App/RoomInsidePainter.swift",
+    "App/RoomLenses.swift",
     "App/CampusScene.swift",
     "App/CloudPricing.swift",
     "App/CommandLine.swift",

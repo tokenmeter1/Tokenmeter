@@ -519,6 +519,10 @@ extension TokenmeterService {
         let insides: [RoomInside]
         /// The Activity lens: one lane per building.
         let lanes: [RoomLane]
+        /// The Topology lens: clients, the engines on each machine and the models they hold, placed on its sheet.
+        let topology: RoomTopology
+        /// The Performance lens: one measure per panel.
+        let measures: RoomMeasures
         /// This machine's clock when the answer was made, in seconds since 1970: the couriers' errands inside
         /// a building are timed on it, so the app follows this clock rather than its own.
         let clock: Double
@@ -535,6 +539,9 @@ extension TokenmeterService {
             drawers = RoomDrawers.current(campus)
             insides = RoomInside.all(campus, scene: scene, events: feed, frames: RoomRecorder.shared.recent, now: Date())
             lanes = RoomLane.all(campus, scene: scene)
+            let traffic = RoomTraffic.current()
+            topology = RoomTopology.of(campus, scene: scene, traffic: traffic, now: Date())
+            measures = RoomMeasures.of(campus, scene: scene, traffic: traffic, now: Date())
             clock = Date().timeIntervalSince1970
             recordedFrom = RoomRecorder.shared.recent.first?.at
         }
