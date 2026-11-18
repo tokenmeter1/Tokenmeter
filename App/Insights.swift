@@ -438,6 +438,7 @@ enum Insights {
             while !Task.isCancelled {
                 self?.observe()
                 _ = self?.current()
+                ForecastStore.shared.observe()
                 try? await Task.sleep(nanoseconds: Self.watchEvery * 1_000_000_000)
             }
         }
@@ -560,6 +561,8 @@ struct InsightsReport: Codable, Equatable {
     var learning: [InsightLearning]
     /// What the Doctor finds now, for the "Investigate" link: by subject (model or server).
     var doctor: [DoctorFinding]
+    /// What is likely to happen next, the track record, and the Capacity outlook; left out by versions before it.
+    var forecasts: ForecastsReport?
 
     @MainActor static func current(now: Date = Date()) -> InsightsReport {
         let all = InsightStore.shared.current(now: now)
@@ -568,6 +571,7 @@ struct InsightsReport: Codable, Equatable {
                               open: all.filter(\.isOpen).sorted { ($0.priority, $0.updated) > ($1.priority, $1.updated) },
                               recent: all.filter { !$0.isOpen && ($0.resolved ?? $0.updated) >= day },
                               learning: InsightStore.shared.learning,
-                              doctor: DoctorStore.shared.findings)
+                              doctor: DoctorStore.shared.findings,
+                              forecasts: ForecastStore.shared.report(now: now))
     }
 }
