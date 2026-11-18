@@ -23,6 +23,10 @@ struct MachineStats: Codable, Equatable {
         var gpuName: String?
         /// The graphics card's own memory; left out where the GPU shares the system's (Apple silicon).
         var gpuMemoryTotalGB: Double?
+        /// How many cores the GPU has (`GPUStats.Reading.cores`), and "SM" or "CU" where they are NVIDIA's streaming
+        /// multiprocessors or AMD's compute units. Left out where the machine doesn't say.
+        var gpuCores: Int?
+        var gpuCoreKind: String?
         var bootedAt: Date?
         var battery: Battery?
     }

@@ -372,6 +372,10 @@ enum GPUStats {
         var temperature: Double?
         var mhz: Double?
         var fanPercent: Double?
+        /// How many cores the GPU has: Apple's GPU cores, NVIDIA's streaming multiprocessors (`coreKind` "SM"),
+        /// AMD's compute units ("CU"); added up over the cards. Nothing reports each core's own load.
+        var cores: Int?
+        var coreKind: String?
     }
 
     #if os(macOS)
@@ -389,6 +393,8 @@ enum GPUStats {
             guard IORegistryEntryCreateCFProperties(entry, &properties, kCFAllocatorDefault, 0) == KERN_SUCCESS,
                   let dictionary = properties?.takeRetainedValue() as? [String: Any],
                   let performance = dictionary["PerformanceStatistics"] as? [String: Any] else { continue }
+            // Apple silicon's AGXAccelerator says how many GPU cores the chip has.
+            if let cores = (dictionary["gpu-core-count"] as? NSNumber)?.intValue, cores > 0 { reading.cores = (reading.cores ?? 0) + cores }
             if let value = (performance["Device Utilization %"] as? NSNumber)?.doubleValue {
                 reading.utilization = max(reading.utilization ?? 0, value)
             }
@@ -414,7 +420,8 @@ enum GPUStats {
     static func read() -> Reading {
         let gpu = LinuxSystem.gpu()
         return Reading(utilization: gpu.utilization, memoryInUseGB: gpu.memoryInUseGB, name: gpu.name,
-                       memoryTotalGB: gpu.memoryTotalGB, temperature: gpu.temperature, mhz: gpu.mhz, fanPercent: gpu.fanPercent)
+                       memoryTotalGB: gpu.memoryTotalGB, temperature: gpu.temperature, mhz: gpu.mhz, fanPercent: gpu.fanPercent,
+                       cores: gpu.cores, coreKind: gpu.coreKind)
     }
 
     /// The processor's name, and the graphics card's once one has been read.
