@@ -575,15 +575,17 @@ Flickable {
                             return false
                         }
                         visible: enterable
-                        width: goInside.implicitWidth + 22; height: visible ? 26 : 0; radius: 8
-                        color: "transparent"; border.color: page.alpha(page.colors.ink, 0.2)
+                        // The one thing to do from here, so it is the one filled button in the drawer.
+                        width: goInside.implicitWidth + 28; height: visible ? 30 : 0; radius: 8
+                        color: enterArea.containsMouse ? Qt.lighter(page.colors.blue, 1.12) : page.colors.blue
                         Label {
                             id: goInside
                             anchors.centerIn: parent
-                            text: "Go inside"; color: page.alpha(page.colors.ink, 0.85); font.pixelSize: 11; font.weight: Font.Medium
+                            text: "Go inside  →"; color: "#0B111E"; font.pixelSize: 12; font.weight: Font.DemiBold
                         }
                         MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            id: enterArea
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
                             onClicked: page.enter(drawer.shown.id)
                         }
                     }
