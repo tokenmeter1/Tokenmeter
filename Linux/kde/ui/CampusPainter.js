@@ -586,6 +586,17 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
             var corner = P(hot.tower.x, hot.tower.y, hot.tower.h)
             c.font = "600 11px sans-serif"
             var w = c.measureText(hot.chip).width + 30, x = corner[0] - w / 2, y = corner[1] - 34
+            // Over its tower, and above a label that is already there.
+            for (var lifts = 0; lifts < 3; lifts++) {
+                var under = null
+                for (var q = 0; q < plates.length; q++) {
+                    var e = plates[q]
+                    if (x < e[2] + 4 && x + w > e[0] - 4 && y < e[3] + 3 && y + 22 > e[1] - 3) { under = e; break }
+                }
+                if (!under || under[1] - 4 - 22 < 4) break
+                y = under[1] - 4 - 22
+            }
+            plates.push([x, y, x + w, y + 22])
             plate(x, y, w, 22, 11)
             c.fillStyle = "rgba(40,28,12,0.92)"; c.fill()
             c.strokeStyle = rgba(C.amber, 0.7); c.lineWidth = 1; c.stroke()
@@ -593,17 +604,92 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
             c.textAlign = "left"; c.textBaseline = "alphabetic"; c.fillStyle = "#FFE3BD"; c.font = "600 11px sans-serif"
             c.fillText(hot.chip, x + 24, y + 15)
         }
+        // A machine's name stands by an edge of its plot: this machine's beside its upper left edge, another's
+        // under its lower right or its lower left edge. Under the lower right edge a long line is broken where
+        // it would run off the stage. Where the campus was arranged so that the name would land on a label, it
+        // takes the other edge, or moves down until it is clear.
+        var stage = 2 * view.originX + (scene.reach.left + scene.reach.right) * U
+        function widest(lines) {
+            var most = 0
+            c.font = "11.5px sans-serif"
+            for (var n = 0; n < lines.length; n++) most = Math.max(most, c.measureText(lines[n]).width)
+            return most
+        }
         for (i = 0; i < scene.plots.length; i++) {
             var p = scene.plots[i]
             var left = P(p.x, p.y + p.depth), back = P(p.x, p.y), front = P(p.x + p.width, p.y + p.depth), right = P(p.x + p.width, p.y)
-            var lx = left[0], ly = back[1] + 8, align = "left"
-            if (p.label === "right") { lx = (right[0] + front[0]) / 2 - U * 1.1; ly = (right[1] + front[1]) / 2 + U * 1.25 }
-            else if (p.label === "front") { lx = (left[0] + front[0]) / 2 - 10; ly = (left[1] + front[1]) / 2 + 32; align = "right" }
-            c.textAlign = align; c.textBaseline = "alphabetic"
+            c.font = "bold 15px sans-serif"
+            var titleWidth = c.measureText(p.title).width
+            // { x, y, align, lines, wide }
+            var spot = function (label) {
+                var lines = [p.sub]
+                if (label === "right") {
+                    var x = (right[0] + front[0]) / 2 - U * 1.1, room = stage - 10 - x
+                    if (widest(lines) > room) {
+                        lines = p.sub.split(" · ")
+                        if (widest(lines) > room) {
+                            var broken = []
+                            for (var n = 0; n < lines.length; n++) {
+                                var parts = lines[n].split(", ")
+                                for (var m = 0; m < parts.length; m++) broken.push(m + 1 < parts.length ? parts[m] + "," : parts[m])
+                            }
+                            lines = broken
+                        }
+                    }
+                    var wide = Math.max(titleWidth, widest(lines))
+                    return { x: Math.max(10, Math.min(x, stage - 10 - wide)), y: (right[1] + front[1]) / 2 + U * 1.25,
+                             align: "left", lines: lines, wide: wide }
+                }
+                if (label === "front") {
+                    return { x: (left[0] + front[0]) / 2 - 10, y: (left[1] + front[1]) / 2 + 32, align: "right",
+                             lines: lines, wide: Math.max(titleWidth, widest(lines)) }
+                }
+                return { x: left[0], y: back[1] + 8, align: "left", lines: lines, wide: Math.max(titleWidth, widest(lines)) }
+            }
+            var box = function (name) {
+                var x0 = name.align === "right" ? name.x - name.wide : name.x
+                return [x0, name.y - 13, x0 + name.wide, name.y + 4 + 16 * name.lines.length]
+            }
+            var hitBy = function (name) {
+                var area = box(name)
+                for (var k = 0; k < plates.length; k++) {
+                    var o = plates[k]
+                    if (area[0] < o[2] + 4 && area[2] > o[0] - 4 && area[1] < o[3] + 3 && area[3] > o[1] - 3) return o
+                }
+                return null
+            }
+            // Under the lower right edge there is often room nearer the stage's edge, above what is in the way.
+            var raised = function (name) {
+                var found = hitBy(name)
+                if (name.align !== "left" || !found) return null
+                var moved = { x: Math.max(name.x, stage - 10 - name.wide), y: found[1] - 10 - 16 * name.lines.length,
+                              align: name.align, lines: name.lines, wide: name.wide }
+                return moved.y - 13 >= right[1] && !hitBy(moved) ? moved : null
+            }
+            var chosen = spot(p.label)
+            if (p.label !== "left" && hitBy(chosen)) {
+                var other = spot(p.label === "right" ? "front" : "right")
+                var lifted = raised(chosen)
+                if (lifted) {
+                    chosen = lifted
+                } else if (!hitBy(other)) {
+                    chosen = other
+                } else if (raised(other)) {
+                    chosen = raised(other)
+                } else {
+                    for (var moves = 0; moves < 6; moves++) {
+                        var found = hitBy(chosen)
+                        if (!found) break
+                        chosen.y = found[3] + 17
+                    }
+                }
+            }
+            plates.push(box(chosen))
+            c.textAlign = chosen.align; c.textBaseline = "alphabetic"
             c.fillStyle = p.online ? C.ink : C.muted; c.font = "bold 15px sans-serif"
-            c.fillText(p.title, lx, ly)
+            c.fillText(p.title, chosen.x, chosen.y)
             c.fillStyle = C.muted; c.font = "11.5px sans-serif"
-            c.fillText(p.sub, lx, ly + 16)
+            for (var row = 0; row < chosen.lines.length; row++) c.fillText(chosen.lines[row], chosen.x, chosen.y + 16 * (row + 1))
         }
     }
 

@@ -539,25 +539,91 @@ struct CampusPainter {
             plates.append((center - half, top, center + half, top + Self.plateHeight))
             inks.append(.pill(center: center, y: y, title: building.model, line: building.line, tone: tone, below: below))
         }
+        // A machine's chip stands over its tower, and above a label that is already there.
         for plot in scene.plots where !plot.chip.isEmpty {
             let top = at(plot.tower.x, plot.tower.y, plot.tower.h)
-            inks.append(.chip(at: RoomPoint(x: top.x, y: top.y - 12), words: plot.chip))
+            let half = (Double(plot.chip.count) * 6.2 + 30) / 2
+            var y = top.y - 12
+            for _ in 0..<3 {
+                guard let hit = plates.first(where: { top.x - half < $0.x1 + 4 && top.x + half > $0.x0 - 4
+                                                      && y - 22 < $0.y1 + 3 && y > $0.y0 - 3 }), hit.y0 - 4 - 22 >= 4 else { break }
+                y = hit.y0 - 4
+            }
+            plates.append((top.x - half, y - 22, top.x + half, y))
+            inks.append(.chip(at: RoomPoint(x: top.x, y: y), words: plot.chip))
         }
+        // A machine's name stands by an edge of its plot: this machine's beside its upper left edge, another's
+        // under its lower right or its lower left edge. Under the lower right edge a long line is broken where
+        // it would run off the stage. Where the campus was arranged so that the name would land on a label, it
+        // takes the other edge, or moves down until it is clear.
+        let stage = 2 * view.originX + (scene.reach.left + scene.reach.right) * unit
+        typealias Name = (x: Double, y: Double, align: String, lines: [String], wide: Double)
+        func width(_ lines: [String]) -> Double { lines.map { Double($0.count) * 5.6 }.max() ?? 0 }
         for plot in scene.plots {
             let left = at(plot.x, plot.y + plot.depth), top = at(plot.x, plot.y)
             let front = at(plot.x + plot.width, plot.y + plot.depth), right = at(plot.x + plot.width, plot.y)
-            var point = RoomPoint(x: left.x, y: top.y + 8)
-            var align = "left"
-            if plot.label == "right" {
-                point = RoomPoint(x: (right.x + front.x) / 2 - unit * 1.1, y: (right.y + front.y) / 2 + unit * 1.25)
-            } else if plot.label == "front" {
-                point = RoomPoint(x: (left.x + front.x) / 2 - 10, y: (left.y + front.y) / 2 + 32)
-                align = "right"
+            let title = Double(plot.title.count) * 9.6
+            func spot(_ label: String) -> Name {
+                var lines = [plot.sub]
+                switch label {
+                case "right":
+                    let x = (right.x + front.x) / 2 - unit * 1.1, room = stage - 10 - x
+                    if width(lines) > room {
+                        lines = plot.sub.components(separatedBy: " · ")
+                        if width(lines) > room {
+                            lines = lines.flatMap { line -> [String] in
+                                let parts = line.components(separatedBy: ", ")
+                                return parts.enumerated().map { $0.offset + 1 < parts.count ? $0.element + "," : $0.element }
+                            }
+                        }
+                    }
+                    let wide = max(title, width(lines))
+                    return (max(10, min(x, stage - 10 - wide)), (right.y + front.y) / 2 + unit * 1.25, "left", lines, wide)
+                case "front":
+                    return ((left.x + front.x) / 2 - 10, (left.y + front.y) / 2 + 32, "right", lines, max(title, width(lines)))
+                default:
+                    return (left.x, top.y + 8, "left", lines, max(title, width(lines)))
+                }
             }
-            inks.append(.text(at: point, words: plot.title, size: 15, face: "title",
-                              color: RoomColor(plot.online ? RoomPalette.ink : RoomPalette.muted), align: align))
-            inks.append(.text(at: RoomPoint(x: point.x, y: point.y + 16), words: plot.sub, size: 11.5, face: "plain",
-                              color: RoomColor(RoomPalette.muted), align: align))
+            func box(_ name: Name) -> (x0: Double, y0: Double, x1: Double, y1: Double) {
+                let x = name.align == "right" ? name.x - name.wide : name.x
+                return (x, name.y - 13, x + name.wide, name.y + 4 + 16 * Double(name.lines.count))
+            }
+            func hit(_ name: Name) -> (x0: Double, y0: Double, x1: Double, y1: Double)? {
+                let area = box(name)
+                return plates.first { area.x0 < $0.x1 + 4 && area.x1 > $0.x0 - 4 && area.y0 < $0.y1 + 3 && area.y1 > $0.y0 - 3 }
+            }
+            // Under the lower right edge there is often room nearer the stage's edge, above what is in the way.
+            func raised(_ name: Name) -> Name? {
+                guard name.align == "left", let found = hit(name) else { return nil }
+                var moved = name
+                moved.x = max(name.x, stage - 10 - name.wide)
+                moved.y = found.y0 - 10 - 16 * Double(name.lines.count)
+                return moved.y - 13 >= right.y && hit(moved) == nil ? moved : nil
+            }
+            var chosen = spot(plot.label)
+            if plot.label != "left", hit(chosen) != nil {
+                let other = spot(plot.label == "right" ? "front" : "right")
+                if let moved = raised(chosen) {
+                    chosen = moved
+                } else if hit(other) == nil {
+                    chosen = other
+                } else if let moved = raised(other) {
+                    chosen = moved
+                } else {
+                    for _ in 0..<6 {
+                        guard let found = hit(chosen) else { break }
+                        chosen.y = found.y1 + 17
+                    }
+                }
+            }
+            plates.append(box(chosen))
+            inks.append(.text(at: RoomPoint(x: chosen.x, y: chosen.y), words: plot.title, size: 15, face: "title",
+                              color: RoomColor(plot.online ? RoomPalette.ink : RoomPalette.muted), align: chosen.align))
+            for (row, line) in chosen.lines.enumerated() {
+                inks.append(.text(at: RoomPoint(x: chosen.x, y: chosen.y + 16 * Double(row + 1)), words: line, size: 11.5,
+                                  face: "plain", color: RoomColor(RoomPalette.muted), align: chosen.align))
+            }
         }
     }
 }
