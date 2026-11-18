@@ -1101,12 +1101,13 @@ struct MachineRoomView: View {
             // The point is the baseline; the letters' tails hang a little below it.
             context.draw(text, at: CGPoint(x: at.x, y: at.y + size * 0.26), anchor: anchor)
 
-        case .pill(let center, let y, let title, let line, let tone, let below):
+        case .pill(let left, let y, let title, let line, let tone, let below):
             let first = context.resolve(Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundColor(RoomColors.ink))
             let second = context.resolve(Text(line).font(.system(size: 11)).foregroundColor(RoomColors.muted))
             let room = CGSize(width: 640, height: 40)
             let width = max(first.measure(in: room).width + 14, second.measure(in: room).width) + 18
-            let x = (CGFloat(center) - width / 2).rounded()
+            // The plate starts at `left`, so its state dot sits over the leader to its building.
+            let x = CGFloat(left).rounded()
             let top = CGFloat(below ? y : y - CampusPainter.plateHeight).rounded()
             let plate = Path(roundedRect: CGRect(x: x, y: top, width: width, height: CGFloat(CampusPainter.plateHeight)),
                              cornerRadius: 8)

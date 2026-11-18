@@ -174,8 +174,6 @@ struct CampusScene: Encodable, Equatable {
         var activityUnknown: Bool
         /// Whether the building's label goes below it (a building in front of the road) or above it.
         var labelBelow: Bool
-        /// How far to the right of the building's middle its label sits, in tiles, to clear the tower.
-        var labelShift = 0.0
         /// Where parcels go in, the line on the road they wait in, and the way the tokens leave.
         var entry: Spot
         /// True when the door is on a wall that faces the viewer, so it is drawn.
@@ -462,11 +460,8 @@ extension CampusScene {
                                   w: size.w, d: size.d, h: size.h)
                 let entry = Spot(x: block.x + block.w / 2, y: back ? block.y + block.d : block.y)
                 let lane = road + (back ? 0.2 : 0.6)
-                var found = building(facility, art: shape.art, desks: shape.desks, block: block, behind: back,
-                                     entry: entry, lane: lane, now: now)
-                // The building beside the tower carries its label clear of it.
-                if row == 0, place == 0, !standsBehind { found.labelShift = size.w < 3 ? 2.2 : 1.5 }
-                buildings.append(found)
+                buildings.append(building(facility, art: shape.art, desks: shape.desks, block: block, behind: back,
+                                          entry: entry, lane: lane, now: now))
                 cursor += size.w + Plan.gap
                 if !back, row == counts.count - 1 { frontDepth = max(frontDepth, size.d) }
                 if !back, place == gateAfter, row == counts.count - 1 {

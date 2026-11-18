@@ -565,8 +565,8 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         c.font = "11px sans-serif"
         return Math.max(first, c.measureText(second).width) + 18
     }
-    function pill(center, top, width, title, second, colour) {
-        var x = Math.round(center - width / 2), y = Math.round(top)
+    function pill(left, top, width, title, second, colour) {
+        var x = Math.round(left), y = Math.round(top)
         plate(x, y, width, 37, 8)
         c.fillStyle = "rgba(12,17,29,0.86)"; c.fill()
         c.strokeStyle = white(0.09); c.lineWidth = 1; c.stroke()
@@ -580,24 +580,78 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
     // Every label after everything that stands, so a name is never hidden behind a roof.
     function labels() {
         var plates = [], i
-        for (i = 0; i < scene.buildings.length; i++) {
-            var f = scene.buildings[i], b = f.block
-            var center = P(b.x + b.w / 2, b.y + b.d / 2)[0] + f.labelShift * U
-            var width = pillWidth(f.model, f.line), half = width / 2
-            var top = f.labelBelow ? P(b.x + b.w, b.y + b.d)[1] + 9 : P(b.x, b.y, b.h)[1] - (f.art === "desks" ? 20 : 10) - 37
-            // A label that would land on another moves away from its building until it doesn't.
-            for (var tries = 0; tries < 6; tries++) {
-                var hit = null
-                for (var k = 0; k < plates.length; k++) {
-                    var o = plates[k]
-                    if (center - half < o[2] + 4 && center + half > o[0] - 4 && top < o[3] + 3 && top + 37 > o[1] - 3) { hit = o; break }
-                }
-                if (!hit) break
-                top = f.labelBelow ? hit[3] + 4 : hit[1] - 4 - 37
-            }
-            plates.push([center - half, top, center + half, top + 37])
-            pill(center, top, width, f.model, f.line, tone(f.tone))
+        var stage = 2 * view.originX + (scene.reach.left + scene.reach.right) * U
+        // A building's label hangs on a leader from its own building: a straight line up from a dot in the middle
+        // of its roof (or down from its bottom edge, when the label goes below) to the plate. The plate starts
+        // right over the line, so its state dot sits on it, and runs to the right. It never covers a tower,
+        // another label or another leader, nor does its leader cross another label: where its own place is taken
+        // it slides left along the line or moves further from the building, whichever is the smaller move. The
+        // buildings furthest right are labelled first, since a plate runs to the right.
+        var towers = []
+        for (i = 0; i < scene.plots.length; i++) {
+            var t = scene.plots[i].tower
+            towers.push([P(t.x, t.y + t.d)[0], P(t.x, t.y, t.h)[1] - 6, P(t.x + t.w, t.y)[0], P(t.x + t.w, t.y + t.d)[1]])
         }
+        var foot = function (f) {
+            var b = f.block, middle = P(b.x + b.w / 2, b.y + b.d / 2, b.h)
+            if (!f.labelBelow) return middle
+            // Straight under the middle, on the building's bottom edge facing us.
+            var corner = P(b.x + b.w, b.y + b.d), end = middle[0] <= corner[0] ? P(b.x, b.y + b.d) : P(b.x + b.w, b.y)
+            var share = Math.abs(end[0] - corner[0]) < 0.01 ? 0 : (middle[0] - corner[0]) / (end[0] - corner[0])
+            return [middle[0], corner[1] + (end[1] - corner[1]) * share]
+        }
+        var order = []
+        for (i = 0; i < scene.buildings.length; i++) order.push({ index: i, anchor: foot(scene.buildings[i]) })
+        order.sort(function (a, b) { return a.anchor[0] !== b.anchor[0] ? b.anchor[0] - a.anchor[0] : a.index - b.index })
+        var overlap = function (a, o) { return a[0] < o[2] + 4 && a[2] > o[0] - 4 && a[1] < o[3] + 3 && a[3] > o[1] - 3 }
+        var anyOf = function (list, area) {
+            for (var k = 0; k < list.length; k++) if (overlap(area, list[k])) return true
+            return false
+        }
+        var placed = [], lines = []
+        for (var n = 0; n < order.length; n++) {
+            var f = scene.buildings[order[n].index], b = f.block, anchor = order[n].anchor
+            var width = pillWidth(f.model, f.line)
+            var natural = f.labelBelow ? anchor[1] + 12 : P(b.x, b.y, b.h)[1] - (f.art === "desks" ? 20 : 10) - 37
+            // The nearest place that is clear: as little further from the building as it can, and with the plate
+            // over its leader where it can; a plate slides left along its leader before it climbs.
+            var best = null
+            for (var step = 0; step <= 30; step++) {
+                if (best && best.cost <= step * 8) break
+                var top = natural + (f.labelBelow ? 1 : -1) * step * 8
+                if (top < 4) break
+                var end = f.labelBelow ? top : top + 37
+                var leader = [anchor[0] - 1, Math.min(anchor[1], end), anchor[0] + 1, Math.max(anchor[1], end)]
+                for (var slide = 0; slide <= Math.max(0, width - 26); slide += 12) {
+                    var cost = step * 8 + slide * 0.6
+                    if (best && best.cost <= cost) continue
+                    var left = anchor[0] - 13 - slide
+                    var area = [left, top, left + width, top + 37]
+                    if (left < 8 || area[2] > stage - 8 || anyOf(plates, area) || anyOf(plates, leader)
+                        || anyOf(lines, area) || anyOf(towers, area)) continue
+                    best = { cost: cost, left: left, top: top }
+                }
+            }
+            var x0 = best ? best.left : Math.max(8, Math.min(anchor[0] - 13, stage - 8 - width))
+            var y0 = best ? best.top : natural
+            var tip = f.labelBelow ? y0 : y0 + 37
+            plates.push([x0, y0, x0 + width, y0 + 37])
+            lines.push([anchor[0] - 1, Math.min(anchor[1], tip), anchor[0] + 1, Math.max(anchor[1], tip)])
+            placed.push({ index: order[n].index, f: f, anchor: anchor, end: tip, left: x0, top: y0, width: width })
+        }
+        // Every leader first, so a line that has to pass a label goes behind it; the plates in the scene's order.
+        for (n = 0; n < placed.length; n++) {
+            var l = placed[n], colour = tone(l.f.tone)
+            line([l.anchor, [l.anchor[0], l.end]], rgba(colour, 0.75), 1.3)
+            dot(l.anchor, 3, colour)
+            c.strokeStyle = "rgba(12,17,29,0.9)"; c.lineWidth = 1.2; c.stroke()
+        }
+        placed.sort(function (a, b) { return a.index - b.index })
+        for (n = 0; n < placed.length; n++) {
+            var q = placed[n]
+            pill(q.left, q.top, q.width, q.f.model, q.f.line, tone(q.f.tone))
+        }
+        plates = plates.concat(lines)
         for (i = 0; i < scene.plots.length; i++) {
             var hot = scene.plots[i]
             if (hot.chip === "") continue
@@ -626,7 +680,6 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         // under its lower right or its lower left edge. Under the lower right edge a long line is broken where
         // it would run off the stage. Where the campus was arranged so that the name would land on a label, it
         // takes the other edge, or moves down until it is clear.
-        var stage = 2 * view.originX + (scene.reach.left + scene.reach.right) * U
         function widest(lines) {
             var most = 0
             c.font = "11.5px sans-serif"

@@ -128,9 +128,12 @@ extension Tests {
             let inks = painter.paint()
             var plates: [(x0: Double, y0: Double, x1: Double, y1: Double)] = []
             for ink in inks {
-                if case .pill(let center, let y, let title, let line, _, let below) = ink {
-                    let half = CampusPainter.plateWidth(title, line) / 2, top = below ? y : y - CampusPainter.plateHeight
-                    plates.append((center - half, top, center + half, top + CampusPainter.plateHeight))
+                if case .pill(let left, let y, let title, let line, _, let below) = ink {
+                    let top = below ? y : y - CampusPainter.plateHeight
+                    let plate = (left, top, left + CampusPainter.plateWidth(title, line), top + CampusPainter.plateHeight)
+                    expect(!plates.contains { plate.0 < $0.x1 && plate.2 > $0.x0 && plate.1 < $0.y1 && plate.3 > $0.y0 },
+                           "\(title)'s label is clear of the others, \(what)")
+                    plates.append(plate)
                 } else if case .chip(let at, let words) = ink {
                     let half = (Double(words.count) * 6.2 + 30) / 2
                     expect(!plates.contains { at.x - half < $0.x1 && at.x + half > $0.x0 && at.y - 22 < $0.y1 && at.y > $0.y0 },
