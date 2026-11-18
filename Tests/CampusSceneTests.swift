@@ -94,6 +94,15 @@ extension Tests {
         expect(ground.tower.h > 3 && ground.tower.w > 1, "the plot has a tower")
         expect(abs(ground.load - 0.4) < 0.001, "its bars are the machine's load")
         expect(!ground.hot && ground.chip.isEmpty, "a machine that isn't throttling has no heat and no chip")
+        expect(abs(ground.fan - (CampusScene.fanSlowest + (CampusScene.fanFastest - CampusScene.fanSlowest) * 0.4)) < 0.001,
+               "with a model up, its fan turns with the GPU load")
+        equal(CampusScene.fan(load: 0, running: true, hot: false), CampusScene.fanSlowest, "at its slowest at 0%")
+        equal(CampusScene.fan(load: 1, running: true, hot: false), CampusScene.fanFastest, "and its fastest at 100%")
+        equal(CampusScene.fanFastest, 2 * 3.2, "which is twice the fan's old top speed")
+        equal(CampusScene.fan(load: 0.9, running: false, hot: false), CampusScene.fanSlowest,
+              "a machine with no model running keeps its fan at the slowest, whatever the GPU does")
+        equal(CampusScene.fan(load: -1, running: true, hot: false), CampusScene.fanSlowest, "and so does one that doesn't report its load")
+        equal(CampusScene.fan(load: 0.2, running: true, hot: true), CampusScene.fanFastest, "a machine cooling off races its fan")
         equal(ground.title, "FORGE", "the plot is named in capitals")
         expect(ground.sub.hasPrefix("This machine"), "and says it is this machine")
         expect(ground.roads.count >= 2, "a road across the plot and one up its side")
@@ -172,6 +181,7 @@ extension Tests {
         equal(away.plots[1].state, "dark", "a machine that isn't answering is dark")
         expect(away.plots[1].meters.allSatisfy { !$0.known }, "and none of its figures are shown")
         expect(away.plots[1].load < 0 && !away.plots[1].hot, "its tower shows no load and no heat")
+        equal(away.plots[0].fan, CampusScene.fanSlowest, "a machine with no model up turns its fan at the slowest")
         expect(away.moving, "this machine's fan still turns")
         let silent = CampusScene.of(campus([("here", report("forge", [card("oMLX", port: 8000)]), false)]))
         expect(!silent.moving, "and with no machine answering nothing moves")

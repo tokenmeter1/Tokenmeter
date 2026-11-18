@@ -110,6 +110,9 @@ struct CampusScene: Encodable, Equatable {
         var load = -1.0
         /// True while the machine is slowing itself down to cool off: the fan races and heat rises off the roof.
         var hot = false
+        /// How fast the fan on the roof turns, in radians a second: its slowest on a machine with no model
+        /// running, and on one with a model up, rising in a straight line with the GPU load to its fastest at 100%.
+        var fan = 0.0
         /// The chip above the tower: what is wrong with the machine, when something is.
         var chip = ""
         var roads: [Slab] = []
@@ -490,6 +493,8 @@ extension CampusScene {
         plot.tower = tower
         plot.load = state.online && state.gpuPercent.known ? min(1, max(0, (state.gpuPercent.value ?? 0) / 100)) : -1
         plot.hot = state.online && state.throttling
+        plot.fan = fan(load: plot.load, running: buildings.contains { $0.state == "working" || $0.state == "idle" },
+                       hot: plot.hot)
         plot.chip = !state.online ? "" : state.throttling ? "Slowing down to cool off"
             : !state.trouble.isEmpty && state.severity >= 2 ? state.trouble : ""
 
@@ -550,6 +555,18 @@ extension CampusScene {
                 && !plot.roads.contains { Block(x: $0.x, y: $0.y, w: $0.w, d: $0.d, h: 0).holds(spot, pad: 0.2) }
         }
         return Planned(plot: plot, buildings: buildings, gate: gate, road: firstRoad)
+    }
+
+    /// The fan's slowest and fastest turn, in radians a second.
+    static let fanSlowest = 0.8
+    static let fanFastest = 6.4
+
+    /// A machine with no model up keeps the fan at its slowest; one with a model up turns it with the GPU load,
+    /// from the slowest at 0% to the fastest at 100%; one slowing down to cool off races at the fastest.
+    static func fan(load: Double, running: Bool, hot: Bool) -> Double {
+        if hot { return fanFastest }
+        guard running, load > 0 else { return fanSlowest }
+        return fanSlowest + (fanFastest - fanSlowest) * min(1, load)
     }
 
     private static func state(of plot: PlotState) -> String {
