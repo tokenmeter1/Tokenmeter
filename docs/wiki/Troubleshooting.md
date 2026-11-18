@@ -60,6 +60,19 @@ The service sees only your own processes. A server run by another user, or in a 
 
 See [Power readings](Power.md#opening-the-processors-counters).
 
+## Linux: the window opens at the right size but not in the same place
+
+Tokenmeter's window opens at the size and place you left it, on the Mac and on Linux. On a Wayland session (Plasma's
+default) a program can't choose where its window goes, so only the size and whether it was maximized come back, and
+KWin places the window. To have KWin put it back where it was:
+
+1. Open the window, right-click its title bar and pick **More Actions > Configure Special Window Settings…**
+2. Click **Add Property…** and pick **Position**, then set it to **Remember**.
+3. Click **OK**.
+
+On an X11 session the place comes back by itself. If a display was unplugged since and the place is no longer on any
+screen, the window opens in the middle of the screen instead (on the Mac too).
+
 ## Still stuck?
 
 Open an [issue](https://github.com/tokenmeter1/Tokenmeter/issues) with your OS, the engine and what `tokenmeter status` prints.

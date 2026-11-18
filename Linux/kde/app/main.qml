@@ -10,7 +10,8 @@ ApplicationWindow {
     id: window
     width: 1180; height: 800
     minimumWidth: 760; minimumHeight: 520
-    visible: true
+    // Shown once it has been given back the size and place it was left at (see `place` below).
+    visible: false
     title: "Tokenmeter"
 
     // Every page wears the Machine Room's colours, whatever the desktop's theme: the window hands them to every
@@ -53,6 +54,79 @@ ApplicationWindow {
     // Dig Deeper for a machine of the Servers section: "dig:here" or "dig:" and its address.
     readonly property bool digPage: current.indexOf("dig:") === 0
     readonly property var shared: backend.sharedEngines.find(function (e) { return e.key === current }) || null
+
+    // The window opens where it was left, at the size it was left, kept in the Window category of
+    // ~/.config/tokenmeter-kde.conf as {"x", "y", "width", "height", "maximized"}. On Wayland a program can't
+    // choose or learn where its window is (the compositor places it), so there only the size and maximized are kept;
+    // KWin can remember the place itself with a window rule (see docs/wiki/Troubleshooting.md). With --mock (sample answers, for
+    // screenshots and tests) nothing is read or saved, so the window always opens at 1180 x 800.
+    readonly property bool keepsPlace: Qt.platform.pluginName.indexOf("wayland") < 0
+    readonly property var kept: backend.mock === "" ? backend.keptSettings("Window", "geometry") : null
+    property bool placed: false
+
+    function keptGeometry() {
+        if (!kept || kept.geometry === "") return null
+        try { return JSON.parse(kept.geometry) } catch (e) { return null }
+    }
+
+    // Whether enough of a window at x, y (its top left inside the frame) and `w` wide is on a screen to drag it by
+    // its title bar: a screen unplugged since it was saved leaves it nowhere to be seen.
+    function reachable(x, y, w) {
+        var screens = Qt.application.screens
+        for (var i = 0; i < screens.length; i++) {
+            var s = screens[i]
+            var across = Math.min(x + w, s.virtualX + s.width) - Math.max(x, s.virtualX)
+            var down = Math.min(y + 30, s.virtualY + s.height) - Math.max(y - 30, s.virtualY)
+            if (across >= Math.min(120, w) && down >= 20) return true
+        }
+        return false
+    }
+
+    function place() {
+        var g = keptGeometry()
+        if (g) {
+            // No bigger than the screen it opens on (a smaller display may have taken the big one's place).
+            if (g.width >= minimumWidth) width = Math.min(g.width, Math.max(minimumWidth, screen.desktopAvailableWidth))
+            if (g.height >= minimumHeight) height = Math.min(g.height, Math.max(minimumHeight, screen.desktopAvailableHeight))
+            if (keepsPlace && typeof g.x === "number" && typeof g.y === "number") {
+                if (reachable(g.x, g.y, width)) {
+                    x = g.x; y = g.y
+                } else {
+                    // Off every screen now: the middle of the screen the window opens on instead.
+                    x = screen.virtualX + Math.max(0, (screen.width - width) / 2)
+                    y = screen.virtualY + Math.max(0, (screen.height - height) / 2)
+                }
+            }
+        }
+        placed = true
+        if (g && g.maximized) showMaximized(); else show()
+    }
+
+    function savePlace() {
+        if (!kept || !placed || !visible) return
+        var g = keptGeometry() || {}
+        if (visibility === Window.Maximized || visibility === Window.FullScreen) {
+            // Maximized, the size and place to keep are the ones it goes back to, saved before.
+            g.maximized = true
+        } else if (visibility === Window.Windowed) {
+            g.maximized = false
+            g.width = width; g.height = height
+            if (keepsPlace) { g.x = x; g.y = y }
+        } else {
+            return
+        }
+        var text = JSON.stringify(g)
+        if (text !== kept.geometry) kept.geometry = text
+    }
+
+    Timer { id: saveSoon; interval: 400; onTriggered: window.savePlace() }
+    onXChanged: if (placed) saveSoon.restart()
+    onYChanged: if (placed) saveSoon.restart()
+    onWidthChanged: if (placed) saveSoon.restart()
+    onHeightChanged: if (placed) saveSoon.restart()
+    onVisibilityChanged: if (placed) saveSoon.restart()
+    onClosing: savePlace()
+    Component.onCompleted: place()
 
     Backend {
         id: backend
