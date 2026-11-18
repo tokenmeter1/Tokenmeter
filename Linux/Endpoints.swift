@@ -21,7 +21,9 @@ final class StatusEndpoint {
     /// What another machine may read once the endpoint is open to the network: the figures, as on the Mac.
     /// The usage history is answered only once it is shared in Settings (`SharedHistory`); the rest (saved
     /// engines' keys, settings, agents' projects) stays on this machine.
-    static let sharedPaths: Set<String> = ["/", "/status", "/metrics", SharedHistory.path, MachineHistory.path]
+    static let sharedPaths: Set<String> = ["/", "/status", "/metrics", SharedHistory.path, MachineHistory.path,
+                                           // Asked for with the agents' key, which their handlers check.
+                                           "/agents/setup.py", "/agents/kit"]
 
     func respond(to request: LocalRequest) -> LocalResponse {
         if request.method.uppercased() == "GET", request.headers[LocalServer.peerHeader] != "local", !Self.sharedPaths.contains(request.path) {
@@ -138,9 +140,20 @@ extension TokenmeterService {
         endpoint.route("POST", "/agents") { request in
             if let refusal = refusal(request) { return refusal }
             let fields = request.fields
-            if fields["action"] as? String == "forget" {
+            switch fields["action"] as? String {
+            case "forget":
                 ElsewhereStore.shared.forget(fields["id"] as? String ?? "")
                 return json(AgentsAnswer())
+            case "network":
+                // Reports from other machines, with the key; the endpoint opens to the network for them.
+                let on = fields["on"] as? Bool ?? false
+                AgentNetwork.accepting = on
+                if on && !sharing { setSharing(true) }
+                return json(AgentsAnswer())
+            case "newKey":
+                AgentNetwork.newKey()
+                return json(AgentsAnswer())
+            default: break
             }
             guard let reporter = AgentReporter.all.first(where: { $0.id == fields["id"] as? String }) else {
                 return .text("No agent has that id.\n", code: 404)
@@ -363,6 +376,14 @@ extension TokenmeterService {
         struct Kit: Encodable {
             let folder: String, dockerOption: String, composeLine: String
         }
+        /// Reports from a VM or another computer: whether they are taken in, the addresses this machine may be
+        /// reached at, and each reporter's command with "{address}" where the chosen address goes.
+        struct Network: Encodable {
+            let accepting: Bool, open: Bool, port: Int
+            let addresses: [String]
+            let commands: [String: String]
+            let problem: String?
+        }
         struct Report: Encodable {
             /// Seconds since 1970.
             let time: Double
@@ -376,6 +397,7 @@ extension TokenmeterService {
         let reporters: [Reporter]
         let elsewhere: [Elsewhere]
         let kit: Kit
+        let network: Network
         let folder: String
         let waiting: [Report]
         let replies: [Report]
@@ -403,6 +425,12 @@ extension TokenmeterService {
                           status: $0.status(now: now), reporting: $0.reporting)
             }
             kit = Kit(folder: AgentKit.folder.path, dockerOption: AgentKit.dockerOption, composeLine: AgentKit.composeLine)
+            let port = TokenmeterService.statusPort
+            network = Network(accepting: AgentNetwork.accepting && TokenmeterService.sharing, open: TokenmeterService.sharing, port: port,
+                              addresses: AgentNetwork.addresses(),
+                              commands: Dictionary(AgentReporter.all.map { ($0.id, AgentNetwork.command($0.id, address: "{address}", port: port)) },
+                                                   uniquingKeysWith: { first, _ in first }),
+                              problem: TokenmeterService.sharingProblem)
             folder = AgentReportStore.folder.path
             let store = AgentReportStore.shared
             let watched = AgentReportStore.watchedServers(EngineMonitor.shared.servers, EngineConfigStore.shared.engines)

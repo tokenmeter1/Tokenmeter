@@ -8,7 +8,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 AGENTS = os.path.dirname(os.path.abspath(__file__))
 KIT_FILES = ["setup.py", "hooks/tokenmeter_hook.py", "oh-my-pi/tokenmeter.ts", "pi/tokenmeter.ts", "opencode/tokenmeter.ts",
@@ -122,6 +125,81 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(answer.returncode, 0, answer.stderr)
         self.assertIn("/tokenmeter", answer.stderr)
         self.assertFalse(os.path.exists(os.path.join(tokenmeter, "reporter.json")))
+
+    def test_over_the_network(self):
+        # A stand-in for Tokenmeter's status endpoint: the kit by ?file=, the setup script with its address and key
+        # written in, and reports that need the key.
+        received = []
+
+        class Tokenmeter(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def answer(self, code, text):
+                self.send_response(code)
+                self.end_headers()
+                self.wfile.write(text.encode())
+
+            def do_GET(self):
+                url = urllib.parse.urlparse(self.path)
+                query = urllib.parse.parse_qs(url.query)
+                if query.get("key") != ["k1"]:
+                    return self.answer(403, "key")
+                if url.path == "/agents/setup.py":
+                    with open(os.path.join(AGENTS, "setup.py"), encoding="utf-8") as file:
+                        script = file.read()
+                    server = "http://" + self.headers["Host"]
+                    script = script.replace('SERVER = ""  # written in when Tokenmeter serves this script', 'SERVER = "%s"' % server)
+                    script = script.replace('KEY = ""  # written in when Tokenmeter serves this script', 'KEY = "k1"')
+                    return self.answer(200, script)
+                if url.path == "/agents/kit" and query.get("file", [""])[0] in KIT_FILES:
+                    with open(os.path.join(AGENTS, query["file"][0]), encoding="utf-8") as file:
+                        return self.answer(200, file.read())
+                self.answer(404, "no")
+
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+                if self.headers.get("Authorization") != "Bearer k1":
+                    return self.answer(403, "key")
+                received.extend(json.loads(line) for line in body.splitlines() if line.strip())
+                self.answer(200, "{}")
+
+        server = HTTPServer(("127.0.0.1", 0), Tokenmeter)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        address = "http://127.0.0.1:%d" % server.server_port
+
+        # The command Settings gives: the served script, piped into python3.
+        script = subprocess.run(["python3", "-c", "import urllib.request,sys; sys.stdout.write(urllib.request.urlopen("
+                                 "'%s/agents/setup.py?key=k1').read().decode())" % address], capture_output=True, text=True).stdout
+        environment = {"HOME": self.home, "PATH": os.environ.get("PATH", "")}
+        answer = subprocess.run([sys.executable, "-", "install", "claude-code", "--name", "vm1"], input=script,
+                                env=environment, capture_output=True, text=True)
+        self.assertEqual(answer.returncode, 0, answer.stderr)
+        self.assertIn("tokenmeter_hook.py", self.read(self.home, ".claude", "settings.json"))
+        setup = json.loads(self.read(self.home, ".tokenmeter", "reporter.json"))
+        self.assertEqual((setup["url"], setup["key"], setup["machine"]), (address, "k1", "vm1"))
+        self.assertNotIn("reportsDir", setup)
+        self.assertEqual((received[-1]["event"], received[-1]["machine"]), ("hello", "vm1"))
+
+        # The hooks post their lines there, signed with the machine's name, and write no file.
+        hook = os.path.join(self.home, ".tokenmeter", "agents", "tokenmeter_hook.py")
+        event = json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s1", "cwd": "/work"})
+        subprocess.run([sys.executable, hook, "claude-code"], input=event, text=True, env=environment, check=True)
+        self.assertEqual((received[-1]["event"], received[-1]["machine"]), ("task_start", "vm1"))
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".tokenmeter", "reports", "claude-code.jsonl")))
+
+        # A plugin agent, from a copy of the kit with --server and --key.
+        os.makedirs(os.path.join(self.home, ".pi"))
+        answer = self.run_setup("install", "pi", "--server", address, "--key", "k1")
+        self.assertEqual(answer.returncode, 0, answer.stderr)
+        self.assertEqual(self.read(self.home, ".pi", "agent", "extensions", "tokenmeter.ts"), self.read(AGENTS, "pi", "tokenmeter.ts"))
+
+        # A wrong key is refused, and says so.
+        answer = self.run_setup("install", "pi", "--server", address, "--key", "nope")
+        self.assertEqual(answer.returncode, 1)
+        self.assertIn("Couldn't fetch", answer.stderr)
 
     def test_unknown_agent(self):
         answer = self.run_setup("install", "nope")

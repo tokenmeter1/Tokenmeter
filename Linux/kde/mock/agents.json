@@ -180,5 +180,26 @@
     "folder": "/home/sam/.tokenmeter/kit",
     "dockerOption": "-v /home/sam/.tokenmeter:/tokenmeter",
     "composeLine": "- /home/sam/.tokenmeter:/tokenmeter"
+  },
+  "network": {
+    "accepting": true,
+    "open": true,
+    "port": 7733,
+    "addresses": [
+      "192.168.1.30",
+      "192.168.122.1",
+      "sam-desktop"
+    ],
+    "commands": {
+      "oh-my-pi": "curl -fsS 'http://{address}:7733/agents/setup.py?key=3f9c2a71d04e8b65a1c7f0e2d9b4a8c6' | python3 - install oh-my-pi",
+      "claude-code": "curl -fsS 'http://{address}:7733/agents/setup.py?key=3f9c2a71d04e8b65a1c7f0e2d9b4a8c6' | python3 - install claude-code",
+      "codex": "curl -fsS 'http://{address}:7733/agents/setup.py?key=3f9c2a71d04e8b65a1c7f0e2d9b4a8c6' | python3 - install codex",
+      "copilot-cli": "curl -fsS 'http://{address}:7733/agents/setup.py?key=3f9c2a71d04e8b65a1c7f0e2d9b4a8c6' | python3 - install copilot-cli",
+      "mistral-vibe": "curl -fsS 'http://{address}:7733/agents/setup.py?key=3f9c2a71d04e8b65a1c7f0e2d9b4a8c6' | python3 - install mistral-vibe",
+      "pi": "curl -fsS 'http://{address}:7733/agents/setup.py?key=3f9c2a71d04e8b65a1c7f0e2d9b4a8c6' | python3 - install pi",
+      "opencode": "curl -fsS 'http://{address}:7733/agents/setup.py?key=3f9c2a71d04e8b65a1c7f0e2d9b4a8c6' | python3 - install opencode",
+      "hermes": "curl -fsS 'http://{address}:7733/agents/setup.py?key=3f9c2a71d04e8b65a1c7f0e2d9b4a8c6' | python3 - install hermes"
+    },
+    "problem": null
   }
 }

@@ -169,6 +169,9 @@ Flickable {
         property string message: ""
         property bool failed: false
         property string machineName: ""
+        property string address: ""
+        readonly property var network: backend.agents.network || ({ accepting: false, addresses: [], commands: {}, port: 7733 })
+        readonly property string nameOption: machineName.trim() !== "" ? " --name '" + machineName.trim().replace(/'/g, "'\\''") + "'" : ""
         readonly property var reporter: (backend.agents.reporters || []).filter(function (r) { return r.id === setupDialog.agent })[0] || null
         readonly property var latest: {
             var found = null
@@ -178,6 +181,7 @@ Flickable {
         }
         onAboutToShow: {
             message = ""; failed = false; machineName = ""
+            if (address === "" || network.addresses.indexOf(address) < 0) address = network.addresses.length > 0 ? network.addresses[0] : ""
             folderField.text = reporter && !(reporter.location === "usual" && reporter.state === "missing") ? reporter.home : ""
         }
         onAgentChanged: if (visible) folderField.text = reporter && !(reporter.location === "usual" && reporter.state === "missing") ? reporter.home : ""
@@ -203,6 +207,7 @@ Flickable {
                 spacing: 6
                 Button { Layout.fillWidth: true; text: "In Another Folder"; highlighted: setupDialog.place === "folder"; onClicked: setupDialog.place = "folder" }
                 Button { Layout.fillWidth: true; text: "In a Docker Container"; highlighted: setupDialog.place === "docker"; onClicked: setupDialog.place = "docker" }
+                Button { Layout.fillWidth: true; text: "On a VM or Another Computer"; highlighted: setupDialog.place === "remote"; onClicked: setupDialog.place = "remote" }
             }
 
             // Another folder.
@@ -270,13 +275,12 @@ Flickable {
                     number: 2
                     Label { width: parent.width; wrapMode: Text.Wrap; text: "Inside the container, install the reporter. It is already in the shared folder:" }
                     CopyLine {
-                        text: setupDialog.reporter ? setupDialog.reporter.dockerCommand
-                              + (setupDialog.machineName.trim() !== "" ? " --name '" + setupDialog.machineName.trim().replace(/'/g, "'\\''") + "'" : "") : ""
+                        text: setupDialog.reporter ? setupDialog.reporter.dockerCommand + setupDialog.nameOption : ""
                     }
                     RowLayout {
                         width: parent.width
                         Label { text: "Name it"; opacity: 0.7 }
-                        TextField { Layout.fillWidth: true; placeholderText: "the container's host name"; onTextChanged: setupDialog.machineName = text }
+                        TextField { Layout.fillWidth: true; placeholderText: "the container's host name"; text: setupDialog.machineName; onTextEdited: setupDialog.machineName = text }
                     }
                 }
                 Step {
@@ -291,6 +295,69 @@ Flickable {
                 Label {
                     width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
                     text: "No network and no port to open: the container writes to the same reports folder this computer reads. Requests to host.docker.internal count as this computer's servers. The container needs python3; run the command again when the container is made anew, or add it to the image."
+                }
+            }
+
+            // A VM or another computer, over the network.
+            Column {
+                width: parent.width; spacing: 12
+                visible: setupDialog.place === "remote"
+                Step {
+                    number: 1
+                    RowLayout {
+                        width: parent.width
+                        Label { text: "Accept Agent Reports From Other Machines"; Layout.fillWidth: true }
+                        Switch {
+                            checked: setupDialog.network.accepting
+                            onToggled: page.agentAction({ action: "network", on: checked })
+                        }
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        text: "Lets other machines read this computer's status endpoint (port " + setupDialog.network.port + "), as Let Other Machines Read It does, and post reports only with the key in the command below."
+                    }
+                    Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12; color: page.tones.red; text: setupDialog.network.problem || ""; visible: text !== "" }
+                }
+                Step {
+                    number: 2
+                    enabled: setupDialog.network.accepting
+                    opacity: enabled ? 1 : 0.5
+                    RowLayout {
+                        width: parent.width
+                        Label { text: "On the VM or computer, run this. It reaches this computer at"; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                        ComboBox {
+                            Layout.preferredWidth: 200
+                            model: setupDialog.network.addresses
+                            currentIndex: Math.max(0, setupDialog.network.addresses.indexOf(setupDialog.address))
+                            onActivated: setupDialog.address = currentText
+                        }
+                    }
+                    CopyLine {
+                        text: (setupDialog.network.commands[setupDialog.agent] || "").replace("{address}", setupDialog.address) + setupDialog.nameOption
+                    }
+                    RowLayout {
+                        width: parent.width
+                        Label { text: "Name it"; opacity: 0.7 }
+                        TextField { Layout.fillWidth: true; placeholderText: "its host name"; text: setupDialog.machineName; onTextEdited: setupDialog.machineName = text }
+                        Button {
+                            text: "New Key"; flat: true
+                            ToolTip.visible: hovered; ToolTip.text: "Machines set up with the old key stop being heard until they are set up again."
+                            onClicked: page.agentAction({ action: "newKey" })
+                        }
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        text: "It downloads the reporter from this computer, installs it, and has it send reports here instead of writing a file. Nothing else to install there; it needs python3 and curl. A VM usually reaches its host at the address of the VM's bridge (virbr0 is 192.168.122.1 for libvirt)."
+                    }
+                }
+                Step {
+                    number: 3
+                    Label { width: parent.width; wrapMode: Text.Wrap; text: "Restart the agent there. It shows under Elsewhere when the command has run, and turns green on its first request." }
+                    Pill {
+                        readonly property bool seen: setupDialog.latest !== null
+                        text: seen ? setupDialog.latest.machine + ": " + setupDialog.latest.status : "Waiting for the setup command to run"
+                        tone: seen && setupDialog.latest.reporting ? page.tones.green : page.tones.amber
+                    }
                 }
             }
 
@@ -538,6 +605,7 @@ Flickable {
                                 onTriggered: page.agentAction({ id: modelData.id, action: "locate", folder: "" })
                             }
                             MenuItem { text: "Set Up in a Docker Container…"; onTriggered: page.openSetup(modelData.id, "docker") }
+                            MenuItem { text: "Set Up on a VM or Another Computer…"; onTriggered: page.openSetup(modelData.id, "remote") }
                         }
                     }
                 }

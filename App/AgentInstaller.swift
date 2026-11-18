@@ -419,6 +419,7 @@ struct AgentSettings: View {
                         Button("Use the Usual Folder") { AgentFolders.choose(nil, for: reporter.id); refresh += 1 }
                     }
                     Button("Set Up in a Docker Container…") { setup = AgentSetupTarget(agent: reporter.id, place: .docker) }
+                    Button("Set Up on a VM or Another Computer…") { setup = AgentSetupTarget(agent: reporter.id, place: .remote) }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -480,12 +481,13 @@ private struct AgentPill: View {
 /// Which agent the Set Up sheet opens on, and where it says the agent runs.
 struct AgentSetupTarget: Identifiable {
     enum Place: String, CaseIterable, Identifiable {
-        case folder, docker
+        case folder, docker, remote
         var id: String { rawValue }
         var title: String {
             switch self {
             case .folder: return "In Another Folder"
             case .docker: return "In a Docker Container"
+            case .remote: return "In a VM or on Another Computer"
             }
         }
     }
@@ -504,7 +506,12 @@ struct AgentSetupSheet: View {
     @State private var message = ""
     @State private var failed = false
     @State private var opened = Date()
+    @State private var accepting = false
+    @State private var addresses: [String] = []
+    @State private var address = ""
+    @State private var key = ""
     @ObservedObject private var elsewhere = ElsewhereStore.shared
+    @ObservedObject private var endpoint = StatusEndpoint.shared
     @Environment(\.dismiss) private var dismiss
     let changed: () -> Void
 
@@ -534,6 +541,7 @@ struct AgentSetupSheet: View {
             switch place {
             case .folder: folderSteps
             case .docker: dockerSteps
+            case .remote: remoteSteps
             }
             Divider()
             HStack {
@@ -544,8 +552,14 @@ struct AgentSetupSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 580)
-        .onAppear { load(); try? AgentKit.write() }
+        .frame(width: 640)
+        .onAppear {
+            load()
+            try? AgentKit.write()
+            accepting = AgentNetwork.accepting && endpointOpen
+            addresses = AgentNetwork.addresses()
+            if address.isEmpty || !addresses.contains(address) { address = addresses.first ?? "" }
+        }
         .onChange(of: agentID) { load() }
     }
 
@@ -664,6 +678,58 @@ struct AgentSetupSheet: View {
         }
         Text("No network and no port to open: the container writes to the same reports folder this app reads. Requests to host.docker.internal count as this Mac's servers. The container needs python3; run the command again when the container is made anew, or add it to the image.")
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: A VM or another computer
+
+    private var endpointOpen: Bool {
+        Prefs.defaults.bool(forKey: StatusEndpoint.Key.enabled) && Prefs.defaults.bool(forKey: StatusEndpoint.Key.network)
+    }
+
+    /// Takes reports from other machines (with the key), opening the status endpoint to the network for them.
+    private func setAccepting(_ on: Bool) {
+        AgentNetwork.accepting = on
+        if on && !endpointOpen {
+            Prefs.defaults.set(true, forKey: StatusEndpoint.Key.enabled)
+            Prefs.defaults.set(true, forKey: StatusEndpoint.Key.network)
+            endpoint.apply()
+        }
+        accepting = on
+    }
+
+    @ViewBuilder private var remoteSteps: some View {
+        SetupStep(number: 1) {
+            Toggle("Accept Agent Reports From Other Machines", isOn: Binding(get: { accepting }, set: { setAccepting($0) }))
+            Text("Opens the status endpoint (port \(String(StatusEndpoint.port))) to your network. Other machines can then read its figures, and post reports only with the key in the command below.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let problem = endpoint.problem {
+                Text(problem).font(.caption).foregroundStyle(Tone.red)
+            }
+        }
+        SetupStep(number: 2) {
+            HStack {
+                Text("On the VM or computer, run this. It reaches this Mac at")
+                Picker("", selection: $address) {
+                    ForEach(addresses, id: \.self) { Text($0).tag($0) }
+                }
+                .labelsHidden().fixedSize()
+            }
+            CopyLine(text: AgentNetwork.command(agentID, address: address, port: StatusEndpoint.port, name: name)).id(key)
+            HStack {
+                Text("Name it").font(.caption).foregroundStyle(.secondary)
+                TextField("its host name", text: $name).textFieldStyle(.roundedBorder).frame(maxWidth: 220)
+                Spacer()
+                Button("New Key") { key = AgentNetwork.newKey() }
+                    .help("Machines set up with the old key stop being heard until they are set up again.")
+            }
+            Text("It downloads the reporter from this Mac, installs it, and has it send reports here instead of writing a file. Nothing else to install there; it needs python3 and curl. A VM in UTM or Parallels usually reaches the Mac at its bridge address, such as 192.168.64.1.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .disabled(!accepting)
+        SetupStep(number: 3) {
+            Text("Restart \(title) there. It shows under Elsewhere when the command has run, and turns green on its first request.")
+            setupStatus
+        }
     }
 
     /// Whether the setup command has run since the sheet opened, and whether the agent has reported since.

@@ -22,6 +22,7 @@ import shlex
 import sys
 import tempfile
 import time
+import urllib.request
 from datetime import datetime, timezone
 
 try:
@@ -64,6 +65,23 @@ def reports_dir():
 
 def machine():
     return os.environ.get("TOKENMETER_MACHINE") or setup().get("machine") or ""
+
+
+def post(text):
+    """Sends a line to Tokenmeter over the network, where setup.py set this machine up that way; returns whether it
+    did (whether or not Tokenmeter answered)."""
+    url = os.environ.get("TOKENMETER_URL") or setup().get("url")
+    if not url:
+        return False
+    key = os.environ.get("TOKENMETER_KEY") or setup().get("key") or ""
+    request = urllib.request.Request(url.rstrip("/") + "/v1/agent-reports", data=(text + "\n").encode("utf-8"),
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
+    try:
+        with urllib.request.urlopen(request, timeout=3) as answer:
+            answer.read()
+    except (OSError, ValueError):
+        pass
+    return True
 
 
 def now_ms():
@@ -114,7 +132,7 @@ def report(agent, event):
     if "time" not in line:
         line["time"] = now_ms()
     text = json.dumps(line, separators=(",", ":"))
-    if len(text) > 4000:
+    if len(text) > 4000 or post(text):
         return
     folder = reports_dir()
     os.makedirs(folder, exist_ok=True)

@@ -209,5 +209,44 @@ extension Tests {
         equal(AgentKit.dockerCommand("codex"), "python3 /tokenmeter/kit/setup.py install codex", "the command")
         equal(AgentKit.dockerCommand("codex", name: "my box"), "python3 /tokenmeter/kit/setup.py install codex --name 'my box'", "a name is quoted")
         equal(AgentKit.quoted("it's"), "'it'\\''s'", "a quote in a name")
+        agentNetwork()
+    }
+
+    /// Reports from a VM or another computer: only with the key, and only while they are accepted.
+    @MainActor static func agentNetwork() {
+        let wasAccepting = AgentNetwork.accepting
+        defer { AgentNetwork.accepting = wasAccepting }
+        let key = AgentNetwork.newKey()
+        expect(key.count == 32, "a key of 16 random bytes")
+        func request(_ path: String, query: String = "", local: Bool, headers: [String: String] = [:]) -> LocalRequest {
+            var all = headers
+            all[LocalRequest.peerHeader] = local ? "local" : "remote"
+            return LocalRequest(method: "GET", path: path, query: query, headers: all, body: Data())
+        }
+        AgentNetwork.accepting = false
+        expect(AgentNetwork.allows(request("/v1/agent-reports", local: true)), "this machine needs no key")
+        expect(!AgentNetwork.allows(request("/v1/agent-reports", local: false, headers: ["authorization": "Bearer \(key)"])),
+               "nothing from other machines until they are accepted")
+        AgentNetwork.accepting = true
+        expect(AgentNetwork.allows(request("/v1/agent-reports", local: false, headers: ["authorization": "Bearer \(key)"])), "the key as a bearer")
+        expect(AgentNetwork.allows(request("/agents/kit", query: "file=pi/tokenmeter.ts&key=\(key)", local: false)), "the key in the query")
+        expect(!AgentNetwork.allows(request("/v1/agent-reports", local: false)), "no key")
+        expect(!AgentNetwork.allows(request("/v1/agent-reports", local: false, headers: ["x-tokenmeter-key": String(key.dropLast())])), "a wrong key")
+
+        let served = AgentNetwork.setupScript(for: request("/agents/setup.py", query: "key=\(key)", local: false, headers: ["host": "192.168.1.30:7733"]))
+        let script = String(decoding: served.body, as: UTF8.self)
+        equal(served.code, 200, "the setup script")
+        expect(script.contains("SERVER = \"http://192.168.1.30:7733\"\n"), "with the address the machine reached this one at")
+        expect(script.contains("KEY = \"\(key)\"\n"), "and the key")
+        equal(AgentNetwork.setupScript(for: request("/agents/setup.py", local: false)).code, 403, "not without the key")
+        let file = AgentNetwork.kitFile(for: request("/agents/kit", query: "file=hooks%2Ftokenmeter_hook.py&key=\(key)", local: false))
+        equal(String(decoding: file.body, as: UTF8.self), AgentReporterSources.hookScript + "\n", "a file of the kit")
+        equal(AgentNetwork.kitFile(for: request("/agents/kit", query: "file=../etc/passwd&key=\(key)", local: false)).code, 404, "only the kit's files")
+
+        equal(AgentNetwork.command("pi", address: "192.168.1.30", port: 7733),
+              "curl -fsS 'http://192.168.1.30:7733/agents/setup.py?key=\(key)' | python3 - install pi", "the command")
+        expect(AgentNetwork.command("pi", address: "fe80::1", port: 7733).contains("http://[fe80::1]:7733/"), "an IPv6 address in brackets")
+        expect(AgentNetwork.command("pi", address: "a", port: 1, name: "my vm").hasSuffix(" --name 'my vm'"), "a name")
+        expect(!AgentNetwork.addresses().contains { $0.hasPrefix("127.") }, "not this machine's loopback")
     }
 }

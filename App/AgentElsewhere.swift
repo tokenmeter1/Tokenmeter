@@ -280,3 +280,124 @@ enum AgentKit {
         return plain && !text.isEmpty ? text : "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }
+
+/// Agents on a VM or another computer that report over the network: they post their lines to this machine's
+/// status endpoint, with a key only the setup command carries. Reports from this machine need no key.
+enum AgentNetwork {
+    private static let acceptKey = "agentReportsFromNetwork"
+    private static let keyKey = "agentReportKey"
+
+    /// Whether reports from other machines are taken in (with the key).
+    static var accepting: Bool {
+        get { Prefs.defaults.bool(forKey: acceptKey) }
+        set { Prefs.defaults.set(newValue, forKey: acceptKey) }
+    }
+
+    /// The key other machines send, made the first time it is asked for.
+    static var key: String {
+        if let saved = Prefs.defaults.string(forKey: keyKey), saved.count >= 16 { return saved }
+        return newKey()
+    }
+
+    /// Makes a new key; machines set up with the old one stop being heard until they are set up again.
+    @discardableResult
+    static func newKey() -> String {
+        var bytes = [UInt8](repeating: 0, count: 16)
+        for index in bytes.indices { bytes[index] = UInt8.random(in: 0...255) }
+        let key = bytes.map { String(format: "%02x", $0) }.joined()
+        Prefs.defaults.set(key, forKey: keyKey)
+        return key
+    }
+
+    /// The key a request carries: `Authorization: Bearer <key>`, `X-Tokenmeter-Key`, or `?key=`.
+    static func key(of request: LocalRequest) -> String? {
+        if let authorization = request.headers["authorization"], authorization.lowercased().hasPrefix("bearer ") {
+            return String(authorization.dropFirst(7)).trimmingCharacters(in: .whitespaces)
+        }
+        if let key = request.headers["x-tokenmeter-key"] { return key }
+        return request.query.split(separator: "&").first { $0.hasPrefix("key=") }.map { String($0.dropFirst(4)) }
+    }
+
+    /// Whether `request` may report or fetch the setup kit: always from this machine, from another only while
+    /// reports are accepted and with the key.
+    static func allows(_ request: LocalRequest) -> Bool {
+        if request.isLocal { return true }
+        guard accepting, let sent = key(of: request), !sent.isEmpty else { return false }
+        // The same time whatever the key sent, so it can't be guessed a character at a time.
+        let want = Array(key.utf8), got = Array(sent.utf8)
+        var difference = want.count ^ got.count
+        for index in want.indices { difference |= Int(want[index] ^ (index < got.count ? got[index] : 0)) }
+        return difference == 0
+    }
+
+    static let refusal = LocalResponse.text("Reports from other machines need Tokenmeter's key: set the agent up again from Settings → Agents.\n", code: 403)
+
+    /// The setup script with this machine's address (as the other machine reached it) and the key written in, so
+    /// `curl … | python3 - install <agent>` needs nothing else.
+    static func setupScript(for request: LocalRequest) -> LocalResponse {
+        guard allows(request) else { return refusal }
+        let host = request.headers["host"].flatMap { $0.isEmpty ? nil : $0 } ?? "127.0.0.1:\(StatusReport.defaultPort)"
+        let server = "http://" + host
+        let script = AgentReporterSources.setupScript
+            .replacingOccurrences(of: "SERVER = \"\"  # written in when Tokenmeter serves this script", with: "SERVER = \(pythonString(server))")
+            .replacingOccurrences(of: "KEY = \"\"  # written in when Tokenmeter serves this script", with: "KEY = \(pythonString(key))")
+        return LocalResponse(type: "text/x-python; charset=utf-8", body: Data((script + "\n").utf8))
+    }
+
+    /// One file of the kit, by its path in the kit (`?file=hooks/tokenmeter_hook.py`).
+    static func kitFile(for request: LocalRequest) -> LocalResponse {
+        guard allows(request) else { return refusal }
+        let wanted = request.query.split(separator: "&").first { $0.hasPrefix("file=") }
+            .map { String($0.dropFirst(5)).removingPercentEncoding ?? "" } ?? ""
+        guard let file = AgentKit.files.first(where: { $0.path == wanted }) else { return .text("No such file in the kit.\n", code: 404) }
+        return LocalResponse(type: "text/plain; charset=utf-8", body: Data((file.source + "\n").utf8))
+    }
+
+    private static func pythonString(_ text: String) -> String {
+        "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    }
+
+    /// The command that sets agent `id` up on another machine that reaches this one at `address`.
+    static func command(_ id: String, address: String, port: Int, name: String = "") -> String {
+        let host = address.contains(":") && !address.hasPrefix("[") ? "[\(address)]" : address
+        let label = name.trimmingCharacters(in: .whitespaces)
+        return "curl -fsS 'http://\(host):\(port)/agents/setup.py?key=\(key)' | python3 - install \(id)"
+            + (label.isEmpty ? "" : " --name \(AgentKit.quoted(label))")
+    }
+
+    /// Addresses another machine may reach this one at: its network addresses (a VM's bridge among them), then its name.
+    static func addresses() -> [String] {
+        var found: [String] = []
+        var list: UnsafeMutablePointer<ifaddrs>?
+        if getifaddrs(&list) == 0, let first = list {
+            defer { freeifaddrs(list) }
+            for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+                guard let address = entry.pointee.ifa_addr, Int32(address.pointee.sa_family) == AF_INET else { continue }
+                var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                if getnameinfo(address, socklen_t(MemoryLayout<sockaddr_in>.size), &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 {
+                    let text = String(cString: buffer)
+                    if !text.hasPrefix("127.") && !text.hasPrefix("169.254.") && !found.contains(text) { found.append(text) }
+                }
+            }
+        }
+        // Wi-Fi and Ethernet's private ranges first; a VM bridge or Docker's network after.
+        func rank(_ address: String) -> Int {
+            if address.hasPrefix("192.168.") && !address.hasPrefix("192.168.64.") { return 0 }
+            if address.hasPrefix("10.") { return 1 }
+            if address.hasPrefix("172.17.") || address.hasPrefix("172.18.") { return 3 }
+            return 2
+        }
+        found.sort { (rank($0), $0) < (rank($1), $1) }
+        var nameBuffer = [CChar](repeating: 0, count: 256)
+        if gethostname(&nameBuffer, nameBuffer.count) == 0 {
+            let name = String(cString: nameBuffer)
+            let short = name.split(separator: ".").first.map(String.init) ?? name
+            #if os(macOS)
+            if !short.isEmpty { found.append(short + ".local") }
+            #else
+            if !short.isEmpty { found.append(short) }
+            #endif
+        }
+        return found
+    }
+}

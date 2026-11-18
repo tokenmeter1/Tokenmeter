@@ -81,7 +81,20 @@ which every reporter reads, and appends a `hello` line (below). It writes no `re
 is shared at the machine's own `~/.tokenmeter`, which would sign the host's reports too. `python3
 agents/test_setup.py` checks it.
 
-Every reporter also honours `TOKENMETER_REPORTS_DIR` and `TOKENMETER_MACHINE` from its environment.
+On a VM or another computer that shares no folder, Tokenmeter serves the script itself, with its address and the
+agents' key written in (Settings shows the command), and the script fetches the reporters from it too:
+
+```sh
+curl -fsS 'http://192.168.1.30:7733/agents/setup.py?key=<key>' | python3 - install claude-code
+python3 setup.py install claude-code --server http://192.168.1.30:7733 --key <key>   # the same, from a copy of the kit
+```
+
+`reporter.json` then holds `url` and `key` instead of a folder, and the reporters post each line to
+`<url>/v1/agent-reports` with `Authorization: Bearer <key>` instead of writing a file. Tokenmeter takes reports
+from another machine only while Accept Agent Reports From Other Machines is on, and only with the key.
+
+Every reporter also honours `TOKENMETER_REPORTS_DIR`, `TOKENMETER_MACHINE`, `TOKENMETER_URL` and `TOKENMETER_KEY`
+from its environment.
 
 ## Sending reports
 
@@ -97,7 +110,7 @@ whether or not Tokenmeter is running. Open the file for appending for each line 
 mode) and write a whole line at once, under 4 KB.
 
 When the local status endpoint is switched on in Settings, the same lines can be posted instead, one or
-several per request:
+several per request (from another machine, with `Authorization: Bearer <key>`; see above):
 
 ```sh
 curl -s http://127.0.0.1:7733/v1/agent-reports --data-binary @- <<'EOF'

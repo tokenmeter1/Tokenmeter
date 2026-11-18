@@ -37,6 +37,9 @@ const SETUP: any = (() => {
 })();
 const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), ".tokenmeter", "reports");
 const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || "";
+/** Tokenmeter's address and key, where its setup script set this machine up to report over the network. */
+const SERVER = process.env.TOKENMETER_URL || SETUP.url || "";
+const KEY = process.env.TOKENMETER_KEY || SETUP.key || "";
 const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`);
 
 /** Where OpenClaw's local providers listen when their config names no baseUrl. */
@@ -55,9 +58,20 @@ let ready: Promise<unknown> | undefined;
 /** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
 async function report(event: Record<string, unknown>): Promise<void> {
   try {
+    const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`;
+    if (SERVER) {
+      // Set up to report over the network: post to Tokenmeter's machine instead of writing a file.
+      await fetch(`${SERVER.replace(/\/+$/, "")}/v1/agent-reports`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
+        body: line,
+        signal: AbortSignal.timeout(3000),
+      });
+      return;
+    }
     ready ??= mkdir(DIR, { recursive: true });
     await ready;
-    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`);
+    await appendFile(FILE, line);
   } catch {
     ready = undefined;
   }
