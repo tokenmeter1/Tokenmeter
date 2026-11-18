@@ -33,18 +33,26 @@ Rectangle {
         return then.getDate() === today.getDate() ? text : "yesterday " + text
     }
 
-    implicitHeight: Math.max(44, row.implicitHeight + 18)
+    implicitHeight: Math.max(44, row.implicitHeight + 16)
     radius: 12
     color: colors.surface
     border.color: alpha(colors.ink, 0.08)
 
-    RowLayout {
+    // The label and the track on one line, and the words and the button on the line under it, so the track keeps
+    // one length across the page whatever the words say.
+    ColumnLayout {
         id: row
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 14 }
+        spacing: 2
+
+        RowLayout {
+        Layout.fillWidth: true
         spacing: 14
 
         Row {
             spacing: 7
+            // As wide as the longest label ("Replaying yesterday 23:59"), so the track never starts elsewhere.
+            Layout.preferredWidth: 200
             Layout.alignment: Qt.AlignVCenter
             Rectangle {
                 width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
@@ -141,23 +149,34 @@ Rectangle {
             }
         }
 
+        }
+
+        RowLayout {
+        Layout.fillWidth: true
+        spacing: 14
         Label {
-            Layout.maximumWidth: Math.max(180, bar.width * 0.36)
+            Layout.fillWidth: true
+            // Under the track, from where it starts.
+            Layout.leftMargin: 214 + 7
             Layout.alignment: Qt.AlignVCenter
-            wrapMode: Text.Wrap
+            // One line, so the bar keeps one height and the track never moves up or down either.
+            elide: Text.ElideRight; maximumLineCount: 1
             color: bar.colors.muted; font.pixelSize: 12
             text: !bar.known || bar.timeline.recordedShare >= 1 ? "Nothing is recorded yet. The room is recorded while Tokenmeter runs."
                 : bar.replaying ? (bar.note !== "" ? bar.note : "The room as it was recorded.")
                 : "Drag back to replay the last 24 hours. A mark is a queue forming, a machine slowing down or something going away."
         }
 
+        // Keeps its place while the room is live, so the line is as tall live as replaying.
         Rectangle {
-            visible: bar.at > 0
+            opacity: bar.at > 0 ? 1 : 0
+            enabled: bar.at > 0
             Layout.alignment: Qt.AlignVCenter
             implicitWidth: liveLabel.implicitWidth + 24; implicitHeight: 28; radius: 8
             color: liveArea.containsMouse ? Qt.lighter(bar.colors.blue, 1.12) : bar.colors.blue
             Label { id: liveLabel; anchors.centerIn: parent; text: "Back to live"; color: "#0B111E"; font.pixelSize: 12; font.weight: Font.DemiBold }
             MouseArea { id: liveArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.moved(0) }
+        }
         }
     }
 }

@@ -5,6 +5,8 @@ import SwiftUI
 /// recorded at that moment; the right end is now. `RoomReplay.Timeline` (RoomReplay.swift) is the track, the
 /// same one the Linux service sends to the KDE app.
 struct RoomReplayBar: View {
+    /// Room for the label before the track.
+    private static let labelWidth: CGFloat = 200
     let timeline: RoomReplay.Timeline
     /// The moment being replayed; nil while the room is live.
     let at: Date?
@@ -36,25 +38,36 @@ struct RoomReplayBar: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            HStack(spacing: 7) {
-                Circle().fill(replaying ? RoomColors.amber : RoomColors.green).frame(width: 8, height: 8)
-                Text(label).font(.system(size: 13, weight: .bold)).foregroundStyle(RoomColors.ink).fixedSize()
+        // The label and the track on one line, and the words and the button on the line under it, so the track
+        // keeps one length across the page whatever the words say.
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center, spacing: 14) {
+                HStack(spacing: 7) {
+                    Circle().fill(replaying ? RoomColors.amber : RoomColors.green).frame(width: 8, height: 8)
+                    Text(label).font(.system(size: 13, weight: .bold)).foregroundStyle(RoomColors.ink).fixedSize()
+                }
+                // As wide as the longest label ("Replaying yesterday 23:59"), so the track never starts elsewhere.
+                .frame(width: Self.labelWidth, alignment: .leading)
+                track
+                    .frame(minWidth: 160, maxWidth: .infinity)
+                    .frame(height: 26)
             }
-            track
-                .frame(minWidth: 160, maxWidth: .infinity)
-                .frame(height: 26)
-            Text(words).font(.system(size: 12)).foregroundStyle(RoomColors.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 420, alignment: .leading)
-            if at != nil {
+            HStack(alignment: .center, spacing: 14) {
+                // One line, so the bar keeps one height and the track never moves up or down either.
+                Text(words).font(.system(size: 12)).foregroundStyle(RoomColors.muted)
+                    .lineLimit(1).truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Keeps its place while the room is live, so the line is as tall live as replaying.
                 Button("Back to live") { move(nil) }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .semibold))
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(RoomColors.blue, in: RoundedRectangle(cornerRadius: 8))
                     .foregroundStyle(RoomColors.color("#0B111E"))
+                    .opacity(at != nil ? 1 : 0)
+                    .disabled(at == nil)
             }
+            .padding(.leading, Self.labelWidth + 14 + 7)
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
