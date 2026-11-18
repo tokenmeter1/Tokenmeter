@@ -24,6 +24,9 @@ extension LinuxSystem {
         var temperature: Double?
         var mhz: Double?
         var fanPercent: Double?
+        /// The cards' cores added up: NVIDIA's streaming multiprocessors ("SM"), AMD's compute units ("CU").
+        var cores: Int?
+        var coreKind: String?
     }
 
     /// What the GPUs drew at the last `gpu()` reading, for `PowerMeter`, which reads right after it.
@@ -67,6 +70,8 @@ private struct CardReading {
     var temperature: Double?
     var mhz: Double?
     var fan: Double?
+    var cores: Int?
+    var coreKind: String?
 }
 
 enum GPUReader {
@@ -91,6 +96,7 @@ enum GPUReader {
             let fromLibrary = NVML.shared?.read().flatMap { $0.isEmpty ? nil : $0 }
             if let readings = fromLibrary ?? smiReadings(), !readings.isEmpty {
                 var reading = combine(readings)
+                if let count = CUDADevices.multiprocessors, count > 0 { reading.cores = count; reading.coreKind = "SM" }
                 if sharesMemory(readings) { reading = sharedMemory(reading) }
                 lastNVIDIA = (reading, Date())
                 return reading
@@ -168,6 +174,7 @@ enum GPUReader {
             if let utilization = card.utilization { reading.utilization = max(reading.utilization ?? 0, utilization) }
             if let used = card.usedGB { reading.memoryInUseGB = (reading.memoryInUseGB ?? 0) + used }
             if let total = card.totalGB { reading.memoryTotalGB = (reading.memoryTotalGB ?? 0) + total }
+            if let cores = card.cores, cores > 0 { reading.cores = (reading.cores ?? 0) + cores; reading.coreKind = card.coreKind }
         }
         reading.name = joinedName(cards.compactMap(\.name))
         return reading
@@ -262,9 +269,40 @@ enum GPUReader {
             if mhz == nil { mhz = number("hwmon/\(sensor)/freq1_input").map { $0 / 1_000_000 } }
             if fan == nil, let pwm = number("hwmon/\(sensor)/pwm1") { fan = pwm / 255 * 100 }
         }
+        let cores = computeUnits(device)
         return CardReading(utilization: busy, usedGB: used, totalGB: number("mem_info_vram_total").map { $0 / 1_073_741_824 },
                            name: trimmed(text("\(device)/product_name")), watts: watts,
-                           temperature: temperature, mhz: mhz, fan: fan)
+                           temperature: temperature, mhz: mhz, fan: fan, cores: cores, coreKind: cores == nil ? nil : "CU")
+    }
+
+    /// An AMD card's compute units, from the ROCm (KFD) topology: the node whose render minor is the card's
+    /// renderD node, its SIMD count over SIMDs per compute unit. Read once per card.
+    private static var computeUnitsByDevice: [String: Int?] = [:]
+    private static func computeUnits(_ device: String) -> Int? {
+        if let known = computeUnitsByDevice[device] { return known }
+        var found: Int?
+        if let render = folder("\(device)/drm").first(where: { $0.hasPrefix("renderD") }), let minor = Int(render.dropFirst(7)) {
+            let nodes = "\(root)/sys/class/kfd/kfd/topology/nodes"
+            for node in folder("\(nodes)") {
+                let properties = kfdProperties(text("\(nodes)/\(node)/properties") ?? "")
+                guard properties["drm_render_minor"] == minor, let simds = properties["simd_count"], let perUnit = properties["simd_per_cu"],
+                      simds > 0, perUnit > 0 else { continue }
+                found = simds / perUnit
+                break
+            }
+        }
+        computeUnitsByDevice[device] = found
+        return found
+    }
+
+    /// "simd_count 192" lines from a KFD node's properties file.
+    static func kfdProperties(_ text: String) -> [String: Int] {
+        var table: [String: Int] = [:]
+        for line in text.split(separator: "\n") {
+            let fields = line.split(separator: " ")
+            if fields.count == 2, let value = Int(fields[1]) { table[String(fields[0])] = value }
+        }
+        return table
     }
 
     /// The NVIDIA cards' names from the driver's own files ("Model: NVIDIA GeForce RTX 4070"), for when its
@@ -284,6 +322,35 @@ enum GPUReader {
         return value
     }
     private static func folder(_ path: String) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted() }
+}
+
+/// NVIDIA's streaming multiprocessors, asked once of the CUDA driver (libcuda, which the driver installs next to
+/// NVML): NVML itself counts CUDA cores, not multiprocessors. Added up over the cards; nil without the driver.
+enum CUDADevices {
+    nonisolated(unsafe) static let multiprocessors: Int? = {
+        if ProcessInfo.processInfo.environment["TOKENMETER_NVML"] == "none" { return nil }
+        let paths = ["libcuda.so.1", "/usr/lib64/libcuda.so.1", "/usr/lib/x86_64-linux-gnu/libcuda.so.1", "/usr/lib/aarch64-linux-gnu/libcuda.so.1",
+                     "/run/opengl-driver/lib/libcuda.so.1", "/usr/lib/wsl/lib/libcuda.so.1"]
+        guard let library = paths.lazy.compactMap({ dlopen($0, RTLD_NOW | RTLD_LOCAL) }).first else { return nil }
+        typealias Start = @convention(c) (UInt32) -> Int32
+        typealias Count = @convention(c) (UnsafeMutablePointer<Int32>) -> Int32
+        typealias Device = @convention(c) (UnsafeMutablePointer<Int32>, Int32) -> Int32
+        typealias Attribute = @convention(c) (UnsafeMutablePointer<Int32>, Int32, Int32) -> Int32
+        func symbol<T>(_ name: String, _ type: T.Type) -> T? { dlsym(library, name).map { unsafeBitCast($0, to: type) } }
+        guard let start = symbol("cuInit", Start.self), start(0) == 0,
+              let count = symbol("cuDeviceGetCount", Count.self),
+              let device = symbol("cuDeviceGet", Device.self),
+              let attribute = symbol("cuDeviceGetAttribute", Attribute.self) else { return nil }
+        var devices: Int32 = 0
+        guard count(&devices) == 0, devices > 0 else { return nil }
+        var total = 0
+        for index in 0..<devices {
+            var handle: Int32 = 0, value: Int32 = 0
+            // CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT is 16.
+            if device(&handle, index) == 0, attribute(&value, 16, handle) == 0, value > 0 { total += Int(value) }
+        }
+        return total > 0 ? total : nil
+    }()
 }
 
 /// NVIDIA's management library, loaded once if the driver installed it. Reading it costs microseconds, where

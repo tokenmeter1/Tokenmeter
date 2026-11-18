@@ -426,12 +426,46 @@ private struct GPUCard: View {
                     }
                 }
                 MachineChart(samples: samples, lines: [.init(name: "GPU", color: Tone.violet) { $0.gpu }], span: span, maximum: 100, unit: "%")
+                if let cores = info.gpuCores, cores > 0 {
+                    Text("\(cores) cores" + (info.gpuCoreKind.map { " (\($0)s)" } ?? "") + " · busy together, so the bars rise and fall as one")
+                        .font(.caption).foregroundStyle(.secondary)
+                    GPUCoreBars(count: min(cores, 512), load: gpu.percent ?? 0)
+                        .help("All \(cores) GPU cores share one load figure: \(gpu.percent.map(percentText) ?? "not reported"). The GPU doesn't report each core's own load.")
+                }
             } else {
                 Text("This machine reports no GPU figures.").font(.callout).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+}
+
+/// A bar per GPU core, all at the GPU's one load figure: no driver reports each core's own load. Drawn as one
+/// canvas so a card with a hundred or more cores stays cheap, the gaps closing up as the bars get thin.
+private struct GPUCoreBars: View {
+    let count: Int
+    let load: Double
+
+    var body: some View {
+        Canvas { context, size in
+            guard count > 0 else { return }
+            let slot = size.width / CGFloat(count)
+            let gap: CGFloat = slot >= 6 ? 2 : slot >= 3 ? 1 : 0
+            let corner: CGFloat = slot >= 6 ? 2 : 0
+            let filled = size.height * CGFloat(max(0, min(1, load / 100)))
+            for index in 0..<count {
+                let x = CGFloat(index) * slot + gap / 2
+                let width = max(1, slot - gap)
+                context.fill(Path(roundedRect: CGRect(x: x, y: 0, width: width, height: size.height), cornerRadius: corner),
+                             with: .color(Color.secondary.opacity(0.15)))
+                if filled > 0 {
+                    context.fill(Path(roundedRect: CGRect(x: x, y: size.height - filled, width: width, height: filled), cornerRadius: corner),
+                                 with: .color(Tone.violet))
+                }
+            }
+        }
+        .frame(height: 56)
     }
 }
 
@@ -822,7 +856,7 @@ private struct InfoCard: View {
             InfoRow(title: "Processor", value: info.chip),
             InfoRow(title: "Cores", value: info.cores > 0 ? "\(info.cores)" + (info.performanceCores.map { " (\($0)P + \(info.efficiencyCores ?? 0)E)" } ?? "") : nil),
             InfoRow(title: "Memory", value: info.memoryTotalGB > 0 ? gbText(info.memoryTotalGB) : nil),
-            InfoRow(title: "Graphics", value: info.gpuName.map { $0 + (info.gpuMemoryTotalGB.map { " · \(gbText($0))" } ?? "") }),
+            InfoRow(title: "Graphics", value: info.gpuName.map { $0 + (info.gpuMemoryTotalGB.map { " · \(gbText($0))" } ?? "") + (info.gpuCores.map { " · \($0) cores" } ?? "") }),
             InfoRow(title: "System", value: info.os),
             InfoRow(title: "Up Since", value: info.bootedAt?.formatted(date: .abbreviated, time: .shortened)),
             InfoRow(title: "Battery", value: info.battery.map { String(format: "%.0f%%", $0.percent) + ($0.charging ? ", charging" : $0.pluggedIn ? ", plugged in" : ", on battery") }),

@@ -40,13 +40,15 @@ reading() { # root [env...]
 import json, sys
 s = json.load(sys.stdin)["stats"]
 info, gpu = s.get("info", {}), s.get("gpu") or {}
-print(info.get("gpuName"), gpu.get("percent"), gpu.get("memoryUsedGB"), gpu.get("memoryTotalGB"))
+cores = [str(info["gpuCores"]) + info.get("gpuCoreKind", "")] if info.get("gpuCores") else []
+print(info.get("gpuName"), gpu.get("percent"), gpu.get("memoryUsedGB"), gpu.get("memoryTotalGB"), *cores)
 ' 2>/dev/null) && [ -n "$out" ] && [ "${out#None None}" = "$out" ] && break
         sleep 1
     done
     status=$(curl -sf http://127.0.0.1:7755/status | python3 -c 'import json,sys; print(json.load(sys.stdin)["system"].get("gpuMemoryGB"))')
     kill $service; wait $service 2>/dev/null || true; service=
     used=$(echo "$out" | awk '{print $(NF-1)}')
+    case "$out" in *CU|*SM) used=$(echo "$out" | awk '{print $(NF-2)}') ;; esac
     [ "$status" = "$used" ] || fail "the status report's GPU memory ($status) differs from the Servers page's ($used)"
     echo "$out"
 }
@@ -99,6 +101,14 @@ fi
 # 5. No NVIDIA: an AMD APU next to an AMD card with its own memory: only the card.
 r=$work/amd; amd "$r" card0 0000:0c:00.0 7 1 2; amd "$r" card1 0000:03:00.0 55 10 16 samsung
 expect "APU + AMD card" "$(reading "$r")" "None 55 10 16"
+
+# 5b. The same card with ROCm's topology: its compute units (SIMDs over SIMDs per unit), matched by render node.
+mkdir -p "$r/sys/devices/pci0000:00/0000:03:00.0/drm/renderD129" "$r/sys/devices/pci0000:00/0000:03:00.0/drm/card1"
+for node in 0 1 2; do mkdir -p "$r/sys/class/kfd/kfd/topology/nodes/$node"; done
+printf 'cpu_cores_count 16\nsimd_count 0\ndrm_render_minor 0\n' > "$r/sys/class/kfd/kfd/topology/nodes/0/properties"
+printf 'simd_count 24\nsimd_per_cu 2\ndrm_render_minor 128\n' > "$r/sys/class/kfd/kfd/topology/nodes/1/properties"
+printf 'simd_count 192\nsimd_per_cu 2\ndrm_render_minor 129\n' > "$r/sys/class/kfd/kfd/topology/nodes/2/properties"
+expect "AMD card's compute units" "$(reading "$r")" "None 55 10 16 96CU"
 
 # 6. The APU alone still shows.
 r=$work/apu; amd "$r" card0 0000:0c:00.0 7 1 2

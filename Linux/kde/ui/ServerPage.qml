@@ -39,6 +39,8 @@ Flickable {
     readonly property bool live: report !== null && report.online === true && stats !== null
     readonly property var info: stats ? stats.info : ({})
     readonly property var cpu: stats ? stats.cpu : ({ cores: [] })
+    // GPU cores, capped so a many-card machine still draws bars a pixel wide.
+    readonly property int gpuCores: Math.min(512, info.gpuCores || 0)
     readonly property var gpu: stats && stats.gpu ? stats.gpu : null
     readonly property var memory: stats ? stats.memory : ({})
     readonly property var thermals: stats ? stats.thermals : ({})
@@ -497,6 +499,42 @@ Flickable {
                         series: [page.series("GPU", page.tones.violet, "gpu")]
                         placeholder: "Collecting…"
                     }
+                    Label {
+                        visible: page.gpuCores > 0
+                        font.pixelSize: 11; opacity: 0.6
+                        text: page.gpuCores + " cores" + (page.info.gpuCoreKind ? " (" + page.info.gpuCoreKind + "s)" : "")
+                              + " · busy together, so the bars rise and fall as one"
+                    }
+                    // A bar per GPU core, all at the GPU's one load figure: no driver reports each core's own.
+                    Item {
+                        id: gpuCoreRow
+                        visible: page.gpuCores > 0
+                        Layout.fillWidth: true; implicitHeight: 56
+                        readonly property real load: page.gpu && Format.has(page.gpu.percent) ? page.gpu.percent : 0
+                        readonly property real slot: page.gpuCores > 0 ? width / page.gpuCores : 0
+                        readonly property real gap: slot >= 6 ? 3 : slot >= 3 ? 1 : 0
+                        Repeater {
+                            model: page.gpuCores
+                            Rectangle {
+                                x: index * gpuCoreRow.slot + gpuCoreRow.gap / 2
+                                width: Math.max(1, gpuCoreRow.slot - gpuCoreRow.gap); height: gpuCoreRow.height
+                                radius: gpuCoreRow.slot >= 6 ? 2 : 0
+                                color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.08)
+                                Rectangle {
+                                    anchors.bottom: parent.bottom
+                                    width: parent.width; radius: parent.radius
+                                    height: parent.height * Math.min(1, gpuCoreRow.load / 100)
+                                    color: page.tones.violet
+                                    Behavior on height { NumberAnimation { duration: 250 } }
+                                }
+                            }
+                        }
+                        HoverHandler { id: gpuCoreHover }
+                        ToolTip.visible: gpuCoreHover.hovered
+                        ToolTip.text: "All " + page.gpuCores + " GPU cores share one load figure: "
+                                      + (page.gpu && Format.has(page.gpu.percent) ? Math.round(page.gpu.percent) + "%" : "not reported")
+                                      + ". The GPU doesn't report each core's own load."
+                    }
                 }
             }
 
@@ -801,7 +839,7 @@ Flickable {
                             { title: "Processor", value: page.info.chip || "" },
                             { title: "Cores", value: page.info.cores ? page.info.cores + (page.info.performanceCores ? " (" + page.info.performanceCores + "P + " + page.info.efficiencyCores + "E)" : "") : "" },
                             { title: "Memory", value: page.info.memoryTotalGB ? page.gb(page.info.memoryTotalGB) : "" },
-                            { title: "Graphics", value: (page.info.gpuName || "") + (page.info.gpuMemoryTotalGB ? " · " + page.gb(page.info.gpuMemoryTotalGB) : "") },
+                            { title: "Graphics", value: (page.info.gpuName || "") + (page.info.gpuMemoryTotalGB ? " · " + page.gb(page.info.gpuMemoryTotalGB) : "") + (page.info.gpuName && page.info.gpuCores ? " · " + page.info.gpuCores + " cores" : "") },
                             { title: "System", value: page.info.os || "" },
                             { title: "Up Since", value: page.info.bootedAt ? new Date(Date.parse(page.info.bootedAt)).toLocaleString(Qt.locale(), Locale.ShortFormat) : "" },
                             { title: "Battery", value: page.info.battery ? Math.round(page.info.battery.percent) + "%" + (page.info.battery.charging ? ", charging" : page.info.battery.pluggedIn ? ", plugged in" : ", on battery") : "" },

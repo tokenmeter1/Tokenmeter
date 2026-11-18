@@ -32,6 +32,8 @@ final class MachineReader: @unchecked Sendable {
         stats.info.battery = Self.battery()
         stats.info.gpuName = gpu.name ?? stats.info.gpuName
         stats.info.gpuMemoryTotalGB = gpu.memoryTotalGB
+        stats.info.gpuCores = gpu.cores
+        stats.info.gpuCoreKind = gpu.coreKind
 
         stats.cpu = cpu()
         if gpu.utilization != nil || gpu.memoryInUseGB != nil {
