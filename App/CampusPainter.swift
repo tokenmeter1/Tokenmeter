@@ -56,9 +56,10 @@ enum RoomInk: Encodable, Equatable {
     /// A line of text with its baseline at a point. `align` is "left", "center" or "right"; `face` is "title"
     /// (the campus's display face, bold), "bold" or "plain".
     case text(at: RoomPoint, words: String, size: Double, face: String, color: RoomColor, align: String)
-    /// A building's label: a dark plate with a state dot, the model and what it is doing. `y` is the plate's
-    /// top when it hangs below a building, its bottom when it floats above one.
-    case pill(center: Double, y: Double, title: String, line: String, tone: RoomColor, below: Bool)
+    /// A building's label: a dark plate with a state dot, the model and what it is doing. `left` is the plate's
+    /// left edge (its state dot is `CampusPainter.plateDot` in from it, over the leader to its building); `y` is
+    /// the plate's top when it hangs below a building, its bottom when it floats above one.
+    case pill(left: Double, y: Double, title: String, line: String, tone: RoomColor, below: Bool)
     /// The amber chip above a machine that is in trouble, centred on a point at its bottom edge.
     case chip(at: RoomPoint, words: String)
     /// Writing on a wall inside a building: a line of text from a point, leaning with the wall. `rise` is how
@@ -122,6 +123,8 @@ struct CampusPainter {
     /// A label's plate: its height, and about how wide its two lines make it (a painter measures the real
     /// text; this is only for keeping two plates apart).
     static let plateHeight = 37.0
+    /// How far in from a plate's left edge its state dot is: the leader to the building meets the plate there.
+    static let plateDot = 13.0
     static func plateWidth(_ title: String, _ line: String) -> Double {
         max(Double(title.count) * 7.3 + 14, Double(line.count) * 5.7) + 18
     }
@@ -537,26 +540,76 @@ struct CampusPainter {
 
     /// Every label after everything that stands, so a name is never hidden behind a roof.
     private mutating func labels() {
-        // Building labels first keep clear of each other: one that would land on another moves away from its
-        // building until it doesn't.
+        let stage = 2 * view.originX + (scene.reach.left + scene.reach.right) * unit
         var plates: [(x0: Double, y0: Double, x1: Double, y1: Double)] = []
-        for building in scene.buildings {
-            let b = building.block
-            let center = at(b.x + b.w / 2, b.y + b.d / 2).x + building.labelShift * unit
-            let tone = RoomColor(RoomPalette.color(building.tone))
-            let below = building.labelBelow
-            var y = below ? at(b.x + b.w, b.y + b.d).y + 9 : at(b.x, b.y, b.h).y - (building.art == "desks" ? 20 : 10)
-            let half = Self.plateWidth(building.model, building.line) / 2
-            for _ in 0..<6 {
-                let top = below ? y : y - Self.plateHeight
-                guard let hit = plates.first(where: { center - half < $0.x1 + 4 && center + half > $0.x0 - 4
-                                                      && top < $0.y1 + 3 && top + Self.plateHeight > $0.y0 - 3 }) else { break }
-                y = below ? hit.y1 + 4 : hit.y0 - 4
-            }
-            let top = below ? y : y - Self.plateHeight
-            plates.append((center - half, top, center + half, top + Self.plateHeight))
-            inks.append(.pill(center: center, y: y, title: building.model, line: building.line, tone: tone, below: below))
+        // A building's label hangs on a leader from its own building: a straight line up from a dot in the middle
+        // of its roof (or down from its bottom edge, when the label goes below) to the plate. The plate starts
+        // right over the line, so its state dot sits on it, and runs to the right. It never covers a tower,
+        // another label or another leader, nor does its leader cross another label: where its own place is taken
+        // it slides left along the line or moves further from the building, whichever is the smaller move. The
+        // buildings furthest right are labelled first, since a plate runs to the right.
+        let towers = scene.plots.map { plot -> (x0: Double, y0: Double, x1: Double, y1: Double) in
+            let t = plot.tower
+            return (at(t.x, t.y + t.d).x, at(t.x, t.y, t.h).y - 6, at(t.x + t.w, t.y).x, at(t.x + t.w, t.y + t.d).y)
         }
+        func foot(_ building: CampusScene.Building) -> RoomPoint {
+            let b = building.block
+            let middle = at(b.x + b.w / 2, b.y + b.d / 2, b.h)
+            guard building.labelBelow else { return middle }
+            // Straight under the middle, on the building's bottom edge facing us.
+            let corner = at(b.x + b.w, b.y + b.d), end = middle.x <= corner.x ? at(b.x, b.y + b.d) : at(b.x + b.w, b.y)
+            let share = abs(end.x - corner.x) < 0.01 ? 0 : (middle.x - corner.x) / (end.x - corner.x)
+            return RoomPoint(x: middle.x, y: corner.y + (end.y - corner.y) * share)
+        }
+        let order = scene.buildings.indices.sorted {
+            let a = foot(scene.buildings[$0]).x, b = foot(scene.buildings[$1]).x
+            return a != b ? a > b : $0 < $1
+        }
+        typealias Area = (x0: Double, y0: Double, x1: Double, y1: Double)
+        func overlap(_ a: Area, _ o: Area) -> Bool { a.x0 < o.x1 + 4 && a.x1 > o.x0 - 4 && a.y0 < o.y1 + 3 && a.y1 > o.y0 - 3 }
+        var leaders: [RoomInk] = [], pills: [(Int, RoomInk)] = [], lines: [Area] = []
+        for index in order {
+            let building = scene.buildings[index], b = building.block
+            let tone = RoomColor(RoomPalette.color(building.tone))
+            let below = building.labelBelow, anchor = foot(building)
+            let width = Self.plateWidth(building.model, building.line)
+            let natural = below ? anchor.y + 12
+                : at(b.x, b.y, b.h).y - (building.art == "desks" ? 20 : 10) - Self.plateHeight
+            // The nearest place that is clear: as little further from the building as it can, and with the plate
+            // over its leader where it can; a plate slides left along its leader before it climbs.
+            var best: (cost: Double, left: Double, top: Double)?
+            for step in 0...30 {
+                if let best, best.cost <= Double(step) * 8 { break }
+                let top = natural + (below ? 1 : -1) * Double(step) * 8
+                guard top >= 4 else { break }
+                let end = below ? top : top + Self.plateHeight
+                let leader: Area = (anchor.x - 1, min(anchor.y, end), anchor.x + 1, max(anchor.y, end))
+                for slide in stride(from: 0.0, through: max(0, width - 2 * Self.plateDot), by: 12) {
+                    let cost = Double(step) * 8 + slide * 0.6
+                    if let best, best.cost <= cost { continue }
+                    let left = anchor.x - Self.plateDot - slide
+                    let plate: Area = (left, top, left + width, top + Self.plateHeight)
+                    guard left >= 8, plate.x1 <= stage - 8,
+                          !plates.contains(where: { overlap(plate, $0) || overlap(leader, $0) }),
+                          !lines.contains(where: { overlap(plate, $0) }),
+                          !towers.contains(where: { overlap(plate, $0) }) else { continue }
+                    best = (cost, left, top)
+                }
+            }
+            let left = best?.left ?? max(8, min(anchor.x - Self.plateDot, stage - 8 - width)), top = best?.top ?? natural
+            let end = below ? top : top + Self.plateHeight
+            plates.append((left, top, left + width, top + Self.plateHeight))
+            lines.append((anchor.x - 1, min(anchor.y, end), anchor.x + 1, max(anchor.y, end)))
+            leaders.append(.shape(points: [anchor, RoomPoint(x: anchor.x, y: end)], closed: false, fill: nil,
+                                  stroke: RoomColor(RoomPalette.color(building.tone), 0.75), width: 1.3, dash: [], phase: 0))
+            leaders.append(.oval(center: anchor, rx: 3, ry: 3, fill: tone, stroke: RoomColor("#0C111D", 0.9), width: 1.2))
+            pills.append((index, .pill(left: left, y: below ? top : top + Self.plateHeight, title: building.model,
+                                       line: building.line, tone: tone, below: below)))
+        }
+        // Every leader first, so a line that has to pass a label goes behind it; the plates in the scene's order.
+        inks += leaders
+        inks += pills.sorted { $0.0 < $1.0 }.map(\.1)
+        plates += lines
         // A machine's chip stands over its tower, and above a label that is already there.
         for plot in scene.plots where !plot.chip.isEmpty {
             let top = at(plot.tower.x, plot.tower.y, plot.tower.h)
@@ -574,7 +627,6 @@ struct CampusPainter {
         // under its lower right or its lower left edge. Under the lower right edge a long line is broken where
         // it would run off the stage. Where the campus was arranged so that the name would land on a label, it
         // takes the other edge, or moves down until it is clear.
-        let stage = 2 * view.originX + (scene.reach.left + scene.reach.right) * unit
         typealias Name = (x: Double, y: Double, align: String, lines: [String], wide: Double)
         func width(_ lines: [String]) -> Double { lines.map { Double($0.count) * 5.6 }.max() ?? 0 }
         for plot in scene.plots {

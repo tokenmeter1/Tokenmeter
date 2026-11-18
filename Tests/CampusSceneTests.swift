@@ -298,15 +298,34 @@ extension Tests {
         expect(texts(inks).contains("FORGE") && texts(inks).contains("RACK"), "and every plot its name")
         if let last = inks.last, case .text = last {} else { expect(false, "labels are drawn after everything that stands") }
 
-        // The label plates never land on one another.
+        // The label plates never land on one another, and each hangs on a leader from its own building: the line
+        // starts on the building, right under or over the middle of it, and ends at its plate under the state dot.
         var plates: [(x0: Double, y0: Double, x1: Double, y1: Double)] = []
+        var leaders: [(top: Double, bottom: Double, x: Double)] = []
         for ink in inks {
-            guard case .pill(let center, let y, let title, let line, _, let below) = ink else { continue }
-            let half = CampusPainter.plateWidth(title, line) / 2, top = below ? y : y - CampusPainter.plateHeight
-            let plate = (center - half, top, center + half, top + CampusPainter.plateHeight)
+            if case .shape(let points, false, nil, _, 1.3, [], 0) = ink, points.count == 2, points[0].x == points[1].x {
+                leaders.append((min(points[0].y, points[1].y), max(points[0].y, points[1].y), points[0].x))
+            }
+            guard case .pill(let left, let y, let title, let line, _, let below) = ink else { continue }
+            let top = below ? y : y - CampusPainter.plateHeight
+            let plate = (left, top, left + CampusPainter.plateWidth(title, line), top + CampusPainter.plateHeight)
             expect(!plates.contains { plate.0 < $0.x1 && plate.2 > $0.x0 && plate.1 < $0.y1 && plate.3 > $0.y0 },
                    "\(title)'s label is clear of the others")
             plates.append(plate)
+        }
+        equal(leaders.count, campus.buildings.count, "every label has a leader")
+        for (building, ink) in zip(campus.buildings, inks.compactMap { ink -> (Double, Double, Bool)? in
+            if case .pill(let left, let y, _, _, _, let below) = ink { return (left, y, below) } else { return nil } }) {
+            let b = building.block
+            let middle = view.point(b.x + b.w / 2, b.y + b.d / 2)
+            guard let leader = leaders.first(where: { abs($0.x - middle.x) < 0.01
+                                                      && abs((building.labelBelow ? $0.bottom : $0.top) - ink.1) < 0.01 }) else {
+                expect(false, "\(building.model)'s leader runs from the middle of its building to its own plate"); continue
+            }
+            let roof = view.point(b.x + b.w / 2, b.y + b.d / 2, b.h).y, ground = view.point(b.x + b.w, b.y + b.d).y
+            expect(building.labelBelow ? leader.top <= ground + 0.01 && leader.top > roof : abs(leader.bottom - roof) < 0.01,
+                   "\(building.model)'s leader starts on its building")
+            expect(ink.0 <= leader.x - 4, "\(building.model)'s plate starts over its leader")
         }
 
         // A machine that is cooling off has heat over its tower and a chip; an open drawer outlines its building.
