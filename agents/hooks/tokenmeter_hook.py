@@ -39,8 +39,31 @@ MARKER = "tokenmeter_hook.py"
 HOME = os.path.expanduser("~")
 
 
+_SETUP = None
+
+
+def setup():
+    """What Tokenmeter's setup script (agents/setup.py) wrote where the agent runs in a container, a VM or on another
+    computer: the reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine."""
+    global _SETUP
+    if _SETUP is None:
+        try:
+            with open(os.path.join(HOME, ".tokenmeter", "reporter.json"), encoding="utf-8") as file:
+                _SETUP = json.load(file)
+            if not isinstance(_SETUP, dict):
+                _SETUP = {}
+        except (OSError, ValueError):
+            _SETUP = {}
+    return _SETUP
+
+
 def reports_dir():
-    return os.environ.get("TOKENMETER_REPORTS_DIR") or os.path.join(HOME, ".tokenmeter", "reports")
+    return (os.environ.get("TOKENMETER_REPORTS_DIR") or setup().get("reportsDir")
+            or os.path.join(HOME, ".tokenmeter", "reports"))
+
+
+def machine():
+    return os.environ.get("TOKENMETER_MACHINE") or setup().get("machine") or ""
 
 
 def now_ms():
@@ -85,6 +108,8 @@ def iso_ms(value):
 def report(agent, event):
     """Appends one line for `agent`. Fields that are None are left out."""
     line = {"v": VERSION, "agent": agent}
+    if machine():
+        line["machine"] = machine()
     line.update({key: value for key, value in event.items() if value is not None and value != ""})
     if "time" not in line:
         line["time"] = now_ms()

@@ -25,7 +25,7 @@ struct AgentReporter: Identifiable {
         case none
         /// The agent runs agents/hooks/tokenmeter_hook.py on its hooks: `tokenmeter_hook.py install <agent>` adds
         /// them to the agent's settings file, next to the hooks already there, and `remove` takes them out.
-        case hookScript(agent: String, settings: URL)
+        case hookScript(agent: String, settings: URL, env: [String: String])
         /// Lines at the end of a settings file, between two marker comments.
         case textBlock(file: URL, lines: String)
         /// A marked block of loader patch entries in every profile's cordis.patch.yml under `profiles` (DeepSeek
@@ -36,7 +36,8 @@ struct AgentReporter: Identifiable {
     /// The name the agent reports under, such as "oh-my-pi".
     let id: String
     let title: String
-    /// The agent's own folder; the agent counts as present on this computer when it exists.
+    /// The agent's own folder; the agent counts as present on this computer when it exists. The usual one in the
+    /// home folder, unless a folder was chosen for it in Settings or its own variable names another.
     let home: URL
     let files: [File]
     var hookup: Hookup = .none
@@ -44,89 +45,124 @@ struct AgentReporter: Identifiable {
     let coverage: String
     /// What is left to do by hand after installing, if anything.
     var afterInstall: String? = nil
+    /// Where the agent's folder usually is, and how `home` was found.
+    var usualHome: URL? = nil
+    var location: AgentFolders.Location = .usual
 
     /// The file to show for this reporter: the settings it changes, or its own file.
     var file: URL {
         switch hookup {
         case .none: return files[0].url
-        case .hookScript(_, let settings): return settings
+        case .hookScript(_, let settings, _): return settings
         case .textBlock(let file, _): return file
         case .profilePatches(let profiles, _): return profiles
         }
     }
 
-    static let all: [AgentReporter] = {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let script = File(url: hookScript, source: AgentReporterSources.hookScript + "\n", shared: true)
-        func hooked(_ id: String, _ title: String, folder: String, settings: String, coverage: String, after: String) -> AgentReporter {
-            AgentReporter(id: id, title: title, home: home.appendingPathComponent(folder), files: [script],
-                          hookup: .hookScript(agent: id, settings: home.appendingPathComponent(settings)),
-                          coverage: coverage, afterInstall: after)
-        }
-        return [
-            AgentReporter(id: "oh-my-pi", title: "oh-my-pi", home: home.appendingPathComponent(".omp"),
-                          files: [File(url: home.appendingPathComponent(".omp/agent/extensions/tokenmeter.ts"),
-                                       source: AgentReporterSources.ohMyPi + "\n")],
-                          coverage: "Every request: server, tokens, time and the wait for the first token. Tasks, tools, retries and compaction.",
-                          afterInstall: "Restart oh-my-pi."),
-            hooked("claude-code", "Claude Code", folder: ".claude", settings: ".claude/settings.json",
-                   coverage: "Each reply's tokens and time, read from the session's transcript; not the wait for the first token. Tasks, tools and compaction.",
-                   after: "Start a new Claude Code session. Requests count when ANTHROPIC_BASE_URL points at a server Tokenmeter watches."),
-            hooked("codex", "Codex", folder: ".codex", settings: ".codex/hooks.json",
-                   coverage: "Every request: server, tokens and time; not the wait for the first token. Tasks, tools, retries and compaction.",
-                   after: "Codex asks you to review the new hooks the next time it starts: approve them."),
-            hooked("copilot-cli", "GitHub Copilot CLI", folder: ".copilot", settings: ".copilot/hooks/tokenmeter.json",
-                   coverage: "Each model call's tokens and time, read from the session log when the agent stops. Tasks and tools.",
-                   after: "Requests count when COPILOT_PROVIDER_BASE_URL points at a server Tokenmeter watches."),
-            hooked("mistral-vibe", "Mistral Vibe", folder: ".vibe", settings: ".vibe/hooks.toml",
-                   coverage: "Partial: each reply's tokens, read from the session's journal at the end of a turn, without times. Tasks and tools.",
-                   after: "Requests count when the active model's provider is a server Tokenmeter watches."),
-            AgentReporter(id: "pi", title: "Pi", home: home.appendingPathComponent(".pi"),
-                          files: [File(url: home.appendingPathComponent(".pi/agent/extensions/tokenmeter.ts"),
-                                       source: AgentReporterSources.pi + "\n")],
-                          coverage: "Every request: server, tokens, time and the wait for the first token. Tasks, tools and compaction.",
-                          afterInstall: "Restart Pi."),
-            AgentReporter(id: "opencode", title: "OpenCode", home: home.appendingPathComponent(".config/opencode"),
-                          files: [File(url: home.appendingPathComponent(".config/opencode/plugins/tokenmeter.ts"),
-                                       source: AgentReporterSources.openCode + "\n")],
-                          coverage: "Every request: server, tokens, time and the wait for the first token. Tasks, tools, retries and compaction. OpenCode 2 only.",
-                          afterInstall: "Restart OpenCode."),
-            AgentReporter(id: "openclaw", title: "OpenClaw", home: home.appendingPathComponent(".openclaw"),
-                          files: [
-                              File(url: home.appendingPathComponent(".openclaw/extensions/tokenmeter/index.ts"),
-                                   source: AgentReporterSources.openClaw + "\n"),
-                              File(url: home.appendingPathComponent(".openclaw/extensions/tokenmeter/package.json"),
-                                   source: AgentReporterSources.openClawPackage + "\n"),
-                              File(url: home.appendingPathComponent(".openclaw/extensions/tokenmeter/openclaw.plugin.json"),
-                                   source: AgentReporterSources.openClawManifest + "\n"),
-                          ],
-                          coverage: "Every request: server, tokens, time and the wait for the first byte; tokens arrive when a run ends. Tasks, tools and compaction.",
-                          afterInstall: "Run `openclaw plugins enable tokenmeter` and `openclaw config set plugins.entries.tokenmeter.hooks.allowConversationAccess true` (the tokens are read from the run's messages), then restart the gateway."),
-            AgentReporter(id: "hermes", title: "Hermes Agent", home: home.appendingPathComponent(".hermes"),
-                          files: [
-                              File(url: home.appendingPathComponent(".hermes/plugins/tokenmeter/__init__.py"),
-                                   source: AgentReporterSources.hermes + "\n"),
-                              File(url: home.appendingPathComponent(".hermes/plugins/tokenmeter/plugin.yaml"),
-                                   source: AgentReporterSources.hermesManifest + "\n"),
-                          ],
-                          coverage: "Every request: server, tokens, time and the wait for the first token. Tasks, tools, retries and compaction.",
-                          afterInstall: "Run `hermes plugins enable tokenmeter`, then restart Hermes."),
-            AgentReporter(id: "deepseek-harness", title: "DeepSeek Harness", home: home.appendingPathComponent(".dsh"),
-                          files: [File(url: deepSeekPlugin, source: AgentReporterSources.deepSeekHarness + "\n")],
-                          hookup: .profilePatches(profiles: home.appendingPathComponent(".dsh/profiles"), lines: """
-                              - insert:
-                                  - id: tokenmeter
-                                    name: '\(deepSeekPlugin.path)'
-                                    config: {}
-                              """),
-                          coverage: "Every request to a server through its OpenAI-compatible providers: server, tokens, time and the wait for the first token. Turns, tools, retries and compaction.",
-                          afterInstall: "Restart dsh. A profile made after installing needs Install again."),
-        ]
-    }()
+    /// Each agent and its usual folder in the home folder, in the order Settings lists them.
+    static let usualFolders: [(id: String, folder: String)] = [
+        ("oh-my-pi", ".omp"), ("claude-code", ".claude"), ("codex", ".codex"), ("copilot-cli", ".copilot"),
+        ("mistral-vibe", ".vibe"), ("pi", ".pi"), ("opencode", ".config/opencode"), ("openclaw", ".openclaw"),
+        ("hermes", ".hermes"), ("deepseek-harness", ".dsh"),
+    ]
 
-    /// DeepSeek Harness loads its plugin by path, from its own folder.
-    static var deepSeekPlugin: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".dsh/tokenmeter/tokenmeter.mjs")
+    /// Every agent, each at the folder it is in on this computer.
+    static var all: [AgentReporter] {
+        let user = FileManager.default.homeDirectoryForCurrentUser
+        return usualFolders.compactMap { entry in
+            let usual = user.appendingPathComponent(entry.folder, isDirectory: true)
+            let (home, location) = AgentFolders.home(for: entry.id, usual: usual)
+            guard var reporter = make(entry.id, home: home, custom: location != .usual) else { return nil }
+            reporter.usualHome = usual
+            reporter.location = location
+            return reporter
+        }
+    }
+
+    /// The reporter for agent `id` whose folder is `home`. `custom` says it isn't the usual folder, which the hook
+    /// script is then told through the agent's own variable.
+    static func make(_ id: String, home: URL, custom: Bool = false) -> AgentReporter? {
+        let script = File(url: hookScript, source: AgentReporterSources.hookScript + "\n", shared: true)
+        func hooked(_ title: String, settings: String, coverage: String, after: String) -> AgentReporter {
+            let variable = AgentFolders.variables[id]
+            let env = custom && variable != nil ? [variable!: home.path] : [:]
+            return AgentReporter(id: id, title: title, home: home, files: [script],
+                                 hookup: .hookScript(agent: id, settings: home.appendingPathComponent(settings), env: env),
+                                 coverage: coverage, afterInstall: after)
+        }
+        switch id {
+        case "oh-my-pi":
+            return AgentReporter(id: id, title: "oh-my-pi", home: home,
+                                 files: [File(url: home.appendingPathComponent("agent/extensions/tokenmeter.ts"),
+                                              source: AgentReporterSources.ohMyPi + "\n")],
+                                 coverage: "Every request: server, tokens, time and the wait for the first token. Tasks, tools, retries and compaction.",
+                                 afterInstall: "Restart oh-my-pi.")
+        case "claude-code":
+            return hooked("Claude Code", settings: "settings.json",
+                          coverage: "Each reply's tokens and time, read from the session's transcript; not the wait for the first token. Tasks, tools and compaction.",
+                          after: "Start a new Claude Code session. Requests count when ANTHROPIC_BASE_URL points at a server Tokenmeter watches.")
+        case "codex":
+            return hooked("Codex", settings: "hooks.json",
+                          coverage: "Every request: server, tokens and time; not the wait for the first token. Tasks, tools, retries and compaction.",
+                          after: "Codex asks you to review the new hooks the next time it starts: approve them.")
+        case "copilot-cli":
+            return hooked("GitHub Copilot CLI", settings: "hooks/tokenmeter.json",
+                          coverage: "Each model call's tokens and time, read from the session log when the agent stops. Tasks and tools.",
+                          after: "Requests count when COPILOT_PROVIDER_BASE_URL points at a server Tokenmeter watches.")
+        case "mistral-vibe":
+            return hooked("Mistral Vibe", settings: "hooks.toml",
+                          coverage: "Partial: each reply's tokens, read from the session's journal at the end of a turn, without times. Tasks and tools.",
+                          after: "Requests count when the active model's provider is a server Tokenmeter watches.")
+        case "pi":
+            return AgentReporter(id: id, title: "Pi", home: home,
+                                 files: [File(url: home.appendingPathComponent("agent/extensions/tokenmeter.ts"),
+                                              source: AgentReporterSources.pi + "\n")],
+                                 coverage: "Every request: server, tokens, time and the wait for the first token. Tasks, tools and compaction.",
+                                 afterInstall: "Restart Pi.")
+        case "opencode":
+            return AgentReporter(id: id, title: "OpenCode", home: home,
+                                 files: [File(url: home.appendingPathComponent("plugins/tokenmeter.ts"),
+                                              source: AgentReporterSources.openCode + "\n")],
+                                 coverage: "Every request: server, tokens, time and the wait for the first token. Tasks, tools, retries and compaction. OpenCode 2 only.",
+                                 afterInstall: "Restart OpenCode.")
+        case "openclaw":
+            return AgentReporter(id: id, title: "OpenClaw", home: home,
+                                 files: [
+                                     File(url: home.appendingPathComponent("extensions/tokenmeter/index.ts"),
+                                          source: AgentReporterSources.openClaw + "\n"),
+                                     File(url: home.appendingPathComponent("extensions/tokenmeter/package.json"),
+                                          source: AgentReporterSources.openClawPackage + "\n"),
+                                     File(url: home.appendingPathComponent("extensions/tokenmeter/openclaw.plugin.json"),
+                                          source: AgentReporterSources.openClawManifest + "\n"),
+                                 ],
+                                 coverage: "Every request: server, tokens, time and the wait for the first byte; tokens arrive when a run ends. Tasks, tools and compaction.",
+                                 afterInstall: "Run `openclaw plugins enable tokenmeter` and `openclaw config set plugins.entries.tokenmeter.hooks.allowConversationAccess true` (the tokens are read from the run's messages), then restart the gateway.")
+        case "hermes":
+            return AgentReporter(id: id, title: "Hermes Agent", home: home,
+                                 files: [
+                                     File(url: home.appendingPathComponent("plugins/tokenmeter/__init__.py"),
+                                          source: AgentReporterSources.hermes + "\n"),
+                                     File(url: home.appendingPathComponent("plugins/tokenmeter/plugin.yaml"),
+                                          source: AgentReporterSources.hermesManifest + "\n"),
+                                 ],
+                                 coverage: "Every request: server, tokens, time and the wait for the first token. Tasks, tools, retries and compaction.",
+                                 afterInstall: "Run `hermes plugins enable tokenmeter`, then restart Hermes.")
+        case "deepseek-harness":
+            // DeepSeek Harness loads its plugin by path, from its own folder.
+            let plugin = home.appendingPathComponent("tokenmeter/tokenmeter.mjs")
+            return AgentReporter(id: id, title: "DeepSeek Harness", home: home,
+                                 files: [File(url: plugin, source: AgentReporterSources.deepSeekHarness + "\n")],
+                                 hookup: .profilePatches(profiles: home.appendingPathComponent("profiles"), lines: """
+                                     - insert:
+                                         - id: tokenmeter
+                                           name: '\(plugin.path)'
+                                           config: {}
+                                     """),
+                                 coverage: "Every request to a server through its OpenAI-compatible providers: server, tokens, time and the wait for the first token. Turns, tools, retries and compaction.",
+                                 afterInstall: "Restart dsh. A profile made after installing needs Install again.")
+        default:
+            return nil
+        }
     }
 
     /// Where the shared hook script goes: Tokenmeter's own folder, next to the reports.
@@ -144,7 +180,7 @@ struct AgentReporter: Identifiable {
         }
         switch hookup {
         case .none: break
-        case .hookScript(_, let settings):
+        case .hookScript(_, let settings, _):
             guard let text = try? String(contentsOf: settings, encoding: .utf8),
                   text.contains(AgentReporter.hookScript.lastPathComponent) else { return .notInstalled }
         case .textBlock(let file, let lines):
@@ -167,7 +203,7 @@ struct AgentReporter: Identifiable {
         }
         switch hookup {
         case .none: break
-        case .hookScript(let agent, _): try Self.runHookScript("install", agent)
+        case .hookScript(let agent, _, let env): try Self.runHookScript("install", agent, env: env)
         case .textBlock(let file, let lines): try Self.edit(file) { Self.replacingBlock(in: $0, with: lines) }
         case .profilePatches(let profiles, let lines):
             let patches = Self.profilePatchFiles(in: profiles)
@@ -181,7 +217,7 @@ struct AgentReporter: Identifiable {
     func remove() throws {
         switch hookup {
         case .none: break
-        case .hookScript(let agent, _): try Self.runHookScript("remove", agent)
+        case .hookScript(let agent, _, let env): try Self.runHookScript("remove", agent, env: env)
         case .textBlock(let file, _):
             if FileManager.default.fileExists(atPath: file.path) { try Self.edit(file) { Self.replacingBlock(in: $0, with: nil) } }
         case .profilePatches(let profiles, _):
@@ -198,8 +234,10 @@ struct AgentReporter: Identifiable {
     }
 
     /// Runs `python3 tokenmeter_hook.py <action> <agent>`, which edits the agent's settings.
-    private static func runHookScript(_ action: String, _ agent: String) throws {
+    private static func runHookScript(_ action: String, _ agent: String, env: [String: String]) throws {
         let process = Process()
+        // The agent's own variable, when its folder isn't the usual one, so the script edits the right settings.
+        if !env.isEmpty { process.environment = ProcessInfo.processInfo.environment.merging(env) { _, new in new } }
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = ["python3", hookScript.path, action, agent]
         let errors = Pipe()
@@ -277,53 +315,71 @@ struct AgentReporter: Identifiable {
 }
 
 #if canImport(SwiftUI)
-/// Settings for coding agents: install or remove each agent's reporter, and where reports are written.
+/// Settings for coding agents: install or remove each agent's reporter, set up an agent this Mac can't find (in
+/// another folder, a Docker container, a VM or on another computer), and where reports are written.
 struct AgentSettings: View {
     /// Bumped after an install or removal, to read the files' state again.
     @State private var refresh = 0
+    @State private var setup: AgentSetupTarget?
+    @State private var showMissing = false
+    @ObservedObject private var elsewhere = ElsewhereStore.shared
 
     var body: some View {
+        let reporters = AgentReporter.all
+        let here = reporters.filter { $0.state != .agentMissing }
+        let missing = reporters.filter { $0.state == .agentMissing }
+        let titles = Dictionary(reporters.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
         Form {
             Section {
-                ForEach(AgentReporter.all) { reporter in
-                    let state = reporter.state
-                    LabeledContent {
-                        HStack(spacing: 8) {
-                            switch state {
-                            case .agentMissing:
-                                Text("Not found on this Mac").foregroundStyle(.secondary)
-                            case .notInstalled:
-                                Button("Install") { run { try reporter.install() } }
-                            case .outdated:
-                                Button("Update") { run { try reporter.install() } }
-                                Button("Remove") { run { try reporter.remove() } }
-                            case .installed:
-                                Label("Reporting", systemImage: "checkmark.circle.fill").foregroundStyle(Tone.green)
-                                Button("Remove") { run { try reporter.remove() } }
-                            }
-                        }
-                    } label: {
-                        Text(reporter.title)
-                        Text(reporter.coverage).font(.caption).foregroundStyle(.secondary)
-                        if state != .agentMissing {
-                            Text(reporter.file.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        if state == .installed, let after = reporter.afterInstall {
-                            Text(after).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }.id(refresh)
+                if here.isEmpty {
+                    Text("No coding agent was found in its usual folder. Set one up below.").foregroundStyle(.secondary)
+                }
+                ForEach(here) { reporter in hereRow(reporter) }
             } header: {
-                Text("Coding Agents")
+                Text("On This Mac")
             } footer: {
                 Text("A reporter is a small extension or a set of hooks that tells Tokenmeter about each request the agent makes: the server, the model, the tokens and the time it took. Tokenmeter then counts those tokens under the agent's name and shows its requests on the Monitor and Sessions pages. Prompts and replies are never written. Hooks run python3. Restart the agent after installing.")
             }
             Section {
+                TimelineView(.periodic(from: .now, by: 5)) { context in
+                    VStack(alignment: .leading, spacing: 10) {
+                        if elsewhere.agents.isEmpty {
+                            Text("Agents in a Docker container, a VM or on another computer show here once they are set up.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        ForEach(elsewhere.agents) { agent in
+                            elsewhereRow(agent, title: titles[agent.agent] ?? agent.agent, now: context.date)
+                        }
+                    }
+                }
+                Button("Set Up an Agent Elsewhere…") {
+                    setup = AgentSetupTarget(agent: here.first?.id ?? reporters.first?.id ?? "claude-code", place: .docker)
+                }
+            } header: {
+                Text("Elsewhere")
+            }
+            if !missing.isEmpty {
+                Section {
+                    DisclosureGroup(isExpanded: $showMissing) {
+                        ForEach(missing) { reporter in
+                            LabeledContent {
+                                Button("Set Up…") { setup = AgentSetupTarget(agent: reporter.id, place: .folder) }
+                            } label: {
+                                Text(reporter.title)
+                                Text("Looked in " + tilde(reporter.home.path)).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    } label: {
+                        Text("Not Found on This Mac · \(missing.count)")
+                    }
+                } footer: {
+                    Text("An agent counts as found when its usual folder is there. Set Up… points Tokenmeter at another folder, or installs the reporter in a Docker container or a VM.")
+                }
+            }
+            Section {
                 LabeledContent("Reports Folder") {
                     HStack(spacing: 8) {
-                        Text(AgentReportStore.folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                            .foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(tilde(AgentReportStore.folder.path)).foregroundStyle(.secondary).textSelection(.enabled)
                         Button("Show in Finder") {
                             try? FileManager.default.createDirectory(at: AgentReportStore.folder, withIntermediateDirectories: true)
                             NSWorkspace.shared.open(AgentReportStore.folder)
@@ -333,12 +389,322 @@ struct AgentSettings: View {
             } footer: {
                 Text("Any agent or script can report by adding lines to a file in this folder. The format is described in agents/README.md of the Tokenmeter repository.")
             }
-        }.formStyle(.grouped).scrollContentBackground(.hidden)
+        }
+        .formStyle(.grouped).scrollContentBackground(.hidden)
+        .id(refresh)
+        .sheet(item: $setup) { target in
+            AgentSetupSheet(target: target) { refresh += 1 }
+        }
     }
+
+    @ViewBuilder private func hereRow(_ reporter: AgentReporter) -> some View {
+        let state = reporter.state
+        LabeledContent {
+            HStack(spacing: 8) {
+                switch state {
+                case .agentMissing:
+                    EmptyView()
+                case .notInstalled:
+                    Button("Install") { run { try reporter.install() } }
+                case .outdated:
+                    Button("Update") { run { try reporter.install() } }
+                    Button("Remove") { run { try reporter.remove() } }
+                case .installed:
+                    Label("Reporting", systemImage: "checkmark.circle.fill").foregroundStyle(Tone.green)
+                    Button("Remove") { run { try reporter.remove() } }
+                }
+                Menu {
+                    Button("Choose Another Folder…") { setup = AgentSetupTarget(agent: reporter.id, place: .folder) }
+                    if reporter.location == .chosen {
+                        Button("Use the Usual Folder") { AgentFolders.choose(nil, for: reporter.id); refresh += 1 }
+                    }
+                    Button("Set Up in a Docker Container…") { setup = AgentSetupTarget(agent: reporter.id, place: .docker) }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            }
+        } label: {
+            Text(reporter.title)
+            Text(reporter.coverage).font(.caption).foregroundStyle(.secondary)
+            Text(tilde(reporter.file.path)).font(.caption).foregroundStyle(.secondary)
+            switch reporter.location {
+            case .chosen: Text("In the folder you chose").font(.caption).foregroundStyle(.secondary)
+            case .variable: Text("Found through \(AgentFolders.variables[reporter.id] ?? "its variable")").font(.caption).foregroundStyle(.secondary)
+            case .usual: EmptyView()
+            }
+            if state == .installed, let after = reporter.afterInstall {
+                Text(after).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private func elsewhereRow(_ agent: ElsewhereAgent, title: String, now: Date) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text("\(agent.placeTitle) \(agent.machine) · \(agent.status(now: now))").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            AgentPill(text: agent.placePill, color: Tone.violet)
+            if agent.reporting {
+                AgentPill(text: "Reporting", color: Tone.green)
+            } else {
+                AgentPill(text: "Waiting", color: Tone.amber)
+            }
+            Button("Forget") { elsewhere.forget(agent.id) }
+                .help("Takes it off this list. Run setup.py remove there to stop it reporting.")
+        }
+    }
+
+    private func tilde(_ path: String) -> String { path.replacingOccurrences(of: NSHomeDirectory(), with: "~") }
 
     private func run(_ action: () throws -> Void) {
         do { try action() } catch { AppStore.shared.errorMessage = error.localizedDescription }
         refresh += 1
+    }
+}
+
+/// A small coloured label, such as "Docker" or "Reporting".
+private struct AgentPill: View {
+    let text: String
+    let color: Color
+    var body: some View {
+        Text(text).font(.caption)
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .foregroundStyle(color)
+            .background(color.opacity(0.14), in: Capsule())
+    }
+}
+
+/// Which agent the Set Up sheet opens on, and where it says the agent runs.
+struct AgentSetupTarget: Identifiable {
+    enum Place: String, CaseIterable, Identifiable {
+        case folder, docker
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .folder: return "In Another Folder"
+            case .docker: return "In a Docker Container"
+            }
+        }
+    }
+    var agent: String
+    var place: Place
+    var id: String { agent + "/" + place.rawValue }
+}
+
+/// Sets up an agent this Mac doesn't find in its usual folder: points Tokenmeter at another folder, or gives the
+/// two steps that install its reporter in a Docker container that shares Tokenmeter's folder.
+struct AgentSetupSheet: View {
+    @State private var agentID: String
+    @State private var place: AgentSetupTarget.Place
+    @State private var folder = ""
+    @State private var name = ""
+    @State private var message = ""
+    @State private var failed = false
+    @State private var opened = Date()
+    @ObservedObject private var elsewhere = ElsewhereStore.shared
+    @Environment(\.dismiss) private var dismiss
+    let changed: () -> Void
+
+    init(target: AgentSetupTarget, changed: @escaping () -> Void) {
+        _agentID = State(initialValue: target.agent)
+        _place = State(initialValue: target.place)
+        self.changed = changed
+    }
+
+    private var reporter: AgentReporter? { AgentReporter.all.first { $0.id == agentID } }
+    private var title: String { reporter?.title ?? agentID }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Set Up").font(.title3.bold())
+                Picker("", selection: $agentID) {
+                    ForEach(AgentReporter.all) { Text($0.title).tag($0.id) }
+                }
+                .labelsHidden().fixedSize()
+            }
+            Text("Where does \(title) run?").font(.headline)
+            Picker("", selection: $place) {
+                ForEach(AgentSetupTarget.Place.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            switch place {
+            case .folder: folderSteps
+            case .docker: dockerSteps
+            }
+            Divider()
+            HStack {
+                Text("Can't install anything there? An agent can also write the report lines itself; agents/README.md describes them.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 12)
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 580)
+        .onAppear { load(); try? AgentKit.write() }
+        .onChange(of: agentID) { load() }
+    }
+
+    private func load() {
+        folder = reporter.map { $0.location == .usual && $0.state == .agentMissing ? "" : $0.home.path } ?? ""
+        message = ""
+        failed = false
+    }
+
+    // MARK: Another folder
+
+    @ViewBuilder private var folderSteps: some View {
+        SetupStep(number: 1) {
+            Text(folderPrompt)
+            HStack {
+                TextField("Folder", text: $folder).textFieldStyle(.roundedBorder)
+                    .font(.system(.body, design: .monospaced))
+                Button("Choose…") { chooseFolder() }
+            }
+            if let hint = folderHint {
+                Text(hint).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        SetupStep(number: 2) {
+            Text("Install the reporter there.")
+            HStack {
+                Button("Use This Folder and Install") { install() }
+                    .buttonStyle(.borderedProminent).disabled(folder.trimmingCharacters(in: .whitespaces).isEmpty)
+                if reporter?.location == .chosen {
+                    Button("Use the Usual Folder") {
+                        AgentFolders.choose(nil, for: agentID)
+                        changed()
+                        load()
+                    }
+                }
+            }
+            if !message.isEmpty {
+                Text(message).font(.caption).foregroundStyle(failed ? Tone.red : Tone.green)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        Text("Tokenmeter remembers this folder for \(title) and looks there from now on. Reports still go to ~/.tokenmeter/reports, so nothing else changes.")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var folderPrompt: String {
+        let variable = AgentFolders.variables[agentID].map { " (what \($0) names)" } ?? ""
+        let usual = reporter?.usualHome.map { $0.path.replacingOccurrences(of: NSHomeDirectory(), with: "~") } ?? "its usual folder"
+        return "Choose \(title)'s own folder\(variable): the one it uses instead of \(usual)."
+    }
+
+    /// What is in the folder typed, so a wrong pick shows before installing.
+    private var folderHint: String? {
+        let path = (folder.trimmingCharacters(in: .whitespaces) as NSString).expandingTildeInPath
+        guard !path.isEmpty else { return nil }
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else {
+            return "There is no folder there."
+        }
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
+        if names.isEmpty { return "The folder is empty." }
+        return "Holds " + names.prefix(4).joined(separator: ", ") + (names.count > 4 ? " and \(names.count - 4) more." : ".")
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.showsHiddenFiles = true
+        panel.prompt = "Choose"
+        panel.message = "Choose \(title)'s folder"
+        if panel.runModal() == .OK, let url = panel.url { folder = url.path }
+    }
+
+    private func install() {
+        let path = (folder.trimmingCharacters(in: .whitespaces) as NSString).expandingTildeInPath
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else {
+            failed = true
+            message = "There is no folder at \(folder)."
+            return
+        }
+        AgentFolders.choose(path, for: agentID)
+        do {
+            guard let reporter else { return }
+            try reporter.install()
+            failed = false
+            message = "Installed. " + (reporter.afterInstall ?? "")
+        } catch {
+            failed = true
+            message = error.localizedDescription
+        }
+        changed()
+    }
+
+    // MARK: Docker
+
+    @ViewBuilder private var dockerSteps: some View {
+        SetupStep(number: 1) {
+            Text("Share Tokenmeter's folder with the container. Add this to `docker run`:")
+            CopyLine(text: AgentKit.dockerOption)
+            Text("or, in a compose file, under the service's `volumes:`")
+            CopyLine(text: AgentKit.composeLine)
+        }
+        SetupStep(number: 2) {
+            Text("Inside the container, install the reporter. It is already in the shared folder:")
+            CopyLine(text: AgentKit.dockerCommand(agentID, name: name))
+            HStack {
+                Text("Name it").font(.caption).foregroundStyle(.secondary)
+                TextField("the container's host name", text: $name).textFieldStyle(.roundedBorder).frame(maxWidth: 220)
+            }
+        }
+        SetupStep(number: 3) {
+            Text("Restart \(title) in the container. It shows under Elsewhere when the command has run, and turns green on its first request.")
+            setupStatus
+        }
+        Text("No network and no port to open: the container writes to the same reports folder this app reads. Requests to host.docker.internal count as this Mac's servers. The container needs python3; run the command again when the container is made anew, or add it to the image.")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Whether the setup command has run since the sheet opened, and whether the agent has reported since.
+    @ViewBuilder private var setupStatus: some View {
+        TimelineView(.periodic(from: .now, by: 2)) { context in
+            if let agent = elsewhere.agents.filter({ $0.agent == agentID && $0.setUp >= opened.addingTimeInterval(-600) })
+                .max(by: { $0.setUp < $1.setUp }) {
+                AgentPill(text: "\(agent.machine): \(agent.status(now: context.date))", color: agent.reporting ? Tone.green : Tone.amber)
+            } else {
+                AgentPill(text: "Waiting for the setup command to run", color: Tone.amber)
+            }
+        }
+    }
+}
+
+/// One numbered step of the Set Up sheet.
+private struct SetupStep<Content: View>: View {
+    let number: Int
+    @ViewBuilder let content: Content
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("\(number)").font(.caption.bold())
+                .frame(width: 20, height: 20)
+                .background(Color.secondary.opacity(0.2), in: Circle())
+            VStack(alignment: .leading, spacing: 6) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// A command or line to paste somewhere else, with a Copy button.
+private struct CopyLine: View {
+    let text: String
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(text).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+            Button("Copy") { AppStore.shared.copy(text, "Copied") }
+        }
+        .padding(8)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
     }
 }
 #endif

@@ -19,6 +19,23 @@ Flickable {
     property var gizmo: null
     property string proxyProblem: ""
     property string agentProblem: ""
+    property bool showMissing: false
+    readonly property var missingAgents: (backend.agents.reporters || []).filter(function (r) { return r.state === "missing" })
+
+    // Sends an action about a coding agent (install, remove, locate a folder, forget one elsewhere) and takes the
+    // agents as they now stand; `done` hears the error, if any.
+    function agentAction(fields, done) {
+        backend.send("POST", "/agents", fields, function (error, answer) {
+            page.agentProblem = done ? "" : error
+            if (answer) backend.agents = answer
+            if (done) done(error)
+        })
+    }
+    function openSetup(id, place) {
+        setupDialog.agent = id
+        setupDialog.place = place
+        setupDialog.open()
+    }
 
     function load() {
         backend.get("/settings", function (answer) { page.settings = answer })
@@ -71,6 +88,50 @@ Flickable {
         }
     }
 
+    // A small coloured label, such as "Docker" or "Reporting".
+    component Pill: Rectangle {
+        property alias text: pillLabel.text
+        property color tone
+        implicitWidth: pillLabel.implicitWidth + 14; implicitHeight: pillLabel.implicitHeight + 4
+        radius: height / 2
+        color: Qt.rgba(tone.r, tone.g, tone.b, 0.14)
+        Label { id: pillLabel; anchors.centerIn: parent; color: parent.tone; font.pixelSize: 11 }
+    }
+
+    // A command to paste somewhere else, with a Copy button.
+    component CopyLine: Rectangle {
+        property string text
+        width: parent ? parent.width : 0
+        implicitHeight: copyRow.implicitHeight + 14
+        radius: 6
+        color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.06)
+        RowLayout {
+            id: copyRow
+            anchors { fill: parent; margins: 7 }
+            spacing: 8
+            TextEdit {
+                Layout.fillWidth: true
+                text: parent.parent.text; readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere
+                color: palette.text; font.family: "monospace"; font.pixelSize: 11
+            }
+            Button { text: "Copy"; onClicked: page.copy(parent.parent.text) }
+        }
+    }
+
+    component Step: RowLayout {
+        property int number
+        default property alias rows: stepBody.data
+        width: parent ? parent.width : 0
+        spacing: 10
+        Rectangle {
+            Layout.alignment: Qt.AlignTop
+            width: 20; height: 20; radius: 10
+            color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.15)
+            Label { anchors.centerIn: parent; text: parent.parent.number; font.pixelSize: 11; font.bold: true }
+        }
+        Column { id: stepBody; Layout.fillWidth: true; spacing: 6 }
+    }
+
     component Line: RowLayout {
         property string label
         property string value
@@ -91,6 +152,153 @@ Flickable {
             text: "Rewards are recounted from your usage history and the economy is set again. Your usage isn't touched."
         }
         onReset: { page.tellGizmo("reset", ""); close() }
+    }
+
+    // Sets up an agent this computer doesn't find in its usual folder: another folder, or a Docker container that
+    // shares Tokenmeter's folder.
+    Dialog {
+        id: setupDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(620, page.width - 40)
+        title: "Set Up " + (reporter ? reporter.title : agent)
+        standardButtons: Dialog.Close
+        property string agent: ""
+        property string place: "folder"
+        property string message: ""
+        property bool failed: false
+        property string machineName: ""
+        readonly property var reporter: (backend.agents.reporters || []).filter(function (r) { return r.id === setupDialog.agent })[0] || null
+        readonly property var latest: {
+            var found = null
+            var list = backend.agents.elsewhere || []
+            for (var i = 0; i < list.length; i++) if (list[i].agent === agent) found = list[i]
+            return found
+        }
+        onAboutToShow: {
+            message = ""; failed = false; machineName = ""
+            folderField.text = reporter && !(reporter.location === "usual" && reporter.state === "missing") ? reporter.home : ""
+        }
+        onAgentChanged: if (visible) folderField.text = reporter && !(reporter.location === "usual" && reporter.state === "missing") ? reporter.home : ""
+
+        Column {
+            width: setupDialog.availableWidth
+            spacing: 14
+
+            RowLayout {
+                width: parent.width
+                Label { text: "Agent"; Layout.fillWidth: true }
+                ComboBox {
+                    Layout.preferredWidth: 260
+                    model: backend.agents.reporters || []
+                    textRole: "title"; valueRole: "id"
+                    currentIndex: indexOfValue(setupDialog.agent)
+                    onActivated: setupDialog.agent = currentValue
+                }
+            }
+            Label { text: "Where does " + (setupDialog.reporter ? setupDialog.reporter.title : "it") + " run?"; font.bold: true }
+            RowLayout {
+                width: parent.width
+                spacing: 6
+                Button { Layout.fillWidth: true; text: "In Another Folder"; highlighted: setupDialog.place === "folder"; onClicked: setupDialog.place = "folder" }
+                Button { Layout.fillWidth: true; text: "In a Docker Container"; highlighted: setupDialog.place === "docker"; onClicked: setupDialog.place = "docker" }
+            }
+
+            // Another folder.
+            Column {
+                width: parent.width; spacing: 12
+                visible: setupDialog.place === "folder"
+                Step {
+                    number: 1
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap
+                        text: setupDialog.reporter ? "Choose " + setupDialog.reporter.title + "'s own folder"
+                              + (setupDialog.reporter.variable ? " (what " + setupDialog.reporter.variable + " names)" : "")
+                              + ": the one it uses instead of " + page.tilde(setupDialog.reporter.usualHome) + "." : ""
+                    }
+                    TextField { id: folderField; width: parent.width; placeholderText: "/path/to/the/agent's/folder"; font.family: "monospace" }
+                }
+                Step {
+                    number: 2
+                    Label { text: "Install the reporter there." }
+                    Row {
+                        spacing: 8
+                        Button {
+                            text: "Use This Folder and Install"; highlighted: true
+                            enabled: folderField.text.trim() !== ""
+                            onClicked: page.agentAction({ id: setupDialog.agent, action: "locate", folder: folderField.text.trim() }, function (error) {
+                                if (error) { setupDialog.failed = true; setupDialog.message = error; return }
+                                page.agentAction({ id: setupDialog.agent, action: "install" }, function (error) {
+                                    setupDialog.failed = !!error
+                                    setupDialog.message = error ? error : "Installed. " + (setupDialog.reporter ? setupDialog.reporter.afterInstall : "")
+                                })
+                            })
+                        }
+                        Button {
+                            text: "Use the Usual Folder"; flat: true
+                            visible: setupDialog.reporter !== null && setupDialog.reporter.location === "chosen"
+                            onClicked: page.agentAction({ id: setupDialog.agent, action: "locate", folder: "" }, function () {
+                                folderField.text = ""; setupDialog.message = ""
+                            })
+                        }
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12
+                        text: setupDialog.message; visible: text !== ""
+                        color: setupDialog.failed ? page.tones.red : page.tones.green
+                    }
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    text: "Tokenmeter remembers this folder for the agent and looks there from now on. Reports still go to ~/.tokenmeter/reports, so nothing else changes."
+                }
+            }
+
+            // A Docker container.
+            Column {
+                width: parent.width; spacing: 12
+                visible: setupDialog.place === "docker"
+                Step {
+                    number: 1
+                    Label { width: parent.width; wrapMode: Text.Wrap; text: "Share Tokenmeter's folder with the container. Add this to docker run:" }
+                    CopyLine { text: backend.agents.kit ? backend.agents.kit.dockerOption : "" }
+                    Label { width: parent.width; wrapMode: Text.Wrap; text: "or, in a compose file, under the service's volumes:" }
+                    CopyLine { text: backend.agents.kit ? backend.agents.kit.composeLine : "" }
+                }
+                Step {
+                    number: 2
+                    Label { width: parent.width; wrapMode: Text.Wrap; text: "Inside the container, install the reporter. It is already in the shared folder:" }
+                    CopyLine {
+                        text: setupDialog.reporter ? setupDialog.reporter.dockerCommand
+                              + (setupDialog.machineName.trim() !== "" ? " --name '" + setupDialog.machineName.trim().replace(/'/g, "'\\''") + "'" : "") : ""
+                    }
+                    RowLayout {
+                        width: parent.width
+                        Label { text: "Name it"; opacity: 0.7 }
+                        TextField { Layout.fillWidth: true; placeholderText: "the container's host name"; onTextChanged: setupDialog.machineName = text }
+                    }
+                }
+                Step {
+                    number: 3
+                    Label { width: parent.width; wrapMode: Text.Wrap; text: "Restart the agent in the container. It shows under Elsewhere when the command has run, and turns green on its first request." }
+                    Pill {
+                        readonly property bool seen: setupDialog.latest !== null
+                        text: seen ? setupDialog.latest.machine + ": " + setupDialog.latest.status : "Waiting for the setup command to run"
+                        tone: seen && setupDialog.latest.reporting ? page.tones.green : page.tones.amber
+                    }
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    text: "No network and no port to open: the container writes to the same reports folder this computer reads. Requests to host.docker.internal count as this computer's servers. The container needs python3; run the command again when the container is made anew, or add it to the image."
+                }
+            }
+
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                text: "Can't install anything there? An agent can also write the report lines itself; agents/README.md describes them."
+            }
+        }
     }
 
     ColumnLayout {
@@ -288,36 +496,107 @@ Flickable {
         }
 
         Section {
-            title: "Coding Agents"
+            title: "Coding Agents on This Computer"
             note: "A reporter is a small extension or a set of hooks that tells Tokenmeter about each request the agent makes: the server, the model, the tokens and the time it took. Tokenmeter then counts those tokens under the agent's name and shows its requests on the Monitor and Sessions pages. Prompts and replies are never written. Hooks run python3. Restart the agent after installing.\n\nAny agent or script can report by adding lines to a file in the reports folder. The format is described in agents/README.md of the Tokenmeter repository."
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; opacity: 0.6
+                text: "No coding agent was found in its usual folder. Set one up below."
+                visible: (backend.agents.reporters || []).filter(function (r) { return r.state !== "missing" }).length === 0
+            }
             Repeater {
-                model: backend.agents.reporters || []
+                model: (backend.agents.reporters || []).filter(function (r) { return r.state !== "missing" })
                 RowLayout {
                     id: reporter
                     width: parent.width
                     spacing: 10
-                    function act(action) {
-                        backend.send("POST", "/agents", { id: modelData.id, action: action }, function (error, answer) {
-                            page.agentProblem = error
-                            if (answer) backend.agents = answer
-                        })
-                    }
+                    function act(action) { page.agentAction({ id: modelData.id, action: action }) }
                     Column {
                         Layout.fillWidth: true
                         spacing: 2
                         Label { text: modelData.title }
                         Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.coverage || ""; font.pixelSize: 11; opacity: 0.6; visible: text !== "" }
-                        Label { text: page.tilde(modelData.file); font.pixelSize: 11; opacity: 0.6; visible: modelData.state !== "missing" }
+                        Label { text: page.tilde(modelData.file); font.pixelSize: 11; opacity: 0.6 }
+                        Label {
+                            font.pixelSize: 11; opacity: 0.6
+                            text: modelData.location === "chosen" ? "In the folder you chose"
+                                : modelData.location === "variable" ? "Found through " + modelData.variable : ""
+                            visible: text !== ""
+                        }
                         Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.afterInstall || ""; font.pixelSize: 11; opacity: 0.6; visible: modelData.state === "installed" && text !== "" }
                     }
-                    Label { text: "Not found on this computer"; opacity: 0.6; visible: modelData.state === "missing" }
                     Label { text: "Reporting"; color: page.tones.green; visible: modelData.state === "installed" }
                     Button { text: modelData.state === "outdated" ? "Update" : "Install"; visible: modelData.state === "notInstalled" || modelData.state === "outdated"; onClicked: reporter.act("install") }
                     Button { text: "Remove"; flat: true; visible: modelData.state === "installed" || modelData.state === "outdated"; onClicked: reporter.act("remove") }
+                    Button {
+                        text: "…"; flat: true
+                        onClicked: moreMenu.open()
+                        Menu {
+                            id: moreMenu
+                            MenuItem { text: "Choose Another Folder…"; onTriggered: page.openSetup(modelData.id, "folder") }
+                            MenuItem {
+                                text: "Use the Usual Folder"; visible: modelData.location === "chosen"; height: visible ? implicitHeight : 0
+                                onTriggered: page.agentAction({ id: modelData.id, action: "locate", folder: "" })
+                            }
+                            MenuItem { text: "Set Up in a Docker Container…"; onTriggered: page.openSetup(modelData.id, "docker") }
+                        }
+                    }
                 }
             }
             Line { label: "Reports Folder"; value: page.tilde(backend.agents.folder) }
             Label { width: parent.width; wrapMode: Text.Wrap; text: page.agentProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: 12 }
+        }
+
+        Section {
+            title: "Coding Agents Elsewhere"
+            note: "Agents in a Docker container, a VM or on another computer show here once they are set up, and turn green on their first request."
+            Repeater {
+                model: backend.agents.elsewhere || []
+                RowLayout {
+                    width: parent.width
+                    spacing: 10
+                    Column {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Label { text: modelData.title }
+                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.placeTitle + " " + modelData.machine + " · " + modelData.status; font.pixelSize: 11; opacity: 0.6 }
+                    }
+                    Pill { text: modelData.placePill; tone: page.tones.violet }
+                    Pill { text: modelData.reporting ? "Reporting" : "Waiting"; tone: modelData.reporting ? page.tones.green : page.tones.amber }
+                    Button {
+                        text: "Forget"; flat: true
+                        ToolTip.visible: hovered; ToolTip.text: "Takes it off this list. Run setup.py remove there to stop it reporting."
+                        onClicked: page.agentAction({ id: modelData.id, action: "forget" })
+                    }
+                }
+            }
+            Button {
+                text: "Set Up an Agent Elsewhere…"
+                onClicked: {
+                    var here = (backend.agents.reporters || []).filter(function (r) { return r.state !== "missing" })
+                    page.openSetup(here.length > 0 ? here[0].id : "claude-code", "docker")
+                }
+            }
+        }
+
+        Section {
+            title: "Not Found on This Computer · " + page.missingAgents.length
+            visible: page.missingAgents.length > 0
+            note: "An agent counts as found when its usual folder is there. Set Up… points Tokenmeter at another folder, or installs the reporter in a Docker container or a VM."
+            Button { text: page.showMissing ? "Hide Them" : "Show Them"; flat: true; onClicked: page.showMissing = !page.showMissing }
+            Repeater {
+                model: page.showMissing ? page.missingAgents : []
+                RowLayout {
+                    width: parent.width
+                    spacing: 10
+                    Column {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Label { text: modelData.title }
+                        Label { text: "Looked in " + page.tilde(modelData.home); font.pixelSize: 11; opacity: 0.6 }
+                    }
+                    Button { text: "Set Up…"; onClicked: page.openSetup(modelData.id, "folder") }
+                }
+            }
         }
 
         Section {

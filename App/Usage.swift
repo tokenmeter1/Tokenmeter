@@ -471,11 +471,30 @@ enum Heatmap {
 enum LocalHost {
     static func isThisMac(_ host: String) -> Bool {
         let host = host.trimmingCharacters(in: .whitespaces).lowercased()
-        return OMLX.isLoopback(host) || names.contains(host)
+        return OMLX.isLoopback(host) || hostAliases.contains(host) || names.contains(host)
     }
 
-    /// This Mac's host names and the addresses of its network interfaces, read once.
-    private static let names: Set<String> = {
+    /// The names a Docker container, a Podman container or a VM uses for the machine it runs on, so an agent
+    /// there that reports a request to `host.docker.internal:8080` counts as using this machine's server.
+    static let hostAliases: Set<String> = [
+        "host.docker.internal", "gateway.docker.internal", "docker.for.mac.localhost", "docker.for.mac.host.internal",
+        "host.containers.internal", "host.lima.internal", "host.orb.internal",
+    ]
+
+    private static let lock = NSLock()
+    private static var cached: (names: Set<String>, read: Date)?
+
+    /// This Mac's host names and the addresses of its network interfaces, read again each minute: a VM's
+    /// network (the bridge a VM reaches this machine on) comes and goes.
+    private static var names: Set<String> {
+        lock.lock(); defer { lock.unlock() }
+        if let cached, Date().timeIntervalSince(cached.read) < 60 { return cached.names }
+        let names = readNames()
+        cached = (names, Date())
+        return names
+    }
+
+    private static func readNames() -> Set<String> {
         var names: Set<String> = []
         // gethostname rather than ProcessInfo.hostName, which can wait on DNS.
         var nameBuffer = [CChar](repeating: 0, count: 256)
@@ -499,5 +518,5 @@ enum LocalHost {
             }
         }
         return names
-    }()
+    }
 }

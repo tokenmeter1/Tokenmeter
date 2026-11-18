@@ -61,6 +61,28 @@ the hook script its hooks), run `scripts/embed-agents.sh` (and add the file to i
 `AgentReporter.all` (`App/AgentInstaller.swift`), so Settings can install it. Nothing else in the app changes:
 every reporter writes the same lines.
 
+## Agents somewhere else
+
+Settings installs reporters for agents in their usual folder on Tokenmeter's own machine. For the rest, its **Set Up…**
+button chooses another folder (remembered per agent) or gives the steps for a Docker container or a VM. Those use
+[`setup.py`](setup.py), which the app keeps in `~/.tokenmeter/kit` with every reporter (the same tree as this folder):
+
+```sh
+docker run -v ~/.tokenmeter:/tokenmeter …                      # share Tokenmeter's folder
+python3 /tokenmeter/kit/setup.py install claude-code --name dev-box   # inside the container
+python3 /tokenmeter/kit/setup.py status|remove claude-code
+python3 /tokenmeter/kit/setup.py list
+```
+
+`--home` names the agent's folder when it isn't the usual one (the agents' own `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
+`COPILOT_HOME` and `VIBE_HOME` are read too). Besides installing the reporter, the script writes
+`~/.tokenmeter/reporter.json` on that machine with the reports folder to use (the shared one) and the machine's name,
+which every reporter reads, and appends a `hello` line (below). It writes no `reporter.json` when Tokenmeter's folder
+is shared at the machine's own `~/.tokenmeter`, which would sign the host's reports too. `python3
+agents/test_setup.py` checks it.
+
+Every reporter also honours `TOKENMETER_REPORTS_DIR` and `TOKENMETER_MACHINE` from its environment.
+
 ## Sending reports
 
 Append one JSON object per line to
@@ -100,6 +122,7 @@ agent does around its requests, for the Sessions page (see [Events around reques
 | `session` | both | The agent's session or conversation id. Pairs a `start` with its `reply`. Optional. |
 | `project` | both | The folder the agent works in. Its last part is shown. Optional. |
 | `provider` | both | The agent's own name for the server. Optional. |
+| `machine` | both | Set where the agent runs in a container, a VM or on another computer: that machine's name. Settings lists it under Elsewhere. Optional. |
 | `promptTokens` | reply | Every prompt token, cached ones included. |
 | `cachedTokens` | reply | How many prompt tokens came from the prompt cache. |
 | `outputTokens` | reply | Tokens written, reasoning included. |
@@ -109,6 +132,12 @@ agent does around its requests, for the Sessions page (see [Events around reques
 | `error` | reply | A short error message when the request failed. Optional. |
 
 Unknown fields are ignored, and a line Tokenmeter can't read is skipped.
+
+### Setup
+
+`setup.py` appends one `hello` line when it installs a reporter somewhere else, so Settings shows the agent under
+Elsewhere before its first request: `{"v":2,"event":"hello","agent":"claude-code","machine":"dev-box","place":"docker","time":…}`.
+`place` is `docker`, `container`, `vm` or `computer`. It needs `agent` and `machine`.
 
 ### Events around requests
 

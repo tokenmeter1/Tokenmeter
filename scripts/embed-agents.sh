@@ -9,6 +9,7 @@ out=App/AgentReporterSources.swift
 files=(
     ohMyPi agents/oh-my-pi/tokenmeter.ts
     hookScript agents/hooks/tokenmeter_hook.py
+    setupScript agents/setup.py
     pi agents/pi/tokenmeter.ts
     openCode agents/opencode/tokenmeter.ts
     openClaw agents/openclaw/index.ts

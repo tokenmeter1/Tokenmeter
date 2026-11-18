@@ -19,12 +19,23 @@ enum AgentReporterSources {
 // It writes one JSON line per event to ~/.tokenmeter/reports/<agent>.jsonl; the format is described in
 // agents/README.md of the Tokenmeter repository. It never reads or sends prompts or replies.
 
+import { readFileSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const AGENT = process.env.TOKENMETER_AGENT || "oh-my-pi";
-const DIR = process.env.TOKENMETER_REPORTS_DIR || join(homedir(), ".tokenmeter", "reports");
+/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
+ * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
+const SETUP: any = (() => {
+	try {
+		return JSON.parse(readFileSync(join(homedir(), ".tokenmeter", "reporter.json"), "utf8")) || {};
+	} catch {
+		return {};
+	}
+})();
+const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), ".tokenmeter", "reports");
+const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || "";
 const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`);
 
 let ready: Promise<unknown> | undefined;
@@ -34,7 +45,7 @@ async function report(event: Record<string, unknown>): Promise<void> {
 	try {
 		ready ??= mkdir(DIR, { recursive: true });
 		await ready;
-		await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`);
+		await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`);
 	} catch {
 		ready = undefined;
 	}
@@ -226,8 +237,31 @@ MARKER = "tokenmeter_hook.py"
 HOME = os.path.expanduser("~")
 
 
+_SETUP = None
+
+
+def setup():
+    """What Tokenmeter's setup script (agents/setup.py) wrote where the agent runs in a container, a VM or on another
+    computer: the reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine."""
+    global _SETUP
+    if _SETUP is None:
+        try:
+            with open(os.path.join(HOME, ".tokenmeter", "reporter.json"), encoding="utf-8") as file:
+                _SETUP = json.load(file)
+            if not isinstance(_SETUP, dict):
+                _SETUP = {}
+        except (OSError, ValueError):
+            _SETUP = {}
+    return _SETUP
+
+
 def reports_dir():
-    return os.environ.get("TOKENMETER_REPORTS_DIR") or os.path.join(HOME, ".tokenmeter", "reports")
+    return (os.environ.get("TOKENMETER_REPORTS_DIR") or setup().get("reportsDir")
+            or os.path.join(HOME, ".tokenmeter", "reports"))
+
+
+def machine():
+    return os.environ.get("TOKENMETER_MACHINE") or setup().get("machine") or ""
 
 
 def now_ms():
@@ -272,6 +306,8 @@ def iso_ms(value):
 def report(agent, event):
     """Appends one line for `agent`. Fields that are None are left out."""
     line = {"v": VERSION, "agent": agent}
+    if machine():
+        line["machine"] = machine()
     line.update({key: value for key, value in event.items() if value is not None and value != ""})
     if "time" not in line:
         line["time"] = now_ms()
@@ -1002,6 +1038,399 @@ if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
 """##
 
+    /// agents/setup.py
+    static let setupScript = ##"""
+#!/usr/bin/env python3
+# Installs a Tokenmeter reporter for a coding agent that runs where the Tokenmeter app can't install it itself: in a
+# Docker container, a VM or on another computer. The app keeps a copy of this folder in ~/.tokenmeter/kit; share
+# Tokenmeter's folder with the container (docker run -v ~/.tokenmeter:/tokenmeter) and run, inside it,
+#
+#   python3 /tokenmeter/kit/setup.py install <agent> [--name NAME] [--home FOLDER]
+#   python3 /tokenmeter/kit/setup.py remove <agent> [--home FOLDER]
+#   python3 /tokenmeter/kit/setup.py status <agent> [--home FOLDER]
+#   python3 /tokenmeter/kit/setup.py list
+#
+# It puts the agent's reporter in place, as Settings → Agents does on Tokenmeter's own machine, and tells the
+# reporters on this machine where their reports go (~/.tokenmeter/reporter.json) and which name to sign them with,
+# so Settings shows the agent under Elsewhere. --name gives that name (the host name otherwise), and --home the
+# agent's folder when it isn't the usual one. Python 3.8 or newer, standard library only.
+
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+
+KIT = os.path.dirname(os.path.abspath(__file__))
+HOME = os.path.expanduser("~")
+TOKENMETER = os.path.join(HOME, ".tokenmeter")
+
+# Each agent: its usual folder in the home folder, the variable that names another, the files its reporter needs
+# (where in the agent's folder, and where in this kit), and what to do by hand afterwards. "hooks" agents run the
+# shared hook script, which edits their settings; DeepSeek Harness loads its plugin from each profile's patch list.
+AGENTS = {
+    "oh-my-pi": {"title": "oh-my-pi", "folder": ".omp",
+                 "files": [("agent/extensions/tokenmeter.ts", "oh-my-pi/tokenmeter.ts")],
+                 "after": "Restart oh-my-pi."},
+    "claude-code": {"title": "Claude Code", "folder": ".claude", "variable": "CLAUDE_CONFIG_DIR", "hooks": True,
+                    "after": "Start a new Claude Code session. Requests count when ANTHROPIC_BASE_URL points at a "
+                             "server Tokenmeter watches."},
+    "codex": {"title": "Codex", "folder": ".codex", "variable": "CODEX_HOME", "hooks": True,
+              "after": "Codex asks you to review the new hooks the next time it starts: approve them."},
+    "copilot-cli": {"title": "GitHub Copilot CLI", "folder": ".copilot", "variable": "COPILOT_HOME", "hooks": True,
+                    "after": "Requests count when COPILOT_PROVIDER_BASE_URL points at a server Tokenmeter watches."},
+    "mistral-vibe": {"title": "Mistral Vibe", "folder": ".vibe", "variable": "VIBE_HOME", "hooks": True,
+                     "after": "Requests count when the active model's provider is a server Tokenmeter watches."},
+    "pi": {"title": "Pi", "folder": ".pi", "files": [("agent/extensions/tokenmeter.ts", "pi/tokenmeter.ts")],
+           "after": "Restart Pi."},
+    "opencode": {"title": "OpenCode", "folder": ".config/opencode",
+                 "files": [("plugins/tokenmeter.ts", "opencode/tokenmeter.ts")], "after": "Restart OpenCode."},
+    "openclaw": {"title": "OpenClaw", "folder": ".openclaw",
+                 "files": [("extensions/tokenmeter/index.ts", "openclaw/index.ts"),
+                           ("extensions/tokenmeter/package.json", "openclaw/package.json"),
+                           ("extensions/tokenmeter/openclaw.plugin.json", "openclaw/openclaw.plugin.json")],
+                 "after": "Run `openclaw plugins enable tokenmeter` and `openclaw config set "
+                          "plugins.entries.tokenmeter.hooks.allowConversationAccess true`, then restart the gateway."},
+    "hermes": {"title": "Hermes Agent", "folder": ".hermes",
+               "files": [("plugins/tokenmeter/__init__.py", "hermes/__init__.py"),
+                         ("plugins/tokenmeter/plugin.yaml", "hermes/plugin.yaml")],
+               "after": "Run `hermes plugins enable tokenmeter`, then restart Hermes."},
+    "deepseek-harness": {"title": "DeepSeek Harness", "folder": ".dsh",
+                         "files": [("tokenmeter/tokenmeter.mjs", "deepseek-harness/tokenmeter.mjs")], "profiles": True,
+                         "after": "Restart dsh. A profile made after installing needs installing again."},
+}
+
+HOOK_SCRIPT = os.path.join(TOKENMETER, "agents", "tokenmeter_hook.py")
+BLOCK_START = "# >>> tokenmeter: added by Tokenmeter, removed by its Remove button"
+BLOCK_END = "# <<< tokenmeter"
+
+
+class Failure(Exception):
+    pass
+
+
+# -- Where things are --------------------------------------------------------------------------------------------------
+
+def agent_home(agent, chosen=None):
+    """The agent's folder: the one given, else the one its variable names, else the usual one."""
+    if chosen:
+        return os.path.abspath(os.path.expanduser(chosen))
+    variable = AGENTS[agent].get("variable")
+    if variable and os.environ.get(variable):
+        return os.path.abspath(os.path.expanduser(os.environ[variable]))
+    return os.path.join(HOME, AGENTS[agent]["folder"])
+
+
+def detect_place():
+    """"docker", "container" (Podman and others), "vm" or "computer"."""
+    if os.path.exists("/.dockerenv"):
+        return "docker"
+    if os.path.exists("/run/.containerenv"):
+        return "container"
+    try:
+        with open("/proc/1/cgroup", encoding="utf-8") as file:
+            groups = file.read()
+        if "docker" in groups:
+            return "docker"
+        if "kubepods" in groups or "containerd" in groups or "lxc" in groups:
+            return "container"
+    except OSError:
+        pass
+    try:
+        answer = subprocess.run(["systemd-detect-virt", "--vm"], capture_output=True, text=True, timeout=3)
+        if answer.returncode == 0 and answer.stdout.strip() not in ("", "none"):
+            return "vm"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    for name in ("product_name", "sys_vendor"):
+        try:
+            with open("/sys/class/dmi/id/" + name, encoding="utf-8") as file:
+                text = file.read().lower()
+            if any(word in text for word in ("qemu", "kvm", "virtualbox", "vmware", "parallels", "utm", "virtual machine",
+                                             "hyper-v", "apple virtualization", "bochs", "xen")):
+                return "vm"
+        except OSError:
+            pass
+    return "computer"
+
+
+def shared_reports():
+    """The reports folder next to this kit, when the kit is in a shared copy of Tokenmeter's folder."""
+    folder = os.path.join(os.path.dirname(KIT), "reports")
+    return folder if os.path.isdir(folder) and os.path.basename(KIT) == "kit" else None
+
+
+def same_folder(one, other):
+    return os.path.realpath(one) == os.path.realpath(other)
+
+
+# -- The reporters' settings on this machine -----------------------------------------------------------------------------
+
+def read_setup():
+    try:
+        with open(os.path.join(TOKENMETER, "reporter.json"), encoding="utf-8") as file:
+            value = json.load(file)
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_setup(values):
+    os.makedirs(TOKENMETER, exist_ok=True)
+    path = os.path.join(TOKENMETER, "reporter.json")
+    with open(path + ".tmp", "w", encoding="utf-8") as file:
+        json.dump(values, file, indent=2)
+        file.write("\n")
+    os.replace(path + ".tmp", path)
+
+
+def configure(name, reports):
+    """Tells this machine's reporters where reports go and which name to sign them with; returns (folder, machine),
+    with machine empty when this is Tokenmeter's own machine."""
+    place = detect_place()
+    reports = reports or shared_reports() or os.path.join(TOKENMETER, "reports")
+    usual = os.path.join(TOKENMETER, "reports")
+    elsewhere = bool(name) or place != "computer" or not same_folder(reports, usual)
+    if not elsewhere:
+        return reports, "", place
+    if os.path.isdir(TOKENMETER) and shared_reports() and same_folder(TOKENMETER, os.path.dirname(KIT)):
+        # This machine's ~/.tokenmeter is Tokenmeter's own folder, so a reporter.json here would sign the reports of
+        # Tokenmeter's own machine too.
+        print("Tokenmeter's folder is shared at ~/.tokenmeter, so this machine's reports can't carry their own name. "
+              "Share it at /tokenmeter instead to see this machine under Elsewhere.", file=sys.stderr)
+        return reports, "", place
+    machine = (name or socket.gethostname() or place).strip()[:80]
+    values = read_setup()
+    values["machine"] = machine
+    values["place"] = place
+    if same_folder(reports, usual):
+        values.pop("reportsDir", None)
+    else:
+        values["reportsDir"] = os.path.abspath(reports)
+    write_setup(values)
+    return reports, machine, place
+
+
+def say_hello(agent, reports, machine, place):
+    """Tells Tokenmeter the reporter is in place, so Settings shows the agent under Elsewhere right away."""
+    line = {"v": 2, "event": "hello", "agent": agent, "machine": machine, "place": place, "time": int(time.time() * 1000)}
+    os.makedirs(reports, exist_ok=True)
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", agent)
+    with open(os.path.join(reports, name + ".jsonl"), "a", encoding="utf-8") as file:
+        file.write(json.dumps(line, separators=(",", ":")) + "\n")
+
+
+# -- Files -------------------------------------------------------------------------------------------------------------
+
+def source(path):
+    """A reporter file from the kit."""
+    try:
+        with open(os.path.join(KIT, path), encoding="utf-8") as file:
+            text = file.read()
+    except OSError:
+        raise Failure("The kit has no %s. Open Tokenmeter once on its own machine, which writes the kit again." % path)
+    return text if text.endswith("\n") else text + "\n"
+
+
+def read_text(path):
+    try:
+        with open(path, encoding="utf-8") as file:
+            return file.read()
+    except OSError:
+        return ""
+
+
+def write_text(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as file:
+        file.write(text)
+    os.replace(path + ".tmp", path)
+
+
+def replacing_block(text, lines):
+    """`text` with the marked block replaced by `lines` (added at the end when there is none), or taken out when
+    `lines` is None. The same as the app's AgentReporter.replacingBlock."""
+    rest = text
+    start = rest.find(BLOCK_START)
+    if start >= 0:
+        end = rest.find(BLOCK_END, start + len(BLOCK_START))
+        if end >= 0:
+            upper = end + len(BLOCK_END)
+            if upper < len(rest) and rest[upper] == "\n":
+                upper += 1
+            lower = start
+            while lower > 0 and rest[lower - 1] == "\n":
+                lower -= 1
+            rest = rest[:lower] + ("" if lower == 0 else "\n") + rest[upper:]
+    if lines is None:
+        return rest
+    body = lines if lines.endswith("\n") else lines + "\n"
+    kept = "" if not rest.strip() else (rest if rest.endswith("\n") else rest + "\n") + "\n"
+    return kept + BLOCK_START + "\n" + body + BLOCK_END + "\n"
+
+
+def entries(text):
+    return [line for line in text.split("\n") if line.strip() and not line.strip().startswith("#")]
+
+
+def adding_patch(text, lines):
+    """A DeepSeek Harness patch list with the marked entries in it; a new profile's `[]` makes way for them."""
+    rest = replacing_block(text, None)
+    found = entries(rest)
+    if len(found) == 1 and found[0].strip() == "[]":
+        rest = "\n".join(line for line in rest.split("\n") if line.strip() != "[]")
+    return replacing_block(rest, lines)
+
+
+def removing_patch(text):
+    rest = replacing_block(text, None)
+    if entries(rest) or BLOCK_START not in text:
+        return rest
+    return (rest if rest.endswith("\n") or not rest else rest + "\n") + "[]\n"
+
+
+def profile_patches(home):
+    folder = os.path.join(home, "profiles")
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    return [os.path.join(folder, name, "cordis.patch.yml") for name in names
+            if os.path.exists(os.path.join(folder, name, "package.json"))]
+
+
+def patch_lines(home):
+    plugin = os.path.join(home, "tokenmeter", "tokenmeter.mjs")
+    return "- insert:\n    - id: tokenmeter\n      name: '%s'\n      config: {}\n" % plugin
+
+
+def run_hook_script(action, agent, home):
+    environment = dict(os.environ)
+    variable = AGENTS[agent].get("variable")
+    if variable:
+        environment[variable] = home
+    answer = subprocess.run([sys.executable, HOOK_SCRIPT, action, agent], env=environment, capture_output=True, text=True)
+    if answer.returncode != 0:
+        raise Failure(answer.stderr.strip() or "The hook script couldn't change %s's settings." % AGENTS[agent]["title"])
+    return answer.stdout.strip()
+
+
+# -- Actions -----------------------------------------------------------------------------------------------------------
+
+def install(agent, home):
+    spec = AGENTS[agent]
+    if spec.get("hooks"):
+        write_text(HOOK_SCRIPT, source("hooks/tokenmeter_hook.py"))
+        run_hook_script("install", agent, home)
+    for target, path in spec.get("files", []):
+        write_text(os.path.join(home, target), source(path))
+    if spec.get("profiles"):
+        patches = profile_patches(home)
+        if not patches:
+            raise Failure("DeepSeek Harness has no profile yet: run dsh once, then install again.")
+        for patch in patches:
+            write_text(patch, adding_patch(read_text(patch), patch_lines(home)))
+
+
+def remove(agent, home):
+    spec = AGENTS[agent]
+    if spec.get("hooks") and os.path.exists(HOOK_SCRIPT):
+        run_hook_script("remove", agent, home)
+    if spec.get("profiles"):
+        for patch in profile_patches(home):
+            write_text(patch, removing_patch(read_text(patch)))
+    for target, _ in spec.get("files", []):
+        path = os.path.join(home, target)
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def status(agent, home):
+    spec = AGENTS[agent]
+    if not os.path.isdir(home):
+        return "missing"
+    if spec.get("hooks"):
+        if not os.path.exists(HOOK_SCRIPT) or run_hook_script("status", agent, home) != "installed":
+            return "notInstalled"
+    for target, path in spec.get("files", []):
+        installed = read_text(os.path.join(home, target))
+        if not installed:
+            return "notInstalled"
+        if installed != source(path):
+            return "outdated"
+    if spec.get("profiles") and not any(BLOCK_START in read_text(patch) for patch in profile_patches(home)):
+        return "notInstalled"
+    return "installed"
+
+
+def options(argv):
+    """The words and the --name, --home and --reports options."""
+    words, values = [], {}
+    index = 0
+    while index < len(argv):
+        word = argv[index]
+        if word in ("--name", "--home", "--reports"):
+            if index + 1 >= len(argv):
+                raise Failure("%s needs a value." % word)
+            values[word[2:]] = argv[index + 1]
+            index += 2
+            continue
+        if word.startswith(("--name=", "--home=", "--reports=")):
+            key, value = word[2:].split("=", 1)
+            values[key] = value
+        else:
+            words.append(word)
+        index += 1
+    return words, values
+
+
+def main(argv):
+    try:
+        words, values = options(argv)
+        if words[:1] == ["list"]:
+            for agent, spec in AGENTS.items():
+                print("%-18s %s" % (agent, spec["title"]))
+            return 0
+        if len(words) != 2 or words[0] not in ("install", "remove", "status"):
+            print("usage: setup.py install|remove|status <agent> [--name NAME] [--home FOLDER] | list", file=sys.stderr)
+            return 2
+        action, agent = words
+        if agent not in AGENTS:
+            raise Failure("Unknown agent %s; one of %s." % (agent, ", ".join(AGENTS)))
+        home = agent_home(agent, values.get("home"))
+        title = AGENTS[agent]["title"]
+        if action == "status":
+            print(status(agent, home))
+            return 0
+        if action == "remove":
+            remove(agent, home)
+            print("Removed Tokenmeter's reporter from %s." % title)
+            return 0
+        if not os.path.isdir(home):
+            print("%s isn't at %s yet; installing there anyway. Use --home if its folder is somewhere else." % (title, home))
+        reports, machine, place = configure(values.get("name"), values.get("reports"))
+        install(agent, home)
+        if machine:
+            say_hello(agent, reports, machine, place)
+        print("Installed Tokenmeter's reporter for %s in %s." % (title, home))
+        if machine:
+            print("Reports go to %s, signed %s. Tokenmeter shows it under Elsewhere in Settings → Agents." % (reports, machine))
+        print(AGENTS[agent]["after"])
+        return 0
+    except Failure as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+"""##
+
     /// agents/pi/tokenmeter.ts
     static let pi = ##"""
 // Tokenmeter reporter for Pi (the pi coding agent, github.com/badlogic/pi-mono).
@@ -1019,12 +1448,23 @@ if __name__ == "__main__":
 // JSON line per event to ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the
 // Tokenmeter repository. It never reads or sends prompts or replies.
 
+import { readFileSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const AGENT = process.env.TOKENMETER_AGENT || "pi";
-const DIR = process.env.TOKENMETER_REPORTS_DIR || join(homedir(), ".tokenmeter", "reports");
+/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
+ * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
+const SETUP: any = (() => {
+	try {
+		return JSON.parse(readFileSync(join(homedir(), ".tokenmeter", "reporter.json"), "utf8")) || {};
+	} catch {
+		return {};
+	}
+})();
+const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), ".tokenmeter", "reports");
+const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || "";
 const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`);
 
 let ready: Promise<unknown> | undefined;
@@ -1034,7 +1474,7 @@ async function report(event: Record<string, unknown>): Promise<void> {
 	try {
 		ready ??= mkdir(DIR, { recursive: true });
 		await ready;
-		await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`);
+		await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`);
 	} catch {
 		ready = undefined;
 	}
@@ -1197,12 +1637,23 @@ export default function (pi: any) {
 // ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the Tokenmeter repository. It
 // never reads or sends prompts or replies: it reads the request's address and nothing else of it.
 
+import { readFileSync } from "node:fs"
 import { appendFile, mkdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
 const AGENT = process.env.TOKENMETER_AGENT || "opencode"
-const DIR = process.env.TOKENMETER_REPORTS_DIR || join(homedir(), ".tokenmeter", "reports")
+/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
+ * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
+const SETUP: any = (() => {
+  try {
+    return JSON.parse(readFileSync(join(homedir(), ".tokenmeter", "reporter.json"), "utf8")) || {}
+  } catch {
+    return {}
+  }
+})()
+const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), ".tokenmeter", "reports")
+const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || ""
 const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`)
 
 let ready: Promise<unknown> | undefined
@@ -1212,7 +1663,7 @@ async function report(event: Record<string, unknown>): Promise<void> {
   try {
     ready ??= mkdir(DIR, { recursive: true })
     await ready
-    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`)
+    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`)
   } catch {
     ready = undefined
   }
@@ -1447,12 +1898,23 @@ export default {
 // JSON line per event to ~/.tokenmeter/reports/<agent>.jsonl, described in agents/README.md of the Tokenmeter
 // repository.
 
+import { readFileSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const AGENT = process.env.TOKENMETER_AGENT || "openclaw";
-const DIR = process.env.TOKENMETER_REPORTS_DIR || join(homedir(), ".tokenmeter", "reports");
+/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
+ * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
+const SETUP: any = (() => {
+  try {
+    return JSON.parse(readFileSync(join(homedir(), ".tokenmeter", "reporter.json"), "utf8")) || {};
+  } catch {
+    return {};
+  }
+})();
+const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), ".tokenmeter", "reports");
+const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || "";
 const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`);
 
 /** Where OpenClaw's local providers listen when their config names no baseUrl. */
@@ -1473,7 +1935,7 @@ async function report(event: Record<string, unknown>): Promise<void> {
   try {
     ready ??= mkdir(DIR, { recursive: true });
     await ready;
-    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`);
+    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`);
   } catch {
     ready = undefined;
   }
@@ -1699,8 +2161,24 @@ AGENT = os.environ.get("TOKENMETER_AGENT") or "hermes"
 _lock = threading.Lock()
 
 
+def _setup():
+    """What Tokenmeter's setup script wrote where the agent runs in a container, a VM or on another computer: the
+    reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine."""
+    try:
+        with open(os.path.join(os.path.expanduser("~"), ".tokenmeter", "reporter.json"), encoding="utf-8") as file:
+            value = json.load(file)
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+_SETUP = _setup()
+MACHINE = os.environ.get("TOKENMETER_MACHINE") or _SETUP.get("machine") or ""
+
+
 def _file():
-    folder = os.environ.get("TOKENMETER_REPORTS_DIR") or os.path.join(os.path.expanduser("~"), ".tokenmeter", "reports")
+    folder = (os.environ.get("TOKENMETER_REPORTS_DIR") or _SETUP.get("reportsDir")
+              or os.path.join(os.path.expanduser("~"), ".tokenmeter", "reports"))
     return folder, os.path.join(folder, re.sub(r"[^A-Za-z0-9._-]+", "-", AGENT) + ".jsonl")
 
 
@@ -1708,6 +2186,8 @@ def _report(event):
     """Appends one event. Reporting must never disturb the agent, so every failure is swallowed."""
     try:
         line = {"v": 2, "agent": AGENT, "time": int(time.time() * 1000)}
+        if MACHINE:
+            line["machine"] = MACHINE
         line.update({key: value for key, value in event.items() if value is not None and value != ""})
         text = json.dumps(line, separators=(",", ":"))
         if len(text) > 4000:
@@ -1869,12 +2349,23 @@ provides_hooks:
 // ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the Tokenmeter repository. Of
 // each event it reads only names, ids, times and token counts: never a prompt, a reply or a tool's data.
 
+import { readFileSync } from 'node:fs'
 import { appendFile, mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 const AGENT = process.env.TOKENMETER_AGENT || 'deepseek-harness'
-const DIR = process.env.TOKENMETER_REPORTS_DIR || join(homedir(), '.tokenmeter', 'reports')
+/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
+ * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
+const SETUP = (() => {
+  try {
+    return JSON.parse(readFileSync(join(homedir(), '.tokenmeter', 'reporter.json'), 'utf8')) || {}
+  } catch {
+    return {}
+  }
+})()
+const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), '.tokenmeter', 'reports')
+const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || ''
 const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, '-')}.jsonl`)
 
 export const name = 'tokenmeter'
@@ -1886,7 +2377,7 @@ async function report(event) {
   try {
     ready ??= mkdir(DIR, { recursive: true })
     await ready
-    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...event })}\n`)
+    await appendFile(FILE, `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`)
   } catch {
     ready = undefined
   }

@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+# Checks agents/setup.py against a made-up home folder and a made-up shared Tokenmeter folder:
+#   python3 agents/test_setup.py
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+AGENTS = os.path.dirname(os.path.abspath(__file__))
+KIT_FILES = ["setup.py", "hooks/tokenmeter_hook.py", "oh-my-pi/tokenmeter.ts", "pi/tokenmeter.ts", "opencode/tokenmeter.ts",
+             "openclaw/index.ts", "openclaw/package.json", "openclaw/openclaw.plugin.json", "hermes/__init__.py",
+             "hermes/plugin.yaml", "deepseek-harness/tokenmeter.mjs"]
+
+
+class SetupTests(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="tokenmeter-setup-")
+        self.home = os.path.join(self.root, "home")
+        self.share = os.path.join(self.root, "tokenmeter")
+        os.makedirs(self.home)
+        self.kit = self.make_kit(os.path.join(self.share, "kit"))
+        os.makedirs(os.path.join(self.share, "reports"))
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def make_kit(self, folder):
+        for path in KIT_FILES:
+            target = os.path.join(folder, path)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copy(os.path.join(AGENTS, path), target)
+        return folder
+
+    def run_setup(self, *args, kit=None, env=None):
+        environment = {key: value for key, value in os.environ.items()
+                       if key not in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "VIBE_HOME",
+                                      "TOKENMETER_REPORTS_DIR", "TOKENMETER_MACHINE")}
+        environment["HOME"] = self.home
+        environment.update(env or {})
+        return subprocess.run([sys.executable, os.path.join(kit or self.kit, "setup.py")] + list(args),
+                              env=environment, capture_output=True, text=True)
+
+    def read(self, *parts):
+        with open(os.path.join(*parts), encoding="utf-8") as file:
+            return file.read()
+
+    def lines(self, agent):
+        path = os.path.join(self.share, "reports", agent + ".jsonl")
+        return [json.loads(line) for line in self.read(path).splitlines() if line.strip()]
+
+    def test_hook_agent_in_a_container(self):
+        answer = self.run_setup("install", "claude-code", "--name", "dev-box")
+        self.assertEqual(answer.returncode, 0, answer.stderr)
+        settings = json.loads(self.read(self.home, ".claude", "settings.json"))
+        self.assertIn("tokenmeter_hook.py", json.dumps(settings["hooks"]))
+        setup = json.loads(self.read(self.home, ".tokenmeter", "reporter.json"))
+        self.assertEqual(setup["machine"], "dev-box")
+        self.assertEqual(os.path.realpath(setup["reportsDir"]), os.path.realpath(os.path.join(self.share, "reports")))
+        hello = self.lines("claude-code")[-1]
+        self.assertEqual((hello["event"], hello["agent"], hello["machine"]), ("hello", "claude-code", "dev-box"))
+        self.assertIn(hello["place"], ("docker", "container", "vm", "computer"))
+        self.assertEqual(self.run_setup("status", "claude-code").stdout.strip(), "installed")
+
+        # A hook run there signs its lines with the machine's name and writes them to the shared folder.
+        hook = os.path.join(self.home, ".tokenmeter", "agents", "tokenmeter_hook.py")
+        event = json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s1", "cwd": "/work"})
+        subprocess.run([sys.executable, hook, "claude-code"], input=event, text=True,
+                       env={"HOME": self.home, "PATH": os.environ.get("PATH", "")}, check=True)
+        task = self.lines("claude-code")[-1]
+        self.assertEqual((task["event"], task["machine"]), ("task_start", "dev-box"))
+
+        self.assertEqual(self.run_setup("remove", "claude-code").returncode, 0)
+        self.assertNotIn("tokenmeter_hook.py", self.read(self.home, ".claude", "settings.json"))
+
+    def test_plugin_agent_and_its_status(self):
+        self.assertEqual(self.run_setup("status", "oh-my-pi").stdout.strip(), "missing")
+        os.makedirs(os.path.join(self.home, ".omp"))
+        self.assertEqual(self.run_setup("status", "oh-my-pi").stdout.strip(), "notInstalled")
+        self.assertEqual(self.run_setup("install", "oh-my-pi", "--name", "vm1").returncode, 0)
+        installed = self.read(self.home, ".omp", "agent", "extensions", "tokenmeter.ts")
+        self.assertEqual(installed, self.read(AGENTS, "oh-my-pi", "tokenmeter.ts"))
+        self.assertEqual(self.run_setup("status", "oh-my-pi").stdout.strip(), "installed")
+        self.assertEqual(self.run_setup("remove", "oh-my-pi").returncode, 0)
+        self.assertEqual(self.run_setup("status", "oh-my-pi").stdout.strip(), "notInstalled")
+
+    def test_custom_folder(self):
+        custom = os.path.join(self.root, "codex-home")
+        os.makedirs(custom)
+        answer = self.run_setup("install", "codex", "--home", custom, "--name", "box")
+        self.assertEqual(answer.returncode, 0, answer.stderr)
+        self.assertIn("tokenmeter_hook.py", self.read(custom, "hooks.json"))
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".codex", "hooks.json")))
+        # The agent's own variable names the folder just as well.
+        self.assertEqual(self.run_setup("status", "codex", env={"CODEX_HOME": custom}).stdout.strip(), "installed")
+
+    def test_deepseek_profiles(self):
+        profile = os.path.join(self.home, ".dsh", "profiles", "work")
+        os.makedirs(profile)
+        open(os.path.join(profile, "package.json"), "w").close()
+        with open(os.path.join(profile, "cordis.patch.yml"), "w") as file:
+            file.write("[]\n")
+        self.assertEqual(self.run_setup("install", "deepseek-harness", "--name", "box").returncode, 0)
+        patch = self.read(profile, "cordis.patch.yml")
+        self.assertIn("id: tokenmeter", patch)
+        self.assertNotIn("[]", patch)
+        self.assertIn(os.path.join(self.home, ".dsh", "tokenmeter", "tokenmeter.mjs"), patch)
+        self.assertEqual(self.run_setup("remove", "deepseek-harness").returncode, 0)
+        self.assertEqual(self.read(profile, "cordis.patch.yml").strip(), "[]")
+
+    def test_folder_shared_at_home_keeps_the_host_unsigned(self):
+        # The container sees Tokenmeter's folder at its own ~/.tokenmeter: a reporter.json there would sign the
+        # reports of Tokenmeter's own machine too, so none is written.
+        shutil.rmtree(self.share)
+        tokenmeter = os.path.join(self.home, ".tokenmeter")
+        kit = self.make_kit(os.path.join(tokenmeter, "kit"))
+        os.makedirs(os.path.join(tokenmeter, "reports"))
+        answer = self.run_setup("install", "pi", "--name", "box", kit=kit)
+        self.assertEqual(answer.returncode, 0, answer.stderr)
+        self.assertIn("/tokenmeter", answer.stderr)
+        self.assertFalse(os.path.exists(os.path.join(tokenmeter, "reporter.json")))
+
+    def test_unknown_agent(self):
+        answer = self.run_setup("install", "nope")
+        self.assertEqual(answer.returncode, 1)
+        self.assertIn("Unknown agent", answer.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
