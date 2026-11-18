@@ -107,6 +107,13 @@ QtObject {
         request.send(typeof body === "string" ? body : JSON.stringify(body))
     }
 
+    // What Tokenmeter noticed: open findings, the last day's resolved ones, the models still learning their
+    // normal, the Doctor's findings and the sensitivity; see `GET /insights`.
+    property var insights: ({ open: [], recent: [], learning: [], doctor: [], sensitivity: "normal" })
+    function refreshInsights() { get("/insights", function (answer) { backend.insights = answer }) }
+    function markNormal(id) { send("POST", "/insights/normal", { id: id }, function (error, answer) { if (answer) backend.insights = answer }) }
+    function setSensitivity(level) { send("POST", "/insights/sensitivity", { level: level }, function (error, answer) { if (answer) backend.insights = answer }) }
+
     // What coding agents reported lately, and the agents that can be taught to report; see `GET /agents`.
     property var agents: ({ reporters: [], folder: "", waiting: [], replies: [] })
     function refreshAgents() { get("/agents", function (answer) { backend.agents = answer }) }
@@ -342,7 +349,7 @@ QtObject {
         running: backend.running && backend.detailed
         repeat: true
         triggeredOnStart: true
-        onTriggered: { backend.refreshAgents(); backend.refreshDetails(); backend.refreshMachines(); backend.refreshServers() }
+        onTriggered: { backend.refreshAgents(); backend.refreshDetails(); backend.refreshMachines(); backend.refreshServers(); backend.refreshInsights() }
     }
 
     property Timer timer: Timer {

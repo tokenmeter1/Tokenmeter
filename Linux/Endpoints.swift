@@ -54,6 +54,29 @@ extension TokenmeterService {
     @MainActor static func registerFeatureRoutes() {
         let endpoint = StatusEndpoint.shared
 
+        // Insights: what Tokenmeter noticed, the models still learning their normal, and the sensitivity.
+        // Times are ISO 8601, as in `GET /status`.
+        func insights() -> LocalResponse {
+            LocalResponse(body: (try? StatusReport.encode(InsightsReport.current())) ?? Data("{}".utf8))
+        }
+        endpoint.route("GET", "/insights") { _ in insights() }
+        endpoint.route("POST", "/insights/normal") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let id = request.fields["id"] as? String, InsightStore.shared.markNormal(id) else {
+                return .text("Send JSON with the id of an open finding.\n", code: 400)
+            }
+            return insights()
+        }
+        endpoint.route("POST", "/insights/sensitivity") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let level = (request.fields["level"] as? String).flatMap(InsightSensitivity.init(rawValue:)) else {
+                return .text("Send JSON with level: conservative, normal or aggressive.\n", code: 400)
+            }
+            Prefs.defaults.set(level.rawValue, forKey: InsightSensitivity.key)
+            Prefs.defaults.synchronize()
+            return insights()
+        }
+
         endpoint.route("GET", "/settings") { _ in json(SettingsAnswer()) }
         endpoint.route("POST", "/settings") { request in
             if let refusal = refusal(request) { return refusal }

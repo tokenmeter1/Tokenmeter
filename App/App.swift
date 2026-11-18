@@ -58,6 +58,7 @@ struct MainWindow: View {
                     } else {
                         switch store.page {
                         case .home: HomeView()
+                        case .insights: InsightsView()
                         case .usage: UsageView()
                         case .performance: PerformanceView()
                         case .sessions: SessionsView()

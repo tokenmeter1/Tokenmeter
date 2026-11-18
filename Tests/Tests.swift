@@ -55,6 +55,7 @@ enum Tests {
         facilities()
         confidence()
         telemetryCoverage()
+        insights()
         campusScene()
         roomDrawer()
         roomInside()

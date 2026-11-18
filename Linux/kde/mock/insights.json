@@ -1,0 +1,284 @@
+{
+ "sensitivity": "normal",
+ "open": [
+  {
+   "id": "queue|localhost:8080|Qwen3-Coder-30B-A3B-Q4_K_M@1794525801",
+   "rule": "queue|localhost:8080|Qwen3-Coder-30B-A3B-Q4_K_M",
+   "kind": "queue",
+   "state": "open",
+   "priority": 2,
+   "title": "Requests are queuing \u00b7 4 of 4 slots busy",
+   "summary": "3 requests are waiting for a free slot.",
+   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+   "engine": "llama.cpp",
+   "server": "localhost:8080",
+   "source": "engine",
+   "opened": "2026-11-12T22:59:40Z",
+   "updated": "2026-11-12T23:03:21Z",
+   "evidence": {
+    "observed": [
+     {
+      "label": "Requests waiting",
+      "value": "3",
+      "grade": "measured"
+     },
+     {
+      "label": "Slots busy",
+      "value": "4 of 4",
+      "grade": "measured"
+     }
+    ],
+    "calculated": [],
+    "inferred": [],
+    "missing": [],
+    "alternatives": [
+     "A burst that will clear by itself",
+     "A client sending many requests in parallel"
+    ],
+    "asOf": "2026-11-12T23:03:21Z"
+   }
+  },
+  {
+   "id": "slower|192.168.1.20:18000|mtplx-qwen36@1794524820",
+   "rule": "slower|192.168.1.20:18000|mtplx-qwen36",
+   "kind": "slower",
+   "state": "open",
+   "priority": 2,
+   "title": "Slower than its normal by 24%",
+   "summary": "Writing at 7.4 tok/s, against 9.7 tok/s it usually manages.",
+   "model": "mtplx-qwen36-35b-a3b-optimized-balance-fp16",
+   "engine": "MTPLX",
+   "server": "192.168.1.20:18000",
+   "source": "anomaly",
+   "opened": "2026-11-12T22:47:00Z",
+   "updated": "2026-11-12T23:03:21Z",
+   "evidence": {
+    "observed": [
+     {
+      "label": "Writing speed now (median of 14 requests)",
+      "value": "7.4 tok/s",
+      "grade": "measured"
+     }
+    ],
+    "calculated": [
+     {
+      "label": "Its normal (median of 212 requests, the last 6 days)",
+      "value": "9.7 tok/s",
+      "grade": "calculated"
+     },
+     {
+      "label": "Normal range (middle half)",
+      "value": "9.1 to 10.3 tok/s",
+      "grade": "calculated"
+     },
+     {
+      "label": "Gap from normal",
+      "value": "24%",
+      "grade": "calculated"
+     }
+    ],
+    "inferred": [
+     {
+      "label": "Likely contributing factor",
+      "value": "Prompts are 80% longer than usual, and longer contexts write more slowly",
+      "grade": "inferred"
+     }
+    ],
+    "missing": [],
+    "alternatives": [
+     "Another model or program sharing the machine",
+     "The machine slowing down to cool off",
+     "A different quantisation or settings after a reload"
+    ],
+    "asOf": "2026-11-12T23:02:58Z"
+   }
+  },
+  {
+   "id": "cache|localhost:8080|Qwen3-Coder-30B-A3B-Q4_K_M@1794523000",
+   "rule": "cache|localhost:8080|Qwen3-Coder-30B-A3B-Q4_K_M",
+   "kind": "cache",
+   "state": "open",
+   "priority": 1,
+   "title": "The prompt cache stopped helping",
+   "summary": "12% of prompt tokens come from the cache now, against 71% usually.",
+   "model": "Qwen3-Coder-30B-A3B-Q4_K_M",
+   "engine": "llama.cpp",
+   "server": "localhost:8080",
+   "source": "anomaly",
+   "opened": "2026-11-12T22:36:40Z",
+   "updated": "2026-11-12T23:03:21Z",
+   "evidence": {
+    "observed": [
+     {
+      "label": "Prompt tokens now, cached and not",
+      "value": "184K tokens",
+      "grade": "measured"
+     }
+    ],
+    "calculated": [
+     {
+      "label": "Share from the cache now",
+      "value": "12%",
+      "grade": "calculated"
+     },
+     {
+      "label": "Its normal share (the last 9 days)",
+      "value": "71%",
+      "grade": "calculated"
+     }
+    ],
+    "inferred": [
+     {
+      "label": "Likely contributing factor",
+      "value": "The start of each prompt changes between requests, or the cache was cleared",
+      "grade": "inferred"
+     }
+    ],
+    "missing": [
+     "Whether the engine restarted or the context size changed."
+    ],
+    "alternatives": [
+     "A new client or agent that sends different prompts",
+     "A model reload, which empties the cache"
+    ],
+    "asOf": "2026-11-12T23:01:10Z"
+   }
+  }
+ ],
+ "recent": [
+  {
+   "id": "firstToken|x@1",
+   "rule": "firstToken|x",
+   "kind": "firstToken",
+   "state": "resolved",
+   "priority": 1,
+   "title": "First token time above normal by 41%",
+   "summary": "",
+   "model": "gemma-3-27b",
+   "engine": "MTPLX",
+   "server": "192.168.1.20:18000",
+   "source": "anomaly",
+   "opened": "2026-11-12T19:20:00Z",
+   "updated": "2026-11-12T19:34:00Z",
+   "evidence": {
+    "observed": [
+     {
+      "label": "Writing speed now (median of 14 requests)",
+      "value": "7.4 tok/s",
+      "grade": "measured"
+     }
+    ],
+    "calculated": [
+     {
+      "label": "Its normal (median of 212 requests, the last 6 days)",
+      "value": "9.7 tok/s",
+      "grade": "calculated"
+     },
+     {
+      "label": "Normal range (middle half)",
+      "value": "9.1 to 10.3 tok/s",
+      "grade": "calculated"
+     },
+     {
+      "label": "Gap from normal",
+      "value": "24%",
+      "grade": "calculated"
+     }
+    ],
+    "inferred": [
+     {
+      "label": "Likely contributing factor",
+      "value": "Prompts are 80% longer than usual, and longer contexts write more slowly",
+      "grade": "inferred"
+     }
+    ],
+    "missing": [],
+    "alternatives": [
+     "Another model or program sharing the machine",
+     "The machine slowing down to cool off",
+     "A different quantisation or settings after a reload"
+    ],
+    "asOf": "2026-11-12T23:02:58Z"
+   },
+   "resolved": "2026-11-12T19:34:00Z"
+  },
+  {
+   "id": "slower|y@2",
+   "rule": "slower|y",
+   "kind": "slower",
+   "state": "normal",
+   "priority": 1,
+   "title": "Slower than its normal by 17%",
+   "summary": "",
+   "model": "meta-llama/Llama-3.3-70B-Instruct-AWQ",
+   "engine": "vLLM",
+   "server": "localhost:8000",
+   "source": "anomaly",
+   "opened": "2026-11-12T08:10:00Z",
+   "updated": "2026-11-12T08:22:00Z",
+   "evidence": {
+    "observed": [
+     {
+      "label": "Writing speed now (median of 14 requests)",
+      "value": "7.4 tok/s",
+      "grade": "measured"
+     }
+    ],
+    "calculated": [
+     {
+      "label": "Its normal (median of 212 requests, the last 6 days)",
+      "value": "9.7 tok/s",
+      "grade": "calculated"
+     },
+     {
+      "label": "Normal range (middle half)",
+      "value": "9.1 to 10.3 tok/s",
+      "grade": "calculated"
+     },
+     {
+      "label": "Gap from normal",
+      "value": "24%",
+      "grade": "calculated"
+     }
+    ],
+    "inferred": [
+     {
+      "label": "Likely contributing factor",
+      "value": "Prompts are 80% longer than usual, and longer contexts write more slowly",
+      "grade": "inferred"
+     }
+    ],
+    "missing": [],
+    "alternatives": [
+     "Another model or program sharing the machine",
+     "The machine slowing down to cool off",
+     "A different quantisation or settings after a reload"
+    ],
+    "asOf": "2026-11-12T23:02:58Z"
+   },
+   "resolved": "2026-11-12T08:22:00Z"
+  }
+ ],
+ "learning": [
+  {
+   "model": "phi-4",
+   "engine": "llama.cpp",
+   "server": "localhost:8081",
+   "requests": 12,
+   "days": 0.4,
+   "needRequests": 30,
+   "needDays": 3
+  }
+ ],
+ "doctor": [
+  {
+   "id": "queue|Qwen3",
+   "kind": "queue",
+   "severity": 2,
+   "title": "Requests are waiting for a slot",
+   "evidence": "",
+   "advice": "",
+   "subject": "Qwen3-Coder-30B-A3B-Q4_K_M"
+  }
+ ]
+}
