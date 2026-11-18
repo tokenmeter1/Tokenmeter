@@ -193,8 +193,8 @@ private struct SpeculationPanel: View {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(0..<count, id: \.self) { index in depthRow(index) }
                 HStack(spacing: 12) {
-                    legend("accepted", .blue)
-                    legend("drafted, not accepted", .blue.opacity(0.3))
+                    legend("accepted", Tone.blue)
+                    legend("drafted, not accepted", Tone.blue.opacity(0.3))
                     if !speculation.acceptProbabilityByDepth.isEmpty {
                         Spacer()
                         Text("thin bar = mean accept probability").font(.caption2).foregroundStyle(.secondary)
@@ -223,8 +223,8 @@ private struct SpeculationPanel: View {
             if let share {
                 GeometryReader { geometry in
                     ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 3).fill(Color.blue.opacity(0.3))
-                        RoundedRectangle(cornerRadius: 3).fill(Color.blue).frame(width: geometry.size.width * min(1, share))
+                        RoundedRectangle(cornerRadius: 3).fill(Tone.blue.opacity(0.3))
+                        RoundedRectangle(cornerRadius: 3).fill(Tone.blue).frame(width: geometry.size.width * min(1, share))
                     }
                 }
                 .frame(height: 16)
@@ -232,7 +232,7 @@ private struct SpeculationPanel: View {
             if let probability {
                 HStack(spacing: 8) {
                     Text("mean accept probability").font(.caption2).foregroundStyle(.secondary)
-                    ProgressView(value: min(1, max(0, probability))).tint(.blue)
+                    ProgressView(value: min(1, max(0, probability))).tint(Tone.blue)
                     Text(percent(probability)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
@@ -250,7 +250,7 @@ private struct SpeculationPanel: View {
         let values = speculation.recentAcceptance
         return VStack(alignment: .leading, spacing: 6) {
             Text("Acceptance rate, recent requests").font(.caption.weight(.medium))
-            Sparkline(values: values, tint: .blue, domain: 0...1)
+            Sparkline(values: values, tint: Tone.blue, domain: 0...1)
             Text("last \(values.count) requests · min \(percent(values.min() ?? 0)) · max \(percent(values.max() ?? 0))")
                 .font(.caption2).foregroundStyle(.secondary)
         }
@@ -300,18 +300,18 @@ private struct ContextWindowPanel: View {
                 Text(compactTokens(used)).font(.system(size: 24, weight: .semibold, design: .rounded)).monospacedDigit()
                 Text("/ \(shortTokens(window)) tok").font(.caption).foregroundStyle(.secondary)
             }
-            ProgressView(value: min(1, Double(used) / Double(window))).tint(.blue)
+            ProgressView(value: min(1, Double(used) / Double(window))).tint(Tone.blue)
             HStack {
                 Text(String(format: "%.1f%% used", Double(used) / Double(window) * 100))
                 Spacer()
                 Text("\(window.formatted()) max")
             }
             .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-            StackedBar(parts: [(Double(request.cached), .blue), (Double(fresh), .green), (Double(request.output), .orange)])
+            StackedBar(parts: [(Double(request.cached), Tone.blueSoft), (Double(fresh), Tone.blue), (Double(request.output), Tone.violet)])
             HStack(spacing: 10) {
-                key("cached", compactTokens(request.cached), .blue)
-                key("fresh prefill", compactTokens(fresh), .green)
-                key("reply", compactTokens(request.output), .orange)
+                key("cached", compactTokens(request.cached), Tone.blueSoft)
+                key("fresh prefill", compactTokens(fresh), Tone.blue)
+                key("reply", compactTokens(request.output), Tone.violet)
             }
             if let messages = request.messages {
                 DetailRow(label: "Messages", value: messages.formatted())
@@ -356,7 +356,7 @@ private struct StackedBar: View {
 
 private struct DecodeBreakdownPanel: View {
     let shares: [EngineExtras.TimeShare]
-    private static let colors: [Color] = [.blue, .green, .orange, .purple, .pink, .teal, .gray]
+    private static let colors = Tone.series
 
     var body: some View {
         let total = shares.map(\.seconds).reduce(0, +)
@@ -401,16 +401,16 @@ private struct CachePanel: View {
         VStack(alignment: .leading, spacing: 8) {
             PanelTitle(text: "KV Cache")
             HStack(spacing: 6) {
-                if let source = cache.source { Badge(text: "\(source.uppercased()) CACHE", color: .blue) }
-                if let hit = cache.hit { Badge(text: hit ? "SESSION HIT" : "MISS", color: hit ? .green : .orange) }
-                if cache.ssdHit == true { Badge(text: "SSD HIT", color: .green) }
+                if let source = cache.source { Badge(text: "\(source.uppercased()) CACHE", color: Tone.blue) }
+                if let hit = cache.hit { Badge(text: hit ? "SESSION HIT" : "MISS", color: hit ? Tone.green : Tone.amber) }
+                if cache.ssdHit == true { Badge(text: "SSD HIT", color: Tone.green) }
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in DetailRow(label: row.0, value: row.1) }
             if let used = cache.diskBytes, let limit = cache.diskLimitBytes, limit > 0 {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("SSD cache").font(.caption).foregroundStyle(.secondary)
                     HStack(spacing: 8) {
-                        ProgressView(value: min(1, used / limit)).tint(.purple)
+                        ProgressView(value: min(1, used / limit)).tint(Tone.blue)
                         Text(String(format: "%.1f / %.0f GB", used / 1_073_741_824, limit / 1_073_741_824)).font(.caption.monospacedDigit()).fixedSize()
                     }
                 }
@@ -432,13 +432,13 @@ private struct ToolParsingPanel: View {
                     Text(String(format: "%.1f%%", share * 100)).font(.system(size: 24, weight: .semibold, design: .rounded)).monospacedDigit()
                     Text("clean").font(.caption).foregroundStyle(.secondary)
                 }
-                StackedBar(parts: [(Double(parsing.clean), .green), (Double(parsing.fallback), .red)])
+                StackedBar(parts: [(Double(parsing.clean), Tone.green), (Double(parsing.fallback), Tone.red)])
             }
-            DetailRow(label: "Clean parses", value: parsing.clean.formatted(), tint: .green)
-            DetailRow(label: "Fallback parses", value: parsing.fallback.formatted(), tint: .red)
-            if parsing.unknownTool > 0 { DetailRow(label: "Unknown tool name", value: parsing.unknownTool.formatted(), tint: .red) }
-            if parsing.malformed > 0 { DetailRow(label: "Malformed call", value: parsing.malformed.formatted(), tint: .red) }
-            if parsing.unclosed > 0 { DetailRow(label: "Unclosed call", value: parsing.unclosed.formatted(), tint: .red) }
+            DetailRow(label: "Clean parses", value: parsing.clean.formatted(), tint: Tone.green)
+            DetailRow(label: "Fallback parses", value: parsing.fallback.formatted(), tint: Tone.red)
+            if parsing.unknownTool > 0 { DetailRow(label: "Unknown tool name", value: parsing.unknownTool.formatted(), tint: Tone.red) }
+            if parsing.malformed > 0 { DetailRow(label: "Malformed call", value: parsing.malformed.formatted(), tint: Tone.red) }
+            if parsing.unclosed > 0 { DetailRow(label: "Unclosed call", value: parsing.unclosed.formatted(), tint: Tone.red) }
         }
     }
 }

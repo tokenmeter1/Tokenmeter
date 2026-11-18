@@ -147,8 +147,8 @@ Flickable {
                     Chip {
                         onDark: true
                         text: page.gizmo ? page.gizmo.moodTitle : ""
-                        tint: !page.gizmo || page.gizmo.mood === "bored" ? Qt.rgba(1, 1, 1, 0.7) : page.gizmo.mood === "content" ? page.colors.green
-                            : page.gizmo.mood === "busy" ? page.colors.blue : page.gizmo.mood === "concerned" ? page.colors.orange : "#ef4444"
+                        tint: !page.gizmo || page.gizmo.mood === "bored" ? Qt.rgba(1, 1, 1, 0.7) : page.gizmo.mood === "content" ? Format.darkTones.green
+                            : page.gizmo.mood === "busy" ? Format.darkTones.violet : page.gizmo.mood === "concerned" ? Format.darkTones.amber : Format.darkTones.red
                     }
                     Chip { onDark: true; text: page.gizmo ? page.gizmo.stars : ""; tint: page.colors.gold }
                 }

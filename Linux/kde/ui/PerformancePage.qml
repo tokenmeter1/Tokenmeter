@@ -182,7 +182,7 @@ Flickable {
                                 lines[point.model].push({ t: Usage.dateOf(point.day).getTime() / 1000, v: point.speed })
                             }
                             return names.map(function (name, index) {
-                                return { name: name, color: Format.palette[index % Format.palette.length], points: lines[name] }
+                                return { name: name, color: Format.series(palette.window)[index % 8], points: lines[name] }
                             })
                         }
                     }

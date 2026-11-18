@@ -333,7 +333,7 @@ struct AgentActivityCard: View {
                                 Text(r.ttftMs.map { $0 >= 1000 ? String(format: "%.1fs", $0 / 1000) : String(format: "%.0fms", $0) } ?? "—")
                                 Text(r.tokensPerSecond.map { String(format: "%.1f", $0) } ?? "—").fontWeight(.semibold)
                                 Text(r.error.isEmpty ? (r.stop.isEmpty ? "—" : r.stop) : "error").lineLimit(1)
-                                    .foregroundStyle(r.error.isEmpty ? Color.primary : Color.red)
+                                    .foregroundStyle(r.error.isEmpty ? Color.primary : Tone.red)
                                     .help(r.error).gridColumnAlignment(.leading)
                             }
                         }

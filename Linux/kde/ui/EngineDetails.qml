@@ -9,6 +9,8 @@ import "Format.js" as Format
 // only when the engine reports its figures.
 Card {
     id: details
+    // The state colours, light or dark as the desktop is.
+    readonly property var tones: Format.tones(palette.window)
     property var server
     // Where the folded cards are kept; without one the card can't fold.
     property var backend: null
@@ -141,25 +143,25 @@ Card {
                                 }
                                 StackedBar {
                                     Layout.fillWidth: true; barHeight: 16; visible: depthRow.d > 0
-                                    parts: [{ value: depthRow.a, color: "#2f6fd6" }, { value: Math.max(0, depthRow.d - depthRow.a), color: "#a9c4f0" }]
+                                    parts: [{ value: depthRow.a, color: details.tones.blue }, { value: Math.max(0, depthRow.d - depthRow.a), color: details.tones.blueSoft }]
                                 }
                                 Meter {
                                     Layout.fillWidth: true; visible: depthRow.p !== null
-                                    title: "mean accept probability"; fraction: depthRow.p || 0; value: details.percent(depthRow.p || 0); tint: "#2f6fd6"
+                                    title: "mean accept probability"; fraction: depthRow.p || 0; value: details.percent(depthRow.p || 0); tint: details.tones.blue
                                 }
                             }
                         }
                         Row {
                             spacing: 12
-                            Key { label: "accepted"; value: ""; tint: "#2f6fd6" }
-                            Key { label: "drafted, not accepted"; value: ""; tint: "#a9c4f0" }
+                            Key { label: "accepted"; value: ""; tint: details.tones.blue }
+                            Key { label: "drafted, not accepted"; value: ""; tint: details.tones.blueSoft }
                         }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; spacing: 6
                         visible: spec.recent.length > 1
                         Label { text: "Acceptance rate, recent requests"; font.pixelSize: 12; font.weight: Font.Medium }
-                        Sparkline { Layout.fillWidth: true; values: spec.recent; maximum: 1; tint: "#2f6fd6" }
+                        Sparkline { Layout.fillWidth: true; values: spec.recent; maximum: 1; tint: details.tones.blue }
                         Label {
                             font.pixelSize: 10; opacity: 0.6
                             readonly property var r: spec.recent
@@ -228,16 +230,16 @@ Card {
                     readonly property int fresh: Math.max(0, r.prompt - r.cached)
                     Title { text: "Context Window" }
                     Row { spacing: 4; Big { id: used; text: Format.compactTokens(context.used) } Label { text: "/ " + Format.shortTokens(context.window) + " tok"; opacity: 0.6; anchors.baseline: used.baseline } }
-                    Meter { Layout.fillWidth: true; title: (parent.used / parent.window * 100).toFixed(1) + "% used of " + Format.grouped(parent.window); fraction: parent.used / parent.window; tint: "#2f6fd6" }
+                    Meter { Layout.fillWidth: true; title: (parent.used / parent.window * 100).toFixed(1) + "% used of " + Format.grouped(parent.window); fraction: parent.used / parent.window; tint: details.tones.blue }
                     StackedBar {
                         Layout.fillWidth: true
-                        parts: [{ value: parent.r.cached, color: "#2f6fd6" }, { value: parent.fresh, color: "#16a34a" }, { value: parent.r.output, color: "#f59e0b" }]
+                        parts: [{ value: parent.r.cached, color: details.tones.blueSoft }, { value: parent.fresh, color: details.tones.blue }, { value: parent.r.output, color: details.tones.violet }]
                     }
                     Flow {
                         Layout.fillWidth: true; spacing: 10
-                        Key { label: "cached"; value: Format.compactTokens(context.r.cached); tint: "#2f6fd6" }
-                        Key { label: "fresh prefill"; value: Format.compactTokens(context.fresh); tint: "#16a34a" }
-                        Key { label: "reply"; value: Format.compactTokens(context.r.output); tint: "#f59e0b" }
+                        Key { label: "cached"; value: Format.compactTokens(context.r.cached); tint: details.tones.blueSoft }
+                        Key { label: "fresh prefill"; value: Format.compactTokens(context.fresh); tint: details.tones.blue }
+                        Key { label: "reply"; value: Format.compactTokens(context.r.output); tint: details.tones.violet }
                     }
                     Row2 { visible: Format.has(parent.r.messages); label: "Messages"; value: String(parent.r.messages) }
                     Row2 { visible: Format.has(parent.r.thinkingTokens); label: "Thinking tokens"; value: Format.grouped(parent.r.thinkingTokens || 0) }
@@ -248,7 +250,7 @@ Card {
                 ColumnLayout {
                     id: split
                     width: parent.width; spacing: 8
-                    readonly property var colors: ["#2f6fd6", "#16a34a", "#f59e0b", "#a855f7", "#ec4899", "#14b8a6", "#8b8b8b"]
+                    readonly property var colors: Format.series(palette.window)
                     readonly property real total: details.breakdown.reduce(function (sum, p) { return sum + p.seconds }, 0)
                     Title { text: "Verify-Time Breakdown" }
                     Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6; text: "Where the latest request's decoding went, as a share of the measured parts (they can overlap the wall clock)" }
@@ -277,9 +279,9 @@ Card {
                         Repeater {
                             model: {
                                 var c = cachePanel.c, chips = []
-                                if (c.source) chips.push({ text: c.source.toUpperCase() + " CACHE", color: "#2f6fd6" })
-                                if (Format.has(c.hit)) chips.push(c.hit ? { text: "SESSION HIT", color: "#16a34a" } : { text: "MISS", color: "#f59e0b" })
-                                if (c.ssdHit === true) chips.push({ text: "SSD HIT", color: "#16a34a" })
+                                if (c.source) chips.push({ text: c.source.toUpperCase() + " CACHE", color: details.tones.blue })
+                                if (Format.has(c.hit)) chips.push(c.hit ? { text: "SESSION HIT", color: details.tones.green } : { text: "MISS", color: details.tones.amber })
+                                if (c.ssdHit === true) chips.push({ text: "SSD HIT", color: details.tones.green })
                                 return chips
                             }
                             Rectangle {
@@ -313,7 +315,7 @@ Card {
                     Meter {
                         Layout.fillWidth: true
                         visible: Format.has(cachePanel.c.diskBytes) && cachePanel.c.diskLimitBytes > 0
-                        title: "SSD cache"; tint: "#a855f7"
+                        title: "SSD cache"; tint: details.tones.blue
                         fraction: cachePanel.c.diskLimitBytes > 0 ? cachePanel.c.diskBytes / cachePanel.c.diskLimitBytes : 0
                         value: cachePanel.c.diskLimitBytes > 0 ? (cachePanel.c.diskBytes / 1073741824).toFixed(1) + " / " + (cachePanel.c.diskLimitBytes / 1073741824).toFixed(0) + " GB" : ""
                     }
@@ -332,12 +334,12 @@ Card {
                         Big { id: clean; text: tools.total > 0 ? (tools.p.clean / tools.total * 100).toFixed(1) + "%" : "—" }
                         Label { text: "clean"; opacity: 0.6; anchors.baseline: clean.baseline }
                     }
-                    StackedBar { Layout.fillWidth: true; parts: [{ value: parent.p.clean, color: "#16a34a" }, { value: parent.p.fallback, color: "#ef4444" }] }
-                    Row2 { label: "Clean parses"; value: Format.grouped(parent.p.clean); tint: "#16a34a" }
-                    Row2 { label: "Fallback parses"; value: Format.grouped(parent.p.fallback); tint: "#ef4444" }
-                    Row2 { visible: parent.p.unknownTool > 0; label: "Unknown tool name"; value: String(parent.p.unknownTool || 0); tint: "#ef4444" }
-                    Row2 { visible: parent.p.malformed > 0; label: "Malformed call"; value: String(parent.p.malformed || 0); tint: "#ef4444" }
-                    Row2 { visible: parent.p.unclosed > 0; label: "Unclosed call"; value: String(parent.p.unclosed || 0); tint: "#ef4444" }
+                    StackedBar { Layout.fillWidth: true; parts: [{ value: parent.p.clean, color: details.tones.green }, { value: parent.p.fallback, color: details.tones.red }] }
+                    Row2 { label: "Clean parses"; value: Format.grouped(parent.p.clean); tint: details.tones.green }
+                    Row2 { label: "Fallback parses"; value: Format.grouped(parent.p.fallback); tint: details.tones.red }
+                    Row2 { visible: parent.p.unknownTool > 0; label: "Unknown tool name"; value: String(parent.p.unknownTool || 0); tint: details.tones.red }
+                    Row2 { visible: parent.p.malformed > 0; label: "Malformed call"; value: String(parent.p.malformed || 0); tint: details.tones.red }
+                    Row2 { visible: parent.p.unclosed > 0; label: "Unclosed call"; value: String(parent.p.unclosed || 0); tint: details.tones.red }
                 }
             }
         }

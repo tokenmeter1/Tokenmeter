@@ -94,8 +94,8 @@ struct HistoryCards: View {
 
     @ViewBuilder private func verdict(_ verdict: String) -> some View {
         switch verdict {
-        case "better": Text("Better").foregroundStyle(.green)
-        case "worse": Text("Worse").foregroundStyle(.red)
+        case "better": Text("Better").foregroundStyle(Tone.green)
+        case "worse": Text("Worse").foregroundStyle(Tone.red)
         case "same": Text("No real difference").foregroundStyle(.secondary)
         case "few": Text("Too few requests").foregroundStyle(.secondary)
         default: Text("Not judged").foregroundStyle(.secondary)
@@ -172,12 +172,13 @@ struct SpeedOverTime: View {
     @Binding var model: String
     @Binding var overlay: HistoryOverlay
 
-    static let markerColor = Color(red: 0.93, green: 0.28, blue: 0.6)
-    static let overlayColor = Color.purple
+    static let markerColor = Tone.pink
+    /// What the Mac was doing is drawn over the bars, so it takes the ink colour and no state's.
+    static let overlayColor = Color.primary.opacity(0.85)
     static let phases: [(String, String, Color, KeyPath<PhaseHistory.Bucket, Double?>)] = [
-        ("queue", "Waiting in line", .orange, \.queue),
-        ("prefill", "Reading the prompt", .blue, \.prefill),
-        ("decode", "Writing the reply", .green, \.decode),
+        ("queue", "Waiting in line", Tone.grey, \.queue),
+        ("prefill", "Reading the prompt", Tone.blue, \.prefill),
+        ("decode", "Writing the reply", Tone.violet, \.decode),
     ]
 
     static func stamp(_ date: Date, hours: Bool) -> String {

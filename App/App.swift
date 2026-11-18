@@ -93,7 +93,7 @@ struct MainWindow: View {
     private var sidebarFooter: some View {
         let online = monitor.servers.filter(\.isUp)
         return HStack(spacing: 8) {
-            Circle().fill(online.isEmpty ? Color.secondary.opacity(0.5) : .green).frame(width: 8, height: 8)
+            Circle().fill(online.isEmpty ? Color.secondary.opacity(0.5) : Tone.green).frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 1) {
                 Text(online.count == 1 ? online[0].model : online.isEmpty ? "No Server Running" : "\(online.count) Servers Online")
                     .font(.caption.weight(.medium)).lineLimit(1)

@@ -7,6 +7,8 @@ import "Format.js" as Format
 // `machine` is one entry of `GET /machines`: { address, online, seen, report }.
 Card {
     id: card
+    // The state colours, light or dark as the desktop is.
+    readonly property var tones: Format.tones(palette.window)
     property var machine
     readonly property var report: machine.report || null
     readonly property bool online: machine.online === true && report !== null
@@ -27,9 +29,9 @@ Card {
                 }
             }
             Rectangle {
-                radius: height / 2; color: card.online ? "#3fb950" : "#8b8b8b"
+                radius: height / 2; color: card.online ? card.tones.green : card.tones.grey
                 implicitWidth: state.implicitWidth + 18; implicitHeight: state.implicitHeight + 6
-                Label { id: state; anchors.centerIn: parent; text: card.online ? "Online" : "No Answer"; color: "white"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                Label { id: state; anchors.centerIn: parent; text: card.online ? "Online" : "No Answer"; color: card.tones.onTone; font.pixelSize: 11; font.weight: Font.DemiBold }
             }
         }
 
@@ -55,7 +57,7 @@ Card {
         Meter {
             Layout.fillWidth: true
             visible: card.online && Format.has(card.report.system.gpuPercent)
-            title: "GPU"; tint: "#f59e0b"
+            title: "GPU"; tint: card.tones.violet
             fraction: card.online ? (card.report.system.gpuPercent || 0) / 100 : 0
             value: card.online && Format.has(card.report.system.gpuPercent) ? card.report.system.gpuPercent.toFixed(0) + "%" : ""
         }
@@ -66,7 +68,7 @@ Card {
             readonly property real used: card.online ? total - (card.report.system.memoryAvailableGB || 0) : 0
             readonly property int pressure: card.online ? card.report.system.memoryPressure || 0 : 0
             visible: total > 0
-            title: "Memory"; tint: pressure >= 4 ? "#ef4444" : pressure >= 2 ? "#f59e0b" : "#a855f7"
+            title: "Memory"; tint: pressure >= 4 ? card.tones.red : pressure >= 2 ? card.tones.amber : card.tones.pink
             fraction: total > 0 ? used / total : 0
             value: used.toFixed(0) + " of " + total.toFixed(0) + " GB"
         }
@@ -78,7 +80,7 @@ Card {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
-                    Rectangle { width: 7; height: 7; radius: 3.5; color: modelData.status === "online" ? "#3fb950" : "#8b8b8b" }
+                    Rectangle { width: 7; height: 7; radius: 3.5; color: modelData.status === "online" ? card.tones.green : card.tones.grey }
                     Label { Layout.fillWidth: true; text: modelData.model || "No model"; font.pixelSize: 11; elide: Text.ElideMiddle }
                     Label {
                         font.pixelSize: 11; font.family: "monospace"; opacity: 0.7

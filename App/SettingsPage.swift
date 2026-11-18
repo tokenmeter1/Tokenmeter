@@ -163,7 +163,7 @@ struct GeneralSettings: View {
                         }
                     }
                 }
-                if let problem = endpoint.problem { Text(problem).font(.caption).foregroundStyle(.red) }
+                if let problem = endpoint.problem { Text(problem).font(.caption).foregroundStyle(Tone.red) }
             } header: {
                 Text("Status Endpoint")
             } footer: {
@@ -203,7 +203,7 @@ struct GeneralSettings: View {
                                 .buttonStyle(.borderless)
                             Button { proxy.remove(route.id) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
                         }
-                        if let problem = proxy.problems[route.id] { Text(problem).font(.caption).foregroundStyle(.red) }
+                        if let problem = proxy.problems[route.id] { Text(problem).font(.caption).foregroundStyle(Tone.red) }
                     }
                 }
                 HStack {

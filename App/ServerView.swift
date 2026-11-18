@@ -29,7 +29,7 @@ private struct ServerRow: View {
         HStack(spacing: 2) {
             Label(title, systemImage: "server.rack").lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 4)
-            Circle().fill(online ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
+            Circle().fill(online ? Tone.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
                 .accessibilityLabel(online ? "Online" : "Not answering")
         }
         .contentShape(Rectangle())
@@ -322,19 +322,19 @@ private struct PowerCard: View {
                     Figure(title: "Today", value: energyText(today))
                     if let cost = cost(today) { Figure(title: "Cost Today", value: cost) }
                 }
-                StackedBar(parts: [.init(name: "CPU", value: power.cpu ?? 0, color: .blue),
-                                   .init(name: "GPU", value: power.gpu ?? 0, color: .orange),
-                                   .init(name: "Neural Engine", value: power.neuralEngine ?? 0, color: .pink)])
-                Legend(entries: [power.cpu.map { Legend.Entry(name: "CPU \(wattsText($0))", color: .blue) },
-                                 power.gpu.map { Legend.Entry(name: "GPU \(wattsText($0))", color: .orange) },
-                                 power.neuralEngine.map { Legend.Entry(name: "Neural Engine \(wattsText($0))", color: .pink) }].compactMap { $0 })
-                MachineChart(samples: samples, lines: [.init(name: "Total", color: .green) { $0.watts },
-                                                       .init(name: "CPU", color: .blue) { $0.cpuWatts },
-                                                       .init(name: "GPU", color: .orange) { $0.gpuWatts }],
+                StackedBar(parts: [.init(name: "CPU", value: power.cpu ?? 0, color: Tone.blue),
+                                   .init(name: "GPU", value: power.gpu ?? 0, color: Tone.violet),
+                                   .init(name: "Neural Engine", value: power.neuralEngine ?? 0, color: Tone.lilac)])
+                Legend(entries: [power.cpu.map { Legend.Entry(name: "CPU \(wattsText($0))", color: Tone.blue) },
+                                 power.gpu.map { Legend.Entry(name: "GPU \(wattsText($0))", color: Tone.violet) },
+                                 power.neuralEngine.map { Legend.Entry(name: "Neural Engine \(wattsText($0))", color: Tone.lilac) }].compactMap { $0 })
+                MachineChart(samples: samples, lines: [.init(name: "Total", color: Tone.slate) { $0.watts },
+                                                       .init(name: "CPU", color: Tone.blue) { $0.cpuWatts },
+                                                       .init(name: "GPU", color: Tone.violet) { $0.gpuWatts }],
                              span: span, unit: " W")
                 Text("Energy by Day").font(.caption).foregroundStyle(.secondary)
                 Chart(week) { day in
-                    BarMark(x: .value("Day", day.label), y: .value("Wh", day.wattHours)).foregroundStyle(Color.green.opacity(0.8))
+                    BarMark(x: .value("Day", day.label), y: .value("Wh", day.wattHours)).foregroundStyle(Tone.indigo.opacity(0.8))
                 }
                 .chartXScale(domain: week.map(\.label))
                 .frame(height: 100)
@@ -371,7 +371,7 @@ private struct CPUCard: View {
                 if let load = cpu.load { Figure(title: "Load (1, 5, 15 min)", value: load.map { String(format: "%.2f", $0) }.joined(separator: "  ")) }
                 if let mhz = cpu.mhz { Figure(title: "Clock", value: String(format: "%.2f GHz", mhz / 1000)) }
             }
-            MachineChart(samples: samples, lines: [.init(name: "CPU", color: .blue) { $0.cpu }], span: span, maximum: 100, unit: "%")
+            MachineChart(samples: samples, lines: [.init(name: "CPU", color: Tone.blue) { $0.cpu }], span: span, maximum: 100, unit: "%")
             Text("\(cpu.cores.count) cores" + (info.performanceCores.map { p in " · \(p) performance, \(info.efficiencyCores ?? 0) efficiency" } ?? ""))
                 .font(.caption).foregroundStyle(.secondary)
             HStack(alignment: .bottom, spacing: 2) {
@@ -379,7 +379,7 @@ private struct CPUCard: View {
                     let efficiency = cpu.kinds?[safe: index] == "E"
                     ZStack(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 2).fill(Color.secondary.opacity(0.15))
-                        RoundedRectangle(cornerRadius: 2).fill(efficiency ? Color.blue.opacity(0.45) : Color.blue)
+                        RoundedRectangle(cornerRadius: 2).fill(efficiency ? Tone.blue.opacity(0.45) : Tone.blue)
                             .frame(height: 56 * max(0, min(1, load / 100)))
                     }
                     .frame(maxWidth: .infinity).frame(height: 56)
@@ -420,12 +420,12 @@ private struct GPUCard: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(gpu.memoryTotalGB == nil ? "Memory in Use by the GPU (shared)" : "Graphics Memory").font(.caption).foregroundStyle(.secondary)
                         HStack(spacing: 10) {
-                            ProgressView(value: total > 0 ? max(0, min(1, used / total)) : 0).tint(.orange)
+                            ProgressView(value: total > 0 ? max(0, min(1, used / total)) : 0).tint(Tone.violet)
                             Text("\(gbText(used)) of \(gbText(total))").font(.caption.monospacedDigit()).fixedSize()
                         }
                     }
                 }
-                MachineChart(samples: samples, lines: [.init(name: "GPU", color: .orange) { $0.gpu }], span: span, maximum: 100, unit: "%")
+                MachineChart(samples: samples, lines: [.init(name: "GPU", color: Tone.violet) { $0.gpu }], span: span, maximum: 100, unit: "%")
             } else {
                 Text("This machine reports no GPU figures.").font(.callout).foregroundStyle(.secondary)
             }
@@ -442,20 +442,20 @@ private struct MemoryCard: View {
 
     var body: some View {
         let parts: [StackedBar.Part] = [
-            memory.appGB.map { .init(name: "Apps", value: $0, color: .purple) },
-            memory.wiredGB.map { .init(name: "Wired", value: $0, color: .blue) },
-            memory.compressedGB.map { .init(name: "Compressed", value: $0, color: .pink) },
-            memory.cachedGB.map { .init(name: "Cached Files", value: $0, color: .teal) }
+            memory.appGB.map { .init(name: "Apps", value: $0, color: Tone.pink) },
+            memory.wiredGB.map { .init(name: "Wired", value: $0, color: Tone.blue) },
+            memory.compressedGB.map { .init(name: "Compressed", value: $0, color: Tone.indigo) },
+            memory.cachedGB.map { .init(name: "Cached Files", value: $0, color: Tone.slate) }
         ].compactMap { $0 }.filter { $0.value > 0.05 }
         let listed = parts.reduce(0) { $0 + $1.value }
-        let tint: Color = memory.pressure >= 4 ? .red : memory.pressure >= 2 ? .orange : .green
+        let tint: Color = memory.pressure >= 4 ? Tone.red : memory.pressure >= 2 ? Tone.amber : Tone.green
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 CardTitle(title: "Memory")
                 Spacer()
                 Text("\(pressureName(memory.pressure)) pressure").font(.caption.weight(.semibold))
                     .padding(.horizontal, 8).padding(.vertical, 2)
-                    .background(Capsule().fill(tint.opacity(0.85))).foregroundStyle(.white)
+                    .background(Capsule().fill(tint.opacity(0.85))).foregroundStyle(Tone.onTone)
             }
             HStack(spacing: 20) {
                 Figure(title: "In Use", value: gbText(memory.usedGB), large: true)
@@ -469,13 +469,13 @@ private struct MemoryCard: View {
                     Text("Swap").font(.caption).foregroundStyle(.secondary)
                     HStack(spacing: 10) {
                         ProgressView(value: (memory.swapTotalGB ?? 0) > 0 ? min(1, memory.swapUsedGB / memory.swapTotalGB!) : 0)
-                            .tint(memory.swapUsedGB > 1 ? .orange : .gray)
+                            .tint(memory.swapUsedGB > 1 ? Tone.amber : Tone.grey)
                         Text(gbText(memory.swapUsedGB) + (memory.swapTotalGB.map { " of \(gbText($0))" } ?? ""))
                             .font(.caption.monospacedDigit()).fixedSize()
                     }
                 }
             }
-            MachineChart(samples: samples, lines: [.init(name: "Memory", color: .purple) { $0.memory }], span: span, maximum: 100, unit: "%")
+            MachineChart(samples: samples, lines: [.init(name: "Memory", color: Tone.pink) { $0.memory }], span: span, maximum: 100, unit: "%")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
@@ -495,7 +495,7 @@ private struct ThermalsCard: View {
                 if let throttling = thermals.throttling {
                     Text(throttling ? "Throttling" : "Not throttling").font(.caption.weight(.semibold))
                         .padding(.horizontal, 8).padding(.vertical, 2)
-                        .background(Capsule().fill((throttling ? Color.red : Color.green).opacity(0.85))).foregroundStyle(.white)
+                        .background(Capsule().fill((throttling ? Tone.red : Tone.green).opacity(0.85))).foregroundStyle(Tone.onTone)
                 }
             }
             HStack(spacing: 20) {
@@ -506,7 +506,7 @@ private struct ThermalsCard: View {
             if thermals.cpu == nil && thermals.gpu == nil {
                 Text("No temperature sensors can be read on this machine.").font(.callout).foregroundStyle(.secondary)
             } else {
-                MachineChart(samples: samples, lines: [.init(name: "CPU", color: .red) { $0.cpuTemp }, .init(name: "GPU", color: .orange) { $0.gpuTemp }],
+                MachineChart(samples: samples, lines: [.init(name: "CPU", color: Tone.blue) { $0.cpuTemp }, .init(name: "GPU", color: Tone.violet) { $0.gpuTemp }],
                              span: span, unit: "°")
             }
         }
@@ -529,7 +529,7 @@ private struct DiskNetworkCard: View {
                     Text("Free space where your home folder is").font(.caption).foregroundStyle(.secondary)
                     HStack(spacing: 10) {
                         ProgressView(value: disk.totalGB > 0 ? max(0, min(1, 1 - disk.freeGB / disk.totalGB)) : 0)
-                            .tint(disk.freeGB < disk.totalGB * 0.1 ? .red : .teal)
+                            .tint(disk.freeGB < disk.totalGB * 0.1 ? Tone.red : Tone.blue)
                         Text("\(gbText(disk.freeGB)) free").font(.caption.monospacedDigit()).fixedSize()
                     }
                 }
@@ -540,8 +540,8 @@ private struct DiskNetworkCard: View {
                 Figure(title: "Received", value: rateText(network?.receivedMBs))
                 Figure(title: "Sent", value: rateText(network?.sentMBs))
             }
-            MachineChart(samples: samples, lines: [.init(name: "Read", color: .teal) { $0.read }, .init(name: "Write", color: .pink) { $0.write },
-                                                   .init(name: "Received", color: .blue) { $0.received }, .init(name: "Sent", color: .purple) { $0.sent }],
+            MachineChart(samples: samples, lines: [.init(name: "Read", color: Tone.blue) { $0.read }, .init(name: "Write", color: Tone.pink) { $0.write },
+                                                   .init(name: "Received", color: Tone.indigo) { $0.received }, .init(name: "Sent", color: Tone.lilac) { $0.sent }],
                          span: span, unit: " MB/s")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -562,7 +562,7 @@ private struct EnginesCard: View {
             ForEach(shares, id: \.server.id) { share in
                 let server = share.server
                 HStack(spacing: 12) {
-                    Circle().fill(server.isUp ? Color.green : Color.secondary.opacity(0.5)).frame(width: 8, height: 8)
+                    Circle().fill(server.isUp ? Tone.green : Color.secondary.opacity(0.5)).frame(width: 8, height: 8)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(server.model.isEmpty ? "No model loaded" : server.model).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
                         Text("\(server.engine) · :\(String(server.port))").font(.caption).foregroundStyle(.secondary)
@@ -573,7 +573,7 @@ private struct EnginesCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Share of memory").font(.caption2).foregroundStyle(.secondary)
                         HStack(spacing: 6) {
-                            ProgressView(value: share.memory ?? 0).tint(.purple).frame(width: 90)
+                            ProgressView(value: share.memory ?? 0).tint(Tone.pink).frame(width: 90)
                             Text(share.memory.map { String(format: "%@ · %.0f%%", gbText(server.memoryUsedGB ?? 0), $0 * 100) } ?? "—")
                                 .font(.caption.monospacedDigit()).fixedSize()
                         }
@@ -662,7 +662,7 @@ private struct DoctorCard: View {
     private var folded: Bool { CollapsedCards.contains(collapsedCards, foldKey) }
     @State private var digging = false
 
-    private func tint(_ severity: Int) -> Color { severity >= 3 ? .red : severity >= 2 ? .orange : .secondary }
+    private func tint(_ severity: Int) -> Color { severity >= 3 ? Tone.red : severity >= 2 ? Tone.amber : .secondary }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -730,7 +730,7 @@ private struct DoctorCard: View {
         if let explanation, explanation.status != "working" {
             VStack(alignment: .leading, spacing: 6) {
                 Text(explanation.text).font(.callout)
-                    .foregroundStyle(explanation.status == "failed" ? Color.red : Color.primary)
+                    .foregroundStyle(explanation.status == "failed" ? Tone.red : Color.primary)
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 if explanation.status == "done" {
                     Text("Written by \(explanation.model) on \(explanation.engine). The findings above are what was measured; this is the model's reading of them and can be wrong."
@@ -778,7 +778,7 @@ private struct HeadroomCard: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                ProgressView(value: max(0, min(1, fraction))).tint(.orange)
+                ProgressView(value: max(0, min(1, fraction))).tint(Tone.violet)
                 Text(value).font(.caption.monospacedDigit()).fixedSize()
             }
         }
@@ -794,11 +794,11 @@ private struct TimelineCard: View {
         VStack(alignment: .leading, spacing: 10) {
             CardTitle(title: "Timeline")
             Text("Throughput and requests").font(.caption).foregroundStyle(.secondary)
-            MachineChart(samples: samples, lines: [.init(name: "tok/s", color: .green) { $0.tps }, .init(name: "Requests", color: .blue) { $0.requests }], span: span)
+            MachineChart(samples: samples, lines: [.init(name: "tok/s", color: Tone.violet) { $0.tps }, .init(name: "Requests", color: Tone.blue) { $0.requests }], span: span)
             Text("Power").font(.caption).foregroundStyle(.secondary)
-            MachineChart(samples: samples, lines: [.init(name: "Watts", color: .pink) { $0.watts }], span: span, unit: " W")
+            MachineChart(samples: samples, lines: [.init(name: "Watts", color: Tone.indigo) { $0.watts }], span: span, unit: " W")
             Text("GPU").font(.caption).foregroundStyle(.secondary)
-            MachineChart(samples: samples, lines: [.init(name: "GPU", color: .orange) { $0.gpu }], span: span, maximum: 100, unit: "%")
+            MachineChart(samples: samples, lines: [.init(name: "GPU", color: Tone.violet) { $0.gpu }], span: span, maximum: 100, unit: "%")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()

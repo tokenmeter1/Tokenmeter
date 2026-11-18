@@ -72,7 +72,7 @@ struct LabView: View {
             Text("Batch Test").font(.headline)
             if let finding = lab.asked, let setting = finding.lab, state.progress == nil {
                 HStack(alignment: .top, spacing: 8) {
-                    Circle().fill(.orange).frame(width: 8, height: 8).padding(.top, 5)
+                    Circle().fill(Tone.amber).frame(width: 8, height: 8).padding(.top, 5)
                     Text("From the Doctor: \(finding.title). Run the test once as the server is now, then change "
                          + (setting == "other" ? "one thing" : LabSettings.title(setting)) + " on the server and run it again"
                          + (stated.isEmpty ? "." : ", naming its new value below."))
@@ -129,7 +129,7 @@ struct LabView: View {
                             Text(basis != "synthetic" ? "Taken from your traffic"
                                  : sent < promptTokens ? "Cut to \(Self.tokens(sent)) to fit this server's \(Self.tokens(choice.context ?? 0)) context"
                                  : choice.context.map { "This server's context: \(Self.tokens($0))" } ?? "")
-                                .font(.caption).foregroundStyle(basis == "synthetic" && sent < promptTokens ? .orange : .secondary)
+                                .font(.caption).foregroundStyle(basis == "synthetic" && sent < promptTokens ? Tone.amber : .secondary)
                         }
                         .disabled(basis != "synthetic")
                         .opacity(basis == "synthetic" ? 1 : 0.45)
@@ -192,7 +192,7 @@ struct LabView: View {
                 }
                 let check = preview(choice)
                 Text((check.verdict == "one" ? "✓ " : check.verdict == "first" ? "" : "⚠ ") + check.message)
-                    .font(.callout).foregroundStyle(check.verdict == "one" ? .green : check.verdict == "first" ? .blue : .orange)
+                    .font(.callout).foregroundStyle(check.verdict == "one" ? Tone.green : check.verdict == "first" ? Tone.blue : Tone.amber)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(choice.checks, id: \.self) { warning($0) }
                 HStack {
@@ -204,7 +204,7 @@ struct LabView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(basis == "traffic" && choice.traffic < state.minimumTraffic)
                     let shown = problem.isEmpty ? state.problem ?? "" : problem
-                    if !shown.isEmpty { Text(shown).font(.callout).foregroundStyle(.red) }
+                    if !shown.isEmpty { Text(shown).font(.callout).foregroundStyle(Tone.red) }
                 }
             } else {
                 Text("No server with a model loaded is up on this Mac. Start one, or add one under Engines.")
@@ -279,7 +279,7 @@ struct LabView: View {
                         Text(profile.title).bold()
                         let note = state.runs.first { $0.id == profile.run }?.note
                         Text("Run of \(SessionsView.when(profile.started))" + (note.map { " · \($0)" } ?? "")).font(.caption).foregroundStyle(.secondary)
-                        if profile.noisy { Label("noisy", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange) }
+                        if profile.noisy { Label("noisy", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Tone.amber) }
                         Button("Show Run") { picked = [profile.run] }.buttonStyle(.link).font(.caption)
                     }
                     Text(profile.why).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -296,7 +296,7 @@ struct LabView: View {
     }
 
     private func warning(_ text: String) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+        Label(text, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Tone.amber)
     }
 
     // MARK: Runs
@@ -317,15 +317,15 @@ struct LabView: View {
                 let slot = chosen.firstIndex(of: run.id)
                 HStack(spacing: 12) {
                     ZStack {
-                        Circle().fill(slot == 0 ? Color.blue : slot == 1 ? Color.purple : .clear)
+                        Circle().fill(slot == 0 ? Tone.blue : slot == 1 ? Tone.pink : .clear)
                         Circle().strokeBorder(.secondary.opacity(slot == nil ? 0.5 : 0))
-                        Text(slot == 0 ? "A" : slot == 1 ? "B" : "").font(.caption.bold()).foregroundStyle(.white)
+                        Text(slot == 0 ? "A" : slot == 1 ? "B" : "").font(.caption.bold()).foregroundStyle(Tone.onTone)
                     }
                     .frame(width: 20, height: 20)
                     Text(SessionsView.when(run.started)).frame(width: 110, alignment: .leading)
                     Text(run.model + " · " + run.engine + (run.machine.map { " · \($0)" } ?? "")).lineLimit(1).frame(width: 220, alignment: .leading)
                     HStack(spacing: 4) {
-                        if !run.noisy.isEmpty { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
+                        if !run.noisy.isEmpty { Image(systemName: "exclamationmark.triangle").foregroundStyle(Tone.amber) }
                         let what = run.note ?? (run.changes ?? []).map(\.sentence).joined(separator: "; ")
                         Text(what.isEmpty ? "—" : what).foregroundStyle(what.isEmpty ? .secondary : .primary).lineLimit(1)
                     }
@@ -396,7 +396,7 @@ struct LabView: View {
                                     .help(row.aLow.map { "A's repeats: \(Self.value($0, row.unit)) – \(Self.value(row.aHigh, row.unit))" } ?? "")
                                 Text(Self.value(row.b, row.unit)).monospacedDigit().gridColumnAlignment(.trailing)
                                     .help(row.bLow.map { "B's repeats: \(Self.value($0, row.unit)) – \(Self.value(row.bHigh, row.unit))" } ?? "")
-                                Text(Self.verdict(row)).foregroundStyle(row.verdict == "better" ? .green : row.verdict == "worse" ? .red : .secondary)
+                                Text(Self.verdict(row)).foregroundStyle(row.verdict == "better" ? Tone.green : row.verdict == "worse" ? Tone.red : .secondary)
                                 Text(row.grade).font(.caption).foregroundStyle(.secondary)
                             }
                             .font(.callout)
@@ -450,7 +450,7 @@ struct LabView: View {
             }
             ForEach(run.results, id: \.slot) { result in
                 Text(result.title).font(.subheadline.bold()).padding(.top, 4)
-                if let problem = result.problem { Text(problem).font(.callout).foregroundStyle(.red) }
+                if let problem = result.problem { Text(problem).font(.callout).foregroundStyle(Tone.red) }
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
                     ForEach(result.figures, id: \.key) { figure in
                         GridRow {

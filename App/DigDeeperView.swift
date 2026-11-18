@@ -87,7 +87,7 @@ struct DigDeeperView: View {
                     .font(.caption).foregroundStyle(.secondary)
                     ForEach(list) { row in
                         HStack(spacing: 12) {
-                            Circle().fill(row.slow ? Color.orange : Color.clear)
+                            Circle().fill(row.slow ? Tone.amber : Color.clear)
                                 .overlay(Circle().strokeBorder(row.slow ? Color.clear : Color.secondary.opacity(0.4)))
                                 .frame(width: 8, height: 8)
                             Text(row.time, format: .dateTime.month(.abbreviated).day().hour().minute().second())
@@ -97,7 +97,7 @@ struct DigDeeperView: View {
                                 .frame(width: 110, alignment: .trailing)
                             Text(DigDeeper.duration(row.total)).monospacedDigit().frame(width: 70, alignment: .trailing)
                             Text(row.extra.map { $0 > 0 ? "+" + DigDeeper.duration($0) : "" } ?? "")
-                                .monospacedDigit().foregroundStyle(row.slow ? Color.orange : Color.secondary)
+                                .monospacedDigit().foregroundStyle(row.slow ? Tone.amber : Color.secondary)
                                 .frame(width: 90, alignment: .trailing)
                             Text(row.evidence.label).foregroundStyle(EvidenceColor.of(row.evidence))
                                 .frame(width: 70, alignment: .leading)
@@ -140,10 +140,10 @@ struct DigDeeperView: View {
 enum EvidenceColor {
     static func of(_ evidence: Evidence) -> Color {
         switch evidence {
-        case .measured: return .green
-        case .timed: return .blue
-        case .averaged: return .orange
-        case .inferred: return .purple
+        case .measured: return Tone.green
+        case .timed: return Tone.blue
+        case .averaged: return Tone.amber
+        case .inferred: return Tone.pink
         case .unknown: return .secondary
         }
     }
@@ -154,7 +154,7 @@ struct DigReportView: View {
     let report: DigDeeper.Report
 
     private static let phases: [(key: String, label: String, color: Color)] = [
-        ("queue", "Queue", .gray), ("load", "Loading", .purple), ("prefill", "Prompt", .blue), ("decode", "Reply", .green),
+        ("queue", "Queue", Tone.grey), ("load", "Loading", Tone.blueSoft), ("prefill", "Prompt", Tone.blue), ("decode", "Reply", Tone.violet),
     ]
 
     private static let legend: [(key: String, label: String, color: Color?)] = phases.map { ($0.key, $0.label, Optional($0.color)) }
@@ -168,12 +168,12 @@ struct DigReportView: View {
     }
 
     private static let laneRows = [
-        LaneRow(title: "Memory pressure", color: .red, maximum: 4, path: \.pressure),
-        LaneRow(title: "Swap (GB)", color: .orange, maximum: 0, path: \.swap),
-        LaneRow(title: "Throttling", color: .red, maximum: 1, path: \.throttled),
-        LaneRow(title: "CPU °C", color: .yellow, maximum: 110, path: \.cpuTemp),
-        LaneRow(title: "Other programs' CPU %", color: .purple, maximum: 100, path: \.otherCPU),
-        LaneRow(title: "Watts", color: .cyan, maximum: 0, path: \.watts),
+        LaneRow(title: "Memory pressure", color: Tone.pink, maximum: 4, path: \.pressure),
+        LaneRow(title: "Swap (GB)", color: Tone.rose, maximum: 0, path: \.swap),
+        LaneRow(title: "Throttling", color: Tone.red, maximum: 1, path: \.throttled),
+        LaneRow(title: "CPU °C", color: Tone.blue, maximum: 110, path: \.cpuTemp),
+        LaneRow(title: "Other programs' CPU %", color: Tone.sky, maximum: 100, path: \.otherCPU),
+        LaneRow(title: "Watts", color: Tone.indigo, maximum: 0, path: \.watts),
     ]
 
     private func part(_ key: String) -> Graded {
@@ -245,9 +245,9 @@ struct DigReportView: View {
                 Text("At this model's usual speeds").font(.caption).foregroundStyle(.secondary)
                 GeometryReader { proxy in
                     HStack(spacing: 0) {
-                        Rectangle().fill(Color.gray.opacity(0.4)).frame(width: proxy.size.width * (report.typical.queue ?? 0) / span)
-                        Rectangle().fill(Color.blue.opacity(0.4)).frame(width: proxy.size.width * (report.expectedPrefill ?? 0) / span)
-                        Rectangle().fill(Color.green.opacity(0.4)).frame(width: proxy.size.width * (report.expectedDecode ?? 0) / span)
+                        Rectangle().fill(Tone.grey.opacity(0.4)).frame(width: proxy.size.width * (report.typical.queue ?? 0) / span)
+                        Rectangle().fill(Tone.blue.opacity(0.4)).frame(width: proxy.size.width * (report.expectedPrefill ?? 0) / span)
+                        Rectangle().fill(Tone.violet.opacity(0.4)).frame(width: proxy.size.width * (report.expectedDecode ?? 0) / span)
                         Spacer(minLength: 0)
                     }
                 }

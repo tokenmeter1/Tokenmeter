@@ -8,6 +8,8 @@ import "Format.js" as Format
 // with charts over the Monitor's spans, what the machine is, and the inference servers running on it.
 Flickable {
     id: page
+    // The state colours, light or dark as the desktop is.
+    readonly property var tones: Format.tones(palette.window)
     property Backend backend
     // "here" or the address the machine was added by.
     property string serverId: "here"
@@ -109,7 +111,7 @@ Flickable {
     readonly property var processes: stats && stats.processes ? stats.processes : []
 
     readonly property string pressureText: memory.pressure >= 4 ? "Critical" : memory.pressure >= 2 ? "Elevated" : memory.pressure >= 1 ? "Normal" : "Unknown"
-    readonly property color pressureColor: memory.pressure >= 4 ? "#ef4444" : memory.pressure >= 2 ? "#f59e0b" : "#3fb950"
+    readonly property color pressureColor: memory.pressure >= 4 ? page.tones.red : memory.pressure >= 2 ? page.tones.amber : page.tones.green
 
     // The inference servers, kept from one refresh to the next.
     property StableKeys engineKeys: StableKeys { values: page.report ? (page.report.engines || []).map(function (e) { return e.server.id }) : [] }
@@ -151,9 +153,9 @@ Flickable {
                 }
             }
             Rectangle {
-                radius: height / 2; color: page.live ? "#3fb950" : "#8b8b8b"
+                radius: height / 2; color: page.live ? page.tones.green : page.tones.grey
                 implicitWidth: pill.implicitWidth + 18; implicitHeight: pill.implicitHeight + 6
-                Label { id: pill; anchors.centerIn: parent; color: "white"; font.pixelSize: 11; font.weight: Font.DemiBold
+                Label { id: pill; anchors.centerIn: parent; color: page.tones.onTone; font.pixelSize: 11; font.weight: Font.DemiBold
                         text: page.report === null ? "Waiting" : page.report.online ? "Online" : "No Answer" }
             }
         }
@@ -236,7 +238,7 @@ Flickable {
         Card {
             Layout.fillWidth: true
             visible: page.live && page.findings !== null
-            accent: page.worst >= 3 ? "#ef4444" : page.worst >= 2 ? "#f59e0b" : "transparent"
+            accent: page.worst >= 3 ? page.tones.red : page.worst >= 2 ? page.tones.amber : "transparent"
             ColumnLayout {
                 width: parent.width; spacing: 12
                 RowLayout {
@@ -271,7 +273,7 @@ Flickable {
                         Rectangle {
                             Layout.alignment: Qt.AlignTop; Layout.topMargin: 5
                             implicitWidth: 8; implicitHeight: 8; radius: 4
-                            color: modelData.severity >= 3 ? "#ef4444" : modelData.severity >= 2 ? "#f59e0b" : "#8b8b8b"
+                            color: modelData.severity >= 3 ? page.tones.red : modelData.severity >= 2 ? page.tones.amber : page.tones.grey
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 2
@@ -314,7 +316,7 @@ Flickable {
                     Item { Layout.fillWidth: true }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; color: "#ef4444"
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; color: page.tones.red
                     visible: !page.doctorFolded && text !== ""; text: page.explainError
                 }
                 Rectangle {
@@ -328,7 +330,7 @@ Flickable {
                         Label {
                             Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; textFormat: Text.PlainText
                             text: page.explanation ? page.explanation.text : ""
-                            color: page.explanation && page.explanation.status === "failed" ? "#ef4444" : palette.text
+                            color: page.explanation && page.explanation.status === "failed" ? page.tones.red : palette.text
                         }
                         Label {
                             Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 10; opacity: 0.55
@@ -367,14 +369,14 @@ Flickable {
                     }
                     StackedBar {
                         Layout.fillWidth: true; visible: page.power !== null
-                        parts: page.power ? [{ value: page.power.cpu || 0, color: "#3b82f6" }, { value: page.power.gpu || 0, color: "#f59e0b" },
-                                             { value: page.power.neuralEngine || 0, color: "#ec4899" }] : []
+                        parts: page.power ? [{ value: page.power.cpu || 0, color: page.tones.blue }, { value: page.power.gpu || 0, color: page.tones.violet },
+                                             { value: page.power.neuralEngine || 0, color: page.tones.lilac }] : []
                     }
                     Flow {
                         Layout.fillWidth: true; spacing: 14; visible: page.power !== null
                         Repeater {
-                            model: page.power ? [{ name: "CPU", value: page.power.cpu, color: "#3b82f6" }, { name: "GPU", value: page.power.gpu, color: "#f59e0b" },
-                                                 { name: "Neural Engine", value: page.power.neuralEngine, color: "#ec4899" }].filter(function (p) { return Format.has(p.value) }) : []
+                            model: page.power ? [{ name: "CPU", value: page.power.cpu, color: page.tones.blue }, { name: "GPU", value: page.power.gpu, color: page.tones.violet },
+                                                 { name: "Neural Engine", value: page.power.neuralEngine, color: page.tones.lilac }].filter(function (p) { return Format.has(p.value) }) : []
                             Row {
                                 spacing: 5
                                 Rectangle { width: 8; height: 8; radius: 4; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
@@ -384,13 +386,13 @@ Flickable {
                     }
                     LineChart {
                         Layout.fillWidth: true; implicitHeight: 150; visible: page.power !== null; coarse: page.coarse; suffix: " W"
-                        series: [page.series("Total", "#3fb950", "watts"), page.series("CPU", "#3b82f6", "cpuWatts"), page.series("GPU", "#f59e0b", "gpuWatts")]
+                        series: [page.series("Total", page.tones.slate, "watts"), page.series("CPU", page.tones.blue, "cpuWatts"), page.series("GPU", page.tones.violet, "gpuWatts")]
                         placeholder: "Collecting…"
                     }
                     Label { text: "Energy by Day"; font.pixelSize: 11; opacity: 0.6; visible: page.power !== null }
                     BarChart {
                         Layout.fillWidth: true; implicitHeight: 110; visible: page.power !== null
-                        bars: page.weekBars; plain: true; unit: " Wh"; tint: "#3fb950"
+                        bars: page.weekBars; plain: true; unit: " Wh"; tint: page.tones.indigo
                     }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 6
@@ -425,7 +427,7 @@ Flickable {
                     }
                     LineChart {
                         Layout.fillWidth: true; implicitHeight: 140; coarse: page.coarse; maximum: 100; suffix: "%"
-                        series: [page.series("CPU", "#3b82f6", "cpu")]
+                        series: [page.series("CPU", page.tones.blue, "cpu")]
                         placeholder: "Collecting…"
                     }
                     Label {
@@ -453,7 +455,7 @@ Flickable {
                                         anchors.bottom: parent.bottom
                                         width: parent.width; radius: 2
                                         height: parent.height * Math.min(1, load / 100)
-                                        color: efficiency ? "#93c5fd" : "#3b82f6"
+                                        color: efficiency ? page.tones.blueSoft : page.tones.blue
                                         Behavior on height { NumberAnimation { duration: 250 } }
                                     }
                                 }
@@ -486,13 +488,13 @@ Flickable {
                         visible: page.gpu !== null && Format.has(page.gpu.memoryUsedGB)
                         readonly property real total: page.gpu && Format.has(page.gpu.memoryTotalGB) ? page.gpu.memoryTotalGB : page.memory.totalGB || 0
                         title: page.gpu && Format.has(page.gpu.memoryTotalGB) ? "Graphics Memory" : "Memory in Use by the GPU (shared)"
-                        tint: "#f59e0b"
+                        tint: page.tones.violet
                         fraction: total > 0 && page.gpu ? (page.gpu.memoryUsedGB || 0) / total : 0
                         value: page.gpu ? page.gb(page.gpu.memoryUsedGB) + " of " + page.gb(total) : ""
                     }
                     LineChart {
                         Layout.fillWidth: true; implicitHeight: 140; coarse: page.coarse; maximum: 100; suffix: "%"; visible: page.gpu !== null
-                        series: [page.series("GPU", "#f59e0b", "gpu")]
+                        series: [page.series("GPU", page.tones.violet, "gpu")]
                         placeholder: "Collecting…"
                     }
                 }
@@ -511,7 +513,7 @@ Flickable {
                         Rectangle {
                             radius: height / 2; color: page.pressureColor
                             implicitWidth: pressureLabel.implicitWidth + 16; implicitHeight: pressureLabel.implicitHeight + 4
-                            Label { id: pressureLabel; anchors.centerIn: parent; color: "white"; font.pixelSize: 10; font.weight: Font.DemiBold; text: page.pressureText + " pressure" }
+                            Label { id: pressureLabel; anchors.centerIn: parent; color: page.tones.onTone; font.pixelSize: 10; font.weight: Font.DemiBold; text: page.pressureText + " pressure" }
                         }
                     }
                     RowLayout {
@@ -521,10 +523,10 @@ Flickable {
                         Stat { title: "Total"; value: page.gb(page.memory.totalGB) }
                     }
                     readonly property var parts: [
-                        { name: "Apps", value: page.memory.appGB, color: "#a855f7" },
-                        { name: "Wired", value: page.memory.wiredGB, color: "#3b82f6" },
-                        { name: "Compressed", value: page.memory.compressedGB, color: "#ec4899" },
-                        { name: "Cached Files", value: page.memory.cachedGB, color: "#14b8a6" }
+                        { name: "Apps", value: page.memory.appGB, color: page.tones.pink },
+                        { name: "Wired", value: page.memory.wiredGB, color: page.tones.blue },
+                        { name: "Compressed", value: page.memory.compressedGB, color: page.tones.indigo },
+                        { name: "Cached Files", value: page.memory.cachedGB, color: page.tones.slate }
                     ].filter(function (p) { return Format.has(p.value) && p.value > 0.05 })
                     StackedBar {
                         Layout.fillWidth: true
@@ -544,13 +546,13 @@ Flickable {
                     Meter {
                         Layout.fillWidth: true
                         visible: (page.memory.swapTotalGB || 0) > 0 || (page.memory.swapUsedGB || 0) > 0
-                        title: "Swap"; tint: (page.memory.swapUsedGB || 0) > 1 ? "#f59e0b" : "#8b8b8b"
+                        title: "Swap"; tint: (page.memory.swapUsedGB || 0) > 1 ? page.tones.amber : page.tones.grey
                         fraction: (page.memory.swapTotalGB || 0) > 0 ? page.memory.swapUsedGB / page.memory.swapTotalGB : 0
                         value: page.gb(page.memory.swapUsedGB) + (page.memory.swapTotalGB ? " of " + page.gb(page.memory.swapTotalGB) : "")
                     }
                     LineChart {
                         Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; maximum: 100; suffix: "%"
-                        series: [page.series("Memory", "#a855f7", "memory")]
+                        series: [page.series("Memory", page.tones.pink, "memory")]
                         placeholder: "Collecting…"
                     }
                 }
@@ -568,9 +570,9 @@ Flickable {
                         Rectangle {
                             // Hidden by opacity: a RowLayout doesn't always place an item that becomes visible later.
                             opacity: page.thermals.throttling !== undefined ? 1 : 0
-                            radius: height / 2; color: page.thermals.throttling ? "#ef4444" : "#3fb950"
+                            radius: height / 2; color: page.thermals.throttling ? page.tones.red : page.tones.green
                             implicitWidth: throttleLabel.implicitWidth + 16; implicitHeight: throttleLabel.implicitHeight + 4
-                            Label { id: throttleLabel; anchors.centerIn: parent; color: "white"; font.pixelSize: 10; font.weight: Font.DemiBold
+                            Label { id: throttleLabel; anchors.centerIn: parent; color: page.tones.onTone; font.pixelSize: 10; font.weight: Font.DemiBold
                                     text: page.thermals.throttling ? "Throttling" : "Not throttling" }
                         }
                     }
@@ -588,7 +590,7 @@ Flickable {
                     LineChart {
                         Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; suffix: "°"
                         visible: Format.has(page.thermals.cpu) || Format.has(page.thermals.gpu)
-                        series: [page.series("CPU", "#ef4444", "cpuTemp"), page.series("GPU", "#f59e0b", "gpuTemp")]
+                        series: [page.series("CPU", page.tones.blue, "cpuTemp"), page.series("GPU", page.tones.violet, "gpuTemp")]
                         placeholder: "Collecting…"
                     }
                 }
@@ -603,7 +605,7 @@ Flickable {
                     Meter {
                         Layout.fillWidth: true; visible: page.disk !== null
                         title: "Free space where your home folder is" + (page.disk ? " (" + page.disk.path + ")" : "")
-                        tint: page.disk && page.disk.freeGB < page.disk.totalGB * 0.1 ? "#ef4444" : "#14b8a6"
+                        tint: page.disk && page.disk.freeGB < page.disk.totalGB * 0.1 ? page.tones.red : page.tones.blue
                         fraction: page.disk && page.disk.totalGB > 0 ? 1 - page.disk.freeGB / page.disk.totalGB : 0
                         value: page.disk ? page.gb(page.disk.freeGB) + " free" : ""
                     }
@@ -616,8 +618,8 @@ Flickable {
                     }
                     LineChart {
                         Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; suffix: ""
-                        series: [page.series("Read MB/s", "#14b8a6", "read"), page.series("Write MB/s", "#ec4899", "write"),
-                                 page.series("Received MB/s", "#3b82f6", "received"), page.series("Sent MB/s", "#a855f7", "sent")]
+                        series: [page.series("Read MB/s", page.tones.blue, "read"), page.series("Write MB/s", page.tones.pink, "write"),
+                                 page.series("Received MB/s", page.tones.indigo, "received"), page.series("Sent MB/s", page.tones.lilac, "sent")]
                         placeholder: "Collecting…"
                     }
                 }
@@ -678,14 +680,14 @@ Flickable {
                         Layout.fillWidth: true
                         visible: page.headroom !== null && page.headroom.gpuLimitGB !== undefined
                         readonly property real used: page.gpu && Format.has(page.gpu.memoryUsedGB) ? page.gpu.memoryUsedGB : 0
-                        title: "GPU memory against what macOS lets it wire"; tint: "#f59e0b"
+                        title: "GPU memory against what macOS lets it wire"; tint: page.tones.violet
                         fraction: page.headroom && page.headroom.gpuLimitGB ? used / page.headroom.gpuLimitGB : 0
                         value: page.headroom && page.headroom.gpuLimitGB ? page.gb(used) + " of " + page.gb(page.headroom.gpuLimitGB) : ""
                     }
                     Meter {
                         Layout.fillWidth: true
                         visible: page.headroom !== null && page.headroom.gpuFreeGB !== undefined && page.gpu !== null && Format.has(page.gpu.memoryTotalGB)
-                        title: "Graphics memory free"; tint: "#f59e0b"
+                        title: "Graphics memory free"; tint: page.tones.violet
                         fraction: page.gpu && page.gpu.memoryTotalGB ? (page.headroom ? page.headroom.gpuFreeGB || 0 : 0) / page.gpu.memoryTotalGB : 0
                         value: page.headroom && page.headroom.gpuFreeGB !== undefined ? page.gb(page.headroom.gpuFreeGB) + " free" : ""
                     }
@@ -709,19 +711,19 @@ Flickable {
                 Label { text: "Throughput and requests"; font.pixelSize: 11; opacity: 0.6 }
                 LineChart {
                     Layout.fillWidth: true; implicitHeight: 110; coarse: page.coarse
-                    series: [page.series("tok/s", "#3fb950", "tps"), page.series("Requests", "#3b82f6", "requests")]
+                    series: [page.series("tok/s", page.tones.violet, "tps"), page.series("Requests", page.tones.blue, "requests")]
                     placeholder: "Collecting…"
                 }
                 Label { text: "Power"; font.pixelSize: 11; opacity: 0.6; visible: page.power !== null }
                 LineChart {
                     Layout.fillWidth: true; implicitHeight: 90; coarse: page.coarse; suffix: " W"; visible: page.power !== null
-                    series: [page.series("Watts", "#ec4899", "watts")]
+                    series: [page.series("Watts", page.tones.indigo, "watts")]
                     placeholder: "Collecting…"
                 }
                 Label { text: "GPU"; font.pixelSize: 11; opacity: 0.6; visible: page.gpu !== null }
                 LineChart {
                     Layout.fillWidth: true; implicitHeight: 90; coarse: page.coarse; maximum: 100; suffix: "%"; visible: page.gpu !== null
-                    series: [page.series("GPU", "#f59e0b", "gpu")]
+                    series: [page.series("GPU", page.tones.violet, "gpu")]
                     placeholder: "Collecting…"
                 }
             }
@@ -745,7 +747,7 @@ Flickable {
                         spacing: 10
                         readonly property var entry: page.engine(modelData)
                         readonly property var server: entry.server
-                        Rectangle { width: 8; height: 8; radius: 4; color: Format.statusColor(server.status) }
+                        Rectangle { width: 8; height: 8; radius: 4; color: Format.statusColor(server.status, palette.window) }
                         ColumnLayout {
                             Layout.preferredWidth: 260; Layout.fillWidth: true
                             spacing: 1
@@ -758,7 +760,7 @@ Flickable {
                         }
                         Meter {
                             Layout.preferredWidth: 200
-                            title: "Share of memory"; tint: "#a855f7"
+                            title: "Share of memory"; tint: page.tones.pink
                             fraction: entry.memory || 0
                             value: Format.has(entry.memory) ? page.gb(server.memoryUsedGB) + " · " + Math.round(entry.memory * 100) + "%" : "—"
                         }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../ui"
+import "../ui/Format.js" as Format
 
 // The Tokenmeter window: a sidebar of pages and saved engines, like the Mac app's. It shows what the tokenmeter
 // service reports, so the service must be running (see Linux/README.md).
@@ -110,7 +111,7 @@ ApplicationWindow {
                         Rectangle {
                             anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
                             width: 8; height: 8; radius: 4
-                            color: row.online ? "#3fb950" : "#8b8b8b"
+                            color: row.online ? Format.tones(palette.window).green : Format.tones(palette.window).grey
                         }
                     }
                 }
@@ -126,7 +127,7 @@ ApplicationWindow {
                 RowLayout {
                     Layout.margins: 14
                     spacing: 8
-                    Rectangle { width: 8; height: 8; radius: 4; color: backend.online.length > 0 ? "#3fb950" : "#8b8b8b" }
+                    Rectangle { width: 8; height: 8; radius: 4; color: backend.online.length > 0 ? Format.tones(palette.window).green : Format.tones(palette.window).grey }
                     ColumnLayout {
                         spacing: 1
                         Label {

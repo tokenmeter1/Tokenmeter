@@ -77,7 +77,9 @@ change a setting do nothing there.
 
 (`qml6` is `qml-qt6` or `/usr/lib/qt6/bin/qml` on some distributions.) The pages use only Qt Quick and Qt Quick
 Controls and take their colours from the palette, so they follow the Plasma colour scheme in the app and the
-Plasma theme in the widget.
+Plasma theme in the widget. The state colours (violet answering, blue loading, green healthy, amber warning, red
+serious, grey not running) come from `Format.tones(palette.window)` in `kde/ui/Format.js`: the Machine Room's
+own on a dark scheme, a deeper shade of each on a light one. The Machine Room page itself is always dark.
 
 To try the widget without installing it, copy `kde/ui` to `kde/plasmoid/contents/ui/shared` and run
 `plasmoidviewer -a kde/plasmoid` (from the `plasma-sdk` package).

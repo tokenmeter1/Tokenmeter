@@ -80,6 +80,8 @@ PlasmoidItem {
         Layout.minimumHeight: popup.implicitHeight
         Layout.preferredHeight: popup.implicitHeight
         // The shared pages take their colours from the palette; give them the Plasma theme's.
+        // The window colour tells them whether the theme is light or dark, for the state colours.
+        palette.window: Kirigami.Theme.backgroundColor
         palette.text: Kirigami.Theme.textColor
         palette.windowText: Kirigami.Theme.textColor
         palette.buttonText: Kirigami.Theme.textColor

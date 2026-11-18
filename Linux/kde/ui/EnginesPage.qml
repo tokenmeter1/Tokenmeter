@@ -63,7 +63,7 @@ Flickable {
                 RowLayout {
                     width: parent.width
                     spacing: 12
-                    Rectangle { width: 10; height: 10; radius: 5; color: Format.statusColor(row.live ? row.live.status : "offline") }
+                    Rectangle { width: 10; height: 10; radius: 5; color: Format.statusColor(row.live ? row.live.status : "offline", palette.window) }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
@@ -105,7 +105,7 @@ Flickable {
                 RowLayout {
                     width: parent.width
                     spacing: 12
-                    Rectangle { width: 10; height: 10; radius: 5; color: Format.statusColor(remote.live ? remote.live.status : "offline") }
+                    Rectangle { width: 10; height: 10; radius: 5; color: Format.statusColor(remote.live ? remote.live.status : "offline", palette.window) }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2

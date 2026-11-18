@@ -224,7 +224,7 @@ private struct CardDropDelegate: DropDelegate {
 /// saved under the card's `placeKey` the first time the card shows, taking the colour used least so far.
 @MainActor
 enum ServerPalette {
-    static let colors: [Color] = [.green, .blue, .purple, .orange, .pink, .teal, .red, .yellow]
+    static let colors = Tone.series
     private static let key = "serverColors"
     private static var assigned: [String: Int] = (Prefs.defaults.dictionary(forKey: key) as? [String: Int]) ?? [:]
 
@@ -258,7 +258,7 @@ private struct SummaryBar: View {
 
     @ViewBuilder private var figures: some View {
         Figure(title: "Servers Online", value: "\(totals.online)/\(totals.servers)",
-               tint: totals.online > 0 ? .green : .secondary)
+               tint: totals.online > 0 ? Tone.green : .secondary)
         Figure(title: "Total Throughput", value: String(format: "%.1f", totals.throughput), unit: "tok/s")
         Figure(title: "Tokens Generated", value: compactTokens(totals.tokensGenerated))
         Figure(title: "Prompt Tokens", value: compactTokens(totals.promptTokens))
@@ -306,7 +306,7 @@ private struct Meter: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 8) {
-                ProgressView(value: max(0, min(1, fraction))).frame(width: 96)
+                ProgressView(value: max(0, min(1, fraction))).tint(Tone.violet).frame(width: 96)
                 if let detail { Text(detail).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
             }
         }.fixedSize()
@@ -348,12 +348,12 @@ private struct GPULoadChart: View {
     @State private var hovered: Date?
 
     /// This Mac orange and memory purple, as before there were other machines; the others in turn.
-    private static let others: [Color] = [.blue, .teal, .pink, .green, .red, .yellow]
+    private static let others: [Color] = [Tone.blue, Tone.sky, Tone.rose, Tone.lilac, Tone.slate, Tone.indigo]
 
     private var colors: [String: Color] {
         var colors: [String: Color] = [:], next = 0
         for line in lines {
-            if line.memory { colors[line.id] = .purple } else if line.local { colors[line.id] = .orange } else {
+            if line.memory { colors[line.id] = Tone.pink } else if line.local { colors[line.id] = Tone.violet } else {
                 colors[line.id] = Self.others[next % Self.others.count]
                 next += 1
             }
@@ -391,7 +391,7 @@ private struct GPULoadChart: View {
                     ForEach(line.points, id: \.t) { point in
                         LineMark(x: .value("Time", Date(timeIntervalSince1970: point.t)), y: .value("Percent", point.v),
                                  series: .value("Line", line.id))
-                            .foregroundStyle(palette[line.id] ?? .gray)
+                            .foregroundStyle(palette[line.id] ?? Tone.grey)
                             .interpolationMethod(.monotone)
                     }
                 }
@@ -414,7 +414,7 @@ private struct GPULoadChart: View {
                     Toggle(isOn: Binding(get: { !hidden.contains(line.id) },
                                          set: { hiddenLines = GPULoad.setting(line.id, shown: $0, in: hiddenLines) })) {
                         HStack(spacing: 5) {
-                            Circle().fill(palette[line.id] ?? .gray).frame(width: 8, height: 8)
+                            Circle().fill(palette[line.id] ?? Tone.grey).frame(width: 8, height: 8)
                             Text([line.name, note(line)].compactMap { $0 }.joined(separator: "  ·  "))
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         }
@@ -476,14 +476,14 @@ private struct ThroughputChart: View {
                 }
             }
             .chartXSelection(value: $hovered)
-            .chartForegroundStyleScale { (name: String) in palette[name] ?? .gray }
+            .chartForegroundStyleScale { (name: String) in palette[name] ?? Tone.grey }
             .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) { _ in AxisGridLine(); AxisValueLabel(format: span.axisFormat) } }
             .chartLegend(.hidden)
             .frame(height: 180)
             .overlay { if points.isEmpty { Text(history.isEmpty ? span.waiting : "No server online").font(.caption).foregroundStyle(.secondary) } }
             // Our own legend rather than Swift Charts': that one lays every name on fixed columns and lets a long
             // model name run off the card.
-            ChartLegend(entries: Set(points.map(\.series)).sorted().map { ChartLegend.Entry(name: $0, color: palette[$0] ?? .gray) })
+            ChartLegend(entries: Set(points.map(\.series)).sorted().map { ChartLegend.Entry(name: $0, color: palette[$0] ?? Tone.grey) })
         }
     }
 }
@@ -527,11 +527,11 @@ private struct ServerTile: View {
         if snapshot.generationTPS != nil { sparkline }
         if let slots = snapshot.slots { slotDots(slots) }
         if let used = snapshot.memoryUsedGB {
-            Bar(title: "Metal Memory", fraction: snapshot.memoryBudgetGB.map { used / max($0, 0.1) } ?? 0, tint: .blue,
+            Bar(title: "Metal Memory", fraction: snapshot.memoryBudgetGB.map { used / max($0, 0.1) } ?? 0, tint: Tone.blue,
                 value: snapshot.memoryBudgetGB.map { String(format: "%.1f / %.1f GB", used, $0) } ?? String(format: "%.1f GB", used))
         }
         if let fraction = snapshot.contextUsedFraction {
-            Bar(title: "KV Cache (context in use)", fraction: fraction, tint: .orange,
+            Bar(title: "KV Cache (context in use)", fraction: fraction, tint: Tone.indigo,
                 value: String(format: "%.1f%%", fraction * 100) + (snapshot.usableContext.map { " of \(shortTokens($0))" } ?? ""))
         }
         if snapshot.cacheHitRate != nil || snapshot.cachedTokens != nil {
@@ -545,10 +545,10 @@ private struct ServerTile: View {
         }
         ServerInsights(extras: snapshot.extras)
         if let warning = snapshot.warning {
-            Label(warning, systemImage: "memorychip").font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            Label(warning, systemImage: "memorychip").font(.caption).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)
         }
         if case .failed(let reason) = snapshot.status {
-            Text(reason).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            Text(reason).font(.caption).foregroundStyle(Tone.red).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -577,7 +577,7 @@ private struct ServerTile: View {
                 Spacer(minLength: 8)
                 Text(snapshot.status.label).font(.caption.weight(.semibold))
                     .padding(.horizontal, 9).padding(.vertical, 3)
-                    .background(Capsule().fill(statusColor.opacity(0.85))).foregroundStyle(.white)
+                    .background(Capsule().fill(statusColor.opacity(0.85))).foregroundStyle(Tone.onTone)
                 CollapseButton(collapsed: folded) {
                     withAnimation(.snappy) { collapsedCards = CollapsedCards.toggled(collapsedCards, "server:" + snapshot.placeKey) }
                 }
@@ -592,10 +592,11 @@ private struct ServerTile: View {
 
     private var statusColor: Color {
         switch snapshot.status {
-        case .online: return .green
-        case .loading, .stopping: return .orange
-        case .failed: return .red
-        case .offline: return .gray
+        case .online: return Tone.green
+        case .loading: return Tone.blue
+        case .stopping: return Tone.amber
+        case .failed: return Tone.red
+        case .offline: return Tone.grey
         }
     }
 
@@ -616,7 +617,7 @@ private struct ServerTile: View {
             Text("Slots").font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 5) {
                 ForEach(0..<count, id: \.self) { index in
-                    Circle().fill(index < (snapshot.activeRequests ?? 0) ? Color.green : Color.green.opacity(0.25)).frame(width: 9, height: 9)
+                    Circle().fill(index < (snapshot.activeRequests ?? 0) ? Tone.violet : Tone.violet.opacity(0.25)).frame(width: 9, height: 9)
                 }
             }
         }

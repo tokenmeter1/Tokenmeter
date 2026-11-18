@@ -8,6 +8,8 @@ import "Format.js" as Format
 // The same as the Mac app's Tuning Lab page.
 Flickable {
     id: page
+    // The state colours, light or dark as the desktop is.
+    readonly property var tones: Format.tones(palette.window)
     property Backend backend
     property bool active: false
     property var lab: null
@@ -133,7 +135,7 @@ Flickable {
         var read = (choice && choice.preview ? choice.preview.settings : []).filter(function (s) { return s.source === "read" }).map(function (s) { return s.key })
         return [["", "Nothing else"]].concat(all.filter(function (pair) { return read.indexOf(pair[0]) < 0 }))
     }
-    readonly property var verdictTint: ({ one: "#3fb950", none: "#f59e0b", several: "#f59e0b", first: "#3b82f6" })
+    readonly property var verdictTint: ({ one: page.tones.green, none: page.tones.amber, several: page.tones.amber, first: page.tones.blue })
     function settingText(setting) { return setting.title + " " + setting.value + (setting.source === "stated" ? " (you said)" : "") }
     function changesText(run) { return (run.changes || []).map(function (c) { return changeText(c) }).join("; ") }
     function changeText(c) {
@@ -170,7 +172,7 @@ Flickable {
         var first = chat ? (chat.figures || []).filter(function (f) { return f.key === "firstToken" })[0] : null
         return (first ? value(first.median, "s") + " first token" : "") + (first && speed ? " · " : "") + (speed ? value(speed.median, "tok/s") : "")
     }
-    readonly property var verdictColors: ({ better: "#3fb950", worse: "#ef4444", same: "#8b8b8b", unknown: "#8b8b8b" })
+    readonly property var verdictColors: ({ better: page.tones.green, worse: page.tones.red, same: page.tones.grey, unknown: page.tones.grey })
     function verdictText(row) {
         if (row.verdict === "same") return "No real difference"
         if (row.verdict === "unknown") return "—"
@@ -206,7 +208,7 @@ Flickable {
 
         Card {
             Layout.fillWidth: true
-            accent: page.progress ? "#3b82f6" : "transparent"
+            accent: page.progress ? page.tones.blue : "transparent"
             ColumnLayout {
                 width: parent.width; spacing: 10
                 Label { text: "Batch Test"; font.bold: true }
@@ -214,7 +216,7 @@ Flickable {
                 RowLayout {
                     Layout.fillWidth: true; spacing: 8
                     visible: page.finding !== null && !page.progress
-                    Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 5; implicitWidth: 8; implicitHeight: 8; radius: 4; color: "#f59e0b" }
+                    Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 5; implicitWidth: 8; implicitHeight: 8; radius: 4; color: page.tones.amber }
                     Label {
                         Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
                         text: page.finding ? "From the Doctor: " + page.finding.title + ". Run the test once as the server is now, then change "
@@ -288,7 +290,7 @@ Flickable {
                         Label {
                             Layout.fillWidth: true; leftPadding: 8; font.pixelSize: 11; elide: Text.ElideRight
                             readonly property bool cut: page.basis === "synthetic" && page.sentPrompt < page.promptTokens
-                            color: cut ? "#f59e0b" : palette.text
+                            color: cut ? page.tones.amber : palette.text
                             opacity: cut ? 1 : 0.55
                             text: page.basis !== "synthetic" ? "Taken from your traffic"
                                 : page.sentPrompt < page.promptTokens ? "Cut to " + page.tokensText(page.sentPrompt) + " to fit this server's " + page.tokensText(page.choice.context) + " context"
@@ -363,14 +365,14 @@ Flickable {
                 }
                 Repeater {
                     model: page.progress ? page.progress.checks || [] : page.choice ? page.choice.checks || [] : []
-                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: "#f59e0b"; text: "⚠ " + modelData }
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: page.tones.amber; text: "⚠ " + modelData }
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     visible: !page.progress
                     Button { text: "Run Test"; highlighted: true; enabled: page.choice !== null; onClicked: page.start() }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: "#ef4444"
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: page.tones.red
                         text: page.error || (page.lab && page.lab.problem ? page.lab.problem : "")
                     }
                 }
@@ -436,10 +438,10 @@ Flickable {
                             anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 12
                             Rectangle {
                                 Layout.preferredWidth: 22; Layout.preferredHeight: 22; radius: 11
-                                color: slot === 0 ? "#3b82f6" : slot === 1 ? "#a855f7" : "transparent"
+                                color: slot === 0 ? page.tones.blue : slot === 1 ? page.tones.pink : "transparent"
                                 border.width: slot >= 0 ? 0 : 1
                                 border.color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.3)
-                                Label { anchors.centerIn: parent; text: slot === 0 ? "A" : slot === 1 ? "B" : ""; color: "white"; font.pixelSize: 11; font.bold: true }
+                                Label { anchors.centerIn: parent; text: slot === 0 ? "A" : slot === 1 ? "B" : ""; color: page.tones.onTone; font.pixelSize: 11; font.bold: true }
                             }
                             Label { text: page.when(modelData.started); font.pixelSize: 12; Layout.preferredWidth: 100 }
                             Label {
@@ -450,7 +452,7 @@ Flickable {
                                 Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 12
                                 readonly property string what: modelData.note || page.changesText(modelData)
                                 text: (modelData.noisy || []).length > 0 ? "⚠ " + what : (what || "—")
-                                color: (modelData.noisy || []).length > 0 ? "#f59e0b" : palette.text
+                                color: (modelData.noisy || []).length > 0 ? page.tones.amber : palette.text
                                 opacity: what ? 1 : 0.5
                                 ToolTip.visible: tipHover.hovered && (modelData.noisy || []).length > 0
                                 ToolTip.text: (modelData.noisy || []).join("\n")
@@ -476,7 +478,7 @@ Flickable {
         Card {
             Layout.fillWidth: true
             visible: !page.progress && page.choice !== null && (page.choice.suggestions || []).length > 0
-            accent: "#a855f7"
+            accent: page.tones.violet
             ColumnLayout {
                 width: parent.width; spacing: 8
                 Label { text: "Try Next"; font.bold: true }
@@ -504,7 +506,7 @@ Flickable {
             id: profilesCard
             Layout.fillWidth: true
             visible: !page.progress && page.choice !== null && page.runs.filter(function (r) { return !r.machine && r.server === page.choice.server }).length > 0
-            accent: "#14b8a6"
+            accent: page.tones.blue
             readonly property var profiles: page.choice ? page.choice.profiles || [] : []
             ColumnLayout {
                 width: parent.width; spacing: 8
@@ -544,7 +546,7 @@ Flickable {
                                 font.pixelSize: 11; opacity: 0.55
                                 text: "Run of " + page.when(profileBox.info.started) + (profileBox.target && profileBox.target.note ? " · " + profileBox.target.note : "")
                             }
-                            Label { visible: profileBox.info.noisy; text: "⚠ noisy"; font.pixelSize: 11; color: "#f59e0b" }
+                            Label { visible: profileBox.info.noisy; text: "⚠ noisy"; font.pixelSize: 11; color: page.tones.amber }
                             Button { text: "Show Run"; flat: true; font.pixelSize: 11; onClicked: { page.picked = [profileBox.info.run]; page.compare() } }
                         }
                         Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.8; text: profileBox.info.why }
@@ -583,7 +585,7 @@ Flickable {
                 }
                 Repeater {
                     model: page.comparison ? page.comparison.warnings : []
-                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: "#f59e0b"; text: "⚠ " + modelData }
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: page.tones.amber; text: "⚠ " + modelData }
                 }
                 Repeater {
                     model: {
@@ -679,7 +681,7 @@ Flickable {
                         readonly property var info: modelData
                         Label { text: result.info.title || ""; font.pixelSize: 12; font.weight: Font.DemiBold }
                         Label {
-                            visible: !!result.info.problem; color: "#ef4444"; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap
+                            visible: !!result.info.problem; color: page.tones.red; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap
                             text: result.info.problem || ""
                         }
                         Repeater {

@@ -298,7 +298,7 @@ struct AgentSettings: View {
                                 Button("Update") { run { try reporter.install() } }
                                 Button("Remove") { run { try reporter.remove() } }
                             case .installed:
-                                Label("Reporting", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                                Label("Reporting", systemImage: "checkmark.circle.fill").foregroundStyle(Tone.green)
                                 Button("Remove") { run { try reporter.remove() } }
                             }
                         }

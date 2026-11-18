@@ -89,8 +89,8 @@ struct SessionsView: View {
     private func tiles(_ session: XRay.Session) -> some View {
         let figures: [(String, String, Color?)] = [
             ("Wall Time", shortDuration(session.end.timeIntervalSince(session.start)), nil),
-            ("Model", shortDuration(session.modelSeconds), .blue),
-            (session.toolsMeasured ? "Tools (reported)" : "Tools (inferred)", shortDuration(session.toolSeconds), .orange),
+            ("Model", shortDuration(session.modelSeconds), Tone.violet),
+            (session.toolsMeasured ? "Tools (reported)" : "Tools (inferred)", shortDuration(session.toolSeconds), Tone.blue),
             ("Waiting for You", shortDuration(session.idleSeconds), nil),
             (session.knowsStops ? "Tasks Finished" : "Tasks", session.knowsStops ? "\(session.finishedTasks) of \(session.tasks)" : "\(session.tasks)", nil),
             ("Peak Context", compactTokens(session.peakContext) + " tokens", nil),
@@ -130,7 +130,7 @@ struct SessionsView: View {
                         Text(Self.energy(task.energyWh))
                         switch task.finished {
                         case true?: Text(task.retries > 0 ? "Answered, \(task.retries) \(task.retries == 1 ? "retry" : "retries")" : "Answered")
-                        case false?: Text("Not finished").foregroundStyle(.orange)
+                        case false?: Text("Not finished").foregroundStyle(Tone.amber)
                         case nil: Text("Can't tell").foregroundStyle(.secondary)
                         }
                     }
@@ -157,7 +157,7 @@ struct SessionsView: View {
                         Text("\(tool.runs)")
                         Text(shortDuration(tool.seconds))
                         Text(String(format: "%.0f%%", tool.seconds / max(0.001, story.session.toolSeconds) * 100))
-                        Text(tool.failed > 0 ? "\(tool.failed)" : "—").foregroundStyle(tool.failed > 0 ? Color.red : Color.secondary)
+                        Text(tool.failed > 0 ? "\(tool.failed)" : "—").foregroundStyle(tool.failed > 0 ? Tone.red : Color.secondary)
                     }
                     .monospacedDigit()
                 }
@@ -194,8 +194,8 @@ private struct TimeShare: View {
     let session: XRay.Session
 
     var body: some View {
-        let parts: [(Double, Color)] = [(session.modelSeconds, .blue), (session.toolSeconds, .orange),
-                                        (session.idleSeconds, .gray), (session.otherSeconds, .gray.opacity(0.35))]
+        let parts: [(Double, Color)] = [(session.modelSeconds, Tone.violet), (session.toolSeconds, Tone.blue),
+                                        (session.idleSeconds, Tone.grey), (session.otherSeconds, Tone.grey.opacity(0.35))]
         let whole = max(1e-9, parts.map(\.0).reduce(0, +))
         GeometryReader { proxy in
             HStack(spacing: 0) {
@@ -211,9 +211,9 @@ private struct TimeShare: View {
 private struct SessionTimeline: View {
     let story: XRay.Story
 
-    private static let gapColors: [String: Color] = ["tool": .orange, "idle": .gray, "unknown": .gray.opacity(0.35)]
-    private static let markColors: [String: Color] = ["error": .red, "retry": .orange, "switch": .purple, "compaction": .teal]
-    private static let modelColors: [Color] = [.blue, .green, .purple, .pink, .yellow]
+    private static let gapColors: [String: Color] = ["tool": Tone.blue, "idle": Tone.grey, "unknown": Tone.grey.opacity(0.35)]
+    private static let markColors: [String: Color] = ["error": Tone.red, "retry": Tone.amber, "switch": Tone.pink, "compaction": Tone.indigo]
+    private static let modelColors: [Color] = [Tone.violet, Tone.lilac, Tone.indigo, Tone.rose, Tone.slate]
 
     private func color(_ model: String) -> Color {
         Self.modelColors[max(0, story.session.models.firstIndex(of: model) ?? 0) % Self.modelColors.count]
@@ -225,7 +225,7 @@ private struct SessionTimeline: View {
             Chart {
                 ForEach(Array(story.gaps.enumerated()), id: \.offset) { _, gap in
                     RectangleMark(xStart: .value("From", gap.start), xEnd: .value("To", gap.end), y: .value("Lane", "Requests"), height: 10)
-                        .foregroundStyle(Self.gapColors[gap.kind] ?? .gray)
+                        .foregroundStyle(Self.gapColors[gap.kind] ?? Tone.grey)
                 }
                 ForEach(Array(story.calls.enumerated()), id: \.offset) { _, call in
                     RectangleMark(xStart: .value("From", call.start), xEnd: .value("To", max(call.end, call.start.addingTimeInterval(1))),
@@ -235,16 +235,16 @@ private struct SessionTimeline: View {
                 ForEach(Array(story.tools.enumerated()), id: \.offset) { _, run in
                     RectangleMark(xStart: .value("From", run.start), xEnd: .value("To", max(run.end, run.start.addingTimeInterval(0.5))),
                                   y: .value("Lane", "Requests"), height: 14)
-                        .foregroundStyle(run.ok ? Color.orange : Color.red)
+                        .foregroundStyle(run.ok ? Tone.blue : Tone.red)
                 }
                 ForEach(story.tasks) { task in
                     RectangleMark(xStart: .value("From", task.start), xEnd: .value("To", task.end), y: .value("Lane", "Tasks"), height: 4)
-                        .foregroundStyle(task.finished == false ? Color.orange : Color.secondary)
+                        .foregroundStyle(task.finished == false ? Tone.amber : Color.secondary)
                         .annotation(position: .bottom, alignment: .leading) { Text("\(task.id)").font(.caption2).foregroundStyle(.secondary) }
                 }
                 ForEach(Array(story.marks.enumerated()), id: \.offset) { _, mark in
                     RuleMark(x: .value("When", mark.time))
-                        .foregroundStyle(Self.markColors[mark.kind] ?? .gray)
+                        .foregroundStyle(Self.markColors[mark.kind] ?? Tone.grey)
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 }
             }
@@ -253,9 +253,9 @@ private struct SessionTimeline: View {
             Chart {
                 ForEach(Array(story.calls.enumerated()), id: \.offset) { _, call in
                     BarMark(x: .value("When", call.start), y: .value("Tokens", call.cached))
-                        .foregroundStyle(Color.blue.opacity(0.3))
+                        .foregroundStyle(Tone.blue.opacity(0.3))
                     BarMark(x: .value("When", call.start), y: .value("Tokens", call.prompt - call.cached))
-                        .foregroundStyle(Color.blue)
+                        .foregroundStyle(Tone.blue)
                 }
             }
             .chartYAxis { AxisMarks { value in AxisGridLine(); AxisValueLabel { if let n = value.as(Int.self) { Text(compactTokens(n)) } } } }
@@ -264,9 +264,9 @@ private struct SessionTimeline: View {
                 ForEach(story.session.models, id: \.self) { model in
                     Label(model, systemImage: "square.fill").foregroundStyle(color(model)).font(.caption)
                 }
-                Label("Tool running", systemImage: "square.fill").foregroundStyle(.orange).font(.caption)
-                Label("Waiting for you", systemImage: "square.fill").foregroundStyle(.gray).font(.caption)
-                Label("Prompt from cache", systemImage: "square.fill").foregroundStyle(Color.blue.opacity(0.3)).font(.caption)
+                Label("Tool running", systemImage: "square.fill").foregroundStyle(Tone.blue).font(.caption)
+                Label("Waiting for you", systemImage: "square.fill").foregroundStyle(Tone.grey).font(.caption)
+                Label("Prompt from cache", systemImage: "square.fill").foregroundStyle(Tone.blue.opacity(0.3)).font(.caption)
             }
             ForEach(Array(story.marks.enumerated()), id: \.offset) { _, mark in
                 Text("\(mark.time.formatted(date: .omitted, time: .shortened))  \(mark.detail)")

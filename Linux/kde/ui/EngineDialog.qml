@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Format.js" as Format
 
 // Adds a server by hand, or edits one: its kind, a name, where it is, and its key when it wants one. Engines that
 // run on Apple silicon only (Kapitsa, oMLX, MTPLX, Splash) are added by a Mac's address and watched over the network.
@@ -92,7 +93,7 @@ Dialog {
             Layout.fillWidth: true; Layout.preferredWidth: form.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.65
             visible: text !== ""; text: dialog.kind && dialog.kind.note ? dialog.kind.note : ""
         }
-        Label { id: problem; Layout.fillWidth: true; Layout.preferredWidth: form.width; wrapMode: Text.Wrap; color: "#ef4444"; visible: text !== "" }
+        Label { id: problem; Layout.fillWidth: true; Layout.preferredWidth: form.width; wrapMode: Text.Wrap; color: Format.tones(palette.window).red; visible: text !== "" }
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: 4

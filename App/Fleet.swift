@@ -426,7 +426,7 @@ private struct PeerCard: View {
                 Spacer(minLength: 8)
                 Text(peer.isOnline ? "Online" : "No Answer").font(.caption.weight(.semibold))
                     .padding(.horizontal, 9).padding(.vertical, 3)
-                    .background(Capsule().fill((peer.isOnline ? Color.green : Color.gray).opacity(0.85))).foregroundStyle(.white)
+                    .background(Capsule().fill((peer.isOnline ? Tone.green : Tone.grey).opacity(0.85))).foregroundStyle(Tone.onTone)
             }
             if let report = peer.report, peer.isOnline {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -436,17 +436,17 @@ private struct PeerCard: View {
                     Text("\(report.totals.online)/\(report.totals.servers) servers").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 if let gpu = report.system.gpuPercent {
-                    meter("GPU", gpu / 100, String(format: "%.0f%%", gpu), tint: .orange)
+                    meter("GPU", gpu / 100, String(format: "%.0f%%", gpu), tint: Tone.violet)
                 }
                 if report.system.memoryTotalGB > 0 {
                     let used = report.system.memoryTotalGB - report.system.memoryAvailableGB
                     meter("Memory", used / report.system.memoryTotalGB,
                           String(format: "%.0f of %.0f GB", used, report.system.memoryTotalGB),
-                          tint: report.system.memoryPressure >= 4 ? .red : report.system.memoryPressure >= 2 ? .orange : .purple)
+                          tint: report.system.memoryPressure >= 4 ? Tone.red : report.system.memoryPressure >= 2 ? Tone.amber : Tone.pink)
                 }
                 ForEach(report.servers.prefix(6)) { server in
                     HStack(spacing: 6) {
-                        Circle().fill(server.isUp ? Color.green : Color.secondary.opacity(0.4)).frame(width: 7, height: 7)
+                        Circle().fill(server.isUp ? Tone.green : Color.secondary.opacity(0.4)).frame(width: 7, height: 7)
                         Text(server.model).font(.caption).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 6)
                         Text(server.isUp ? (server.generationTPS.map { String(format: "%.0f tok/s", $0) } ?? server.engine) : server.status.capitalized)
@@ -577,7 +577,7 @@ struct RemoteServerCard: View {
                 Spacer(minLength: 8)
                 Text(server.status.capitalized).font(.caption.weight(.semibold))
                     .padding(.horizontal, 9).padding(.vertical, 3)
-                    .background(Capsule().fill((server.isUp ? Color.green : Color.gray).opacity(0.85))).foregroundStyle(.white)
+                    .background(Capsule().fill((server.isUp ? Tone.green : Tone.grey).opacity(0.85))).foregroundStyle(Tone.onTone)
                 if let foldKey {
                     CollapseButton(collapsed: folded) {
                         withAnimation(.snappy) { collapsedCards = CollapsedCards.toggled(collapsedCards, foldKey) }
@@ -585,7 +585,7 @@ struct RemoteServerCard: View {
                 }
             }
             HStack(spacing: 6) {
-                if let machine { Badge(text: machine, color: .blue, symbol: "network").help("Reported by \(machine)’s Tokenmeter") }
+                if let machine { Badge(text: machine, color: Tone.blue, symbol: "network").help("Reported by \(machine)’s Tokenmeter") }
                 Badge(text: ":\(String(server.port))")
                 Badge(text: server.engine)
                 if let version = server.version { Badge(text: "v\(version)") }
@@ -609,10 +609,10 @@ struct RemoteServerCard: View {
         }
         if let extras = server.extras { ServerInsights(extras: extras) }
         if let warning = server.warning {
-            Text(warning).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            Text(warning).font(.caption).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)
         }
         if let failure = server.failure {
-            Text(failure).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            Text(failure).font(.caption).foregroundStyle(Tone.red).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

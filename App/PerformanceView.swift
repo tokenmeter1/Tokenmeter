@@ -186,7 +186,7 @@ private struct SpeedTrendChart: View {
     let points: [RequestAnalysis.TrendPoint]
 
     /// Swift Charts' own first colours, one per model in order of name, for the chart and its legend alike.
-    private static let colors: [Color] = [.blue, .green, .orange, .purple, .red, .cyan, .yellow, .brown]
+    private static let colors = Tone.series
 
     var body: some View {
         let models = Set(points.map(\.model)).sorted()

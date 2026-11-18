@@ -125,7 +125,7 @@ struct UsageView: View {
             Text(TokenComparisons.headline(all.total)).font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             if let next = TokenComparisons.next(all.total) {
                 VStack(alignment: .leading, spacing: 4) {
-                    ProgressView(value: next.progress).tint(.green)
+                    ProgressView(value: next.progress).tint(Tone.violet)
                     Text("\(TokenComparisons.percent(next.progress)) of the way to \(next.work.name)")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
@@ -510,7 +510,7 @@ private struct ActivityGrid: View {
 
 
     private func color(_ level: Int) -> Color {
-        level == 0 ? Color.primary.opacity(0.07) : Color.green.opacity([0, 0.3, 0.5, 0.75, 1][level])
+        level == 0 ? Color.primary.opacity(0.07) : Tone.violet.opacity([0, 0.3, 0.5, 0.75, 1][level])
     }
 
     private func tooltip(_ date: Date, _ day: DayUsage?) -> String {

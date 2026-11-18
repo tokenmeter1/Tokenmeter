@@ -216,7 +216,7 @@ Flickable {
                     Rectangle {
                         width: parent.width; height: 6; radius: 3
                         color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12)
-                        Rectangle { width: parent.width * Math.max(0, Math.min(1, page.reading ? page.reading.progress || 0 : 0)); height: 6; radius: 3; color: "#3fb950" }
+                        Rectangle { width: parent.width * Math.max(0, Math.min(1, page.reading ? page.reading.progress || 0 : 0)); height: 6; radius: 3; color: Format.tones(palette.window).violet }
                     }
                     Label {
                         width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
