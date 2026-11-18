@@ -81,6 +81,7 @@ final class AppStore: ObservableObject {
         EngineMonitor.shared.start()
         AlertCenter.shared.start()
         SharedHistory.register()
+        SharedRoom.register()
         MachineMonitor.register()
         MCP.register()
         StatusEndpoint.shared.apply()

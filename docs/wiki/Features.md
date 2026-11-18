@@ -265,6 +265,8 @@ The marks above the track are moments worth going back to: amber where a queue f
 
 The room is recorded while Tokenmeter runs, whether the page is open or not, and kept for 14 days; the bar covers the last day of it. The part of the track before the recording starts is dim, and a moment when Tokenmeter wasn't running says so and draws nothing, never the last thing it knew. A replayed figure is the one the engine reported then, so a figure it didn't report is still a dash with the reason.
 
+If another machine you added shares its usage history, a stretch when Tokenmeter wasn't running here is filled in from what that machine recorded of itself then. It is asked for the stretch when it next answers, and its part is kept with this machine's recording. In a filled-in moment that machine's buildings are as it recorded them, this machine's own are greyed out, since nothing here was watching them, and the line beside the bar says whose recording it is. A moment no machine recorded still draws nothing.
+
 ### Your own layout
 
 ![Dragging a building onto another](../images/linux-machine-room-layout.png)

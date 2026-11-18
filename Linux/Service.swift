@@ -152,6 +152,7 @@ enum TokenmeterService {
             return json(UsageAnswer(days: history.days, servers: UsageStore.shared.servers, streak: history.currentStreak))
         }
         SharedHistory.register()
+        SharedRoom.register()
         MachineMonitor.register()
         MCP.register()
         endpoint.route("GET", "/engines") { _ in

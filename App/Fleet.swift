@@ -73,6 +73,7 @@ final class FleetStore: ObservableObject {
         insights[address] = nil
         if histories.removeValue(forKey: address) != nil { historyVersion += 1 }
         machineHistories.removeValue(forKey: address)
+        RoomBackfillStore.shared.forget(address)
         save()
     }
 
@@ -212,6 +213,8 @@ final class FleetStore: ObservableObject {
                 histories[address] = history
                 historyRefused.remove(address)
                 changed = true
+                // A machine that shares its history fills in the Machine Room's stretches this one wasn't running.
+                RoomBackfillStore.shared.check(address)
             case .refused:
                 historyRefused.insert(address)
                 if histories.removeValue(forKey: address) != nil { changed = true }

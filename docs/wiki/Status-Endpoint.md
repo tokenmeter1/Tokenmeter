@@ -61,7 +61,7 @@ Switch on **Let Other Machines Read It** under Settings › Status Endpoint. It 
 
 Other machines can read `/status`, `/metrics` and `/machine/history` only. The status report lists your saved engines by name, kind, address and port, so a machine watching this one can [show them](Engines.md#showing-a-whole-other-machine). API keys, your usage history and settings stay on this computer.
 
-**Share Usage History**, the switch below it, is separate and off by default. Switched on, other machines can also read `/shared/history`: your tokens by day, model and client, the log of finished requests and how long each server was busy. A Tokenmeter that has added this machine uses it to [show your Usage and Performance with its own](Engines.md#one-usage-and-performance-for-all-your-machines).
+**Share Usage History**, the switch below it, is separate and off by default. Switched on, other machines can also read `/shared/history`: your tokens by day, model and client, the log of finished requests and how long each server was busy; `/shared/insights`, your findings and forecasts; and `/shared/room`, the Machine Room's recording of this machine, which another machine uses to fill in a stretch it wasn't running. A Tokenmeter that has added this machine uses it to [show your Usage and Performance with its own](Engines.md#one-usage-and-performance-for-all-your-machines).
 
 If this computer has a firewall, allow port 7733. On Fedora:
 

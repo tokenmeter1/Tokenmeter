@@ -76,6 +76,8 @@ A machine can also hand over its history, so your Usage and Performance pages co
 
 All Machines adds everything up. A server that two machines both watch is counted once: from this machine's own count, or else from the machine added first. The other machine's history is kept in memory while Tokenmeter runs and is never written to your files; when that machine stops sharing, it goes from your pages.
 
+When Tokenmeter wasn't running on your machine for a while (the machine was off, asleep or Tokenmeter was closed), the machines that share fill the gap. A server both machines watch counts this machine's own requests plus the ones only the other machine saw while yours wasn't running, and those requests show in Performance and Dig Deeper too. The Machine Room's replay fills the same stretch from what the other machines recorded (see [Replay](Features.md#replay)).
+
 ## Where the figures come from
 
 - **Kapitsa:** each instance's control socket, `$KAPITSA_HOME/run/<instance>.sock` (`GET /status`), for model, requests in progress, slots, GPU memory, KV cache and speculative drafts. Totals and the request table come from `$KAPITSA_HOME/logs/serve-<port>.log`. The control socket is in Kapitsa builds after 0.2.33; older ones show totals from the log and the model from `/v1/models`.

@@ -8,6 +8,7 @@ import Network
 /// - `GET /metrics`: the same figures in the Prometheus text format.
 /// - `GET /`: a line saying what this is.
 /// - `GET /shared/history`: the Usage and Performance history, only while Share Usage History is on (`SharedHistory`).
+/// - `GET /shared/room`: the Machine Room frames of a stretch, for a machine filling in its own gaps, under the same setting (`SharedRoom`).
 /// - `POST /mcp`: Tokenmeter as an MCP server for coding agents on this Mac (`MCP`).
 ///
 /// Off until switched on in Settings. It listens on this Mac only unless "Let Other Machines Read It" is on, which
