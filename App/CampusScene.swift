@@ -8,6 +8,8 @@ enum RoomPalette {
     static let surface = "#1A2334"
     static let violet = "#9675FF"
     static let blue = "#48B8FF"
+    /// Prompts coming in along the road: the one colour the campus uses for nothing else.
+    static let pink = "#F07FD2"
     static let green = "#42D6A4"
     static let amber = "#FFB45C"
     static let red = "#FF6378"
@@ -21,6 +23,7 @@ enum RoomPalette {
         switch tone {
         case "violet": return violet
         case "blue": return blue
+        case "pink": return pink
         case "green": return green
         case "amber": return amber
         case "red": return red
@@ -160,6 +163,11 @@ struct CampusScene: Encodable, Equatable {
         /// How many dots the stream has, and how fast they move (tiles a second).
         var streamDots: Int
         var streamSpeed: Double
+        /// Prompt tokens a second coming in while the building has work; 0 draws nothing coming in.
+        var inflow: Double = 0
+        /// How many pink dots come in, and how fast (tiles a second): the same scale as the stream going out.
+        var inflowDots = 0
+        var inflowSpeed = 0.0
         /// How lit the windows are, 0 to 1.
         var lit: Double
         /// True when the engine says a model is loaded but nothing about the work on it.
@@ -174,6 +182,9 @@ struct CampusScene: Encodable, Equatable {
         var entryFront: Bool
         var lane: Double
         var path: [Spot]
+        /// The way prompts come in: from off the machine's far end, along the side of the road the waiting
+        /// parcels stand on, and up to the door.
+        var inPath: [Spot] = []
         var trouble: String
         /// Short chips above the roof: "Loading", "Failed", "Wants a key".
         var badges: [String]
@@ -231,6 +242,7 @@ struct CampusScene: Encodable, Equatable {
     static let legendItems = [LegendItem(tone: "violet", label: "A lit workstation is one request being answered"),
                               LegendItem(tone: "amber", label: "A parcel on the road is one request waiting"),
                               LegendItem(tone: "blue", label: "The stream shows speed, not a token count"),
+                              LegendItem(tone: "pink", label: "Pink coming in: prompts being read"),
                               LegendItem(tone: "green", label: "A tower is the machine: its bars are its load"),
                               LegendItem(tone: "grey", label: "Dashed and dark: not running")]
 
@@ -341,7 +353,7 @@ extension CampusScene {
         scene.plots = planned.map(\.plot)
         scene.buildings = planned.flatMap(\.buildings)
         scene.totals = totals(campus)
-        scene.moving = scene.buildings.contains { $0.state == "working" || $0.state == "loading" || $0.queue > 0 }
+        scene.moving = scene.buildings.contains { $0.state == "working" || $0.state == "loading" || $0.queue > 0 || $0.inflowDots > 0 }
             || scene.plots.contains { $0.online }
         scene.guide = CampusGuide.of(scene)
         return scene
@@ -375,6 +387,7 @@ extension CampusScene {
                 buildings[index].entry = moved(buildings[index].entry)
                 buildings[index].lane += y
                 buildings[index].path = buildings[index].path.map(moved)
+                buildings[index].inPath = buildings[index].inPath.map(moved)
             }
         }
     }
@@ -693,6 +706,11 @@ extension CampusScene {
         if facility.isUp, queue > 0, tone == "violet" || tone == "green" { tone = "amber" }
         // Loaded, with nothing known about the work on it: neither busy nor quiet can be claimed.
         if art == "windows", tone == "green" { tone = "grey" }
+        let inflow = inflow(facility, active: active, queue: queue)
+        // Prompts come in on the far side of the lane from the stream, past the waiting parcels, to the door.
+        let side = behind ? -0.2 : 0.2
+        let inPath = [Spot(x: -1.4, y: lane + side), Spot(x: entry.x - 0.26, y: lane + side),
+                      Spot(x: entry.x - 0.26, y: entry.y)]
 
         let models = facility.modules.map(\.model)
         let model = models.isEmpty ? facility.engine
@@ -712,9 +730,10 @@ extension CampusScene {
                         desks: desks.drawn, busy: desks.busy, deskColumns: min(4, max(1, desks.drawn)),
                         limitKnown: desks.known, queue: queue,
                         stream: flow, streamDots: dots(flow), streamSpeed: speed(flow),
+                        inflow: inflow, inflowDots: dots(inflow), inflowSpeed: speed(inflow),
                         lit: state == "working" ? 1 : state == "idle" ? 0.45 : state == "loading" ? 0.6 : 0.12,
                         activityUnknown: art == "windows", labelBelow: !behind,
-                        entry: entry, entryFront: behind, lane: lane, path: [entry, Spot(x: entry.x, y: lane)],
+                        entry: entry, entryFront: behind, lane: lane, path: [entry, Spot(x: entry.x, y: lane)], inPath: inPath,
                         trouble: facility.trouble, badges: badges, meters: meters(of: facility))
     }
 
@@ -810,6 +829,15 @@ extension CampusScene {
             })
         }
         return found
+    }
+
+    /// Prompt tokens a second coming into a building: only what the engine reports, and only while it has
+    /// requests to read them for (llama.cpp's prompt speed is an average that stays up when it is quiet).
+    static func inflow(_ facility: FacilityState, active: Int, queue: Int) -> Double {
+        guard facility.isUp, facility.promptThroughput.known else { return 0 }
+        let reading = max(0, facility.promptThroughput.value ?? 0)
+        if facility.active.known || queue >= 0, active + max(0, queue) == 0 { return 0 }
+        return reading
     }
 
     /// Dots on the stream: more of them the faster the engine writes, but never a crowd.

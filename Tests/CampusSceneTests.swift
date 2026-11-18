@@ -49,6 +49,33 @@ extension Tests {
         equal(full.path.last?.x, busy.plots[0].x + busy.plots[0].width, "and run along the road to the plot's edge")
         let quiet = CampusScene.of(campus([("here", report("forge", [card("llama.cpp", tps: 48, active: 2, waiting: 0, slots: 4)]), true)])).buildings[0]
         equal(quiet.tone, "violet", "a building answering a request with nobody waiting is violet")
+
+        // MARK: Prompts coming in: pink dots on the parcels' side of the road, only while there is work.
+        equal(full.inflowDots, 0, "an engine that doesn't report its prompt speed has nothing coming in")
+        var reading = card("llama.cpp", tps: 48, active: 2, waiting: 3, slots: 4)
+        reading.promptTPS = 900
+        let readingScene = CampusScene.of(campus([("here", report("forge", [reading]), true)]))
+        let inbound = readingScene.buildings[0]
+        equal(inbound.inflow, 900, "the prompt tokens read a second come in")
+        expect(inbound.inflowDots > 0 && inbound.inflowSpeed > 0, "as pink dots moving")
+        equal(inbound.inflowDots, CampusScene.dots(900), "on the same scale as the stream going out")
+        equal(inbound.inPath.last, CampusScene.Spot(x: inbound.entry.x - 0.26, y: inbound.entry.y), "they end at the door")
+        expect((inbound.inPath.first?.x ?? 0) < readingScene.plots[0].x, "they come from off the machine's far end")
+        expect(inbound.inPath.first?.x ?? 0 < inbound.path.last?.x ?? 0, "the other end from where the tokens leave")
+        expect(inbound.inPath[1].y < inbound.lane, "on the waiting parcels' side of the lane, clear of the stream")
+        var idle = card("llama.cpp", tps: 0, active: 0, waiting: 0, slots: 4)
+        idle.promptTPS = 900
+        equal(CampusScene.of(campus([("here", report("forge", [idle]), true)])).buildings[0].inflowDots, 0,
+              "llama.cpp's average prompt speed stays up when it is quiet, so nothing comes in with no requests")
+        expect(CampusScene.legendItems.contains { $0.tone == "pink" }, "the legend says what pink is")
+        equal(RoomPalette.color("pink"), RoomPalette.pink, "and pink is a tone the painters know")
+        let view = CampusProjection(scene: readingScene, width: 900, height: 600)
+        var withPink = CampusPainter(scene: readingScene, view: view, clock: 1)
+        var still = readingScene
+        still.buildings[0].inflowDots = 0
+        var withoutPink = CampusPainter(scene: still, view: view, clock: 1)
+        equal(withPink.paint().count - withoutPink.paint().count, 1 + 2 * inbound.inflowDots,
+              "the painter draws the pink lane and a glow and a dot for each one")
         equal(full.caption, "2 of 4 desks busy · 3 waiting · 48 tok/s", "the caption says what it is doing")
         expect(busy.moving, "something is happening, so the painter animates")
         expect(full.x > busy.plots[0].x && full.x < busy.plots[0].x + busy.plots[0].width, "the building stands on its plot")

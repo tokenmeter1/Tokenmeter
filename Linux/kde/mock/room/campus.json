@@ -7094,6 +7094,23 @@
         },
         "entryFront" : true,
         "id" : "here|127.0.0.1:8080|llama.cpp",
+        "inPath" : [
+          {
+            "x" : -1.4,
+            "y" : 13.9
+          },
+          {
+            "x" : 5.24,
+            "y" : 13.9
+          },
+          {
+            "x" : 5.24,
+            "y" : 13.5
+          }
+        ],
+        "inflow" : 820,
+        "inflowDots" : 22,
+        "inflowSpeed" : 2.7,
         "labelBelow" : false,
         "labelShift" : 1.5,
         "lane" : 14.1,
@@ -7211,6 +7228,23 @@
         },
         "entryFront" : false,
         "id" : "here|127.0.0.1:1234|LM Studio",
+        "inPath" : [
+          {
+            "x" : -1.4,
+            "y" : 14.7
+          },
+          {
+            "x" : 1.84,
+            "y" : 14.7
+          },
+          {
+            "x" : 1.84,
+            "y" : 15.3
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
         "labelBelow" : true,
         "labelShift" : 0,
         "lane" : 14.5,
@@ -7312,6 +7346,23 @@
         },
         "entryFront" : false,
         "id" : "here|127.0.0.1:8000|vLLM",
+        "inPath" : [
+          {
+            "x" : -1.4,
+            "y" : 14.7
+          },
+          {
+            "x" : 7.340000000000001,
+            "y" : 14.7
+          },
+          {
+            "x" : 7.340000000000001,
+            "y" : 15.3
+          }
+        ],
+        "inflow" : 1400,
+        "inflowDots" : 22,
+        "inflowSpeed" : 2.7,
         "labelBelow" : true,
         "labelShift" : 0,
         "lane" : 14.5,
@@ -7429,6 +7480,23 @@
         },
         "entryFront" : true,
         "id" : "studio.local|studio.local:8000|Kapitsa",
+        "inPath" : [
+          {
+            "x" : 1.9,
+            "y" : 3.2
+          },
+          {
+            "x" : 5.54,
+            "y" : 3.2
+          },
+          {
+            "x" : 5.54,
+            "y" : 2.8000000000000003
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
         "labelBelow" : false,
         "labelShift" : 0,
         "lane" : 3.4000000000000004,
@@ -7530,6 +7598,23 @@
         },
         "entryFront" : false,
         "id" : "studio.local|studio.local:8010|oMLX",
+        "inPath" : [
+          {
+            "x" : 1.9,
+            "y" : 4.0
+          },
+          {
+            "x" : 4.890000000000001,
+            "y" : 4.0
+          },
+          {
+            "x" : 4.890000000000001,
+            "y" : 4.6
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
         "labelBelow" : true,
         "labelShift" : 0,
         "lane" : 3.8000000000000003,
@@ -7631,6 +7716,23 @@
         },
         "entryFront" : false,
         "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+        "inPath" : [
+          {
+            "x" : 1.9,
+            "y" : 4.0
+          },
+          {
+            "x" : 8.44,
+            "y" : 4.0
+          },
+          {
+            "x" : 8.44,
+            "y" : 4.6
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
         "labelBelow" : true,
         "labelShift" : 0,
         "lane" : 3.8000000000000003,
@@ -7732,6 +7834,23 @@
         },
         "entryFront" : true,
         "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+        "inPath" : [
+          {
+            "x" : 11.5,
+            "y" : 13.9
+          },
+          {
+            "x" : 17.139999999999997,
+            "y" : 13.9
+          },
+          {
+            "x" : 17.139999999999997,
+            "y" : 13.5
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
         "labelBelow" : false,
         "labelShift" : 2.2,
         "lane" : 14.1,
@@ -7946,6 +8065,10 @@
       {
         "label" : "The stream shows speed, not a token count",
         "tone" : "blue"
+      },
+      {
+        "label" : "Pink coming in: prompts being read",
+        "tone" : "pink"
       },
       {
         "label" : "A tower is the machine: its bars are its load",

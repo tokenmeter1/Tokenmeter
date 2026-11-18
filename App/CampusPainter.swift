@@ -480,6 +480,23 @@ struct CampusPainter {
 
     // MARK: Queues and streams
 
+    /// Prompts coming in: pink dots from off the machine's far end, along the waiting parcels' side of the road,
+    /// up to the door, as many and as fast as the prompt tokens the engine reads a second.
+    private mutating func incoming(_ building: CampusScene.Building) {
+        let path = building.inPath, whole = Self.length(path)
+        guard building.inflowDots > 0, path.count > 1, whole > 0 else { return }
+        line(path.map { at($0.x, $0.y, 0.02) }, RoomColor(RoomPalette.pink, 0.13), width: unit * 0.09)
+        for index in 0..<building.inflowDots {
+            let travelled = (clock * building.inflowSpeed + Double(index) * whole / Double(building.inflowDots))
+                .truncatingRemainder(dividingBy: whole)
+            let spot = Self.along(path, travelled)
+            let point = at(spot.x, spot.y, 0.12 + 0.05 * sin(clock * 3 + Double(index) + 1.5))
+            let fade = min(1, travelled * 2.5, (whole - travelled) * 1.2)
+            glow(point, unit * 0.24, RoomPalette.pink, 0.55 * fade)
+            dot(point, 1.6, RoomColor("#FFE0F5", fade))
+        }
+    }
+
     /// What moves on the road: the tokens a building writes, a parcel for each request it has just finished,
     /// and the parcels waiting at its door.
     private mutating func flow(_ building: CampusScene.Building) {
@@ -498,6 +515,7 @@ struct CampusPainter {
                 dot(point, 1.7, RoomColor("#D6EEFF", fade))
             }
         }
+        incoming(building)
         for left in leaving[building.id] ?? [] where clock >= left && (clock - left) * Self.parcelSpeed < whole {
             let spot = Self.along(path, (clock - left) * Self.parcelSpeed)
             parcel(spot.x, spot.y, 0.05, RoomPalette.green, size: 0.24)
