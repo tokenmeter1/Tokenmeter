@@ -8,6 +8,8 @@ import "Format.js" as Format
 // layout as the Mac app's Monitor page.
 Flickable {
     id: page
+    // The state colours, light or dark as the desktop is.
+    readonly property var tones: Format.tones(palette.window)
     property Backend backend
     signal usageRequested()
 
@@ -66,8 +68,8 @@ Flickable {
     // The colour of a card's line in the hour and day charts: the card's own when its server is running.
     function placeColor(key, index) {
         for (var i = 0; i < backend.servers.length; i++)
-            if (backend.place(backend.servers[i]) === key) return Format.serverColor(backend.servers[i].id, backend.seenIds)
-        return Format.palette[(index + 4) % Format.palette.length]
+            if (backend.place(backend.servers[i]) === key) return Format.serverColor(backend.servers[i].id, backend.seenIds, palette.window)
+        return Format.series(palette.window)[(index + 4) % 8]
     }
     // The GPU Load chart's lines: every machine's GPU, this one first, then this machine's memory, each of which
     // can be switched off in the legend (kept by the backend); see `GET /gpu`.
@@ -81,12 +83,12 @@ Flickable {
         running: page.backend.running; repeat: true; triggeredOnStart: true
         onTriggered: page.loadGPU()
     }
-    // This machine orange and memory purple, as before there were other machines; the others in turn.
-    readonly property var machineColors: ["#3b82f6", "#14b8a6", "#ec4899", "#3fb950", "#ef4444", "#eab308"]
+    // This machine violet, as the Machine Room draws a model answering, and memory pink; the others in turn.
+    readonly property var machineColors: [page.tones.blue, page.tones.sky, page.tones.rose, page.tones.lilac, page.tones.slate, page.tones.indigo]
     readonly property var gpuSeries: {
         var others = 0
         return gpuLines.map(function (line) {
-            var color = line.memory ? "#a855f7" : line.local ? "#f59e0b" : page.machineColors[others++ % page.machineColors.length]
+            var color = line.memory ? page.tones.pink : line.local ? page.tones.violet : page.machineColors[others++ % page.machineColors.length]
             var note = line.memory || line.local ? "" : !line.online ? "not answering" : line.points.length === 0 ? "no GPU reading" : ""
             return {
                 id: line.id, name: line.name, note: note, color: color, shown: page.backend.gpuLineShown(line.id),
@@ -99,7 +101,7 @@ Flickable {
             var card = page.cards.find(function (c) { return c.key === id })
             return {
                 name: card ? card.server.model : id,
-                color: Format.serverColor(id, backend.seenIds),
+                color: Format.serverColor(id, backend.seenIds, palette.window),
                 points: backend.history.filter(function (s) { return id in s.throughput })
                     .map(function (s) { return { t: s.time, v: s.throughput[id] } })
             }
@@ -156,7 +158,7 @@ Flickable {
         Card {
             Layout.fillWidth: true
             visible: !backend.connected
-            accent: "#f59e0b"
+            accent: page.tones.amber
             Label {
                 width: parent.width; wrapMode: Text.Wrap
                 text: (backend.error || "Connecting to the Tokenmeter service…") + " Start it with `tokenmeter serve`, or enable it at login with `systemctl --user enable --now tokenmeter`."
@@ -169,7 +171,7 @@ Flickable {
             Flow {
                 width: parent.width
                 spacing: 28
-                Stat { title: "Servers Online"; valueSize: 22; value: page.chosenOnline.length + "/" + page.chosen.length; tint: page.chosenOnline.length > 0 ? "#3fb950" : palette.text }
+                Stat { title: "Servers Online"; valueSize: 22; value: page.chosenOnline.length + "/" + page.chosen.length; tint: page.chosenOnline.length > 0 ? page.tones.green : palette.text }
                 Stat { title: "Total Throughput"; valueSize: 22; value: page.throughput.toFixed(1); unit: "tok/s" }
                 Stat { title: "Tokens Generated"; valueSize: 22; value: Format.compactTokens(page.total("tokensGenerated")) }
                 Stat { title: "Prompt Tokens"; valueSize: 22; value: Format.compactTokens(page.total("promptTokens")) }
@@ -180,10 +182,11 @@ Flickable {
                     property var slots: page.slots
                     title: slots.total > 0 ? "Slots (" + slots.busy + "/" + slots.total + ")" : "Slots (automatic)"
                     fraction: slots.total > 0 ? slots.busy / slots.total : 0
+                    tint: page.tones.violet
                 }
                 Meter {
                     width: 210
-                    title: "GPU"; fraction: (backend.system.gpuPercent || 0) / 100
+                    title: "GPU"; fraction: (backend.system.gpuPercent || 0) / 100; tint: page.tones.violet
                     value: (Format.has(backend.system.gpuPercent) ? backend.system.gpuPercent.toFixed(0) + "%" : "—")
                            + (Format.has(backend.system.gpuMemoryGB) ? " / " + backend.system.gpuMemoryGB.toFixed(1) + " GB" : "")
                 }
@@ -298,7 +301,7 @@ Flickable {
                         backend: page.backend
                         detail: backend.detail(modelData)
                         history: backend.history
-                        tint: Format.serverColor(modelData, backend.seenIds)
+                        tint: Format.serverColor(modelData, backend.seenIds, palette.window)
                         opacity: page.dragging !== "" && page.dragging === place ? 0.55 : 1
                     }
                 }
@@ -314,7 +317,7 @@ Flickable {
                         backend: page.backend
                         foldKey: "server:" + modelData
                         chart: false
-                        tint: "#3b82f6"
+                        tint: page.tones.blue
                     }
                 }
             }
@@ -428,7 +431,7 @@ Flickable {
                         return [Format.clock(r.time), r.agent, r.project || "—", r.model, r.place,
                                 Format.has(r.firstTokenMs) ? (r.firstTokenMs >= 1000 ? (r.firstTokenMs / 1000).toFixed(1) + "s" : r.firstTokenMs.toFixed(0) + "ms") : "—",
                                 Format.has(r.tokensPerSecond) ? r.tokensPerSecond.toFixed(1) : "—",
-                                r.error ? { text: "error", color: "#ef4444" } : (r.finish || "—")]
+                                r.error ? { text: "error", color: page.tones.red } : (r.finish || "—")]
                     })
                 }
             }
@@ -465,13 +468,13 @@ Flickable {
                     property real total: backend.system.memoryTotalGB || 0
                     property real free: backend.system.memoryAvailableGB || 0
                     property int pressure: backend.system.memoryPressure || 0
-                    property color tone: pressure >= 4 ? "#ef4444" : pressure >= 2 ? "#f59e0b" : "#3fb950"
+                    property color tone: pressure >= 4 ? page.tones.red : pressure >= 2 ? page.tones.amber : page.tones.green
                     RowLayout {
                         width: parent.width
                         Label { text: "Memory"; font.bold: true; Layout.fillWidth: true }
                         Label { text: memory.pressure >= 4 ? "Critical" : memory.pressure >= 2 ? "Elevated" : "Normal"; color: memory.tone; font.pixelSize: 11; font.weight: Font.Medium }
                     }
-                    Meter { width: parent.width; title: ""; fraction: memory.total > 0 ? (memory.total - memory.free) / memory.total : 0; tint: memory.pressure >= 2 ? memory.tone : palette.highlight }
+                    Meter { width: parent.width; title: ""; fraction: memory.total > 0 ? (memory.total - memory.free) / memory.total : 0; tint: memory.pressure >= 2 ? memory.tone : page.tones.pink }
                     Row {
                         spacing: 6
                         Label { id: freeLabel; text: memory.free.toFixed(0) + " GB"; font.pixelSize: 26; font.weight: Font.DemiBold }

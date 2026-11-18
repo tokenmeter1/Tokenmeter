@@ -8,6 +8,8 @@ import "Format.js" as Format
 // was obtained; what nothing explains stays unexplained. The same as the Mac app's Dig Deeper sheet.
 Flickable {
     id: page
+    // The state colours, light or dark as the desktop is.
+    readonly property var tones: Format.tones(palette.window)
     property Backend backend
     property bool active: false
     // "here" or a machine's address.
@@ -108,13 +110,13 @@ Flickable {
         var d = new Date(iso), now = new Date()
         return d.toDateString() === now.toDateString() ? "Today" : d.toLocaleDateString(Qt.locale(), "d MMM")
     }
-    readonly property var gradeColor: ({ measured: "#16a34a", timed: "#2563eb", averaged: "#d97706", inferred: "#9333ea", unknown: "#8b8b8b" })
+    readonly property var gradeColor: ({ measured: page.tones.green, timed: page.tones.blue, averaged: page.tones.amber, inferred: page.tones.pink, unknown: page.tones.slate })
     function gradeLabel(grade) { return grade ? grade.charAt(0).toUpperCase() + grade.slice(1) : "Unknown" }
     readonly property var phases: [
-        { key: "queue", label: "Queue", color: "#94a3b8" },
-        { key: "load", label: "Loading", color: "#a78bfa" },
-        { key: "prefill", label: "Prompt", color: "#3b82f6" },
-        { key: "decode", label: "Reply", color: "#10b981" }
+        { key: "queue", label: "Queue", color: page.tones.grey },
+        { key: "load", label: "Loading", color: page.tones.blueSoft },
+        { key: "prefill", label: "Prompt", color: page.tones.blue },
+        { key: "decode", label: "Reply", color: page.tones.violet }
     ]
 
     contentWidth: width
@@ -214,17 +216,17 @@ Flickable {
                         TapHandler { onTapped: page.pick(modelData.id) }
                         RowLayout {
                             anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 12
-                            Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: modelData.slow ? "#f59e0b" : "transparent"; border.color: modelData.slow ? "transparent" : Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.3) }
+                            Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: modelData.slow ? page.tones.amber : "transparent"; border.color: modelData.slow ? "transparent" : Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.3) }
                             Label { text: page.day(modelData.time) + " " + page.clock(modelData.time); font.pixelSize: 12; Layout.preferredWidth: 130 }
                             Label { text: modelData.model; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
                             Label { text: Format.compactTokens(modelData.prompt) + " → " + Format.compactTokens(modelData.output); font.pixelSize: 12; opacity: 0.7; Layout.preferredWidth: 110; horizontalAlignment: Text.AlignRight }
                             Label { text: page.seconds(modelData.total); font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
                             Label {
                                 text: Format.has(modelData.extra) && modelData.extra > 0 ? "+" + page.seconds(modelData.extra) : ""
-                                color: modelData.slow ? "#d97706" : palette.text; opacity: modelData.slow ? 1 : 0.6
+                                color: modelData.slow ? page.tones.amber : palette.text; opacity: modelData.slow ? 1 : 0.6
                                 font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight
                             }
-                            Label { text: page.gradeLabel(modelData.evidence); color: page.gradeColor[modelData.evidence] || "#8b8b8b"; font.pixelSize: 11; Layout.preferredWidth: 70 }
+                            Label { text: page.gradeLabel(modelData.evidence); color: page.gradeColor[modelData.evidence] || page.tones.slate; font.pixelSize: 11; Layout.preferredWidth: 70 }
                         }
                     }
                 }
@@ -297,9 +299,9 @@ Flickable {
                         Layout.fillWidth: true; implicitHeight: 10
                         visible: Format.has(detail.r.expectedTotal)
                         Row {
-                            Rectangle { width: parent.parent.width * ((detail.r.typical && Format.has(detail.r.typical.queue)) ? detail.r.typical.queue : 0) / detail.total; height: 10; color: "#94a3b8"; opacity: 0.5 }
-                            Rectangle { width: parent.parent.width * (Format.has(detail.r.expectedPrefill) ? detail.r.expectedPrefill : 0) / detail.total; height: 10; color: "#3b82f6"; opacity: 0.5 }
-                            Rectangle { width: parent.parent.width * (Format.has(detail.r.expectedDecode) ? detail.r.expectedDecode : 0) / detail.total; height: 10; color: "#10b981"; opacity: 0.5 }
+                            Rectangle { width: parent.parent.width * ((detail.r.typical && Format.has(detail.r.typical.queue)) ? detail.r.typical.queue : 0) / detail.total; height: 10; color: page.tones.grey; opacity: 0.5 }
+                            Rectangle { width: parent.parent.width * (Format.has(detail.r.expectedPrefill) ? detail.r.expectedPrefill : 0) / detail.total; height: 10; color: page.tones.blue; opacity: 0.5 }
+                            Rectangle { width: parent.parent.width * (Format.has(detail.r.expectedDecode) ? detail.r.expectedDecode : 0) / detail.total; height: 10; color: page.tones.violet; opacity: 0.5 }
                         }
                     }
                     Flow {
@@ -312,7 +314,7 @@ Flickable {
                                 visible: modelData.key !== "load" || Format.has(part.seconds)
                                 Rectangle { width: 10; height: 10; radius: 2; y: 3; color: modelData.color; visible: modelData.color !== "transparent" }
                                 Label { text: modelData.label + " " + page.seconds(part.seconds); font.pixelSize: 12 }
-                                Label { text: page.gradeLabel(part.evidence); font.pixelSize: 11; color: page.gradeColor[part.evidence] || "#8b8b8b"; y: 1 }
+                                Label { text: page.gradeLabel(part.evidence); font.pixelSize: 11; color: page.gradeColor[part.evidence] || page.tones.slate; y: 1 }
                             }
                         }
                     }
@@ -325,12 +327,12 @@ Flickable {
                     Label { text: "The machine at the time" + (detail.r.machine ? " (" + detail.r.machine + ")" : ""); font.bold: true; font.pixelSize: 13 }
                     Repeater {
                         model: [
-                            { key: "pressure", label: "Memory pressure", tint: "#ef4444", max: 4 },
-                            { key: "swap", label: "Swap (GB)", tint: "#f97316", max: 0 },
-                            { key: "throttled", label: "Throttling", tint: "#dc2626", max: 1 },
-                            { key: "cpuTemp", label: "CPU °C", tint: "#f59e0b", max: 110 },
-                            { key: "otherCPU", label: "Other programs' CPU %", tint: "#8b5cf6", max: 100 },
-                            { key: "watts", label: "Watts", tint: "#0ea5e9", max: 0 }
+                            { key: "pressure", label: "Memory pressure", tint: page.tones.pink, max: 4 },
+                            { key: "swap", label: "Swap (GB)", tint: page.tones.rose, max: 0 },
+                            { key: "throttled", label: "Throttling", tint: page.tones.red, max: 1 },
+                            { key: "cpuTemp", label: "CPU °C", tint: page.tones.blue, max: 110 },
+                            { key: "otherCPU", label: "Other programs' CPU %", tint: page.tones.sky, max: 100 },
+                            { key: "watts", label: "Watts", tint: page.tones.indigo, max: 0 }
                         ]
                         RowLayout {
                             id: lane

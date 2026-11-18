@@ -2,6 +2,21 @@
 
 Each engine fills in what it reports, and a card or table leaves out what its engine doesn't. Linux shows the same pages unless noted.
 
+## Colours
+
+A colour means the same thing on every page, and it is the Machine Room's meaning:
+
+| Colour | Means | Where you see it |
+| --- | --- | --- |
+| **Violet** | A request being answered | Busy slots, the reply part of a request, tokens a second, the graphics card at work |
+| **Blue** | Data moving and a model loading | The prompt part of a request, a server that is loading, the processor, what came from the cache (paler) |
+| **Green** | Healthy | Online, not throttling, normal memory pressure, a change that made things better, a cache hit |
+| **Amber** | Wants attention | A warning, a slow request, a noisy test run, a retry, a server that is stopping |
+| **Red** | Serious | A failure or an error, critical pressure or heat, throttling, a nearly full disk, a change that made things worse |
+| **Grey** | Not running, or not known | A server or machine that doesn't answer, time spent waiting in line or waiting for you |
+
+Nothing that is fine is drawn in amber or red, and a chart never gives a line green, amber or red just to tell it apart: lines that stand for no state take blue, violet, pink and paler shades of them. The Machine Room is always dark. The other pages follow your Mac's appearance or your Plasma colour scheme, and on a light one the same colours are a deeper shade so they read on white. Gizmo's stars and awards keep their own colours.
+
 ## Monitor
 
 ![Monitor](../images/mac-monitor.png)

@@ -248,10 +248,10 @@ struct MemoryGauge: View {
                 Label("Memory", systemImage: "memorychip").font(.headline)
                 Spacer()
                 Text(pressure >= 4 ? "Critical" : pressure >= 2 ? "Elevated" : "Normal")
-                    .font(.caption.weight(.medium)).foregroundStyle(pressure >= 4 ? .red : pressure >= 2 ? .orange : .green)
+                    .font(.caption.weight(.medium)).foregroundStyle(pressure >= 4 ? Tone.red : pressure >= 2 ? Tone.amber : Tone.green)
             }
             ProgressView(value: max(0, min(1, (total - free) / total)))
-                .tint(pressure >= 4 ? .red : pressure >= 2 ? .orange : .accentColor)
+                .tint(pressure >= 4 ? Tone.red : pressure >= 2 ? Tone.amber : Tone.pink)
             HStack(alignment: .firstTextBaseline) {
                 Text(String(format: "%.0f GB", free)).font(.system(size: 26, weight: .semibold, design: .rounded)).monospacedDigit()
                 Text(String(format: "available of %.0f GB", total)).foregroundStyle(.secondary)

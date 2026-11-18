@@ -9,6 +9,8 @@ import "Format.js" as Format
 // The same as the Mac app's Sessions page.
 Flickable {
     id: page
+    // The state colours, light or dark as the desktop is.
+    readonly property var tones: Format.tones(palette.window)
     property Backend backend
     property bool active: false
     property real days: 1
@@ -56,14 +58,14 @@ Flickable {
     function energy(wh) { return Format.has(wh) ? (wh < 0.001 ? "<1 mWh" : wh < 1 ? (wh * 1000).toFixed(0) + " mWh" : wh.toFixed(2) + " Wh") : "—" }
     function tokens(n) { return Format.has(n) ? Format.compactTokens(n) : "—" }
     readonly property var lanes: [
-        { key: "modelSeconds", label: "Model", color: "#3b82f6" },
-        { key: "toolSeconds", label: "Tools", color: "#f59e0b" },
-        { key: "idleSeconds", label: "Waiting for you", color: "#94a3b8" },
-        { key: "otherSeconds", label: "Can't tell", color: "#d4d4d8" }
+        { key: "modelSeconds", label: "Model", color: page.tones.violet },
+        { key: "toolSeconds", label: "Tools", color: page.tones.blue },
+        { key: "idleSeconds", label: "Waiting for you", color: page.tones.grey },
+        { key: "otherSeconds", label: "Can't tell", color: page.tones.greySoft }
     ]
-    readonly property var gapColors: ({ tool: "#f59e0b", idle: "#94a3b8", unknown: "#d4d4d8" })
-    readonly property var markColors: ({ error: "#ef4444", retry: "#f97316", switch: "#a855f7", compaction: "#14b8a6" })
-    readonly property var modelColors: ["#3b82f6", "#10b981", "#a855f7", "#ec4899", "#eab308"]
+    readonly property var gapColors: ({ tool: page.tones.blue, idle: page.tones.grey, unknown: page.tones.greySoft })
+    readonly property var markColors: ({ error: page.tones.red, retry: page.tones.amber, switch: page.tones.pink, compaction: page.tones.indigo })
+    readonly property var modelColors: [page.tones.violet, page.tones.lilac, page.tones.indigo, page.tones.rose, page.tones.slate]
     function sourceLabel(source) { return source === "agent" ? "Agent" : source === "engine" ? "Engine" : "Guessed" }
 
     contentWidth: width
@@ -95,7 +97,7 @@ Flickable {
         Card {
             Layout.fillWidth: true
             visible: page.list !== null && !!page.list.hint
-            accent: "#3b82f6"
+            accent: page.tones.blue
             Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12; text: page.list && page.list.hint ? page.list.hint : "" }
         }
 
@@ -189,8 +191,8 @@ Flickable {
             Repeater {
                 model: page.story ? [
                     { title: "Wall Time", value: page.seconds((new Date(page.story.session.end) - new Date(page.story.session.start)) / 1000) },
-                    { title: "Model", value: page.seconds(page.story.session.modelSeconds), tint: "#3b82f6" },
-                    { title: page.story.session.toolsMeasured ? "Tools (reported)" : "Tools (inferred)", value: page.seconds(page.story.session.toolSeconds), tint: "#f59e0b" },
+                    { title: "Model", value: page.seconds(page.story.session.modelSeconds), tint: page.tones.violet },
+                    { title: page.story.session.toolsMeasured ? "Tools (reported)" : "Tools (inferred)", value: page.seconds(page.story.session.toolSeconds), tint: page.tones.blue },
                     { title: "Waiting for You", value: page.seconds(page.story.session.idleSeconds) },
                     { title: page.story.session.knowsStops ? "Tasks Finished" : "Tasks", value: page.story.session.knowsStops ? page.story.session.finishedTasks + " of " + page.story.session.tasks : String(page.story.session.tasks) },
                     { title: "Peak Context", value: page.tokens(page.story.session.peakContext) + " tokens" },
@@ -242,7 +244,7 @@ Flickable {
                             for (var g = 0; g < story.gaps.length; g++) {
                                 var gap = story.gaps[g]
                                 var gx = timeline.xOf(gap.start), gw = Math.max(1, timeline.xOf(gap.end) - gx)
-                                ctx.fillStyle = page.gapColors[gap.kind] || "#d4d4d8"
+                                ctx.fillStyle = page.gapColors[gap.kind] || page.tones.greySoft
                                 ctx.globalAlpha = 0.55
                                 ctx.fillRect(gx, 14, gw, 12)
                             }
@@ -260,7 +262,7 @@ Flickable {
                             for (var r = 0; r < tools.length; r++) {
                                 var run = tools[r]
                                 var rx = timeline.xOf(run.start), rw = Math.max(2, timeline.xOf(run.end) - rx)
-                                ctx.fillStyle = run.ok ? "#f59e0b" : "#ef4444"
+                                ctx.fillStyle = run.ok ? page.tones.blue : page.tones.red
                                 ctx.fillRect(rx, 12, rw, 16)
                             }
                             // Tasks as brackets under the lane.
@@ -284,7 +286,7 @@ Flickable {
                                 var item = story.calls[p]
                                 var px = timeline.xOf(item.start), pw = Math.max(2, timeline.xOf(item.end) - px)
                                 var ph = h * item.prompt / peak, ch = h * item.cached / peak
-                                ctx.fillStyle = "#3b82f6"
+                                ctx.fillStyle = page.tones.blue
                                 ctx.globalAlpha = 0.85
                                 ctx.fillRect(px, top + h - ph, pw, ph - ch)
                                 ctx.globalAlpha = 0.3
@@ -354,12 +356,12 @@ Flickable {
                     }
                     Row {
                         spacing: 5; visible: page.story !== null && page.story.session.toolsMeasured
-                        Rectangle { width: 10; height: 10; radius: 2; color: "#f59e0b"; anchors.verticalCenter: parent.verticalCenter }
+                        Rectangle { width: 10; height: 10; radius: 2; color: page.tones.blue; anchors.verticalCenter: parent.verticalCenter }
                         Label { text: "A tool's run (failed in red)"; font.pixelSize: 11 }
                     }
                     Row {
                         spacing: 5
-                        Rectangle { width: 10; height: 10; radius: 2; color: "#3b82f6"; opacity: 0.3; anchors.verticalCenter: parent.verticalCenter }
+                        Rectangle { width: 10; height: 10; radius: 2; color: page.tones.blue; opacity: 0.3; anchors.verticalCenter: parent.verticalCenter }
                         Label { text: "Prompt from cache"; font.pixelSize: 11 }
                     }
                 }
@@ -393,7 +395,7 @@ Flickable {
                                 page.seconds(t.modelSeconds), page.seconds(t.toolSeconds), t.otherSeconds > 0 ? page.seconds(t.otherSeconds) : "—",
                                 String(t.calls), page.tokens(t.prompt) + " → " + page.tokens(t.output), page.energy(t.energyWh),
                                 t.finished === true ? (t.retries > 0 ? "Answered, " + t.retries + (t.retries === 1 ? " retry" : " retries") : "Answered")
-                                    : t.finished === false ? { text: "Not finished", color: "#f97316" } : "Can't tell"]
+                                    : t.finished === false ? { text: "Not finished", color: page.tones.amber } : "Can't tell"]
                     })
                 }
                 Label {
@@ -416,7 +418,7 @@ Flickable {
                     rows: (page.story ? page.story.toolTotals || [] : []).map(function (t) {
                         var whole = Math.max(0.001, page.story.session.toolSeconds)
                         return [t.name, String(t.runs), page.seconds(t.seconds), Math.round(t.seconds / whole * 100) + "%",
-                                t.failed > 0 ? { text: String(t.failed), color: "#ef4444" } : "—"]
+                                t.failed > 0 ? { text: String(t.failed), color: page.tones.red } : "—"]
                     })
                 }
                 Label {

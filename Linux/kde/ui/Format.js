@@ -38,20 +38,48 @@ function clock(time) {
     return two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds())
 }
 
-var palette = ["#3fb950", "#3b82f6", "#a855f7", "#f59e0b", "#ec4899", "#14b8a6", "#ef4444", "#eab308"]
-
-// One colour per server, stable while the set of servers seen stays the same.
-function serverColor(id, ids) {
-    var sorted = ids.slice().sort()
-    return palette[Math.max(0, sorted.indexOf(id)) % palette.length]
+// The state colours, the same on every page as in the Machine Room: violet for a request being answered, blue
+// for data and a model loading, green for healthy, amber for a warning, red for something serious and grey
+// for what isn't running. The Machine Room is always dark and draws them as they are here under `darkTones`;
+// the other pages follow the desktop's theme, so on a light one they take the deeper `lightTones` set, which reads
+// on white. Pink, indigo and the paler ones stand for no state: they tell chart lines apart.
+var darkTones = {
+    violet: "#9675ff", blue: "#48b8ff", green: "#42d6a4", amber: "#ffb45c", red: "#ff6378", grey: "#6c7a94",
+    pink: "#f07fd2", indigo: "#7b93ff", sky: "#a6dbff", lilac: "#c9b8ff", rose: "#f7bce6", slate: "#93a0ba",
+    blueSoft: "#2f668c", greySoft: "#465066", onTone: "#101522"
+}
+var lightTones = {
+    violet: "#6b46e5", blue: "#0a76c4", green: "#0a8560", amber: "#a86200", red: "#d92d4f", grey: "#5e6b84",
+    pink: "#be2e96", indigo: "#4660d6", sky: "#4d9fd6", lilac: "#9a83ee", rose: "#d873c0", slate: "#6f7b93",
+    blueSoft: "#9cc8ea", greySoft: "#c9cfda", onTone: "#ffffff"
 }
 
-function statusColor(status) {
+// The set for a page whose window has this colour: `Format.tones(palette.window)`.
+function tones(window) {
+    return window && window.hslLightness !== undefined && window.hslLightness >= 0.5 ? lightTones : darkTones
+}
+
+// Chart lines that stand for no state, in the order they are handed out. Green, amber and red are kept for
+// what they mean, so a line is never one of them.
+function series(window) {
+    var t = tones(window)
+    return [t.blue, t.violet, t.pink, t.sky, t.rose, t.lilac, t.indigo, t.slate]
+}
+
+// One colour per server, stable while the set of servers seen stays the same.
+function serverColor(id, ids, window) {
+    var sorted = ids.slice().sort(), lines = series(window)
+    return lines[Math.max(0, sorted.indexOf(id)) % lines.length]
+}
+
+function statusColor(status, window) {
+    var t = tones(window)
     switch (status) {
-    case "online": return "#3fb950"
-    case "loading": case "stopping": return "#f59e0b"
-    case "failed": return "#ef4444"
-    default: return "#8b8b8b"
+    case "online": return t.green
+    case "loading": return t.blue
+    case "stopping": return t.amber
+    case "failed": return t.red
+    default: return t.grey
     }
 }
 

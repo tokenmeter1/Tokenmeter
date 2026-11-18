@@ -1,10 +1,11 @@
 import QtQuick
+import "Format.js" as Format
 
 // A small filled line of values, oldest first, with a dot on the newest. `maximum` 0 scales to the data.
 Canvas {
     id: line
     property var values: []
-    property color tint: "#3b82f6"
+    property color tint: Format.tones(palette.window).blue
     property real maximum: 0
     implicitHeight: 44
 

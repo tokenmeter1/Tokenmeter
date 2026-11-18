@@ -9,6 +9,8 @@ import "Format.js" as Format
 // The same cards as the Mac app's Speed Over Time and Compare.
 ColumnLayout {
     id: cards
+    // The state colours, light or dark as the desktop is.
+    readonly property var tones: Format.tones(palette.window)
     property Backend backend
     property bool active: false
     // The page's server, or "" for every server.
@@ -23,9 +25,9 @@ ColumnLayout {
     spacing: 14
 
     readonly property var phases: [
-        { key: "queue", label: "Waiting in line", color: "#f59e0b" },
-        { key: "prefill", label: "Reading the prompt", color: "#3b82f6" },
-        { key: "decode", label: "Writing the reply", color: "#3fb950" }
+        { key: "queue", label: "Waiting in line", color: cards.tones.grey },
+        { key: "prefill", label: "Reading the prompt", color: cards.tones.blue },
+        { key: "decode", label: "Writing the reply", color: cards.tones.violet }
     ]
     readonly property var overlays: [
         { id: "pressure", label: "Memory pressure", top: 3, unit: "" },
@@ -36,8 +38,9 @@ ColumnLayout {
         { id: "none", label: "Nothing", top: 0, unit: "" }
     ]
     readonly property var overlayEntry: overlays.find(function (o) { return o.id === cards.overlay }) || overlays[0]
-    readonly property color markerColor: "#ec4899"
-    readonly property color overlayColor: "#a855f7"
+    readonly property color markerColor: cards.tones.pink
+    // What the machine was doing is drawn over the bars, so it takes the ink colour and no state's.
+    readonly property color overlayColor: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.85)
 
     function query() {
         return "machine=" + encodeURIComponent(backend.machineScope) + "&server=" + encodeURIComponent(server)
@@ -335,7 +338,7 @@ ColumnLayout {
                 ]
                 rows: (comparison ? comparison.figures : []).map(function (f) {
                     var change = Format.has(f.change) ? (f.change > 0 ? "+" : "") + Math.round(f.change * 100) + (f.unit === "%" ? " pts" : "%") : "—"
-                    var verdicts = { better: { text: "Better", color: "#3fb950" }, worse: { text: "Worse", color: "#ef4444" },
+                    var verdicts = { better: { text: "Better", color: cards.tones.green }, worse: { text: "Worse", color: cards.tones.red },
                                      same: "No real difference", few: "Too few requests", shown: "Not judged" }
                     return [f.label, cards.figureText(f.a, f.unit), cards.figureText(f.b, f.unit), change, verdicts[f.verdict] || f.verdict]
                 })
@@ -365,7 +368,7 @@ ColumnLayout {
                 }
                 Button { text: "Add Marker"; enabled: noteField.text.trim().length > 0; onClicked: cards.addMarker(noteField.text) }
             }
-            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; color: "#ef4444"; visible: cards.noteError !== ""; text: cards.noteError }
+            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; color: cards.tones.red; visible: cards.noteError !== ""; text: cards.noteError }
             Label {
                 width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
                 text: "A marker is a dated note of something you changed. It shows on the chart and can be compared since. Machines you share history with see yours."

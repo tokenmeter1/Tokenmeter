@@ -98,10 +98,10 @@ struct ServerInsights: View {
                 if extras.memoryPressure != nil || extras.thermalState != nil {
                     HStack(spacing: 6) {
                         if let pressure = extras.memoryPressure {
-                            Badge(text: "Memory pressure: \(pressure)", color: pressure == "critical" ? .red : .orange, symbol: "memorychip")
+                            Badge(text: "Memory pressure: \(pressure)", color: pressure == "critical" ? Tone.red : Tone.amber, symbol: "memorychip")
                         }
                         if let thermal = extras.thermalState {
-                            Badge(text: "Heat: \(thermal)", color: thermal == "critical" || thermal == "serious" ? .red : .orange, symbol: "thermometer.medium")
+                            Badge(text: "Heat: \(thermal)", color: thermal == "critical" || thermal == "serious" ? Tone.red : Tone.amber, symbol: "thermometer.medium")
                         }
                     }
                 }

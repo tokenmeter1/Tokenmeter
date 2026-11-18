@@ -6,13 +6,15 @@ import "Format.js" as Format
 // One server, whichever engine runs it: the figures every engine reports, then the ones only some do.
 Card {
     id: card
+    // The state colours, light or dark as the desktop is.
+    readonly property var tones: Format.tones(palette.window)
     property var server
     property var history: []
     // The speed chart; off where there is no history to draw, as for a server another machine reports.
     property bool chart: true
     // The name of the machine whose Tokenmeter reports this server; "" for one this computer watches.
     property string machine: ""
-    property color tint: "#3fb950"
+    property color tint: card.tones.blue
     // What only some engines measure, from `GET /monitor`; null when the service hasn't said.
     property var detail: null
     // Where the folded cards are kept; without one the card can't fold.
@@ -77,9 +79,9 @@ Card {
             Layout.fillWidth: true
             Label { text: server.model || "No model"; font.bold: true; font.pixelSize: 14; elide: Text.ElideMiddle; Layout.fillWidth: true }
             Rectangle {
-                radius: height / 2; color: Format.statusColor(server.status)
+                radius: height / 2; color: Format.statusColor(server.status, palette.window)
                 implicitWidth: state.implicitWidth + 18; implicitHeight: state.implicitHeight + 6
-                Label { id: state; anchors.centerIn: parent; text: Format.statusLabel(server.status); color: "white"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                Label { id: state; anchors.centerIn: parent; text: Format.statusLabel(server.status); color: card.tones.onTone; font.pixelSize: 11; font.weight: Font.DemiBold }
             }
             FoldButton {
                 visible: !!card.backend
@@ -161,7 +163,7 @@ Card {
                     spacing: 5
                     Repeater {
                         model: server.slots || 0
-                        Rectangle { width: 9; height: 9; radius: 4.5; color: "#3fb950"; opacity: index < (server.activeRequests || 0) ? 1 : 0.25 }
+                        Rectangle { width: 9; height: 9; radius: 4.5; color: card.tones.violet; opacity: index < (server.activeRequests || 0) ? 1 : 0.25 }
                     }
                 }
             }
@@ -169,7 +171,7 @@ Card {
             Meter {
                 Layout.fillWidth: true
                 visible: Format.has(server.memoryUsedGB)
-                title: "Model Memory"; tint: "#3b82f6"
+                title: "Model Memory"; tint: card.tones.blue
                 fraction: server.memoryBudgetGB ? server.memoryUsedGB / Math.max(server.memoryBudgetGB, 0.1) : 0
                 value: Format.has(server.memoryBudgetGB) ? Format.fixed(server.memoryUsedGB, 1) + " / " + Format.fixed(server.memoryBudgetGB, 1) + " GB"
                                                          : Format.fixed(server.memoryUsedGB, 1) + " GB"
@@ -177,7 +179,7 @@ Card {
             Meter {
                 Layout.fillWidth: true
                 visible: Format.has(server.contextUsedFraction)
-                title: "KV Cache (context in use)"; tint: "#f59e0b"
+                title: "KV Cache (context in use)"; tint: card.tones.indigo
                 fraction: server.contextUsedFraction || 0
                 value: ((server.contextUsedFraction || 0) * 100).toFixed(1) + "%" + (server.usableContext ? " of " + Format.shortTokens(server.usableContext) : "")
             }
@@ -219,19 +221,19 @@ Card {
                                           card.detail.thermalState ? { text: "Heat: " + card.detail.thermalState, bad: card.detail.thermalState === "critical" || card.detail.thermalState === "serious" } : null]
                                          .filter(function (badge) { return badge !== null }) : []
                     Rectangle {
-                        radius: 5; color: modelData.bad ? "#ef4444" : "#f59e0b"
+                        radius: 5; color: modelData.bad ? card.tones.red : card.tones.amber
                         width: pressure.implicitWidth + 12; height: pressure.implicitHeight + 4
-                        Label { id: pressure; anchors.centerIn: parent; text: modelData.text; color: "white"; font.pixelSize: 10 }
+                        Label { id: pressure; anchors.centerIn: parent; text: modelData.text; color: card.tones.onTone; font.pixelSize: 10 }
                     }
                 }
             }
             Label {
                 Layout.fillWidth: true; visible: !!server.warning
-                text: server.warning || ""; color: "#f59e0b"; font.pixelSize: 11; wrapMode: Text.Wrap
+                text: server.warning || ""; color: card.tones.amber; font.pixelSize: 11; wrapMode: Text.Wrap
             }
             Label {
                 Layout.fillWidth: true; visible: server.status === "failed" && !!server.failure
-                text: server.failure || ""; color: "#ef4444"; font.pixelSize: 11; wrapMode: Text.Wrap
+                text: server.failure || ""; color: card.tones.red; font.pixelSize: 11; wrapMode: Text.Wrap
             }
             Label {
                 Layout.fillWidth: true; visible: !!server.processDetail

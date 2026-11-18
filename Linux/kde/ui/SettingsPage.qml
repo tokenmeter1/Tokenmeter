@@ -8,6 +8,8 @@ import "Format.js" as Format
 // service at once, which answers with the settings as they now stand.
 Flickable {
     id: page
+    // The state colours, light or dark as the desktop is.
+    readonly property var tones: Format.tones(palette.window)
     property Backend backend
     // Whether this page is the one showing; it reads the settings again each time it is opened.
     property bool active: false
@@ -193,7 +195,7 @@ Flickable {
                 text: "On the other machine, add this computer as " + ((page.settings.addresses || []).concat(page.settings.host ? [page.settings.host + ".local"] : [])).join(" or ")
                       + ((page.settings.statusPort || 7733) !== 7733 ? ", with :" + page.settings.statusPort + " after it" : "") + ". A firewall on this computer has to allow port " + (page.settings.statusPort || 7733) + "."
             }
-            Label { width: parent.width; wrapMode: Text.Wrap; text: page.settings.statusProblem || ""; visible: text !== ""; color: "#ef4444"; font.pixelSize: 12 }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: page.settings.statusProblem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: 12 }
         }
 
         Section {
@@ -235,7 +237,7 @@ Flickable {
                 TextField { id: machine; placeholderText: "Add a machine, such as studio.local or 192.168.1.20"; Layout.fillWidth: true; onAccepted: parent.add() }
                 Button { text: "Add"; enabled: machine.text.trim() !== ""; onClicked: parent.add() }
             }
-            Label { width: parent.width; wrapMode: Text.Wrap; text: page.machineProblem; visible: text !== ""; color: "#ef4444"; font.pixelSize: 12 }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: page.machineProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: 12 }
         }
 
         Section {
@@ -250,7 +252,7 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: 2
                         Label { text: modelData.clientURL + "  →  " + modelData.target; font.family: "monospace"; font.pixelSize: 12 }
-                        Label { text: modelData.problem || ""; visible: text !== ""; color: "#ef4444"; font.pixelSize: 11 }
+                        Label { text: modelData.problem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: 11 }
                     }
                     Button {
                         text: "Copy Address"; flat: true
@@ -280,7 +282,7 @@ Flickable {
                     })
                 }
             }
-            Label { width: parent.width; wrapMode: Text.Wrap; text: page.proxyProblem; visible: text !== ""; color: "#ef4444"; font.pixelSize: 12 }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: page.proxyProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: 12 }
         }
 
         Section {
@@ -307,13 +309,13 @@ Flickable {
                         Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.afterInstall || ""; font.pixelSize: 11; opacity: 0.6; visible: modelData.state === "installed" && text !== "" }
                     }
                     Label { text: "Not found on this computer"; opacity: 0.6; visible: modelData.state === "missing" }
-                    Label { text: "Reporting"; color: Format.gizmo.green; visible: modelData.state === "installed" }
+                    Label { text: "Reporting"; color: page.tones.green; visible: modelData.state === "installed" }
                     Button { text: modelData.state === "outdated" ? "Update" : "Install"; visible: modelData.state === "notInstalled" || modelData.state === "outdated"; onClicked: reporter.act("install") }
                     Button { text: "Remove"; flat: true; visible: modelData.state === "installed" || modelData.state === "outdated"; onClicked: reporter.act("remove") }
                 }
             }
             Line { label: "Reports Folder"; value: page.tilde(backend.agents.folder) }
-            Label { width: parent.width; wrapMode: Text.Wrap; text: page.agentProblem; visible: text !== ""; color: "#ef4444"; font.pixelSize: 12 }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: page.agentProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: 12 }
         }
 
         Section {

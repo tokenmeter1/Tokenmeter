@@ -13,10 +13,11 @@ extension GizmoMood {
     var color: Color {
         switch self {
         case .asleep, .bored: return .secondary
-        case .content: return .green
-        case .busy: return GizmoColors.blue
-        case .concerned: return GizmoColors.orange
-        case .overwhelmed: return .red
+        // The state colours, as the Machine Room draws them: the mood sits on Gizmo's dark banner.
+        case .content: return RoomColors.green
+        case .busy: return RoomColors.violet
+        case .concerned: return RoomColors.amber
+        case .overwhelmed: return RoomColors.red
         }
     }
 }

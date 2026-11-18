@@ -7,6 +7,8 @@ import "Format.js" as Format
 // address to copy), Gizmo's line and missions, and today's tokens.
 Item {
     id: popup
+    // The state colours, light or dark as the desktop is.
+    readonly property var tones: Format.tones(palette.window)
     property Backend backend
     // Asks for the app's window, on the page named ("" for the Monitor).
     signal openRequested(string page)
@@ -61,7 +63,7 @@ Item {
             visible: backend.connected
             axes: false
             series: backend.seenIds.map(function (id) {
-                return { name: "", color: Format.serverColor(id, backend.seenIds),
+                return { name: "", color: Format.serverColor(id, backend.seenIds, palette.window),
                          points: backend.history.filter(function (s) { return id in s.throughput }).map(function (s) { return { t: s.time, v: s.throughput[id] } }) }
             })
         }
@@ -72,7 +74,7 @@ Item {
             spacing: 16
             Meter {
                 Layout.fillWidth: true; Layout.preferredWidth: 1
-                title: "GPU"; fraction: (backend.system.gpuPercent || 0) / 100; tint: "#f59e0b"
+                title: "GPU"; fraction: (backend.system.gpuPercent || 0) / 100; tint: popup.tones.violet
                 value: (Format.has(backend.system.gpuPercent) ? backend.system.gpuPercent.toFixed(0) + "%" : "—")
                        + (Format.has(backend.system.gpuMemoryGB) ? " · " + backend.system.gpuMemoryGB.toFixed(1) + " GB" : "")
             }
@@ -81,7 +83,7 @@ Item {
                 property real total: backend.system.memoryTotalGB || 0
                 property real free: backend.system.memoryAvailableGB || 0
                 title: "Memory"; fraction: total > 0 ? (total - free) / total : 0
-                tint: backend.system.memoryPressure >= 4 ? "#ef4444" : backend.system.memoryPressure >= 2 ? "#f59e0b" : "#a855f7"
+                tint: backend.system.memoryPressure >= 4 ? popup.tones.red : backend.system.memoryPressure >= 2 ? popup.tones.amber : popup.tones.pink
                 value: free.toFixed(0) + " GB free"
             }
         }
@@ -95,7 +97,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    Rectangle { width: 8; height: 8; radius: 4; color: Format.statusColor(modelData.status) }
+                    Rectangle { width: 8; height: 8; radius: 4; color: Format.statusColor(modelData.status, palette.window) }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
