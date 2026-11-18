@@ -13,7 +13,9 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
+#include <QWindow>
 
+#include "onewindow.h"
 #include "tray.h"
 
 int main(int argc, char *argv[])
@@ -63,7 +65,16 @@ int main(int argc, char *argv[])
         return app.exec();
     }
 
+    // A window is already open (from the menu, or from the notification area icon): that one comes forward instead.
+    const QStringList arguments = app.arguments();
+    const int pageArgument = arguments.indexOf(QStringLiteral("--page"));
+    if (!arguments.contains(QStringLiteral("--mock"))
+        && OneWindow::askOpenWindow(pageArgument >= 0 && pageArgument + 1 < arguments.size() ? arguments.at(pageArgument + 1) : QString()))
+        return 0;
+
     // main.qml reads --page and --mock from the arguments, which it gets as they were given.
     engine.load(QUrl::fromLocalFile(page));
+    if (!engine.rootObjects().isEmpty() && !arguments.contains(QStringLiteral("--mock")))
+        OneWindow::serve(qobject_cast<QWindow *>(engine.rootObjects().constFirst()));
     return app.exec();
 }

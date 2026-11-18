@@ -6,6 +6,7 @@
 // lists the servers with their speed, what Insights noticed, today's tokens, the pages, Copy API Address and
 // Start at Login. It reads the tokenmeter service, like the window: http://127.0.0.1:7733, or $TOKENMETER_SERVICE.
 #include "tray.h"
+#include "onewindow.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -391,12 +392,11 @@ void Tray::rebuildMenu()
 void Tray::openWindow(const QString &page)
 {
     if (m_window) {
-        if (!page.isEmpty()) m_window->setProperty("current", page);
-        m_window->show();
-        m_window->raise();
-        m_window->requestActivate();
+        OneWindow::bringForward(m_window, page);
         return;
     }
+    // A window opened from the menu, outside this process: that one comes forward instead of a second.
+    if (m_mock.isEmpty() && OneWindow::askOpenWindow(page)) return;
     QQmlComponent component(m_engine, QUrl::fromLocalFile(m_page));
     QVariantMap initial;
     if (!page.isEmpty()) initial.insert(QStringLiteral("current"), page);
@@ -411,6 +411,8 @@ void Tray::openWindow(const QString &page)
     connect(m_window, &QWindow::visibleChanged, m_window, [window = m_window.data()](bool visible) {
         if (!visible) window->deleteLater();
     });
+    // Another window asked for while this one is open (from the menu) brings this one forward.
+    if (m_mock.isEmpty()) OneWindow::serve(m_window);
     m_window->requestActivate();
 }
 
