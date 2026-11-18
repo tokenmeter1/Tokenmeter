@@ -4,7 +4,8 @@ import SwiftUI
 /// building is one model on one engine. What there is to draw comes from `CampusScene`, which decides which
 /// parts of a building may be shown, and `CampusPainter` turns it into strokes; this lays the room out around
 /// the campus, carries the strokes out, and draws nothing while the page is shut. A double-click on a building
-/// goes inside it (`RoomInside`), and the Activity lens shows the same state as lanes (`RoomLane`).
+/// goes inside it (`RoomInside`), and the Activity lens shows the same state as lanes (`RoomLane`). The Topology
+/// and Performance lenses are in RoomLensViews.swift.
 struct MachineRoomView: View {
     @State private var scene = CampusScene()
     /// Everything there is to say about each building and plot, for the drawer.
@@ -17,7 +18,10 @@ struct MachineRoomView: View {
     /// The inside of every building, and the Activity lens's lanes.
     @State private var insides: [RoomInside] = []
     @State private var lanes: [RoomLane] = []
-    /// Which lens is showing: "campus" or "activity".
+    /// The Topology and Performance lenses.
+    @State private var topology = RoomTopology()
+    @State private var measures = RoomMeasures()
+    /// Which lens is showing: "campus", "activity", "topology" or "performance".
     @State private var lens = "campus"
     /// The building whose inside is showing; empty for the campus.
     @State private var inside = ""
@@ -80,11 +84,11 @@ struct MachineRoomView: View {
                     totals
                     if wide {
                         HStack(alignment: .top, spacing: Self.gap) {
-                            if lens == "activity" { activity.frame(width: stageWidth) } else { stage(width: stageWidth, spare: spare) }
+                            shown(width: stageWidth, spare: spare).frame(width: stageWidth)
                             feed(lines: 9).frame(width: Self.feedWidth)
                         }
                     } else {
-                        if lens == "activity" { activity } else { stage(width: stageWidth, spare: spare) }
+                        shown(width: stageWidth, spare: spare)
                         feed(lines: 6)
                     }
                     Text(scene.note).font(.caption).foregroundStyle(RoomColors.muted)
@@ -137,7 +141,8 @@ struct MachineRoomView: View {
     /// The lenses: the same campus, looked at another way.
     private var lenses: some View {
         HStack(spacing: 2) {
-            ForEach([("campus", "Campus"), ("activity", "Activity")], id: \.0) { item in
+            ForEach([("campus", "Campus"), ("activity", "Activity"), ("topology", "Topology"), ("performance", "Performance")],
+                    id: \.0) { item in
                 Button(item.1) { lens = item.0 }
                     .buttonStyle(.plain)
                     .font(.system(size: 12))
@@ -148,6 +153,24 @@ struct MachineRoomView: View {
         }
         .padding(4)
         .background(RoomColors.surface, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// The lens that is showing. The campus is as tall as the window allows; the others are as tall as what
+    /// they hold, as in the concept.
+    @ViewBuilder private func shown(width: Double, spare: Double) -> some View {
+        switch lens {
+        case "activity":
+            activity
+        case "topology":
+            RoomTopologyView(topology: topology, width: width) { id in
+                lens = "campus"
+                enter(id)
+            }
+        case "performance":
+            RoomMeasuresView(measures: measures, width: width)
+        default:
+            stage(width: width, spare: spare)
+        }
     }
 
     // MARK: The stage
@@ -507,6 +530,11 @@ struct MachineRoomView: View {
         if rooms != insides { insides = rooms }
         let rows = RoomLane.all(campus, scene: next)
         if rows != lanes { lanes = rows }
+        let traffic = RoomTraffic.current()
+        let boxes = RoomTopology.of(campus, scene: next, traffic: traffic, now: Date())
+        if boxes != topology { topology = boxes }
+        let bars = RoomMeasures.of(campus, scene: next, traffic: traffic, now: Date())
+        if bars != measures { measures = bars }
         // A building that has gone leaves no drawer behind, and nobody stays inside it.
         if !opened.isEmpty, !found.contains(where: { $0.id == opened }) { opened = "" }
         if !inside.isEmpty, !rooms.contains(where: { $0.id == inside }) { inside = "" }

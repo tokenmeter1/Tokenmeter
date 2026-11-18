@@ -30,8 +30,15 @@ Flickable {
     // The inside of every building and the Activity lens's lanes, as the service built them.
     property var insides: []
     property var lanes: []
-    // Which lens is showing: "campus" or "activity".
+    // The Topology and Performance lenses, as the service laid them out. Kept as they are while an answer
+    // says the same, so a refresh doesn't rebuild what the pointer is resting on.
+    property var topology: null
+    property var measures: null
+    property string lensesSeen: ""
+    // Which lens is showing: "campus", "activity", "topology" or "performance".
     property string lens: "campus"
+    // The full Performance page, asked for from the Performance lens.
+    signal performanceRequested()
     // The building whose inside is showing; "" for the campus.
     property string inside: ""
     readonly property var room: {
@@ -93,6 +100,12 @@ Flickable {
             page.entries = answer.entries !== undefined ? answer.entries : []
             page.insides = answer.insides !== undefined ? answer.insides : []
             page.lanes = answer.lanes !== undefined ? answer.lanes : []
+            var lenses = JSON.stringify([answer.topology, answer.measures])
+            if (lenses !== page.lensesSeen) {
+                page.lensesSeen = lenses
+                page.topology = answer.topology !== undefined ? answer.topology : null
+                page.measures = answer.measures !== undefined ? answer.measures : null
+            }
             page.serviceClock = answer.clock !== undefined ? answer.clock : Date.now() / 1000
             page.fetchedAt = Date.now() / 1000
             page.depart(page.entries)
@@ -189,7 +202,8 @@ Flickable {
                     id: tabs
                     x: 4; y: 4; spacing: 2
                     Repeater {
-                        model: [{ id: "campus", name: "Campus" }, { id: "activity", name: "Activity" }]
+                        model: [{ id: "campus", name: "Campus" }, { id: "activity", name: "Activity" },
+                                { id: "topology", name: "Topology" }, { id: "performance", name: "Performance" }]
                         Rectangle {
                             width: tabLabel.implicitWidth + 24; height: 26; radius: 7
                             color: page.lens === modelData.id ? page.alpha(page.colors.ink, 0.12) : "transparent"
@@ -858,6 +872,24 @@ Flickable {
                     }
                 }
             }
+        }
+
+        // The Topology lens: clients, the engines on each machine and the models they hold.
+        RoomTopologyLens {
+            visible: page.lens === "topology"
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            topology: page.topology
+            onEnterRequested: function (id) { page.lens = "campus"; page.enter(id); canvas.requestPaint() }
+        }
+
+        // The Performance lens: one measure per panel.
+        RoomMeasuresLens {
+            visible: page.lens === "performance"
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            measures: page.measures
+            onPerformanceRequested: page.performanceRequested()
         }
 
         // Live activity: the same events that move the campus, in words. Clicking a line opens the drawer of

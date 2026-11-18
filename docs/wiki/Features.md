@@ -202,7 +202,25 @@ The room claims no more than the engine reports. Engines say how many requests a
 
 ![The Activity lens](../images/linux-machine-room-activity.png)
 
-The **Campus** and **Activity** tabs above the room switch between two views of the same state. Activity is a lane for each building: who is waiting (a cell for each request, up to nine), which workstations are busy, and how fast tokens leave, as a bar on a scale all the lanes share. A part the engine doesn't report says "not reported", "not visible" or "unknown" in place of a figure. Click a lane's name to open that building on the campus.
+The **Campus**, **Activity**, **Topology** and **Performance** tabs above the room switch between four views of the same state. Activity is a lane for each building: who is waiting (a cell for each request, up to nine), which workstations are busy, and how fast tokens leave, as a bar on a scale all the lanes share. A part the engine doesn't report says "not reported", "not visible" or "unknown" in place of a figure. Click a lane's name to open that building on the campus.
+
+### The Topology lens
+
+![The Topology lens](../images/linux-machine-room-topology.png)
+
+Topology is the same state as boxes and lines: the clients on the left, the engines in the middle with a frame round each machine's, and the model each engine holds on the right.
+
+- **A solid blue line is traffic Tokenmeter has seen.** A client is drawn to an engine when the [proxy](Proxy-Mode.md) saw its requests there, an agent reported them, or the engine names its clients itself. The box says which.
+- **A dashed grey line means the clients are not known.** An engine that answers but that nobody was named for hangs on **Unknown clients**, and so does one where more than a tenth of today's tokens have no name. Requests to a connected machine are named on that machine, so its engines are drawn there too.
+- **A dim box with a dashed line** is an engine that isn't running, and a dashed frame is a machine that isn't answering.
+
+Point at a box for its figures. A client's card has its requests in the last hour, its tokens today, its average wait for the first token and, for an agent, its sessions. An engine's card has its slots, its queue, its speed, the wait for the first token of the last hour's requests and its clients. A model's card has its memory and context window. Double-click an engine to go inside its building.
+
+### The Performance lens
+
+![The Performance lens](../images/linux-machine-room-performance.png)
+
+Performance is one measure per panel, so buildings and machines compare on a shared scale: output in tokens a second, the typical wait for the first token over the last hour, and memory for each building, then power, temperature and tokens per watt-hour for each machine. A figure nobody reports is named where its bar would be ("not reported", "none timed", "loading", "unreachable"), never drawn as zero. Point at a row for the reason. The line under the panels opens the [Performance](#performance) page for the history.
 
 ## Menu bar (Mac) and widget (Linux)
 
