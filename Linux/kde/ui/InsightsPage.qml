@@ -277,11 +277,16 @@ Flickable {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 2
-                                RowLayout {
+                                // The title keeps its words; the subject after it takes what is left.
+                                Item {
+                                    id: line
                                     Layout.fillWidth: true
-                                    spacing: 8
-                                    Label { text: modelData.title; font.pixelSize: 12; font.weight: Font.Medium; elide: Text.ElideRight; Layout.maximumWidth: parent.width * 0.6 }
-                                    Label { text: modelData.subject; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideRight; Layout.fillWidth: true }
+                                    implicitHeight: title.implicitHeight
+                                    Label { id: title; text: modelData.title; font.pixelSize: 12; font.weight: Font.Medium; elide: Text.ElideRight; width: Math.min(implicitWidth, line.width * 0.7) }
+                                    Label {
+                                        x: title.width + 8; width: Math.max(0, line.width - x); anchors.baseline: title.baseline
+                                        text: modelData.subject; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideRight
+                                    }
                                 }
                                 Label { text: modelData.detail; font.pixelSize: 11; opacity: 0.75; wrapMode: Text.Wrap; Layout.fillWidth: true; visible: text !== "" }
                             }
