@@ -7495,8 +7495,8 @@
           }
         ],
         "inflow" : 0,
-        "inflowDots" : 0,
-        "inflowSpeed" : 0,
+        "inflowDots" : 5,
+        "inflowSpeed" : 0.9,
         "labelBelow" : false,
         "labelShift" : 0,
         "lane" : 3.4000000000000004,
@@ -8067,7 +8067,7 @@
         "tone" : "blue"
       },
       {
-        "label" : "Pink coming in: prompts being read",
+        "label" : "Pink coming in: prompts, faster while being read",
         "tone" : "pink"
       },
       {
