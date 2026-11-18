@@ -107,18 +107,32 @@ ColumnLayout {
                     Button {
                         text: modelData + (modelData === 1 ? " day" : " days")
                         flat: cards.days !== modelData; highlighted: cards.days === modelData
+                        Layout.minimumWidth: implicitWidth
                         onClicked: cards.days = modelData
                     }
                 }
                 Item { Layout.fillWidth: true }
+                // As wide as the longest model name. On a narrow card the two menus
+                // give up width, never the day buttons, so "30 days" stays whole.
                 ComboBox {
                     readonly property var choices: [{ id: "", name: "Every model" }].concat((cards.chart ? cards.chart.models : []).map(function (m) { return { id: m, name: m } }))
-                    model: choices; textRole: "name"; implicitWidth: 180
+                    model: choices; textRole: "name"
+                    implicitContentWidthPolicy: ComboBox.WidestText
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 80
+                    Layout.preferredWidth: Math.max(180, implicitWidth)
+                    Layout.maximumWidth: Math.max(180, implicitWidth)
+                    ToolTip.visible: hovered && width < implicitWidth
+                    ToolTip.text: displayText
                     currentIndex: Math.max(0, choices.findIndex(function (c) { return c.id === cards.model }))
                     onActivated: function (index) { cards.model = choices[index].id }
                 }
                 ComboBox {
-                    model: cards.overlays; textRole: "label"; implicitWidth: 190
+                    model: cards.overlays; textRole: "label"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 110
+                    Layout.preferredWidth: 190
+                    Layout.maximumWidth: 190
                     currentIndex: Math.max(0, cards.overlays.findIndex(function (o) { return o.id === cards.overlay }))
                     onActivated: function (index) { cards.overlay = cards.overlays[index].id; canvas.requestPaint() }
                 }
