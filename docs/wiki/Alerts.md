@@ -13,5 +13,7 @@ Tokenmeter can send a notification when something goes wrong. Alerts are off unt
 | A machine runs hot or throttles | This computer or another one under Servers reaches 95 °C (CPU) or 90 °C (GPU), or slows down to cool off. Said again once it has cooled by 10 °C |
 | A machine's disk is nearly full | Less than 5% or 10 GB is free where the home folder is |
 | Another machine stops answering | A machine added under Other Machines that was answering hasn't for half a minute |
+| Insights finds something high priority | A new [finding](Features.md#insights) of high priority opens, once per finding (at Aggressive sensitivity, the worth-knowing ones too) |
+| A forecast says something will run out | A memory or queue forecast is made, only for a kind that has been scored at least 3 times and held at least 60% of them. It says it is a prediction |
 
 Gizmo has its own notifications (trophies, levels, evolutions), set under Settings › Gizmo. See [Gizmo](Gizmo.md).

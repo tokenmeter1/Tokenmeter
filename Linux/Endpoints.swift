@@ -86,6 +86,10 @@ extension TokenmeterService {
         endpoint.route("GET", "/insights/visibility") { _ in
             LocalResponse(body: (try? StatusReport.encode(Visibility.current())) ?? Data("{}".utf8))
         }
+        // Topology: who talks to what, as observed in the last day, and how each line is known.
+        endpoint.route("GET", "/topology") { _ in
+            LocalResponse(body: (try? StatusReport.encode(Topology.current())) ?? Data("{}".utf8))
+        }
         endpoint.route("POST", "/insights/retention") { request in
             if let refusal = refusal(request) { return refusal }
             guard let days = JSONValue.int(request.fields["days"]), InsightStore.shared.setRetention(days) else {
@@ -587,8 +591,6 @@ extension TokenmeterService {
         let insides: [RoomInside]
         /// The Activity lens: one lane per building.
         let lanes: [RoomLane]
-        /// The Topology lens: clients, the engines on each machine and the models they hold, placed on its sheet.
-        let topology: RoomTopology
         /// The Performance lens: one measure per panel.
         let measures: RoomMeasures
         /// This machine's clock when the answer was made, in seconds since 1970: the couriers' errands inside
@@ -629,7 +631,6 @@ extension TokenmeterService {
                 insides = RoomInside.all(campus, scene: scene, events: feed, frames: RoomRecorder.shared.recent, now: now)
                 lanes = RoomLane.all(campus, scene: scene)
                 let traffic = RoomTraffic.current()
-                topology = RoomTopology.of(campus, scene: scene, traffic: traffic, now: now)
                 measures = RoomMeasures.of(campus, scene: scene, traffic: traffic, now: now)
                 clock = now.timeIntervalSince1970
                 replay = nil
@@ -645,7 +646,6 @@ extension TokenmeterService {
             drawers = RoomDrawers.all(campus, requests: traffic.requests, frames: then.frames, now: then.at)
             insides = RoomInside.all(campus, scene: scene, events: feed, frames: then.frames, now: then.at)
             lanes = RoomLane.all(campus, scene: scene)
-            topology = RoomTopology.of(campus, scene: scene, traffic: traffic, now: then.at)
             measures = RoomMeasures.of(campus, scene: scene, traffic: traffic, now: then.at)
             clock = then.at.timeIntervalSince1970
             replay = Replay(at: then.at.timeIntervalSince1970, label: RoomReplay.label(then.at, now: now),

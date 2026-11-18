@@ -11,7 +11,7 @@ Tokenmeter watches the LLM inference servers on your computer, shows how fast th
 
 ## Using it
 
-- [What each page shows](Features.md): Monitor, Servers, Why Is It Slow? and Dig Deeper, Usage, Performance, Sessions, Tuning Lab, Gizmo, Machine Room, menu bar and widget, Settings
+- [What each page shows](Features.md): Monitor, Insights, Topology, Servers, Why Is It Slow? and Dig Deeper, Usage, Performance, Sessions, Tuning Lab, Gizmo, Machine Room, menu bar and widget, Settings
 - [Engines](Engines.md): the servers Tokenmeter finds, adding one by hand, watching another machine
 
 ## How-tos

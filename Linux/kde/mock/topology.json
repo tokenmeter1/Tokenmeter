@@ -1,0 +1,295 @@
+{
+  "edges" : [
+    {
+      "from" : "client|here|Open WebUI",
+      "grade" : "timed",
+      "label" : "timed",
+      "requests" : 31,
+      "to" : "proxy|here|9099"
+    },
+    {
+      "from" : "client|here|Zed",
+      "grade" : "timed",
+      "label" : "timed",
+      "requests" : 8,
+      "to" : "proxy|here|9099"
+    },
+    {
+      "from" : "client|here|claude-code",
+      "grade" : "reported",
+      "label" : "reported by the agent",
+      "requests" : 46,
+      "to" : "engine|here|localhost:8080"
+    },
+    {
+      "from" : "client|here|codex",
+      "grade" : "reported",
+      "label" : "reported by the agent",
+      "requests" : 12,
+      "to" : "proxy|here|9099"
+    },
+    {
+      "from" : "client|studio.local|oh-my-pi",
+      "grade" : "reported",
+      "label" : "reported by the agent",
+      "requests" : 9,
+      "to" : "engine|studio.local|localhost:8000"
+    },
+    {
+      "from" : "engine|here|localhost:1234",
+      "grade" : "reported",
+      "label" : "loaded",
+      "requests" : 0,
+      "to" : "model|here|localhost:1234|phi-4"
+    },
+    {
+      "from" : "engine|here|localhost:8000",
+      "grade" : "reported",
+      "label" : "loaded",
+      "requests" : 0,
+      "to" : "model|here|localhost:8000|gemma-3-27b"
+    },
+    {
+      "from" : "engine|here|localhost:8080",
+      "grade" : "reported",
+      "label" : "loaded",
+      "requests" : 0,
+      "to" : "model|here|localhost:8080|Qwen3-Coder-30B"
+    },
+    {
+      "from" : "engine|studio.local|localhost:8000",
+      "grade" : "reported",
+      "label" : "loaded",
+      "requests" : 0,
+      "to" : "model|studio.local|localhost:8000|DeepSeek-V3"
+    },
+    {
+      "from" : "proxy|here|9099",
+      "grade" : "timed",
+      "label" : "timed",
+      "requests" : 39,
+      "to" : "engine|here|localhost:8000"
+    },
+    {
+      "from" : "proxy|here|9100",
+      "grade" : "declared",
+      "label" : "declared",
+      "requests" : 0,
+      "to" : "engine|here|localhost:1234"
+    }
+  ],
+  "frames" : [
+    {
+      "dashed" : false,
+      "height" : 254,
+      "id" : "here",
+      "title" : "Forge · this PC",
+      "y" : 30
+    },
+    {
+      "dashed" : false,
+      "height" : 80,
+      "id" : "studio.local",
+      "title" : "Studio · connected machine",
+      "y" : 318
+    },
+    {
+      "dashed" : true,
+      "height" : 80,
+      "id" : "rack.local",
+      "title" : "Rack box · not answering",
+      "y" : 432
+    }
+  ],
+  "height" : 546,
+  "nodes" : [
+    {
+      "detail" : "port 8080 · 11 of 14 visible",
+      "dim" : false,
+      "id" : "engine|here|localhost:8080",
+      "kind" : "engine",
+      "title" : "llama.cpp",
+      "tone" : "green",
+      "width" : 200,
+      "x" : 405,
+      "y" : 56
+    },
+    {
+      "detail" : "21.4 GB · 1 finding open",
+      "dim" : false,
+      "id" : "model|here|localhost:8080|Qwen3-Coder-30B",
+      "kind" : "model",
+      "title" : "Qwen3-Coder-30B",
+      "tone" : "",
+      "width" : 200,
+      "x" : 675,
+      "y" : 56
+    },
+    {
+      "detail" : "port 8000 · 12 of 14 visible",
+      "dim" : false,
+      "id" : "engine|here|localhost:8000",
+      "kind" : "engine",
+      "title" : "vLLM",
+      "tone" : "green",
+      "width" : 200,
+      "x" : 405,
+      "y" : 114
+    },
+    {
+      "detail" : "13.2 GB",
+      "dim" : false,
+      "id" : "model|here|localhost:8000|gemma-3-27b",
+      "kind" : "model",
+      "title" : "gemma-3-27b",
+      "tone" : "",
+      "width" : 200,
+      "x" : 675,
+      "y" : 114
+    },
+    {
+      "detail" : "port 1234 · 4 of 14 visible",
+      "dim" : false,
+      "id" : "engine|here|localhost:1234",
+      "kind" : "engine",
+      "title" : "LM Studio",
+      "tone" : "green",
+      "width" : 200,
+      "x" : 405,
+      "y" : 172
+    },
+    {
+      "detail" : "3.1 GB · limited view",
+      "dim" : false,
+      "id" : "model|here|localhost:1234|phi-4",
+      "kind" : "model",
+      "title" : "phi-4",
+      "tone" : "",
+      "width" : 200,
+      "x" : 675,
+      "y" : 172
+    },
+    {
+      "detail" : "port 11434 · offline",
+      "dim" : true,
+      "id" : "engine|here|localhost:11434",
+      "kind" : "engine",
+      "title" : "Ollama",
+      "tone" : "grey",
+      "width" : 200,
+      "x" : 405,
+      "y" : 230
+    },
+    {
+      "detail" : "port 8000 · 9 of 14 visible",
+      "dim" : false,
+      "id" : "engine|studio.local|localhost:8000",
+      "kind" : "engine",
+      "title" : "Kapitsa",
+      "tone" : "green",
+      "width" : 200,
+      "x" : 405,
+      "y" : 344
+    },
+    {
+      "detail" : "48.0 GB",
+      "dim" : false,
+      "id" : "model|studio.local|localhost:8000|DeepSeek-V3",
+      "kind" : "model",
+      "title" : "DeepSeek-V3",
+      "tone" : "",
+      "width" : 200,
+      "x" : 675,
+      "y" : 344
+    },
+    {
+      "detail" : "port 8080 · not answering",
+      "dim" : true,
+      "id" : "engine|rack.local|localhost:8080",
+      "kind" : "engine",
+      "title" : "llama.cpp",
+      "tone" : "grey",
+      "width" : 200,
+      "x" : 405,
+      "y" : 458
+    },
+    {
+      "detail" : "port 9099",
+      "dim" : false,
+      "id" : "proxy|here|9099",
+      "kind" : "proxy",
+      "title" : "Tokenmeter proxy",
+      "tone" : "",
+      "width" : 130,
+      "x" : 225,
+      "y" : 114
+    },
+    {
+      "detail" : "port 9100",
+      "dim" : false,
+      "id" : "proxy|here|9100",
+      "kind" : "proxy",
+      "title" : "Tokenmeter proxy",
+      "tone" : "",
+      "width" : 130,
+      "x" : 225,
+      "y" : 172
+    },
+    {
+      "detail" : "46 requests",
+      "dim" : false,
+      "id" : "client|here|claude-code",
+      "kind" : "client",
+      "title" : "claude-code",
+      "tone" : "",
+      "width" : 170,
+      "x" : 10,
+      "y" : 56
+    },
+    {
+      "detail" : "31 requests",
+      "dim" : false,
+      "id" : "client|here|Open WebUI",
+      "kind" : "client",
+      "title" : "Open WebUI",
+      "tone" : "",
+      "width" : 170,
+      "x" : 10,
+      "y" : 114
+    },
+    {
+      "detail" : "8 requests",
+      "dim" : false,
+      "id" : "client|here|Zed",
+      "kind" : "client",
+      "title" : "Zed",
+      "tone" : "",
+      "width" : 170,
+      "x" : 10,
+      "y" : 172
+    },
+    {
+      "detail" : "12 requests",
+      "dim" : false,
+      "id" : "client|here|codex",
+      "kind" : "client",
+      "title" : "codex",
+      "tone" : "",
+      "width" : 170,
+      "x" : 10,
+      "y" : 230
+    },
+    {
+      "detail" : "on Studio · 9 requests",
+      "dim" : false,
+      "id" : "client|studio.local|oh-my-pi",
+      "kind" : "client",
+      "title" : "oh-my-pi",
+      "tone" : "",
+      "width" : 170,
+      "x" : 10,
+      "y" : 344
+    }
+  ],
+  "window" : "the last 24 hours"
+}

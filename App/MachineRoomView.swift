@@ -4,8 +4,8 @@ import SwiftUI
 /// building is one model on one engine. What there is to draw comes from `CampusScene`, which decides which
 /// parts of a building may be shown, and `CampusPainter` turns it into strokes; this lays the room out around
 /// the campus, carries the strokes out, and draws nothing while the page is shut. A double-click on a building
-/// goes inside it (`RoomInside`), and the Activity lens shows the same state as lanes (`RoomLane`). The Topology
-/// and Performance lenses are in RoomLensViews.swift.
+/// goes inside it (`RoomInside`), and the Activity lens shows the same state as lanes (`RoomLane`). The Performance
+/// lens is in RoomLensViews.swift; the Topology button opens the Topology page (TopologyView.swift).
 struct MachineRoomView: View {
     @State private var scene = CampusScene()
     /// Everything there is to say about each building and plot, for the drawer.
@@ -18,10 +18,10 @@ struct MachineRoomView: View {
     /// The inside of every building, and the Activity lens's lanes.
     @State private var insides: [RoomInside] = []
     @State private var lanes: [RoomLane] = []
-    /// The Topology and Performance lenses.
-    @State private var topology = RoomTopology()
+    /// The Performance lens.
     @State private var measures = RoomMeasures()
-    /// Which lens is showing: "campus", "activity", "topology" or "performance".
+    /// Which lens is showing: "campus", "activity" or "performance". Topology is a page of its own, which its
+    /// button opens.
     @State private var lens = "campus"
     /// The building whose inside is showing; empty for the campus.
     @State private var inside = ""
@@ -169,7 +169,9 @@ struct MachineRoomView: View {
         HStack(spacing: 2) {
             ForEach([("campus", "Campus"), ("activity", "Activity"), ("topology", "Topology"), ("performance", "Performance")],
                     id: \.0) { item in
-                Button(item.1) { lens = item.0 }
+                Button(item.1) {
+                    if item.0 == "topology" { AppStore.shared.page = .topology } else { lens = item.0 }
+                }
                     .buttonStyle(.plain)
                     .font(.system(size: 12))
                     .padding(.horizontal, 12).padding(.vertical, 6)
@@ -187,11 +189,6 @@ struct MachineRoomView: View {
         switch lens {
         case "activity":
             activity
-        case "topology":
-            RoomTopologyView(topology: topology, width: width) { id in
-                lens = "campus"
-                enter(id)
-            }
         case "performance":
             RoomMeasuresView(measures: measures, width: width)
         default:
@@ -707,8 +704,6 @@ struct MachineRoomView: View {
         if rooms != insides { insides = rooms }
         let rows = RoomLane.all(campus, scene: next)
         if rows != lanes { lanes = rows }
-        let boxes = RoomTopology.of(campus, scene: next, traffic: traffic, now: at)
-        if boxes != topology { topology = boxes }
         let bars = RoomMeasures.of(campus, scene: next, traffic: traffic, now: at)
         if bars != measures { measures = bars }
         // A building that has gone leaves no drawer behind, and nobody stays inside it.

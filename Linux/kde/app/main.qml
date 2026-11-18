@@ -13,7 +13,7 @@ ApplicationWindow {
     visible: true
     title: "Tokenmeter"
 
-    // "monitor", "usage", "performance", "gizmo", "room", "engines", "settings", a saved engine's id for that engine's
+    // "monitor", "usage", "performance", "gizmo", "room", "topology", "engines", "settings", a saved engine's id for that engine's
     // own Usage page, the key of an engine saved on another machine ("remote:<machine>/<id>"), or a machine of
     // the Servers section ("server:here", or "server:" and the address it was added by), or that machine's Dig Deeper
     // page ("dig:here", "dig:<address>").
@@ -83,6 +83,7 @@ ApplicationWindow {
                 SidebarRow { Layout.fillWidth: true; page: "sessions"; text: "Sessions" }
                 SidebarRow { Layout.fillWidth: true; page: "lab"; text: "Tuning Lab" }
                 SidebarRow { Layout.fillWidth: true; page: "room"; text: "Machine Room" }
+                SidebarRow { Layout.fillWidth: true; page: "topology"; text: "Topology" }
                 SidebarRow { Layout.fillWidth: true; page: "gizmo"; text: "Gizmo" }
 
                 Label {
@@ -164,7 +165,7 @@ ApplicationWindow {
             Layout.fillWidth: true; Layout.fillHeight: true
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
-            currentIndex: window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            currentIndex: window.current === "topology" ? 13 : window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             MonitorPage { backend: backend; onUsageRequested: window.current = "usage"; onInsightsRequested: window.current = "insights" }
             // All use, or a saved engine's, which also has a Telemetry tab: what Tokenmeter can see of it.
             Item {
@@ -202,7 +203,11 @@ ApplicationWindow {
                 onDigRequested: window.current = "dig:" + serverId
                 onLabRequested: function (finding) { labPage.ask(finding); window.current = "lab" }
             }
-            RoomPage { backend: backend; active: StackLayout.isCurrentItem; onPerformanceRequested: window.current = "performance" }
+            RoomPage {
+                backend: backend; active: StackLayout.isCurrentItem
+                onPerformanceRequested: window.current = "performance"
+                onTopologyRequested: window.current = "topology"
+            }
             DigPage {
                 backend: backend; active: StackLayout.isCurrentItem
                 machineId: window.digPage ? window.current.slice(4) : "here"
@@ -212,6 +217,7 @@ ApplicationWindow {
             SessionsPage { backend: backend; active: StackLayout.isCurrentItem }
             LabPage { id: labPage; backend: backend; active: StackLayout.isCurrentItem }
             InsightsPage { backend: backend; onDoctorRequested: window.current = "server:here" }
+            TopologyPage { backend: backend; active: StackLayout.isCurrentItem; onServerRequested: function (machine) { window.current = "server:" + machine } }
         }
     }
 }
