@@ -34,12 +34,12 @@ Flickable {
     // refresh doesn't rebuild what the pointer is resting on.
     property var measures: null
     property string lensesSeen: ""
-    // Which lens is showing: "campus", "activity" or "performance".
+    // Which lens is showing: "campus", "activity", "topology" or "performance".
     property string lens: "campus"
     // The full Performance page, asked for from the Performance lens.
     signal performanceRequested()
-    // The Topology page, which the Topology button opens.
-    signal topologyRequested()
+    // A machine's page, asked for by clicking an engine in the Topology lens: "here" or the machine's address.
+    signal serverRequested(string machine)
     // The building whose inside is showing; "" for the campus.
     property string inside: ""
     readonly property var room: {
@@ -192,8 +192,9 @@ Flickable {
     clip: true
     ScrollBar.vertical: ScrollBar {}
     readonly property real columnWidth: Math.min(1500, width - 32)
-    // The feed stands beside the campus when there is room, and under it when there isn't.
-    readonly property bool wide: columnWidth >= 900
+    // The feed stands beside the campus when there is room, and under it when there isn't. The Topology lens takes
+    // the whole width, so its four columns stay readable, and the feed goes under it.
+    readonly property bool wide: columnWidth >= 900 && lens !== "topology"
 
     Rectangle { parent: page; anchors.fill: parent; color: page.colors.background; z: -1 }
 
@@ -254,10 +255,7 @@ Flickable {
                             }
                             MouseArea {
                                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (modelData.id === "topology") { page.topologyRequested(); return }
-                                    page.lens = modelData.id; canvas.requestPaint()
-                                }
+                                onClicked: { page.lens = modelData.id; canvas.requestPaint() }
                             }
                         }
                     }
@@ -1029,6 +1027,16 @@ Flickable {
                     }
                 }
             }
+        }
+
+        // The Topology lens: who talks to what, as observed in the last day.
+        RoomTopologyLens {
+            visible: page.lens === "topology"
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            backend: page.backend
+            active: page.active && visible
+            onServerRequested: function (machine) { page.serverRequested(machine) }
         }
 
         // The Performance lens: one measure per panel.

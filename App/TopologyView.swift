@@ -1,33 +1,41 @@
 import SwiftUI
 
-/// Topology: who talks to what, as observed in the last day. Clients, Tokenmeter's proxies, the engines on this
-/// Mac and the connected machines, and the models they hold; each line says how it is known. `Topology.map`
-/// (Topology.swift) lays it out on a sheet 900 wide, as the Linux service does for the KDE app; this stretches the
-/// sheet across the room there is, the boxes growing a little less than the gaps so the words stay readable.
+/// The Machine Room's Topology lens: who talks to what, as observed in the last day. Clients, Tokenmeter's proxies,
+/// the engines on this Mac and the connected machines, and the models they hold; each line says how it is known.
+/// `Topology.map` (Topology.swift) lays it out on a sheet 900 wide, as the Linux service does for the KDE app; this
+/// stretches the sheet across the room there is, the boxes growing a little less than the gaps so the words stay
+/// readable.
 struct TopologyView: View {
+    /// The room the lens has, across.
+    let width: Double
     @State private var map: TopologyMap?
     @State private var hovered: String?
 
     var body: some View {
-        PageScaffold(title: "Topology", subtitle: "Who sends requests, through what, to which engine and model, as observed in the last 24 hours. Each line says how Tokenmeter knows it. Click an engine to open its machine.") {
-            legend
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Topology").font(.system(size: 16, weight: .bold)).foregroundStyle(RoomColors.ink).padding(.bottom, 6)
+            Text("Who sends requests, through what, to which engine and model, as observed in the last 24 hours. Each line says how Tokenmeter knows it. Click an engine to open its machine.")
+                .font(.system(size: 13)).foregroundStyle(RoomColors.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 680, alignment: .leading)
+                .padding(.bottom, 12)
+            legend.padding(.bottom, 12)
             if let map {
                 if let empty = map.empty {
-                    Text(empty).foregroundStyle(.secondary).padding(.top, 12)
+                    Text(empty).font(.system(size: 12)).foregroundStyle(RoomColors.muted)
                 } else {
-                    GeometryReader { proxy in
-                        diagram(map, width: proxy.size.width)
-                    }
-                    .frame(height: map.height * scale(for: lastWidth))
-                    .background(GeometryReader { proxy in
-                        Color.clear.task(id: proxy.size.width) { lastWidth = proxy.size.width }
-                    })
-                    Text(TopologyMap.footnote).font(.caption).foregroundStyle(.secondary)
+                    let sheet = max(320, width - 32)
+                    diagram(map, width: sheet)
+                    Text(TopologyMap.footnote).font(.system(size: 12)).foregroundStyle(RoomColors.muted).padding(.top, 12)
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(40)
             }
         }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(RoomColors.surface, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(RoomColors.ink.opacity(0.08)))
         .task {
             while !Task.isCancelled {
                 let next = Topology.current()
@@ -37,12 +45,11 @@ struct TopologyView: View {
         }
     }
 
-    @State private var lastWidth = 900.0
     private func scale(for width: Double) -> Double { max(0.75, min(1.25, width / TopologyMap.width)) }
 
     /// A line's colour, as the grade dots have it: the engine's or agent's own word in the text colour, what
     /// Tokenmeter's proxy timed in blue, and what you declared dashed.
-    private func ink(_ grade: String) -> Color { grade == "timed" ? Tone.blue : .primary }
+    private func ink(_ grade: String) -> Color { grade == "timed" ? RoomColors.blue : RoomColors.ink }
 
     private var legend: some View {
         HStack(spacing: 18) {
@@ -55,7 +62,7 @@ struct TopologyView: View {
                         context.stroke(path, with: .color(ink(item.0)), style: StrokeStyle(lineWidth: 2, dash: item.0 == "declared" ? [2, 2] : []))
                     }
                     .frame(width: 28, height: 10)
-                    Text(item.1).font(.caption).foregroundStyle(.secondary)
+                    Text(item.1).font(.system(size: 12)).foregroundStyle(RoomColors.muted)
                 }
             }
         }
@@ -71,7 +78,7 @@ struct TopologyView: View {
             Canvas { context, _ in
                 for frame in map.frames {
                     let rect = CGRect(x: frameX, y: frame.y * k, width: frameWidth, height: frame.height * k)
-                    context.stroke(Path(roundedRect: rect, cornerRadius: 12 * k), with: .color(.primary.opacity(0.18)),
+                    context.stroke(Path(roundedRect: rect, cornerRadius: 12 * k), with: .color(RoomColors.ink.opacity(0.18)),
                                    style: StrokeStyle(lineWidth: 1, dash: frame.dashed ? [4, 4] : []))
                 }
                 for edge in map.edges {
@@ -91,11 +98,11 @@ struct TopologyView: View {
 
             ForEach([("CLIENTS", TopologyMap.clientX), ("PROXY", TopologyMap.proxyX), ("ENGINES", TopologyMap.engineX), ("MODELS", TopologyMap.modelX)],
                     id: \.0) { heading in
-                Text(heading.0).font(.system(size: 10 * k, weight: .semibold)).kerning(1).foregroundStyle(.secondary)
+                Text(heading.0).font(.system(size: 10 * k, weight: .semibold)).kerning(1).foregroundStyle(RoomColors.muted)
                     .offset(x: heading.1 * across, y: 2)
             }
             ForEach(map.frames) { frame in
-                Text(frame.title).font(.system(size: 11 * k, weight: .semibold)).foregroundStyle(.secondary)
+                Text(frame.title).font(.system(size: 11 * k, weight: .semibold)).foregroundStyle(RoomColors.muted)
                     .opacity(frame.dashed ? 0.7 : 1)
                     .offset(x: TopologyMap.engineX * across, y: (frame.y + 6) * k)
             }
@@ -105,9 +112,9 @@ struct TopologyView: View {
                 if let a = byID[edge.from], let b = byID[edge.to] {
                     Text(edge.label + (edge.requests > 0 ? " · \(edge.requests)" : ""))
                         .font(.system(size: 10 * k))
-                        .foregroundStyle(edge.grade == "timed" ? Tone.blue : .secondary)
+                        .foregroundStyle(edge.grade == "timed" ? RoomColors.blue : RoomColors.muted)
                         .padding(.horizontal, 4)
-                        .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 3))
+                        .background(RoomColors.surface, in: RoundedRectangle(cornerRadius: 3))
                         .fixedSize()
                         .position(x: (left(a) + a.width * k + left(b)) / 2, y: ((a.y + b.y) / 2 + TopologyMap.box / 2) * k)
                 }
@@ -124,15 +131,15 @@ struct TopologyView: View {
         return HStack(spacing: 8 * k) {
             if engine { Circle().fill(color(node.tone)).frame(width: 8, height: 8) }
             VStack(alignment: .leading, spacing: 1) {
-                Text(node.title).font(.system(size: 12 * k, weight: .semibold)).lineLimit(1).truncationMode(.middle)
-                Text(node.detail).font(.system(size: 10 * k)).foregroundStyle(.secondary).lineLimit(1)
+                Text(node.title).font(.system(size: 12 * k, weight: .semibold)).foregroundStyle(RoomColors.ink).lineLimit(1).truncationMode(.middle)
+                Text(node.detail).font(.system(size: 10 * k)).foregroundStyle(RoomColors.muted).lineLimit(1)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10 * k)
         .frame(width: node.width * k, height: TopologyMap.box * k)
-        .background((proxy ? Tone.blue : Color.primary).opacity(hovered == node.id && engine ? 0.1 : 0.05), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(proxy ? Tone.blue.opacity(0.6) : Color.primary.opacity(0.16)))
+        .background((proxy ? RoomColors.blue : RoomColors.ink).opacity(hovered == node.id && engine ? 0.1 : 0.05), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(proxy ? RoomColors.blue.opacity(0.6) : RoomColors.ink.opacity(0.16)))
         .opacity(node.dim ? 0.55 : 1)
         .help(node.title + "\n" + node.detail)
         .onHover { inside in hovered = inside ? node.id : (hovered == node.id ? nil : hovered) }
@@ -143,12 +150,5 @@ struct TopologyView: View {
         }
     }
 
-    private func color(_ tone: String) -> Color {
-        switch tone {
-        case "green": return Tone.green
-        case "amber": return Tone.amber
-        case "red": return Tone.red
-        default: return Tone.grey
-        }
-    }
+    private func color(_ tone: String) -> Color { RoomColors.of(tone) }
 }

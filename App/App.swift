@@ -65,7 +65,6 @@ struct MainWindow: View {
                         case .lab: LabView()
                         case .gizmo: GizmoView()
                         case .room: MachineRoomView()
-                        case .topology: TopologyView()
                         case .settings: SettingsPage()
                         }
                     }
