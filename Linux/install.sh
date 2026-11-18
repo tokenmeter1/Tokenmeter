@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installs Tokenmeter for this user on Linux: the `tokenmeter` service (started at login), the app, and the
-# Plasma widget. Nothing is installed system-wide and no root is needed.
+# Installs Tokenmeter for this user on Linux: the `tokenmeter` service (started at login), the app, its icon in
+# the notification area (started at login), and the Plasma widget. Nothing is installed system-wide and no root is needed.
 #
 #   Linux/install.sh                 install or update
 #   Linux/install.sh --service-only  only the service, for a machine without a desktop (a DGX Spark, a server):
@@ -58,9 +58,11 @@ done
 
 if [ -n "$uninstall" ]; then
   if have systemctl; then systemctl --user disable --now tokenmeter.service 2>/dev/null || true; fi
+  pkill -f "tokenmeter-window --tray" 2>/dev/null || true
   if have kpackagetool6; then kpackagetool6 -t Plasma/Applet -r "$applet" 2>/dev/null || true; fi
   rm -f "$bin/tokenmeter" "$bin/tokenmeter-app" "$bin/tokenmeter-window" "$config/systemd/user/tokenmeter.service" \
-        "$share/applications/tokenmeter.desktop" "$share/icons/hicolor/scalable/apps/tokenmeter.svg"
+        "$share/applications/tokenmeter.desktop" "$share/icons/hicolor/scalable/apps/tokenmeter.svg" \
+        "$config/autostart/tokenmeter-tray.desktop"
   rm -rf "$share/tokenmeter-kde" "${XDG_CACHE_HOME:-$HOME/.cache}/tokenmeter-window"
   echo "Tokenmeter is removed. Your usage history is kept in $share/Tokenmeter."
   exit 0
@@ -166,10 +168,15 @@ fi
 cat > "$bin/tokenmeter-app" <<LAUNCHER
 #!/bin/sh
 # Opens the Tokenmeter window: the compiled one if install.sh built it, else with Qt's QML runtime.
+# \`tokenmeter-app --tray\` shows Tokenmeter's icon in the notification area instead, which needs the compiled one.
 # The controls wear the Machine Room's colours (ui/RoomStyle), whatever the desktop's theme.
 export QT_QUICK_CONTROLS_STYLE=RoomStyle QML_IMPORT_PATH="$share/tokenmeter-kde/ui\${QML_IMPORT_PATH:+:\$QML_IMPORT_PATH}"
 if [ -x "$bin/tokenmeter-window" ]; then
   exec "$bin/tokenmeter-window" "\$@"
+fi
+if [ "\${1:-}" = "--tray" ]; then
+  echo "Tokenmeter's notification area icon needs the compiled window: run Linux/install.sh again with CMake, a C++ compiler and Qt 6's development files installed." >&2
+  exit 1
 fi
 for qml in qml6 qml-qt6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml; do
   if command -v "\$qml" >/dev/null 2>&1; then
@@ -210,12 +217,42 @@ if have kpackagetool6; then
   rm -rf "$package"
 fi
 
+# The icon in the notification area, from the compiled window: started at login (unless it was turned off from
+# its menu, which leaves the entry with Hidden=true) and now.
+tray="The notification area icon needs the compiled window (see below)."
+pkill -f "tokenmeter-window --tray" 2>/dev/null || true
+if [ -n "$window" ]; then
+  autostart="$config/autostart/tokenmeter-tray.desktop"
+  if [ ! -f "$autostart" ]; then
+    mkdir -p "$config/autostart"
+    cat > "$autostart" <<AUTOSTART
+[Desktop Entry]
+Type=Application
+Name=Tokenmeter
+Comment=Tokenmeter's icon in the notification area
+Exec="$bin/tokenmeter-app" --tray
+Icon=tokenmeter
+Terminal=false
+X-KDE-autostart-phase=2
+AUTOSTART
+  fi
+  if grep -q '^Hidden=true' "$autostart"; then
+    tray="The notification area icon is turned off; start it with: tokenmeter-app --tray (then tick Show Icon at Login in its menu)."
+  else
+    tray="Tokenmeter's icon is in the notification area and comes back at login (untick Show Icon at Login in its menu to stop that)."
+    if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
+      nohup "$bin/tokenmeter-app" --tray >/dev/null 2>&1 &
+    fi
+  fi
+fi
+
 echo
 echo "Tokenmeter is installed."
 echo "  $started"
 echo "  Open the app from the menu, or run: tokenmeter-app"
 if [ -z "$window" ]; then
-  echo "  The window opens with Qt's qml tool, so the task bar shows a generic icon for it. To get Tokenmeter's icon,"
+  echo "  The window opens with Qt's qml tool, so the task bar shows a generic icon for it and there is no notification"
+  echo "  area icon. To get both,"
   echo "  install CMake, a C++ compiler and Qt 6's development files, then run this script again:"
   if have dnf; then echo "    sudo dnf install cmake gcc-c++ qt6-qtdeclarative-devel"
   elif have pacman; then echo "    sudo pacman -S --needed cmake gcc qt6-declarative"
@@ -226,5 +263,6 @@ if [ -z "$window" ]; then
     echo "    (why the last attempt failed: ${XDG_CACHE_HOME:-$HOME/.cache}/tokenmeter-window/log.txt)"
   fi
 fi
+echo "  $tray"
 echo "  $widget"
 case ":$PATH:" in *":$bin:"*) ;; *) echo "  $bin is not in your PATH; add it to use the tokenmeter command by name." ;; esac

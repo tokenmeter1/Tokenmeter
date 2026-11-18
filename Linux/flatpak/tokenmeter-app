@@ -6,7 +6,8 @@
 # where host-setup.sh installs it as a systemd user service, as Linux/install.sh does, and adds the Plasma widget.
 #
 #   tokenmeter-app [--page usage]   open the window (on a page)
-#   tokenmeter-app --remove-host    stop the service and remove the widget, before `flatpak uninstall`
+#   tokenmeter-app --tray           show Tokenmeter's icon in the notification area
+#   tokenmeter-app --remove-host    stop the service and remove the widget and icon, before `flatpak uninstall`
 #
 # TOKENMETER_NO_SERVICE=1 opens the window without touching the service.
 
@@ -28,6 +29,7 @@ host_setup() {
 }
 
 if [ "${1:-}" = "--remove-host" ]; then
+    rm -f "$HOME/.config/autostart/tokenmeter-tray.desktop"
     host_setup --remove
     exit
 fi
@@ -36,6 +38,21 @@ if [ -z "${TOKENMETER_NO_SERVICE:-}" ]; then
     if ! host_setup; then
         echo "Tokenmeter could not start its service outside the sandbox, so the window will show no servers." >&2
         echo "It needs to talk to org.freedesktop.Flatpak (check the app's permissions, for example in Flatseal)." >&2
+    fi
+fi
+
+# The icon in the notification area: started at login once the window has opened, and now if it isn't showing
+# (there is only ever one). Unticking Show Icon at Login in its menu leaves the entry with Hidden=true.
+if [ "${1:-}" != "--tray" ]; then
+    autostart="$HOME/.config/autostart/tokenmeter-tray.desktop"
+    if [ ! -f "$autostart" ] && mkdir -p "${autostart%/*}" 2>/dev/null; then
+        printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=Tokenmeter" \
+            "Comment=Tokenmeter's icon in the notification area" \
+            "Exec=flatpak run --command=tokenmeter-app ${FLATPAK_ID:-io.github.tokenmeter1.tokenmeter} --tray" \
+            "Icon=${FLATPAK_ID:-io.github.tokenmeter1.tokenmeter}" "Terminal=false" "X-KDE-autostart-phase=2" > "$autostart"
+    fi
+    if [ -f "$autostart" ] && ! grep -q '^Hidden=true' "$autostart"; then
+        tokenmeter-window --tray >/dev/null 2>&1 &
     fi
 fi
 

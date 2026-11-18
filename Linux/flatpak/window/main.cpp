@@ -1,12 +1,20 @@
 // The Tokenmeter window, in the Flatpak and (when Linux/install.sh can compile it) in the per-user install.
+// With --tray it is Tokenmeter's icon in the notification area instead (tray.cpp), which opens the window on a click.
 // A QApplication (rather than a QGuiApplication) so that Plasma's style
 // and colours reach the pages, as they do when Qt's `qml` tool opens them.
 #include <QApplication>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDir>
 #include <QFileInfo>
 #include <QIcon>
+#include <QLockFile>
 #include <QQmlApplicationEngine>
+#include <QStandardPaths>
+#include <QTimer>
 #include <QUrl>
+
+#include "tray.h"
 
 int main(int argc, char *argv[])
 {
@@ -29,6 +37,32 @@ int main(int argc, char *argv[])
     engine.addImportPath(QDir::cleanPath(QFileInfo(page).absolutePath() + QStringLiteral("/../ui")));
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+
+    if (app.arguments().contains(QStringLiteral("--tray"))) {
+        // The icon stays when its window closes, and there is only ever one.
+        app.setQuitOnLastWindowClosed(false);
+        QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+        if (runtime.isEmpty()) runtime = QDir::tempPath();
+        QLockFile lock(runtime + QStringLiteral("/tokenmeter-tray.lock"));
+        if (!lock.tryLock(0)) return 0;
+        // Started at login, the icon can come before the panel that shows it. Qt picks how to show an icon when
+        // the first one is made, so it waits (up to two minutes) for the notification area to be there.
+        int waited = 0;
+        QTimer wait;
+        auto ready = [] {
+            QDBusConnectionInterface *bus = QDBusConnection::sessionBus().interface();
+            return bus && bus->isServiceRegistered(QStringLiteral("org.kde.StatusNotifierWatcher")).value();
+        };
+        QObject::connect(&wait, &QTimer::timeout, &app, [&] {
+            if (!ready() && ++waited < 60) return;
+            wait.stop();
+            new Tray(&engine, page, &app);
+        });
+        wait.start(2000);
+        if (ready()) { wait.stop(); new Tray(&engine, page, &app); }
+        return app.exec();
+    }
+
     // main.qml reads --page and --mock from the arguments, which it gets as they were given.
     engine.load(QUrl::fromLocalFile(page));
     return app.exec();

@@ -14,6 +14,10 @@ finish-args:
   - --share=network
   # Starts the service outside the sandbox, where it can see the inference servers' processes (see tokenmeter-app).
   - --talk-name=org.freedesktop.Flatpak
+  # The icon in the notification area (tokenmeter-app --tray), and its entry that starts it at login.
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --own-name=org.kde.StatusNotifierItem-2-1
+  - --filesystem=xdg-config/autostart:create
 
 modules:
   - name: tokenmeter-window

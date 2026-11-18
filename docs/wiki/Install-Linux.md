@@ -1,10 +1,11 @@
 # Install on Linux
 
-On Linux, Tokenmeter has three parts:
+On Linux, Tokenmeter has four parts:
 
 - **The `tokenmeter` service** watches the servers, counts tokens and answers on `http://127.0.0.1:7733`. It runs as a systemd user unit and starts at login.
 - **The app**, a window with the Monitor, Usage, Performance, Gizmo, Engines and Settings pages. It follows your Plasma colour scheme.
-- **The Plasma 6 widget**, a gauge for the system tray or a panel.
+- **The notification area icon**, the gauge in the system tray, with a menu of the servers and their speed. It starts at login and works on any desktop with a StatusNotifierItem tray, not only Plasma.
+- **The Plasma 6 widget**, a gauge for the system tray or a panel, with a fuller popup (charts, GPU and memory, Gizmo).
 
 ![The Linux app](../images/linux-monitor.png)
 
@@ -94,7 +95,11 @@ It keeps running after you log out, and other machines can read it right away (i
 ## After installing
 
 - **Open the app** from the application menu, or run `tokenmeter-app`.
-- **Add the widget:** right-click the system tray › **Configure System Tray…** › switch on Tokenmeter under Entries. Or right-click a panel › **Add Widgets…** and drag Tokenmeter onto it. After updating, log out and back in so Plasma loads the new widget.
+- **The notification area icon** shows up by itself. Hover it for the speed; click it to open the window (clicking again brings the same window back); right-click it for each server with its speed, what Insights noticed, today's tokens, the pages, **Copy API Address**, **Show Icon at Login** and **Hide Icon**. An amber dot on the gauge means Insights has a high-priority finding. To bring it back after hiding it, run `tokenmeter-app --tray`. The install script needs CMake, a C++ compiler and Qt 6's development files for it (it says which packages when they're missing); the Flatpak has it built in.
+
+![The notification area icon's menu](../images/linux-tray-menu.png)
+
+- **Add the widget** (optional, if you'd like its popup instead of or as well as the icon): right-click the system tray › **Configure System Tray…** › switch on Tokenmeter under Entries. Or right-click a panel › **Add Widgets…** and drag Tokenmeter onto it. After updating, log out and back in so Plasma loads the new widget.
 
 ![The Plasma widget](../images/linux-widget.png)
 
