@@ -511,7 +511,7 @@ Flickable {
                         machine.text = ""
                     })
                 }
-                TextField { id: machine; placeholderText: "Add a machine, such as studio.local or 192.168.1.20"; Layout.fillWidth: true; onAccepted: parent.add() }
+                TextField { id: machine; placeholderText: "Add a machine, such as studio.local or 192.168.1.20"; Layout.fillWidth: true; onAccepted: parent.add(); onTextEdited: page.machineProblem = "" }
                 Button { text: "Add"; enabled: machine.text.trim() !== ""; onClicked: parent.add() }
             }
             Label { width: parent.width; wrapMode: Text.Wrap; text: page.machineProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: 12 }

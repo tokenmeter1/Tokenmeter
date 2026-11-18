@@ -75,6 +75,7 @@ enum TokenmeterService {
         registerRoutes()
         networkFlag = network
         statusPort = port
+        FleetStore.ownPort = port
         let server = LocalServer { request in await StatusEndpoint.shared.respond(to: request) }
         do {
             try server.start(port: port, network: sharing)

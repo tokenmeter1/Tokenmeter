@@ -49,6 +49,11 @@ curl -s -X DELETE "$here/machines?address=$address:7744" >/dev/null || true   # 
 curl -sf -X POST $here/machines -d '{"address":"'"$address"':7744"}' | field 'd["machines"][0]["address"]' | grep -q ":7744" || fail "the machine wasn't added"
 if curl -sf -X POST $here/machines -d '{"address":"not a host"}' >/dev/null; then fail "a bad address was taken"; fi
 if curl -sf -X POST $here/machines -d '{"address":"'"$address"':7744"}' >/dev/null; then fail "a machine was added twice"; fi
+# This machine's own endpoint isn't another machine; another Tokenmeter on another port of it is.
+for self in "$address" "$address:7733" 127.0.0.1 localhost "[::1]:7733" "$(hostname)"; do
+  if curl -sf -X POST $here/machines -d '{"address":"'"$self"'"}' >/dev/null; then fail "this machine was added as $self"; fi
+done
+curl -s -X POST $here/machines -d '{"address":"localhost"}' | grep -q "is this computer itself" || fail "no reason given for this machine"
 for try in 1 2 3 4 5 6; do
   sleep 3
   curl -sf $here/machines | field 'd["machines"][0]["online"]' | grep -q True && break
