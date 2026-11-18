@@ -554,19 +554,19 @@ struct RemoteServerCard: View {
     private var folded: Bool { foldKey.map { CollapsedCards.contains(collapsedCards, $0) } ?? false }
 
     /// The figures the report has for this server, in the order a server card shows them.
-    private var figures: [(title: String, value: String)] {
-        var figures: [(title: String, value: String)] = []
-        if let speed = server.generationTPS { figures.append(("Generation", String(format: "%.1f tok/s", speed))) }
-        if let speed = server.promptTPS { figures.append(("Prompt", String(format: "%.1f tok/s", speed))) }
-        if let count = server.activeRequests { figures.append(("Active Req.", "\(count)")) }
-        if let count = server.deferredRequests { figures.append(("Deferred Req.", "\(count)")) }
-        if let count = server.tokensGenerated { figures.append(("Tokens Gen.", compactTokens(count))) }
-        if let count = server.promptTokens { figures.append(("Prompt Tokens", compactTokens(count))) }
-        if let count = server.requestsServed { figures.append(("Requests", "\(count)")) }
-        if let speed = server.averageGenerationTPS { figures.append(("Avg. Generation", String(format: "%.1f tok/s", speed))) }
-        if let used = server.memoryUsedGB { figures.append(("Memory", String(format: "%.1f GB", used))) }
-        if let context = server.usableContext ?? server.contextTokens { figures.append(("Context", shortTokens(context))) }
-        if let rate = server.cacheHitRate { figures.append(("Cache Hit Rate", String(format: "%.1f%%", rate * 100))) }
+    private var figures: [(title: String, value: String, key: String?)] {
+        var figures: [(title: String, value: String, key: String?)] = []
+        if let speed = server.generationTPS { figures.append(("Generation", String(format: "%.1f tok/s", speed), "generationTPS")) }
+        if let speed = server.promptTPS { figures.append(("Prompt", String(format: "%.1f tok/s", speed), "promptTPS")) }
+        if let count = server.activeRequests { figures.append(("Active Req.", "\(count)", "activeRequests")) }
+        if let count = server.deferredRequests { figures.append(("Deferred Req.", "\(count)", "deferredRequests")) }
+        if let count = server.tokensGenerated { figures.append(("Tokens Gen.", compactTokens(count), "tokensGenerated")) }
+        if let count = server.promptTokens { figures.append(("Prompt Tokens", compactTokens(count), "promptTokens")) }
+        if let count = server.requestsServed { figures.append(("Requests", "\(count)", "requestsServed")) }
+        if let speed = server.averageGenerationTPS { figures.append(("Avg. Generation", String(format: "%.1f tok/s", speed), nil)) }
+        if let used = server.memoryUsedGB { figures.append(("Memory", String(format: "%.1f GB", used), "memoryUsedGB")) }
+        if let context = server.usableContext ?? server.contextTokens { figures.append(("Context", shortTokens(context), nil)) }
+        if let rate = server.cacheHitRate { figures.append(("Cache Hit Rate", String(format: "%.1f%%", rate * 100), "cacheHitRate")) }
         return figures
     }
 
@@ -602,12 +602,17 @@ struct RemoteServerCard: View {
                 ForEach(figures, id: \.title) { figure in
                     VStack(alignment: .leading, spacing: 3) {
                         Text(figure.title).font(.caption).foregroundStyle(.secondary)
-                        Text(figure.value).font(.system(.callout, design: .monospaced).weight(.semibold))
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            // The grade the other machine sent; none from a Tokenmeter before grades.
+                            FigureMark(name: figure.title, figure: figure.key.flatMap { server.figures?[$0] })
+                                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                            Text(figure.value).font(.system(.callout, design: .monospaced).weight(.semibold))
+                        }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
-        if let extras = server.extras { ServerInsights(extras: extras) }
+        if let extras = server.extras { ServerInsights(extras: extras, figures: server.figures ?? [:]) }
         if let warning = server.warning {
             Text(warning).font(.caption).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)
         }

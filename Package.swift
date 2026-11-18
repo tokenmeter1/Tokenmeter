@@ -29,6 +29,7 @@ let sources = [
     "App/EngineConfig.swift",
     "App/EngineMonitor.swift",
     "App/DigDeeper.swift",
+    "App/Confidence.swift",
     "App/Evidence.swift",
     "App/Facility.swift",
     "App/Fleet.swift",

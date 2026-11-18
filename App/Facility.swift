@@ -469,7 +469,7 @@ enum Facility {
         var grade: Evidence {
             switch self {
             case .reported: return .measured
-            case .configured: return .measured
+            case .configured: return .declared
             case .seen: return .inferred
             }
         }

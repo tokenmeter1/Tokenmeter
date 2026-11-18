@@ -9,7 +9,12 @@ enum Evidence: String, Codable, CaseIterable, Comparable {
     case timed
     /// The engine's totals between two polls, spread over the requests that finished in between.
     case averaged
-    /// Worked out from other figures, such as the queue as the first token's wait minus the prompt time.
+    /// Exact arithmetic on figures that are known, such as cached prompt tokens over all prompt tokens.
+    case calculated
+    /// Something the user told Tokenmeter, such as a machine's address or a slot limit typed into an editor.
+    case declared
+    /// An estimate or a judgment: worked out from other figures, such as the queue as the first token's wait
+    /// minus the prompt time, a baseline, or a likely cause.
     case inferred
     /// No source covers it.
     case unknown
@@ -22,6 +27,8 @@ enum Evidence: String, Codable, CaseIterable, Comparable {
         case .measured: return "Measured"
         case .timed: return "Timed"
         case .averaged: return "Averaged"
+        case .calculated: return "Calculated"
+        case .declared: return "Declared"
         case .inferred: return "Inferred"
         case .unknown: return "Unknown"
         }
@@ -33,7 +40,9 @@ enum Evidence: String, Codable, CaseIterable, Comparable {
         case .measured: return "The engine reported it for this request."
         case .timed: return "Clocked from outside the engine, by Tokenmeter's proxy or a coding agent."
         case .averaged: return "The engine's totals between two readings, shared over the requests that finished in between."
-        case .inferred: return "Worked out from other figures."
+        case .calculated: return "Exact arithmetic by Tokenmeter on figures that are known."
+        case .declared: return "Something you told Tokenmeter."
+        case .inferred: return "An estimate or a judgment, worked out from other figures."
         case .unknown: return "Nothing reports it for this request."
         }
     }
@@ -199,7 +208,7 @@ struct EvidenceCoverage: Equatable, Codable {
         case .measured: measured += requests
         case .timed: timed += requests
         case .averaged: averaged += requests
-        case .inferred: inferred += requests
+        case .calculated, .declared, .inferred: inferred += requests
         case .unknown: unknown += requests
         }
     }

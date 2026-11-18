@@ -5,19 +5,27 @@ import SwiftUI
 /// Shows nothing for an engine that reports none of it.
 struct ServerInsights: View {
     let extras: EngineExtras
+    /// How each figure is known, by name (`Confidence.figures`); empty where nothing says, as for a server on
+    /// an older Tokenmeter, whose figures then show without a dot.
+    var figures: [String: Provenance] = [:]
 
     private struct Item: Identifiable {
         let id: String
-        let value: String
+        /// Nil for a figure that isn't known, shown as a dash in the colour of why.
+        let value: String?
         var unit: String?
         var help: String
+        var figure: Provenance?
     }
 
     private var items: [Item] {
         var items: [Item] = []
         if let time = extras.firstToken {
             items.append(Item(id: "First Token", value: shortDuration(time),
-                              help: "How long a typical request waits for its first token (the median)."))
+                              help: "How long a typical request waits for its first token (the median).", figure: figures["firstToken"]))
+        } else if let figure = figures["firstToken"], figure.availability != .notApplicable {
+            // The figure people ask about most, so where it is missing its dash says why.
+            items.append(Item(id: "First Token", value: nil, help: figure.method, figure: figure))
         }
         if let time = extras.firstTokenSlow {
             items.append(Item(id: "First Token, Slow", value: shortDuration(time),
@@ -29,11 +37,11 @@ struct ServerInsights: View {
         }
         if let time = extras.requestLatency {
             items.append(Item(id: "Request Time", value: shortDuration(time),
-                              help: "How long a typical request takes from arrival to its last token (the median)."))
+                              help: "How long a typical request takes from arrival to its last token (the median).", figure: figures["requestLatency"]))
         }
         if let wait = extras.queueWait {
             items.append(Item(id: "Queue Wait", value: shortDuration(wait),
-                              help: "How long requests wait before the engine starts on them."))
+                              help: "How long requests wait before the engine starts on them.", figure: figures["queueWait"]))
         }
         if let speed = extras.averagePromptTPS {
             items.append(Item(id: "Avg. Prompt", value: String(format: "%.0f", speed), unit: "tok/s",
@@ -112,9 +120,14 @@ struct ServerInsights: View {
     private func cell(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(item.id).font(.caption).foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(item.value).font(.system(.callout, design: .monospaced).weight(.semibold))
-                if let unit = item.unit { Text(unit).font(.caption2.monospaced()).foregroundStyle(.secondary) }
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                if let value = item.value {
+                    FigureMark(name: item.id, figure: item.figure).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                    Text(value).font(.system(.callout, design: .monospaced).weight(.semibold))
+                    if let unit = item.unit { Text(unit).font(.caption2.monospaced()).foregroundStyle(.secondary) }
+                } else {
+                    FigureDash(name: item.id, figure: item.figure)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

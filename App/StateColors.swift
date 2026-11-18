@@ -29,7 +29,7 @@ enum Tone {
     /// for what they mean, so a line is never one of them.
     static let series: [Color] = [blue, violet, pink, sky, rose, lilac, indigo, slate]
 
-    private static func pair(_ dark: String, _ light: String) -> Color {
+    static func pair(_ dark: String, _ light: String) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             ink(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light)
         })

@@ -251,7 +251,10 @@ struct EvidenceCard: View {
             HStack(alignment: .top, spacing: 18) {
                 ForEach(grades, id: \.0) { grade, count in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(grade.label).font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 5) {
+                            GradeMark(grade: grade, size: 7)
+                            Text(grade.label).font(.caption).foregroundStyle(GradeStyle.word(grade))
+                        }
                         Text(count.formatted()).font(.title3.weight(.semibold)).monospacedDigit()
                         Text(String(format: "%.0f%%", Double(count) / Double(max(1, coverage.total)) * 100))
                             .font(.caption2).foregroundStyle(.secondary).monospacedDigit()

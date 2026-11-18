@@ -259,11 +259,17 @@ private struct SummaryBar: View {
     @ViewBuilder private var figures: some View {
         Figure(title: "Servers Online", value: "\(totals.online)/\(totals.servers)",
                tint: totals.online > 0 ? Tone.green : .secondary)
-        Figure(title: "Total Throughput", value: String(format: "%.1f", totals.throughput), unit: "tok/s")
-        Figure(title: "Tokens Generated", value: compactTokens(totals.tokensGenerated))
-        Figure(title: "Prompt Tokens", value: compactTokens(totals.promptTokens))
-        Figure(title: "Active Requests", value: "\(totals.activeRequests)")
-        Figure(title: "Deferred Requests", value: "\(totals.deferredRequests)")
+        // Each total is a dash, never a zero, unless every online server reported its part.
+        Figure(title: "Total Throughput", value: totals.known("throughput", totals.throughput).map { String(format: "%.1f", $0) },
+               unit: "tok/s", figure: totals.figure("throughput"))
+        Figure(title: "Tokens Generated", value: totals.known("tokensGenerated", totals.tokensGenerated).map(compactTokens),
+               figure: totals.figure("tokensGenerated"))
+        Figure(title: "Prompt Tokens", value: totals.known("promptTokens", totals.promptTokens).map(compactTokens),
+               figure: totals.figure("promptTokens"))
+        Figure(title: "Active Requests", value: totals.known("activeRequests", totals.activeRequests).map { "\($0)" },
+               figure: totals.figure("activeRequests"))
+        Figure(title: "Deferred Requests", value: totals.known("deferredRequests", totals.deferredRequests).map { "\($0)" },
+               figure: totals.figure("deferredRequests"))
     }
 
     @ViewBuilder private func gauges(_ slots: (busy: Int, total: Int)) -> some View {
@@ -281,17 +287,23 @@ private struct SummaryBar: View {
 
 private struct Figure: View {
     let title: String
-    let value: String
+    let value: String?
     var unit: String?
     var tint: Color = .primary
+    var figure: Provenance?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value).font(.system(size: 22, weight: .semibold, design: .monospaced)).foregroundStyle(tint)
-                    .contentTransition(.numericText())
-                if let unit { Text(unit).font(.caption.monospaced()).foregroundStyle(.secondary) }
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                if let value {
+                    FigureMark(name: title, figure: figure, size: 9).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                    Text(value).font(.system(size: 22, weight: .semibold, design: .monospaced)).foregroundStyle(tint)
+                        .contentTransition(.numericText())
+                    if let unit { Text(unit).font(.caption.monospaced()).foregroundStyle(.secondary) }
+                } else {
+                    FigureDash(name: title, figure: figure, font: .system(size: 22, weight: .semibold, design: .monospaced))
+                }
             }
         }.fixedSize()
     }
@@ -543,7 +555,7 @@ private struct ServerTile: View {
                 }
             }.font(.caption.monospacedDigit())
         }
-        ServerInsights(extras: snapshot.extras)
+        ServerInsights(extras: snapshot.extras, figures: snapshot.isUp ? Confidence.figures(of: snapshot) : [:])
         if let warning = snapshot.warning {
             Label(warning, systemImage: "memorychip").font(.caption).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)
         }
@@ -552,22 +564,32 @@ private struct ServerTile: View {
         }
     }
 
-    /// The figures this server's engine reports, two to a row. One it never reports is left out rather than
-    /// shown as a dash, so a card is as tall as what it has to say.
+    /// The figures every card shows, two to a row, as on the KDE app: each known one with its grade's dot, each
+    /// missing one as a dash in the colour of why (never a zero). The extra ones show only when the engine
+    /// reports them.
     private var stats: [Stat] {
-        let all = [
-            Stat("Generation", snapshot.generationTPS.map { String(format: "%.1f", $0) }, unit: "tok/s"),
-            Stat("Prompt", snapshot.promptTPS.map { String(format: "%.1f", $0) }, unit: "tok/s"),
-            Stat("Active Req.", snapshot.activeRequests.map { "\($0)" }),
-            Stat("Deferred Req.", snapshot.deferredRequests.map { "\($0)" }),
-            Stat("Tokens Gen.", snapshot.tokensGenerated.map(compactTokens)),
-            Stat("Prompt Tokens", snapshot.promptTokens.map(compactTokens)),
+        let figures = Confidence.figures(of: snapshot)
+        let core = [
+            Stat("Generation", snapshot.generationTPS.map { String(format: "%.1f", $0) }, unit: "tok/s", figure: figures["generationTPS"]),
+            Stat("Prompt", snapshot.promptTPS.map { String(format: "%.1f", $0) }, unit: "tok/s", figure: figures["promptTPS"]),
+            Stat("Active Req.", snapshot.activeRequests.map { "\($0)" }, figure: figures["activeRequests"]),
+            Stat("Deferred Req.", snapshot.deferredRequests.map { "\($0)" }, figure: figures["deferredRequests"]),
+            Stat("Tokens Gen.", snapshot.tokensGenerated.map(compactTokens), figure: figures["tokensGenerated"]),
+            Stat("Prompt Tokens", snapshot.promptTokens.map(compactTokens), figure: figures["promptTokens"]),
             Stat("Uptime", snapshot.startedAt.map(Self.uptime)),
-            Stat("Requests", snapshot.requestsServed.map { "\($0)" }),
+            Stat("Requests", snapshot.requestsServed.map { "\($0)" }, figure: figures["requestsServed"]),
+        ]
+        let extra = [
             Stat("Avg. Generation", snapshot.averageGenerationTPS.map { String(format: "%.1f", $0) }, unit: "tok/s"),
             Stat("Draft Step", snapshot.draftYield.map { String(format: "%.2f", $0) }, unit: snapshot.drafter == nil ? nil : "tok/step"),
         ]
-        return all.filter { $0.value != nil }
+        // A figure with nothing to say (a queue on an engine that never queues) is left out rather than dashed.
+        let shown = core.filter { stat in
+            if stat.value != nil { return true }
+            if case .notApplicable? = stat.figure?.availability { return false }
+            return snapshot.isUp
+        }
+        return shown + extra.filter { $0.value != nil }
     }
 
     private var header: some View {
@@ -634,14 +656,24 @@ private struct Stat: View {
     let title: String
     let value: String?
     let unit: String?
-    init(_ title: String, _ value: String?, unit: String? = nil) { self.title = title; self.value = value; self.unit = unit }
+    /// How the figure is known, or why it is missing; nil where nothing says, which shows neither a dot nor a
+    /// coloured dash.
+    let figure: Provenance?
+    init(_ title: String, _ value: String?, unit: String? = nil, figure: Provenance? = nil) {
+        self.title = title; self.value = value; self.unit = unit; self.figure = figure
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value ?? "—").font(.system(.callout, design: .monospaced).weight(.semibold))
-                if let unit, value != nil { Text(unit).font(.caption2.monospaced()).foregroundStyle(.secondary) }
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                if let value {
+                    FigureMark(name: title, figure: figure).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                    Text(value).font(.system(.callout, design: .monospaced).weight(.semibold))
+                    if let unit { Text(unit).font(.caption2.monospaced()).foregroundStyle(.secondary) }
+                } else {
+                    FigureDash(name: title, figure: figure)
+                }
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

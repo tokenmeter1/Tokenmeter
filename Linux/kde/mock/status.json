@@ -12,7 +12,49 @@
   "tokensGenerated": 4304300,
   "promptTokens": 20810000,
   "activeRequests": 3,
-  "deferredRequests": 1
+  "deferredRequests": 1,
+  "figures": {
+   "generationTPS": {
+    "grade": "calculated",
+    "availability": {
+     "state": "reported"
+    },
+    "source": "every online server",
+    "method": "The sum over 3 online servers."
+   },
+   "tokensGenerated": {
+    "grade": "calculated",
+    "availability": {
+     "state": "reported"
+    },
+    "source": "every online server",
+    "method": "The sum over 3 online servers."
+   },
+   "promptTokens": {
+    "grade": "calculated",
+    "availability": {
+     "state": "reported"
+    },
+    "source": "every online server",
+    "method": "The sum over 3 online servers."
+   },
+   "activeRequests": {
+    "grade": "calculated",
+    "availability": {
+     "state": "reported"
+    },
+    "source": "every online server",
+    "method": "The sum over 3 online servers."
+   },
+   "deferredRequests": {
+    "grade": "calculated",
+    "availability": {
+     "state": "reported"
+    },
+    "source": "every online server",
+    "method": "The sum over 3 online servers."
+   }
+  }
  },
  "system": {
   "memoryTotalGB": 64,
@@ -834,7 +876,121 @@
    "startedAt": "2026-11-13T18:06:16Z",
    "status": "online",
    "tokensGenerated": 11744,
-   "usableContext": 262144
+   "usableContext": 262144,
+   "figures": {
+    "generationTPS": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "MTPLX /v1/mtplx/snapshot",
+     "method": "The engine's own speed figure, read as it is."
+    },
+    "promptTPS": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "MTPLX /v1/mtplx/snapshot",
+     "method": "The engine's own speed figure, read as it is."
+    },
+    "activeRequests": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "MTPLX /v1/mtplx/snapshot",
+     "method": "Read from the engine as it is."
+    },
+    "deferredRequests": {
+     "grade": "unknown",
+     "availability": {
+      "state": "notApplicable"
+     },
+     "source": "",
+     "method": "MTPLX reports no queue."
+    },
+    "slots": {
+     "grade": "unknown",
+     "availability": {
+      "state": "notSupported"
+     },
+     "source": "",
+     "method": "MTPLX reports no slot limit."
+    },
+    "requestsServed": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "MTPLX /v1/mtplx/snapshot",
+     "method": "Read from the engine as it is."
+    },
+    "tokensGenerated": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "MTPLX /v1/mtplx/snapshot",
+     "method": "Read from the engine as it is."
+    },
+    "promptTokens": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "MTPLX /v1/mtplx/snapshot",
+     "method": "Read from the engine as it is."
+    },
+    "memoryUsedGB": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "MTPLX /v1/mtplx/snapshot",
+     "method": "Read from the engine as it is."
+    },
+    "contextUsedFraction": {
+     "grade": "unknown",
+     "availability": {
+      "state": "unavailable"
+     },
+     "source": "",
+     "method": "From MTPLX /v1/mtplx/snapshot."
+    },
+    "cacheHitRate": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "MTPLX /v1/mtplx/snapshot",
+     "method": "Cached prompt tokens over all prompt tokens, from the engine's counts."
+    },
+    "firstToken": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "MTPLX /v1/mtplx/snapshot",
+     "method": "The middle value (median) of the latest finished requests the engine listed."
+    },
+    "requestLatency": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "MTPLX /v1/mtplx/snapshot",
+     "method": "The middle value (median) of the latest finished requests the engine listed."
+    },
+    "queueWait": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "MTPLX /v1/mtplx/snapshot",
+     "method": "The middle value (median) of the latest finished requests the engine listed."
+    }
+   }
   },
   {
    "id": "llamacpp:local:8080",
@@ -848,7 +1004,6 @@
    "activeRequests": 0,
    "deferredRequests": 0,
    "slots": 4,
-   "requestsServed": 212,
    "tokensGenerated": 184300,
    "promptTokens": 2210000,
    "averageGenerationTPS": 61.4,
@@ -899,6 +1054,120 @@
      "recentAcceptance": []
     },
     "decodeBreakdown": []
+   },
+   "figures": {
+    "generationTPS": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "llama.cpp /metrics",
+     "method": "The engine's own speed figure, read as it is."
+    },
+    "promptTPS": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "llama.cpp /metrics",
+     "method": "The engine's own speed figure, read as it is."
+    },
+    "activeRequests": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "llama.cpp /slots",
+     "method": "Read from the engine as it is."
+    },
+    "deferredRequests": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "llama.cpp /metrics",
+     "method": "Read from the engine as it is."
+    },
+    "slots": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "llama.cpp /props",
+     "method": "The engine's own slot limit, read as it is."
+    },
+    "requestsServed": {
+     "grade": "unknown",
+     "availability": {
+      "state": "notSupported"
+     },
+     "source": "",
+     "method": "llama.cpp keeps no request counter. A parcel leaves the room when a slot frees."
+    },
+    "tokensGenerated": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "llama.cpp /metrics",
+     "method": "Read from the engine as it is."
+    },
+    "promptTokens": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "llama.cpp /metrics",
+     "method": "Read from the engine as it is."
+    },
+    "memoryUsedGB": {
+     "grade": "unknown",
+     "availability": {
+      "state": "notSupported"
+     },
+     "source": "",
+     "method": "llama.cpp doesn't report the model's memory."
+    },
+    "contextUsedFraction": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "llama.cpp /slots",
+     "method": "Context in use over the usable context, both from the engine."
+    },
+    "cacheHitRate": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "llama.cpp /metrics",
+     "method": "Cached prompt tokens over all prompt tokens, from the engine's counts."
+    },
+    "firstToken": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "llama.cpp's recent requests",
+     "method": "The middle value (median) of the latest finished requests the engine listed."
+    },
+    "requestLatency": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "llama.cpp's recent requests",
+     "method": "The middle value (median) of the latest finished requests the engine listed."
+    },
+    "queueWait": {
+     "grade": "unknown",
+     "availability": {
+      "state": "notSupported"
+     },
+     "source": "",
+     "method": "llama.cpp doesn't time the wait before a request starts."
+    }
    }
   },
   {
@@ -919,7 +1188,123 @@
    "cacheHitRate": 0.34,
    "version": "0.11.0",
    "processDetail": "vllm \u00b7 PID 9120 \u00b7 CPU 98.0% \u00b7 RAM 9.6 GiB",
-   "host": "127.0.0.1"
+   "host": "127.0.0.1",
+   "figures": {
+    "generationTPS": {
+     "grade": "averaged",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "vLLM /metrics",
+     "method": "The engine's token totals between two readings, divided by the seconds between them."
+    },
+    "promptTPS": {
+     "grade": "averaged",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "vLLM /metrics",
+     "method": "The engine's token totals between two readings, divided by the seconds between them."
+    },
+    "activeRequests": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "vLLM /metrics",
+     "method": "Read from the engine as it is."
+    },
+    "deferredRequests": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "vLLM /metrics",
+     "method": "Read from the engine as it is."
+    },
+    "slots": {
+     "grade": "unknown",
+     "availability": {
+      "state": "notSupported"
+     },
+     "source": "",
+     "method": "vLLM reports how many requests it is running, not the limit it was started with."
+    },
+    "requestsServed": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "vLLM /metrics",
+     "method": "Read from the engine as it is."
+    },
+    "tokensGenerated": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "vLLM /metrics",
+     "method": "Read from the engine as it is."
+    },
+    "promptTokens": {
+     "grade": "measured",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "vLLM /metrics",
+     "method": "Read from the engine as it is."
+    },
+    "memoryUsedGB": {
+     "grade": "unknown",
+     "availability": {
+      "state": "unavailable"
+     },
+     "source": "",
+     "method": "From vLLM /metrics."
+    },
+    "contextUsedFraction": {
+     "grade": "unknown",
+     "availability": {
+      "state": "unavailable"
+     },
+     "source": "",
+     "method": "From vLLM /metrics."
+    },
+    "cacheHitRate": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "vLLM /metrics",
+     "method": "Cached prompt tokens over all prompt tokens, from the engine's counts."
+    },
+    "firstToken": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "vLLM /metrics",
+     "method": "The median, from the engine's histogram.",
+     "caveat": "Worked out from the engine's histogram buckets, so it is as fine as the buckets are."
+    },
+    "requestLatency": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "vLLM /metrics",
+     "method": "The median, from the engine's histogram.",
+     "caveat": "Worked out from the engine's histogram buckets, so it is as fine as the buckets are."
+    },
+    "queueWait": {
+     "grade": "calculated",
+     "availability": {
+      "state": "reported"
+     },
+     "source": "vLLM /metrics",
+     "method": "Total time waited over the requests that waited, from the engine's counters."
+    }
+   }
   },
   {
    "id": "lmstudio:local:1234:qwen3",

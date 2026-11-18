@@ -26,21 +26,23 @@ Card {
     // What the card's place in the order is saved under.
     readonly property string place: detail ? detail.place : (server ? server.id : "")
     accent: tint
+    // How each figure is known, by name; empty for a server on a Tokenmeter from before grades, whose figures
+    // then show without a dot.
+    readonly property var figures: server && server.figures ? server.figures : ({})
 
     // The extra figures this engine reports, each with what it means; none for an engine that reports none.
     readonly property var insights: {
-        var d = detail || server.extras, items = []
-        if (!d) return items
-        if (Format.has(d.firstToken)) items.push({ title: "First Token", value: Format.duration(d.firstToken), unit: "",
+        var d = detail || server.extras || {}, items = []
+        if (Format.has(d.firstToken)) items.push({ title: "First Token", value: Format.duration(d.firstToken), unit: "", figure: card.figures.firstToken,
             help: "How long a typical request waits for its first token (the median)." })
         if (Format.has(d.firstTokenSlow)) items.push({ title: "First Token, Slow", value: Format.duration(d.firstTokenSlow), unit: "",
             help: "One request in twenty waits longer than this for its first token (the 95th percentile)." })
         var e = server.extras || {}
         if (Format.has(e.interTokenLatency)) items.push({ title: "Between Tokens", value: Format.duration(e.interTokenLatency), unit: "",
             help: "The typical gap between two tokens of a reply (the median inter-token latency)." })
-        if (Format.has(e.requestLatency)) items.push({ title: "Request Time", value: Format.duration(e.requestLatency), unit: "",
+        if (Format.has(e.requestLatency)) items.push({ title: "Request Time", value: Format.duration(e.requestLatency), unit: "", figure: card.figures.requestLatency,
             help: "How long a typical request takes from arrival to its last token (the median)." })
-        if (Format.has(d.queueWait)) items.push({ title: "Queue Wait", value: Format.duration(d.queueWait), unit: "",
+        if (Format.has(d.queueWait)) items.push({ title: "Queue Wait", value: Format.duration(d.queueWait), unit: "", figure: card.figures.queueWait,
             help: "How long requests wait before the engine starts on them." })
         if (Format.has(d.averagePromptTPS)) items.push({ title: "Avg. Prompt", value: d.averagePromptTPS.toFixed(0), unit: "tok/s",
             help: "Prompt tokens read per second, over the requests finished so far." })
@@ -52,6 +54,10 @@ Card {
             help: "Requests pushed aside to free KV cache. More than a few means the cache is too small for the load." })
         if (Format.has(d.peakContext)) items.push({ title: "Peak Context", value: Format.shortTokens(d.peakContext), unit: "",
             help: "The longest context the server has held at once." })
+        // First token time is the figure people ask about most, so where it is missing its dash says why.
+        var ft = card.figures.firstToken
+        if (!Format.has(d.firstToken) && ft && ft.availability && ft.availability.state !== "notApplicable")
+            items.unshift({ title: "First Token", value: "—", unit: "", figure: ft, help: ft.method || "" })
         var figures = e.figures || []
         for (var i = 0; i < figures.length; i++)
             items.push({ title: figures[i].id, value: figures[i].value, unit: figures[i].unit || "", help: figures[i].help })
@@ -122,14 +128,14 @@ Card {
             GridLayout {
                 Layout.fillWidth: true
                 columns: 2; columnSpacing: 20; rowSpacing: 12
-                Stat { Layout.fillWidth: true; title: "Generation"; value: Format.fixed(server.generationTPS, 1); unit: "tok/s" }
-                Stat { Layout.fillWidth: true; title: "Prompt"; value: Format.fixed(server.promptTPS, 1); unit: "tok/s" }
-                Stat { Layout.fillWidth: true; title: "Active Req."; value: Format.has(server.activeRequests) ? String(server.activeRequests) : "—" }
-                Stat { Layout.fillWidth: true; title: "Deferred Req."; value: Format.has(server.deferredRequests) ? String(server.deferredRequests) : "—" }
-                Stat { Layout.fillWidth: true; title: "Tokens Gen."; value: Format.compactTokens(server.tokensGenerated) }
-                Stat { Layout.fillWidth: true; title: "Prompt Tokens"; value: Format.compactTokens(server.promptTokens) }
+                Stat { Layout.fillWidth: true; title: "Generation"; value: Format.fixed(server.generationTPS, 1); unit: "tok/s"; figure: card.figures.generationTPS || null }
+                Stat { Layout.fillWidth: true; title: "Prompt"; value: Format.fixed(server.promptTPS, 1); unit: "tok/s"; figure: card.figures.promptTPS || null }
+                Stat { Layout.fillWidth: true; title: "Active Req."; value: Format.has(server.activeRequests) ? String(server.activeRequests) : "—"; figure: card.figures.activeRequests || null }
+                Stat { Layout.fillWidth: true; title: "Deferred Req."; value: Format.has(server.deferredRequests) ? String(server.deferredRequests) : "—"; figure: card.figures.deferredRequests || null }
+                Stat { Layout.fillWidth: true; title: "Tokens Gen."; value: Format.compactTokens(server.tokensGenerated); figure: card.figures.tokensGenerated || null }
+                Stat { Layout.fillWidth: true; title: "Prompt Tokens"; value: Format.compactTokens(server.promptTokens); figure: card.figures.promptTokens || null }
                 Stat { Layout.fillWidth: true; title: "Uptime"; value: Format.uptime(server.startedAt) }
-                Stat { Layout.fillWidth: true; title: "Requests"; value: Format.has(server.requestsServed) ? String(server.requestsServed) : "—" }
+                Stat { Layout.fillWidth: true; title: "Requests"; value: Format.has(server.requestsServed) ? String(server.requestsServed) : "—"; figure: card.figures.requestsServed || null }
                 Stat {
                     Layout.fillWidth: true; visible: Format.has(server.averageGenerationTPS)
                     title: "Avg. Generation"; value: Format.fixed(server.averageGenerationTPS, 1); unit: "tok/s"
@@ -199,7 +205,7 @@ Card {
                     model: card.insights
                     Stat {
                         Layout.fillWidth: true
-                        title: modelData.title; value: modelData.value; unit: modelData.unit
+                        title: modelData.title; value: modelData.value; unit: modelData.unit; figure: modelData.figure || null
                         HoverHandler { id: hover }
                         ToolTip.visible: hover.hovered; ToolTip.delay: 600; ToolTip.text: modelData.help
                     }
