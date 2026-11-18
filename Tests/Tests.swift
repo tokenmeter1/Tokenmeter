@@ -678,6 +678,19 @@ enum Tests {
         expect(FleetStore.url(for: "studio.local:port") == nil, "bad port")
         expect(FleetStore.url(for: "two words") == nil, "not a host")
 
+        // This machine's own address isn't another machine.
+        let mine = ["192.168.1.20", "fe80::1c2b:3a4d", "10.0.0.7"]
+        for host in ["127.0.0.1", "127.0.1.1", "localhost", "LOCALHOST.", "::1", "[::1]", "0.0.0.0", "::ffff:192.168.1.20",
+                     "192.168.1.20", "10.0.0.7", "FE80::1C2B:3A4D", "fedora", "fedora.local", "Fedora.lan", "fedora.lan.local"] {
+            expect(FleetStore.isThisMachine(host, addresses: mine, hostName: "fedora.lan"), "\(host) is this machine")
+        }
+        for host in ["192.168.1.21", "studio.local", "studio", "fedora2.local", "10.0.0.70", "::2"] {
+            expect(!FleetStore.isThisMachine(host, addresses: mine, hostName: "fedora.lan"), "\(host) is another machine")
+        }
+        expect(FleetStore.isThisMachine("js-macbook.local", addresses: [], hostName: "Js-MacBook.local"), "Mac .local name")
+        expect(FleetStore.isThisMachine("js-macbook", addresses: [], hostName: "Js-MacBook.local"), "Mac short name")
+        expect(!FleetStore.isThisMachine("anything", addresses: [], hostName: ""), "no host name")
+
         var snapshot = ServerSnapshot(id: "kapitsa:instance-1:8080", engine: "Kapitsa", model: "m", port: 8080, status: .online)
         equal(snapshot.placeKey, "kapitsa:8080", "place key leaves the instance out")
         snapshot.cardKey = "qwen"

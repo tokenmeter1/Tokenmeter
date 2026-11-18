@@ -56,15 +56,76 @@ final class FleetStore: ObservableObject {
         peers = (Prefs.defaults.stringArray(forKey: Self.key) ?? []).map { Peer(address: $0) }
     }
 
-    /// Adds a machine by host name or address, with an optional ":port". Returns false when it isn't one.
+    /// Adds a machine by host name or address, with an optional ":port". Returns why it wasn't added: not a host
+    /// name or address, already listed, or this machine's own status endpoint; nil once it is added.
     @discardableResult
-    func add(_ address: String) -> Bool {
+    func add(_ address: String) -> String? {
         let address = address.trimmingCharacters(in: .whitespaces)
             .replacingOccurrences(of: "http://", with: "").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard !address.isEmpty, Self.url(for: address) != nil, !peers.contains(where: { $0.address == address }) else { return false }
+        guard !address.isEmpty, let url = Self.url(for: address) else { return "“\(address)” isn't a host name or address." }
+        guard !peers.contains(where: { $0.address == address }) else { return "“\(address)” is already listed." }
+        if let host = url.host, (url.port ?? StatusReport.defaultPort) == Self.ownPort,
+           Self.isThisMachine(host, addresses: Self.ownAddresses(), hostName: Self.ownHostName()) {
+            return "“\(address)” is \(Self.thisMachine) itself. Its own servers are on the Monitor already; add other computers here."
+        }
         peers.append(Peer(address: address))
         save()
-        return true
+        return nil
+    }
+
+    #if os(macOS)
+    static let thisMachine = "this Mac"
+    /// The port this machine's own status endpoint listens on.
+    static var ownPort: Int { StatusEndpoint.port }
+    #else
+    static let thisMachine = "this computer"
+    /// The port this machine's own status endpoint listens on; the service sets it as it starts.
+    static var ownPort = StatusReport.defaultPort
+    #endif
+
+    /// Whether `host` (a name or an address, IPv6 with or without brackets) names this machine: a loopback or
+    /// unspecified address, one of `addresses` (its network addresses), or its host name, short or with
+    /// ".local" or a domain.
+    nonisolated static func isThisMachine(_ host: String, addresses: [String], hostName: String) -> Bool {
+        var host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if host.hasSuffix(".") { host.removeLast() }
+        if let percent = host.firstIndex(of: "%") { host = String(host[..<percent]) }
+        if host == "localhost" || host.hasSuffix(".localhost") || host.hasPrefix("127.") || host == "0.0.0.0" { return true }
+        if host.contains(":"), let mapped = host.components(separatedBy: "::ffff:").last, mapped.contains("."), host.hasPrefix("::ffff:") {
+            return isThisMachine(mapped, addresses: addresses, hostName: hostName)
+        }
+        if host == "::1" || host == "::" || host == "0:0:0:0:0:0:0:1" { return true }
+        if addresses.contains(where: { $0.lowercased() == host }) { return true }
+        let name = hostName.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        guard !name.isEmpty, !host.contains(":"), Int(host.split(separator: ".").last ?? "") == nil else { return false }
+        let short = name.split(separator: ".").first.map(String.init) ?? name
+        return [name, short, short + ".local", name + ".local"].contains(host)
+    }
+
+    /// This machine's network addresses, IPv4 and IPv6, without scope.
+    nonisolated static func ownAddresses() -> [String] {
+        var found: [String] = []
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return found }
+        defer { freeifaddrs(list) }
+        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            guard let address = entry.pointee.ifa_addr else { continue }
+            let family = Int32(address.pointee.sa_family)
+            guard family == AF_INET || family == AF_INET6 else { continue }
+            let length = family == AF_INET ? MemoryLayout<sockaddr_in>.size : MemoryLayout<sockaddr_in6>.size
+            var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            if getnameinfo(address, socklen_t(length), &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 {
+                var text = String(cString: buffer)
+                if let percent = text.firstIndex(of: "%") { text = String(text[..<percent]) }
+                if !found.contains(text) { found.append(text) }
+            }
+        }
+        return found
+    }
+
+    nonisolated static func ownHostName() -> String {
+        var buffer = [CChar](repeating: 0, count: 256)
+        return gethostname(&buffer, buffer.count) == 0 ? String(cString: buffer) : ""
     }
 
     func remove(_ address: String) {

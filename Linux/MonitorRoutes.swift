@@ -37,9 +37,7 @@ extension TokenmeterService {
         endpoint.route("POST", "/machines") { request in
             if let refusal = refusal(request) { return refusal }
             let address = (request.fields["address"] as? String) ?? ""
-            guard FleetStore.shared.add(address) else {
-                return .text("That isn't a host name or address, or it is already listed.\n", code: 400)
-            }
+            if let problem = FleetStore.shared.add(address) { return .text(problem + "\n", code: 400) }
             return machines()
         }
         endpoint.route("DELETE", "/machines") { request in

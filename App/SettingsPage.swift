@@ -108,6 +108,8 @@ struct GeneralSettings: View {
     @ObservedObject private var endpoint = StatusEndpoint.shared
     @ObservedObject private var fleet = FleetStore.shared
     @State private var newMachine = ""
+    /// Why the last machine typed wasn't added, shown under the field until the address is edited.
+    @State private var machineProblem: String?
     @ObservedObject private var proxy = ProxyStore.shared
     @State private var proxyPort = ""
     @State private var proxyTarget = ""
@@ -190,6 +192,8 @@ struct GeneralSettings: View {
                         .onSubmit(addMachine)
                     Button("Add", action: addMachine).disabled(newMachine.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+                .onChange(of: newMachine) { machineProblem = nil }
+                if let machineProblem { Text(machineProblem).font(.caption).foregroundStyle(Tone.red) }
             } header: {
                 Text("Other Machines")
             } footer: {
@@ -240,7 +244,12 @@ extension GeneralSettings {
     }
 
     fileprivate func addMachine() {
-        if fleet.add(newMachine) { newMachine = "" } else { AppStore.shared.errorMessage = "“\(newMachine)” isn't a host name or address, or it is already listed." }
+        if let problem = fleet.add(newMachine) {
+            machineProblem = problem
+        } else {
+            newMachine = ""
+            machineProblem = nil
+        }
     }
 
     /// An alert's switch, which asks macOS for permission to notify when it is turned on.
