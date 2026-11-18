@@ -363,8 +363,8 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         dot(head, 1.8, "#CFE9FF")
     }
 
-    // The machine itself: a tower whose bars are its load, with a fan on the roof that turns faster the harder
-    // it works, and heat rising off it while it is slowing down to cool.
+    // The machine itself: a tower whose bars are its load, with a fan on the roof that turns with the GPU load
+    // while a model is up, and heat rising off it while it is slowing down to cool.
     function drawTower(p) {
         var b = p.tower, off = !p.online, accent = p.hot ? C.amber : C.blue, i
         box(b.x, b.y, b.w, b.d, 0, b.h, off ? "#1D2740" : "#2A3757", off ? "#182136" : "#222E4B",
@@ -378,7 +378,7 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         var hub = P(b.x + b.w / 2, b.y + b.d / 2, b.h), rx = b.w * U * 0.6, ry = rx / 2
         oval(hub[0], hub[1], rx, ry, "#0C1322", rgba(accent, off ? 0.12 : 0.6), 1.5)
         if (!off) {
-            var turn = clock * (p.hot ? 5.2 : 0.8 + 2.4 * Math.max(0, p.load))
+            var turn = clock * (p.fan !== undefined ? p.fan : 0.8)
             for (i = 0; i < 3; i++) {
                 var angle = turn + i * 2.094
                 line([hub, [hub[0] + Math.cos(angle) * rx * 0.86, hub[1] + Math.sin(angle) * ry * 0.86]], rgba(C.ink, 0.6), 2.2)

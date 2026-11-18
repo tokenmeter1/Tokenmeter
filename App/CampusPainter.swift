@@ -305,8 +305,8 @@ struct CampusPainter {
         dot(head, 1.8, RoomColor("#CFE9FF"))
     }
 
-    /// The machine itself: a tower whose bars are its load, with a fan on the roof that turns faster the harder
-    /// it works, and heat rising off it while it is slowing down to cool.
+    /// The machine itself: a tower whose bars are its load, with a fan on the roof that turns with the GPU load
+    /// while a model is up, and heat rising off it while it is slowing down to cool.
     private mutating func draw(tower plot: CampusScene.Plot) {
         let b = plot.tower, off = !plot.online
         let accent = plot.hot ? RoomPalette.amber : RoomPalette.blue
@@ -329,7 +329,7 @@ struct CampusPainter {
         inks.append(.oval(center: hub, rx: rx, ry: ry, fill: RoomColor("#0C1322"),
                           stroke: RoomColor(accent, off ? 0.12 : 0.6), width: 1.5))
         if !off {
-            let turn = clock * (plot.hot ? 5.2 : 0.8 + 2.4 * max(0, plot.load))
+            let turn = clock * plot.fan
             for blade in 0..<3 {
                 let angle = turn + Double(blade) * 2.094
                 line([hub, RoomPoint(x: hub.x + cos(angle) * rx * 0.86, y: hub.y + sin(angle) * ry * 0.86)],
