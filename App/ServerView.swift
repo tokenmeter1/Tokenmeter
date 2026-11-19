@@ -90,8 +90,10 @@ struct ServerView: View {
                             samples: samples, span: span)
                     MemoryCard(memory: stats.memory, samples: samples, span: span)
                     ThermalsCard(thermals: stats.thermals, samples: samples, span: span)
-                    DiskNetworkCard(disk: stats.disk, network: stats.network, samples: samples, span: span)
+                    DiskCard(disk: stats.disk, samples: samples, span: span)
                 }
+                NetworkPanel(network: stats.network, system: isLocal ? StatusReport.current(history: false).system : peer?.report?.system,
+                             servers: servers, samples: samples, span: span)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: 14, alignment: .top)], spacing: 14) {
                     TokensPerWattCard(power: stats.power, servers: servers, todayOutput: todayOutput, rate: rate, currency: currency,
                                       cloud: prices.model(costModel))
@@ -560,15 +562,14 @@ private struct ThermalsCard: View {
     }
 }
 
-private struct DiskNetworkCard: View {
+private struct DiskCard: View {
     let disk: MachineStats.Disk?
-    let network: MachineStats.Network?
     let samples: [MachineSample]
     let span: ChartSpan
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            CardTitle(title: "Disk and Network")
+            CardTitle(title: "Disk")
             if let disk {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Free space where your home folder is").font(.caption).foregroundStyle(.secondary)
@@ -580,17 +581,127 @@ private struct DiskNetworkCard: View {
                 }
             }
             HStack(spacing: 20) {
-                Figure(title: "Disk Read", value: rateText(disk?.readMBs))
-                Figure(title: "Disk Write", value: rateText(disk?.writeMBs))
-                Figure(title: "Received", value: rateText(network?.receivedMBs))
-                Figure(title: "Sent", value: rateText(network?.sentMBs))
+                Figure(title: "Read", value: rateText(disk?.readMBs))
+                Figure(title: "Write", value: rateText(disk?.writeMBs))
             }
-            MachineChart(samples: samples, lines: [.init(name: "Read", color: Tone.blue) { $0.read }, .init(name: "Write", color: Tone.pink) { $0.write },
-                                                   .init(name: "Received", color: Tone.indigo) { $0.received }, .init(name: "Sent", color: Tone.lilac) { $0.sent }],
+            MachineChart(samples: samples, lines: [.init(name: "Read", color: Tone.blue) { $0.read }, .init(name: "Write", color: Tone.pink) { $0.write }],
                          span: span, unit: " MB/s")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+}
+
+/// The machine's network across the page's width: each card against its link speed, the machines it called with
+/// round trip and jitter, and oMLX's prefill offload. All from traffic already flowing; nothing is sent to measure.
+private struct NetworkPanel: View {
+    let network: MachineStats.Network?
+    let system: StatusReport.System?
+    let servers: [StatusReport.Server]
+    let samples: [MachineSample]
+    let span: ChartSpan
+    @ObservedObject var fleet = FleetStore.shared
+
+    private func name(_ host: String) -> String { fleet.machineName(at: host) ?? host }
+    private var helped: [HelpedModel] { HelpedModel.of(servers) }
+
+    var body: some View {
+        let cards = system?.network ?? [], links = system?.links ?? [], sending = system?.helperTraffic ?? []
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                CardTitle(title: "Network")
+                Spacer()
+                Text("From traffic already flowing; nothing is sent only to measure").font(.caption).foregroundStyle(.secondary)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 28) { interfaces(cards).frame(minWidth: 340); others(links, sending).frame(minWidth: 340) }
+                VStack(alignment: .leading, spacing: 14) { interfaces(cards); others(links, sending) }
+            }
+            MachineChart(samples: samples, lines: [.init(name: "Received", color: Tone.indigo) { $0.received }, .init(name: "Sent", color: Tone.lilac) { $0.sent }],
+                         span: span, unit: " MB/s")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private func interfaces(_ cards: [NetworkCard]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 20) {
+                Figure(title: "Received", value: rateText(network?.receivedMBs))
+                Figure(title: "Sent", value: rateText(network?.sentMBs))
+            }
+            if !cards.isEmpty { Text("Interfaces").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+            ForEach(cards, id: \.name) { card in
+                let link = Double(card.speedMbps ?? 0) * 125_000
+                let busiest = max(card.receivedPerSecond, card.sentPerSecond)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text([card.name, card.linkName, link > 0 ? "\(Int((busiest / link * 100).rounded()))% of the link" : nil]
+                            .compactMap { $0 }.joined(separator: "  ·  "))
+                        .font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        ProgressView(value: link > 0 ? max(0, min(1, busiest / link)) : 0).tint(link > 0 && busiest / link > 0.8 ? Tone.amber : Tone.indigo)
+                        Text("↓ \(NetworkWords.rate(card.receivedPerSecond))   ↑ \(NetworkWords.rate(card.sentPerSecond))")
+                            .font(.caption.monospacedDigit()).fixedSize()
+                    }
+                }
+                .help("Bytes a second through \(card.name) since the last refresh, from the counters the system keeps for it. The bar is the busier direction against the link speed"
+                      + (link > 0 ? "." : ", which this card doesn't report."))
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func others(_ links: [NetworkTimings.Link], _ sending: [HelperFlow]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("To other machines").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            if links.isEmpty {
+                Text("No calls to other machines in the last minute.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 5) {
+                    GridRow {
+                        Text("Machine").gridColumnAlignment(.leading)
+                        Text("Round trip"); Text("Jitter"); Text("Calls")
+                    }.font(.caption2).foregroundStyle(.secondary)
+                    ForEach(links, id: \.host) { link in
+                        GridRow {
+                            Text(name(link.host) == link.host ? link.host : "\(name(link.host))  (\(link.host))").lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(NetworkWords.milliseconds(link.roundTripMs)).monospacedDigit()
+                            Text(NetworkWords.milliseconds(link.jitterMs)).monospacedDigit()
+                                .foregroundStyle(link.jitterMs > link.roundTripMs ? Tone.amber : Color.primary)
+                            Text("\(link.calls)").monospacedDigit()
+                        }
+                        .font(.callout)
+                        .help(NetworkWords.linkMethod)
+                    }
+                }
+            }
+            if !helped.isEmpty || !sending.isEmpty {
+                Text("Prefill offload").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 6)
+            }
+            ForEach(helped) { entry in
+                HStack(spacing: 8) {
+                    Circle().fill(entry.helper.reading ? Tone.lime : Tone.grey).frame(width: 8, height: 8)
+                    Text((entry.helper.reading ? "Reading prompts via " : "Helper ") + name(entry.helper.name) + "  ·  " + entry.model)
+                        .font(.callout).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 6)
+                    Text(entry.helper.reading && entry.helper.held != nil
+                         ? (entry.helper.used.map { "\($0)/" } ?? "") + "\(entry.helper.held!) layers"
+                         : entry.helper.stateWords.lowercased())
+                        .font(.callout.monospacedDigit()).foregroundStyle(entry.helper.reading ? Tone.lime : Color.secondary)
+                }
+                .help(entry.helper.line + (entry.helper.lastLine.map { "\n" + $0 } ?? ""))
+            }
+            ForEach(sending, id: \.peer) { flow in
+                HStack(spacing: 8) {
+                    Circle().fill(Tone.lime).frame(width: 8, height: 8)
+                    Text("Helping \(name(flow.peer)) read its prompts").font(.callout).lineLimit(1)
+                    Spacer(minLength: 6)
+                    Text("↑ \(NetworkWords.rate(flow.sentPerSecond))  ↓ \(NetworkWords.rate(flow.receivedPerSecond))")
+                        .font(.callout.monospacedDigit()).foregroundStyle(Tone.lime)
+                }
+                .help(NetworkWords.helperMethod)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -113,15 +113,8 @@ struct HomeView: View {
             }
             NamedRequestsCard()
             AgentActivityCard()
-            FleetSection()
-            VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "System")
-                HStack(alignment: .top, spacing: 14) {
-                    MemoryGauge().frame(maxHeight: .infinity, alignment: .top).card()
-                    TodayCard(store: store).frame(maxHeight: .infinity, alignment: .top).card()
-                    NetworkCardView().frame(maxHeight: .infinity, alignment: .top).card()
-                }.fixedSize(horizontal: false, vertical: true)
-            }
+            // This machine first, then every machine added under Other Machines, each with its network inside it.
+            FleetSection(showUsage: { store.page = .usage })
         }
     }
 
@@ -732,77 +725,5 @@ private struct NamedRequestsCard: View {
                 }.font(.caption.monospacedDigit())
             }.card()
         }
-    }
-}
-
-/// This machine's network cards with what they carry now, and the round trip to each machine Tokenmeter called
-/// lately: all from traffic already flowing, never from test traffic.
-private struct NetworkCardView: View {
-    @ObservedObject var monitor = EngineMonitor.shared
-    @ObservedObject var fleet = FleetStore.shared
-
-    var body: some View {
-        let cards = Array(monitor.network.prefix(3))
-        let links = NetworkTimings.shared.links()
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Network", systemImage: "network").font(.headline)
-            if cards.isEmpty {
-                Text("Reading the network cards…").font(.caption).foregroundStyle(.secondary)
-            }
-            ForEach(cards, id: \.name) { card in
-                HStack(spacing: 6) {
-                    Text(card.name).font(.caption.weight(.medium))
-                    if let link = card.linkName { Text(link).font(.caption2).foregroundStyle(.secondary) }
-                    Spacer()
-                    Text("↓ \(NetworkWords.rate(card.receivedPerSecond))  ↑ \(NetworkWords.rate(card.sentPerSecond))")
-                        .font(.caption.monospacedDigit())
-                }
-                .help("Bytes a second through \(card.name) since the last refresh, from the counters macOS keeps for it.")
-            }
-            if !links.isEmpty {
-                Divider()
-                ForEach(links.prefix(4), id: \.host) { link in
-                    HStack(spacing: 6) {
-                        GradeMark(grade: .timed, size: 6)
-                        Text(fleet.machineName(at: link.host) ?? link.host).font(.caption)
-                        Spacer()
-                        Text("\(NetworkWords.milliseconds(link.roundTripMs))  ·  jitter \(NetworkWords.milliseconds(link.jitterMs))")
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    }
-                    .help(NetworkWords.linkMethod)
-                }
-            }
-            if !monitor.helperTraffic.isEmpty {
-                Divider()
-                ForEach(monitor.helperTraffic.prefix(3), id: \.peer) { flow in
-                    HStack(spacing: 6) {
-                        Circle().fill(Tone.lime).frame(width: 6, height: 6)
-                        Text("Prefill helper → \(fleet.machineName(at: flow.peer) ?? flow.peer)").font(.caption)
-                        Spacer()
-                        Text("↑ \(NetworkWords.rate(flow.sentPerSecond))").font(.caption.monospacedDigit())
-                    }
-                    .help(NetworkWords.helperMethod)
-                }
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Today's tokens at a glance; the full history is on Usage.
-private struct TodayCard: View {
-    @ObservedObject var store: AppStore
-    @ObservedObject var usage = UsageStore.shared
-
-    var body: some View {
-        let today = usage.usage(on: Date()) ?? DayUsage()
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Today", systemImage: "chart.bar.xaxis").font(.headline)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(compactTokens(today.total)).font(.system(size: 28, weight: .bold)).monospacedDigit()
-                Text("tokens").foregroundStyle(.secondary)
-            }
-            Text("\(today.requests) requests  ·  \(usage.currentStreak)-day streak").font(.caption).foregroundStyle(.secondary)
-            Button("View Usage") { store.page = .usage }.buttonStyle(.link)
-        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
