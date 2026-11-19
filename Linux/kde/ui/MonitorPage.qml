@@ -55,7 +55,7 @@ Flickable {
     }
     readonly property var chosenOnline: chosen.filter(function (c) { return Format.serving(c.server) })
     readonly property real throughput: total("generationTPS")
-    // A total with how it is known: null unless every online server reported it (Format.total).
+    // A total with how it is known: the sum over the online servers that reported it (Format.total).
     function known(field) { return Format.total(chosen.map(function (c) { return c.server }), field) }
     readonly property var slots: {
         var busy = 0, all = 0
@@ -189,7 +189,7 @@ Flickable {
                 width: parent.width
                 spacing: 28
                 Stat { title: "Servers Online"; valueSize: 22; value: page.chosenOnline.length + "/" + page.chosen.length; tint: page.chosenOnline.length > 0 ? page.tones.green : palette.text }
-                // Each total is a dash, never a zero, unless every online server reported its part.
+                // Each total adds up the online servers that reported their part, naming any left out; a dash, never a zero, when none did.
                 Stat {
                     readonly property var sum: page.known("generationTPS")
                     title: "Total Throughput"; valueSize: 22; value: Format.fixed(sum.value, 1); unit: "tok/s"; figure: sum.figure

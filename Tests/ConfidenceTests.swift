@@ -69,18 +69,24 @@ extension Tests {
         expect(old != nil, "a report from before grades still reads")
         equal(old?.servers.first?.figures, nil, "and its figures have no grade")
 
-        // MARK: Totals are a dash, not a partial sum or a zero.
+        // MARK: Totals add up the servers that report their part, and name the ones left out; a dash, never a
+        // zero, only when no online server reported it.
         var a = StatusReport.Server(id: "a", engine: "vLLM", model: "m", host: "h", port: 1, status: "online")
         a.generationTPS = 10; a.activeRequests = 1
         var b = StatusReport.Server(id: "b", engine: "Ollama", model: "n", host: "h", port: 2, status: "online")
         b.activeRequests = 0
         let totals = StatusReport.totals([a, b])
-        equal(totals.figures?["generationTPS"]?.availability, .unavailable, "one server without a speed makes the total unknown")
-        expect(totals.figures?["generationTPS"]?.method.contains("n (Ollama)") == true, "and names the server")
+        equal(totals.figures?["generationTPS"]?.grade, .calculated, "one server without a speed doesn't make the total a dash")
+        expect(totals.figures?["generationTPS"]?.caveat?.contains("n (Ollama)") == true, "it is left out, by name")
+        equal(totals.throughput, 10, "the sum of the servers that report it")
         equal(totals.figures?["activeRequests"]?.grade, .calculated, "a total every server reports is calculated")
         var c = StatusReport.server(snapshot("Lemonade"))
         c.activeRequests = 2
-        equal(StatusReport.totals([a, c]).figures?["deferredRequests"]?.grade, .unknown, "vLLM's missing queue makes the queue total unknown")
+        equal(StatusReport.totals([a, c]).figures?["deferredRequests"]?.grade, .unknown, "no server reported a queue: the total is unknown")
+        equal(StatusReport.totals([a, c]).figures?["deferredRequests"]?.availability, .unavailable, "vLLM usually reports it: amber")
+        let ollamaOnly = StatusReport.totals([b]).figures?["tokensGenerated"]
+        equal(ollamaOnly?.availability, .notSupported, "only Ollama online: it can never count tokens, a grey dash")
+        expect(ollamaOnly?.method.contains("n (Ollama)") == true, "naming it")
         var d = a
         d.deferredRequests = 1
         equal(StatusReport.totals([d, c]).figures?["deferredRequests"]?.grade, .calculated, "an engine with no queue has nothing to add")
@@ -91,7 +97,8 @@ extension Tests {
             .init(online: true, throughput: 10, tokensGenerated: 5, promptTokens: nil, activeRequests: 1, deferredRequests: nil, slots: nil),
             .init(online: true, throughput: nil, tokensGenerated: 6, promptTokens: nil, activeRequests: 0, deferredRequests: nil, slots: nil),
         ])
-        equal(monitor.known("throughput", monitor.throughput), nil, "the summary bar's speed is a dash")
+        equal(monitor.known("throughput", monitor.throughput), 10, "the summary bar's speed adds up the server that reports it")
+        equal(monitor.known("promptTokens", monitor.promptTokens), nil, "a total no server reports is a dash")
         equal(monitor.known("tokensGenerated", monitor.tokensGenerated), 11, "a total every server has is shown")
         equal(MonitorTotals([]).known("activeRequests", 0), nil, "no server online: a dash, not 0")
 
@@ -115,6 +122,20 @@ extension Tests {
         expect(!idleReport.isServing, "an empty model is nothing loaded")
         idle.model = "qwen3"
         expect(idle.hasModel, "a model loaded")
+
+        // A real Monitor (2026-11-19): LM Studio with a model loaded beside a busy oMLX. LM Studio keeps no counters,
+        // so before this every total was a dash; now each is oMLX's, with LM Studio named as left out.
+        var studio = ServerSnapshot(id: "lmstudio:1234", engine: "LM Studio", model: "gemma-3", port: 1234, status: .online)
+        studio.activeRequests = nil
+        let withStudio = MonitorTotals([MonitorTotals.Figures(studio), MonitorTotals.Figures(busy)])
+        equal(withStudio.known("throughput", withStudio.throughput), 40, "the speed is oMLX's")
+        equal(withStudio.known("tokensGenerated", withStudio.tokensGenerated), 900, "and so are the tokens")
+        equal(withStudio.online, 2, "both count as online")
+        expect(withStudio.figure("tokensGenerated").caveat?.contains("gemma-3 (LM Studio)") == true, "LM Studio named as left out")
+        equal(withStudio.figure("tokensGenerated").grade, .calculated, "a sum, with a dot")
+        let studioAlone = MonitorTotals([MonitorTotals.Figures(studio)])
+        equal(studioAlone.known("tokensGenerated", studioAlone.tokensGenerated), nil, "LM Studio alone: a dash, not 0")
+        equal(studioAlone.figure("tokensGenerated").availability, .notSupported, "grey: it never reports it")
 
         // MARK: The grades in order, and the new ones counted as worked out.
         expect(Evidence.calculated < Evidence.declared && Evidence.declared < Evidence.inferred, "calculated and declared rank between averaged and inferred")
