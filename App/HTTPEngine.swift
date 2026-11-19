@@ -452,11 +452,15 @@ enum EngineHTTP {
 /// cancel; it ends at its own timeout.
 enum HTTPFetch {
     static func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let started = Date()
         #if canImport(FoundationNetworking)
-        return try await Task.detached { try await URLSession.shared.data(for: request) }.value
+        let answer = try await Task.detached { try await URLSession.shared.data(for: request) }.value
         #else
-        return try await URLSession.shared.data(for: request)
+        let answer = try await URLSession.shared.data(for: request)
         #endif
+        // Every call Tokenmeter makes anyway times the network to where it went; nothing is sent to measure it.
+        NetworkTimings.shared.note(request.url, seconds: Date().timeIntervalSince(started))
+        return answer
     }
 }
 

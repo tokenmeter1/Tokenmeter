@@ -54,6 +54,10 @@ Card {
             help: "Requests pushed aside to free KV cache. More than a few means the cache is too small for the load." })
         if (Format.has(d.peakContext)) items.push({ title: "Peak Context", value: Format.shortTokens(d.peakContext), unit: "",
             help: "The longest context the server has held at once." })
+        if (Format.has(e.reactionMs)) items.push({ title: "Reaction", value: Format.duration(e.reactionMs / 1000), unit: "",
+            figure: { grade: "calculated", availability: { state: "reported" }, source: "Tokenmeter's own calls to it",
+                      method: "The typical (median) time of Tokenmeter's calls to this server in the last minute, less the fastest call to its machine. Tokenmeter sends nothing extra to measure it." },
+            help: "How long the server takes to answer Tokenmeter's calls, less the network's round trip: high while the network is fine means the server is busy, as oMLX is while it reads a long prompt." })
         // First token time is the figure people ask about most, so where it is missing its dash says why.
         var ft = card.figures.firstToken
         if (!Format.has(d.firstToken) && ft && ft.availability && ft.availability.state !== "notApplicable")
@@ -212,6 +216,33 @@ Card {
                         HoverHandler { id: hover }
                         ToolTip.visible: hover.hovered; ToolTip.delay: 600; ToolTip.text: modelData.help
                     }
+                }
+            }
+            // A prefill helper on another machine (oMLX's Prefill Accelerator): lime while a prompt is read with it.
+            ColumnLayout {
+                id: helperRow
+                readonly property var helper: server.extras && server.extras.prefillHelper ? server.extras.prefillHelper : null
+                readonly property bool up: helper !== null && (helper.reading || helper.state === "ready" || helper.state === "working")
+                Layout.fillWidth: true; spacing: 2; visible: helper !== null
+                Label {
+                    Layout.fillWidth: true; elide: Text.ElideMiddle; font.pixelSize: 11
+                    font.bold: !!helperRow.helper && !!helperRow.helper.reading
+                    color: helperRow.up ? (helperRow.helper.reading ? card.tones.lime : palette.text) : card.tones.amber
+                    opacity: helperRow.up && !helperRow.helper.reading ? 0.75 : 1
+                    text: helperRow.helper ? "⇄ " + Format.helperLine(helperRow.helper) : ""
+                    HoverHandler { id: helperHover }
+                    ToolTip.visible: helperHover.hovered; ToolTip.delay: 600
+                    ToolTip.text: "oMLX's Prefill Accelerator: another machine runs this model's first layers for each long prompt and sends the result back. Prompts under 2,048 tokens, and prompts with images, are read here."
+                }
+                Label {
+                    Layout.fillWidth: true; font.pixelSize: 10; font.family: "monospace"; opacity: 0.6
+                    visible: text !== ""; text: helperRow.helper ? Format.helperLast(helperRow.helper) : ""
+                }
+                Label {
+                    Layout.fillWidth: true; font.pixelSize: 10; color: card.tones.amber; wrapMode: Text.Wrap
+                    visible: text !== ""
+                    text: !helperRow.helper ? "" : helperRow.helper.outOfMemory ? "A long prompt didn't fit in the helper's graphics memory; this machine finished it."
+                          : (!helperRow.up && helperRow.helper.reason ? helperRow.helper.reason : "")
                 }
             }
             Label {

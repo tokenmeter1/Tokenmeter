@@ -69,6 +69,10 @@ final class EngineMonitor: ObservableObject {
     private var unsavedMinutes = 0
     /// What the chip draws now; nil where macOS doesn't say (see `PowerMeter`).
     @Published private(set) var power: PowerMeter.Reading?
+    /// This machine's network cards with the bytes a second each carried since the previous sample.
+    @Published private(set) var network: [NetworkCard] = []
+    /// What an oMLX prefill helper on this machine sends and receives now, per machine it helps.
+    @Published private(set) var helperTraffic: [HelperFlow] = []
     /// The last sample's time and each server's token total then, to count up time, energy and tokens between samples.
     private var tracked: (at: Date, tokens: [String: Int])?
     private var tasks: [Task<Void, Never>] = []
@@ -129,7 +133,13 @@ final class EngineMonitor: ObservableObject {
 
     /// The engines' latest snapshots, published when they changed.
     private func collect() {
-        let latest = engines.flatMap(\.snapshots)
+        var latest = engines.flatMap(\.snapshots)
+        // Each server's reaction time, from the calls its engine made to it (to the millisecond, so a card
+        // doesn't redraw for less).
+        for index in latest.indices {
+            latest[index].extras.reactionMs = NetworkTimings.shared.reactionMs(host: latest[index].host, port: latest[index].port)
+                .map { $0.rounded() }
+        }
         if latest != servers { servers = latest }
     }
 
@@ -137,6 +147,8 @@ final class EngineMonitor: ObservableObject {
         collect()
         gpu = await Task.detached { GPUStats.read() }.value
         power = await Task.detached { PowerMeter.shared.read() }.value
+        network = await Task.detached { NetworkCards.shared.read() }.value
+        helperTraffic = await Task.detached { HelperTraffic.shared.read() }.value
         await MachineMonitor.shared.sample(power: power, gpu: gpu, servers: servers)
         GizmoStore.shared.checkDiagnosis()
         GizmoStore.shared.checkInsights()

@@ -101,6 +101,85 @@ struct ServerSnapshot: Identifiable, Equatable {
     }
 }
 
+/// A machine that reads part of each long prompt for a model on another one: oMLX's Prefill Accelerator, where
+/// a second Mac or a Linux PC with NVIDIA graphics (`omlx-cuda-helper`) runs the model's first layers for every
+/// chunk of a prompt and sends the result back. The model, its cache and the replies stay where they were.
+struct PrefillHelper: Equatable, Codable {
+    /// The helper's name as oMLX shows it.
+    var name = ""
+    /// oMLX's word for it: "ready", "working", "connecting", "offline", "error", "stopped", "needs_files",
+    /// "files_missing", "copying"…
+    var state = ""
+    /// A prompt is being read with the helper right now (oMLX names it on the prompt: "via <name>").
+    var reading = false
+    /// "thunderbolt", "ethernet" or "wifi".
+    var link: String?
+    /// The helper's graphics, as it reports it ("NVIDIA RTX A6000", "Apple M5 Max").
+    var device: String?
+    /// Layers the helper holds, and how many the next prompt uses.
+    var held: Int?
+    var used: Int?
+    /// The last prompt read with the helper: its tokens, seconds, and when (seconds since 1970).
+    var lastTokens: Int?
+    var lastSeconds: Double?
+    var lastAt: Double?
+    /// A prompt went past the helper's graphics memory and was finished on this machine.
+    var outOfMemory = false
+    /// Why it isn't helping, when oMLX says.
+    var reason: String?
+
+    /// Ready, or busy with a prompt: the helper is there to use.
+    var isUp: Bool { reading || state == "ready" || state == "working" }
+    /// Prompt tokens a second of the last prompt read with the helper.
+    var lastSpeed: Double? {
+        guard let tokens = lastTokens, let seconds = lastSeconds, tokens > 0, seconds > 0 else { return nil }
+        return Double(tokens) / seconds
+    }
+    /// "Thunderbolt", "Ethernet", "Wi-Fi".
+    var linkName: String? {
+        switch link?.lowercased() {
+        case "thunderbolt": return "Thunderbolt"
+        case "ethernet": return "Ethernet"
+        case "wifi", "wi-fi": return "Wi-Fi"
+        case let other?: return other.isEmpty ? nil : other
+        case nil: return nil
+        }
+    }
+    /// The state in a few plain words.
+    var stateWords: String {
+        if reading { return "Reading a prompt" }
+        switch state {
+        case "ready": return "Ready"
+        case "working": return "Reading a prompt"
+        case "connecting": return "Connecting"
+        case "offline": return "Not answering"
+        case "error": return "Failed"
+        case "stopped": return "Stopped"
+        case "needs_files", "files_missing": return "Needs the model's files"
+        case "copying": return "Copying the model's files"
+        case "files_ready": return "Files ready"
+        default: return state.isEmpty ? "Unknown" : state.replacingOccurrences(of: "_", with: " ").capitalized
+        }
+    }
+    /// One line for a card: "Prefill offloaded to gpu-box · NVIDIA RTX A6000 · 56 of 58 layers" while a prompt
+    /// is read with it, else "Prefill helper gpu-box: ready · …".
+    var line: String {
+        var parts: [String] = [reading ? "Prefill offloaded to \(name)" : "Prefill helper \(name): \(stateWords.lowercased())"]
+        if let device, !device.isEmpty { parts.append(device) }
+        if let linkName { parts.append(linkName) }
+        if let held {
+            parts.append(used.map { "\($0) of \(held) layers" } ?? "\(held) layers")
+        }
+        return parts.joined(separator: " · ")
+    }
+    /// "Last prompt 32,104 tok in 15.4 s (2,085 tok/s)".
+    var lastLine: String? {
+        guard let tokens = lastTokens, let seconds = lastSeconds, let speed = lastSpeed else { return nil }
+        let count = NumberFormatter.localizedString(from: NSNumber(value: tokens), number: .decimal)
+        return String(format: "Last prompt with it %@ tok in %.1f s (%.0f tok/s)", count, seconds, speed)
+    }
+}
+
 /// The figures only some engines report. Each is nil (or empty) unless the engine gives it, or it can be worked
 /// out from the engine's finished requests.
 struct EngineExtras: Equatable, Codable {
@@ -126,6 +205,11 @@ struct EngineExtras: Equatable, Codable {
     /// Memory pressure and thermal state as the engine reports them, when they aren't normal.
     var memoryPressure: String?
     var thermalState: String?
+    /// Another machine that runs the first layers of long prompts for this model (oMLX's Prefill Accelerator).
+    var prefillHelper: PrefillHelper?
+    /// How long the server takes to answer Tokenmeter's calls, less the network's round trip to it, in
+    /// milliseconds (the typical call of the last minute). High while the network is fine: the server is busy.
+    var reactionMs: Double?
     /// Whatever else an engine reports that has no field above, as named figures shown after them.
     var figures: [EngineFigure] = []
 

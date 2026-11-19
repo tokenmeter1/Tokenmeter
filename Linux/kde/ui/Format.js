@@ -42,16 +42,16 @@ function clock(time) {
 // for data and a model loading, green for healthy, amber for a warning, red for something serious and grey
 // for what isn't running. The Machine Room is always dark and draws them as they are here under `darkTones`;
 // the other pages follow the desktop's theme, so on a light one they take the deeper `lightTones` set, which reads
-// on white. Pink, indigo and the paler ones stand for no state: they tell chart lines apart.
+// on white. Lime is a prefill helper on another machine. Pink, indigo and the paler ones stand for no state: they tell chart lines apart.
 var darkTones = {
     violet: "#9675ff", blue: "#48b8ff", green: "#42d6a4", amber: "#ffb45c", red: "#ff6378", grey: "#6c7a94",
     pink: "#f07fd2", indigo: "#7b93ff", sky: "#a6dbff", lilac: "#c9b8ff", rose: "#f7bce6", slate: "#93a0ba",
-    blueSoft: "#2f668c", greySoft: "#465066", onTone: "#101522"
+    lime: "#d4f24a", blueSoft: "#2f668c", greySoft: "#465066", onTone: "#101522"
 }
 var lightTones = {
     violet: "#6b46e5", blue: "#0a76c4", green: "#0a8560", amber: "#a86200", red: "#d92d4f", grey: "#5e6b84",
     pink: "#be2e96", indigo: "#4660d6", sky: "#4d9fd6", lilac: "#9a83ee", rose: "#d873c0", slate: "#6f7b93",
-    blueSoft: "#9cc8ea", greySoft: "#c9cfda", onTone: "#ffffff"
+    lime: "#5e7a00", blueSoft: "#9cc8ea", greySoft: "#c9cfda", onTone: "#ffffff"
 }
 
 // The Machine Room's look, which every page of the window wears: the navy ground, the panels on it, the ink and
@@ -254,4 +254,49 @@ function segmentColor(provenance, window) {
     var p = provenance || {}, state = p.availability ? p.availability.state : "notSupported"
     if ((state === "reported" || state === "stale") && p.grade && p.grade !== "unknown") return grades(window)[p.grade].mark
     return availability(state, window).color
+}
+
+// A model's prefill helper on another machine (oMLX's Prefill Accelerator), as the Mac app's PrefillHelper.line:
+// "Prefill offloaded to gpu-box · NVIDIA RTX A6000 · Ethernet · 56 of 58 layers" while a prompt is read with it,
+// else "Prefill helper gpu-box: ready · …".
+function helperState(h) {
+    if (h.reading) return "Reading a prompt"
+    var words = { ready: "Ready", working: "Reading a prompt", connecting: "Connecting", offline: "Not answering",
+                  error: "Failed", stopped: "Stopped", needs_files: "Needs the model's files",
+                  files_missing: "Needs the model's files", copying: "Copying the model's files", files_ready: "Files ready" }
+    return words[h.state] || (h.state ? h.state.replace(/_/g, " ") : "Unknown")
+}
+function helperLine(h) {
+    var parts = [h.reading ? "Prefill offloaded to " + h.name : "Prefill helper " + h.name + ": " + helperState(h).toLowerCase()]
+    if (h.device) parts.push(h.device)
+    var link = { thunderbolt: "Thunderbolt", ethernet: "Ethernet", wifi: "Wi-Fi", "wi-fi": "Wi-Fi" }[String(h.link || "").toLowerCase()]
+    if (link || h.link) parts.push(link || h.link)
+    if (h.held !== undefined && h.held !== null) parts.push(h.used !== undefined && h.used !== null ? h.used + " of " + h.held + " layers" : h.held + " layers")
+    return parts.join(" · ")
+}
+function helperLast(h) {
+    if (!(h.lastTokens > 0) || !(h.lastSeconds > 0)) return ""
+    return "Last prompt with it " + grouped(h.lastTokens) + " tok in " + h.lastSeconds.toFixed(1)
+         + " s (" + Math.round(h.lastTokens / h.lastSeconds) + " tok/s)"
+}
+
+// "214 MB/s", "940 KB/s", as the Mac app's NetworkWords.rate.
+function rate(bytesPerSecond) {
+    var b = bytesPerSecond || 0
+    if (b >= 1e9) return (b / 1e9).toFixed(2) + " GB/s"
+    if (b >= 1e6) return (b / 1e6).toFixed(b >= 1e8 ? 0 : 1) + " MB/s"
+    if (b >= 1e3) return (b / 1e3).toFixed(0) + " KB/s"
+    return b.toFixed(0) + " B/s"
+}
+// "0.6 ms", "12 ms", "1.2 s".
+function millis(ms) {
+    if (ms >= 1000) return (ms / 1000).toFixed(1) + " s"
+    return ms >= 10 ? ms.toFixed(0) + " ms" : ms.toFixed(1) + " ms"
+}
+// "5 GbE", "2.5 GbE", "Wi-Fi" for a network card.
+function cardLink(card) {
+    if (card.wireless) return "Wi-Fi"
+    if (!(card.speedMbps > 0)) return ""
+    if (card.speedMbps >= 1000) { var g = card.speedMbps / 1000; return (g === Math.round(g) ? g.toFixed(0) : g.toFixed(1)) + " GbE" }
+    return card.speedMbps + " Mb/s"
 }

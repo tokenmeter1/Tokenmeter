@@ -15,6 +15,8 @@ enum Tone {
     static let grey = pair(RoomPalette.grey, "#5E6B84")
 
     static let pink = pair("#F07FD2", "#BE2E96")
+    /// A prefill helper on another machine (oMLX's Prefill Accelerator) and what it sends; nothing else is lime.
+    static let lime = pair(RoomPalette.lime, "#5E7A00")
     static let indigo = pair("#7B93FF", "#4660D6")
     static let sky = pair("#A6DBFF", "#4D9FD6")
     static let lilac = pair("#C9B8FF", "#9A83EE")

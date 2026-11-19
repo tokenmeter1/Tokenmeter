@@ -40,6 +40,13 @@ struct StatusReport: Codable, Equatable {
         var powerWatts: Double?
         var cpuWatts: Double?
         var gpuWatts: Double?
+        /// This machine's network cards and what they carry now; left out by versions before it.
+        var network: [NetworkCard]?
+        /// The other machines Tokenmeter called in the last minute: round trip and jitter, from those calls.
+        var links: [NetworkTimings.Link]?
+        /// What an oMLX prefill helper on this machine sends and receives now, per machine it helps; left out
+        /// when none runs here.
+        var helperTraffic: [HelperFlow]?
     }
 
     /// Tokens counted so far today, in the machine's time zone.
@@ -343,6 +350,10 @@ extension StatusReport {
         report.system = StatusReport.System(memoryTotalGB: SystemMemory.totalGB, memoryAvailableGB: SystemMemory.availableGB(),
                                             memoryPressure: SystemMemory.pressure(), swapUsedGB: SystemMemory.swapUsedGB(),
                                             gpuPercent: monitor.gpu.utilization, gpuMemoryGB: monitor.gpu.memoryInUseGB)
+        if !monitor.network.isEmpty { report.system.network = Array(monitor.network.prefix(4)) }
+        let links = NetworkTimings.shared.links()
+        if !links.isEmpty { report.system.links = links }
+        if !monitor.helperTraffic.isEmpty { report.system.helperTraffic = monitor.helperTraffic }
         if let power = monitor.power {
             report.system.powerWatts = power.watts
             report.system.cpuWatts = power.cpu
@@ -413,7 +424,7 @@ struct LocalResponse {
 extension StatusReport {
     /// Tokenmeter's version. The Mac app reads it from its Info.plist, which build-library-app.sh writes; the
     /// Linux service has no Info.plist, so it uses `releaseVersion`. Keep that in step with the build scripts.
-    static let releaseVersion = "0.6.0"
+    static let releaseVersion = "0.6.5"
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? releaseVersion
     }

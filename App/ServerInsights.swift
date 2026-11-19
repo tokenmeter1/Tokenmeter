@@ -63,6 +63,11 @@ struct ServerInsights: View {
             items.append(Item(id: "Peak Context", value: shortTokens(tokens),
                               help: "The longest context the server has held at once."))
         }
+        if let reaction = extras.reactionMs {
+            items.append(Item(id: "Reaction", value: shortDuration(reaction / 1000), help: NetworkWords.reactionHelp,
+                              figure: Provenance(grade: .calculated, availability: .reported, source: "Tokenmeter's own calls to it",
+                                                 method: NetworkWords.reactionMethod)))
+        }
         for figure in extras.figures {
             items.append(Item(id: figure.id, value: figure.value, unit: figure.unit, help: figure.help))
         }
@@ -82,7 +87,7 @@ struct ServerInsights: View {
     var body: some View {
         let items = self.items
         let finishes = self.finishes
-        if !items.isEmpty || finishes != nil || extras.memoryPressure != nil || extras.thermalState != nil {
+        if !items.isEmpty || finishes != nil || extras.memoryPressure != nil || extras.thermalState != nil || extras.prefillHelper != nil {
             VStack(alignment: .leading, spacing: 12) {
                 if !items.isEmpty {
                     Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 12) {
@@ -97,6 +102,9 @@ struct ServerInsights: View {
                             }
                         }
                     }
+                }
+                if let helper = extras.prefillHelper {
+                    PrefillHelperLine(helper: helper)
                 }
                 if let finishes {
                     (Text("Finished ").foregroundColor(.secondary) + Text(finishes))
@@ -132,6 +140,33 @@ struct ServerInsights: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .help(item.help)
+    }
+}
+
+/// A model's prefill helper on another machine: lime while a prompt is read with it, quieter while it waits,
+/// amber when it can't help.
+struct PrefillHelperLine: View {
+    let helper: PrefillHelper
+    var body: some View {
+        let color = helper.isUp ? Tone.lime : Tone.amber
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Image(systemName: helper.reading ? "arrow.left.arrow.right.circle.fill" : "arrow.left.arrow.right.circle")
+                    .foregroundStyle(color)
+                Text(helper.line).font(.caption.weight(helper.reading ? .semibold : .regular))
+                    .foregroundStyle(helper.reading ? color : .secondary).lineLimit(1).truncationMode(.middle)
+            }
+            if let last = helper.lastLine {
+                Text(last).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            if helper.outOfMemory {
+                Text("A long prompt didn't fit in the helper's graphics memory; this machine finished it.")
+                    .font(.caption2).foregroundStyle(Tone.amber)
+            } else if !helper.isUp, let reason = helper.reason {
+                Text(reason).font(.caption2).foregroundStyle(Tone.amber).lineLimit(2)
+            }
+        }
+        .help("oMLX's Prefill Accelerator: another machine runs this model's first layers for each long prompt and sends the result back. Prompts under 2,048 tokens, and prompts with images, are read here.")
     }
 }
 

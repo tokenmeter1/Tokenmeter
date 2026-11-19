@@ -113,14 +113,8 @@ struct HomeView: View {
             }
             NamedRequestsCard()
             AgentActivityCard()
-            FleetSection()
-            VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "System")
-                HStack(alignment: .top, spacing: 14) {
-                    MemoryGauge().frame(maxHeight: .infinity, alignment: .top).card()
-                    TodayCard(store: store).frame(maxHeight: .infinity, alignment: .top).card()
-                }.fixedSize(horizontal: false, vertical: true)
-            }
+            // This machine first, then every machine added under Other Machines, each with its network inside it.
+            FleetSection(showUsage: { store.page = .usage })
         }
     }
 
@@ -731,24 +725,5 @@ private struct NamedRequestsCard: View {
                 }.font(.caption.monospacedDigit())
             }.card()
         }
-    }
-}
-
-/// Today's tokens at a glance; the full history is on Usage.
-private struct TodayCard: View {
-    @ObservedObject var store: AppStore
-    @ObservedObject var usage = UsageStore.shared
-
-    var body: some View {
-        let today = usage.usage(on: Date()) ?? DayUsage()
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Today", systemImage: "chart.bar.xaxis").font(.headline)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(compactTokens(today.total)).font(.system(size: 28, weight: .bold)).monospacedDigit()
-                Text("tokens").foregroundStyle(.secondary)
-            }
-            Text("\(today.requests) requests  ·  \(usage.currentStreak)-day streak").font(.caption).foregroundStyle(.secondary)
-            Button("View Usage") { store.page = .usage }.buttonStyle(.link)
-        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

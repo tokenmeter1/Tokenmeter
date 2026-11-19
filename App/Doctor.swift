@@ -6,7 +6,7 @@ import Foundation
 struct DoctorFinding: Codable, Equatable, Identifiable {
     /// Stable while the problem lasts: the kind, and the server and model it is about, if any.
     var id: String
-    /// "thermal", "memory", "gpuMemory", "queue", "cache", "prompts", "slower", "draft", "context" or "busy".
+    /// "thermal", "memory", "gpuMemory", "queue", "cache", "prompts", "slower", "draft", "context", "busy" or "helper".
     var kind: String
     /// 1 worth knowing, 2 slowing things down now, 3 serious.
     var severity: Int
@@ -48,7 +48,7 @@ enum Doctor {
     static let slowShare = 0.75
     /// What the Doctor looks at, for the card when it finds nothing.
     static let checks = "heat and throttling, memory and swap, graphics memory, other programs, waiting requests, "
-        + "the prompt cache, prompt sizes, each model's speed against its last week, draft models and full contexts"
+        + "the prompt cache, prompt sizes, each model's speed against its last week, draft models, full contexts and prefill helpers"
 
     static func diagnose(_ input: Input) -> [DoctorFinding] {
         var findings: [DoctorFinding] = []
@@ -180,6 +180,39 @@ enum Doctor {
                 id: "draft:\(key)", kind: "draft", severity: 1, title: "The draft model keeps guessing wrong",
                 evidence: String(format: "Only %.0f%% of the tokens drafted ahead are accepted.", acceptance * 100),
                 advice: "Try another draft model, or switch drafting off for this kind of work. A draft that misses this often costs more time than it saves.",
+                subject: name))
+        }
+        findings += helper(server, name: name, key: key)
+        return findings
+    }
+
+    /// oMLX's Prefill Accelerator: a helper machine that ran out of memory, stopped answering or is on Wi-Fi.
+    static func helper(_ server: StatusReport.Server, name: String, key: String) -> [DoctorFinding] {
+        guard let helper = server.extras?.prefillHelper, !helper.name.isEmpty else { return [] }
+        var findings: [DoctorFinding] = []
+        if helper.outOfMemory {
+            findings.append(DoctorFinding(
+                id: "helper-memory:\(key)", kind: "helper", severity: 2, title: "The prefill helper ran out of memory",
+                evidence: "A prompt went past \(helper.name)'s graphics memory" + (helper.device.map { " (\($0))" } ?? "")
+                    + ", so this machine finished reading it alone.",
+                advice: "Give the helper fewer layers in the model's prefill helper settings, or pair a card with more memory. Until then long prompts fall back to this machine and read at its own speed.",
+                subject: name))
+        }
+        if !helper.isUp, ["offline", "error", "stopped", "needs_files", "files_missing"].contains(helper.state) {
+            let files = helper.state == "needs_files" || helper.state == "files_missing"
+            findings.append(DoctorFinding(
+                id: "helper-down:\(key)", kind: "helper", severity: 2,
+                title: files ? "The prefill helper is missing the model's files" : "The prefill helper isn't helping",
+                evidence: "oMLX says \(helper.name) is \(helper.stateWords.lowercased())" + (helper.reason.map { ": \($0)" } ?? "") + ".",
+                advice: files ? "Copy the model to the helper from oMLX's admin page. Long prompts are read on this machine alone until it has them."
+                    : "Check the helper on its machine (docker logs omlx-helper for the CUDA helper). Long prompts are read on this machine alone until it is back.",
+                subject: name))
+        }
+        if helper.link?.lowercased() == "wifi" || helper.link?.lowercased() == "wi-fi" {
+            findings.append(DoctorFinding(
+                id: "helper-wifi:\(key)", kind: "helper", severity: 1, title: "The prefill helper is on Wi-Fi",
+                evidence: "oMLX reaches \(helper.name) over Wi-Fi, and the helper sends a part of the cache back for every part of a prompt.",
+                advice: "Join the two machines by cable (Ethernet or Thunderbolt). On Wi-Fi oMLX may keep prompts on this machine because sending them is slower than reading them here.",
                 subject: name))
         }
         return findings

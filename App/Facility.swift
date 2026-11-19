@@ -368,6 +368,9 @@ struct FacilityState: Codable, Equatable, Identifiable {
     var trouble: String = ""
     /// 0 none, 1 worth knowing, 2 slowing things down, 3 serious.
     var severity: Int = 0
+    /// The machine that reads the first layers of this model's prompts for it (oMLX's Prefill Accelerator),
+    /// when one is paired with it.
+    var helper: PrefillHelper? = nil
 
     var isUp: Bool { connection == "online" }
     /// Whether anything is happening: a request being answered, or tokens flowing.
@@ -409,6 +412,8 @@ struct PlotState: Codable, Equatable, Identifiable {
     var memoryTotalGB: Double? = nil
     /// Each graphics card's load, where the machine reports its cards one by one: a fan tower each on the campus.
     var gpus: [GPU]? = nil
+    /// What an oMLX prefill helper on this machine sends and receives now, measured on it.
+    var helperFlows: [HelperFlow]? = nil
 
     /// One graphics card on a machine.
     struct GPU: Codable, Equatable {
@@ -598,6 +603,8 @@ enum Facility {
         }
 
         state.warning = cards.compactMap(\.warning).first
+        state.helper = cards.compactMap { $0.extras?.prefillHelper }.first { $0.reading }
+            ?? cards.compactMap { $0.extras?.prefillHelper }.first
         /// A module's figure: what the card says now, else why it isn't there. A module is one model of one
         /// facility, so there is nothing of its own to fall back on.
         func fresh<Value: Codable & Equatable>(_ value: Value?, _ capability: Capability) -> Reading<Value> {
@@ -699,6 +706,7 @@ enum Facility {
             plot.severity = finding.severity
         }
         plot.lastSeen = online ? now : nil
+        if online, let flows = report.system.helperTraffic, !flows.isEmpty { plot.helperFlows = flows }
         return plot
     }
 }

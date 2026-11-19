@@ -42,6 +42,12 @@ enum Tests {
         agentInstaller()
         cloudMatch()
         omlxTimings()
+        omlxPrefillHelper()
+        prefillHelperRoom()
+        helperTraffic()
+        helperTrafficOnCampus()
+        doctorPrefillHelper()
+        networkTimings()
         requestServers()
         monitorTotals()
         gizmoSync()
@@ -742,6 +748,86 @@ enum Tests {
         var off = json
         off["enabled"] = false
         expect(OMLX.served(from: off) == nil, "history turned off reads as none")
+    }
+
+    /// oMLX 0.8's Prefill Accelerator: the helper named on a prompt being read, and a model's helper status.
+    static func omlxPrefillHelper() {
+        func json(_ text: String) -> [String: Any] { try! JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any] }
+        let activity = OMLX.activity(from: json(#"""
+        {"active_models": {"total_active_requests": 1, "total_waiting_requests": 0, "model_memory_used": 1, "model_memory_max": 2,
+         "models": [{"id": "Qwen3.8-27B-oQ4e", "active_requests": 1, "waiting_requests": 0, "actual_size": 1,
+                     "generating": [], "prefilling": [{"request_id": "r1", "processed": 4096, "total": 32104,
+                     "speed": 2079.4, "detail": "via gpu-box", "phase": "prefill"}]},
+                    {"id": "MiMo", "active_requests": 0, "waiting_requests": 0, "actual_size": 1, "generating": [],
+                     "prefilling": [{"request_id": "r2", "processed": 1, "total": 9, "speed": 3, "detail": "cluster prefill"}]}]}}
+        """#))
+        equal(activity?.models["Qwen3.8-27B-oQ4e"]?.helper, "gpu-box", "helper named on the prompt being read")
+        equal(activity?.models["MiMo"]?.helper, nil, "another detail is no helper")
+
+        let ready = OMLX.prefillHelper(from: json(#"""
+        {"state": "working", "name": "gpu-box", "link": "ethernet", "node_id": "abcdef0123", "held": 58, "layers": 56,
+         "device": "NVIDIA RTX A6000", "memory": 51539607552, "on_battery": false,
+         "last_prompt": {"tokens": 32104, "seconds": 15.4, "at": 1763584000.5}, "out_of_memory": false, "since": 1763583000}
+        """#))
+        equal(ready?.name, "gpu-box", "helper name")
+        equal(ready?.held, 58, "layers held")
+        equal(ready?.used, 56, "layers the next prompt uses")
+        equal(ready?.linkName, "Ethernet", "link")
+        equal(ready?.isUp, true, "working is up")
+        equal(ready?.line, "Prefill helper gpu-box: reading a prompt · NVIDIA RTX A6000 · Ethernet · 56 of 58 layers", "card line")
+        equal(ready?.lastLine, "Last prompt with it 32,104 tok in 15.4 s (2085 tok/s)", "last prompt line")
+        var reading = ready!
+        reading.reading = true
+        equal(reading.line, "Prefill offloaded to gpu-box · NVIDIA RTX A6000 · Ethernet · 56 of 58 layers", "line while reading")
+
+        let offline = OMLX.prefillHelper(from: json(#"{"state": "offline", "node_id": "abcdef0123", "reason": "no route to host"}"#))
+        equal(offline?.name, "abcdef01", "an unnamed helper goes by its node")
+        equal(offline?.isUp, false, "offline isn't up")
+        equal(offline?.reason, "no route to host", "why")
+        expect(OMLX.prefillHelper(from: json(#"{"state": "unloaded"}"#)) == nil, "a model without a helper has none")
+        expect(OMLX.prefillHelper(from: json(#"{"state": "off"}"#)) == nil, "a helper turned off is none")
+
+        // The helper travels with a card's extras in the status report.
+        var extras = EngineExtras()
+        extras.prefillHelper = reading
+        let coded = try! JSONDecoder().decode(EngineExtras.self, from: JSONEncoder().encode(extras))
+        equal(coded.prefillHelper, reading, "helper survives the status report")
+    }
+
+    /// Round trip, jitter and reaction time from the calls Tokenmeter makes anyway, and card rates from counters.
+    static func networkTimings() {
+        let timings = NetworkTimings()
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let peer = URL(string: "http://192.168.1.242:7733/status")!
+        let engine = URL(string: "http://192.168.1.242:8000/api/status")!
+        for (index, ms) in [0.8, 0.6, 1.4, 0.9, 0.7].enumerated() { timings.note(peer, seconds: ms / 1000, at: now.addingTimeInterval(Double(index))) }
+        for (index, ms) in [180.0, 190.0, 175.0].enumerated() { timings.note(engine, seconds: ms / 1000, at: now.addingTimeInterval(Double(index))) }
+        let link = timings.links(now: now.addingTimeInterval(5)).first
+        equal(link?.host, "192.168.1.242", "a link per machine called")
+        equal(link?.roundTripMs, 0.6, "round trip is the fastest call")
+        equal(link?.calls, 8, "calls to every port of the machine count")
+        expect((link?.jitterMs ?? 0) > 100, "jitter counts the slow engine calls too")
+        equal(timings.reactionMs(host: "192.168.1.242", port: 8000, now: now.addingTimeInterval(5)).map { ($0 * 10).rounded() / 10 }, 179.4,
+              "reaction is the typical call less the round trip")
+        equal(timings.reactionMs(host: "192.168.1.242", port: 7733, now: now.addingTimeInterval(5)).map { ($0 * 100).rounded() / 100 }, 0.2,
+              "the peer itself answers at once")
+        expect(timings.links(now: now.addingTimeInterval(120)).isEmpty, "a minute later nothing is left")
+        timings.note(URL(string: "http://127.0.0.1:8080/slots")!, seconds: 0.004, at: now)
+        expect(timings.links(now: now).allSatisfy { $0.host != "127.0.0.1" }, "this machine is no link")
+        equal(timings.roundTripMs(to: "localhost"), 0, "no network to this machine")
+
+        let before = ["enp5s0": NetworkCards.Counters(received: 1_000, sent: 5_000, speedMbps: 5000, wireless: false),
+                      "wlp6s0": NetworkCards.Counters(received: 10, sent: 10, speedMbps: nil, wireless: true)]
+        let after = ["enp5s0": NetworkCards.Counters(received: 3_000, sent: 429_005_000, speedMbps: 5000, wireless: false),
+                     "wlp6s0": NetworkCards.Counters(received: 5, sent: 20, speedMbps: nil, wireless: true)]
+        let cards = NetworkCards.rates(from: before, to: after, seconds: 2)
+        equal(cards.map(\.name), ["enp5s0"], "a card whose counters went back is left out")
+        equal(cards.first?.sentPerSecond, 214_500_000, "bytes a second sent")
+        equal(cards.first?.linkName, "5 GbE", "link speed")
+        equal(NetworkWords.rate(214_500_000), "214 MB/s", "rate words")
+        equal(NetworkWords.milliseconds(0.62), "0.6 ms", "round trip words")
+        equal(FleetStore.hostOnly("studio.local:7733"), "studio.local", "host of an address")
+        equal(FleetStore.hostOnly("[fe80::1]:7733"), "fe80::1", "host of an IPv6 address")
     }
 
     static func monitorTotals() {

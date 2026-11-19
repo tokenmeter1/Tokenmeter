@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "Format.js" as Format
 
 // The live monitor: totals across every server, GPU and throughput over time, a card per server, each server's
-// latest requests, named requests, coding agents, other machines, then memory and today's tokens. The same
+// latest requests, named requests, coding agents, then the machines, this one first. The same
 // layout as the Mac app's Monitor page.
 Flickable {
     id: page
@@ -47,6 +47,15 @@ Flickable {
     readonly property string shown: cards.some(function (c) { return c.key === picked }) ? picked : ""
     readonly property var chosen: shown === "" ? cards : cards.filter(function (c) { return c.key === shown })
     readonly property var chartKeys: shown === "" ? null : chosen[0].keys
+    // The name a connected machine reports, for an address calls went to ("studio" for "192.168.1.242").
+    function machineName(host) {
+        for (var i = 0; i < backend.machines.length; i++) {
+            var m = backend.machines[i], address = String(m.address || "")
+            var bare = address.charAt(0) === "[" ? address.slice(1, address.indexOf("]")) : (address.split(":").length === 2 ? address.split(":")[0] : address)
+            if (bare.toLowerCase() === String(host).toLowerCase() && m.report && m.report.host) return m.report.host
+        }
+        return host
+    }
     function charted(key) { return chartKeys === null || chartKeys.indexOf(key) >= 0 }
     function total(field) {
         var sum = 0
@@ -74,7 +83,7 @@ Flickable {
             if (backend.place(backend.servers[i]) === key) return Format.serverColor(backend.servers[i].id, backend.seenIds, palette.window)
         return Format.series(palette.window)[(index + 4) % 8]
     }
-    // The GPU Load chart's lines: every machine's GPU, this one first, then this machine's memory, each of which
+    // The GPU Load chart's lines: every machine's GPU, this one first, each of which
     // can be switched off in the legend (kept by the backend); see `GET /gpu`.
     property var gpuLines: []
     function loadGPU() {
@@ -86,7 +95,7 @@ Flickable {
         running: page.backend.running; repeat: true; triggeredOnStart: true
         onTriggered: page.loadGPU()
     }
-    // This machine violet, as the Machine Room draws a model answering, and memory pink; the others in turn.
+    // This machine violet, as the Machine Room draws a model answering; the others in turn.
     readonly property var machineColors: [page.tones.blue, page.tones.sky, page.tones.rose, page.tones.lilac, page.tones.slate, page.tones.indigo]
     readonly property var gpuSeries: {
         var others = 0
@@ -488,70 +497,33 @@ Flickable {
 
         RowLayout {
             Layout.fillWidth: true; Layout.topMargin: 10
-            visible: backend.machines.length > 0
-            Label { text: "Other Machines"; font.pixelSize: 16; font.bold: true }
+            Label { text: "Machines"; font.pixelSize: 16; font.bold: true }
             Item { Layout.fillWidth: true }
-            Label { text: "Read from each machine's Tokenmeter status endpoint"; font.pixelSize: 11; opacity: 0.6 }
+            Label {
+                visible: backend.machines.length > 0
+                text: "Others read from each machine's Tokenmeter status endpoint"; font.pixelSize: 11; opacity: 0.6
+            }
         }
+        // This machine first, then every machine added under Other Machines, each with its network inside it.
         GridLayout {
             Layout.fillWidth: true
-            visible: backend.machines.length > 0
             columns: page.tiles
             columnSpacing: 14; rowSpacing: 14
+            MachineCard {
+                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
+                here: true
+                machine: ({ address: "this machine", online: backend.connected || backend.snapshot !== null, report: backend.snapshot })
+                nameOf: page.machineName
+                onUsageRequested: page.usageRequested()
+            }
             Repeater {
                 model: page.machineKeys.keys
-                MachineCard { Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; machine: backend.machineAt(modelData) }
+                MachineCard { Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; machine: backend.machineAt(modelData); nameOf: page.machineName }
             }
-        }
-
-        Label { text: "System"; font.pixelSize: 16; font.bold: true; Layout.topMargin: 10 }
-        GridLayout {
-            Layout.fillWidth: true
-            columns: page.columnWidth > 700 ? 2 : 1
-            columnSpacing: 14; rowSpacing: 14
-            Card {
-                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
-                Column {
-                    id: memory
-                    width: parent.width; spacing: 8
-                    property real total: backend.system.memoryTotalGB || 0
-                    property real free: backend.system.memoryAvailableGB || 0
-                    property int pressure: backend.system.memoryPressure || 0
-                    property color tone: pressure >= 4 ? page.tones.red : pressure >= 2 ? page.tones.amber : page.tones.green
-                    RowLayout {
-                        width: parent.width
-                        Label { text: "Memory"; font.bold: true; Layout.fillWidth: true }
-                        Label { text: memory.pressure >= 4 ? "Critical" : memory.pressure >= 2 ? "Elevated" : "Normal"; color: memory.tone; font.pixelSize: 11; font.weight: Font.Medium }
-                    }
-                    Meter { width: parent.width; title: ""; fraction: memory.total > 0 ? (memory.total - memory.free) / memory.total : 0; tint: memory.pressure >= 2 ? memory.tone : page.tones.pink }
-                    Row {
-                        spacing: 6
-                        Label { id: freeLabel; text: memory.free.toFixed(0) + " GB"; font.pixelSize: 26; font.weight: Font.DemiBold }
-                        Label { text: "available of " + memory.total.toFixed(0) + " GB"; opacity: 0.6; anchors.baseline: freeLabel.baseline }
-                    }
-                    Label {
-                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
-                        text: (backend.system.swapUsedGB || 0) > 0.05 ? backend.system.swapUsedGB.toFixed(1) + " GB of swap in use. Swapping slows inference sharply." : "No swap in use."
-                    }
-                }
-            }
-            Card {
-                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
-                Column {
-                    width: parent.width; spacing: 10
-                    Label { text: "Today"; font.bold: true }
-                    Row {
-                        spacing: 6
-                        Label { id: todayTokens; text: Format.compactTokens(backend.todayTokens); font.pixelSize: 28; font.bold: true }
-                        Label { text: "tokens"; opacity: 0.6; anchors.baseline: todayTokens.baseline }
-                    }
-                    Label { text: (backend.today.requests || 0) + " requests" + (Format.has(backend.today.streak) ? "  ·  " + backend.today.streak + "-day streak" : ""); font.pixelSize: 11; opacity: 0.6 }
-                    Label {
-                        text: "<a href='usage'>View Usage</a>"; linkColor: palette.highlight
-                        onLinkActivated: page.usageRequested()
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    }
-                }
+            Repeater {
+                // With only this machine, an empty place beside it so its card isn't the page's whole width.
+                model: backend.machines.length === 0 ? Math.max(0, Math.min(2, page.tiles) - 1) : 0
+                Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
             }
         }
     }

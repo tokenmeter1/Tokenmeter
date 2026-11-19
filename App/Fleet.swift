@@ -28,6 +28,20 @@ final class FleetStore: ObservableObject {
         var id: String { address }
         /// Answered within the last half minute.
         var isOnline: Bool { seen.map { Date().timeIntervalSince($0) < 30 } ?? false }
+        /// The machine's host without the port: "studio.local" for "studio.local:7733".
+        var hostOnly: String { FleetStore.hostOnly(address) }
+    }
+
+    /// "studio.local" for "studio.local:7733", "fe80::1" for "[fe80::1]:7733".
+    nonisolated static func hostOnly(_ address: String) -> String {
+        if address.hasPrefix("["), let end = address.firstIndex(of: "]") { return String(address[address.index(after: address.startIndex)..<end]) }
+        if address.filter({ $0 == ":" }).count == 1, let colon = address.firstIndex(of: ":") { return String(address[..<colon]) }
+        return address
+    }
+
+    /// The name a connected machine reports, for an address Tokenmeter calls it at.
+    func machineName(at host: String) -> String? {
+        peers.first { $0.hostOnly.lowercased() == host.lowercased() }?.report?.host
     }
 
     @Published private(set) var peers: [Peer]
@@ -499,18 +513,38 @@ final class FleetStore: ObservableObject {
     }
 }
 
+/// An oMLX model paired with a prefill helper, from a status report's servers: the ones reading through it first.
+struct HelpedModel: Identifiable {
+    let model: String
+    let helper: PrefillHelper
+    var id: String { model }
+
+    static func of(_ servers: [StatusReport.Server]) -> [HelpedModel] {
+        servers.compactMap { server -> HelpedModel? in
+            guard let helper = server.extras?.prefillHelper, !helper.name.isEmpty else { return nil }
+            return HelpedModel(model: server.model, helper: helper)
+        }
+        .sorted { $0.reading && !$1.reading }
+    }
+    private var reading: Bool { helper.reading }
+}
+
 #if canImport(SwiftUI)
-/// The Monitor's "Other Machines" section: one card per machine, with its GPU, memory, speed and servers.
+/// The Monitor's "Machines" section: this machine first, then one card per machine added under Other Machines,
+/// each with its GPU, memory, speed, servers and network (2026-11-19).
 struct FleetSection: View {
     @ObservedObject var fleet = FleetStore.shared
+    @ObservedObject var monitor = EngineMonitor.shared
+    /// Opens the Usage page, from this machine's card.
+    var showUsage: () -> Void = {}
 
     var body: some View {
-        if !fleet.peers.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Other Machines", detail: "Read from each machine's Tokenmeter status endpoint")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
-                    ForEach(fleet.peers) { PeerCard(peer: $0) }
-                }
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Machines", detail: fleet.peers.isEmpty ? nil : "Others read from each machine's Tokenmeter status endpoint")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
+                PeerCard(peer: FleetStore.Peer(address: "this machine", report: StatusReport.current(history: false), seen: Date(), problem: nil),
+                         here: true, showUsage: showUsage)
+                ForEach(fleet.peers) { PeerCard(peer: $0) }
             }
         }
     }
@@ -518,13 +552,20 @@ struct FleetSection: View {
 
 private struct PeerCard: View {
     let peer: FleetStore.Peer
+    /// This machine's own card: no address, a swap note, and a link to Usage.
+    var here = false
+    var showUsage: () -> Void = {}
+    @ObservedObject var fleet = FleetStore.shared
+
+    private func name(_ host: String) -> String { fleet.machineName(at: host) ?? host }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(peer.report?.host ?? peer.address).font(.headline).lineLimit(1)
-                    Text([peer.report?.chip, peer.report?.host == nil ? nil : peer.address].compactMap { $0 }.joined(separator: "  ·  "))
+                    Text((here ? ["This machine", peer.report?.chip] : [peer.report?.chip, peer.report?.host == nil ? nil : peer.address])
+                            .compactMap { $0 }.joined(separator: "  ·  "))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
@@ -544,9 +585,14 @@ private struct PeerCard: View {
                 }
                 if report.system.memoryTotalGB > 0 {
                     let used = report.system.memoryTotalGB - report.system.memoryAvailableGB
+                    let pressure = report.system.memoryPressure, swap = report.system.swapUsedGB
                     meter("Memory", used / report.system.memoryTotalGB,
                           String(format: "%.0f of %.0f GB", used, report.system.memoryTotalGB),
-                          tint: report.system.memoryPressure >= 4 ? Tone.red : report.system.memoryPressure >= 2 ? Tone.amber : Tone.pink)
+                          tint: pressure >= 4 ? Tone.red : pressure >= 2 ? Tone.amber : Tone.pink)
+                    Text((pressure >= 4 ? "Memory pressure critical.  " : pressure >= 2 ? "Memory pressure elevated.  " : "")
+                         + (swap > 0.05 ? String(format: "%.1f GB of swap in use. Swapping slows inference sharply.", swap) : "No swap in use."))
+                        .font(.caption2).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(pressure >= 4 ? Tone.red : pressure >= 2 || swap > 0.05 ? Tone.amber : Color.secondary)
                 }
                 ForEach(report.servers.prefix(6)) { server in
                     HStack(spacing: 6) {
@@ -560,8 +606,14 @@ private struct PeerCard: View {
                 if report.servers.count > 6 {
                     Text("and \(report.servers.count - 6) more").font(.caption2).foregroundStyle(.secondary)
                 }
-                Text("Today: \(compactTokens(report.today.prompt + report.today.output)) tokens in \(report.today.requests) requests")
-                    .font(.caption2).foregroundStyle(.tertiary)
+                HStack {
+                    Text("Today: \(compactTokens(report.today.prompt + report.today.output)) tokens in \(report.today.requests) requests"
+                         + (here ? report.today.streak.map { "  ·  \($0)-day streak" } ?? "" : ""))
+                        .font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                    Spacer(minLength: 6)
+                    if here { Button("View Usage", action: showUsage).buttonStyle(.link).font(.caption2) }
+                }
+                network(report)
             } else {
                 Text((peer.seen == nil
                      ? "Nothing from \(peer.address) yet. On that machine, switch on the status endpoint and \"Let Other Machines Read It\" in Tokenmeter's settings."
@@ -571,6 +623,64 @@ private struct PeerCard: View {
             }
         }
         .card()
+    }
+
+    /// The machine's network, from traffic already flowing: its cards, the machines it called with round trip and
+    /// jitter, and oMLX's prefill offload. Tokenmeter sends nothing only to measure it.
+    @ViewBuilder private func network(_ report: StatusReport) -> some View {
+        let cards = Array((report.system.network ?? []).prefix(3))
+        let links = Array((report.system.links ?? []).prefix(4))
+        let sending = Array((report.system.helperTraffic ?? []).prefix(3))
+        let helped = Array(HelpedModel.of(report.servers).prefix(3))
+        if !cards.isEmpty || !links.isEmpty || !helped.isEmpty || !sending.isEmpty {
+            Divider()
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Network").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                ForEach(cards, id: \.name) { card in
+                    HStack(spacing: 6) {
+                        Text(card.name).font(.caption.weight(.medium))
+                        if let link = card.linkName { Text(link).font(.caption2).foregroundStyle(.secondary) }
+                        Spacer()
+                        Text("↓ \(NetworkWords.rate(card.receivedPerSecond))  ↑ \(NetworkWords.rate(card.sentPerSecond))")
+                            .font(.caption.monospacedDigit())
+                    }
+                    .help("Bytes a second through \(card.name) since the last refresh, from the counters the system keeps for it.")
+                }
+                ForEach(links, id: \.host) { link in
+                    HStack(spacing: 6) {
+                        Circle().fill(Tone.blue).frame(width: 6, height: 6)
+                        Text("to \(name(link.host))").font(.caption).lineLimit(1)
+                        Spacer()
+                        Text("\(NetworkWords.milliseconds(link.roundTripMs))  ·  jitter \(NetworkWords.milliseconds(link.jitterMs))")
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    .help(NetworkWords.linkMethod)
+                }
+                ForEach(helped) { entry in
+                    HStack(spacing: 6) {
+                        Circle().fill(entry.helper.reading ? Tone.lime : Tone.grey).frame(width: 6, height: 6)
+                        Text((entry.helper.reading ? "Prefill via " : "Prefill helper ") + name(entry.helper.name) + "  ·  " + entry.model)
+                            .font(.caption).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 6)
+                        Text(entry.helper.reading && entry.helper.held != nil
+                             ? (entry.helper.used.map { "\($0)/" } ?? "") + "\(entry.helper.held!) layers"
+                             : entry.helper.stateWords.lowercased())
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(entry.helper.reading ? Tone.lime : Color.secondary)
+                    }
+                    .help(entry.helper.line + (entry.helper.lastLine.map { "\n" + $0 } ?? ""))
+                }
+                ForEach(sending, id: \.peer) { flow in
+                    HStack(spacing: 6) {
+                        Circle().fill(Tone.lime).frame(width: 6, height: 6)
+                        Text("Prefill helper → \(name(flow.peer))").font(.caption).lineLimit(1)
+                        Spacer()
+                        Text("↑ \(NetworkWords.rate(flow.sentPerSecond))").font(.caption.monospacedDigit()).foregroundStyle(Tone.lime)
+                    }
+                    .help(NetworkWords.helperMethod)
+                }
+            }
+        }
     }
 
     private func meter(_ title: String, _ fraction: Double, _ value: String, tint: Color) -> some View {
