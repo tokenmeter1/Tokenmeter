@@ -10,6 +10,8 @@ enum RoomPalette {
     static let blue = "#48B8FF"
     /// Prompts coming in along the road: the one colour the campus uses for nothing else.
     static let pink = "#F07FD2"
+    /// A prefill helper on another machine and what it sends: lime, used for nothing else.
+    static let lime = "#D4F24A"
     static let green = "#42D6A4"
     static let amber = "#FFB45C"
     static let red = "#FF6378"

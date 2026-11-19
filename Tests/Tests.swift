@@ -42,6 +42,7 @@ enum Tests {
         agentInstaller()
         cloudMatch()
         omlxTimings()
+        omlxPrefillHelper()
         requestServers()
         monitorTotals()
         gizmoSync()
@@ -742,6 +743,50 @@ enum Tests {
         var off = json
         off["enabled"] = false
         expect(OMLX.served(from: off) == nil, "history turned off reads as none")
+    }
+
+    /// oMLX 0.8's Prefill Accelerator: the helper named on a prompt being read, and a model's helper status.
+    static func omlxPrefillHelper() {
+        func json(_ text: String) -> [String: Any] { try! JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any] }
+        let activity = OMLX.activity(from: json(#"""
+        {"active_models": {"total_active_requests": 1, "total_waiting_requests": 0, "model_memory_used": 1, "model_memory_max": 2,
+         "models": [{"id": "Qwen3.8-27B-oQ4e", "active_requests": 1, "waiting_requests": 0, "actual_size": 1,
+                     "generating": [], "prefilling": [{"request_id": "r1", "processed": 4096, "total": 32104,
+                     "speed": 2079.4, "detail": "via gpu-box", "phase": "prefill"}]},
+                    {"id": "MiMo", "active_requests": 0, "waiting_requests": 0, "actual_size": 1, "generating": [],
+                     "prefilling": [{"request_id": "r2", "processed": 1, "total": 9, "speed": 3, "detail": "cluster prefill"}]}]}}
+        """#))
+        equal(activity?.models["Qwen3.8-27B-oQ4e"]?.helper, "gpu-box", "helper named on the prompt being read")
+        equal(activity?.models["MiMo"]?.helper, nil, "another detail is no helper")
+
+        let ready = OMLX.prefillHelper(from: json(#"""
+        {"state": "working", "name": "gpu-box", "link": "ethernet", "node_id": "abcdef0123", "held": 58, "layers": 56,
+         "device": "NVIDIA RTX A6000", "memory": 51539607552, "on_battery": false,
+         "last_prompt": {"tokens": 32104, "seconds": 15.4, "at": 1763584000.5}, "out_of_memory": false, "since": 1763583000}
+        """#))
+        equal(ready?.name, "gpu-box", "helper name")
+        equal(ready?.held, 58, "layers held")
+        equal(ready?.used, 56, "layers the next prompt uses")
+        equal(ready?.linkName, "Ethernet", "link")
+        equal(ready?.isUp, true, "working is up")
+        equal(ready?.line, "Prefill helper gpu-box: reading a prompt · NVIDIA RTX A6000 · Ethernet · 56 of 58 layers", "card line")
+        equal(ready?.lastLine, "Last prompt with it 32,104 tok in 15.4 s (2085 tok/s)", "last prompt line")
+        var reading = ready!
+        reading.reading = true
+        equal(reading.line, "Prefill offloaded to gpu-box · NVIDIA RTX A6000 · Ethernet · 56 of 58 layers", "line while reading")
+
+        let offline = OMLX.prefillHelper(from: json(#"{"state": "offline", "node_id": "abcdef0123", "reason": "no route to host"}"#))
+        equal(offline?.name, "abcdef01", "an unnamed helper goes by its node")
+        equal(offline?.isUp, false, "offline isn't up")
+        equal(offline?.reason, "no route to host", "why")
+        expect(OMLX.prefillHelper(from: json(#"{"state": "unloaded"}"#)) == nil, "a model without a helper has none")
+        expect(OMLX.prefillHelper(from: json(#"{"state": "off"}"#)) == nil, "a helper turned off is none")
+
+        // The helper travels with a card's extras in the status report.
+        var extras = EngineExtras()
+        extras.prefillHelper = reading
+        let coded = try! JSONDecoder().decode(EngineExtras.self, from: JSONEncoder().encode(extras))
+        equal(coded.prefillHelper, reading, "helper survives the status report")
     }
 
     static func monitorTotals() {

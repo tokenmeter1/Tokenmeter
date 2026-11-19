@@ -214,6 +214,33 @@ Card {
                     }
                 }
             }
+            // A prefill helper on another machine (oMLX's Prefill Accelerator): lime while a prompt is read with it.
+            ColumnLayout {
+                id: helperRow
+                readonly property var helper: server.extras && server.extras.prefillHelper ? server.extras.prefillHelper : null
+                readonly property bool up: helper !== null && (helper.reading || helper.state === "ready" || helper.state === "working")
+                Layout.fillWidth: true; spacing: 2; visible: helper !== null
+                Label {
+                    Layout.fillWidth: true; elide: Text.ElideMiddle; font.pixelSize: 11
+                    font.bold: !!helperRow.helper && !!helperRow.helper.reading
+                    color: helperRow.up ? (helperRow.helper.reading ? card.tones.lime : palette.text) : card.tones.amber
+                    opacity: helperRow.up && !helperRow.helper.reading ? 0.75 : 1
+                    text: helperRow.helper ? "⇄ " + Format.helperLine(helperRow.helper) : ""
+                    HoverHandler { id: helperHover }
+                    ToolTip.visible: helperHover.hovered; ToolTip.delay: 600
+                    ToolTip.text: "oMLX's Prefill Accelerator: another machine runs this model's first layers for each long prompt and sends the result back. Prompts under 2,048 tokens, and prompts with images, are read here."
+                }
+                Label {
+                    Layout.fillWidth: true; font.pixelSize: 10; font.family: "monospace"; opacity: 0.6
+                    visible: text !== ""; text: helperRow.helper ? Format.helperLast(helperRow.helper) : ""
+                }
+                Label {
+                    Layout.fillWidth: true; font.pixelSize: 10; color: card.tones.amber; wrapMode: Text.Wrap
+                    visible: text !== ""
+                    text: !helperRow.helper ? "" : helperRow.helper.outOfMemory ? "A long prompt didn't fit in the helper's graphics memory; this machine finished it."
+                          : (!helperRow.up && helperRow.helper.reason ? helperRow.helper.reason : "")
+                }
+            }
             Label {
                 Layout.fillWidth: true; visible: card.finishes !== ""
                 font.pixelSize: 11; font.family: "monospace"; opacity: 0.8; elide: Text.ElideRight

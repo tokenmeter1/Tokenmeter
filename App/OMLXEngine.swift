@@ -45,6 +45,11 @@ final class OMLXEngine: InferenceEngine {
         var servedUntil: Date?
         /// When the server last said it keeps no usage history; it's asked again after a while.
         var servedMissing: Date?
+        /// When each model's prefill helper was last asked for, and when the server last said it has none.
+        var helpersRead: Date?
+        var helpersMissing: Date?
+        /// The helpers from the last time they were asked for, shown until the next.
+        var helpers: [String: PrefillHelper] = [:]
     }
 
     private var states: [String: State] = [:]
@@ -78,7 +83,11 @@ final class OMLXEngine: InferenceEngine {
                 } else {
                     askServed = .ifRequestsChangedFrom(state?.totals?.requests)
                 }
-                group.addTask { (target.key, await OMLX.read(target, activity: askActivity, served: askServed)) }
+                // Each model's prefill helper every 15 seconds, unless the server has none to tell of (asked again
+                // after 10 minutes); every poll while a prompt is read with one.
+                let helpersMissing = state?.helpersMissing.map { Date().timeIntervalSince($0) < 600 } ?? false
+                let askHelpers = !helpersMissing && (state?.helpersRead.map { Date().timeIntervalSince($0) > 15 } ?? true)
+                group.addTask { (target.key, await OMLX.read(target, activity: askActivity, served: askServed, helpers: askHelpers)) }
             }
             var results: [String: OMLX.Reading] = [:]
             for await (key, reading) in group { results[key] = reading }
@@ -119,11 +128,31 @@ final class OMLXEngine: InferenceEngine {
                 states[target.key, default: State()].activityDenied = nil
             }
             recordUsage(reading, for: target)
+            noteHelpers(reading, for: target)
             result += snapshots(for: target, reading: reading)
         }
         localPorts = ports
         // By server, then each server's models in the order oMLX lists them.
         snapshots = result.enumerated().sorted { ($0.element.port, $0.offset) < ($1.element.port, $1.offset) }.map(\.element)
+    }
+
+    /// Keeps the prefill helpers a reading brought; between askings, the last ones, with any a prompt is being
+    /// read with on this poll marked as such.
+    private func noteHelpers(_ reading: OMLX.Reading, for target: OMLX.Target) {
+        guard reading.activity != nil else { return }
+        if reading.helpersAsked {
+            states[target.key, default: State()].helpersRead = Date()
+            states[target.key, default: State()].helpersMissing = reading.helpersMissing ? Date() : nil
+            states[target.key, default: State()].helpers = reading.helpers
+        } else {
+            var kept = states[target.key]?.helpers ?? [:]
+            for key in kept.keys { kept[key]?.reading = false }
+            states[target.key, default: State()].helpers = kept.merging(reading.helpers) { old, new in
+                var helper = old
+                helper.reading = new.reading
+                return helper
+            }
+        }
     }
 
     /// The saved oMLX engines, plus the one this Mac's oMLX settings point at unless a saved one already covers it.
@@ -208,6 +237,7 @@ final class OMLXEngine: InferenceEngine {
             card.cardKey = model
             let activity = reading.activity?.models[model]
             if activity?.loading == true { card.status = .loading }
+            card.extras.prefillHelper = state?.helpers[model]
             if models.count == 1 {
                 fillTotals(&card, status, reading: reading)
             } else if perModel, let own = reading.modelStatus[model] {
@@ -391,6 +421,8 @@ enum OMLX {
         var size = 0.0
         var loading = false
         var contextUsedFraction: Double?
+        /// The prefill helper a prompt is being read with right now ("via <name>" on the prompt), if any.
+        var helper: String?
     }
 
     struct Activity: Equatable {
@@ -421,6 +453,12 @@ enum OMLX {
         /// Today's usage history, when it was asked for and answered; whether the server said it keeps none.
         var served: Served?
         var servedMissing = false
+        /// Each model's prefill helper (oMLX's Prefill Accelerator), when it was asked for and the model has one.
+        var helpers: [String: PrefillHelper] = [:]
+        /// The helper endpoint was asked for and answered for none of the models (Distributed Inference off, an
+        /// oMLX before 0.8, or a key that isn't the main one).
+        var helpersMissing = false
+        var helpersAsked = false
 
         /// The models loaded or loading: those `/api/status` lists, then any only the activity endpoint shows.
         var models: [String] {
@@ -493,7 +531,8 @@ enum OMLX {
         return served
     }
 
-    static func read(_ target: OMLX.Target, activity askActivity: Bool, served askServed: ServedAsk = .never) async -> Reading {
+    static func read(_ target: OMLX.Target, activity askActivity: Bool, served askServed: ServedAsk = .never,
+                     helpers askHelpers: Bool = false) async -> Reading {
         var reading = Reading()
         guard let health = await get(target, "/health", key: "", timeout: target.isLocal ? 1.5 : 3) else { return reading }
         reading.reachable = true
@@ -555,7 +594,60 @@ enum OMLX {
                 return found
             }
         }
+
+        // Each model's prefill helper: asked from time to time, and on every poll while a prompt is read with one.
+        let activityNow = reading.activity
+        let offloading = models.contains { activityNow?.models[$0]?.helper != nil }
+        if (askHelpers || offloading), reading.activity != nil, !models.isEmpty {
+            reading.helpersAsked = true
+            let answers = await withTaskGroup(of: (String, Int?, PrefillHelper?).self) { group in
+                for model in models {
+                    group.addTask {
+                        let id = model.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#"))) ?? model
+                        guard let response = await get(target, "/admin/api/prefill-helper/models/\(id)", key: target.apiKey, timeout: 3)
+                        else { return (model, nil, nil) }
+                        return (model, response.code, response.code == 200 ? response.json.flatMap(prefillHelper(from:)) : nil)
+                    }
+                }
+                var answers: [(String, Int?, PrefillHelper?)] = []
+                for await answer in group { answers.append(answer) }
+                return answers
+            }
+            for (model, _, helper) in answers { if let helper { reading.helpers[model] = helper } }
+            // Missing only when the server answered and refused every model (not when it didn't answer).
+            reading.helpersMissing = !answers.isEmpty && answers.allSatisfy { $0.1 != nil && $0.1 != 200 }
+        }
+        for model in models {
+            guard let name = reading.activity?.models[model]?.helper else { continue }
+            var helper = reading.helpers[model] ?? PrefillHelper(name: name)
+            if helper.name.isEmpty { helper.name = name }
+            helper.reading = true
+            reading.helpers[model] = helper
+        }
         return reading
+    }
+
+    /// A model's helper from `GET /admin/api/prefill-helper/models/{id}`; nil when the model has none ("unloaded",
+    /// "off") or the answer isn't one.
+    static func prefillHelper(from json: [String: Any]) -> PrefillHelper? {
+        guard let state = json["state"] as? String, !["unloaded", "off", ""].contains(state) else { return nil }
+        var helper = PrefillHelper()
+        helper.state = state
+        helper.name = json["name"] as? String ?? ""
+        helper.link = json["link"] as? String
+        helper.device = (json["device"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        helper.held = (json["held"] as? NSNumber)?.intValue
+        helper.used = (json["layers"] as? NSNumber)?.intValue
+        if let last = json["last_prompt"] as? [String: Any] {
+            helper.lastTokens = (last["tokens"] as? NSNumber)?.intValue
+            helper.lastSeconds = (last["seconds"] as? NSNumber)?.doubleValue
+            helper.lastAt = (last["at"] as? NSNumber)?.doubleValue
+        }
+        helper.outOfMemory = json["out_of_memory"] as? Bool == true
+        helper.reason = (json["reason"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        // A helper oMLX hasn't named yet still says which machine it is.
+        if helper.name.isEmpty, let node = json["node_id"] as? String { helper.name = String(node.prefix(8)) }
+        return helper
     }
 
     private static func activity(_ target: Target, ask: Bool) async -> (code: Int, json: [String: Any]?)? {
@@ -589,7 +681,7 @@ enum OMLX {
         return status
     }
 
-    private static func activity(from json: [String: Any]) -> Activity? {
+    static func activity(from json: [String: Any]) -> Activity? {
         guard let models = json["active_models"] as? [String: Any] else { return nil }
         var activity = Activity()
         activity.active = int(models["total_active_requests"])
@@ -610,6 +702,10 @@ enum OMLX {
             }
             for request in model["prefilling"] as? [[String: Any]] ?? [] {
                 one.prefillTPS += double(request["speed"])
+                if let detail = request["detail"] as? String, detail.hasPrefix("via "), one.helper == nil {
+                    let name = detail.dropFirst(4).trimmingCharacters(in: .whitespaces)
+                    if !name.isEmpty { one.helper = name }
+                }
                 let total = double(request["total"])
                 if total > 0 {
                     one.contextUsedFraction = max(one.contextUsedFraction ?? 0, min(1, double(request["processed"]) / total))
