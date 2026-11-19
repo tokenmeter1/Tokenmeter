@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "Format.js" as Format
 
 // The live monitor: totals across every server, GPU and throughput over time, a card per server, each server's
-// latest requests, named requests, coding agents, other machines, then this machine's own card. The same
+// latest requests, named requests, coding agents, then the machines, this one first. The same
 // layout as the Mac app's Monitor page.
 Flickable {
     id: page
@@ -497,24 +497,14 @@ Flickable {
 
         RowLayout {
             Layout.fillWidth: true; Layout.topMargin: 10
-            visible: backend.machines.length > 0
-            Label { text: "Other Machines"; font.pixelSize: 16; font.bold: true }
+            Label { text: "Machines"; font.pixelSize: 16; font.bold: true }
             Item { Layout.fillWidth: true }
-            Label { text: "Read from each machine's Tokenmeter status endpoint"; font.pixelSize: 11; opacity: 0.6 }
-        }
-        GridLayout {
-            Layout.fillWidth: true
-            visible: backend.machines.length > 0
-            columns: page.tiles
-            columnSpacing: 14; rowSpacing: 14
-            Repeater {
-                model: page.machineKeys.keys
-                MachineCard { Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; machine: backend.machineAt(modelData); nameOf: page.machineName }
+            Label {
+                visible: backend.machines.length > 0
+                text: "Others read from each machine's Tokenmeter status endpoint"; font.pixelSize: 11; opacity: 0.6
             }
         }
-
-        Label { text: "System"; font.pixelSize: 16; font.bold: true; Layout.topMargin: 10 }
-        // This machine as a card like the other machines', its network inside it.
+        // This machine first, then every machine added under Other Machines, each with its network inside it.
         GridLayout {
             Layout.fillWidth: true
             columns: page.tiles
@@ -527,8 +517,12 @@ Flickable {
                 onUsageRequested: page.usageRequested()
             }
             Repeater {
-                // Empty places so this machine's card is as wide as one of the other machines'.
-                model: Math.max(0, (backend.machines.length > 0 ? Math.min(page.tiles, backend.machines.length) : page.tiles) - 1)
+                model: page.machineKeys.keys
+                MachineCard { Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; machine: backend.machineAt(modelData); nameOf: page.machineName }
+            }
+            Repeater {
+                // With only this machine, an empty place beside it so its card isn't the page's whole width.
+                model: backend.machines.length === 0 ? Math.max(0, Math.min(2, page.tiles) - 1) : 0
                 Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
             }
         }

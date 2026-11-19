@@ -50,6 +50,30 @@ Flickable {
     readonly property var disk: stats && stats.disk ? stats.disk : null
     readonly property var network: stats && stats.network ? stats.network : null
     readonly property var points: report ? report.points || [] : []
+    // The machine's network from its status report: its cards, the round trip to machines it called, and oMLX's
+    // prefill helper at work. All of it read from traffic already flowing; Tokenmeter sends nothing to measure it.
+    readonly property var statusReport: serverId === "here" ? backend.snapshot : (backend.machineAt(serverId).report || null)
+    readonly property var system: statusReport && statusReport.system ? statusReport.system : ({})
+    readonly property var cards: system.network || []
+    readonly property var links: system.links || []
+    readonly property var sending: system.helperTraffic || []
+    readonly property var helped: {
+        var found = [], list = statusReport ? statusReport.servers || [] : []
+        for (var i = 0; i < list.length; i++) {
+            var helper = list[i].extras ? list[i].extras.prefillHelper : null
+            if (helper && helper.name) found.push({ model: list[i].model || list[i].engine, helper: helper })
+        }
+        return found.sort(function (a, b) { return (b.helper.reading ? 1 : 0) - (a.helper.reading ? 1 : 0) })
+    }
+    // The name a connected machine reports, for an address calls went to ("studio" for "192.168.1.242").
+    function machineName(host) {
+        for (var i = 0; i < backend.machines.length; i++) {
+            var m = backend.machines[i], address = String(m.address || "")
+            var bare = address.charAt(0) === "[" ? address.slice(1, address.indexOf("]")) : (address.split(":").length === 2 ? address.split(":")[0] : address)
+            if (bare.toLowerCase() === String(host).toLowerCase() && m.report && m.report.host) return m.report.host
+        }
+        return host
+    }
     readonly property bool coarse: span !== "minutes"
 
     function series(name, color, field) {
@@ -639,12 +663,12 @@ Flickable {
                 }
             }
 
-            // Disk and network
+            // Disk
             Card {
                 Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
                 ColumnLayout {
                     width: parent.width; spacing: 10
-                    Label { text: "Disk and Network"; font.bold: true; font.pixelSize: 14 }
+                    Label { text: "Disk"; font.bold: true; font.pixelSize: 14 }
                     Meter {
                         Layout.fillWidth: true; visible: page.disk !== null
                         title: "Free space where your home folder is" + (page.disk ? " (" + page.disk.path + ")" : "")
@@ -654,15 +678,134 @@ Flickable {
                     }
                     RowLayout {
                         spacing: 18
-                        Stat { title: "Disk Read"; value: page.disk ? page.rate(page.disk.readMBs) : "—" }
-                        Stat { title: "Disk Write"; value: page.disk ? page.rate(page.disk.writeMBs) : "—" }
-                        Stat { title: "Received"; value: page.network ? page.rate(page.network.receivedMBs) : "—" }
-                        Stat { title: "Sent"; value: page.network ? page.rate(page.network.sentMBs) : "—" }
+                        Stat { title: "Read"; value: page.disk ? page.rate(page.disk.readMBs) : "—" }
+                        Stat { title: "Write"; value: page.disk ? page.rate(page.disk.writeMBs) : "—" }
                     }
                     LineChart {
                         Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; suffix: ""
-                        series: [page.series("Read MB/s", page.tones.blue, "read"), page.series("Write MB/s", page.tones.pink, "write"),
-                                 page.series("Received MB/s", page.tones.indigo, "received"), page.series("Sent MB/s", page.tones.lilac, "sent")]
+                        series: [page.series("Read MB/s", page.tones.blue, "read"), page.series("Write MB/s", page.tones.pink, "write")]
+                        placeholder: "Collecting…"
+                    }
+                }
+            }
+
+            // Network, across the whole width: each card and how full its link is, the machines it talks to with
+            // their round trip and jitter, and oMLX's prefill offload when it is set up.
+            Card {
+                Layout.fillWidth: true; Layout.columnSpan: page.columns; Layout.alignment: Qt.AlignTop
+                ColumnLayout {
+                    width: parent.width; spacing: 12
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: "Network"; font.bold: true; font.pixelSize: 14 }
+                        Item { Layout.fillWidth: true }
+                        Label { text: "From traffic already flowing; nothing is sent only to measure"; font.pixelSize: 11; opacity: 0.55 }
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true; columns: page.columns; columnSpacing: 28; rowSpacing: 14
+                        // Cards
+                        ColumnLayout {
+                            Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; spacing: 10
+                            RowLayout {
+                                spacing: 18
+                                Stat { title: "Received"; value: page.network ? page.rate(page.network.receivedMBs) : "—"; valueSize: 20 }
+                                Stat { title: "Sent"; value: page.network ? page.rate(page.network.sentMBs) : "—"; valueSize: 20 }
+                            }
+                            Label { text: "Interfaces"; font.pixelSize: 11; font.weight: Font.DemiBold; opacity: 0.7; visible: page.cards.length > 0 }
+                            Repeater {
+                                model: page.cards
+                                Meter {
+                                    Layout.fillWidth: true
+                                    readonly property real link: (modelData.speedMbps || 0) * 125000
+                                    readonly property real busiest: Math.max(modelData.receivedPerSecond || 0, modelData.sentPerSecond || 0)
+                                    title: modelData.name + (Format.cardLink(modelData) ? "  ·  " + Format.cardLink(modelData) : "")
+                                        + (link > 0 ? "  ·  " + Math.round(busiest / link * 100) + "% of the link" : "")
+                                    value: "↓ " + Format.rate(modelData.receivedPerSecond) + "   ↑ " + Format.rate(modelData.sentPerSecond)
+                                    fraction: link > 0 ? busiest / link : 0
+                                    tint: link > 0 && busiest / link > 0.8 ? page.tones.amber : page.tones.indigo
+                                    HoverHandler { id: cardHover }
+                                    ToolTip.visible: cardHover.hovered; ToolTip.delay: 600
+                                    ToolTip.text: "Bytes a second through " + modelData.name + " since the last refresh, from the counters the system keeps for it. The bar is the busier direction against the link speed" + (link > 0 ? "." : ", which this card doesn't report.")
+                                }
+                            }
+                        }
+                        // Other machines and prefill offload
+                        ColumnLayout {
+                            Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; spacing: 8
+                            Label { text: "To other machines"; font.pixelSize: 11; font.weight: Font.DemiBold; opacity: 0.7 }
+                            Label {
+                                visible: page.links.length === 0; font.pixelSize: 11; opacity: 0.55; wrapMode: Text.Wrap; Layout.fillWidth: true
+                                text: "No calls to other machines in the last minute."
+                            }
+                            GridLayout {
+                                Layout.fillWidth: true; visible: page.links.length > 0
+                                columns: 4; columnSpacing: 16; rowSpacing: 5
+                                Label { text: "Machine"; font.pixelSize: 10; opacity: 0.5; Layout.fillWidth: true }
+                                Label { text: "Round trip"; font.pixelSize: 10; opacity: 0.5; Layout.alignment: Qt.AlignRight }
+                                Label { text: "Jitter"; font.pixelSize: 10; opacity: 0.5; Layout.alignment: Qt.AlignRight }
+                                Label { text: "Calls"; font.pixelSize: 10; opacity: 0.5; Layout.alignment: Qt.AlignRight }
+                                Repeater {
+                                    model: page.links.length * 4
+                                    Label {
+                                        readonly property var row: page.links[Math.floor(index / 4)]
+                                        readonly property int column: index % 4
+                                        Layout.fillWidth: column === 0; Layout.alignment: column === 0 ? Qt.AlignLeft : Qt.AlignRight
+                                        elide: Text.ElideRight; font.pixelSize: 12
+                                        font.family: column === 0 ? Qt.application.font.family : "monospace"
+                                        color: column === 2 && row.jitterMs > row.roundTripMs ? page.tones.amber : palette.windowText
+                                        text: column === 0 ? page.machineName(row.host) + (page.machineName(row.host) !== row.host ? "  (" + row.host + ")" : "")
+                                            : column === 1 ? Format.millis(row.roundTripMs)
+                                            : column === 2 ? Format.millis(row.jitterMs)
+                                            : String(row.calls || 0)
+                                        HoverHandler { id: linkHover }
+                                        ToolTip.visible: linkHover.hovered; ToolTip.delay: 600
+                                        ToolTip.text: "The fastest of the calls this machine's Tokenmeter already made to " + row.host + " in the last minute; jitter is how much slower the slower ones ran. Nothing is sent only to measure."
+                                    }
+                                }
+                            }
+                            Label {
+                                text: "Prefill offload"; font.pixelSize: 11; font.weight: Font.DemiBold; opacity: 0.7; Layout.topMargin: 6
+                                visible: page.helped.length > 0 || page.sending.length > 0
+                            }
+                            Repeater {
+                                model: page.helped
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 8
+                                    Rectangle { width: 8; height: 8; radius: 4; color: modelData.helper.reading ? page.tones.lime : page.tones.grey }
+                                    Label {
+                                        Layout.fillWidth: true; font.pixelSize: 12; elide: Text.ElideMiddle
+                                        text: (modelData.helper.reading ? "Reading prompts via " : "Helper ") + page.machineName(modelData.helper.name) + "  ·  " + modelData.model
+                                    }
+                                    Label {
+                                        font.pixelSize: 12; font.family: "monospace"
+                                        color: modelData.helper.reading ? page.tones.lime : palette.windowText
+                                        opacity: modelData.helper.reading ? 1 : 0.6
+                                        text: modelData.helper.reading && Format.has(modelData.helper.held)
+                                            ? (Format.has(modelData.helper.used) ? modelData.helper.used + "/" : "") + modelData.helper.held + " layers"
+                                            : Format.helperState(modelData.helper)
+                                    }
+                                    HoverHandler { id: helpedHover }
+                                    ToolTip.visible: helpedHover.hovered; ToolTip.delay: 600
+                                    ToolTip.text: Format.helperLine(modelData.helper) + (Format.helperLast(modelData.helper) ? "\n" + Format.helperLast(modelData.helper) : "")
+                                }
+                            }
+                            Repeater {
+                                model: page.sending
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 8
+                                    Rectangle { width: 8; height: 8; radius: 4; color: page.tones.lime }
+                                    Label { text: "Helping " + page.machineName(modelData.peer) + " read its prompts"; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
+                                    Label { text: "↑ " + Format.rate(modelData.sentPerSecond) + "  ↓ " + Format.rate(modelData.receivedPerSecond); font.pixelSize: 12; font.family: "monospace"; color: page.tones.lime }
+                                    HoverHandler { id: sendHover }
+                                    ToolTip.visible: sendHover.hovered; ToolTip.delay: 600
+                                    ToolTip.text: "What the oMLX prefill helper on this machine sends to the Mac it helps, from the byte counts the kernel keeps for its open connections (ports 8851 and 8852)."
+                                }
+                            }
+                        }
+                    }
+                    LineChart {
+                        Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; suffix: ""
+                        series: [page.series("Received MB/s", page.tones.indigo, "received"), page.series("Sent MB/s", page.tones.lilac, "sent")]
                         placeholder: "Collecting…"
                     }
                 }
