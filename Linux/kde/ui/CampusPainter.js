@@ -5,7 +5,7 @@
 // and the labels. It is the same drawing, stroke for stroke, as App/CampusPainter.swift makes on the Mac, from
 // the same scene, so a change to one belongs in the other.
 
-var C = { background: "#101522", surface: "#1A2334", violet: "#9675FF", blue: "#48B8FF", pink: "#F07FD2", green: "#42D6A4",
+var C = { background: "#101522", surface: "#1A2334", violet: "#9675FF", blue: "#48B8FF", pink: "#F07FD2", lime: "#D4F24A", green: "#42D6A4",
           amber: "#FFB45C", red: "#FF6378", grey: "#6C7A94", ink: "#E8EDF7", muted: "#93A0BA" }
 
 function tone(name) { return C[name] !== undefined ? C[name] : C.grey }
@@ -67,6 +67,21 @@ function buildingAt(scene, view, mx, my) {
     var sorted = scene.buildings.slice().sort(function (a, b) { return (b.x + b.y) - (a.x + a.y) })
     for (var i = 0; i < sorted.length; i++) {
         if (holds(view, sorted[i].block, sorted[i].art === "desks" ? 0.7 : 0, mx, my)) return sorted[i]
+    }
+    return null
+}
+
+// The prefill helper's tiles a point is on: within a few points of the road they run along.
+function courierAt(scene, view, mx, my) {
+    var list = scene.couriers || [], reach = Math.max(7, view.tile * 0.3)
+    for (var i = 0; i < list.length; i++) {
+        var path = list[i].path
+        for (var j = 0; j + 1 < path.length; j++) {
+            var a = point(view, path[j].x, path[j].y), b = point(view, path[j + 1].x, path[j + 1].y)
+            var dx = b[0] - a[0], dy = b[1] - a[1], span = dx * dx + dy * dy
+            var t = span > 0 ? Math.min(1, Math.max(0, ((mx - a[0]) * dx + (my - a[1]) * dy) / span)) : 0
+            if (Math.hypot(mx - (a[0] + t * dx), my - (a[1] + t * dy)) <= reach) return list[i]
+        }
     }
     return null
 }
@@ -490,6 +505,21 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         windows(b, false, C.blue, 2)
     }
 
+    // A prefill helper: lime windows, lit while it reads a prompt, and a dish on the roof.
+    function helper(f) {
+        var b = f.block, reading = f.state === "working"
+        windows(b, reading, C.lime, 3)
+        if (f.entryFront) {
+            var u = (f.entry.x - b.x) / b.w
+            poly(wallLeft(b, u - 0.08, u + 0.08, 0, 0.7), rgba(C.lime, reading ? 0.7 : 0.25))
+        }
+        var foot = P(b.x + b.w * 0.5, b.y + b.d * 0.5, b.h), mast = P(b.x + b.w * 0.5, b.y + b.d * 0.5, b.h + 0.45)
+        line([foot, mast], "#44547A", 1.5)
+        var rx = U * 0.36
+        oval(mast[0], mast[1], rx, rx * 0.55, rgba(C.lime, reading ? 0.55 : 0.18), rgba(C.lime, reading ? 0.95 : 0.4), 1.2)
+        if (reading) glow(mast, U * 1.1, C.lime, 0.28 + 0.1 * Math.sin(clock * 2.2))
+    }
+
     // One model's building, in the form its engine's reports allow.
     function drawBuilding(f) {
         var b = f.block, colour = tone(f.tone)
@@ -509,6 +539,7 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
             if (f.art === "core") core(f)
             else if (f.art === "windows") loaded(f)
             else if (f.art === "gauge") loading(f)
+            else if (f.art === "helper") helper(f)
         }
         if (f.id === opened || f.id === hovered) {
             poly(roof(b), null, rgba(C.blue, 0.95), 2)
@@ -530,6 +561,34 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
             var fade = Math.min(1, travelled * 2.5, (whole - travelled) * 1.2)
             glow(p, U * 0.24, C.pink, 0.55 * fade)
             dot(p, 1.6, rgba("#FFE0F5", fade))
+        }
+    }
+
+    // Whether a point is on a machine's ground rather than between machines, where the links run lower.
+    function onGround(x, y) {
+        for (var n = 0; n < scene.plots.length; n++) {
+            var g = scene.plots[n]
+            if (x >= g.x - 0.01 && x <= g.x + g.width + 0.01 && y >= g.y - 0.01 && y <= g.y + g.depth + 0.01) return true
+        }
+        return false
+    }
+
+    // A prefill helper at work: lime tiles along the roads from the helper to the model's door, as many and as
+    // fast as the prompt tokens being read a second.
+    function courier(k) {
+        var path = k.path, whole = pathLength(path), i
+        if (path.length < 2 || whole <= 0 || !(k.dots > 0)) return
+        for (i = 0; i + 1 < path.length; i++) {
+            var z0 = onGround((path[i].x + path[i + 1].x) / 2, (path[i].y + path[i + 1].y) / 2) ? 0.02 : -0.38
+            line([P(path[i].x, path[i].y, z0), P(path[i + 1].x, path[i + 1].y, z0)], rgba(C.lime, 0.12), U * 0.1)
+        }
+        for (i = 0; i < k.dots; i++) {
+            var travelled = (clock * k.speed + i * whole / k.dots) % whole
+            var spot = along(path, travelled), s = 0.13, z = onGround(spot[0], spot[1]) ? 0.07 : -0.33
+            var fade = Math.min(1, travelled * 2.5, (whole - travelled) * 1.2)
+            glow(P(spot[0], spot[1], z), U * 0.3, C.lime, 0.4 * fade)
+            poly([P(spot[0] - s, spot[1] - s, z), P(spot[0] + s, spot[1] - s, z), P(spot[0] + s, spot[1] + s, z),
+                  P(spot[0] - s, spot[1] + s, z)], rgba(C.lime, fade), rgba(C.background, 0.7 * fade), 0.6)
         }
     }
 
@@ -783,6 +842,7 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         for (j = 0; j < scene.plots[i].lamps.length; j++) drawLamp(scene.plots[i].lamps[j], scene.plots[i].online)
     }
     for (i = 0; i < scene.buildings.length; i++) flow(scene.buildings[i])
+    for (i = 0; i < (scene.couriers || []).length; i++) courier(scene.couriers[i])
 
     // Everything that stands up, from the back of the campus to the front.
     var standing = []

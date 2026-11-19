@@ -162,6 +162,10 @@ enum Topology {
                         && ($0.model.isEmpty || $0.model == server.model) }.count
                     if findings > 0 { parts.append("\(findings) finding\(findings == 1 ? "" : "s") open") }
                     else if coverage.applicable > 0, coverage.visible * 2 < coverage.applicable { parts.append("limited view") }
+                    // oMLX's Prefill Accelerator: the machine that reads the first layers of its prompts.
+                    if let helper = server.extras?.prefillHelper, !helper.name.isEmpty {
+                        parts.append(helper.reading ? "prefill via \(helper.name)" : "helper \(helper.name)")
+                    }
                     map.nodes.append(Node(id: modelID, kind: "model", title: server.model,
                                           detail: parts.isEmpty ? "loaded" : parts.joined(separator: " · "),
                                           x: TopologyMap.modelX, y: y + Double(index) * TopologyMap.pitch, width: TopologyMap.modelWidth))

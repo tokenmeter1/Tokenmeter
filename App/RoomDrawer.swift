@@ -72,7 +72,67 @@ enum RoomDrawers {
         drawers += campus.plots.map {
             machine($0, facilities: campus.facilities(on: $0.id), findings: findings, frames: frames, now: now)
         }
+        // A prefill helper whose machine is on the campus has a building, so it has a drawer.
+        let sites = CampusScene.helperSites(campus)
+        drawers += sites.filter { !$0.plot.isEmpty }.map { helper($0, on: plots[$0.plot]) }
+        for index in drawers.indices where drawers[index].kind == "facility" {
+            guard let facility = campus.facilities.first(where: { $0.id == drawers[index].id }),
+                  let paired = facility.helper else { continue }
+            let site = sites.first { $0.serves.contains { $0.id == facility.id } }
+            drawers[index].sections.insert(helperSection(paired, opens: site.map { $0.plot.isEmpty ? "" : $0.id } ?? "",
+                                                         machine: site.flatMap { plots[$0.plot]?.name }),
+                                           at: min(2, drawers[index].sections.count))
+        }
         return drawers
+    }
+
+    // MARK: A prefill helper
+
+    /// The drawer of a machine reading the first layers of prompts for models on another machine.
+    static func helper(_ site: CampusScene.HelperSite, on plot: PlotState?) -> RoomDrawer {
+        let helper = site.helper
+        var drawer = RoomDrawer(id: site.id, kind: "helper", title: "Prefill helper · \(site.name)",
+                                subtitle: "oMLX Prefill Accelerator · \(plot?.name ?? site.name)",
+                                state: helper.line, tone: helper.reading ? "lime" : helper.isUp ? "green" : "grey")
+        if helper.outOfMemory { drawer.badges.append("Out of memory") }
+        if let reason = helper.reason, !reason.isEmpty { drawer.trouble = reason }
+        drawer.sections = [helperSection(helper, opens: "", machine: plot?.name)]
+        var serves = DrawerSection(id: "serves", title: "Reads prompts for")
+        serves.note = "oMLX on these machines sends the first layers of each long prompt here. Prompts under 2,048 tokens, and prompts with images, stay on their own machine."
+        serves.rows = site.serves.map { facility in
+            DrawerRow(name: facility.modules.first?.model ?? facility.engine,
+                      text: facility.helper?.reading == true ? "Reading now" : facility.machine,
+                      tone: facility.helper?.reading == true ? "lime" : "ink", detail: facility.machine, opens: facility.id)
+        }
+        drawer.sections.append(serves)
+        return drawer
+    }
+
+    /// What oMLX says about a prefill helper, and what it doesn't.
+    static func helperSection(_ helper: PrefillHelper, opens: String, machine: String?) -> DrawerSection {
+        var section = DrawerSection(id: "helper", title: "Prefill helper")
+        section.note = "Another machine reads the first layers of each long prompt and sends what they made back as it goes. oMLX reports the helper's state and its last prompt, not how long each part took."
+        func row(_ name: String, _ text: String?, tone: String = "ink", detail: String = "") -> DrawerRow {
+            guard let text, !text.isEmpty else {
+                return DrawerRow(name: name, text: "—", tone: "grey", known: false, detail: "oMLX doesn't say.")
+            }
+            return DrawerRow(name: name, text: text, tone: tone, detail: detail)
+        }
+        section.rows = [DrawerRow(name: "Helper", text: helper.name, tone: "lime",
+                                  detail: machine.map { "Runs on \($0)." } ?? "Its machine isn't on the campus.", opens: opens),
+                        row("State", helper.stateWords, tone: helper.reading ? "lime" : helper.isUp ? "green" : "amber",
+                            detail: helper.reason ?? ""),
+                        row("Graphics", helper.device),
+                        row("Joined by", helper.linkName),
+                        row("Layers", helper.held.map { held in helper.used.map { "\($0) of \(held)" } ?? "\(held)" }, tone: "lime",
+                            detail: "Layers the helper reads; this machine reads the rest and keeps the whole cache."),
+                        row("Last prompt", helper.lastLine, tone: "lime",
+                            detail: helper.lastAt.map { "At \(clock(Date(timeIntervalSince1970: $0)))." } ?? "")]
+        if helper.outOfMemory {
+            section.rows.append(DrawerRow(name: "Memory", text: "Ran out", tone: "amber",
+                                          detail: "A prompt went past the helper's graphics memory and was finished here."))
+        }
+        return section
     }
 
     // MARK: One engine

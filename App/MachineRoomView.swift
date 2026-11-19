@@ -70,6 +70,8 @@ struct MachineRoomView: View {
         /// Inside a building: a desk, a courier or a piece of equipment. `desk` is the desk's number when it
         /// is one Gizmo can be sent to, else -1.
         case part(title: String, sub: String, rows: [[String]], foot: String, desk: Int, at: CGPoint)
+        /// A prefill helper's lime tiles on the road.
+        case tiles(CampusScene.Courier, at: CGPoint)
     }
 
     /// A building or a connected machine picked up to be moved, or the one it would trade places with.
@@ -335,6 +337,8 @@ struct MachineRoomView: View {
         }
         if let building = view.building(at: at, in: scene) {
             hover = .building(building, at: point)
+        } else if let courier = view.courier(at: at, in: scene) {
+            hover = .tiles(courier, at: point)
         } else if let plot = view.plot(at: at, in: scene) {
             hover = .plot(plot, at: point)
         } else {
@@ -515,7 +519,10 @@ struct MachineRoomView: View {
         let view = CampusProjection(scene: scene, width: size.width, height: size.height)
         let at = (x: Double(point.x), y: Double(point.y))
         if let building = view.building(at: at, in: scene) {
-            guard scene.buildings.contains(where: { $0.plot == building.plot && $0.id != building.id }) else { return nil }
+            // A prefill helper stands where its machine has room; it isn't one of the owner's buildings to move.
+            guard !building.id.hasPrefix("helper|"),
+                  scene.buildings.contains(where: { $0.plot == building.plot && $0.id != building.id && !$0.id.hasPrefix("helper|") })
+            else { return nil }
             return Lifted(id: building.id, name: building.model, building: true, plot: building.plot)
         }
         guard let plot = view.plot(at: at, in: scene), plot.remote,
@@ -529,7 +536,7 @@ struct MachineRoomView: View {
         let at = (x: Double(point.x), y: Double(point.y))
         let building = view.building(at: at, in: scene)
         if lifted.building {
-            guard let building, building.plot == lifted.plot, building.id != lifted.id else { return nil }
+            guard let building, building.plot == lifted.plot, building.id != lifted.id, !building.id.hasPrefix("helper|") else { return nil }
             return Lifted(id: building.id, name: building.model, building: true, plot: building.plot)
         }
         let plot = building.flatMap { found in scene.plots.first { $0.id == found.plot } } ?? view.plot(at: at, in: scene)
@@ -587,6 +594,9 @@ struct MachineRoomView: View {
                  stageWidth: stageWidth)
         case .part(let title, let sub, let rows, let foot, _, let point):
             partCard(title: title, sub: sub, rows: rows, foot: foot, at: point, stageWidth: stageWidth)
+        case .tiles(let courier, let point):
+            partCard(title: courier.title, sub: courier.sub, rows: courier.rows, foot: courier.foot, at: point,
+                     stageWidth: stageWidth)
         case .guide(let point, let stage):
             // Its card goes when it has walked on from under the pointer.
             TimelineView(.periodic(from: began, by: 0.25)) { timeline in
@@ -782,6 +792,10 @@ struct MachineRoomView: View {
         case .plot(let plot, _): opened = opened == plot.id ? "" : plot.id
         // Inside a building a click on a desk sends Gizmo there, and a second one lets it go.
         case .part(_, _, _, _, let desk, _): if desk >= 0 { pinned = pinned == desk ? nil : desk }
+        // The tiles open the helper's drawer, or the model's when the helper's machine isn't on the campus.
+        case .tiles(let courier, _):
+            let wanted = courier.from.isEmpty ? courier.id : courier.from
+            opened = opened == wanted ? "" : wanted
         // A click on Gizmo asks it for the Doctor's finding.
         case .guide(let point, let stage):
             if guideUnder(point, stage: stage, clock: Date().timeIntervalSince(began)) {

@@ -138,6 +138,7 @@ struct CampusPainter {
         for plot in scene.plots { draw(ground: plot) }
         for plot in scene.plots { for lamp in plot.lamps { draw(lamp: lamp, lit: plot.online) } }
         for building in scene.buildings { flow(building) }
+        for courier in scene.couriers { draw(courier) }
 
         // Everything that stands up, from the back of the campus to the front.
         var standing: [(depth: Double, draw: (inout CampusPainter) -> Void)] = []
@@ -388,6 +389,7 @@ struct CampusPainter {
             case "core": core(building)
             case "windows": loaded(building)
             case "gauge": loading(building)
+            case "helper": helper(building)
             default: break
             }
         }
@@ -472,6 +474,25 @@ struct CampusPainter {
         dot(tip, 2.4, RoomColor(RoomPalette.muted, 0.5 + blink * 0.5))
     }
 
+    /// A prefill helper: lime windows, lit while it reads a prompt, and a dish on the roof facing the way its
+    /// work goes.
+    private mutating func helper(_ building: CampusScene.Building) {
+        let b = building.block
+        let reading = building.state == "working"
+        windows(b, lit: reading, RoomPalette.lime, seed: 3)
+        if building.entryFront {
+            let u = (building.entry.x - b.x) / b.w
+            poly(wallLeft(b, u - 0.08, u + 0.08, 0, 0.7), RoomColor(RoomPalette.lime, reading ? 0.7 : 0.25))
+        }
+        let foot = at(b.x + b.w * 0.5, b.y + b.d * 0.5, b.h), mast = at(b.x + b.w * 0.5, b.y + b.d * 0.5, b.h + 0.45)
+        line([foot, mast], RoomColor("#44547A"), width: 1.5)
+        let rx = unit * 0.36
+        inks.append(.oval(center: mast, rx: rx, ry: rx * 0.55, fill: RoomColor(RoomPalette.lime, reading ? 0.55 : 0.18),
+                          stroke: RoomColor(RoomPalette.lime, reading ? 0.95 : 0.4), width: 1.2))
+        guard reading else { return }
+        glow(mast, unit * 1.1, RoomPalette.lime, 0.28 + 0.1 * sin(clock * 2.2))
+    }
+
     /// A model being loaded: a gauge that fills, with no figure, because engines don't report how far along.
     private mutating func loading(_ building: CampusScene.Building) {
         let b = building.block
@@ -500,6 +521,34 @@ struct CampusPainter {
             let fade = min(1, travelled * 2.5, (whole - travelled) * 1.2)
             glow(point, unit * 0.24, RoomPalette.pink, 0.55 * fade)
             dot(point, 1.6, RoomColor("#FFE0F5", fade))
+        }
+    }
+
+    /// Whether a point is on a machine's ground rather than between machines, where the links run lower.
+    private func onGround(_ spot: CampusScene.Spot) -> Bool {
+        scene.plots.contains { spot.x >= $0.x - 0.01 && spot.x <= $0.x + $0.width + 0.01 && spot.y >= $0.y - 0.01 && spot.y <= $0.y + $0.depth + 0.01 }
+    }
+
+    /// A prefill helper at work: lime tiles along the roads from the helper to the model's door, as many and as
+    /// fast as the prompt tokens being read a second.
+    private mutating func draw(_ courier: CampusScene.Courier) {
+        let path = courier.path, whole = Self.length(path)
+        guard path.count > 1, whole > 0, courier.dots > 0 else { return }
+        for (from, to) in zip(path, path.dropFirst()) {
+            let middle = CampusScene.Spot(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2)
+            let z = onGround(middle) ? 0.02 : -0.38
+            line([at(from.x, from.y, z), at(to.x, to.y, z)], RoomColor(RoomPalette.lime, 0.12), width: unit * 0.1)
+        }
+        for index in 0..<courier.dots {
+            let travelled = (clock * courier.speed + Double(index) * whole / Double(courier.dots))
+                .truncatingRemainder(dividingBy: whole)
+            let spot = Self.along(path, travelled), size = 0.13
+            let z = onGround(spot) ? 0.07 : -0.33
+            let fade = min(1, travelled * 2.5, (whole - travelled) * 1.2)
+            glow(at(spot.x, spot.y, z), unit * 0.3, RoomPalette.lime, 0.4 * fade)
+            poly([at(spot.x - size, spot.y - size, z), at(spot.x + size, spot.y - size, z),
+                  at(spot.x + size, spot.y + size, z), at(spot.x - size, spot.y + size, z)],
+                 RoomColor(RoomPalette.lime, fade), RoomColor(RoomPalette.background, 0.7 * fade), width: 0.6)
         }
     }
 

@@ -26,6 +26,7 @@ enum RoomPalette {
         case "violet": return violet
         case "blue": return blue
         case "pink": return pink
+        case "lime": return lime
         case "green": return green
         case "amber": return amber
         case "red": return red
@@ -216,6 +217,26 @@ struct CampusScene: Encodable, Equatable {
         var ok: Bool
     }
 
+    /// A prefill helper at work: lime tiles along the roads from the machine reading the first layers of a
+    /// prompt to the building of the model it reads them for. Drawn only while oMLX names the helper on a
+    /// prompt being read, so a still road means no prompt is being read with it.
+    struct Courier: Encodable, Equatable, Identifiable {
+        /// The model's building.
+        var id: String
+        /// The helper's own building, or empty when the helper's machine isn't on the campus and the tiles come
+        /// in from off the model's machine.
+        var from: String
+        var path: [Spot]
+        var dots: Int
+        /// Tiles a second.
+        var speed: Double
+        /// The hover card: "Prefill via gpu-box", "gpu-box → Mac Studio · Ethernet", then figure and words rows.
+        var title: String
+        var sub: String
+        var rows: [[String]]
+        var foot: String
+    }
+
     /// One figure in the strip above the campus: "7 requests being answered".
     struct Total: Encodable, Equatable {
         /// The dot's colour; empty for no dot.
@@ -242,6 +263,8 @@ struct CampusScene: Encodable, Equatable {
     var plots: [Plot] = []
     var buildings: [Building] = []
     var links: [Link] = []
+    /// Prefill helpers reading prompts right now, each on its way to the model it helps.
+    var couriers: [Courier] = []
     var totals: [Total] = []
     var legend: [LegendItem] = []
     /// What Gizmo says: the most serious finding and its fix, or that all is well.
@@ -262,6 +285,7 @@ struct CampusScene: Encodable, Equatable {
                               LegendItem(tone: "blue", label: "The stream shows speed, not a token count"),
                               LegendItem(tone: "pink", label: "Pink coming in: prompts, faster while being read"),
                               LegendItem(tone: "green", label: "A tower is the machine: its bars are its load"),
+                              LegendItem(tone: "lime", label: "Lime: a helper machine reading the first layers of a prompt"),
                               LegendItem(tone: "grey", label: "Dashed and dark: not running")]
 
     /// Desks drawn at most; a building with more says the real number in its caption.
@@ -325,8 +349,11 @@ extension CampusScene {
         scene.mechanic = mechanic
         scene.legend = legendItems
 
+        // A prefill helper whose machine is on the campus stands there as a building of its own.
+        let sites = helperSites(campus)
         var planned = campus.plots.enumerated().map { index, plot in
-            plan(plot, campus.facilities(on: plot.id), behind: index % 2 == 1,
+            plan(plot, campus.facilities(on: plot.id) + sites.filter { $0.plot == plot.id }.map { helperFacility($0, on: plot, now: campus.at) },
+                 behind: index % 2 == 1,
                  leads: index == 0 || index + 1 < campus.plots.count, now: campus.at)
         }
 
@@ -398,9 +425,15 @@ extension CampusScene {
 
         scene.plots = planned.map(\.plot)
         scene.buildings = planned.flatMap(\.buildings)
+        for index in scene.buildings.indices {
+            guard let site = sites.first(where: { $0.id == scene.buildings[index].id }) else { continue }
+            dress(&scene.buildings[index], as: site)
+        }
+        scene.couriers = couriers(sites, campus: campus, scene: scene)
+        if sites.isEmpty { scene.legend.removeAll { $0.tone == "lime" } }
         scene.totals = totals(campus)
         scene.moving = scene.buildings.contains { $0.state == "working" || $0.state == "loading" || $0.queue > 0 || $0.inflowDots > 0 }
-            || scene.plots.contains { $0.online }
+            || scene.plots.contains { $0.online } || !scene.couriers.isEmpty
         scene.guide = CampusGuide.of(scene)
         return scene
     }
@@ -788,6 +821,7 @@ extension CampusScene {
     /// Which building an engine's reports allow: desks need its request count, a core its speed, and windows
     /// are what is left when it says only that a model is loaded.
     static func art(_ facility: FacilityState) -> String {
+        if facility.kind == helperKind { return facility.isUp ? "helper" : "dark" }
         guard facility.isUp else { return facility.connection == "loading" ? "gauge" : "dark" }
         if facility.active.known { return "desks" }
         return facility.throughput.known ? "core" : "windows"
@@ -814,6 +848,7 @@ extension CampusScene {
             return (max(2.6, 1.05 * Double(columns) + 0.2), rows == 2 ? 2.7 : 2.9, 0.55)
         case "core": return (3.6, 2.2, 2.0)
         case "windows": return (2.6, 2.4, 1.5)
+        case "helper": return (2.4, 2.0, 1.3)
         case "gauge": return (2.7, 2.1, 1.7)
         default: return (2.4, 1.3, 1.3)
         }
@@ -881,6 +916,9 @@ extension CampusScene {
             }
         }
         var parts = [facility.engine]
+        if let helper = facility.helper, helper.reading {
+            parts.append("prefill via \(helper.name)")
+        }
         if facility.active.known {
             if facility.desks.known, let limit = facility.desks.value, limit > 0 {
                 parts.append("\(active)/\(limit) busy")
@@ -959,6 +997,11 @@ extension CampusScene {
                 "\(Int(($0 * 100).rounded()))% of the prompt"
             })
         }
+        if let helper = facility.helper {
+            found.append(Meter(name: "Prefill helper", text: helper.reading ? "Reading via \(helper.name)" : "\(helper.name): \(helper.stateWords.lowercased())",
+                               fill: nil, tone: helper.reading ? "lime" : helper.isUp ? "green" : "amber", known: true,
+                               detail: helper.line))
+        }
         return found
     }
 
@@ -1000,6 +1043,245 @@ extension CampusScene {
     static func speed(_ flow: Double) -> Double {
         guard flow > 0.05 else { return 0 }
         return 0.9 + min(1.8, flow / 80)
+    }
+}
+
+// MARK: - Prefill helpers
+
+extension CampusScene {
+    /// The kind a prefill helper's own building is laid out as.
+    static let helperKind = "omlx-helper"
+
+    /// A machine reading the first layers of prompts for one or more models (oMLX's Prefill Accelerator).
+    struct HelperSite: Equatable {
+        /// "helper|<plot>|<name>": the building's id, and its drawer's.
+        var id: String
+        var name: String
+        /// The plot of the machine it runs on, or empty when that machine isn't on the campus.
+        var plot: String
+        var helper: PrefillHelper
+        /// The models it is paired with.
+        var serves: [FacilityState]
+    }
+
+    /// A machine name with the case, the punctuation and a home network's suffix taken off, so "Gpu-Box",
+    /// "gpu-box.local" and "GPUBOX" are the same machine.
+    static func plainName(_ name: String) -> String {
+        var name = name.lowercased()
+        for suffix in [".local", ".lan", ".home", ".localdomain", ".home.arpa"] where name.hasSuffix(suffix) {
+            name.removeLast(suffix.count)
+        }
+        return String(String.UnicodeScalarView(name.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }))
+    }
+
+    /// The plot of the machine a helper runs on: the one whose name or address is the helper's name. Never the
+    /// model's own machine, and none when no machine on the campus has that name.
+    static func helperPlot(_ name: String, besides own: String, in plots: [PlotState]) -> PlotState? {
+        let wanted = plainName(name)
+        guard !wanted.isEmpty else { return nil }
+        let host = { (id: String) in plainName(id.split(separator: ":").first.map(String.init) ?? id) }
+        return plots.first { $0.id != own && (plainName($0.name) == wanted || host($0.id) == wanted) }
+            ?? plots.first { plot in
+                guard plot.id != own else { return false }
+                let named = plainName(plot.name)
+                return min(named.count, wanted.count) >= 4 && (named.hasPrefix(wanted) || wanted.hasPrefix(named))
+            }
+    }
+
+    /// Every prefill helper paired with a model on the campus, one per helper and machine.
+    static func helperSites(_ campus: CampusState) -> [HelperSite] {
+        var sites: [HelperSite] = []
+        for facility in campus.facilities {
+            guard let helper = facility.helper, !helper.name.isEmpty else { continue }
+            let plot = helperPlot(helper.name, besides: facility.machineID, in: campus.plots)?.id ?? ""
+            let id = "helper|\(plot)|\(plainName(helper.name))"
+            if let index = sites.firstIndex(where: { $0.id == id }) {
+                sites[index].serves.append(facility)
+                // The one reading a prompt says most about it.
+                if helper.reading, !sites[index].helper.reading { sites[index].helper = helper }
+            } else {
+                sites.append(HelperSite(id: id, name: helper.name, plot: plot, helper: helper, serves: [facility]))
+            }
+        }
+        return sites
+    }
+
+    /// The helper as a facility of the machine it runs on, so that machine's plot makes room for it.
+    static func helperFacility(_ site: HelperSite, on plot: PlotState, now: Date) -> FacilityState {
+        func none<Value>() -> Reading<Value> { .missing(.notApplicable, at: now) }
+        var facility = FacilityState(id: site.id, group: site.id, machineID: plot.id, machine: plot.name,
+                                     engine: "oMLX prefill helper", kind: helperKind, endpoint: "",
+                                     connection: site.helper.isUp && plot.online ? "online" : "offline",
+                                     lastSeen: nil, active: none(), desks: none(), waiting: none(), served: none(),
+                                     throughput: none(), promptThroughput: none(), memoryGB: none(), contextUsed: none(),
+                                     cacheShare: none())
+        facility.helper = site.helper
+        return facility
+    }
+
+    /// What the helper's building says: what it is doing and for which model, with no stream of its own.
+    private static func dress(_ building: inout Building, as site: HelperSite) {
+        let helper = site.helper
+        let models = site.serves.map { $0.modules.first?.model ?? $0.engine }
+        let reading = site.serves.first { $0.helper?.reading == true }
+        let up = building.art == "helper"
+        building.engine = "oMLX helper"
+        building.model = "Prefill helper"
+        building.state = !up ? "dark" : helper.reading ? "working" : "idle"
+        building.tone = !up ? "grey" : helper.reading ? "lime" : "green"
+        building.lit = helper.reading ? 1 : up ? 0.45 : 0.12
+        building.activityUnknown = false
+        building.queue = -1
+        building.desks = 0
+        building.busy = 0
+        building.stream = 0
+        building.streamDots = 0
+        building.inflowDots = 0
+        building.path = []
+        building.inPath = []
+        let target = reading.map { $0.modules.first?.model ?? $0.engine } ?? models.first ?? ""
+        let place = (reading ?? site.serves.first)?.machine ?? ""
+        building.line = up ? "oMLX helper · " + (helper.reading ? "reading for \(place)" : helper.stateWords.lowercased())
+            : "oMLX helper · \(helper.stateWords.lowercased())"
+        building.caption = helper.reading ? "Reading the first layers of a prompt for \(target) on \(place)"
+            : "\(helper.stateWords) · paired with \(models.joined(separator: ", "))"
+        building.meters = helperMeters(helper, models: models, machine: place)
+        building.badges = helper.outOfMemory ? ["Out of memory"] : []
+    }
+
+    /// The helper's figures, for its hover card: only what oMLX reports.
+    static func helperMeters(_ helper: PrefillHelper, models: [String], machine: String) -> [Meter] {
+        func row(_ name: String, _ text: String?, tone: String = "ink", detail: String = "") -> Meter {
+            guard let text, !text.isEmpty else {
+                return Meter(name: name, text: "—", fill: nil, tone: "grey", known: false, detail: "oMLX doesn't say.")
+            }
+            return Meter(name: name, text: text, fill: nil, tone: tone, known: true, detail: detail)
+        }
+        var found = [row("State", helper.stateWords, tone: helper.reading ? "lime" : helper.isUp ? "green" : "amber",
+                         detail: helper.reason ?? "From oMLX's prefill helper status."),
+                     row("Helps", models.joined(separator: ", "), detail: machine.isEmpty ? "" : "On \(machine)."),
+                     row("Graphics", helper.device),
+                     row("Joined by", helper.linkName, detail: "How oMLX says the helper reaches the Mac."),
+                     row("Layers", helper.held.map { held in helper.used.map { "\($0) of \(held)" } ?? "\(held)" },
+                         tone: "lime", detail: "Layers the helper reads; the Mac reads the rest and keeps the cache.")]
+        if let speed = helper.lastSpeed, let tokens = helper.lastTokens {
+            found.append(row("Last prompt", String(format: "%@ tok · %.0f tok/s", grouped(tokens), speed), tone: "lime",
+                             detail: helper.lastLine ?? ""))
+        }
+        if helper.outOfMemory {
+            found.append(row("Memory", "Ran out", tone: "amber", detail: "A prompt went past the helper's graphics memory and was finished on the Mac."))
+        }
+        return found
+    }
+
+    static func grouped(_ count: Int) -> String {
+        NumberFormatter.localizedString(from: NSNumber(value: count), number: .decimal)
+    }
+
+    /// Lime tiles for every model reading a prompt with its helper right now: from the helper's building along
+    /// the roads and the links between machines to the model's door, or in from off the model's machine when
+    /// the helper's machine isn't on the campus.
+    static func couriers(_ sites: [HelperSite], campus: CampusState, scene: CampusScene) -> [Courier] {
+        var found: [Courier] = []
+        for site in sites where site.helper.reading {
+            for facility in site.serves where facility.helper?.reading == true {
+                guard let target = scene.buildings.first(where: { $0.id == facility.id }),
+                      let into = scene.plots.firstIndex(where: { $0.id == target.plot }) else { continue }
+                let from = scene.buildings.first { $0.id == site.id }
+                let start = from.flatMap { building in scene.plots.firstIndex { $0.id == building.plot } }
+                var path: [Spot]
+                if let from, let start {
+                    path = route(from: from, at: start, to: target, at: into, in: scene)
+                } else {
+                    let plot = scene.plots[into], y = road(of: target)
+                    path = [Spot(x: plot.x - 1.4, y: y), Spot(x: door(of: target).x, y: y), door(of: target)]
+                }
+                let reported = facility.promptThroughput.known ? max(0, facility.promptThroughput.value ?? 0) : 0
+                let pace = reported > 0.05 ? reported : site.helper.lastSpeed ?? 0
+                let helper = facility.helper ?? site.helper
+                let model = facility.modules.first?.model ?? facility.engine
+                let away = start.flatMap { index in campus.plots.first { $0.id == scene.plots[index].id }?.name } ?? helper.name
+                var rows: [[String]] = []
+                if let held = helper.held {
+                    rows.append([helper.used.map { "\($0)/\(held)" } ?? "\(held)", "layers read on \(helper.name), the rest on \(facility.machine)"])
+                }
+                if let device = helper.device, !device.isEmpty { rows.append(["GPU", device]) }
+                if reported > 0.05 { rows.append([String(format: "%.0f", reported), "prompt tokens a second, as oMLX reports it"]) }
+                if let tokens = helper.lastTokens, let last = helper.lastSpeed {
+                    rows.append([grouped(tokens), String(format: "tokens in the last prompt with it, %.0f tok/s", last)])
+                }
+                found.append(Courier(id: facility.id, from: from?.id ?? "", path: tidy(path),
+                                     dots: pace > 0.05 ? dots(pace) : 10, speed: pace > 0.05 ? speed(pace) : 1.4,
+                                     title: "Prefill via \(helper.name)",
+                                     sub: "\(away) → \(facility.machine)" + (helper.linkName.map { " · \($0)" } ?? "") + " · \(model)",
+                                     rows: rows,
+                                     foot: "The helper reads the first layers of each part of the prompt and sends what they made back as it goes; the Mac reads the rest and keeps the whole cache. oMLX doesn't report how long each part took."))
+            }
+        }
+        return found
+    }
+
+    /// The middle of the road a building's door is on.
+    static func road(of building: Building) -> Double { building.labelBelow ? building.lane - 0.2 : building.lane + 0.2 }
+    /// Where the tiles go in: beside the stream leaving the door, on the other side from the prompts coming in.
+    static func door(of building: Building) -> Spot { Spot(x: building.entry.x + 0.26, y: building.entry.y) }
+
+    /// The middles of a plot's roads across, back to front.
+    static func roadsAcross(_ plot: Plot) -> [Double] {
+        plot.roads.filter { abs($0.w - plot.width) < 0.01 }.map { $0.y + $0.d / 2 }.sorted()
+    }
+
+    /// The plot a plot is linked to: the one it stands behind (odd places) or beside (even places).
+    static func linkedTo(_ index: Int) -> Int? { index == 0 ? nil : index % 2 == 1 ? index - 1 : index - 2 }
+
+    /// The way from one building to another: out to its road, along it to the link to the next machine, along
+    /// the link, and so on, up to the other building's door.
+    static func route(from: Building, at start: Int, to target: Building, at end: Int, in scene: CampusScene) -> [Spot] {
+        func chain(_ index: Int) -> [Int] {
+            var found = [index]
+            while let next = linkedTo(found[found.count - 1]) { found.append(next) }
+            return found
+        }
+        let up = chain(start), down = chain(end)
+        guard let common = up.first(where: down.contains), let upTo = up.firstIndex(of: common),
+              let downTo = down.firstIndex(of: common) else { return [door(of: from), door(of: target)] }
+        let steps = Array(up[...upTo]) + Array(down[..<downTo].reversed())
+
+        var y = road(of: from)
+        var path = [door(of: from), Spot(x: door(of: from).x, y: y)]
+        for (here, next) in zip(steps, steps.dropFirst()) {
+            // The link belongs to whichever of the two stands behind or beside the other.
+            let child = linkedTo(here) == next ? here : next
+            guard child - 1 < scene.links.count else { continue }
+            var points = scene.links[child - 1].points
+            if child == here { points.reverse() }
+            guard let enter = points.first, let leave = points.last else { continue }
+            path.append(Spot(x: enter.x, y: y))
+            path += points
+            // Where the link meets a road on the far machine: the side road a machine behind is reached by runs
+            // down from its last road, the one up the side of the machine in front from its first.
+            let far = scene.plots[next], across = roadsAcross(far)
+            if child % 2 == 1 {
+                y = (child == next ? across.last : across.first) ?? leave.y
+            } else {
+                y = leave.y
+            }
+            path.append(Spot(x: leave.x, y: y))
+        }
+        let goal = door(of: target)
+        path.append(Spot(x: goal.x, y: y))
+        path.append(Spot(x: goal.x, y: road(of: target)))
+        path.append(goal)
+        return path
+    }
+
+    /// The path without points that repeat the one before.
+    static func tidy(_ path: [Spot]) -> [Spot] {
+        var kept: [Spot] = []
+        for spot in path where kept.last.map({ abs($0.x - spot.x) > 0.001 || abs($0.y - spot.y) > 0.001 }) ?? true {
+            kept.append(spot)
+        }
+        return kept
     }
 }
 
@@ -1078,6 +1360,19 @@ struct CampusProjection: Equatable {
     func building(at point: (x: Double, y: Double), in scene: CampusScene) -> CampusScene.Building? {
         scene.buildings.sorted { $0.x + $0.y > $1.x + $1.y }.first { building in
             holds(point, building.block, extra: building.art == "desks" ? 0.7 : 0)
+        }
+    }
+
+    /// The prefill helper's tiles a point in the view is on: within a few points of the road they run along.
+    func courier(at point: (x: Double, y: Double), in scene: CampusScene) -> CampusScene.Courier? {
+        let reach = max(7, tile * 0.3)
+        return scene.couriers.first { courier in
+            zip(courier.path, courier.path.dropFirst()).contains { from, to in
+                let a = self.point(from.x, from.y), b = self.point(to.x, to.y)
+                let dx = b.x - a.x, dy = b.y - a.y, span = dx * dx + dy * dy
+                let t = span > 0 ? min(1, max(0, ((point.x - a.x) * dx + (point.y - a.y) * dy) / span)) : 0
+                return hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy)) <= reach
+            }
         }
     }
 

@@ -43,6 +43,7 @@ enum Tests {
         cloudMatch()
         omlxTimings()
         omlxPrefillHelper()
+        prefillHelperRoom()
         networkTimings()
         requestServers()
         monitorTotals()

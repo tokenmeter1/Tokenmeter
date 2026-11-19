@@ -487,7 +487,8 @@ Flickable {
             Rectangle {
                 id: card
                 readonly property var over: pointer.onGuide ? pointer.guideCard
-                    : page.room ? pointer.overHit : pointer.overBuilding ? pointer.overBuilding : pointer.overPlot
+                    : page.room ? pointer.overHit : pointer.overBuilding ? pointer.overBuilding
+                    : pointer.overTiles ? pointer.overTiles : pointer.overPlot
                 visible: over !== null && over !== undefined && page.opened === "" && !pointer.dragging
                 width: 290
                 height: cardColumn.implicitHeight + 24
@@ -567,6 +568,8 @@ Flickable {
                 hoverEnabled: true
                 property var overBuilding: null
                 property var overPlot: null
+                // A prefill helper's lime tiles, as a card: the courier itself is in `tiles`.
+                property var overTiles: null
                 // Inside a building: the desk, courier or equipment under the pointer, as a card to show.
                 property var overHit: null
                 // On the campus: whether Gizmo is under the pointer at this moment. It walks, so this follows
@@ -590,9 +593,11 @@ Flickable {
                 function liftable(x, y) {
                     var i, found = Painter.buildingAt(page.scene, canvas.view, x, y)
                     if (found) {
+                        // A prefill helper stands where its machine has room; it isn't one of the owner's to move.
+                        if (found.id.indexOf("helper|") === 0) return null
                         for (i = 0; i < page.scene.buildings.length; i++) {
                             var other = page.scene.buildings[i]
-                            if (other.plot === found.plot && other.id !== found.id)
+                            if (other.plot === found.plot && other.id !== found.id && other.id.indexOf("helper|") !== 0)
                                 return { id: found.id, name: found.model, building: true, plot: found.plot }
                         }
                         return null
@@ -608,7 +613,8 @@ Flickable {
                 // What the thing picked up would trade places with at a point, if anything.
                 function target(x, y) {
                     var found = Painter.buildingAt(page.scene, canvas.view, x, y)
-                    if (grabbed.building) return found && found.plot === grabbed.plot && found.id !== grabbed.id ? found : null
+                    if (grabbed.building) return found && found.plot === grabbed.plot && found.id !== grabbed.id
+                                                 && found.id.indexOf("helper|") !== 0 ? found : null
                     var ground = null
                     if (found) {
                         for (var i = 0; i < page.scene.plots.length; i++) if (page.scene.plots[i].id === found.plot) ground = page.scene.plots[i]
@@ -632,7 +638,7 @@ Flickable {
                     letGo()
                 }
                 onCanceled: letGo()
-                cursorShape: dragging ? Qt.ClosedHandCursor : onGuide || overBuilding || overPlot || (overHit && overHit.desk >= 0) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                cursorShape: dragging ? Qt.ClosedHandCursor : onGuide || overBuilding || overTiles || overPlot || (overHit && overHit.desk >= 0) ? Qt.PointingHandCursor : Qt.ArrowCursor
                 function place(mouse) {
                     // The card stands beside the pointer, never under it: on the left when there is no room on
                     // the right. A card under the pointer would cover what is being pointed at.
@@ -652,7 +658,7 @@ Flickable {
                             }
                         }
                         overHit = about
-                        overBuilding = null; overPlot = null
+                        overBuilding = null; overPlot = null; overTiles = null
                         place(mouse)
                         return
                     }
@@ -660,7 +666,7 @@ Flickable {
                     overHit = null
                     if (grabbed && pressed && !dragging && Math.abs(mouse.x - pressedX) + Math.abs(mouse.y - pressedY) > 8) {
                         dragging = true
-                        overBuilding = null; overPlot = null
+                        overBuilding = null; overPlot = null; overTiles = null
                     }
                     if (dragging) {
                         var onto = target(mouse.x, mouse.y)
@@ -673,10 +679,13 @@ Flickable {
                     var changed = (found ? found.id : "") !== (overBuilding ? overBuilding.id : "")
                     overBuilding = found
                     if (changed) canvas.requestPaint()
-                    overPlot = found ? null : Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
+                    var tiles = found ? null : Painter.courierAt(page.scene, canvas.view, mouse.x, mouse.y)
+                    overTiles = tiles ? { name: tiles.title, detail: tiles.sub, rows: tiles.rows, foot: tiles.foot,
+                                          opens: tiles.from !== "" ? tiles.from : tiles.id } : null
+                    overPlot = found || tiles ? null : Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
                     place(mouse)
                 }
-                onExited: { overBuilding = null; overPlot = null; overHit = null; canvas.requestPaint() }
+                onExited: { overBuilding = null; overPlot = null; overTiles = null; overHit = null; canvas.requestPaint() }
                 // A click opens the drawer for whatever is under the pointer, and clicking the ground shuts it.
                 // Inside a building, a click on a desk sends Gizmo there, and a second one lets it go.
                 onClicked: function (mouse) {
@@ -690,6 +699,11 @@ Flickable {
                     if (onGuide) { page.tell(); return }
                     var found = Painter.buildingAt(page.scene, canvas.view, mouse.x, mouse.y)
                     var id = found ? found.id : ""
+                    // The tiles open the helper's drawer, or the model's when the helper's machine isn't here.
+                    if (id === "") {
+                        var tiles = Painter.courierAt(page.scene, canvas.view, mouse.x, mouse.y)
+                        if (tiles) id = tiles.from !== "" ? tiles.from : tiles.id
+                    }
                     if (id === "") {
                         var ground = Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
                         id = ground ? ground.id : ""
