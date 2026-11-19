@@ -65,7 +65,38 @@
   "gpuMemoryGB": 19.4,
   "powerWatts": 312.4,
   "cpuWatts": 48.1,
-  "gpuWatts": 264.3
+  "gpuWatts": 264.3,
+  "network": [
+   {
+    "name": "enp5s0",
+    "receivedPerSecond": 1240000,
+    "sentPerSecond": 213800000,
+    "speedMbps": 5000,
+    "wireless": false
+   },
+   {
+    "name": "wlp6s0",
+    "receivedPerSecond": 2100,
+    "sentPerSecond": 900,
+    "wireless": true
+   }
+  ],
+  "links": [
+   {
+    "host": "studio.local",
+    "roundTripMs": 0.62,
+    "jitterMs": 0.21,
+    "calls": 58,
+    "lastAt": 1763584000
+   },
+   {
+    "host": "192.168.1.40",
+    "roundTripMs": 1.4,
+    "jitterMs": 3.8,
+    "calls": 12,
+    "lastAt": 1763584000
+   }
+  ]
  },
  "today": {
   "requests": 412,
@@ -1053,7 +1084,8 @@
      "acceptProbabilityByDepth": [],
      "recentAcceptance": []
     },
-    "decodeBreakdown": []
+    "decodeBreakdown": [],
+    "reactionMs": 12
    },
    "figures": {
     "generationTPS": {

@@ -28,6 +28,20 @@ final class FleetStore: ObservableObject {
         var id: String { address }
         /// Answered within the last half minute.
         var isOnline: Bool { seen.map { Date().timeIntervalSince($0) < 30 } ?? false }
+        /// The machine's host without the port: "studio.local" for "studio.local:7733".
+        var hostOnly: String { FleetStore.hostOnly(address) }
+    }
+
+    /// "studio.local" for "studio.local:7733", "fe80::1" for "[fe80::1]:7733".
+    nonisolated static func hostOnly(_ address: String) -> String {
+        if address.hasPrefix("["), let end = address.firstIndex(of: "]") { return String(address[address.index(after: address.startIndex)..<end]) }
+        if address.filter({ $0 == ":" }).count == 1, let colon = address.firstIndex(of: ":") { return String(address[..<colon]) }
+        return address
+    }
+
+    /// The name a connected machine reports, for an address Tokenmeter calls it at.
+    func machineName(at host: String) -> String? {
+        peers.first { $0.hostOnly.lowercased() == host.lowercased() }?.report?.host
     }
 
     @Published private(set) var peers: [Peer]

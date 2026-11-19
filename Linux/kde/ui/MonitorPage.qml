@@ -47,6 +47,15 @@ Flickable {
     readonly property string shown: cards.some(function (c) { return c.key === picked }) ? picked : ""
     readonly property var chosen: shown === "" ? cards : cards.filter(function (c) { return c.key === shown })
     readonly property var chartKeys: shown === "" ? null : chosen[0].keys
+    // The name a connected machine reports, for an address calls went to ("studio" for "192.168.1.242").
+    function machineName(host) {
+        for (var i = 0; i < backend.machines.length; i++) {
+            var m = backend.machines[i], address = String(m.address || "")
+            var bare = address.charAt(0) === "[" ? address.slice(1, address.indexOf("]")) : (address.split(":").length === 2 ? address.split(":")[0] : address)
+            if (bare.toLowerCase() === String(host).toLowerCase() && m.report && m.report.host) return m.report.host
+        }
+        return host
+    }
     function charted(key) { return chartKeys === null || chartKeys.indexOf(key) >= 0 }
     function total(field) {
         var sum = 0
@@ -507,7 +516,7 @@ Flickable {
         Label { text: "System"; font.pixelSize: 16; font.bold: true; Layout.topMargin: 10 }
         GridLayout {
             Layout.fillWidth: true
-            columns: page.columnWidth > 700 ? 2 : 1
+            columns: page.columnWidth > 1000 ? 3 : page.columnWidth > 700 ? 2 : 1
             columnSpacing: 14; rowSpacing: 14
             Card {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
@@ -550,6 +559,42 @@ Flickable {
                         text: "<a href='usage'>View Usage</a>"; linkColor: palette.highlight
                         onLinkActivated: page.usageRequested()
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    }
+                }
+            }
+            // This machine's network cards and the round trip to each machine called lately, all from traffic
+            // already flowing: Tokenmeter sends nothing only to measure the network.
+            Card {
+                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
+                Column {
+                    id: network
+                    width: parent.width; spacing: 6
+                    readonly property var cards: (backend.system.network || []).slice(0, 3)
+                    readonly property var links: (backend.system.links || []).slice(0, 4)
+                    Label { text: "Network"; font.bold: true }
+                    Label { visible: network.cards.length === 0; text: "Reading the network cards…"; font.pixelSize: 11; opacity: 0.6 }
+                    Repeater {
+                        model: network.cards
+                        RowLayout {
+                            width: network.width; spacing: 6
+                            Label { text: modelData.name; font.pixelSize: 11; font.weight: Font.Medium }
+                            Label { text: Format.cardLink(modelData); font.pixelSize: 10; opacity: 0.6 }
+                            Item { Layout.fillWidth: true }
+                            Label { text: "↓ " + Format.rate(modelData.receivedPerSecond) + "  ↑ " + Format.rate(modelData.sentPerSecond); font.pixelSize: 11; font.family: "monospace" }
+                        }
+                    }
+                    Rectangle { visible: network.links.length > 0; width: network.width; height: 1; color: palette.mid; opacity: 0.5 }
+                    Repeater {
+                        model: network.links
+                        RowLayout {
+                            width: network.width; spacing: 6
+                            Rectangle { width: 6; height: 6; radius: 3; color: page.tones.blue }
+                            Label { text: page.machineName(modelData.host); font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Label { text: Format.millis(modelData.roundTripMs) + "  ·  jitter " + Format.millis(modelData.jitterMs); font.pixelSize: 11; font.family: "monospace"; opacity: 0.7 }
+                            HoverHandler { id: linkHover }
+                            ToolTip.visible: linkHover.hovered; ToolTip.delay: 600
+                            ToolTip.text: "The fastest of the calls Tokenmeter already made to that machine in the last minute; jitter is how much slower the slower ones ran. Nothing is sent only to measure."
+                        }
                     }
                 }
             }

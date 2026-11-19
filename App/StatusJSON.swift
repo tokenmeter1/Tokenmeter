@@ -40,6 +40,10 @@ struct StatusReport: Codable, Equatable {
         var powerWatts: Double?
         var cpuWatts: Double?
         var gpuWatts: Double?
+        /// This machine's network cards and what they carry now; left out by versions before it.
+        var network: [NetworkCard]?
+        /// The other machines Tokenmeter called in the last minute: round trip and jitter, from those calls.
+        var links: [NetworkTimings.Link]?
     }
 
     /// Tokens counted so far today, in the machine's time zone.
@@ -343,6 +347,9 @@ extension StatusReport {
         report.system = StatusReport.System(memoryTotalGB: SystemMemory.totalGB, memoryAvailableGB: SystemMemory.availableGB(),
                                             memoryPressure: SystemMemory.pressure(), swapUsedGB: SystemMemory.swapUsedGB(),
                                             gpuPercent: monitor.gpu.utilization, gpuMemoryGB: monitor.gpu.memoryInUseGB)
+        if !monitor.network.isEmpty { report.system.network = Array(monitor.network.prefix(4)) }
+        let links = NetworkTimings.shared.links()
+        if !links.isEmpty { report.system.links = links }
         if let power = monitor.power {
             report.system.powerWatts = power.watts
             report.system.cpuWatts = power.cpu

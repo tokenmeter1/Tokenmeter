@@ -63,6 +63,11 @@ struct ServerInsights: View {
             items.append(Item(id: "Peak Context", value: shortTokens(tokens),
                               help: "The longest context the server has held at once."))
         }
+        if let reaction = extras.reactionMs {
+            items.append(Item(id: "Reaction", value: shortDuration(reaction / 1000), help: NetworkWords.reactionHelp,
+                              figure: Provenance(grade: .calculated, availability: .reported, source: "Tokenmeter's own calls to it",
+                                                 method: NetworkWords.reactionMethod)))
+        }
         for figure in extras.figures {
             items.append(Item(id: figure.id, value: figure.value, unit: figure.unit, help: figure.help))
         }

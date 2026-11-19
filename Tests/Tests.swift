@@ -43,6 +43,7 @@ enum Tests {
         cloudMatch()
         omlxTimings()
         omlxPrefillHelper()
+        networkTimings()
         requestServers()
         monitorTotals()
         gizmoSync()
@@ -787,6 +788,42 @@ enum Tests {
         extras.prefillHelper = reading
         let coded = try! JSONDecoder().decode(EngineExtras.self, from: JSONEncoder().encode(extras))
         equal(coded.prefillHelper, reading, "helper survives the status report")
+    }
+
+    /// Round trip, jitter and reaction time from the calls Tokenmeter makes anyway, and card rates from counters.
+    static func networkTimings() {
+        let timings = NetworkTimings()
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let peer = URL(string: "http://192.168.1.242:7733/status")!
+        let engine = URL(string: "http://192.168.1.242:8000/api/status")!
+        for (index, ms) in [0.8, 0.6, 1.4, 0.9, 0.7].enumerated() { timings.note(peer, seconds: ms / 1000, at: now.addingTimeInterval(Double(index))) }
+        for (index, ms) in [180.0, 190.0, 175.0].enumerated() { timings.note(engine, seconds: ms / 1000, at: now.addingTimeInterval(Double(index))) }
+        let link = timings.links(now: now.addingTimeInterval(5)).first
+        equal(link?.host, "192.168.1.242", "a link per machine called")
+        equal(link?.roundTripMs, 0.6, "round trip is the fastest call")
+        equal(link?.calls, 8, "calls to every port of the machine count")
+        expect((link?.jitterMs ?? 0) > 100, "jitter counts the slow engine calls too")
+        equal(timings.reactionMs(host: "192.168.1.242", port: 8000, now: now.addingTimeInterval(5)).map { ($0 * 10).rounded() / 10 }, 179.4,
+              "reaction is the typical call less the round trip")
+        equal(timings.reactionMs(host: "192.168.1.242", port: 7733, now: now.addingTimeInterval(5)).map { ($0 * 100).rounded() / 100 }, 0.2,
+              "the peer itself answers at once")
+        expect(timings.links(now: now.addingTimeInterval(120)).isEmpty, "a minute later nothing is left")
+        timings.note(URL(string: "http://127.0.0.1:8080/slots")!, seconds: 0.004, at: now)
+        expect(timings.links(now: now).allSatisfy { $0.host != "127.0.0.1" }, "this machine is no link")
+        equal(timings.roundTripMs(to: "localhost"), 0, "no network to this machine")
+
+        let before = ["enp5s0": NetworkCards.Counters(received: 1_000, sent: 5_000, speedMbps: 5000, wireless: false),
+                      "wlp6s0": NetworkCards.Counters(received: 10, sent: 10, speedMbps: nil, wireless: true)]
+        let after = ["enp5s0": NetworkCards.Counters(received: 3_000, sent: 429_005_000, speedMbps: 5000, wireless: false),
+                     "wlp6s0": NetworkCards.Counters(received: 5, sent: 20, speedMbps: nil, wireless: true)]
+        let cards = NetworkCards.rates(from: before, to: after, seconds: 2)
+        equal(cards.map(\.name), ["enp5s0"], "a card whose counters went back is left out")
+        equal(cards.first?.sentPerSecond, 214_500_000, "bytes a second sent")
+        equal(cards.first?.linkName, "5 GbE", "link speed")
+        equal(NetworkWords.rate(214_500_000), "214 MB/s", "rate words")
+        equal(NetworkWords.milliseconds(0.62), "0.6 ms", "round trip words")
+        equal(FleetStore.hostOnly("studio.local:7733"), "studio.local", "host of an address")
+        equal(FleetStore.hostOnly("[fe80::1]:7733"), "fe80::1", "host of an IPv6 address")
     }
 
     static func monitorTotals() {

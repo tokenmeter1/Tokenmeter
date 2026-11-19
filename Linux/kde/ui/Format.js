@@ -279,3 +279,24 @@ function helperLast(h) {
     return "Last prompt with it " + grouped(h.lastTokens) + " tok in " + h.lastSeconds.toFixed(1)
          + " s (" + Math.round(h.lastTokens / h.lastSeconds) + " tok/s)"
 }
+
+// "214 MB/s", "940 KB/s", as the Mac app's NetworkWords.rate.
+function rate(bytesPerSecond) {
+    var b = bytesPerSecond || 0
+    if (b >= 1e9) return (b / 1e9).toFixed(2) + " GB/s"
+    if (b >= 1e6) return (b / 1e6).toFixed(b >= 1e8 ? 0 : 1) + " MB/s"
+    if (b >= 1e3) return (b / 1e3).toFixed(0) + " KB/s"
+    return b.toFixed(0) + " B/s"
+}
+// "0.6 ms", "12 ms", "1.2 s".
+function millis(ms) {
+    if (ms >= 1000) return (ms / 1000).toFixed(1) + " s"
+    return ms >= 10 ? ms.toFixed(0) + " ms" : ms.toFixed(1) + " ms"
+}
+// "5 GbE", "2.5 GbE", "Wi-Fi" for a network card.
+function cardLink(card) {
+    if (card.wireless) return "Wi-Fi"
+    if (!(card.speedMbps > 0)) return ""
+    if (card.speedMbps >= 1000) { var g = card.speedMbps / 1000; return (g === Math.round(g) ? g.toFixed(0) : g.toFixed(1)) + " GbE" }
+    return card.speedMbps + " Mb/s"
+}

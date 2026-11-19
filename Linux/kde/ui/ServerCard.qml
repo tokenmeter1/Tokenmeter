@@ -54,6 +54,10 @@ Card {
             help: "Requests pushed aside to free KV cache. More than a few means the cache is too small for the load." })
         if (Format.has(d.peakContext)) items.push({ title: "Peak Context", value: Format.shortTokens(d.peakContext), unit: "",
             help: "The longest context the server has held at once." })
+        if (Format.has(e.reactionMs)) items.push({ title: "Reaction", value: Format.duration(e.reactionMs / 1000), unit: "",
+            figure: { grade: "calculated", availability: { state: "reported" }, source: "Tokenmeter's own calls to it",
+                      method: "The typical (median) time of Tokenmeter's calls to this server in the last minute, less the fastest call to its machine. Tokenmeter sends nothing extra to measure it." },
+            help: "How long the server takes to answer Tokenmeter's calls, less the network's round trip: high while the network is fine means the server is busy, as oMLX is while it reads a long prompt." })
         // First token time is the figure people ask about most, so where it is missing its dash says why.
         var ft = card.figures.firstToken
         if (!Format.has(d.firstToken) && ft && ft.availability && ft.availability.state !== "notApplicable")

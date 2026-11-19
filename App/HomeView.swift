@@ -119,6 +119,7 @@ struct HomeView: View {
                 HStack(alignment: .top, spacing: 14) {
                     MemoryGauge().frame(maxHeight: .infinity, alignment: .top).card()
                     TodayCard(store: store).frame(maxHeight: .infinity, alignment: .top).card()
+                    NetworkCardView().frame(maxHeight: .infinity, alignment: .top).card()
                 }.fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -731,6 +732,47 @@ private struct NamedRequestsCard: View {
                 }.font(.caption.monospacedDigit())
             }.card()
         }
+    }
+}
+
+/// This machine's network cards with what they carry now, and the round trip to each machine Tokenmeter called
+/// lately: all from traffic already flowing, never from test traffic.
+private struct NetworkCardView: View {
+    @ObservedObject var monitor = EngineMonitor.shared
+    @ObservedObject var fleet = FleetStore.shared
+
+    var body: some View {
+        let cards = Array(monitor.network.prefix(3))
+        let links = NetworkTimings.shared.links()
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Network", systemImage: "network").font(.headline)
+            if cards.isEmpty {
+                Text("Reading the network cards…").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(cards, id: \.name) { card in
+                HStack(spacing: 6) {
+                    Text(card.name).font(.caption.weight(.medium))
+                    if let link = card.linkName { Text(link).font(.caption2).foregroundStyle(.secondary) }
+                    Spacer()
+                    Text("↓ \(NetworkWords.rate(card.receivedPerSecond))  ↑ \(NetworkWords.rate(card.sentPerSecond))")
+                        .font(.caption.monospacedDigit())
+                }
+                .help("Bytes a second through \(card.name) since the last refresh, from the counters macOS keeps for it.")
+            }
+            if !links.isEmpty {
+                Divider()
+                ForEach(links.prefix(4), id: \.host) { link in
+                    HStack(spacing: 6) {
+                        GradeMark(grade: .timed, size: 6)
+                        Text(fleet.machineName(at: link.host) ?? link.host).font(.caption)
+                        Spacer()
+                        Text("\(NetworkWords.milliseconds(link.roundTripMs))  ·  jitter \(NetworkWords.milliseconds(link.jitterMs))")
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    .help(NetworkWords.linkMethod)
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

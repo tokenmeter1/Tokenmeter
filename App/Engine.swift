@@ -207,6 +207,9 @@ struct EngineExtras: Equatable, Codable {
     var thermalState: String?
     /// Another machine that runs the first layers of long prompts for this model (oMLX's Prefill Accelerator).
     var prefillHelper: PrefillHelper?
+    /// How long the server takes to answer Tokenmeter's calls, less the network's round trip to it, in
+    /// milliseconds (the typical call of the last minute). High while the network is fine: the server is busy.
+    var reactionMs: Double?
     /// Whatever else an engine reports that has no field above, as named figures shown after them.
     var figures: [EngineFigure] = []
 
