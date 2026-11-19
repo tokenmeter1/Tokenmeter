@@ -161,3 +161,22 @@ extension Tests {
                "and the helper's drawer says it")
     }
 }
+
+extension Tests {
+    /// The Doctor on a prefill helper: out of memory, not answering, on Wi-Fi.
+    static func doctorPrefillHelper() {
+        func server(_ helper: PrefillHelper) -> StatusReport.Server {
+            var card = StatusReport.Server(id: "omlx:8000:q", engine: "oMLX", model: "q", host: "127.0.0.1", port: 8000, status: "online")
+            var extras = EngineExtras(); extras.prefillHelper = helper; card.extras = extras
+            return card
+        }
+        let fine = Doctor.diagnose(Doctor.Input(servers: [server(PrefillHelper(name: "forge", state: "ready", link: "ethernet"))]))
+        expect(!fine.contains { $0.kind == "helper" }, "a ready helper on a cable is nothing to report")
+        let full = Doctor.diagnose(Doctor.Input(servers: [server(PrefillHelper(name: "forge", state: "ready", device: "RTX 4090", outOfMemory: true))]))
+        expect(full.contains { $0.kind == "helper" && $0.title.contains("ran out of memory") && $0.severity == 2 }, "out of memory slows long prompts")
+        let gone = Doctor.diagnose(Doctor.Input(servers: [server(PrefillHelper(name: "forge", state: "offline"))]))
+        expect(gone.contains { $0.title == "The prefill helper isn't helping" && $0.advice.contains("docker logs") }, "a helper not answering")
+        let air = Doctor.diagnose(Doctor.Input(servers: [server(PrefillHelper(name: "forge", state: "ready", link: "wifi"))]))
+        expect(air.contains { $0.title == "The prefill helper is on Wi-Fi" && $0.severity == 1 }, "a helper on Wi-Fi is worth knowing")
+    }
+}

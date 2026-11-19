@@ -46,6 +46,7 @@ enum Tests {
         prefillHelperRoom()
         helperTraffic()
         helperTrafficOnCampus()
+        doctorPrefillHelper()
         networkTimings()
         requestServers()
         monitorTotals()
