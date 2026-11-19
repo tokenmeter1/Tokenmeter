@@ -682,7 +682,9 @@ Flickable {
                     var tiles = found ? null : Painter.courierAt(page.scene, canvas.view, mouse.x, mouse.y)
                     overTiles = tiles ? { name: tiles.title, detail: tiles.sub, rows: tiles.rows, foot: tiles.foot,
                                           opens: tiles.from !== "" ? tiles.from : tiles.id } : null
-                    overPlot = found || tiles ? null : Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
+                    // A solar panel or a wind turbine in a machine's power yard has a card of its own.
+                    overPlot = found || tiles ? null : (Painter.partAt(page.scene, canvas.view, mouse.x, mouse.y)
+                                                        || Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y))
                     place(mouse)
                 }
                 onExited: { overBuilding = null; overPlot = null; overTiles = null; overHit = null; canvas.requestPaint() }

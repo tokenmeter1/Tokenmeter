@@ -148,6 +148,12 @@ struct CampusPainter {
                 standing.append((b.x + b.y + b.w / 2 + b.d / 2, { $0.draw(tower: tower, of: plot) }))
             }
             for tree in plot.trees { standing.append((tree.x + tree.y, { $0.draw(tree: tree, dim: !plot.online) })) }
+            for panel in plot.panels { standing.append((panel.x + panel.y + 0.3, { $0.draw(panel: panel, dim: !plot.online) })) }
+            for cache in plot.caches {
+                let b = cache.block
+                standing.append((b.x + b.y + b.w / 2 + b.d / 2, { $0.draw(cache: cache, dim: !plot.online) }))
+            }
+            for turbine in plot.turbines { standing.append((turbine.x + turbine.y, { $0.draw(turbine: turbine, dim: !plot.online) })) }
         }
         for building in scene.buildings {
             standing.append((building.x + building.y, { $0.draw(building) }))
@@ -159,6 +165,7 @@ struct CampusPainter {
             }))
         }
         for item in standing.sorted(by: { $0.depth < $1.depth }) { item.draw(&self) }
+        yardTags()
         labels()
         return inks
     }
@@ -293,6 +300,135 @@ struct CampusPainter {
                   at(plot.x, plot.y + plot.depth)], nil, RoomColor(RoomPalette.blue, 0.9), width: 2)
         }
     }
+
+    // MARK: The power yard
+
+    /// The smallest tile the yard's names are written at; below it they would only crowd each other.
+    static let yardWriting = 18.0
+
+    /// A solar panel on two short legs, tilted toward the viewer: one cell per core, or four for a panel that
+    /// stands for several, each lit with its load. A core on the 3D V-Cache stands on a pink layer of cache.
+    private mutating func draw(panel q: CampusScene.Panel, dim: Bool) {
+        let tint = q.kind == "E" ? RoomPalette.green : RoomPalette.blue
+        let stacked = q.kind == "V"
+        let base = stacked ? 0.2 : 0.06, back = base + 0.26, front = base + 0.08
+        func surface(_ u: Double, _ v: Double, _ lift: Double = 0) -> RoomPoint {
+            at(q.x + u * q.w, q.y + v * q.d, back + (front - back) * v + lift)
+        }
+        inks.append(.oval(center: at(q.x + q.w / 2, q.y + q.d / 2), rx: q.w * unit * 0.75, ry: q.w * unit * 0.32,
+                          fill: .black(0.22), stroke: nil, width: 0))
+        line([at(q.x + q.w * 0.25, q.y + q.d * 0.7), surface(0.25, 0.7)], RoomColor("#3A4868"), width: 1.2)
+        line([at(q.x + q.w * 0.75, q.y + q.d * 0.7), surface(0.75, 0.7)], RoomColor("#3A4868"), width: 1.2)
+        if stacked {
+            box(q.x + 0.03, q.y + 0.03, q.w - 0.06, q.d - 0.06, 0.04, 0.13, top: RoomColor("#3A2347"), left: RoomColor("#4A2A57"),
+                right: RoomColor("#33203F"), stroke: RoomColor(RoomPalette.pink, dim ? 0.2 : 0.55))
+            line([at(q.x + 0.03, q.y + q.d - 0.03, 0.105), at(q.x + q.w - 0.03, q.y + q.d - 0.03, 0.105)],
+                 RoomColor(RoomPalette.pink, dim ? 0.3 : 0.9), width: 1.4)
+        }
+        // The panel's edge, then its cells.
+        poly([surface(0, 1), surface(1, 1), surface(1, 1, -0.06), surface(0, 1, -0.06)], RoomColor("#0E1628"))
+        poly([surface(1, 0), surface(1, 1), surface(1, 1, -0.06), surface(1, 0, -0.06)], RoomColor("#0B1222"))
+        let cells = max(1, q.cells.count), columns = cells == 1 ? 1 : 2, rows = cells == 1 ? 1 : 2
+        var average = 0.0
+        for (index, value) in q.cells.enumerated() {
+            let load = dim ? 0 : max(0, value)
+            average += load / Double(cells)
+            let column = Double(index % columns), row = Double(index / columns)
+            let u0 = column / Double(columns) + 0.03, u1 = (column + 1) / Double(columns) - 0.03
+            let v0 = row / Double(rows) + 0.05, v1 = (row + 1) / Double(rows) - 0.05
+            poly([surface(u0, v0), surface(u1, v0), surface(u1, v1), surface(u0, v1)],
+                 RoomColor.mix(cells > 1 ? "#0F1930" : "#14213C", tint, 0.08 + 0.72 * load))
+            let strips = cells == 1 ? 3 : 2
+            for strip in 1..<strips {
+                let u = u0 + (u1 - u0) * Double(strip) / Double(strips)
+                line([surface(u, v0), surface(u, v1)], .white(0.07 + 0.08 * load), width: 0.8)
+            }
+            line([surface(u0, (v0 + v1) / 2), surface(u1, (v0 + v1) / 2)], .white(0.06 + 0.06 * load), width: 0.8)
+        }
+        poly([surface(0, 0), surface(1, 0), surface(1, 1), surface(0, 1)], nil,
+             RoomColor(tint, dim ? 0.15 : cells > 1 ? 0.75 : 0.5), width: cells > 1 ? 1.4 : 1)
+        if !dim { glow(surface(0.5, 0.45, 0.1), unit * (0.35 + 0.45 * average), tint, 0.08 + 0.3 * average) }
+    }
+
+    /// The 3D V-Cache beside its cores: a pink battery block with the cache's size over it.
+    private mutating func draw(cache: CampusScene.Cache, dim: Bool) {
+        let b = cache.block
+        box(b.x, b.y, b.w, b.d, 0, b.h, top: RoomColor("#3A2347"), left: RoomColor("#2E1C3A"), right: RoomColor("#251731"),
+            stroke: RoomColor(RoomPalette.pink, dim ? 0.2 : 0.6))
+        for level in 0..<4 {
+            let v = 0.14 + Double(level) * 0.2
+            poly(wallLeft(b, 0.18, 0.82, v, v + 0.12), dim ? .white(0.06) : RoomColor(RoomPalette.pink, 0.85))
+        }
+        box(b.x + b.w * 0.3, b.y + b.d * 0.3, b.w * 0.4, b.d * 0.4, b.h, 0.08,
+            top: RoomColor("#F7B5E6"), left: RoomColor("#C06AA8"), right: RoomColor("#9A4F87"))
+        if !dim { glow(at(b.x + b.w / 2, b.y + b.d / 2, b.h), unit * 0.8, RoomPalette.pink, 0.22) }
+        guard unit >= Self.yardWriting else { return }
+        let top = at(b.x + b.w / 2, b.y + b.d / 2, b.h + 0.5)
+        inks.append(.text(at: RoomPoint(x: top.x, y: top.y - 4), words: cache.label, size: 11, face: "bold",
+                          color: RoomColor("#F7B5E6"), align: "center"))
+    }
+
+    /// A wind turbine: a few of one GPU's cores, turning with the card's load and brighter the busier it is.
+    private mutating func draw(turbine t: CampusScene.Turbine, dim: Bool) {
+        let foot = at(t.x, t.y), top = at(t.x, t.y, 1.75), s = unit
+        func point(_ x: Double, _ y: Double) -> RoomPoint { RoomPoint(x: x, y: y) }
+        inks.append(.oval(center: foot, rx: s * 0.16, ry: s * 0.07, fill: .black(0.3), stroke: nil, width: 0))
+        poly([point(foot.x - 2.2, foot.y), point(foot.x + 2.2, foot.y), point(top.x + 0.9, top.y), point(top.x - 0.9, top.y)],
+             RoomColor(dim ? "#4A5672" : "#AEBBD3"))
+        poly([foot, point(foot.x + 2.2, foot.y), point(top.x + 0.9, top.y), top], RoomColor(dim ? "#3A4560" : "#7F8DA8"))
+        let load = dim ? 0 : max(0, t.load)
+        if !dim { glow(top, s * (0.25 + 0.35 * load), RoomPalette.blue, 0.1 + 0.35 * load) }
+        let turn = (dim ? 0 : clock * t.spin) + t.phase, r = s * 0.42
+        for blade in 0..<3 {
+            let angle = turn + Double(blade) * 2.094
+            let tip = point(top.x + cos(angle) * r, top.y + sin(angle) * r)
+            let side = point(top.x + cos(angle + 0.25) * r * 0.3, top.y + sin(angle + 0.25) * r * 0.3)
+            poly([top, side, tip], dim ? RoomColor("#56627C") : .mix("#56627C", "#F2F6FF", 0.25 + 0.75 * load))
+        }
+        dot(top, 2.3, RoomColor(dim ? "#56627C" : "#E8EDF7"))
+    }
+
+    /// The names on the yard's ground: each group of panels and each GPU's turbines, with what one stands for.
+    /// Where the power yard stands on screen, panel by panel and turbine by turbine, so labels keep off it.
+    private func yardAreas() -> [(x0: Double, y0: Double, x1: Double, y1: Double)] {
+        scene.plots.flatMap { plot in
+            plot.panels.map { p -> (x0: Double, y0: Double, x1: Double, y1: Double) in
+                (at(p.x, p.y + p.d).x, at(p.x, p.y).y - 6, at(p.x + p.w, p.y).x, at(p.x + p.w, p.y + p.d).y)
+            } + plot.turbines.map { t -> (x0: Double, y0: Double, x1: Double, y1: Double) in
+                let foot = at(t.x, t.y), top = at(t.x, t.y, 1.75), r = unit * 0.42
+                return (top.x - r, top.y - r, top.x + r, foot.y)
+            }
+        }
+    }
+
+    /// Ground writing under the power yard. Tags nearest the viewer go first; a tag that would run into one
+    /// already written is left out (its panels and turbines still say it on hover), and so is a second line.
+    private mutating func yardTags() {
+        guard unit >= Self.yardWriting else { return }
+        var taken: [(Double, Double, Double, Double)] = []
+        func free(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> Bool {
+            !taken.contains { x < $0.0 + $0.2 + 4 && $0.0 < x + w + 4 && y < $0.1 + $0.3 && $0.1 < y + h }
+        }
+        let all = scene.plots.flatMap { plot in plot.tags.map { (plot, $0, at($0.x, $0.y)) } }
+            .sorted { $0.2.y > $1.2.y }
+        for (plot, tag, spot) in all {
+            let first = Self.tagWidth(tag.text, 6.2)
+            guard free(spot.x, spot.y, first, 13) else { continue }
+            taken.append((spot.x, spot.y, first, 13))
+            let colour = !plot.online ? RoomColor(RoomPalette.muted) : RoomColor(tag.tone == "pink" ? "#F7B5E6" : "#C9D3E6")
+            inks.append(.text(at: RoomPoint(x: spot.x, y: spot.y + 11), words: tag.text, size: 10.5, face: "bold",
+                              color: colour, align: "left"))
+            let second = Self.tagWidth(tag.second, 5.6)
+            if !tag.second.isEmpty, free(spot.x, spot.y + 13, second, 13) {
+                taken.append((spot.x, spot.y + 13, second, 13))
+                inks.append(.text(at: RoomPoint(x: spot.x, y: spot.y + 24), words: tag.second, size: 10, face: "plain",
+                                  color: RoomColor(RoomPalette.muted), align: "left"))
+            }
+        }
+    }
+
+    /// A rough width for ground writing, the same sum on Mac and KDE so both leave out the same tags.
+    static func tagWidth(_ words: String, _ perLetter: Double) -> Double { Double(words.count) * perLetter }
 
     private mutating func draw(tree: CampusScene.Spot, dim: Bool) {
         let base = at(tree.x, tree.y), s = unit
@@ -603,7 +739,7 @@ struct CampusPainter {
         let towers = scene.plots.flatMap(\.fanTowers).map { tower -> (x0: Double, y0: Double, x1: Double, y1: Double) in
             let t = tower.block
             return (at(t.x, t.y + t.d).x, at(t.x, t.y, t.h).y - 6, at(t.x + t.w, t.y).x, at(t.x + t.w, t.y + t.d).y)
-        }
+        } + yardAreas()
         func foot(_ building: CampusScene.Building) -> RoomPoint {
             let b = building.block
             let middle = at(b.x + b.w / 2, b.y + b.d / 2, b.h)

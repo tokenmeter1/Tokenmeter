@@ -27,8 +27,24 @@ struct MachineStats: Codable, Equatable {
         /// multiprocessors or AMD's compute units. Left out where the machine doesn't say.
         var gpuCores: Int?
         var gpuCoreKind: String?
+        /// How the processor's physical cores are grouped, where the system says (Linux): by socket, by chiplet
+        /// (AMD's CCDs, one of them on 3D V-Cache on an X3D chip) or by kind (Intel's P and E cores). Left out
+        /// where the system doesn't say; `MachineStats.coreGroups` then works them out from `CPU.kinds`.
+        var coreGroups: [CoreGroup]?
         var bootedAt: Date?
         var battery: Battery?
+    }
+
+    /// Physical cores that belong together: one socket, one chiplet, or one kind of core.
+    struct CoreGroup: Codable, Equatable, Sendable {
+        /// "CCD 0", "Socket 2", "P cores", "E cores", or empty for a processor that is all one group.
+        var name: String
+        /// "P" (performance), "E" (efficiency), "V" (on AMD's 3D V-Cache), or empty for an ordinary core.
+        var kind: String
+        /// The group's last-level cache, in MB, where the system says.
+        var cacheMB: Double?
+        /// Each physical core, as the places in `CPU.cores` of its threads.
+        var cores: [[Int]]
     }
 
     struct Battery: Codable, Equatable {
@@ -73,6 +89,9 @@ struct MachineStats: Codable, Equatable {
         var memoryTotalGB: Double?
         var temperature: Double?
         var fanPercent: Double?
+        /// Its cores: NVIDIA's streaming multiprocessors ("SM"), AMD's compute units ("CU"), where it says.
+        var cores: Int? = nil
+        var coreKind: String? = nil
     }
 
     struct Memory: Codable, Equatable {
@@ -168,6 +187,125 @@ struct MachineStats: Codable, Equatable {
     var headroom: Headroom?
     /// The processes of the inference servers on this machine; left out when none was found.
     var processes: [Process]?
+}
+
+extension MachineStats {
+    /// The processor's physical cores in their groups: what the system said (`Info.coreGroups`), else the Mac's
+    /// performance and efficiency cores from `CPU.kinds`, else every core the system lists as one group.
+    var coreGroups: [CoreGroup] {
+        let count = cpu.cores.count
+        if let groups = info.coreGroups, !groups.isEmpty,
+           groups.allSatisfy({ $0.cores.allSatisfy { $0.allSatisfy { $0 >= 0 && $0 < count } } }) {
+            return groups
+        }
+        guard count > 0 else { return [] }
+        if let kinds = cpu.kinds, kinds.count == count, Set(kinds).count > 1 {
+            // Performance cores first: they are the ones that do the work.
+            return ["P", "E"].compactMap { kind in
+                let cores = kinds.indices.filter { kinds[$0] == kind }.map { [$0] }
+                return cores.isEmpty ? nil : CoreGroup(name: kind == "P" ? "P cores" : "E cores", kind: kind, cores: cores)
+            }
+        }
+        return [CoreGroup(name: "", kind: "", cores: (0..<count).map { [$0] })]
+    }
+
+    /// Each group's cores' load, 0 to 100: a physical core is as busy as its threads on average.
+    var coreLoads: [(group: CoreGroup, loads: [Double])] {
+        coreGroups.map { group in
+            (group, group.cores.map { threads in
+                let loads = threads.filter { $0 < cpu.cores.count }.map { cpu.cores[$0] }
+                return loads.isEmpty ? 0 : loads.reduce(0, +) / Double(loads.count)
+            })
+        }
+    }
+}
+
+/// Reads how a Linux machine's processor cores are laid out, from /sys/devices/system/cpu (`root`): each
+/// online logical core's socket, core and last-level cache, and Intel's E cores from /sys/devices/cpu_atom.
+enum CoreLayout {
+    /// `chip` is the processor's name: an AMD X3D chip has its 3D V-Cache on the chiplet with the most cache,
+    /// or on every chiplet when they all have the same (a Ryzen 7 9800X3D has one).
+    static func read(root: String = "/sys/devices/system/cpu", atoms: String = "/sys/devices/cpu_atom/cpus",
+                     chip: String?) -> [MachineStats.CoreGroup]? {
+        func text(_ path: String) -> String? { SystemFile.text(path)?.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? [])
+        let ids = names.compactMap { $0.hasPrefix("cpu") ? Int($0.dropFirst(3)) : nil }.sorted()
+        struct Thread { var id: Int; var place: Int; var socket: Int; var core: Int; var cache: String; var cacheMB: Double? }
+        var threads: [Thread] = []
+        for id in ids {
+            let folder = "\(root)/cpu\(id)"
+            if text("\(folder)/online") == "0" { continue }
+            guard let core = text("\(folder)/topology/core_id").flatMap({ Int($0) }) else { continue }
+            let socket = text("\(folder)/topology/physical_package_id").flatMap { Int($0) } ?? 0
+            // The last-level cache: index3 where there is one.
+            let index = ["index3", "index2"].first { text("\(folder)/cache/\($0)/size") != nil }
+            let cache = index.flatMap { text("\(folder)/cache/\($0)/id") ?? text("\(folder)/cache/\($0)/shared_cpu_list") } ?? ""
+            let cacheMB = index.flatMap { text("\(folder)/cache/\($0)/size") }.flatMap(megabytes)
+            threads.append(Thread(id: id, place: threads.count, socket: socket, core: core, cache: cache, cacheMB: cacheMB))
+        }
+        guard !threads.isEmpty else { return nil }
+
+        // Threads of one physical core, in the order the system lists them.
+        var keys: [String] = []
+        var cores: [String: [Thread]] = [:]
+        for thread in threads {
+            let key = "\(thread.socket)|\(thread.core)"
+            if cores[key] == nil { keys.append(key) }
+            cores[key, default: []].append(thread)
+        }
+        let physical = keys.compactMap { cores[$0] }
+        func group(_ name: String, _ kind: String, _ members: [[Thread]], cacheMB: Double? = nil) -> MachineStats.CoreGroup {
+            MachineStats.CoreGroup(name: name, kind: kind, cacheMB: cacheMB, cores: members.map { $0.map(\.place) })
+        }
+
+        let sockets = Array(Set(threads.map(\.socket))).sorted()
+        if sockets.count > 1 {
+            return sockets.enumerated().map { number, socket in
+                group("Socket \(number + 1)", "", physical.filter { $0[0].socket == socket })
+            }
+        }
+        // Intel's E cores, listed by the hybrid driver.
+        let small = Set(cpuList(text(atoms) ?? ""))
+        if !small.isEmpty {
+            let isSmall = { (core: [Thread]) in core.contains { small.contains($0.id) } }
+            let p = physical.filter { !isSmall($0) }, e = physical.filter(isSmall)
+            if !p.isEmpty, !e.isEmpty { return [group("P cores", "P", p), group("E cores", "E", e)] }
+        }
+        let x3d = chip?.range(of: "X3D", options: .caseInsensitive) != nil
+        var caches: [String] = []
+        for core in physical where !caches.contains(core[0].cache) { caches.append(core[0].cache) }
+        if caches.count > 1 {
+            let sizes = caches.map { cache in threads.first { $0.cache == cache }?.cacheMB }
+            let largest = sizes.compactMap { $0 }.max() ?? 0, smallest = sizes.compactMap { $0 }.min() ?? 0
+            return caches.enumerated().map { number, cache in
+                let size = sizes[number]
+                let stacked = x3d && (largest == smallest || (size ?? 0) == largest)
+                return group("CCD \(number)", stacked ? "V" : "", physical.filter { $0[0].cache == cache }, cacheMB: size)
+            }
+        }
+        return [group("", x3d ? "V" : "", physical, cacheMB: threads.first?.cacheMB)]
+    }
+
+    /// "32768K" or "96M" in MB.
+    static func megabytes(_ size: String) -> Double? {
+        let trimmed = size.trimmingCharacters(in: .whitespaces)
+        guard let unit = trimmed.last, let value = Double(trimmed.dropLast()) else { return Double(trimmed).map { $0 / 1_048_576 } }
+        switch unit {
+        case "K", "k": return value / 1024
+        case "M", "m": return value
+        case "G", "g": return value * 1024
+        default: return nil
+        }
+    }
+
+    /// "0-3,8,10-11" as the numbers it lists.
+    static func cpuList(_ list: String) -> [Int] {
+        list.split(separator: ",").flatMap { part -> [Int] in
+            let ends = part.split(separator: "-").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+            if ends.count == 2, ends[0] <= ends[1] { return Array(ends[0]...ends[1]) }
+            return ends.count == 1 ? [ends[0]] : []
+        }
+    }
 }
 
 /// A point on the Servers page's charts.

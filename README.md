@@ -70,7 +70,7 @@ The same batch test before and after you change a server setting, with suggestio
 
 ### Machine Room
 
-Your machines as an isometric campus. A tower for each machine shows its load, and its fan spins faster the harder it works. Each loaded model is a building, a lit workstation is a request being answered, parcels queue on the road, pink prompts come in past them and blue tokens stream out. With oMLX's Prefill Accelerator, the helper machine has a lime building and lime tiles run to the model it reads prompts for. A live feed beside it says what just happened, and Gizmo walks the roads and says what it finds at each door.
+Your machines as an isometric campus. A tower for each machine shows its load, and its fan spins faster the harder it works. Along each machine's front edge, a field of solar panels is its processor, one panel per core lit with that core's load (Apple P and E cores tinted apart, AMD X3D chiplets beside a pink 3D V-Cache battery), and a wind farm is each graphics card, every turbine a few GPU cores turning with the card's load. Each loaded model is a building, a lit workstation is a request being answered, parcels queue on the road, pink prompts come in past them and blue tokens stream out. With oMLX's Prefill Accelerator, the helper machine has a lime building and lime tiles run to the model it reads prompts for. A live feed beside it says what just happened, and Gizmo walks the roads and says what it finds at each door.
 
 ![The Machine Room campus, live](docs/images/linux-machine-room-campus.gif)
 

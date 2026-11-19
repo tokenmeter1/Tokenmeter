@@ -39,6 +39,11 @@ struct RoomFrame: Codable, Equatable {
         var memoryGB: Double? = nil
         /// Each graphics card's load, where the machine reports them one by one. Missing from older frames.
         var gpus: [PlotState.GPU]? = nil
+        /// The GPU's cores where the cards aren't listed, and each processor core's load in its group (whole
+        /// percents), for the solar panels and wind turbines. Missing from older frames.
+        var gpuCores: Int? = nil
+        var gpuCoreKind: String? = nil
+        var cpu: [PlotState.CoreGroup]? = nil
     }
 
     var at: Date
@@ -56,7 +61,13 @@ struct RoomFrame: Codable, Equatable {
         plots = state.plots.map {
             Plot(id: $0.id, name: $0.name, online: $0.online, gpu: $0.gpuPercent.value, watts: $0.watts.value,
                  hottest: $0.hottestCelsius.value, throttling: $0.throttling,
-                 memoryShare: $0.memoryUsedShare.known ? $0.memoryUsedShare.value : nil, memoryGB: $0.memoryTotalGB, gpus: $0.gpus)
+                 memoryShare: $0.memoryUsedShare.known ? $0.memoryUsedShare.value : nil, memoryGB: $0.memoryTotalGB, gpus: $0.gpus,
+                 gpuCores: $0.gpuCores, gpuCoreKind: $0.gpuCoreKind,
+                 cpu: $0.cpu?.map { group in
+                     var group = group
+                     group.loads = group.loads.map { $0.rounded() }
+                     return group
+                 })
         }
         facilities = state.facilities.map { facility in
             Facility(id: facility.id, machine: facility.machine, engine: facility.engine, state: facility.connection,
@@ -85,6 +96,9 @@ struct RoomFrame: Codable, Equatable {
             if Self.step(plot.hottest, 5) != Self.step(was.hottest, 5) { return true }
             if Self.step(plot.memoryShare, 0.1) != Self.step(was.memoryShare, 0.1) { return true }
             if (plot.gpus ?? []).count != (was.gpus ?? []).count { return true }
+            let cores = (plot.cpu ?? []).flatMap(\.loads), before = (was.cpu ?? []).flatMap(\.loads)
+            if cores.count != before.count { return true }
+            for (core, old) in zip(cores, before) where Self.step(core, 20) != Self.step(old, 20) { return true }
             for (card, old) in zip(plot.gpus ?? [], was.gpus ?? []) where Self.step(card.percent, 10) != Self.step(old.percent, 10) {
                 return true
             }

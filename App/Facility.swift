@@ -422,6 +422,25 @@ struct PlotState: Codable, Equatable, Identifiable {
         var vendor: String?
         /// Its load, 0 to 100, when it says.
         var percent: Double?
+        /// Its cores ("SM" or "CU"), when it says: a wind turbine on the campus for each few of them.
+        var cores: Int? = nil
+        var coreKind: String? = nil
+    }
+
+    /// The GPU's cores where the machine doesn't list its cards one by one (a Mac): Apple's GPU cores, or
+    /// "SM"/"CU" added up.
+    var gpuCores: Int? = nil
+    var gpuCoreKind: String? = nil
+    /// The processor's physical cores in their groups, each with its load: a solar panel each on the campus.
+    var cpu: [CoreGroup]? = nil
+
+    /// Physical cores that belong together (`MachineStats.CoreGroup`), with each one's load, 0 to 100.
+    struct CoreGroup: Codable, Equatable {
+        var name: String
+        /// "P", "E", "V" (on 3D V-Cache) or empty.
+        var kind: String
+        var cacheMB: Double? = nil
+        var loads: [Double]
     }
 }
 
@@ -665,7 +684,18 @@ enum Facility {
         plot.memoryUsedShare = reading(total > 0 ? min(1, used / total) : nil, "the machine's memory")
         plot.memoryTotalGB = total > 0 ? total : nil
         if let cards = stats?.gpus, !cards.isEmpty {
-            plot.gpus = cards.map { PlotState.GPU(name: $0.name, vendor: $0.vendor, percent: online ? $0.percent : nil) }
+            plot.gpus = cards.map { PlotState.GPU(name: $0.name, vendor: $0.vendor, percent: online ? $0.percent : nil,
+                                                  cores: $0.cores, coreKind: $0.coreKind) }
+        }
+        if let cores = stats?.info.gpuCores, cores > 0 {
+            plot.gpuCores = cores
+            plot.gpuCoreKind = stats?.info.gpuCoreKind
+        }
+        if let stats, !stats.cpu.cores.isEmpty {
+            plot.cpu = stats.coreLoads.map { entry in
+                PlotState.CoreGroup(name: entry.group.name, kind: entry.group.kind, cacheMB: entry.group.cacheMB,
+                                    loads: online ? entry.loads : entry.loads.map { _ in 0 })
+            }
         }
         plot.watts = reading(stats?.power?.watts ?? report.system.powerWatts, "the machine's power sensors")
         plot.hottestCelsius = reading([stats?.thermals.cpu, stats?.thermals.gpu].compactMap { $0 }.max(),

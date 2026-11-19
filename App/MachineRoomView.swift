@@ -339,6 +339,9 @@ struct MachineRoomView: View {
             hover = .building(building, at: point)
         } else if let courier = view.courier(at: at, in: scene) {
             hover = .tiles(courier, at: point)
+        } else if let part = view.part(at: at, in: scene) {
+            // A solar panel or a wind turbine in the machine's power yard.
+            hover = .part(title: part.title, sub: part.sub, rows: [], foot: "", desk: -1, at: point)
         } else if let plot = view.plot(at: at, in: scene) {
             hover = .plot(plot, at: point)
         } else {
