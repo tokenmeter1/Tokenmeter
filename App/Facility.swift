@@ -412,6 +412,8 @@ struct PlotState: Codable, Equatable, Identifiable {
     var memoryTotalGB: Double? = nil
     /// Each graphics card's load, where the machine reports its cards one by one: a fan tower each on the campus.
     var gpus: [GPU]? = nil
+    /// What an oMLX prefill helper on this machine sends and receives now, measured on it.
+    var helperFlows: [HelperFlow]? = nil
 
     /// One graphics card on a machine.
     struct GPU: Codable, Equatable {
@@ -674,6 +676,7 @@ enum Facility {
             plot.severity = finding.severity
         }
         plot.lastSeen = online ? now : nil
+        if online, let flows = report.system.helperTraffic, !flows.isEmpty { plot.helperFlows = flows }
         return plot
     }
 }

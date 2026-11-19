@@ -44,6 +44,8 @@ enum Tests {
         omlxTimings()
         omlxPrefillHelper()
         prefillHelperRoom()
+        helperTraffic()
+        helperTrafficOnCampus()
         networkTimings()
         requestServers()
         monitorTotals()

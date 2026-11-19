@@ -101,6 +101,8 @@ enum NetworkWords {
     static let linkMethod = "The fastest of the calls Tokenmeter already made to that machine in the last minute; jitter is how much slower the slower ones ran. Nothing is sent only to measure."
 
     /// "214 MB/s", "940 KB/s", "12 B/s".
+    static let helperMethod = "What the oMLX prefill helper on this machine sends to the Mac it helps, from the byte counts the kernel keeps for its open connections (ports 8851 and 8852). Nothing is sent only to measure."
+
     static func rate(_ bytesPerSecond: Double) -> String {
         if bytesPerSecond >= 1_000_000_000 { return String(format: "%.2f GB/s", bytesPerSecond / 1_000_000_000) }
         if bytesPerSecond >= 1_000_000 { return String(format: bytesPerSecond >= 100_000_000 ? "%.0f MB/s" : "%.1f MB/s", bytesPerSecond / 1_000_000) }

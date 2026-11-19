@@ -1207,6 +1207,10 @@ extension CampusScene {
                 }
                 if let device = helper.device, !device.isEmpty { rows.append(["GPU", device]) }
                 if reported > 0.05 { rows.append([String(format: "%.0f", reported), "prompt tokens a second, as oMLX reports it"]) }
+                if let flows = start.flatMap({ index in campus.plots.first { $0.id == scene.plots[index].id }?.helperFlows }), !flows.isEmpty {
+                    let sent = flows.reduce(0) { $0 + $1.sentPerSecond }
+                    rows.append([NetworkWords.rate(sent), "sent by the helper now, measured on \(away)"])
+                }
                 if let tokens = helper.lastTokens, let last = helper.lastSpeed {
                     rows.append([grouped(tokens), String(format: "tokens in the last prompt with it, %.0f tok/s", last)])
                 }

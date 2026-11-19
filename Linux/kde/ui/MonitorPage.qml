@@ -571,6 +571,7 @@ Flickable {
                     width: parent.width; spacing: 6
                     readonly property var cards: (backend.system.network || []).slice(0, 3)
                     readonly property var links: (backend.system.links || []).slice(0, 4)
+                    readonly property var helper: (backend.system.helperTraffic || []).slice(0, 3)
                     Label { text: "Network"; font.bold: true }
                     Label { visible: network.cards.length === 0; text: "Reading the network cards…"; font.pixelSize: 11; opacity: 0.6 }
                     Repeater {
@@ -594,6 +595,19 @@ Flickable {
                             HoverHandler { id: linkHover }
                             ToolTip.visible: linkHover.hovered; ToolTip.delay: 600
                             ToolTip.text: "The fastest of the calls Tokenmeter already made to that machine in the last minute; jitter is how much slower the slower ones ran. Nothing is sent only to measure."
+                        }
+                    }
+                    Rectangle { visible: network.helper.length > 0; width: network.width; height: 1; color: palette.mid; opacity: 0.5 }
+                    Repeater {
+                        model: network.helper
+                        RowLayout {
+                            width: network.width; spacing: 6
+                            Rectangle { width: 6; height: 6; radius: 3; color: page.tones.lime }
+                            Label { text: "Prefill helper → " + page.machineName(modelData.peer); font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Label { text: "↑ " + Format.rate(modelData.sentPerSecond); font.pixelSize: 11; font.family: "monospace" }
+                            HoverHandler { id: helperHover }
+                            ToolTip.visible: helperHover.hovered; ToolTip.delay: 600
+                            ToolTip.text: "What the oMLX prefill helper on this machine sends to the Mac it helps, from the byte counts the kernel keeps for its open connections (ports 8851 and 8852). Nothing is sent only to measure."
                         }
                     }
                 }

@@ -44,6 +44,9 @@ struct StatusReport: Codable, Equatable {
         var network: [NetworkCard]?
         /// The other machines Tokenmeter called in the last minute: round trip and jitter, from those calls.
         var links: [NetworkTimings.Link]?
+        /// What an oMLX prefill helper on this machine sends and receives now, per machine it helps; left out
+        /// when none runs here.
+        var helperTraffic: [HelperFlow]?
     }
 
     /// Tokens counted so far today, in the machine's time zone.
@@ -350,6 +353,7 @@ extension StatusReport {
         if !monitor.network.isEmpty { report.system.network = Array(monitor.network.prefix(4)) }
         let links = NetworkTimings.shared.links()
         if !links.isEmpty { report.system.links = links }
+        if !monitor.helperTraffic.isEmpty { report.system.helperTraffic = monitor.helperTraffic }
         if let power = monitor.power {
             report.system.powerWatts = power.watts
             report.system.cpuWatts = power.cpu

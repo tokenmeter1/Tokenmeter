@@ -29,6 +29,7 @@ let sources = [
     "App/DoctorNarrator.swift",
     "App/Engine.swift",
     "App/NetworkCards.swift",
+    "App/HelperTraffic.swift",
     "App/NetworkTimings.swift",
     "App/EngineConfig.swift",
     "App/EngineMonitor.swift",

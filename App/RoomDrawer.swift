@@ -97,6 +97,15 @@ enum RoomDrawers {
         if helper.outOfMemory { drawer.badges.append("Out of memory") }
         if let reason = helper.reason, !reason.isEmpty { drawer.trouble = reason }
         drawer.sections = [helperSection(helper, opens: "", machine: plot?.name)]
+        if let flows = plot?.helperFlows, !flows.isEmpty {
+            var traffic = DrawerSection(id: "traffic", title: "Sending now")
+            traffic.note = NetworkWords.helperMethod
+            traffic.rows = flows.map { flow in
+                DrawerRow(name: "To \(flow.peer)", text: "↑ \(NetworkWords.rate(flow.sentPerSecond))  ↓ \(NetworkWords.rate(flow.receivedPerSecond))",
+                          tone: "lime", detail: "Port \(flow.port), measured on \(plot?.name ?? "the helper's machine").")
+            }
+            drawer.sections.append(traffic)
+        }
         var serves = DrawerSection(id: "serves", title: "Reads prompts for")
         serves.note = "oMLX on these machines sends the first layers of each long prompt here. Prompts under 2,048 tokens, and prompts with images, stay on their own machine."
         serves.rows = site.serves.map { facility in

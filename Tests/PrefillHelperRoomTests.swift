@@ -113,3 +113,51 @@ extension Tests {
         expect(!plain.legend.contains { $0.tone == "lime" }, "and lime isn't in the legend")
     }
 }
+
+/// The helper's traffic, read from the connections it already has open.
+extension Tests {
+    static func helperTraffic() {
+        let first = """
+        0      0      192.168.1.40:8852    192.168.1.242:53122
+        \t cubic wscale:7,7 rto:204 rtt:0.512/0.1 mss:1448 bytes_sent:1000000 bytes_acked:1000001 bytes_received:2000 segs_out:10 send 226Mbps
+        0      0      192.168.1.40:8851    192.168.1.242:53100
+        \t cubic bytes_sent:500 bytes_received:900
+        0      0      192.168.1.40:22    192.168.1.242:50000
+        \t cubic bytes_sent:99999 bytes_received:99999
+        """
+        let sockets = HelperTraffic.sockets(fromSS: first)
+        equal(sockets.count, 2, "the helper's two connections, not the others")
+        equal(sockets.first?.sent, 1_000_000, "bytes sent")
+        equal(sockets.first?.received, 2000, "bytes received")
+        equal(sockets.first?.port, 8852, "on the data port")
+        var later = sockets
+        later[0].sent += 214_000_000
+        later[0].received += 4000
+        let flows = HelperTraffic.flows(from: sockets, to: later, seconds: 1)
+        equal(flows.first?.peer, "192.168.1.242", "the Mac it helps")
+        equal(flows.first?.sentPerSecond, 214_000_000, "sends 214 MB a second")
+        equal(flows.first?.receivedPerSecond, 4000, "and takes in a little")
+        equal(NetworkWords.rate(flows.first?.sentPerSecond ?? 0), "214 MB/s", "written plainly")
+        var reopened = later
+        reopened[0].sent = 10
+        equal(HelperTraffic.flows(from: later, to: reopened, seconds: 1).filter { $0.port == 8852 }.count, 0,
+              "a connection opened again starts over")
+        equal(HelperTraffic.flows(from: [], to: later, seconds: 1).count, 0, "a connection seen once has no rate yet")
+        equal(HelperTraffic.host(of: "[::ffff:192.168.1.242]:53122"), "192.168.1.242", "an IPv4 peer over IPv6 is the plain address")
+    }
+}
+
+extension Tests {
+    /// Traffic measured on the helper's machine reaches the campus through its status report.
+    static func helperTrafficOnCampus() {
+        var report = StatusReport(host: "forge", time: Date())
+        report.system.helperTraffic = [HelperFlow(peer: "192.168.1.242", port: 8852, sentPerSecond: 214_000_000, receivedPerSecond: 4000)]
+        let plot = Facility.plot(report, id: "192.168.1.40", remote: true)
+        equal(plot.helperFlows?.first?.sentPerSecond, 214_000_000, "the plot carries what its helper sends")
+        let site = CampusScene.HelperSite(id: "helper|192.168.1.40|forge", name: "forge", plot: "192.168.1.40",
+                                          helper: PrefillHelper(name: "forge", state: "working", reading: true), serves: [])
+        let drawer = RoomDrawers.helper(site, on: plot)
+        expect(drawer.sections.first { $0.id == "traffic" }?.rows.first?.text.contains("214 MB/s") ?? false,
+               "and the helper's drawer says it")
+    }
+}

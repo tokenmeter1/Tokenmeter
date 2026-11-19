@@ -772,6 +772,18 @@ private struct NetworkCardView: View {
                     .help(NetworkWords.linkMethod)
                 }
             }
+            if !monitor.helperTraffic.isEmpty {
+                Divider()
+                ForEach(monitor.helperTraffic.prefix(3), id: \.peer) { flow in
+                    HStack(spacing: 6) {
+                        Circle().fill(Tone.lime).frame(width: 6, height: 6)
+                        Text("Prefill helper → \(fleet.machineName(at: flow.peer) ?? flow.peer)").font(.caption)
+                        Spacer()
+                        Text("↑ \(NetworkWords.rate(flow.sentPerSecond))").font(.caption.monospacedDigit())
+                    }
+                    .help(NetworkWords.helperMethod)
+                }
+            }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -81,6 +81,14 @@
     "wireless": true
    }
   ],
+  "helperTraffic": [
+   {
+    "peer": "studio.local",
+    "port": 8852,
+    "sentPerSecond": 213800000,
+    "receivedPerSecond": 41000
+   }
+  ],
   "links": [
    {
     "host": "studio.local",
