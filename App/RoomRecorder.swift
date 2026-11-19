@@ -35,6 +35,8 @@ struct RoomFrame: Codable, Equatable {
         var throttling = false
         /// How much of the machine's memory is in use, 0 to 1. Recorded since the replay came in.
         var memoryShare: Double?
+        /// The machine's memory in GB, for the trees on its plot. Missing from frames written before it was kept.
+        var memoryGB: Double? = nil
     }
 
     var at: Date
@@ -52,7 +54,7 @@ struct RoomFrame: Codable, Equatable {
         plots = state.plots.map {
             Plot(id: $0.id, name: $0.name, online: $0.online, gpu: $0.gpuPercent.value, watts: $0.watts.value,
                  hottest: $0.hottestCelsius.value, throttling: $0.throttling,
-                 memoryShare: $0.memoryUsedShare.known ? $0.memoryUsedShare.value : nil)
+                 memoryShare: $0.memoryUsedShare.known ? $0.memoryUsedShare.value : nil, memoryGB: $0.memoryTotalGB)
         }
         facilities = state.facilities.map { facility in
             Facility(id: facility.id, machine: facility.machine, engine: facility.engine, state: facility.connection,

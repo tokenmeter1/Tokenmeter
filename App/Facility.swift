@@ -405,6 +405,8 @@ struct PlotState: Codable, Equatable, Identifiable {
     var trouble = ""
     var severity = 0
     var lastSeen: Date?
+    /// The machine's memory, in GB, when it says: the campus plants a tree for every 8 GB of it.
+    var memoryTotalGB: Double? = nil
 }
 
 /// The whole campus at one moment: the plots, their facilities, and what just happened.
@@ -643,6 +645,7 @@ enum Facility {
         let total = stats?.memory.totalGB ?? report.system.memoryTotalGB
         let used = stats.map { $0.memory.usedGB } ?? max(0, report.system.memoryTotalGB - report.system.memoryAvailableGB)
         plot.memoryUsedShare = reading(total > 0 ? min(1, used / total) : nil, "the machine's memory")
+        plot.memoryTotalGB = total > 0 ? total : nil
         plot.watts = reading(stats?.power?.watts ?? report.system.powerWatts, "the machine's power sensors")
         plot.hottestCelsius = reading([stats?.thermals.cpu, stats?.thermals.gpu].compactMap { $0 }.max(),
                                       "the machine's temperature sensors")

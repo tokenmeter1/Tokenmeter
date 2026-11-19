@@ -268,6 +268,29 @@ extension CampusScene {
         static let spine = 1.6
         /// A machine that stands behind another stands at least this far to its right.
         static let aside = 3.3
+        /// From one tree to the next in a grove.
+        static let treeSpacing = 0.7
+        /// The most ground a plot grows along its front edge to hold its trees.
+        static let groveMost = 16.0
+    }
+
+    /// One tree stands for this much of a machine's memory, in GB.
+    static let gbPerTree = 8.0
+    /// The most trees one plot holds (1 TB of memory), so a very big machine doesn't swamp the campus.
+    static let mostTrees = 128
+
+    /// How many trees a machine's plot gets: one for every 8 GB of its memory, a part of 8 GB counting as a
+    /// whole tree (12 GB is 2), up to `mostTrees`; nil when the machine doesn't say how much it has. A machine
+    /// that reports a hair under its size (15.6 GB for 16) gets the trees of its size.
+    static func trees(memoryGB: Double?) -> Int? {
+        guard let memoryGB, memoryGB > 0 else { return nil }
+        return min(mostTrees, max(1, Int(((memoryGB - 0.5) / gbPerTree).rounded(.up))))
+    }
+
+    /// A number from -1 to 1 that is always the same for the same grid place.
+    private static func wobble(_ row: Int, _ column: Int, _ salt: Int) -> Double {
+        let value = sin(Double(row) * 12.9898 + Double(column) * 78.233 + Double(salt) * 37.719) * 43758.5453
+        return (value - value.rounded(.down)) * 2 - 1
     }
 
     /// The scene for a campus. The layout is worked out here, once, so both painters draw the same place and a
@@ -508,16 +531,21 @@ extension CampusScene {
 
         // Roads: one across the plot for every two rows, one up the side to the back edge, and one down to the
         // front edge when buildings stand in front of the last road or the plot is reached from there.
-        for pair in 0...max(0, (counts.count - 1) / 2) {
-            plot.roads.append(Slab(x: 0, y: firstRoad + Double(pair) * Plan.pitch, w: width, d: Plan.roadDepth))
+        func roads(depth: Double) -> [Slab] {
+            var roads: [Slab] = []
+            for pair in 0...max(0, (counts.count - 1) / 2) {
+                roads.append(Slab(x: 0, y: firstRoad + Double(pair) * Plan.pitch, w: width, d: Plan.roadDepth))
+            }
+            if spine {
+                roads.append(Slab(x: width - Plan.spine - Plan.roadDepth / 2, y: 0, w: Plan.roadDepth, d: firstRoad))
+            }
+            if frontRow || standsBehind {
+                roads.append(Slab(x: gate - Plan.roadDepth / 2, y: lastRoad + Plan.roadDepth, w: Plan.roadDepth,
+                                  d: depth - lastRoad - Plan.roadDepth))
+            }
+            return roads
         }
-        if spine {
-            plot.roads.append(Slab(x: width - Plan.spine - Plan.roadDepth / 2, y: 0, w: Plan.roadDepth, d: firstRoad))
-        }
-        if frontRow || standsBehind {
-            plot.roads.append(Slab(x: gate - Plan.roadDepth / 2, y: lastRoad + Plan.roadDepth, w: Plan.roadDepth,
-                                   d: depth - lastRoad - Plan.roadDepth))
-        }
+        plot.roads = roads(depth: depth)
 
         // One server's models stand on a pad of their own.
         var groups: [String: [Block]] = [:]
@@ -542,25 +570,72 @@ extension CampusScene {
         } else if width >= 6.8 {
             plot.lamps = [Spot(x: standsBehind ? 1.0 : 2.75, y: firstRoad - 0.15), Spot(x: width - 2.9, y: firstRoad - 0.15)]
         }
-        var wanted: [Spot] = []
-        if spine {
-            wanted += [Spot(x: width - 0.65, y: 0.9), Spot(x: width - 0.6, y: 2.0), Spot(x: width - 0.8, y: 3.0)]
-        }
-        if frontRow {
-            let clear = (rowEnds.last ?? 0) + 0.9
-            wanted += [Spot(x: 1.1, y: depth - 0.5), Spot(x: 2.3, y: depth - 0.45), Spot(x: gate + 1.0, y: depth - 0.4),
-                       Spot(x: clear, y: roadEnd + 1.1), Spot(x: clear + 1.0, y: roadEnd + 1.8),
-                       Spot(x: clear + 1.6, y: roadEnd + 0.9), Spot(x: clear + 0.4, y: roadEnd + 2.4)]
-        } else {
-            // Nothing stands in front of the road: a few trees there instead.
-            wanted += [Spot(x: 1.0, y: roadEnd + 0.9), Spot(x: width - 1.1, y: roadEnd + 0.7)]
-            if width > 7 { wanted += [Spot(x: width * 0.55, y: roadEnd + 1.2), Spot(x: width * 0.55 + 0.9, y: roadEnd + 0.6)] }
+        // The scattered spots the rendering puts its trees on, for a plot this deep.
+        func scattered(depth: Double) -> [Spot] {
+            var wanted: [Spot] = []
+            if spine {
+                wanted += [Spot(x: width - 0.65, y: 0.9), Spot(x: width - 0.6, y: 2.0), Spot(x: width - 0.8, y: 3.0)]
+            }
+            if frontRow {
+                let clear = (rowEnds.last ?? 0) + 0.9
+                wanted += [Spot(x: 1.1, y: depth - 0.5), Spot(x: 2.3, y: depth - 0.45), Spot(x: gate + 1.0, y: depth - 0.4),
+                           Spot(x: clear, y: roadEnd + 1.1), Spot(x: clear + 1.0, y: roadEnd + 1.8),
+                           Spot(x: clear + 1.6, y: roadEnd + 0.9), Spot(x: clear + 0.4, y: roadEnd + 2.4)]
+            } else {
+                // Nothing stands in front of the road: a few trees there instead.
+                wanted += [Spot(x: 1.0, y: roadEnd + 0.9), Spot(x: width - 1.1, y: roadEnd + 0.7)]
+                if width > 7 { wanted += [Spot(x: width * 0.55, y: roadEnd + 1.2), Spot(x: width * 0.55 + 0.9, y: roadEnd + 0.6)] }
+            }
+            return wanted
         }
         let blocks = buildings.map(\.block) + [plot.tower]
-        plot.trees = wanted.filter { spot in
+        func clear(_ spot: Spot, depth: Double, roads: [Slab], pad: Double) -> Bool {
             spot.x > 0.3 && spot.x < width - 0.3 && spot.y > 0.3 && spot.y < depth - 0.25
-                && !blocks.contains { $0.holds(spot, pad: 0.2) }
-                && !plot.roads.contains { Block(x: $0.x, y: $0.y, w: $0.w, d: $0.d, h: 0).holds(spot, pad: 0.2) }
+                && !blocks.contains { $0.holds(spot, pad: pad) }
+                && !roads.contains { Block(x: $0.x, y: $0.y, w: $0.w, d: $0.d, h: 0).holds(spot, pad: 0.2) }
+                && !plot.pads.contains { Block(x: $0.x, y: $0.y, w: $0.w, d: $0.d, h: 0).holds(spot, pad: 0.1) }
+        }
+        if let count = trees(memoryGB: state.memoryTotalGB) {
+            // A tree for every 8 GB of the machine's memory: the rendering's spots first, then the free ground
+            // from the plot's edges inwards, and when that runs out the plot grows a grove along its front edge.
+            var grown = 0.0
+            while true {
+                let deep = depth + grown, ground = roads(depth: deep)
+                var planted: [Spot] = []
+                func plant(_ spot: Spot) {
+                    guard planted.count < count, clear(spot, depth: deep, roads: ground, pad: 0.3),
+                          !plot.lamps.contains(where: { hypot($0.x - spot.x, $0.y - spot.y) < 0.35 }),
+                          !planted.contains(where: { hypot($0.x - spot.x, $0.y - spot.y) < Plan.treeSpacing * 0.85 })
+                    else { return }
+                    planted.append(spot)
+                }
+                scattered(depth: deep).forEach(plant)
+                if planted.count < count {
+                    var free: [(spot: Spot, edge: Double)] = []
+                    for row in 0..<Int((deep - 0.6) / Plan.treeSpacing) + 1 {
+                        for column in 0..<Int((width - 0.6) / Plan.treeSpacing) + 1 {
+                            // A little unevenness, the same every time, so the grove doesn't look planted in rows.
+                            let jitterX = Self.wobble(row, column, 1) * 0.16, jitterY = Self.wobble(row, column, 2) * 0.12
+                            let spot = Spot(x: 0.45 + Double(column) * Plan.treeSpacing + (row % 2 == 0 ? 0 : Plan.treeSpacing / 2) + jitterX,
+                                            y: deep - 0.45 - Double(row) * Plan.treeSpacing * 0.8 + jitterY)
+                            free.append((spot, min(spot.x, width - spot.x, deep - spot.y, spot.y + 1.5)))
+                        }
+                    }
+                    free.sort { $0.edge != $1.edge ? $0.edge < $1.edge : $0.spot.y > $1.spot.y }
+                    for candidate in free where planted.count < count { plant(candidate.spot) }
+                }
+                if planted.count >= count || grown >= Plan.groveMost {
+                    plot.trees = planted
+                    break
+                }
+                grown += Plan.treeSpacing * 0.8
+            }
+            if grown > 0 {
+                plot.depth = depth + grown
+                plot.roads = roads(depth: plot.depth)
+            }
+        } else {
+            plot.trees = scattered(depth: depth).filter { clear($0, depth: depth, roads: plot.roads, pad: 0.2) }
         }
         return Planned(plot: plot, buildings: buildings, gate: gate, road: firstRoad)
     }

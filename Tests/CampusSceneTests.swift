@@ -148,6 +148,47 @@ extension Tests {
             !ground.roads.contains { tree.x > $0.x && tree.x < $0.x + $0.w && tree.y > $0.y && tree.y < $0.y + $0.d }
         }, "or on a road")
         expect(!full.block.holds(ground.tower.middle, pad: 0), "and the tower stands clear of the building")
+
+        // MARK: Trees: one for every 8 GB of the machine's memory, a part of 8 GB counting as a whole tree.
+        equal(CampusScene.trees(memoryGB: 8), 1, "8 GB is one tree")
+        equal(CampusScene.trees(memoryGB: 12), 2, "12 GB is two")
+        equal(CampusScene.trees(memoryGB: 16), 2, "16 GB is two")
+        equal(CampusScene.trees(memoryGB: 15.6), 2, "a 16 GB machine that reports a hair under is still two")
+        equal(CampusScene.trees(memoryGB: 4), 1, "a small machine still gets one")
+        equal(CampusScene.trees(memoryGB: 512), 64, "512 GB is 64")
+        equal(CampusScene.trees(memoryGB: 4096), CampusScene.mostTrees, "and no plot holds more than 1 TB's worth")
+        equal(CampusScene.trees(memoryGB: nil), nil, "a machine that doesn't say keeps the rendering's few trees")
+        equal(ground.trees.count, 8, "this machine's 64 GB is eight trees")
+        func memory(_ gb: Double) -> CampusScene {
+            var forge = report("forge", [card("llama.cpp", tps: 48, active: 2, waiting: 3, slots: 4)])
+            forge.system.memoryTotalGB = gb
+            forge.system.memoryAvailableGB = gb / 2
+            return CampusScene.of(campus([("here", forge, true)]))
+        }
+        for gb in [8.0, 12, 16, 24, 96, 192, 512, 1024, 2048] {
+            let scene = memory(gb), plot = scene.plots[0]
+            let want = CampusScene.trees(memoryGB: gb) ?? 0
+            equal(plot.trees.count, want, "\(Int(gb)) GB plants \(want) trees")
+            let standing = scene.buildings.map(\.block) + [plot.tower]
+            expect(plot.trees.allSatisfy { tree in !standing.contains { $0.holds(tree, pad: 0.2) } }, "\(Int(gb)) GB: none in a building")
+            expect(plot.trees.allSatisfy { tree in
+                !plot.roads.contains { tree.x > $0.x && tree.x < $0.x + $0.w && tree.y > $0.y && tree.y < $0.y + $0.d }
+            }, "\(Int(gb)) GB: none on a road")
+            expect(plot.trees.allSatisfy { $0.x > plot.x && $0.x < plot.x + plot.width && $0.y > plot.y && $0.y < plot.y + plot.depth },
+                   "\(Int(gb)) GB: all on the plot")
+            let apart = plot.trees.enumerated().allSatisfy { index, tree in
+                plot.trees.dropFirst(index + 1).allSatisfy { hypot($0.x - tree.x, $0.y - tree.y) > 0.5 }
+            }
+            expect(apart, "\(Int(gb)) GB: no two trees on top of each other")
+        }
+        equal(memory(16).plots[0].depth, memory(8).plots[0].depth, "a few trees fit on the ground the plot has")
+        expect(memory(512).plots[0].depth > memory(16).plots[0].depth, "a very big machine's plot grows a grove along its front")
+        equal(memory(512).buildings.map(\.block), memory(16).buildings.map(\.block), "without moving its buildings")
+        equal(memory(2048).plots[0].trees.count, memory(1024).plots[0].trees.count, "past 1 TB the grove stops growing")
+        var unknown = report("forge", [card("llama.cpp", tps: 48, active: 2, waiting: 3, slots: 4)])
+        unknown.system.memoryTotalGB = 0
+        expect(!CampusScene.of(campus([("here", unknown, true)])).plots[0].trees.isEmpty,
+               "a machine that doesn't report its memory keeps the rendering's trees")
         equal(busy.totals.map(\.figure), ["1", "1", "2", "3", "48"], "the strip counts machines, models, requests, the queue and the speed")
         equal(busy.totals.first?.text, "machine online", "in words")
 

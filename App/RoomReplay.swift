@@ -33,6 +33,7 @@ enum RoomReplay {
                                   watts: reading(plot.watts, "the machine's power sensors"),
                                   hottestCelsius: reading(plot.hottest, "the machine's temperature sensors"))
             state.throttling = plot.throttling
+            state.memoryTotalGB = plot.memoryGB
             state.lastSeen = plot.online ? at : nil
             return state
         }
