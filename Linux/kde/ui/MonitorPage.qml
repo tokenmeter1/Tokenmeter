@@ -365,7 +365,23 @@ Flickable {
                     var item = grid.childAt(x, y)
                     return item && item.place ? item.place : ""
                 }
-                onPressed: function (mouse) { page.dragging = cardAt(mouse.x, mouse.y) }
+                // Whether the point is on something in a card that is clicked rather than dragged (the fold
+                // button, the Telemetry meter): those items say so with `clickInCard`, and get the press.
+                function onClickable(x, y) {
+                    var item = grid, px = x, py = y
+                    while (item) {
+                        var child = item.childAt(px, py)
+                        if (!child) return false
+                        if (child.clickInCard === true) return true
+                        var p = child.mapFromItem(item, px, py)
+                        item = child; px = p.x; py = p.y
+                    }
+                    return false
+                }
+                onPressed: function (mouse) {
+                    if (onClickable(mouse.x, mouse.y)) { mouse.accepted = false; return }
+                    page.dragging = cardAt(mouse.x, mouse.y)
+                }
                 onPositionChanged: function (mouse) {
                     if (page.dragging === "") return
                     var over = cardAt(mouse.x, mouse.y)

@@ -6,6 +6,8 @@ Rectangle {
     id: fold
     property bool folded: false
     signal toggled()
+    // Lets a click here fold the card instead of starting the Monitor card drag.
+    readonly property bool clickInCard: true
     implicitWidth: 22; implicitHeight: 22
     radius: width / 2
     color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, hover.hovered ? 0.14 : 0.07)
