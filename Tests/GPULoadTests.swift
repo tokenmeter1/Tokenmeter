@@ -17,14 +17,13 @@ extension Tests {
                         GPULoad.Machine(address: "10.0.0.8", name: "rig", online: true, history: MachineHistory())]
 
         let lines = GPULoad.lines(span: "minutes", hereName: "tower", here: here, machines: machines)
-        equal(lines.map(\.id), ["here", "studio.local", "10.0.0.9:7733", "10.0.0.8", GPULoad.memoryID], "this machine, the others in order, then memory")
-        equal(lines.map(\.name), ["tower (this computer)", "studio", "tower (10.0.0.9:7733)", "rig", "Memory"], "two machines with one name are told apart")
+        equal(lines.map(\.id), ["here", "studio.local", "10.0.0.9:7733", "10.0.0.8"], "this machine, then the others in order, and no memory line")
+        equal(lines.map(\.name), ["tower (this computer)", "studio", "tower (10.0.0.9:7733)", "rig"], "two machines with one name are told apart")
         equal(lines[0].points.map(\.v), [40, 100], "samples without a GPU reading are skipped, and a share stays at most 100")
         equal(lines[1].points.map(\.v), [75], "another machine's GPU")
         expect(!lines[2].online && lines[2].points.isEmpty, "a machine not answering, with no charts yet, has an empty line")
         expect(lines[3].points.isEmpty, "a machine without a GPU reading has an empty line")
-        equal(lines[4].points.map(\.v), [55, 56], "this machine's memory, without a reading that isn't a number")
-        expect(lines[4].memory && lines[0].local && !lines[1].local, "kinds")
+        expect(!lines.contains { $0.memory } && lines[0].local && !lines[1].local, "kinds")
 
         let hour = GPULoad.lines(span: "hour", hereName: "tower", here: here, machines: [])
         equal(hour[0].points.map(\.v), [20], "the hour keeps the last hour's minutes")

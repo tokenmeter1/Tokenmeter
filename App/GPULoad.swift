@@ -20,7 +20,7 @@ struct GPULoadLine: Codable, Equatable, Identifiable {
 }
 
 /// The Monitor's GPU Load chart: one GPU line for every machine, this one first, then each machine added under
-/// Other Machines, and this machine's memory in use. Each line can be switched off in the legend; the lines
+/// Other Machines. Each line can be switched off in the legend; the lines
 /// switched off are kept (`hiddenKey`), so a machine added later shows until it is switched off too. Every
 /// line comes from the machines' charts (`MachineHistory`), the figures the Servers pages draw.
 enum GPULoad {
@@ -37,7 +37,7 @@ enum GPULoad {
     }
 
     /// The lines for a span ("minutes", "hour" or "day"): this machine's GPU, every other machine's GPU in the
-    /// order they were added, then this machine's memory. A machine with no GPU reading has a line with no points.
+    /// order they were added. A machine with no GPU reading has a line with no points.
     static func lines(span: String, hereName: String, here: MachineHistory, machines: [Machine]) -> [GPULoadLine] {
         func gpu(_ history: MachineHistory?) -> [GPULoadLine.Point] {
             (history?.samples(span) ?? []).compactMap { sample in
@@ -55,10 +55,7 @@ enum GPULoad {
             GPULoadLine(id: $0.address, name: label($0.name, address: $0.address), memory: false, local: false, online: $0.online,
                         points: gpu($0.history))
         }
-        let memory = here.samples(span).compactMap { sample in
-            sample.memory.flatMap { $0.isFinite ? GPULoadLine.Point(t: sample.time.timeIntervalSince1970, v: min(100, max(0, $0))) : nil }
-        }
-        lines.append(GPULoadLine(id: memoryID, name: "Memory", memory: true, local: true, online: true, points: memory))
+        // Memory has its own chart on the Servers page; this one is graphics only (2026-11-19).
         return lines
     }
 

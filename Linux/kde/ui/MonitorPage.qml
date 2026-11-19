@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "Format.js" as Format
 
 // The live monitor: totals across every server, GPU and throughput over time, a card per server, each server's
-// latest requests, named requests, coding agents, other machines, then memory and today's tokens. The same
+// latest requests, named requests, coding agents, other machines, then this machine's own card. The same
 // layout as the Mac app's Monitor page.
 Flickable {
     id: page
@@ -83,7 +83,7 @@ Flickable {
             if (backend.place(backend.servers[i]) === key) return Format.serverColor(backend.servers[i].id, backend.seenIds, palette.window)
         return Format.series(palette.window)[(index + 4) % 8]
     }
-    // The GPU Load chart's lines: every machine's GPU, this one first, then this machine's memory, each of which
+    // The GPU Load chart's lines: every machine's GPU, this one first, each of which
     // can be switched off in the legend (kept by the backend); see `GET /gpu`.
     property var gpuLines: []
     function loadGPU() {
@@ -95,7 +95,7 @@ Flickable {
         running: page.backend.running; repeat: true; triggeredOnStart: true
         onTriggered: page.loadGPU()
     }
-    // This machine violet, as the Machine Room draws a model answering, and memory pink; the others in turn.
+    // This machine violet, as the Machine Room draws a model answering; the others in turn.
     readonly property var machineColors: [page.tones.blue, page.tones.sky, page.tones.rose, page.tones.lilac, page.tones.slate, page.tones.indigo]
     readonly property var gpuSeries: {
         var others = 0
@@ -509,108 +509,27 @@ Flickable {
             columnSpacing: 14; rowSpacing: 14
             Repeater {
                 model: page.machineKeys.keys
-                MachineCard { Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; machine: backend.machineAt(modelData) }
+                MachineCard { Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; machine: backend.machineAt(modelData); nameOf: page.machineName }
             }
         }
 
         Label { text: "System"; font.pixelSize: 16; font.bold: true; Layout.topMargin: 10 }
+        // This machine as a card like the other machines', its network inside it.
         GridLayout {
             Layout.fillWidth: true
-            columns: page.columnWidth > 1000 ? 3 : page.columnWidth > 700 ? 2 : 1
+            columns: page.tiles
             columnSpacing: 14; rowSpacing: 14
-            Card {
-                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
-                Column {
-                    id: memory
-                    width: parent.width; spacing: 8
-                    property real total: backend.system.memoryTotalGB || 0
-                    property real free: backend.system.memoryAvailableGB || 0
-                    property int pressure: backend.system.memoryPressure || 0
-                    property color tone: pressure >= 4 ? page.tones.red : pressure >= 2 ? page.tones.amber : page.tones.green
-                    RowLayout {
-                        width: parent.width
-                        Label { text: "Memory"; font.bold: true; Layout.fillWidth: true }
-                        Label { text: memory.pressure >= 4 ? "Critical" : memory.pressure >= 2 ? "Elevated" : "Normal"; color: memory.tone; font.pixelSize: 11; font.weight: Font.Medium }
-                    }
-                    Meter { width: parent.width; title: ""; fraction: memory.total > 0 ? (memory.total - memory.free) / memory.total : 0; tint: memory.pressure >= 2 ? memory.tone : page.tones.pink }
-                    Row {
-                        spacing: 6
-                        Label { id: freeLabel; text: memory.free.toFixed(0) + " GB"; font.pixelSize: 26; font.weight: Font.DemiBold }
-                        Label { text: "available of " + memory.total.toFixed(0) + " GB"; opacity: 0.6; anchors.baseline: freeLabel.baseline }
-                    }
-                    Label {
-                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
-                        text: (backend.system.swapUsedGB || 0) > 0.05 ? backend.system.swapUsedGB.toFixed(1) + " GB of swap in use. Swapping slows inference sharply." : "No swap in use."
-                    }
-                }
+            MachineCard {
+                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
+                here: true
+                machine: ({ address: "this machine", online: backend.connected || backend.snapshot !== null, report: backend.snapshot })
+                nameOf: page.machineName
+                onUsageRequested: page.usageRequested()
             }
-            Card {
-                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
-                Column {
-                    width: parent.width; spacing: 10
-                    Label { text: "Today"; font.bold: true }
-                    Row {
-                        spacing: 6
-                        Label { id: todayTokens; text: Format.compactTokens(backend.todayTokens); font.pixelSize: 28; font.bold: true }
-                        Label { text: "tokens"; opacity: 0.6; anchors.baseline: todayTokens.baseline }
-                    }
-                    Label { text: (backend.today.requests || 0) + " requests" + (Format.has(backend.today.streak) ? "  ·  " + backend.today.streak + "-day streak" : ""); font.pixelSize: 11; opacity: 0.6 }
-                    Label {
-                        text: "<a href='usage'>View Usage</a>"; linkColor: palette.highlight
-                        onLinkActivated: page.usageRequested()
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    }
-                }
-            }
-            // This machine's network cards and the round trip to each machine called lately, all from traffic
-            // already flowing: Tokenmeter sends nothing only to measure the network.
-            Card {
-                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
-                Column {
-                    id: network
-                    width: parent.width; spacing: 6
-                    readonly property var cards: (backend.system.network || []).slice(0, 3)
-                    readonly property var links: (backend.system.links || []).slice(0, 4)
-                    readonly property var helper: (backend.system.helperTraffic || []).slice(0, 3)
-                    Label { text: "Network"; font.bold: true }
-                    Label { visible: network.cards.length === 0; text: "Reading the network cards…"; font.pixelSize: 11; opacity: 0.6 }
-                    Repeater {
-                        model: network.cards
-                        RowLayout {
-                            width: network.width; spacing: 6
-                            Label { text: modelData.name; font.pixelSize: 11; font.weight: Font.Medium }
-                            Label { text: Format.cardLink(modelData); font.pixelSize: 10; opacity: 0.6 }
-                            Item { Layout.fillWidth: true }
-                            Label { text: "↓ " + Format.rate(modelData.receivedPerSecond) + "  ↑ " + Format.rate(modelData.sentPerSecond); font.pixelSize: 11; font.family: "monospace" }
-                        }
-                    }
-                    Rectangle { visible: network.links.length > 0; width: network.width; height: 1; color: palette.mid; opacity: 0.5 }
-                    Repeater {
-                        model: network.links
-                        RowLayout {
-                            width: network.width; spacing: 6
-                            Rectangle { width: 6; height: 6; radius: 3; color: page.tones.blue }
-                            Label { text: page.machineName(modelData.host); font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
-                            Label { text: Format.millis(modelData.roundTripMs) + "  ·  jitter " + Format.millis(modelData.jitterMs); font.pixelSize: 11; font.family: "monospace"; opacity: 0.7 }
-                            HoverHandler { id: linkHover }
-                            ToolTip.visible: linkHover.hovered; ToolTip.delay: 600
-                            ToolTip.text: "The fastest of the calls Tokenmeter already made to that machine in the last minute; jitter is how much slower the slower ones ran. Nothing is sent only to measure."
-                        }
-                    }
-                    Rectangle { visible: network.helper.length > 0; width: network.width; height: 1; color: palette.mid; opacity: 0.5 }
-                    Repeater {
-                        model: network.helper
-                        RowLayout {
-                            width: network.width; spacing: 6
-                            Rectangle { width: 6; height: 6; radius: 3; color: page.tones.lime }
-                            Label { text: "Prefill helper → " + page.machineName(modelData.peer); font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
-                            Label { text: "↑ " + Format.rate(modelData.sentPerSecond); font.pixelSize: 11; font.family: "monospace" }
-                            HoverHandler { id: helperHover }
-                            ToolTip.visible: helperHover.hovered; ToolTip.delay: 600
-                            ToolTip.text: "What the oMLX prefill helper on this machine sends to the Mac it helps, from the byte counts the kernel keeps for its open connections (ports 8851 and 8852). Nothing is sent only to measure."
-                        }
-                    }
-                }
+            Repeater {
+                // Empty places so this machine's card is as wide as one of the other machines'.
+                model: Math.max(0, (backend.machines.length > 0 ? Math.min(page.tiles, backend.machines.length) : page.tiles) - 1)
+                Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
             }
         }
     }
