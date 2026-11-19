@@ -30,6 +30,8 @@ ColumnLayout {
         id: bar
         Layout.fillWidth: true
         spacing: 2
+        // Lets a click here open the list instead of starting the Monitor card drag.
+        readonly property bool clickInCard: meter.details
         readonly property real segment: meter.shown.length > 0 ? (width - spacing * (meter.shown.length - 1)) / meter.shown.length : 0
         Repeater {
             model: meter.shown
