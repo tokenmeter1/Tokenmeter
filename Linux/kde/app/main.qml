@@ -146,10 +146,17 @@ ApplicationWindow {
         rightPadding: 16
         implicitHeight: 28
         // Like the Machine Room's lens tabs: the chosen row lit in ink, with the Room's blue at its edge.
-        contentItem: Label {
-            text: parent.text; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
-            color: parent.highlighted ? window.room.ink : window.room.soft
-            font.weight: parent.highlighted ? Font.DemiBold : Font.Normal
+        // The pages' rows carry a line icon in the Room's blue, like the Mac's sidebar; engines and servers don't.
+        property string glyph
+        contentItem: RowLayout {
+            spacing: 9
+            SidebarIcon { visible: name !== ""; name: parent.parent.glyph; color: window.room.accent }
+            Label {
+                Layout.fillWidth: true
+                text: parent.parent.text; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
+                color: parent.parent.highlighted ? window.room.ink : window.room.soft
+                font.weight: parent.parent.highlighted ? Font.DemiBold : Font.Normal
+            }
         }
         background: Rectangle {
             color: parent.highlighted ? Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.1) : parent.hovered ? Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.05) : "transparent"
@@ -171,10 +178,10 @@ ApplicationWindow {
                 anchors.topMargin: 10
                 spacing: 0
 
-                SidebarRow { Layout.fillWidth: true; page: "monitor"; text: "Monitor" }
+                SidebarRow { Layout.fillWidth: true; page: "monitor"; glyph: "monitor"; text: "Monitor" }
                 SidebarRow {
                     id: insightsRow
-                    Layout.fillWidth: true; page: "insights"; text: "Insights"
+                    Layout.fillWidth: true; page: "insights"; glyph: "insights"; text: "Insights"
                     rightPadding: 34
                     // How many findings are open, while any is.
                     Rectangle {
@@ -186,12 +193,12 @@ ApplicationWindow {
                         Label { id: badge; anchors.centerIn: parent; text: parent.count; font.pixelSize: 10; font.weight: Font.DemiBold; color: Format.tones(palette.window).onTone }
                     }
                 }
-                SidebarRow { Layout.fillWidth: true; page: "usage"; text: "Usage" }
-                SidebarRow { Layout.fillWidth: true; page: "performance"; text: "Performance" }
-                SidebarRow { Layout.fillWidth: true; page: "sessions"; text: "Sessions" }
-                SidebarRow { Layout.fillWidth: true; page: "lab"; text: "Tuning Lab" }
-                SidebarRow { Layout.fillWidth: true; page: "room"; text: "Machine Room" }
-                SidebarRow { Layout.fillWidth: true; page: "gizmo"; text: "Gizmo" }
+                SidebarRow { Layout.fillWidth: true; page: "usage"; glyph: "usage"; text: "Usage" }
+                SidebarRow { Layout.fillWidth: true; page: "performance"; glyph: "performance"; text: "Performance" }
+                SidebarRow { Layout.fillWidth: true; page: "sessions"; glyph: "sessions"; text: "Sessions" }
+                SidebarRow { Layout.fillWidth: true; page: "lab"; glyph: "lab"; text: "Tuning Lab" }
+                SidebarRow { Layout.fillWidth: true; page: "room"; glyph: "room"; text: "Machine Room" }
+                SidebarRow { Layout.fillWidth: true; page: "gizmo"; glyph: "gizmo"; text: "Gizmo" }
 
                 Label {
                     text: "ENGINES"; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
@@ -242,8 +249,8 @@ ApplicationWindow {
                     text: "APP"; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
                     Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
                 }
-                SidebarRow { Layout.fillWidth: true; page: "engines"; text: "Engines" }
-                SidebarRow { Layout.fillWidth: true; page: "settings"; text: "Settings" }
+                SidebarRow { Layout.fillWidth: true; page: "engines"; glyph: "engines"; text: "Engines" }
+                SidebarRow { Layout.fillWidth: true; page: "settings"; glyph: "settings"; text: "Settings" }
                 Item { Layout.fillHeight: true }
 
                 RowLayout {
