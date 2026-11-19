@@ -77,6 +77,36 @@ function fanTowers(plot) {
         : [{ block: plot.tower, load: plot.load, fan: plot.fan !== undefined ? plot.fan : 0.8 }]
 }
 
+// The solar panel or wind turbine a point is over, as a hover card ({ name, detail }), the frontmost first.
+// The same test as CampusProjection.part on the Mac.
+function partAt(scene, view, mx, my) {
+    var i, j
+    function depthDown(a, b) { return (b.x + b.y) - (a.x + a.y) }
+    for (i = scene.plots.length - 1; i >= 0; i--) {
+        var plot = scene.plots[i]
+        var turbines = (plot.turbines || []).slice().sort(depthDown)
+        for (j = 0; j < turbines.length; j++) {
+            var t = turbines[j], hub = point(view, t.x, t.y, 1.75), foot = point(view, t.x, t.y)
+            var onBlades = Math.sqrt(Math.pow(mx - hub[0], 2) + Math.pow(my - hub[1], 2)) <= view.tile * 0.46
+            var onMast = Math.abs(mx - hub[0]) <= 3 && my >= hub[1] && my <= foot[1]
+            if (onBlades || onMast) return { name: t.title, detail: t.sub }
+        }
+        var panels = (plot.panels || []).slice().sort(depthDown)
+        for (j = 0; j < panels.length; j++) {
+            var q = panels[j], lift = q.kind === "V" ? 0.46 : 0.32
+            var corners = [point(view, q.x, q.y, lift), point(view, q.x + q.w, q.y, lift),
+                           point(view, q.x + q.w, q.y + q.d), point(view, q.x, q.y + q.d)]
+            var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
+            for (var k = 0; k < 4; k++) {
+                x0 = Math.min(x0, corners[k][0]); x1 = Math.max(x1, corners[k][0])
+                y0 = Math.min(y0, corners[k][1]); y1 = Math.max(y1, corners[k][1])
+            }
+            if (mx >= x0 && mx <= x1 && my >= y0 && my <= y1) return { name: q.title, detail: q.sub }
+        }
+    }
+    return null
+}
+
 // Which plot a point is over, when no building is: its tower, or its ground.
 function plotAt(scene, view, mx, my) {
     var i
@@ -104,6 +134,9 @@ function plotAt(scene, view, mx, my) {
 
 // Gizmo's rounds on the campus. Keep in step with CampusGuide.swift: the route comes with the scene, and
 // where Gizmo is follows from the clock alone.
+// The smallest tile the power yard's names are written at, as CampusPainter.yardWriting on the Mac.
+var yardWriting = 18
+
 var guidePace = 1.5, guidePause = 5, guideHold = 7, guideSize = 1.12
 
 function guidePlace(guide, clock) {
@@ -602,6 +635,18 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
             var t = all[k].block
             towers.push([P(t.x, t.y + t.d)[0], P(t.x, t.y, t.h)[1] - 6, P(t.x + t.w, t.y)[0], P(t.x + t.w, t.y + t.d)[1]])
         }
+        // Labels keep off the power yard too, panel by panel and turbine by turbine.
+        for (i = 0; i < scene.plots.length; i++) {
+            var yp = scene.plots[i].panels || [], yt = scene.plots[i].turbines || []
+            for (k = 0; k < yp.length; k++) {
+                var pn = yp[k]
+                towers.push([P(pn.x, pn.y + pn.d)[0], P(pn.x, pn.y)[1] - 6, P(pn.x + pn.w, pn.y)[0], P(pn.x + pn.w, pn.y + pn.d)[1]])
+            }
+            for (k = 0; k < yt.length; k++) {
+                var tb = yt[k], tf = P(tb.x, tb.y), tt = P(tb.x, tb.y, 1.75), tr = U * 0.42
+                towers.push([tt[0] - tr, tt[1] - tr, tt[0] + tr, tf[1]])
+            }
+        }
         var foot = function (f) {
             var b = f.block, middle = P(b.x + b.w / 2, b.y + b.d / 2, b.h)
             if (!f.labelBelow) return middle
@@ -774,6 +819,114 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         }
     }
 
+    // MARK: The power yard
+
+    // A solar panel on two short legs, tilted toward the viewer: one cell per core, or four for a panel that
+    // stands for several, each lit with its load. A core on the 3D V-Cache stands on a pink layer of cache.
+    function drawPanel(q, dim) {
+        var tint = q.kind === "E" ? C.green : C.blue, stacked = q.kind === "V"
+        var base = stacked ? 0.2 : 0.06, back = base + 0.26, front = base + 0.08
+        function S(u, v, lift) { return P(q.x + u * q.w, q.y + v * q.d, back + (front - back) * v + (lift || 0)) }
+        var middle = P(q.x + q.w / 2, q.y + q.d / 2)
+        oval(middle[0], middle[1], q.w * U * 0.75, q.w * U * 0.32, black(0.22))
+        line([P(q.x + q.w * 0.25, q.y + q.d * 0.7), S(0.25, 0.7)], "#3A4868", 1.2)
+        line([P(q.x + q.w * 0.75, q.y + q.d * 0.7), S(0.75, 0.7)], "#3A4868", 1.2)
+        if (stacked) {
+            box(q.x + 0.03, q.y + 0.03, q.w - 0.06, q.d - 0.06, 0.04, 0.13, "#3A2347", "#4A2A57", "#33203F", rgba(C.pink, dim ? 0.2 : 0.55))
+            line([P(q.x + 0.03, q.y + q.d - 0.03, 0.105), P(q.x + q.w - 0.03, q.y + q.d - 0.03, 0.105)], rgba(C.pink, dim ? 0.3 : 0.9), 1.4)
+        }
+        // The panel's edge, then its cells.
+        poly([S(0, 1), S(1, 1), S(1, 1, -0.06), S(0, 1, -0.06)], "#0E1628")
+        poly([S(1, 0), S(1, 1), S(1, 1, -0.06), S(1, 0, -0.06)], "#0B1222")
+        var cells = Math.max(1, q.cells.length), columns = cells === 1 ? 1 : 2, rows = cells === 1 ? 1 : 2, average = 0
+        for (var k = 0; k < q.cells.length; k++) {
+            var load = dim ? 0 : Math.max(0, q.cells[k])
+            average += load / cells
+            var column = k % columns, row = Math.floor(k / columns)
+            var u0 = column / columns + 0.03, u1 = (column + 1) / columns - 0.03
+            var v0 = row / rows + 0.05, v1 = (row + 1) / rows - 0.05
+            poly([S(u0, v0), S(u1, v0), S(u1, v1), S(u0, v1)], mix(cells > 1 ? "#0F1930" : "#14213C", tint, 0.08 + 0.72 * load))
+            var strips = cells === 1 ? 3 : 2
+            for (var strip = 1; strip < strips; strip++) {
+                var u = u0 + (u1 - u0) * strip / strips
+                line([S(u, v0), S(u, v1)], white(0.07 + 0.08 * load), 0.8)
+            }
+            line([S(u0, (v0 + v1) / 2), S(u1, (v0 + v1) / 2)], white(0.06 + 0.06 * load), 0.8)
+        }
+        poly([S(0, 0), S(1, 0), S(1, 1), S(0, 1)], null, rgba(tint, dim ? 0.15 : cells > 1 ? 0.75 : 0.5), cells > 1 ? 1.4 : 1)
+        if (!dim) glow(S(0.5, 0.45, 0.1), U * (0.35 + 0.45 * average), tint, 0.08 + 0.3 * average)
+    }
+
+    // The 3D V-Cache beside its cores: a pink battery block with the cache's size over it.
+    function drawCache(cache, dim) {
+        var b = cache.block
+        box(b.x, b.y, b.w, b.d, 0, b.h, "#3A2347", "#2E1C3A", "#251731", rgba(C.pink, dim ? 0.2 : 0.6))
+        for (var level = 0; level < 4; level++) {
+            var v = 0.14 + level * 0.2
+            poly(wallLeft(b, 0.18, 0.82, v, v + 0.12), dim ? white(0.06) : rgba(C.pink, 0.85))
+        }
+        box(b.x + b.w * 0.3, b.y + b.d * 0.3, b.w * 0.4, b.d * 0.4, b.h, 0.08, "#F7B5E6", "#C06AA8", "#9A4F87")
+        if (!dim) glow(P(b.x + b.w / 2, b.y + b.d / 2, b.h), U * 0.8, C.pink, 0.22)
+        if (U < yardWriting) return
+        var top = P(b.x + b.w / 2, b.y + b.d / 2, b.h + 0.5)
+        c.font = "bold 11px sans-serif"; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.fillStyle = "#F7B5E6"
+        c.fillText(cache.label, top[0], top[1] - 4)
+    }
+
+    // A wind turbine: a few of one GPU's cores, turning with the card's load and brighter the busier it is.
+    function drawTurbine(t, dim) {
+        var foot = P(t.x, t.y), top = P(t.x, t.y, 1.75), s = U
+        oval(foot[0], foot[1], s * 0.16, s * 0.07, black(0.3))
+        poly([[foot[0] - 2.2, foot[1]], [foot[0] + 2.2, foot[1]], [top[0] + 0.9, top[1]], [top[0] - 0.9, top[1]]], dim ? "#4A5672" : "#AEBBD3")
+        poly([foot, [foot[0] + 2.2, foot[1]], [top[0] + 0.9, top[1]], top], dim ? "#3A4560" : "#7F8DA8")
+        var load = dim ? 0 : Math.max(0, t.load)
+        if (!dim) glow(top, s * (0.25 + 0.35 * load), C.blue, 0.1 + 0.35 * load)
+        var turn = (dim ? 0 : clock * t.spin) + t.phase, r = s * 0.42
+        for (var blade = 0; blade < 3; blade++) {
+            var angle = turn + blade * 2.094
+            var tip = [top[0] + Math.cos(angle) * r, top[1] + Math.sin(angle) * r]
+            var side = [top[0] + Math.cos(angle + 0.25) * r * 0.3, top[1] + Math.sin(angle + 0.25) * r * 0.3]
+            poly([top, side, tip], dim ? "#56627C" : mix("#56627C", "#F2F6FF", 0.25 + 0.75 * load))
+        }
+        dot(top, 2.3, dim ? "#56627C" : "#E8EDF7")
+    }
+
+    // The names on the yard's ground: each group of panels and each GPU's turbines, with what one stands for.
+    // Ground writing under the power yard. Tags nearest the viewer go first; a tag that would run into one
+    // already written is left out (hover still says it), and so is a second line. Same sums as the Mac.
+    function yardTags() {
+        if (U < yardWriting) return
+        c.textAlign = "left"; c.textBaseline = "alphabetic"
+        var taken = [], all = []
+        function free(x, y, w, h) {
+            for (var k = 0; k < taken.length; k++) {
+                var r = taken[k]
+                if (x < r[0] + r[2] + 4 && r[0] < x + w + 4 && y < r[1] + r[3] && r[1] < y + h) return false
+            }
+            return true
+        }
+        for (var i = 0; i < scene.plots.length; i++) {
+            var tags = scene.plots[i].tags || []
+            for (var j = 0; j < tags.length; j++) all.push({ plot: scene.plots[i], tag: tags[j], spot: P(tags[j].x, tags[j].y) })
+        }
+        all.sort(function (a, b) { return b.spot[1] - a.spot[1] })
+        for (var n = 0; n < all.length; n++) {
+            var plot = all[n].plot, tag = all[n].tag, spot = all[n].spot
+            var first = tag.text.length * 6.2
+            if (!free(spot[0], spot[1], first, 13)) continue
+            taken.push([spot[0], spot[1], first, 13])
+            c.font = "bold 10.5px sans-serif"
+            c.fillStyle = !plot.online ? C.muted : tag.tone === "pink" ? "#F7B5E6" : "#C9D3E6"
+            c.fillText(tag.text, spot[0], spot[1] + 11)
+            var second = (tag.second || "").length * 5.6
+            if (tag.second && free(spot[0], spot[1] + 13, second, 13)) {
+                taken.push([spot[0], spot[1] + 13, second, 13])
+                c.font = "10px sans-serif"; c.fillStyle = C.muted
+                c.fillText(tag.second, spot[0], spot[1] + 24)
+            }
+        }
+    }
+
     // The whole campus, in the order the Mac draws it.
     var i, j
     ground()
@@ -795,6 +948,15 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         for (j = 0; j < plot.trees.length; j++) {
             standing.push({ depth: plot.trees[j].x + plot.trees[j].y, kind: "tree", what: plot.trees[j], dim: !plot.online })
         }
+        var yard = plot.panels || []
+        for (j = 0; j < yard.length; j++) standing.push({ depth: yard[j].x + yard[j].y + 0.3, kind: "panel", what: yard[j], dim: !plot.online })
+        yard = plot.caches || []
+        for (j = 0; j < yard.length; j++) {
+            var cb = yard[j].block
+            standing.push({ depth: cb.x + cb.y + cb.w / 2 + cb.d / 2, kind: "cache", what: yard[j], dim: !plot.online })
+        }
+        yard = plot.turbines || []
+        for (j = 0; j < yard.length; j++) standing.push({ depth: yard[j].x + yard[j].y, kind: "turbine", what: yard[j], dim: !plot.online })
     }
     for (i = 0; i < scene.buildings.length; i++) {
         standing.push({ depth: scene.buildings[i].x + scene.buildings[i].y, kind: "building", what: scene.buildings[i] })
@@ -805,11 +967,15 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         var item = standing[i]
         if (item.kind === "tower") drawTower(item.what, item.tower)
         else if (item.kind === "tree") drawTree(item.what, item.dim)
+        else if (item.kind === "panel") drawPanel(item.what, item.dim)
+        else if (item.kind === "cache") drawCache(item.what, item.dim)
+        else if (item.kind === "turbine") drawTurbine(item.what, item.dim)
         else if (item.kind === "guide") {
             var foot = P(item.what.x, item.what.y, 0)
             drawGizmo(c, foot[0], foot[1], U * guideSize, clock, item.what.walking, item.what.facing, item.what.speaking)
         }
         else drawBuilding(item.what)
     }
+    yardTags()
     labels()
 }

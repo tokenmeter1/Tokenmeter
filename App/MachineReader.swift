@@ -335,6 +335,7 @@ final class MachineReader: @unchecked Sendable {
         let parts = [vendor, product].filter { !placeholders.contains($0) }
         if !parts.isEmpty { info.model = parts.joined(separator: " ") }
         info.chip = LinuxSystem.cpuName
+        info.coreGroups = CoreLayout.read(chip: info.chip)
         for line in (text("/etc/os-release") ?? "").split(separator: "\n") where line.hasPrefix("PRETTY_NAME=") {
             info.os = String(line.dropFirst(12)).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
         }

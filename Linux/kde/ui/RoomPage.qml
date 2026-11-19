@@ -673,7 +673,9 @@ Flickable {
                     var changed = (found ? found.id : "") !== (overBuilding ? overBuilding.id : "")
                     overBuilding = found
                     if (changed) canvas.requestPaint()
-                    overPlot = found ? null : Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)
+                    // A solar panel or a wind turbine in a machine's power yard has a card of its own.
+                    overPlot = found ? null : (Painter.partAt(page.scene, canvas.view, mouse.x, mouse.y)
+                                               || Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y))
                     place(mouse)
                 }
                 onExited: { overBuilding = null; overPlot = null; overHit = null; canvas.requestPaint() }

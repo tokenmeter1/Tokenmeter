@@ -230,6 +230,180 @@ extension Tests {
         let frame = RoomFrame(CampusState(at: now, plots: [Facility.plot({ var r = report("rig", []); var m = MachineStats(time: now); m.gpus = mixed; r.machine = m; return r }(), id: "here", remote: false)]))
         equal(RoomReplay.state(frame).plots[0].gpus?.map(\.percent), [80, 10, nil], "a replayed moment keeps each card's load")
 
+        // MARK: The power yard: a solar panel per processor core, a wind turbine per few GPU cores.
+        func yard(cores: Int, kinds: [String]? = nil, groups: [MachineStats.CoreGroup]? = nil, cards: [MachineStats.GPUCard]? = nil,
+                  gpuCores: Int? = nil, behind: Bool = false, online: Bool = true) -> (scene: CampusScene, plot: CampusScene.Plot) {
+            var rig = report("rig", [card("llama.cpp", tps: 48, active: 1, slots: 2), card("vLLM", model: "gemma", port: 8001, tps: 30, active: 1, slots: 4)])
+            var stats = MachineStats(time: now)
+            stats.memory.totalGB = 64
+            stats.cpu.cores = (0..<cores).map { Double($0 % 10) * 10 }
+            stats.cpu.kinds = kinds
+            stats.info.coreGroups = groups
+            stats.info.gpuCores = gpuCores
+            stats.gpus = cards
+            rig.machine = stats
+            let first = report("forge", [card("llama.cpp", tps: 10, active: 1, slots: 2)])
+            let scene = CampusScene.of(campus(behind ? [("here", first, true), ("rig.local", rig, online)] : [("here", rig, online)]))
+            return (scene, scene.plots[behind ? 1 : 0])
+        }
+        let plain = yard(cores: 16).plot
+        equal(plain.panels.count, 16, "sixteen cores, sixteen panels")
+        equal(plain.panels.map { $0.cells.count }, Array(repeating: 1, count: 16), "each one core")
+        equal(plain.panels[3].cells, [0.3], "lit with its own core's load")
+        equal(plain.panels[3].title, "Core 3 · 30%", "and its hover names it")
+        equal(Set(plain.panels.map(\.y)).count, 4, "in rows of four, front to back")
+        equal(plain.turbines.count, 0, "no GPU cores reported, no turbines")
+        let bare = yard(cores: 16).scene.plots[0]
+        let noYard = CampusScene.of(campus([("here", report("forge", [card("llama.cpp", tps: 48, active: 1, slots: 2)]), true)])).plots[0]
+        expect(noYard.panels.isEmpty && noYard.turbines.isEmpty && noYard.tags.isEmpty, "a machine that sends no machine stats has no yard")
+        expect(bare.depth > noYard.depth, "the yard is ground added along the plot's front edge")
+        let rigBuildings = yard(cores: 16).scene.buildings.map(\.block)
+        expect(plain.panels.allSatisfy { panel in rigBuildings.allSatisfy { panel.y > $0.y + $0.d } }, "in front of every building")
+        expect(plain.panels.allSatisfy { $0.x >= plain.x && $0.x + $0.w <= plain.x + plain.width && $0.y + $0.d <= plain.y + plain.depth },
+               "all on the plot")
+        expect(plain.trees.allSatisfy { tree in !plain.panels.contains { tree.x > $0.x - 0.2 && tree.x < $0.x + $0.w + 0.2 && tree.y > $0.y - 0.2 && tree.y < $0.y + $0.d + 0.2 } },
+               "and no tree grows on a panel")
+
+        // A Mac: performance cores first, as big blue panels, then the efficiency cores as small green ones.
+        let mac = yard(cores: 16, kinds: Array(repeating: "E", count: 4) + Array(repeating: "P", count: 12), gpuCores: 40).plot
+        equal(mac.panels.map(\.kind), Array(repeating: "P", count: 12) + Array(repeating: "E", count: 4), "P cores, then E cores")
+        expect(mac.panels[12].w < mac.panels[0].w, "an E panel is smaller")
+        equal(mac.tags.map(\.text).prefix(2), ["P cores", "E cores"], "each group named on the ground")
+        equal(mac.turbines.count, 5, "40 GPU cores, a turbine for each 8")
+        expect(mac.turbines.allSatisfy { $0.title.hasPrefix("GPU") }, "named after the GPU")
+        expect(mac.turbines[4].sub.contains("GPU cores 33–40"), "the last turbine's cores")
+        equal(Set(mac.turbines.map(\.spin)).count, 1, "a GPU's turbines turn together")
+        let lastPanel = mac.panels.map { $0.x + $0.w }.max() ?? 0
+        expect(mac.turbines.allSatisfy { $0.x > lastPanel }, "the wind farm stands past the solar field")
+
+        // An X3D chip: the chiplet on the 3D V-Cache raised on its cache, with a battery beside it.
+        let x3d = yard(cores: 32, groups: [MachineStats.CoreGroup(name: "CCD 0", kind: "V", cacheMB: 96, cores: (0..<8).map { [$0, $0 + 16] }),
+                                           MachineStats.CoreGroup(name: "CCD 1", kind: "", cacheMB: 32, cores: (8..<16).map { [$0, $0 + 16] })]).plot
+        equal(x3d.panels.count, 16, "two threads a core: a panel per physical core")
+        equal(x3d.panels.map(\.kind), Array(repeating: "V", count: 8) + Array(repeating: "", count: 8), "eight on the cache")
+        equal(x3d.panels[2].cells, [0.5], "a core is as busy as its two threads on average (20% and 80%)")
+        equal(x3d.caches.map(\.label), ["96 MB"], "one cache battery, with its size")
+        equal(x3d.tags.map(\.text), ["CCD 0 · 3D V-Cache", "CCD 1"], "each chiplet named")
+        equal(x3d.tags[0].tone, "pink", "the cache's in pink")
+        expect(x3d.panels[0].sub.contains("3D V-Cache") && x3d.panels[0].sub.contains("96 MB"), "the hover says it is on the cache")
+        let battery = x3d.caches[0].block
+        expect(x3d.panels.prefix(8).allSatisfy { $0.x + $0.w < battery.x } && x3d.panels.suffix(8).allSatisfy { $0.x > battery.x + battery.w },
+               "the battery stands between the two chiplets")
+        expect(x3d.meters[0].name == "CPU" && x3d.meters[0].detail.contains("8 on 3D V-Cache"), "the machine's hover counts the cores on the cache")
+
+        // A big server: four cores to a panel, each core still its own cell.
+        let server = yard(cores: 128).plot
+        equal(server.panels.count, 32, "128 cores, 32 panels")
+        expect(server.panels.allSatisfy { $0.cells.count == 4 }, "of four cells each")
+        equal(server.panels[0].cells, [0, 0.1, 0.2, 0.3], "each cell its own core")
+        equal(server.panels[0].title, "Cores 0–3 · 15% on average", "the hover gives the range")
+        expect(server.tags.contains { $0.text == "1 panel = 4 cores" || $0.second == "1 panel = 4 cores" }, "and the ground says so")
+        equal(CampusScene.coresPerPanel(63), 1, "up to 63 cores, a panel each")
+        equal(CampusScene.coresPerPanel(512), 16, "a huge machine, sixteen to a panel")
+
+        // GPUs: each card its own farm, NVIDIA and AMD side by side.
+        let mixedCards = [MachineStats.GPUCard(name: "NVIDIA GeForce RTX 4090", vendor: "NVIDIA", percent: 92, cores: 128, coreKind: "SM"),
+                          MachineStats.GPUCard(name: "AMD Radeon RX 7900 XTX", vendor: "AMD", percent: 18, cores: 96, coreKind: "CU")]
+        let both = yard(cores: 16, cards: mixedCards).plot
+        equal(both.turbines.count, 14, "16 to a turbine: 8 for the 4090 and 6 for the Radeon")
+        expect(both.turbines[0].spin > both.turbines[8].spin, "the busy card's turbines turn faster")
+        equal(both.turbines[0].load, 0.92, "and shine brighter")
+        expect(both.turbines[9].sub.contains("CUs 17–32"), "the Radeon's counted in compute units")
+        equal(both.tags.last?.text, "GPU 1–2", "the farms named once, at the front of the column")
+        equal(both.tags.last?.second, "1 turbine = 16 SMs / CUs", "with what one turbine is")
+        expect(both.tags.last!.y > both.turbines.map(\.y).max()!, "in front of every turbine")
+        equal(CampusScene.coresPerTurbine([170]), 16, "a 5090's 170 SMs: 11 turbines of 16")
+        equal(CampusScene.coresPerTurbine([80]), 8, "a Mac's 80 GPU cores: 10 of 8")
+        equal(CampusScene.coresPerTurbine(Array(repeating: 132, count: 8)), 64, "eight H100s stay at 24 turbines")
+        let eight = yard(cores: 16, cards: Array(repeating: MachineStats.GPUCard(name: "NVIDIA H100", vendor: "NVIDIA", percent: 50, cores: 132, coreKind: "SM"), count: 8)).plot
+        equal(eight.turbines.count, 24, "three each")
+        equal(Set(eight.turbines.map { Int($0.x) }).count > 4, true, "in two columns of farms")
+        let noCores = yard(cores: 16, cards: [MachineStats.GPUCard(name: "Intel Arc", vendor: "Intel", percent: 10)]).plot
+        equal(noCores.turbines.count, 0, "a card that doesn't say its cores stands no turbines")
+
+        // Behind another machine: its yard steps over the road down to its front edge.
+        for entry in [yard(cores: 64, cards: mixedCards, behind: true), yard(cores: 16, gpuCores: 40, behind: true)] {
+            let rig = entry.plot
+            let gate = rig.roads.first { $0.y > rig.y && $0.w < 1 && $0.y + $0.d >= rig.y + rig.depth - 0.01 }
+            expect(gate != nil, "behind: its road still reaches its front edge")
+            if let gate {
+                expect(rig.panels.allSatisfy { $0.x + $0.w <= gate.x || $0.x >= gate.x + gate.w }, "behind: no panel on that road")
+                expect(rig.turbines.allSatisfy { $0.x + 0.3 <= gate.x || $0.x - 0.3 >= gate.x + gate.w }, "behind: no turbine on it")
+            }
+            let link = entry.scene.links.first
+            equal(link?.points.last?.y, rig.y + rig.depth, "behind: the link still meets its front edge")
+        }
+
+        // Dark, the yard stays but nothing is lit; the hover says why.
+        let unlit = yard(cores: 16, gpuCores: 40, behind: true, online: false).plot
+        expect(unlit.panels.allSatisfy { $0.cells.allSatisfy { $0 == 0 } }, "a machine not answering lights no panel")
+        equal(unlit.panels[0].sub, "The machine isn't answering.", "and says why")
+        equal(unlit.turbines.first?.spin, CampusScene.fanSlowest, "its turbines barely turn")
+
+        // A replayed moment keeps the cores and the GPU cores.
+        let yardFrame = RoomFrame(CampusState(at: now, plots: [Facility.plot({ var r = report("rig", []); var m = MachineStats(time: now)
+            m.cpu.cores = [12.4, 50, 80, 99.6]; m.gpus = mixedCards; r.machine = m; return r }(), id: "here", remote: false)]))
+        let replayed = RoomReplay.state(yardFrame).plots[0]
+        equal(replayed.cpu?.first?.loads, [12, 50, 80, 100], "a replayed moment keeps each core's load, to the percent")
+        equal(replayed.gpus?.map(\.cores), [128, 96], "and each card's cores")
+
+        // The painters draw it, and the pointer finds a panel and a turbine.
+        let drawn = yard(cores: 16, kinds: Array(repeating: "E", count: 4) + Array(repeating: "P", count: 12), gpuCores: 40)
+        let yardView = CampusProjection(scene: drawn.scene, width: 1200, height: 800)
+        var yardPainter = CampusPainter(scene: drawn.scene, view: yardView, clock: 3)
+        let yardInks = yardPainter.paint()
+        expect(yardInks.contains { if case .text(_, let words, _, _, _, _) = $0 { return words == "E cores" } else { return false } } || yardView.tile < CampusPainter.yardWriting,
+               "the painter writes each group's name")
+        let face = drawn.plot.panels[5]
+        let onFace = yardView.point(face.x + face.w / 2, face.y + face.d / 2, 0.2)
+        equal(yardView.part(at: (x: onFace.x, y: onFace.y), in: drawn.scene)?.title, face.title, "the pointer over a panel gets its card")
+        let mast = drawn.plot.turbines[2]
+        let hub = yardView.point(mast.x, mast.y, 1.75)
+        equal(yardView.part(at: (x: hub.x, y: hub.y), in: drawn.scene)?.title, mast.title, "and over a turbine's hub")
+        expect(yardView.part(at: (x: hub.x, y: hub.y - 4000), in: drawn.scene) == nil, "and nothing above the campus")
+
+        // Reading the layout from Linux's /sys.
+        let fake = FileManager.default.temporaryDirectory.appendingPathComponent("tokenmeter-cpu-\(UUID().uuidString)").path
+        func cpu(_ id: Int, core: Int, socket: Int = 0, cache: Int, size: String, online: String? = nil) {
+            let folder = "\(fake)/cpu\(id)"
+            try? FileManager.default.createDirectory(atPath: "\(folder)/topology", withIntermediateDirectories: true)
+            try? FileManager.default.createDirectory(atPath: "\(folder)/cache/index3", withIntermediateDirectories: true)
+            try? "\(core)\n".write(toFile: "\(folder)/topology/core_id", atomically: true, encoding: .utf8)
+            try? "\(socket)\n".write(toFile: "\(folder)/topology/physical_package_id", atomically: true, encoding: .utf8)
+            try? "\(cache)\n".write(toFile: "\(folder)/cache/index3/id", atomically: true, encoding: .utf8)
+            try? "\(size)\n".write(toFile: "\(folder)/cache/index3/size", atomically: true, encoding: .utf8)
+            if let online { try? online.write(toFile: "\(folder)/online", atomically: true, encoding: .utf8) }
+        }
+        // A 9950X3D: 16 cores, two threads each (cpu N and N + 16), CCD 0 on 96 MB, CCD 1 on 32 MB.
+        for id in 0..<32 {
+            let core = id % 16
+            cpu(id, core: core, cache: core < 8 ? 0 : 1, size: core < 8 ? "98304K" : "32768K")
+        }
+        let read = CoreLayout.read(root: fake, atoms: "\(fake)/none", chip: "AMD Ryzen 9 9950X3D 16-Core Processor")
+        equal(read?.map(\.name), ["CCD 0", "CCD 1"], "two chiplets")
+        equal(read?.map(\.kind), ["V", ""], "the one with more cache is on the 3D V-Cache")
+        equal(read?.map(\.cacheMB), [96, 32], "with each one's L3")
+        equal(read?.first?.cores.first, [0, 16], "a core's two threads")
+        equal(read?.map { $0.cores.count }, [8, 8], "eight cores each")
+        let notX3D = CoreLayout.read(root: fake, atoms: "\(fake)/none", chip: "AMD Ryzen 9 9950X")
+        equal(notX3D?.map(\.kind), ["", ""], "without X3D in its name, no chiplet is on the cache")
+        try? FileManager.default.removeItem(atPath: fake)
+        for id in 0..<8 { cpu(id, core: id % 4, socket: id / 4, cache: id / 4, size: "32M") }
+        cpu(8, core: 0, socket: 0, cache: 0, size: "32M", online: "0")
+        equal(CoreLayout.read(root: fake, atoms: "\(fake)/none", chip: "AMD EPYC 9554")?.map(\.name), ["Socket 1", "Socket 2"], "two sockets")
+        equal(CoreLayout.read(root: fake, atoms: "\(fake)/none", chip: nil)?.flatMap(\.cores).count, 8, "an offline core is left out")
+        try? FileManager.default.removeItem(atPath: fake)
+        for id in 0..<6 { cpu(id, core: id, cache: 0, size: "24M") }
+        try? FileManager.default.createDirectory(atPath: "\(fake)/atoms", withIntermediateDirectories: true)
+        try? "4-5\n".write(toFile: "\(fake)/atoms/cpus", atomically: true, encoding: .utf8)
+        let intel = CoreLayout.read(root: fake, atoms: "\(fake)/atoms/cpus", chip: "Intel Core i5-12400")
+        equal(intel?.map(\.kind), ["P", "E"], "Intel's E cores, from the hybrid driver")
+        equal(intel?.map { $0.cores.count }, [4, 2], "four P and two E")
+        try? FileManager.default.removeItem(atPath: fake)
+        equal(CoreLayout.read(root: fake, chip: nil), nil, "no /sys, no layout")
+        equal(CoreLayout.megabytes("98304K"), 96, "sizes in K")
+        equal(CoreLayout.cpuList("0-3,8,10-11"), [0, 1, 2, 3, 8, 10, 11], "and core lists")
+
         var unknown = report("forge",[card("llama.cpp", tps: 48, active: 2, waiting: 3, slots: 4)])
         unknown.system.memoryTotalGB = 0
         expect(!CampusScene.of(campus([("here", unknown, true)])).plots[0].trees.isEmpty,
