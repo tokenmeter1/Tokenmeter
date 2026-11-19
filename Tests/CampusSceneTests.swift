@@ -148,6 +148,92 @@ extension Tests {
             !ground.roads.contains { tree.x > $0.x && tree.x < $0.x + $0.w && tree.y > $0.y && tree.y < $0.y + $0.d }
         }, "or on a road")
         expect(!full.block.holds(ground.tower.middle, pad: 0), "and the tower stands clear of the building")
+
+        // MARK: Trees: one for every 8 GB of the machine's memory, a part of 8 GB counting as a whole tree.
+        equal(CampusScene.trees(memoryGB: 8), 1, "8 GB is one tree")
+        equal(CampusScene.trees(memoryGB: 12), 2, "12 GB is two")
+        equal(CampusScene.trees(memoryGB: 16), 2, "16 GB is two")
+        equal(CampusScene.trees(memoryGB: 15.6), 2, "a 16 GB machine that reports a hair under is still two")
+        equal(CampusScene.trees(memoryGB: 4), 1, "a small machine still gets one")
+        equal(CampusScene.trees(memoryGB: 512), 64, "512 GB is 64")
+        equal(CampusScene.trees(memoryGB: 4096), CampusScene.mostTrees, "and no plot holds more than 1 TB's worth")
+        equal(CampusScene.trees(memoryGB: nil), nil, "a machine that doesn't say keeps the rendering's few trees")
+        equal(ground.trees.count, 8, "this machine's 64 GB is eight trees")
+        func memory(_ gb: Double) -> CampusScene {
+            var forge = report("forge", [card("llama.cpp", tps: 48, active: 2, waiting: 3, slots: 4)])
+            forge.system.memoryTotalGB = gb
+            forge.system.memoryAvailableGB = gb / 2
+            return CampusScene.of(campus([("here", forge, true)]))
+        }
+        for gb in [8.0, 12, 16, 24, 96, 192, 512, 1024, 2048] {
+            let scene = memory(gb), plot = scene.plots[0]
+            let want = CampusScene.trees(memoryGB: gb) ?? 0
+            equal(plot.trees.count, want, "\(Int(gb)) GB plants \(want) trees")
+            let standing = scene.buildings.map(\.block) + [plot.tower]
+            expect(plot.trees.allSatisfy { tree in !standing.contains { $0.holds(tree, pad: 0.2) } }, "\(Int(gb)) GB: none in a building")
+            expect(plot.trees.allSatisfy { tree in
+                !plot.roads.contains { tree.x > $0.x && tree.x < $0.x + $0.w && tree.y > $0.y && tree.y < $0.y + $0.d }
+            }, "\(Int(gb)) GB: none on a road")
+            expect(plot.trees.allSatisfy { $0.x > plot.x && $0.x < plot.x + plot.width && $0.y > plot.y && $0.y < plot.y + plot.depth },
+                   "\(Int(gb)) GB: all on the plot")
+            let apart = plot.trees.enumerated().allSatisfy { index, tree in
+                plot.trees.dropFirst(index + 1).allSatisfy { hypot($0.x - tree.x, $0.y - tree.y) > 0.5 }
+            }
+            expect(apart, "\(Int(gb)) GB: no two trees on top of each other")
+        }
+        equal(memory(16).plots[0].depth, memory(8).plots[0].depth, "a few trees fit on the ground the plot has")
+        expect(memory(512).plots[0].depth > memory(16).plots[0].depth, "a very big machine's plot grows a grove along its front")
+        equal(memory(512).buildings.map(\.block), memory(16).buildings.map(\.block), "without moving its buildings")
+        equal(memory(2048).plots[0].trees.count, memory(1024).plots[0].trees.count, "past 1 TB the grove stops growing")
+        // MARK: Fan towers: one per graphics card, each with its own card's load and fan.
+        equal(ground.towers.count, 1, "a machine that doesn't list its cards has the one tower")
+        equal(ground.towers[0].block, ground.tower, "which is the machine's tower")
+        func gpus(_ cards: [MachineStats.GPUCard], behind: Bool = false) -> CampusScene {
+            var rig = report("rig", [card("llama.cpp", tps: 48, active: 1, slots: 2), card("vLLM", model: "gemma", port: 8001, tps: 30, active: 1, slots: 4)])
+            var stats = MachineStats(time: now)
+            stats.memory.totalGB = 64
+            stats.gpus = cards
+            rig.machine = stats
+            let first = report("forge", [card("llama.cpp", tps: 10, active: 1, slots: 2)])
+            return CampusScene.of(campus(behind ? [("here", first, true), ("rig.local", rig, true)] : [("here", rig, true)]))
+        }
+        let mixed = [MachineStats.GPUCard(name: "NVIDIA GeForce RTX 4090", vendor: "NVIDIA", percent: 80),
+                     MachineStats.GPUCard(name: "NVIDIA GeForce RTX 4090", vendor: "NVIDIA", percent: 10),
+                     MachineStats.GPUCard(name: "AMD Radeon PRO W7900", vendor: "AMD", percent: nil)]
+        for behind in [false, true] {
+            let scene = gpus(mixed, behind: behind), rig = scene.plots[behind ? 1 : 0]
+            let place = behind ? "behind" : "in front"
+            equal(rig.towers.count, 3, "\(place): three cards, three fan towers")
+            equal(rig.towers.map(\.vendor), ["NVIDIA", "NVIDIA", "AMD"], "\(place): NVIDIA and AMD side by side")
+            equal(rig.towers.map(\.load), [0.8, 0.1, -1], "\(place): each tower's bars are its own card's load")
+            expect(rig.towers[0].fan > rig.towers[1].fan, "\(place): the busier card's fan turns faster")
+            equal(rig.towers[1].fan, CampusScene.fan(load: 0.1, running: true, hot: false), "\(place): each fan follows its card")
+            equal(rig.towers[2].fan, CampusScene.fanSlowest, "\(place): a card that doesn't say keeps its fan slow")
+            equal(rig.tower, rig.towers[0].block, "\(place): the first is the machine's tower")
+            let blocks = rig.towers.map(\.block)
+            let apart = blocks.enumerated().allSatisfy { index, block in
+                blocks.dropFirst(index + 1).allSatisfy { $0.x >= block.x + block.w }
+            }
+            expect(apart, "\(place): the towers stand side by side")
+            let buildings = scene.buildings.filter { $0.plot == rig.id }.map(\.block)
+            expect(blocks.allSatisfy { tower in
+                !buildings.contains { $0.x < tower.x + tower.w && tower.x < $0.x + $0.w && $0.y < tower.y + tower.d && tower.y < $0.y + $0.d }
+            }, "\(place): no tower stands in a building")
+            expect(blocks.allSatisfy { $0.x >= rig.x && $0.x + $0.w <= rig.x + rig.width }, "\(place): all on the plot")
+            expect(rig.trees.allSatisfy { tree in !blocks.contains { $0.holds(tree, pad: 0.2) } }, "\(place): no tree in a tower")
+            equal(rig.meters.prefix(3).map(\.name), ["NVIDIA GPU 1", "NVIDIA GPU 2", "AMD GPU 3"], "\(place): the hover has a row per card")
+            equal(rig.meters[2].known, false, "\(place): the AMD card that doesn't report its load reads —")
+        }
+        equal(gpus(Array(repeating: mixed[0], count: 12)).plots[0].towers.count, CampusScene.mostTowers, "no more than eight towers")
+        equal(gpus([mixed[0]]).plots[0].towers.count, 1, "one card is one tower")
+        equal(gpus([mixed[0]]).plots[0].towers[0].name, "NVIDIA GeForce RTX 4090", "named after its card")
+        let frame = RoomFrame(CampusState(at: now, plots: [Facility.plot({ var r = report("rig", []); var m = MachineStats(time: now); m.gpus = mixed; r.machine = m; return r }(), id: "here", remote: false)]))
+        equal(RoomReplay.state(frame).plots[0].gpus?.map(\.percent), [80, 10, nil], "a replayed moment keeps each card's load")
+
+        var unknown = report("forge",[card("llama.cpp", tps: 48, active: 2, waiting: 3, slots: 4)])
+        unknown.system.memoryTotalGB = 0
+        expect(!CampusScene.of(campus([("here", unknown, true)])).plots[0].trees.isEmpty,
+               "a machine that doesn't report its memory keeps the rendering's trees")
         equal(busy.totals.map(\.figure), ["1", "1", "2", "3", "48"], "the strip counts machines, models, requests, the queue and the speed")
         equal(busy.totals.first?.text, "machine online", "in words")
 

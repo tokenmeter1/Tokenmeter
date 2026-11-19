@@ -250,8 +250,8 @@ jobs:
         # What tokenmeter-app has flatpak-spawn run on the computer, here with no systemd user session.
         run: |
           files=$(flatpak info --user --show-location io.github.tokenmeter1.tokenmeter)/files
-          sh "$files/share/tokenmeter/host-setup.sh" "$files" 0.5.5
+          sh "$files/share/tokenmeter/host-setup.sh" "$files" 0.6.0
           "$files/bin/tokenmeter" status
-          sh "$files/share/tokenmeter/host-setup.sh" --remove "$files" 0.5.5
+          sh "$files/share/tokenmeter/host-setup.sh" --remove "$files" 0.6.0
           sleep 2
           if "$files/bin/tokenmeter" status; then echo "The service still runs after --remove"; exit 1; fi

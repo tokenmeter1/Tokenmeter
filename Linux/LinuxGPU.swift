@@ -27,6 +27,8 @@ extension LinuxSystem {
         /// The cards' cores added up: NVIDIA's streaming multiprocessors ("SM"), AMD's compute units ("CU").
         var cores: Int?
         var coreKind: String?
+        /// Each card on its own, NVIDIA's and the others' side by side.
+        var cards: [MachineStats.GPUCard] = []
     }
 
     /// What the GPUs drew at the last `gpu()` reading, for `PowerMeter`, which reads right after it.
@@ -72,6 +74,8 @@ private struct CardReading {
     var fan: Double?
     var cores: Int?
     var coreKind: String?
+    /// "NVIDIA", "AMD", "Intel", or nil.
+    var vendor: String?
 }
 
 enum GPUReader {
@@ -84,7 +88,7 @@ enum GPUReader {
 
     /// The last good NVIDIA reading, to show while NVIDIA's tools don't answer (nvidia-smi can take seconds to
     /// wake a card that sleeps).
-    private static var lastNVIDIA: (reading: LinuxSystem.GPU, at: Date)?
+    private static var lastNVIDIA: (readings: [CardReading], at: Date)?
 
     static func read() -> LinuxSystem.GPU {
         let cards = drmCards()
@@ -92,27 +96,41 @@ enum GPUReader {
         let nvidiaDriver = !folder("\(root)/proc/driver/nvidia/gpus").isEmpty
         let hasNVIDIA = !nvidiaCards.isEmpty || nvidiaDriver
 
+        // AMD and other drivers that publish their load or memory in sysfs, read next to any NVIDIA card so a
+        // machine with both shows both. Integrated graphics are left out next to a discrete card, NVIDIA's too.
+        var reporting = cards.filter { $0.vendor != nvidiaVendor }.compactMap { card in sysfsReading(card).map { (card, $0) } }
+        if hasNVIDIA || reporting.contains(where: { !$0.0.integrated }) { reporting.removeAll { $0.0.integrated } }
+        let others = reporting.map(\.1)
+
         if hasNVIDIA || nvidiaSMI != nil || NVML.shared != nil {
             let fromLibrary = NVML.shared?.read().flatMap { $0.isEmpty ? nil : $0 }
             if let readings = fromLibrary ?? smiReadings(), !readings.isEmpty {
-                var reading = combine(readings)
-                if let count = CUDADevices.multiprocessors, count > 0 { reading.cores = count; reading.coreKind = "SM" }
-                if sharesMemory(readings) { reading = sharedMemory(reading) }
-                lastNVIDIA = (reading, Date())
-                return reading
+                lastNVIDIA = (readings, Date())
+                return nvidia(readings, with: others)
             }
             if hasNVIDIA {
-                if let last = lastNVIDIA, Date().timeIntervalSince(last.at) < 60 { return last.reading }
+                if let last = lastNVIDIA, Date().timeIntervalSince(last.at) < 60 { return nvidia(last.readings, with: others) }
                 // NVIDIA's tools aren't there or don't answer: name the card, and still leave the integrated
                 // graphics out.
-                return LinuxSystem.GPU(name: joinedName(nvidiaNames(count: max(1, nvidiaCards.count))))
+                let named = nvidiaNames(count: max(1, nvidiaCards.count)).map { CardReading(name: $0, vendor: "NVIDIA") }
+                return combine(named + others)
             }
         }
+        return combine(others)
+    }
 
-        // AMD and other drivers that publish their load or memory in sysfs.
-        var reporting = cards.filter { $0.vendor != nvidiaVendor }.compactMap { card in sysfsReading(card).map { (card, $0) } }
-        if reporting.contains(where: { !$0.0.integrated }) { reporting.removeAll { $0.0.integrated } }
-        return combine(reporting.map(\.1))
+    /// NVIDIA's cards, and any other card that reports beside them.
+    private static func nvidia(_ readings: [CardReading], with others: [CardReading]) -> LinuxSystem.GPU {
+        var reading = combine(readings + others)
+        guard others.isEmpty else {
+            // Streaming multiprocessors and compute units don't add up to one figure.
+            reading.cores = nil
+            reading.coreKind = nil
+            return reading
+        }
+        if let count = CUDADevices.multiprocessors, count > 0 { reading.cores = count; reading.coreKind = "SM" }
+        if sharesMemory(readings) { reading = sharedMemory(reading) }
+        return reading
     }
 
     // MARK: Memory shared with the processor
@@ -175,6 +193,10 @@ enum GPUReader {
             if let used = card.usedGB { reading.memoryInUseGB = (reading.memoryInUseGB ?? 0) + used }
             if let total = card.totalGB { reading.memoryTotalGB = (reading.memoryTotalGB ?? 0) + total }
             if let cores = card.cores, cores > 0 { reading.cores = (reading.cores ?? 0) + cores; reading.coreKind = card.coreKind }
+            reading.cards.append(MachineStats.GPUCard(
+                name: card.name, vendor: card.vendor, percent: card.utilization, memoryUsedGB: card.usedGB, memoryTotalGB: card.totalGB,
+                temperature: card.temperature.flatMap { $0 > 0 && $0 < 150 ? $0 : nil },
+                fanPercent: card.fan.flatMap { $0 >= 0 && $0 <= 100 ? $0 : nil }))
         }
         reading.name = joinedName(cards.compactMap(\.name))
         return reading
@@ -215,7 +237,7 @@ enum GPUReader {
             // doesn't say).
             let card = CardReading(utilization: Double(fields[0]), usedGB: Double(fields[1]).map { $0 / 1024 },
                                    totalGB: Double(fields[2]).map { $0 / 1024 }, name: fields[7], watts: Double(fields[3]),
-                                   temperature: Double(fields[4]), mhz: Double(fields[5]), fan: Double(fields[6]))
+                                   temperature: Double(fields[4]), mhz: Double(fields[5]), fan: Double(fields[6]), vendor: "NVIDIA")
             if card.utilization != nil || card.usedGB != nil { cards.append(card) }
         }
         return cards
@@ -272,7 +294,8 @@ enum GPUReader {
         let cores = computeUnits(device)
         return CardReading(utilization: busy, usedGB: used, totalGB: number("mem_info_vram_total").map { $0 / 1_073_741_824 },
                            name: trimmed(text("\(device)/product_name")), watts: watts,
-                           temperature: temperature, mhz: mhz, fan: fan, cores: cores, coreKind: cores == nil ? nil : "CU")
+                           temperature: temperature, mhz: mhz, fan: fan, cores: cores, coreKind: cores == nil ? nil : "CU",
+                           vendor: card.vendor == "0x1002" ? "AMD" : card.vendor == "0x8086" ? "Intel" : nil)
     }
 
     /// An AMD card's compute units, from the ROCm (KFD) topology: the node whose render minor is the card's
@@ -399,7 +422,7 @@ private final class NVML {
         for index in 0..<devices {
             var device: OpaquePointer?
             guard handle(index, &device) == 0 else { continue }
-            var card = CardReading()
+            var card = CardReading(vendor: "NVIDIA")
             // nvmlMemory_t: total, free, used, in bytes.
             var bytes = [UInt64](repeating: 0, count: 3)
             if memory(device, &bytes) == 0 {

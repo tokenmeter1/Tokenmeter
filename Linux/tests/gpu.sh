@@ -52,6 +52,25 @@ print(info.get("gpuName"), gpu.get("percent"), gpu.get("memoryUsedGB"), gpu.get(
     [ "$status" = "$used" ] || fail "the status report's GPU memory ($status) differs from the Servers page's ($used)"
     echo "$out"
 }
+# Runs the service on a made-up computer and prints each card it reports on its own: vendor and load.
+cards() { # root [env...]
+    root=$1; shift
+    home=$work/home.$$.$(date +%s%N)
+    mkdir -p "$home"
+    env HOME=$home XDG_DATA_HOME=$home/share XDG_CONFIG_HOME=$home/config TOKENMETER_HW_ROOT=$root \
+        TOKENMETER_NVIDIA_SMI=none TOKENMETER_NVML=none "$@" "$tokenmeter" serve --port 7755 >"$work/log" 2>&1 &
+    service=$!
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+        out=$(curl -sf "http://127.0.0.1:7755/server?id=here" 2>/dev/null | python3 -c '
+import json, sys
+s = json.load(sys.stdin)["stats"]
+print(" ".join("%s:%s" % (c.get("vendor"), c.get("percent")) for c in s.get("gpus") or []))
+' 2>/dev/null) && [ -n "$out" ] && break
+        sleep 1
+    done
+    kill $service; wait $service 2>/dev/null || true; service=
+    echo "$out"
+}
 expect() { # what got expected
     case "$2" in "$3") echo "ok: $1 ($2)" ;; *) fail "$1: got '$2', wanted '$3'" ;; esac
 }
@@ -68,6 +87,13 @@ esac
 SMI
 chmod +x "$work/nvidia-smi"
 expect "APU + NVIDIA through nvidia-smi" "$(reading "$r" TOKENMETER_NVIDIA_SMI="$work/nvidia-smi")" "NVIDIA GeForce RTX 4090 63 9 23.98828125"
+
+# 1b. Mixed: the same APU, the NVIDIA card and an AMD card with its own memory, each inferring on its own: both
+#     cards, side by side, the APU still left out.
+m=$work/mixed; amd "$m" card0 0000:0c:00.0 7 1 2; card "$m" card1 0000:01:00.0 0x10de; amd "$m" card2 0000:03:00.0 55 10 16 samsung
+expect "NVIDIA + AMD, together" "$(reading "$m" TOKENMETER_NVIDIA_SMI="$work/nvidia-smi")" "NVIDIA GeForce RTX 4090 63 19 39.98828125"
+expect "NVIDIA + AMD, each card" "$(cards "$m" TOKENMETER_NVIDIA_SMI="$work/nvidia-smi")" "NVIDIA:63 AMD:55"
+expect "NVIDIA + AMD, NVIDIA's tools gone" "$(cards "$m")" "NVIDIA:None AMD:55"
 
 # 2. The same computer without nvidia-smi: the NVIDIA card's name from the driver, never the APU's 2 GB.
 mkdir -p "$r/proc/driver/nvidia/gpus/0000:01:00.0"

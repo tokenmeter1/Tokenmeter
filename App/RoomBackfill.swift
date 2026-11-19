@@ -127,7 +127,8 @@ enum RoomBackfill {
         frame.start = nil
         frame.filled = nil
         frame.plots = frame.plots.map {
-            RoomFrame.Plot(id: $0.id, name: $0.name, online: false, gpu: nil, watts: nil, hottest: nil, throttling: false, memoryShare: nil)
+            RoomFrame.Plot(id: $0.id, name: $0.name, online: false, gpu: nil, watts: nil, hottest: nil, throttling: false, memoryShare: nil,
+                           memoryGB: $0.memoryGB, gpus: $0.gpus?.map { PlotState.GPU(name: $0.name, vendor: $0.vendor) })
         }
         frame.facilities = frame.facilities.map {
             RoomFrame.Facility(id: $0.id, machine: $0.machine, engine: $0.engine, state: "offline", models: [])

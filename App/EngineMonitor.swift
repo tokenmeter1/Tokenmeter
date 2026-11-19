@@ -376,6 +376,8 @@ enum GPUStats {
         /// AMD's compute units ("CU"); added up over the cards. Nothing reports each core's own load.
         var cores: Int?
         var coreKind: String?
+        /// Each card on its own (Linux), for a machine with several; empty where only the total is known.
+        var cards: [MachineStats.GPUCard] = []
     }
 
     #if os(macOS)
@@ -449,7 +451,7 @@ enum GPUStats {
         let gpu = LinuxSystem.gpu()
         return Reading(utilization: gpu.utilization, memoryInUseGB: gpu.memoryInUseGB, name: gpu.name,
                        memoryTotalGB: gpu.memoryTotalGB, temperature: gpu.temperature, mhz: gpu.mhz, fanPercent: gpu.fanPercent,
-                       cores: gpu.cores, coreKind: gpu.coreKind)
+                       cores: gpu.cores, coreKind: gpu.coreKind, cards: gpu.cards)
     }
 
     /// The processor's name, and the graphics card's once one has been read.

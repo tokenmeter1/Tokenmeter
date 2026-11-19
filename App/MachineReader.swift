@@ -40,6 +40,7 @@ final class MachineReader: @unchecked Sendable {
             stats.gpu = MachineStats.GPU(percent: gpu.utilization, memoryUsedGB: gpu.memoryInUseGB, memoryTotalGB: gpu.memoryTotalGB,
                                          temperature: gpu.temperature, mhz: gpu.mhz, fanPercent: gpu.fanPercent)
         }
+        if !gpu.cards.isEmpty { stats.gpus = gpu.cards }
         stats.memory = Self.memory()
         stats.thermals = thermals()
         if stats.thermals.gpu == nil { stats.thermals.gpu = gpu.temperature }

@@ -63,6 +63,18 @@ struct MachineStats: Codable, Equatable {
         var fanPercent: Double?
     }
 
+    /// One graphics card's own figures.
+    struct GPUCard: Codable, Equatable, Sendable {
+        var name: String?
+        /// "NVIDIA", "AMD", "Intel", or nil where the driver doesn't say.
+        var vendor: String?
+        var percent: Double?
+        var memoryUsedGB: Double?
+        var memoryTotalGB: Double?
+        var temperature: Double?
+        var fanPercent: Double?
+    }
+
     struct Memory: Codable, Equatable {
         var totalGB = 0.0
         /// In use: everything but what the system can hand out without swapping.
@@ -145,6 +157,9 @@ struct MachineStats: Codable, Equatable {
     var info = Info()
     var cpu = CPU()
     var gpu: GPU?
+    /// Each graphics card on its own, where the machine has more than one or says whose it is (Linux): NVIDIA and
+    /// AMD cards side by side each answer for themselves. `gpu` stays the cards together.
+    var gpus: [GPUCard]?
     var memory = Memory()
     var thermals = Thermals()
     var power: Power?

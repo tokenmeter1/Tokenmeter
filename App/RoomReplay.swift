@@ -33,6 +33,8 @@ enum RoomReplay {
                                   watts: reading(plot.watts, "the machine's power sensors"),
                                   hottestCelsius: reading(plot.hottest, "the machine's temperature sensors"))
             state.throttling = plot.throttling
+            state.memoryTotalGB = plot.memoryGB
+            state.gpus = plot.gpus.map { cards in plot.online ? cards : cards.map { PlotState.GPU(name: $0.name, vendor: $0.vendor) } }
             state.lastSeen = plot.online ? at : nil
             return state
         }
