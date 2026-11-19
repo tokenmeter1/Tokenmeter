@@ -34,7 +34,7 @@ Every token counted by day, model and app, and what it would have cost in the cl
 
 ### Servers
 
-Each of your machines' power, CPU and GPU, memory, temperatures, disk and network, and the engines running on it.
+Each of your machines' power, CPU and GPU, memory, temperatures, disk, and the engines running on it. Its network card shows each interface against its link speed, the round trip and jitter to your other machines, and prefill offload.
 
 ![Servers](docs/images/linux-servers.png)
 
@@ -73,6 +73,16 @@ The same batch test before and after you change a server setting, with suggestio
 Your machines as an isometric campus. A tower for each machine shows its load, and its fan spins faster the harder it works. Along each machine's front edge, a field of solar panels is its processor, one panel per core lit with that core's load (Apple P and E cores tinted apart, AMD X3D chiplets beside a pink 3D V-Cache battery), and a wind farm is each graphics card, every turbine a few GPU cores turning with the card's load. Each loaded model is a building, a lit workstation is a request being answered, parcels queue on the road, pink prompts come in past them and blue tokens stream out. With oMLX's Prefill Accelerator, the helper machine has a lime building and lime tiles run to the model it reads prompts for. A live feed beside it says what just happened, and Gizmo walks the roads and says what it finds at each door.
 
 ![The Machine Room campus, live](docs/images/linux-machine-room-campus.gif)
+
+**Prefill offload with oMLX.** oMLX's Prefill Accelerator lets a second machine (another Mac, or an NVIDIA machine running oMLX's CUDA helper) read the first layers of each long prompt. It sends what they made back as it goes, and the Mac reads the rest and writes the answer. Tokenmeter shows this wherever it happens:
+
+- **Machine Room:** the helper gets a lime building on its own machine's plot. While it reads a prompt, lime tiles run from its door along the roads to the model it helps, as many and as fast as the prompt tokens read a second. The model's label says "prefill via forge". Point at the tiles for the helper's graphics card, link, layers and last prompt, or click them for its drawer.
+- **Monitor and Servers:** the server card says which helper it is offloaded to and how many layers it reads. Each machine card and the server page's Network card show the helper's traffic: "Prefill helper → studio ↑ 214 MB/s" on Linux, from the byte counts the kernel already keeps for the helper's connections.
+- **Why Is It Slow?:** says when a helper ran out of graphics memory, stopped helping, is missing the model's files, or is on Wi-Fi.
+
+Tokenmeter only reads traffic that already flows and never sends anything to measure the network. oMLX doesn't report how long each part of a prompt took on each machine, so that split isn't shown.
+
+![A prefill helper on Forge reading prompts for the Studio, live](docs/images/linux-machine-room-prefill-offload.gif)
 
 Click a building for everything it reports.
 
