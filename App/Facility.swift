@@ -407,6 +407,17 @@ struct PlotState: Codable, Equatable, Identifiable {
     var lastSeen: Date?
     /// The machine's memory, in GB, when it says: the campus plants a tree for every 8 GB of it.
     var memoryTotalGB: Double? = nil
+    /// Each graphics card's load, where the machine reports its cards one by one: a fan tower each on the campus.
+    var gpus: [GPU]? = nil
+
+    /// One graphics card on a machine.
+    struct GPU: Codable, Equatable {
+        var name: String?
+        /// "NVIDIA", "AMD", "Intel", or nil.
+        var vendor: String?
+        /// Its load, 0 to 100, when it says.
+        var percent: Double?
+    }
 }
 
 /// The whole campus at one moment: the plots, their facilities, and what just happened.
@@ -646,6 +657,9 @@ enum Facility {
         let used = stats.map { $0.memory.usedGB } ?? max(0, report.system.memoryTotalGB - report.system.memoryAvailableGB)
         plot.memoryUsedShare = reading(total > 0 ? min(1, used / total) : nil, "the machine's memory")
         plot.memoryTotalGB = total > 0 ? total : nil
+        if let cards = stats?.gpus, !cards.isEmpty {
+            plot.gpus = cards.map { PlotState.GPU(name: $0.name, vendor: $0.vendor, percent: online ? $0.percent : nil) }
+        }
         plot.watts = reading(stats?.power?.watts ?? report.system.powerWatts, "the machine's power sensors")
         plot.hottestCelsius = reading([stats?.thermals.cpu, stats?.thermals.gpu].compactMap { $0 }.max(),
                                       "the machine's temperature sensors")

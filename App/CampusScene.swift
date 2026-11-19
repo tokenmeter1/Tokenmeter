@@ -116,6 +116,11 @@ struct CampusScene: Encodable, Equatable {
         /// How fast the fan on the roof turns, in radians a second: its slowest on a machine with no model
         /// running, and on one with a model up, rising in a straight line with the GPU load to its fastest at 100%.
         var fan = 0.0
+        /// Every fan tower on the plot, one per graphics card, each with its own card's load and fan; the first
+        /// is `tower`. A machine that doesn't report its cards one by one has the one tower.
+        var towers: [Tower] = []
+        /// `towers`, or the one tower for a plot laid out without them.
+        var fanTowers: [Tower] { towers.isEmpty ? [Tower(block: tower, load: load, fan: fan)] : towers }
         /// The chip above the tower: what is wrong with the machine, when something is.
         var chip = ""
         var roads: [Slab] = []
@@ -123,6 +128,19 @@ struct CampusScene: Encodable, Equatable {
         var pads: [Slab] = []
         var trees: [Spot] = []
         var lamps: [Spot] = []
+    }
+
+    /// A fan tower: one graphics card of a machine, its load on the wall and its fan turning with it.
+    struct Tower: Encodable, Equatable {
+        var block: Block
+        /// 0 to 1, or -1 when the card doesn't say.
+        var load: Double
+        /// Radians a second.
+        var fan: Double
+        /// "NVIDIA GeForce RTX 4090", "AMD Radeon PRO W7900", or empty when the machine doesn't say.
+        var name = ""
+        /// "NVIDIA", "AMD", "Intel", or empty.
+        var vendor = ""
     }
 
     /// One model on one engine: a building on its machine's plot.
@@ -272,7 +290,12 @@ extension CampusScene {
         static let treeSpacing = 0.7
         /// The most ground a plot grows along its front edge to hold its trees.
         static let groveMost = 16.0
+        /// From one fan tower to the next, on a machine with several graphics cards.
+        static let towerStep = 2.3
     }
+
+    /// The most fan towers one plot holds; a machine with more graphics cards shows its first eight.
+    static let mostTowers = 8
 
     /// One tree stands for this much of a machine's memory, in GB.
     static let gbPerTree = 8.0
@@ -366,7 +389,7 @@ extension CampusScene {
             }
         }
         // The roofs at the back of the campus reach higher than the ground they stand on.
-        for block in planned.map(\.plot.tower) + planned.flatMap(\.buildings).map(\.block) {
+        for block in planned.flatMap(\.plot.towers).map(\.block) + planned.flatMap(\.buildings).map(\.block) {
             scene.reach.top = min(scene.reach.top, (block.x + block.y) / 2 - block.h * CampusProjection.lift)
         }
         if planned.isEmpty { scene.reach = Reach(left: -1, right: 1, top: 0, bottom: 1) }
@@ -396,6 +419,10 @@ extension CampusScene {
             plot.y = y
             plot.tower.x += x
             plot.tower.y += y
+            for index in plot.towers.indices {
+                plot.towers[index].block.x += x
+                plot.towers[index].block.y += y
+            }
             plot.roads = plot.roads.map(moved)
             plot.pads = plot.pads.map(moved)
             plot.trees = plot.trees.map(moved)
@@ -460,16 +487,19 @@ extension CampusScene {
         let deepest = shapes.prefix(counts.first ?? 0).map(\.size.d).max() ?? 0
         let firstRoad = max(2.7, 0.6 + deepest + 0.4)
         var tower = Block(x: 0.4, y: 0.5, w: 1.8, d: 1.8, h: 3.2)
+        // A fan tower per graphics card, side by side along the back of the plot.
+        let cards = Array((state.gpus ?? []).prefix(Self.mostTowers))
+        let extra = Double(max(0, cards.count - 1)) * Plan.towerStep
         var buildings: [Building] = []
         var rowEnds: [Double] = []
-        var backEnd = tower.x + tower.w
+        var backEnd = tower.x + tower.w + extra
         var gate = 3.0
         var frontDepth = 0.0
         var next = 0
         for (row, count) in counts.enumerated() {
             let road = firstRoad + Double(row / 2) * Plan.pitch
             let back = row % 2 == 0
-            var cursor = row == 0 ? (standsBehind ? 0.7 : 3.3) : (standsBehind ? 0.5 : 0.8)
+            var cursor = row == 0 ? (standsBehind ? 0.7 : 3.3 + extra) : (standsBehind ? 0.5 : 0.8)
             // The road to the plot's front edge runs past the first building of the last row in front, or past
             // the last of the models that share its server, so it doesn't cut their pad in two.
             var gateAfter = 0
@@ -496,7 +526,7 @@ extension CampusScene {
             if row == 0 {
                 if standsBehind {
                     tower.x = cursor - Plan.gap + 1.0
-                    backEnd = tower.x + tower.w
+                    backEnd = tower.x + tower.w + extra
                 } else {
                     backEnd = cursor - Plan.gap
                 }
@@ -524,8 +554,23 @@ extension CampusScene {
         plot.tower = tower
         plot.load = state.online && state.gpuPercent.known ? min(1, max(0, (state.gpuPercent.value ?? 0) / 100)) : -1
         plot.hot = state.online && state.throttling
-        plot.fan = fan(load: plot.load, running: buildings.contains { $0.state == "working" || $0.state == "idle" },
-                       hot: plot.hot)
+        let running = buildings.contains { $0.state == "working" || $0.state == "idle" }
+        plot.fan = fan(load: plot.load, running: running, hot: plot.hot)
+        plot.towers = [Tower(block: tower, load: plot.load, fan: plot.fan)]
+        if !cards.isEmpty {
+            plot.towers = cards.enumerated().map { index, card in
+                var block = tower
+                block.x += Double(index) * Plan.towerStep
+                let load = state.online ? card.percent.map { min(1, max(0, $0 / 100)) } ?? -1 : -1
+                return Tower(block: block, load: load, fan: fan(load: load, running: running, hot: plot.hot),
+                             name: card.name ?? "", vendor: card.vendor ?? "")
+            }
+            // The machine's own bars and fan are its busiest card's, as before.
+            if let busiest = plot.towers.max(by: { $0.load < $1.load }), busiest.load >= 0 {
+                plot.load = busiest.load
+                plot.fan = busiest.fan
+            }
+        }
         plot.chip = !state.online ? "" : state.throttling ? "Slowing down to cool off"
             : !state.trouble.isEmpty && state.severity >= 2 ? state.trouble : ""
 
@@ -588,7 +633,7 @@ extension CampusScene {
             }
             return wanted
         }
-        let blocks = buildings.map(\.block) + [plot.tower]
+        let blocks = buildings.map(\.block) + plot.towers.map(\.block)
         func clear(_ spot: Spot, depth: Double, roads: [Slab], pad: Double) -> Bool {
             spot.x > 0.3 && spot.x < width - 0.3 && spot.y > 0.3 && spot.y < depth - 0.25
                 && !blocks.contains { $0.holds(spot, pad: pad) }
@@ -685,8 +730,20 @@ extension CampusScene {
 
     /// A machine's panel: load, memory, power and heat, each with the dash where the machine says nothing.
     private static func meters(of plot: PlotState) -> [Meter] {
-        [meter("GPU", plot.gpuPercent, tone: "blue", fill: { $0 / 100 }) { percent in "\(Int(percent.rounded()))%" },
-         meter("Memory", plot.memoryUsedShare, tone: "violet", fill: { $0 }) { share in "\(Int((share * 100).rounded()))% in use" },
+        var gpus = [meter("GPU", plot.gpuPercent, tone: "blue", fill: { $0 / 100 }) { percent in "\(Int(percent.rounded()))%" }]
+        if let cards = plot.gpus, cards.count > 1 {
+            // One row per card, each named by its maker, with its full name as the row's second line.
+            gpus = cards.prefix(mostTowers).enumerated().map { index, card in
+                let name = [card.vendor, "GPU \(index + 1)"].compactMap { $0 }.joined(separator: " ")
+                guard plot.online, let percent = card.percent else {
+                    return Meter(name: name, text: "—", fill: nil, tone: "grey", known: false,
+                                 detail: plot.online ? "\(card.name ?? "This card") doesn't report its load." : "The machine isn't answering.")
+                }
+                return Meter(name: name, text: "\(Int(percent.rounded()))%", fill: min(1, max(0, percent / 100)), tone: "blue",
+                             known: true, detail: card.name ?? "")
+            }
+        }
+        return gpus + [meter("Memory", plot.memoryUsedShare, tone: "violet", fill: { $0 }) { share in "\(Int((share * 100).rounded()))% in use" },
          meter("Power", plot.watts, tone: "amber", fill: nil) { watts in "\(Int(watts.rounded())) W" },
          meter("Hottest", plot.hottestCelsius, tone: "red", fill: nil) { degrees in "\(Int(degrees.rounded()))°C" }]
     }
@@ -1024,7 +1081,9 @@ struct CampusProjection: Equatable {
 
     /// Which plot a point in the view is over, when no building is: its tower, or its ground.
     func plot(at point: (x: Double, y: Double), in scene: CampusScene) -> CampusScene.Plot? {
-        if let tower = scene.plots.first(where: { holds(point, $0.tower) }) { return tower }
+        if let tower = scene.plots.first(where: { plot in plot.towers.contains { holds(point, $0.block) } || holds(point, plot.tower) }) {
+            return tower
+        }
         return scene.plots.first { plot in
             // The plot's four corners, as a quadrilateral in view points.
             let corners = [self.point(plot.x, plot.y), self.point(plot.x + plot.width, plot.y),

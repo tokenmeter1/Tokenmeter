@@ -142,8 +142,10 @@ struct CampusPainter {
         // Everything that stands up, from the back of the campus to the front.
         var standing: [(depth: Double, draw: (inout CampusPainter) -> Void)] = []
         for plot in scene.plots {
-            let tower = plot.tower
-            standing.append((tower.x + tower.y + tower.w / 2 + tower.d / 2, { $0.draw(tower: plot) }))
+            for tower in plot.fanTowers {
+                let b = tower.block
+                standing.append((b.x + b.y + b.w / 2 + b.d / 2, { $0.draw(tower: tower, of: plot) }))
+            }
             for tree in plot.trees { standing.append((tree.x + tree.y, { $0.draw(tree: tree, dim: !plot.online) })) }
         }
         for building in scene.buildings {
@@ -310,15 +312,16 @@ struct CampusPainter {
 
     /// The machine itself: a tower whose bars are its load, with a fan on the roof that turns with the GPU load
     /// while a model is up, and heat rising off it while it is slowing down to cool.
-    private mutating func draw(tower plot: CampusScene.Plot) {
-        let b = plot.tower, off = !plot.online
+    /// A machine with several graphics cards has a tower for each, its bars and fan following that card.
+    private mutating func draw(tower: CampusScene.Tower, of plot: CampusScene.Plot) {
+        let b = tower.block, off = !plot.online
         let accent = plot.hot ? RoomPalette.amber : RoomPalette.blue
         box(b.x, b.y, b.w, b.d, 0, b.h,
             top: RoomColor(off ? "#1D2740" : "#2A3757"), left: RoomColor(off ? "#182136" : "#222E4B"),
             right: RoomColor(off ? "#131B2D" : "#19233C"),
             stroke: off ? RoomColor(RoomPalette.grey, 0.35) : RoomColor(accent, 0.25))
         let bars = 8
-        let lit = off || plot.load < 0 ? 0 : Int((plot.load * Double(bars)).rounded())
+        let lit = off || tower.load < 0 ? 0 : Int((tower.load * Double(bars)).rounded())
         for bar in 0..<bars {
             let v = 0.1 + Double(bar) * 0.1
             poly(wallLeft(b, 0.16, 0.84, v, v + 0.05),
@@ -332,7 +335,7 @@ struct CampusPainter {
         inks.append(.oval(center: hub, rx: rx, ry: ry, fill: RoomColor("#0C1322"),
                           stroke: RoomColor(accent, off ? 0.12 : 0.6), width: 1.5))
         if !off {
-            let turn = clock * plot.fan
+            let turn = clock * tower.fan
             for blade in 0..<3 {
                 let angle = turn + Double(blade) * 2.094
                 line([hub, RoomPoint(x: hub.x + cos(angle) * rx * 0.86, y: hub.y + sin(angle) * ry * 0.86)],
@@ -548,8 +551,8 @@ struct CampusPainter {
         // another label or another leader, nor does its leader cross another label: where its own place is taken
         // it slides left along the line or moves further from the building, whichever is the smaller move. The
         // buildings furthest right are labelled first, since a plate runs to the right.
-        let towers = scene.plots.map { plot -> (x0: Double, y0: Double, x1: Double, y1: Double) in
-            let t = plot.tower
+        let towers = scene.plots.flatMap(\.fanTowers).map { tower -> (x0: Double, y0: Double, x1: Double, y1: Double) in
+            let t = tower.block
             return (at(t.x, t.y + t.d).x, at(t.x, t.y, t.h).y - 6, at(t.x + t.w, t.y).x, at(t.x + t.w, t.y + t.d).y)
         }
         func foot(_ building: CampusScene.Building) -> RoomPoint {

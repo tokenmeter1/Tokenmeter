@@ -71,10 +71,19 @@ function buildingAt(scene, view, mx, my) {
     return null
 }
 
+// A plot's fan towers, one per graphics card; a scene from before towers came in has the one.
+function fanTowers(plot) {
+    return plot.towers && plot.towers.length ? plot.towers
+        : [{ block: plot.tower, load: plot.load, fan: plot.fan !== undefined ? plot.fan : 0.8 }]
+}
+
 // Which plot a point is over, when no building is: its tower, or its ground.
 function plotAt(scene, view, mx, my) {
     var i
-    for (i = 0; i < scene.plots.length; i++) if (holds(view, scene.plots[i].tower, 0, mx, my)) return scene.plots[i]
+    for (i = 0; i < scene.plots.length; i++) {
+        var towers = fanTowers(scene.plots[i])
+        for (var k = 0; k < towers.length; k++) if (holds(view, towers[k].block, 0, mx, my)) return scene.plots[i]
+    }
     for (i = 0; i < scene.plots.length; i++) {
         var p = scene.plots[i]
         var q = [point(view, p.x, p.y), point(view, p.x + p.width, p.y), point(view, p.x + p.width, p.y + p.depth),
@@ -365,11 +374,12 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
 
     // The machine itself: a tower whose bars are its load, with a fan on the roof that turns with the GPU load
     // while a model is up, and heat rising off it while it is slowing down to cool.
-    function drawTower(p) {
-        var b = p.tower, off = !p.online, accent = p.hot ? C.amber : C.blue, i
+    // A machine with several graphics cards has a tower for each, its bars and fan following that card.
+    function drawTower(p, tower) {
+        var b = tower.block, off = !p.online, accent = p.hot ? C.amber : C.blue, i
         box(b.x, b.y, b.w, b.d, 0, b.h, off ? "#1D2740" : "#2A3757", off ? "#182136" : "#222E4B",
             off ? "#131B2D" : "#19233C", off ? rgba(C.grey, 0.35) : rgba(accent, 0.25))
-        var lit = off || p.load < 0 ? 0 : Math.round(p.load * 8)
+        var lit = off || tower.load < 0 ? 0 : Math.round(tower.load * 8)
         for (i = 0; i < 8; i++) {
             var v = 0.1 + i * 0.1
             poly(wallLeft(b, 0.16, 0.84, v, v + 0.05), i < lit ? rgba(p.hot ? C.amber : C.green, 0.92) : white(0.05))
@@ -378,7 +388,7 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         var hub = P(b.x + b.w / 2, b.y + b.d / 2, b.h), rx = b.w * U * 0.6, ry = rx / 2
         oval(hub[0], hub[1], rx, ry, "#0C1322", rgba(accent, off ? 0.12 : 0.6), 1.5)
         if (!off) {
-            var turn = clock * (p.fan !== undefined ? p.fan : 0.8)
+            var turn = clock * tower.fan
             for (i = 0; i < 3; i++) {
                 var angle = turn + i * 2.094
                 line([hub, [hub[0] + Math.cos(angle) * rx * 0.86, hub[1] + Math.sin(angle) * ry * 0.86]], rgba(C.ink, 0.6), 2.2)
@@ -588,8 +598,8 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         // it slides left along the line or moves further from the building, whichever is the smaller move. The
         // buildings furthest right are labelled first, since a plate runs to the right.
         var towers = []
-        for (i = 0; i < scene.plots.length; i++) {
-            var t = scene.plots[i].tower
+        for (i = 0; i < scene.plots.length; i++) for (var k = 0, all = fanTowers(scene.plots[i]); k < all.length; k++) {
+            var t = all[k].block
             towers.push([P(t.x, t.y + t.d)[0], P(t.x, t.y, t.h)[1] - 6, P(t.x + t.w, t.y)[0], P(t.x + t.w, t.y + t.d)[1]])
         }
         var foot = function (f) {
@@ -777,8 +787,11 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
     // Everything that stands up, from the back of the campus to the front.
     var standing = []
     for (i = 0; i < scene.plots.length; i++) {
-        var plot = scene.plots[i], t = plot.tower
-        standing.push({ depth: t.x + t.y + t.w / 2 + t.d / 2, kind: "tower", what: plot })
+        var plot = scene.plots[i], all = fanTowers(plot)
+        for (j = 0; j < all.length; j++) {
+            var t = all[j].block
+            standing.push({ depth: t.x + t.y + t.w / 2 + t.d / 2, kind: "tower", what: plot, tower: all[j] })
+        }
         for (j = 0; j < plot.trees.length; j++) {
             standing.push({ depth: plot.trees[j].x + plot.trees[j].y, kind: "tree", what: plot.trees[j], dim: !plot.online })
         }
@@ -790,7 +803,7 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
     standing.sort(function (a, b) { return a.depth - b.depth })
     for (i = 0; i < standing.length; i++) {
         var item = standing[i]
-        if (item.kind === "tower") drawTower(item.what)
+        if (item.kind === "tower") drawTower(item.what, item.tower)
         else if (item.kind === "tree") drawTree(item.what, item.dim)
         else if (item.kind === "guide") {
             var foot = P(item.what.x, item.what.y, 0)
