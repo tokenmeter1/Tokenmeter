@@ -121,6 +121,15 @@ enum GPUReader {
 
     /// NVIDIA's cards, and any other card that reports beside them.
     private static func nvidia(_ readings: [CardReading], with others: [CardReading]) -> LinuxSystem.GPU {
+        // Each NVIDIA card's streaming multiprocessors, in the order NVML lists the cards (by PCI bus).
+        var readings = readings
+        let counts = CUDADevices.perDevice
+        if counts.count == readings.count {
+            for index in readings.indices where counts[index] > 0 {
+                readings[index].cores = counts[index]
+                readings[index].coreKind = "SM"
+            }
+        }
         var reading = combine(readings + others)
         guard others.isEmpty else {
             // Streaming multiprocessors and compute units don't add up to one figure.
@@ -196,7 +205,8 @@ enum GPUReader {
             reading.cards.append(MachineStats.GPUCard(
                 name: card.name, vendor: card.vendor, percent: card.utilization, memoryUsedGB: card.usedGB, memoryTotalGB: card.totalGB,
                 temperature: card.temperature.flatMap { $0 > 0 && $0 < 150 ? $0 : nil },
-                fanPercent: card.fan.flatMap { $0 >= 0 && $0 <= 100 ? $0 : nil }))
+                fanPercent: card.fan.flatMap { $0 >= 0 && $0 <= 100 ? $0 : nil },
+                cores: card.cores.flatMap { $0 > 0 ? $0 : nil }, coreKind: card.cores.flatMap { $0 > 0 ? card.coreKind : nil }))
         }
         reading.name = joinedName(cards.compactMap(\.name))
         return reading
@@ -351,10 +361,19 @@ enum GPUReader {
 /// NVML): NVML itself counts CUDA cores, not multiprocessors. Added up over the cards; nil without the driver.
 enum CUDADevices {
     nonisolated(unsafe) static let multiprocessors: Int? = {
-        if ProcessInfo.processInfo.environment["TOKENMETER_NVML"] == "none" { return nil }
+        let total = perDevice.reduce(0, +)
+        return total > 0 ? total : nil
+    }()
+
+    /// Each card's count, in PCI bus order (NVML's), so it lines up with the cards NVML reads; empty without
+    /// the driver.
+    nonisolated(unsafe) static let perDevice: [Int] = {
+        if ProcessInfo.processInfo.environment["TOKENMETER_NVML"] == "none" { return [] }
         let paths = ["libcuda.so.1", "/usr/lib64/libcuda.so.1", "/usr/lib/x86_64-linux-gnu/libcuda.so.1", "/usr/lib/aarch64-linux-gnu/libcuda.so.1",
                      "/run/opengl-driver/lib/libcuda.so.1", "/usr/lib/wsl/lib/libcuda.so.1"]
-        guard let library = paths.lazy.compactMap({ dlopen($0, RTLD_NOW | RTLD_LOCAL) }).first else { return nil }
+        guard let library = paths.lazy.compactMap({ dlopen($0, RTLD_NOW | RTLD_LOCAL) }).first else { return [] }
+        // CUDA lists the fastest card first unless told to follow the bus, as NVML does.
+        if ProcessInfo.processInfo.environment["CUDA_DEVICE_ORDER"] == nil { setenv("CUDA_DEVICE_ORDER", "PCI_BUS_ID", 1) }
         typealias Start = @convention(c) (UInt32) -> Int32
         typealias Count = @convention(c) (UnsafeMutablePointer<Int32>) -> Int32
         typealias Device = @convention(c) (UnsafeMutablePointer<Int32>, Int32) -> Int32
@@ -363,16 +382,16 @@ enum CUDADevices {
         guard let start = symbol("cuInit", Start.self), start(0) == 0,
               let count = symbol("cuDeviceGetCount", Count.self),
               let device = symbol("cuDeviceGet", Device.self),
-              let attribute = symbol("cuDeviceGetAttribute", Attribute.self) else { return nil }
+              let attribute = symbol("cuDeviceGetAttribute", Attribute.self) else { return [] }
         var devices: Int32 = 0
-        guard count(&devices) == 0, devices > 0 else { return nil }
-        var total = 0
+        guard count(&devices) == 0, devices > 0 else { return [] }
+        var counts: [Int] = []
         for index in 0..<devices {
             var handle: Int32 = 0, value: Int32 = 0
             // CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT is 16.
-            if device(&handle, index) == 0, attribute(&value, 16, handle) == 0, value > 0 { total += Int(value) }
+            counts.append(device(&handle, index) == 0 && attribute(&value, 16, handle) == 0 && value > 0 ? Int(value) : 0)
         }
-        return total > 0 ? total : nil
+        return counts
     }()
 }
 

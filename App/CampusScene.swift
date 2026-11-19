@@ -128,6 +128,61 @@ struct CampusScene: Encodable, Equatable {
         var pads: [Slab] = []
         var trees: [Spot] = []
         var lamps: [Spot] = []
+        /// The power yard along the plot's front edge: a solar panel for each processor core (or each four on a
+        /// big machine), the 3D V-Cache's battery blocks, a wind turbine for each few GPU cores, and their names.
+        var panels: [Panel] = []
+        var caches: [Cache] = []
+        var turbines: [Turbine] = []
+        var tags: [Tag] = []
+    }
+
+    /// A solar panel: one processor core, or on a machine with 64 or more a few of them as four cells, each
+    /// cell glowing with its own cores' load.
+    struct Panel: Encodable, Equatable {
+        var x: Double
+        var y: Double
+        var w: Double
+        var d: Double
+        /// "P" (a big blue panel), "E" (a small green one), "V" (raised on the pink 3D V-Cache layer) or empty.
+        var kind: String
+        /// Each cell's load, 0 to 1: one cell for one core, four for a panel that stands for several.
+        var cells: [Double]
+        /// What the hover card says.
+        var title: String
+        var sub: String
+    }
+
+    /// The 3D V-Cache beside the cores on it: a pink battery block with the cache's size.
+    struct Cache: Encodable, Equatable {
+        var block: Block
+        /// "96 MB".
+        var label: String
+    }
+
+    /// A wind turbine: a few of one GPU's cores. A card's turbines turn together, with its one load, since no GPU
+    /// reports each core's own.
+    struct Turbine: Encodable, Equatable {
+        var x: Double
+        var y: Double
+        /// 0 to 1, or -1 when the card doesn't say: the blades brighten with it.
+        var load: Double
+        /// Radians a second, as the card's fan tower turns.
+        var spin: Double
+        /// Where the blades start, so neighbours don't turn in step.
+        var phase: Double
+        var title: String
+        var sub: String
+    }
+
+    /// A name on the ground in front of a group of panels or a GPU's turbines: "CCD 0 · 3D V-Cache".
+    struct Tag: Encodable, Equatable {
+        var x: Double
+        var y: Double
+        var text: String
+        /// "1 panel = 4 cores", "1 turbine = 16 SMs", or empty.
+        var second: String
+        /// "pink" for the 3D V-Cache, else empty.
+        var tone: String
     }
 
     /// A fan tower: one graphics card of a machine, its load on the wall and its fan turning with it.
@@ -260,6 +315,8 @@ struct CampusScene: Encodable, Equatable {
                               LegendItem(tone: "blue", label: "The stream shows speed, not a token count"),
                               LegendItem(tone: "pink", label: "Pink coming in: prompts, faster while being read"),
                               LegendItem(tone: "green", label: "A tower is the machine: its bars are its load"),
+                              LegendItem(tone: "blue", label: "A solar panel is a processor core, lit with its load"),
+                              LegendItem(tone: "ink", label: "A turbine is a few GPU cores, turning with the card's load"),
                               LegendItem(tone: "grey", label: "Dashed and dark: not running")]
 
     /// Desks drawn at most; a building with more says the real number in its caption.
@@ -427,6 +484,22 @@ extension CampusScene {
             plot.pads = plot.pads.map(moved)
             plot.trees = plot.trees.map(moved)
             plot.lamps = plot.lamps.map(moved)
+            for index in plot.panels.indices {
+                plot.panels[index].x += x
+                plot.panels[index].y += y
+            }
+            for index in plot.caches.indices {
+                plot.caches[index].block.x += x
+                plot.caches[index].block.y += y
+            }
+            for index in plot.turbines.indices {
+                plot.turbines[index].x += x
+                plot.turbines[index].y += y
+            }
+            for index in plot.tags.indices {
+                plot.tags[index].x += x
+                plot.tags[index].y += y
+            }
             for index in buildings.indices {
                 buildings[index].block.x += x
                 buildings[index].block.y += y
@@ -535,10 +608,24 @@ extension CampusScene {
 
         let frontRow = counts.count % 2 == 0 && !counts.isEmpty
         let spine = leads && !standsBehind
+        let running = buildings.contains { $0.state == "working" || $0.state == "idle" }
+        // The power yard's sections, side by side along the front edge, stepping over the road to the front.
+        let sections = yard(state, running: running)
+        let roadBand = frontRow || standsBehind ? (gate - Plan.roadDepth / 2 - 0.35, gate + Plan.roadDepth / 2 + 0.35) : nil
+        var yardCursor = 0.6
+        var placedSections: [(x: Double, section: YardSection)] = []
+        for section in sections {
+            if let band = roadBand, yardCursor < band.1, yardCursor + section.width > band.0 { yardCursor = band.1 }
+            placedSections.append((yardCursor, section))
+            yardCursor += section.width + section.gap
+        }
+        let yardEnd = placedSections.last.map { $0.x + $0.section.width + 0.5 } ?? 0
         let width = max(5.5, backEnd + (spine ? 2.3 : standsBehind ? 0.4 : 0.7), (rowEnds.max() ?? 0) + 0.6,
-                        frontRow ? gate + 1.0 : 0)
+                        frontRow ? gate + 1.0 : 0, yardEnd)
         let lastRoad = firstRoad + Double(max(0, counts.count - 1) / 2) * Plan.pitch
-        let depth = lastRoad + Plan.roadDepth + (frontRow ? 0.6 + frontDepth + 0.5 : 2.0)
+        let ground = lastRoad + Plan.roadDepth + (frontRow ? 0.6 + frontDepth + 0.5 : 2.0)
+        let yardDepth = placedSections.map(\.section.depth).max().map { $0 + 0.9 } ?? 0
+        let depth = ground + yardDepth
         gate = min(gate, width - 1.0)
         for index in buildings.indices {
             buildings[index].path.append(Spot(x: width, y: buildings[index].lane))
@@ -554,7 +641,6 @@ extension CampusScene {
         plot.tower = tower
         plot.load = state.online && state.gpuPercent.known ? min(1, max(0, (state.gpuPercent.value ?? 0) / 100)) : -1
         plot.hot = state.online && state.throttling
-        let running = buildings.contains { $0.state == "working" || $0.state == "idle" }
         plot.fan = fan(load: plot.load, running: running, hot: plot.hot)
         plot.towers = [Tower(block: tower, load: plot.load, fan: plot.fan)]
         if !cards.isEmpty {
@@ -591,6 +677,16 @@ extension CampusScene {
             return roads
         }
         plot.roads = roads(depth: depth)
+
+        // The power yard: each section in its place along the front edge.
+        for (x, section) in placedSections {
+            let y = ground + 0.35
+            func at(_ spot: Spot) -> Spot { Spot(x: spot.x + x, y: spot.y + y) }
+            plot.panels += section.panels.map { var panel = $0; panel.x += x; panel.y += y; return panel }
+            plot.caches += section.caches.map { var cache = $0; cache.block.x += x; cache.block.y += y; return cache }
+            plot.turbines += section.turbines.map { var turbine = $0; turbine.x += x; turbine.y += y; return turbine }
+            plot.tags += section.tags.map { var tag = $0; tag.x += x; tag.y += y; return tag }
+        }
 
         // One server's models stand on a pad of their own.
         var groups: [String: [Block]] = [:]
@@ -633,7 +729,10 @@ extension CampusScene {
             }
             return wanted
         }
-        let blocks = buildings.map(\.block) + plot.towers.map(\.block)
+        var blocks = buildings.map(\.block) + plot.towers.map(\.block)
+        if yardDepth > 0 {
+            blocks.append(Block(x: 0.3, y: ground, w: max(0, yardEnd - 0.3), d: yardDepth, h: 0))
+        }
         func clear(_ spot: Spot, depth: Double, roads: [Slab], pad: Double) -> Bool {
             spot.x > 0.3 && spot.x < width - 0.3 && spot.y > 0.3 && spot.y < depth - 0.25
                 && !blocks.contains { $0.holds(spot, pad: pad) }
@@ -683,6 +782,168 @@ extension CampusScene {
             plot.trees = scattered(depth: depth).filter { clear($0, depth: depth, roads: plot.roads, pad: 0.2) }
         }
         return Planned(plot: plot, buildings: buildings, gate: gate, road: firstRoad)
+    }
+
+    // MARK: The power yard
+
+    /// One part of the power yard, laid out from its own back left corner: a group of solar panels (with its
+    /// cache battery on an X3D chiplet) or a column of GPU wind farms.
+    struct YardSection {
+        var width: Double
+        var depth: Double
+        /// Ground to leave before the next section.
+        var gap: Double
+        var panels: [Panel] = []
+        var caches: [Cache] = []
+        var turbines: [Turbine] = []
+        var tags: [Tag] = []
+    }
+
+    /// The yard's sizes, in tiles: panels in rows of four running front to back, turbines in rows of four.
+    enum Yard {
+        static let panelStep = 0.74
+        static let panelRow = 0.6
+        static let turbineStep = 1.0
+        /// A machine with this many cores or more shows four cores to a panel; with `bigger` or more, sixteen.
+        static let grouped = 64
+        static let bigger = 257
+        /// The most turbines one card stands, and one machine.
+        static let turbinesPerCard = 12
+        static let turbinesPerMachine = 24
+        /// The cores one turbine can stand for, smallest first.
+        static let turbineSizes = [8, 16, 32, 64, 128, 256, 512]
+    }
+
+    /// How many cores one solar panel stands for on a machine with this many.
+    static func coresPerPanel(_ cores: Int) -> Int { cores >= Yard.bigger ? 16 : cores >= Yard.grouped ? 4 : 1 }
+
+    /// How many GPU cores one turbine stands for: the fewest that keep each card to 12 turbines and the whole
+    /// machine to 24, so a box of eight cards doesn't turn into a forest.
+    static func coresPerTurbine(_ cards: [Int]) -> Int {
+        Yard.turbineSizes.first { size in
+            let each = cards.map { ($0 + size - 1) / size }
+            return each.allSatisfy { $0 <= Yard.turbinesPerCard } && each.reduce(0, +) <= Yard.turbinesPerMachine
+        } ?? Yard.turbineSizes.last!
+    }
+
+    /// The power yard's sections for a machine: its processor's groups of panels, then its GPUs' wind farms.
+    static func yard(_ state: PlotState, running: Bool) -> [YardSection] {
+        var sections: [YardSection] = []
+        let groups = (state.cpu ?? []).filter { !$0.loads.isEmpty }
+        let total = groups.reduce(0) { $0 + $1.loads.count }
+        let per = coresPerPanel(total)
+        var first = 0
+        for group in groups {
+            let count = group.loads.count
+            let panels = (count + per - 1) / per, rows = (panels + 3) / 4
+            var section = YardSection(width: Double(rows) * Yard.panelStep - 0.08, depth: Double(min(4, panels)) * Yard.panelRow, gap: 0.45)
+            let width = group.kind == "E" ? 0.5 : per > 1 ? 0.66 : 0.62, depth = group.kind == "E" ? 0.36 : 0.44
+            for index in 0..<panels {
+                let cores = Array(group.loads[(index * per)..<min(count, (index + 1) * per)])
+                // Four cells for a panel of several cores, each the average of its share of them.
+                let cells: [Double] = per == 1 ? [cores[0] / 100] : (0..<4).map { cell in
+                    let share = cores.enumerated().filter { $0.offset * 4 / max(1, per) == cell }.map(\.element)
+                    return share.isEmpty ? -1 : share.reduce(0, +) / Double(share.count) / 100
+                }
+                let row = index / 4, along = index % 4
+                let low = first + index * per, high = low + cores.count - 1
+                let average = Int((cores.reduce(0, +) / Double(max(1, cores.count))).rounded())
+                let title = cores.count == 1 ? "Core \(low) · \(average)%" : "Cores \(low)–\(high) · \(average)% on average"
+                var sub = describe(group)
+                if cores.count > 1 { sub += " · " + cores.map { "\(Int($0.rounded()))%" }.joined(separator: " ") }
+                section.panels.append(Panel(x: Double(row) * Yard.panelStep + (0.66 - width) / 2,
+                                            y: Double(along) * Yard.panelRow + (0.44 - depth) / 2, w: width, d: depth,
+                                            kind: group.kind, cells: cells, title: title, sub: state.online ? sub : "The machine isn't answering."))
+            }
+            if group.kind == "V" {
+                // The cache, as a battery block beside the cores on it.
+                section.caches.append(Cache(block: Block(x: section.width + 0.1, y: 0.3, w: 0.46, d: max(0.6, section.depth - 0.6), h: 0.62),
+                                            label: group.cacheMB.map { "\(Int($0.rounded())) MB" } ?? "3D V-Cache"))
+                section.width += 0.56
+            }
+            let name = group.kind == "V" ? (group.name.isEmpty ? "3D V-Cache" : "\(group.name) · 3D V-Cache") : group.name
+            let second = per > 1 && group.name == groups.last?.name ? "1 panel = \(per) cores" : ""
+            if !name.isEmpty || !second.isEmpty {
+                section.tags.append(Tag(x: 0, y: section.depth + 0.15, text: name.isEmpty ? second : name,
+                                        second: name.isEmpty ? "" : second, tone: group.kind == "V" ? "pink" : ""))
+            }
+            first += count
+            sections.append(section)
+        }
+        if !sections.isEmpty { sections[sections.count - 1].gap = 1.0 }
+
+        // The GPUs: each card's own farm, or the machine's one GPU where it doesn't list its cards.
+        struct Card { var name: String; var cores: Int; var kind: String; var load: Double }
+        var cards: [Card] = []
+        let listed = state.gpus ?? []
+        if !listed.isEmpty {
+            for (index, card) in listed.prefix(mostTowers).enumerated() {
+                guard let cores = card.cores, cores > 0 else { continue }
+                let label = listed.count > 1 ? "GPU \(index + 1)" : "GPU"
+                let load = state.online ? card.percent.map { min(1, max(0, $0 / 100)) } ?? -1 : -1
+                cards.append(Card(name: [label, card.name].compactMap { $0 }.joined(separator: " · "), cores: cores,
+                                  kind: card.coreKind ?? "", load: load))
+            }
+        } else if let cores = state.gpuCores, cores > 0 {
+            let load = state.online && state.gpuPercent.known ? min(1, max(0, (state.gpuPercent.value ?? 0) / 100)) : -1
+            cards.append(Card(name: "GPU", cores: cores, kind: state.gpuCoreKind ?? "", load: load))
+        }
+        guard !cards.isEmpty else { return sections }
+        let size = coresPerTurbine(cards.map(\.cores))
+        func unit(_ kind: String, _ count: Int) -> String {
+            switch kind {
+            case "SM": return count == 1 ? "SM" : "SMs"
+            case "CU": return count == 1 ? "CU" : "CUs"
+            default: return count == 1 ? "GPU core" : "GPU cores"
+            }
+        }
+        // Farms stacked front to back, in two columns past four cards.
+        let columns = cards.count > 4 ? 2 : 1, perColumn = (cards.count + columns - 1) / columns
+        for column in 0..<columns {
+            let farms = Array(cards.enumerated()).dropFirst(column * perColumn).prefix(perColumn)
+            guard !farms.isEmpty else { continue }
+            var section = YardSection(width: 0, depth: 0, gap: 0.8)
+            var y = 0.0
+            for (number, card) in farms {
+                let count = (card.cores + size - 1) / size, rows = (count + 3) / 4
+                let spin = fan(load: card.load, running: running, hot: state.online && state.throttling)
+                let percent = card.load >= 0 ? " · \(Int((card.load * 100).rounded()))%" : ""
+                for index in 0..<count {
+                    let low = index * size + 1, high = min(card.cores, (index + 1) * size)
+                    let range = low == high ? "\(unit(card.kind, 1)) \(low)" : "\(unit(card.kind, 2)) \(low)–\(high)"
+                    section.turbines.append(Turbine(
+                        x: 0.45 + Double(index % 4) * Yard.turbineStep, y: y + 0.45 + Double(index / 4) * Yard.turbineStep,
+                        load: card.load, spin: spin, phase: Double(index) * 0.9 + Double(number) * 1.7,
+                        title: card.name + (state.online ? percent : ""),
+                        sub: "Turbine \(index + 1) of \(count) · \(range). A card reports one load, so its turbines turn together."))
+                }
+                section.width = max(section.width, Double(min(4, count)) * Yard.turbineStep)
+                y += Double(rows) * Yard.turbineStep + 0.75
+            }
+            section.depth = y - 0.75
+            // One tag at the front of the column: a tag between farms would stand behind the next farm's masts.
+            let names = farms.map { $0.element.name.components(separatedBy: " · ").first ?? "GPU" }
+            let units = farms.map { unit($0.element.kind, size) }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            let text = names.count == 1 ? names[0]
+                : names.first!.hasPrefix("GPU ") && names.last!.hasPrefix("GPU ") ? "\(names.first!)–\(names.last!.dropFirst(4))" : "GPUs"
+            section.tags.append(Tag(x: 0, y: section.depth + 0.15, text: text,
+                                    second: "1 turbine = \(size) " + units.joined(separator: " / "), tone: ""))
+            sections.append(section)
+        }
+        return sections
+    }
+
+    /// What a group of cores is, for a panel's hover card.
+    private static func describe(_ group: PlotState.CoreGroup) -> String {
+        switch group.kind {
+        case "P": return "Performance core"
+        case "E": return "Efficiency core"
+        case "V":
+            let cache = group.cacheMB.map { " (\(Int($0.rounded())) MB of L3)" } ?? ""
+            return (group.name.isEmpty ? "" : "\(group.name) · ") + "on the 3D V-Cache" + cache
+        default:
+            return group.name.isEmpty ? "Processor core" : group.name + (group.cacheMB.map { " · \(Int($0.rounded())) MB of L3" } ?? "")
+        }
     }
 
     /// The fan's slowest and fastest turn, in radians a second.
@@ -743,7 +1004,19 @@ extension CampusScene {
                              known: true, detail: card.name ?? "")
             }
         }
-        return gpus + [meter("Memory", plot.memoryUsedShare, tone: "violet", fill: { $0 }) { share in "\(Int((share * 100).rounded()))% in use" },
+        var cpu: [Meter] = []
+        if let groups = plot.cpu, !groups.isEmpty {
+            let loads = groups.flatMap(\.loads)
+            let average = loads.isEmpty ? 0 : loads.reduce(0, +) / Double(loads.count)
+            var parts = ["\(loads.count) cores"]
+            for group in groups where group.kind == "P" || group.kind == "E" { parts.append("\(group.loads.count) \(group.kind)") }
+            let cached = groups.filter { $0.kind == "V" }.reduce(0) { $0 + $1.loads.count }
+            if cached > 0 { parts.append("\(cached) on 3D V-Cache") }
+            cpu = [plot.online ? Meter(name: "CPU", text: "\(Int(average.rounded()))%", fill: min(1, average / 100), tone: "blue", known: true,
+                                       detail: parts.joined(separator: " · "))
+                   : Meter(name: "CPU", text: "—", fill: nil, tone: "grey", known: false, detail: "The machine isn't answering.")]
+        }
+        return cpu + gpus + [meter("Memory", plot.memoryUsedShare, tone: "violet", fill: { $0 }) { share in "\(Int((share * 100).rounded()))% in use" },
          meter("Power", plot.watts, tone: "amber", fill: nil) { watts in "\(Int(watts.rounded())) W" },
          meter("Hottest", plot.hottestCelsius, tone: "red", fill: nil) { degrees in "\(Int(degrees.rounded()))°C" }]
     }
@@ -1077,6 +1350,30 @@ struct CampusProjection: Equatable {
         scene.buildings.sorted { $0.x + $0.y > $1.x + $1.y }.first { building in
             holds(point, building.block, extra: building.art == "desks" ? 0.7 : 0)
         }
+    }
+
+    /// The solar panel or wind turbine a point in the view is over, with what its hover card says: a turbine's
+    /// blades or a panel's face, the frontmost first.
+    func part(at point: (x: Double, y: Double), in scene: CampusScene) -> (title: String, sub: String)? {
+        for plot in scene.plots.reversed() {
+            for turbine in plot.turbines.sorted(by: { $0.x + $0.y > $1.x + $1.y }) {
+                let hub = self.point(turbine.x, turbine.y, 1.75), foot = self.point(turbine.x, turbine.y)
+                let reach = tile * 0.46
+                let onBlades = hypot(point.x - hub.x, point.y - hub.y) <= reach
+                let onMast = abs(point.x - hub.x) <= 3 && point.y >= hub.y && point.y <= foot.y
+                if onBlades || onMast { return (turbine.title, turbine.sub) }
+            }
+            for panel in plot.panels.sorted(by: { $0.x + $0.y > $1.x + $1.y }) {
+                let lift = panel.kind == "V" ? 0.46 : 0.32
+                let corners = [self.point(panel.x, panel.y, lift), self.point(panel.x + panel.w, panel.y, lift),
+                               self.point(panel.x + panel.w, panel.y + panel.d), self.point(panel.x, panel.y + panel.d)]
+                let xs = corners.map(\.x), ys = corners.map(\.y)
+                if point.x >= xs.min()!, point.x <= xs.max()!, point.y >= ys.min()!, point.y <= ys.max()! {
+                    return (panel.title, panel.sub)
+                }
+            }
+        }
+        return nil
     }
 
     /// Which plot a point in the view is over, when no building is: its tower, or its ground.
