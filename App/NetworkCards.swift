@@ -2,6 +2,9 @@ import Foundation
 #if canImport(Glibc)
 import Glibc
 #endif
+#if canImport(IOKit)
+import IOKit
+#endif
 
 /// This machine's network cards and the bytes a second each carries, from the counters the system keeps for every
 /// card anyway. Nothing is sent to measure them: the figures are the traffic already flowing, such as a prefill
@@ -107,7 +110,10 @@ final class NetworkCards: @unchecked Sendable {
                 let stats = data.assumingMemoryBound(to: if_data.self).pointee
                 (speed, received, sent) = (UInt64(stats.ifi_baudrate), UInt64(stats.ifi_ibytes), UInt64(stats.ifi_obytes))
             }
-            found[name] = Counters(received: received, sent: sent, speedMbps: speed > 0 ? Int(speed / 1_000_000) : nil, wireless: false)
+            // Even the 64-bit field stops at 4.29 Gb/s on macOS, so a 10 GbE card still read "4.3 GbE" (2026-11-19):
+            // the driver's own link speed (IOKit's IOLinkSpeed) wins where it has one.
+            let linkSpeed = Self.driverLinkSpeed(name) ?? speed
+            found[name] = Counters(received: received, sent: sent, speedMbps: linkSpeed > 0 ? Int(linkSpeed / 1_000_000) : nil, wireless: false)
         }
         return found.filter { $0.value.received > 0 || $0.value.sent > 0 }
         #else
@@ -144,5 +150,32 @@ final class NetworkCards: @unchecked Sendable {
         }
         return found
     }
+    #endif
+
+    #if canImport(IOKit)
+    /// The link speed in bits a second that the card's driver reports (`IOLinkSpeed`, a 64-bit figure, as
+    /// `ioreg -c IOEthernetInterface` shows), looked up again after half a minute so a renegotiated link shows.
+    private static let speedLock = NSLock()
+    nonisolated(unsafe) private static var speeds: [String: (bits: UInt64?, at: Date)] = [:]
+
+    static func driverLinkSpeed(_ name: String, now: Date = Date()) -> UInt64? {
+        speedLock.lock()
+        if let cached = speeds[name], now.timeIntervalSince(cached.at) < 30 { speedLock.unlock(); return cached.bits }
+        speedLock.unlock()
+        var bits: UInt64?
+        if let matching = IOBSDNameMatching(kIOMainPortDefault, 0, name) {
+            let service = IOServiceGetMatchingService(kIOMainPortDefault, matching)
+            if service != 0 {
+                let value = IORegistryEntrySearchCFProperty(service, kIOServicePlane, "IOLinkSpeed" as CFString, kCFAllocatorDefault,
+                                                            IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents))
+                if let number = value as? NSNumber, number.uint64Value > 0 { bits = number.uint64Value }
+                IOObjectRelease(service)
+            }
+        }
+        speedLock.lock(); speeds[name] = (bits, now); speedLock.unlock()
+        return bits
+    }
+    #else
+    static func driverLinkSpeed(_ name: String, now: Date = Date()) -> UInt64? { nil }
     #endif
 }
