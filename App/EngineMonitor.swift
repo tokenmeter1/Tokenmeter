@@ -298,6 +298,10 @@ struct MonitorTotals {
         /// Totals this server has nothing to add to (a queue on an engine that never queues): its missing value
         /// there is no reason to call the total unknown.
         var nothingToAdd: Set<String> = []
+        /// Totals this server's engine can never report (LM Studio's and Ollama's token counts).
+        var cannotReport: Set<String> = []
+        /// "qwen3 (LM Studio)", to name it where a total leaves it out.
+        var name = ""
     }
 
     var servers = 0
@@ -309,10 +313,16 @@ struct MonitorTotals {
     var deferredRequests = 0
     var slots: (busy: Int, total: Int) = (0, 0)
     /// The totals that aren't known, by name ("throughput", "tokensGenerated", "promptTokens", "activeRequests",
-    /// "deferredRequests"): some online server doesn't report its part, so the sum would quietly leave it out.
-    /// The summary bar shows a dash for these, never the partial sum or a zero. With no server online, every
-    /// one of them is unknown.
+    /// "deferredRequests"): no online server reported its part. The summary bar shows a dash for these, never a
+    /// zero. With no server online, every one of them is unknown.
     var unknown: Set<String> = []
+    /// For each total, the online servers that didn't report their part and so are left out of the sum, by name.
+    /// One server that keeps no such count (LM Studio, Ollama) doesn't make the whole total a dash.
+    var leftOut: [String: [String]] = [:]
+    /// For each total, how many online servers reported their part.
+    var reported: [String: Int] = [:]
+    /// The totals whose left-out servers can never report it (rather than not answering this time).
+    var neverReported: Set<String> = []
 
     /// A total, or nil when it isn't known.
     func known<Value>(_ name: String, _ value: Value) -> Value? { unknown.contains(name) ? nil : value }
@@ -320,10 +330,14 @@ struct MonitorTotals {
     init(_ figures: [Figures]) {
         servers = figures.count
         let up = figures.filter(\.online)
-        if up.isEmpty { unknown = ["throughput", "tokensGenerated", "promptTokens", "activeRequests", "deferredRequests"] }
+        let names = ["throughput", "tokensGenerated", "promptTokens", "activeRequests", "deferredRequests"]
+        var never = Set(names)
         for server in up {
             func check(_ name: String, _ value: Any?) {
-                if value == nil, !server.nothingToAdd.contains(name) { unknown.insert(name) }
+                if value != nil { reported[name, default: 0] += 1; return }
+                guard !server.nothingToAdd.contains(name) else { return }
+                leftOut[name, default: []].append(server.name.isEmpty ? "a server" : server.name)
+                if !server.cannotReport.contains(name) { never.remove(name) }
             }
             check("throughput", server.throughput)
             check("tokensGenerated", server.tokensGenerated)
@@ -331,6 +345,8 @@ struct MonitorTotals {
             check("activeRequests", server.activeRequests)
             check("deferredRequests", server.deferredRequests)
         }
+        unknown = up.isEmpty ? Set(names) : Set(names.filter { (reported[$0] ?? 0) == 0 && !(leftOut[$0] ?? []).isEmpty })
+        neverReported = never
         for server in figures {
             if server.online { online += 1 }
             throughput += server.throughput ?? 0
@@ -346,6 +362,14 @@ struct MonitorTotals {
     }
 }
 
+extension MonitorTotals {
+    /// How a total is known, for the summary bar's mark or dash (see `Confidence.total`).
+    func figure(_ name: String) -> Provenance {
+        Confidence.total(online: online, reported: reported[name] ?? 0, leftOut: leftOut[name] ?? [],
+                         neverReported: neverReported.contains(name))
+    }
+}
+
 extension MonitorTotals.Figures {
     /// A server up with no model loaded counts as idle: it has nothing to add, so it neither makes a total
     /// unknown nor counts as online.
@@ -353,21 +377,29 @@ extension MonitorTotals.Figures {
         self.init(online: server.isUp && server.hasModel, throughput: server.generationTPS, tokensGenerated: server.tokensGenerated,
                   promptTokens: server.promptTokens, activeRequests: server.activeRequests,
                   deferredRequests: server.deferredRequests, slots: server.slots,
-                  nothingToAdd: Self.nothingToAdd(Confidence.figures(of: server)))
+                  nothingToAdd: Self.nothingToAdd(Confidence.figures(of: server)),
+                  cannotReport: Self.cannotReport(Confidence.figures(of: server)), name: "\(server.model) (\(server.engine))")
     }
 
     init(_ server: StatusReport.Server) {
         self.init(online: server.isServing, throughput: server.generationTPS, tokensGenerated: server.tokensGenerated,
                   promptTokens: server.promptTokens, activeRequests: server.activeRequests,
                   deferredRequests: server.deferredRequests, slots: server.slots,
-                  nothingToAdd: Self.nothingToAdd(server.figures ?? [:]))
+                  nothingToAdd: Self.nothingToAdd(server.figures ?? [:]),
+                  cannotReport: Self.cannotReport(server.figures ?? [:]), name: "\(server.model) (\(server.engine))")
     }
+
+    private static let names = ["generationTPS": "throughput", "tokensGenerated": "tokensGenerated", "promptTokens": "promptTokens",
+                                "activeRequests": "activeRequests", "deferredRequests": "deferredRequests"]
 
     /// The totals' names whose figure the grades call not applicable.
     private static func nothingToAdd(_ figures: [String: Provenance]) -> Set<String> {
-        let names = ["generationTPS": "throughput", "tokensGenerated": "tokensGenerated", "promptTokens": "promptTokens",
-                     "activeRequests": "activeRequests", "deferredRequests": "deferredRequests"]
-        return Set(figures.compactMap { key, figure in figure.availability == .notApplicable ? names[key] : nil })
+        Set(figures.compactMap { key, figure in figure.availability == .notApplicable ? names[key] : nil })
+    }
+
+    /// The totals' names whose figure the engine can never report.
+    private static func cannotReport(_ figures: [String: Provenance]) -> Set<String> {
+        Set(figures.compactMap { key, figure in figure.availability == .notSupported ? names[key] : nil })
     }
 }
 

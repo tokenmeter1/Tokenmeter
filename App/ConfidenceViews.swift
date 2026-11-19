@@ -168,16 +168,6 @@ struct ProvenanceCard: View {
     }
 }
 
-extension MonitorTotals {
-    /// How a total is known, for the summary bar's mark or dash.
-    func figure(_ name: String) -> Provenance {
-        if online == 0 { return .missing(.notApplicable, note: "No server is online.") }
-        if unknown.contains(name) { return .missing(.unavailable, note: "Not every online server reports it, so the sum would leave some out.") }
-        return Provenance(grade: .calculated, availability: .reported, source: "every online server",
-                          method: "The sum over \(online) online server\(online == 1 ? "" : "s").")
-    }
-}
-
 // MARK: - Telemetry coverage
 
 /// How much of a server Tokenmeter can see, as a row of segments: one per figure that applies, in its grade's

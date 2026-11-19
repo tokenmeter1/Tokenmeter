@@ -240,24 +240,40 @@ enum Confidence {
 
     // MARK: Totals
 
-    /// Which totals over a list of servers are known: a total is known only when every online server that
-    /// could add to it did. One server that never reports its speed makes the fleet's speed unknown, rather
-    /// than a sum that silently leaves it out.
+    /// How a total over the online servers is known. It is the sum over the servers that reported their part;
+    /// a server that didn't (LM Studio and Ollama keep no token counter) is left out and named, rather than
+    /// turning the whole total into a dash. Only when no online server reported it is the total unknown:
+    /// grey when none of them can ever report it, amber when one usually does but didn't answer.
+    static func total(online: Int, reported: Int, leftOut: [String], neverReported: Bool) -> Provenance {
+        guard online > 0 else { return .missing(.notApplicable, note: "No server is online.") }
+        let names = leftOut.joined(separator: ", ")
+        guard reported > 0 || leftOut.isEmpty else {
+            return .missing(neverReported ? .notSupported : .unavailable, note: "None of the online servers reports it: \(names).")
+        }
+        let counted = leftOut.isEmpty ? online : reported
+        var provenance = Provenance(grade: .calculated, availability: .reported,
+                                    source: leftOut.isEmpty ? "every online server" : "the online servers that report it",
+                                    method: "The sum over \(counted) online server\(counted == 1 ? "" : "s").")
+        if !leftOut.isEmpty {
+            provenance.caveat = "Leaves out \(names), which \(leftOut.count == 1 ? "doesn't" : "don't") report it."
+        }
+        return provenance
+    }
+
+    /// Which totals over a list of servers are known, and over which servers (see `total`).
     static func totals(_ servers: [StatusReport.Server]) -> [String: Provenance] {
         // A server up with no model loaded has nothing to add (see `ServerSnapshot.hasModel`).
         let online = servers.filter(\.isServing)
         func total(_ figure: ServerFigure, _ value: (StatusReport.Server) -> Double?) -> Provenance {
-            guard !online.isEmpty else {
-                return .missing(.notApplicable, note: "No server is online.")
-            }
-            // A server with nothing to add (a queue on an engine that never queues) doesn't make it unknown.
+            // A server with nothing to add (a queue on an engine that never queues) isn't left out of anything.
             let missing = online.filter { value($0) == nil && $0.figures?[figure.rawValue]?.availability != .notApplicable }
-            if missing.isEmpty {
-                return Provenance(grade: .calculated, availability: .reported, source: "every online server",
-                                  method: "The sum over \(online.count) online server\(online.count == 1 ? "" : "s").")
+            let reported = online.filter { value($0) != nil }.count
+            let never = missing.allSatisfy { server in
+                server.figures?[figure.rawValue]?.availability == .notSupported
+                    || Confidence.capability(figure, kind: Facility.kind(of: server.engine)).missing == .notSupported
             }
-            let names = missing.map { "\($0.model) (\($0.engine))" }.joined(separator: ", ")
-            return .missing(.unavailable, note: "Not every server reports it: \(names).")
+            return Self.total(online: online.count, reported: reported,
+                              leftOut: missing.map { "\($0.model) (\($0.engine))" }, neverReported: never)
         }
         return [
             ServerFigure.generationTPS.rawValue: total(.generationTPS, \.generationTPS),

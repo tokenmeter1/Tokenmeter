@@ -254,7 +254,7 @@ private struct SummaryBar: View {
     @ViewBuilder private var figures: some View {
         Figure(title: "Servers Online", value: "\(totals.online)/\(totals.servers)",
                tint: totals.online > 0 ? Tone.green : .secondary)
-        // Each total is a dash, never a zero, unless every online server reported its part.
+        // Each total adds up the online servers that reported their part, naming any left out; a dash, never a zero, when none did.
         Figure(title: "Total Throughput", value: totals.known("throughput", totals.throughput).map { String(format: "%.1f", $0) },
                unit: "tok/s", figure: totals.figure("throughput"))
         Figure(title: "Tokens Generated", value: totals.known("tokensGenerated", totals.tokensGenerated).map(compactTokens),

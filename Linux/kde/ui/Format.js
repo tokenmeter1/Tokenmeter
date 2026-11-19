@@ -187,8 +187,10 @@ function availability(state, window) {
     }
 }
 
-// A figure summed over servers, with how it is known: `value` is null unless every online server reported it,
-// so one server that can't say makes the total a dash rather than a sum that quietly leaves it out.
+// A figure summed over the online servers, with how it is known (`Confidence.total` in App/Confidence.swift):
+// the sum over the servers that reported it, naming any left out (LM Studio and Ollama keep no token counter),
+// so one server that can't say doesn't turn the whole total into a dash. `value` is null only when no online
+// server reported it.
 // Up with a model loaded: LM Studio, Ollama and Lemonade stay up with none ("No model loaded"), and have nothing
 // to serve or add to a total (`ServerSnapshot.hasModel`).
 function serving(server) { return server.status === "online" && !!server.model && server.model !== "No model loaded" }
@@ -196,18 +198,29 @@ function serving(server) { return server.status === "online" && !!server.model &
 function total(servers, field) {
     var online = servers.filter(serving)
     if (online.length === 0) return { value: null, figure: { grade: "unknown", availability: { state: "notApplicable" }, source: "", method: "No server is online." } }
-    var sum = 0, missing = []
+    var sum = 0, reported = 0, missing = [], never = true
     for (var i = 0; i < online.length; i++) {
         var v = online[i][field]
         var f = online[i].figures ? online[i].figures[field] : null
-        if ((v === undefined || v === null) && f && f.availability && f.availability.state === "notApplicable") continue
-        if (v === undefined || v === null) missing.push(online[i].model + " (" + online[i].engine + ")")
-        else sum += v
+        var state = f && f.availability ? f.availability.state : ""
+        if (v === undefined || v === null) {
+            if (state === "notApplicable") continue
+            missing.push(online[i].model + " (" + online[i].engine + ")")
+            if (state !== "notSupported") never = false
+        } else {
+            sum += v
+            reported++
+        }
     }
-    if (missing.length > 0) return { value: null, figure: { grade: "unknown", availability: { state: "unavailable" }, source: "",
-        method: "Not every server reports it: " + missing.join(", ") + "." } }
-    return { value: sum, figure: { grade: "calculated", availability: { state: "reported" }, source: "every online server",
-        method: "The sum over " + online.length + " online server" + (online.length === 1 ? "" : "s") + "." } }
+    var names = missing.join(", ")
+    if (reported === 0 && missing.length > 0) return { value: null, figure: { grade: "unknown", availability: { state: never ? "notSupported" : "unavailable" }, source: "",
+        method: "None of the online servers reports it: " + names + "." } }
+    var counted = missing.length === 0 ? online.length : reported
+    var figure = { grade: "calculated", availability: { state: "reported" },
+        source: missing.length === 0 ? "every online server" : "the online servers that report it",
+        method: "The sum over " + counted + " online server" + (counted === 1 ? "" : "s") + "." }
+    if (missing.length > 0) figure.caveat = "Leaves out " + names + ", which " + (missing.length === 1 ? "doesn't" : "don't") + " report it."
+    return { value: sum, figure: figure }
 }
 
 // The figures a server card shows, in order, with the names the Telemetry tab gives them; the same as
