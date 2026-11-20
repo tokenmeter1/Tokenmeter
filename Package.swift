@@ -67,6 +67,7 @@ let sources = [
     "App/OMLXEngine.swift",
     "App/OllamaEngine.swift",
     "App/PhaseHistory.swift",
+    "App/Footprint.swift",
     "App/Saver.swift",
     "App/PowerMeter.swift",
     "App/Proxy.swift",

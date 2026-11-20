@@ -129,4 +129,38 @@ extension Tests {
         Saver.shared.flush(wait: true)
         equal(Saver.shared.rounds, before + 1, "and nothing more until something changes")
     }
+
+    /// What Tokenmeter says about its own footprint.
+    static func footprint() {
+        let start = Date(timeIntervalSince1970: 4_000_000)
+        func sample(_ minute: Int, cpu: Double = 0.2, memory: Double = 60, files: Int = 40, limit: Int = 65_536, busy: Bool = false) -> FootprintSample {
+            FootprintSample(at: start.addingTimeInterval(Double(minute) * 60), cpuPercent: cpu, memoryMB: memory, openFiles: files, fileLimit: limit, busy: busy)
+        }
+        expect(FootprintRules.check([]).isEmpty, "no readings, nothing to say")
+        expect(FootprintRules.check((0..<180).map { sample($0) }).isEmpty, "three quiet hours are fine")
+
+        // The leak fixed in 0.6.11: one more open file every few seconds, towards a limit of 1024.
+        let leak = (0..<60).map { sample($0, files: 40 + $0 * 8, limit: 1024) }
+        equal(FootprintRules.check(Array(leak.prefix(20))).count, 0, "twenty minutes are too few to call it")
+        equal(FootprintRules.check(Array(leak.prefix(45))).first?.title, "Tokenmeter's open files keep climbing", "a steady climb is found before the limit")
+        equal(FootprintRules.check(Array(leak.prefix(45))).first?.priority, 1, "as worth knowing")
+        equal(FootprintRules.check(leak).first?.priority, 2, "and as high priority from half the limit")
+        // Files that went up and came down again (a burst of requests) aren't a leak.
+        let burst = (0..<60).map { sample($0, files: $0 > 20 && $0 < 40 ? 400 : 40) }
+        expect(FootprintRules.check(burst).isEmpty, "a burst that came down isn't a climb")
+
+        let growing = (0..<180).map { sample($0, memory: 60 + Double($0) * 3) }
+        equal(FootprintRules.check(growing).map(\.id), ["memory"], "memory that keeps growing is found")
+        expect(FootprintRules.check((0..<180).map { sample($0, memory: 400) }).isEmpty, "memory that is large but steady isn't")
+
+        let spinning = (0..<20).map { sample($0, cpu: 12) }
+        equal(FootprintRules.check(spinning).map(\.id), ["processor"], "a busy quarter of an hour with nothing to do is found")
+        expect(FootprintRules.check((0..<20).map { sample($0, cpu: 12, busy: true) }).isEmpty, "the same while a server works is expected")
+
+        let insights = FootprintRules.insights(FootprintRules.check(leak), now: start)
+        equal(insights.first?.rule, "footprint|files", "a finding becomes an insight about Tokenmeter")
+        equal(insights.first?.engine, "Tokenmeter", "named as such")
+        expect(SelfWatch.openFiles() > 0 && SelfWatch.fileLimit() >= SelfWatch.openFiles(), "its own open files are counted, under the limit")
+        expect(SelfWatch.processorSeconds() > 0, "and its processor time")
+    }
 }

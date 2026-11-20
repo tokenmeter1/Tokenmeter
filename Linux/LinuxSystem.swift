@@ -223,7 +223,8 @@ enum LinuxSystem {
         }
         var rssKB = 0.0
         for line in (text("/proc/\(pid)/status") ?? "").split(separator: "\n") where line.hasPrefix("VmRSS:") {
-            rssKB = Double(line.dropFirst(6).split(separator: " ").first ?? "") ?? 0
+            // "VmRSS:<tab>   39000 kB": the tab stays with the number unless it is split off too.
+            rssKB = Double(line.dropFirst(6).split(whereSeparator: { $0 == " " || $0 == "\t" }).first ?? "") ?? 0
         }
         return (percent, rssKB / 1_048_576)
     }

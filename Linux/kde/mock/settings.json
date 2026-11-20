@@ -16,5 +16,14 @@
     "192.168.1.20"
   ],
   "version": "0.9.0",
-  "shareHistory": false
+  "shareHistory": false,
+  "footprint": {
+    "cpuPercent": 0.4,
+    "memoryMB": 61,
+    "openFiles": 38,
+    "fileLimit": 65536,
+    "slowestRefreshMs": 212,
+    "slowestEngine": "llama.cpp",
+    "notes": []
+  }
 }

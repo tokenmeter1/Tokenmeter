@@ -190,6 +190,9 @@ jobs:
       - name: Other machines, sharing the endpoint, and the Monitor's details
         # A second service stands in for another machine: shared from its settings, then watched from the first.
         run: sh Linux/tests/machines.sh .build/release/tokenmeter
+      - name: The idle service stays within its budget
+        # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
+        run: sh Linux/tests/idle-budget.sh .build/release/tokenmeter
       - name: The KDE app rests when nothing changes
         # Opens each page with sample data and counts the frames drawn while it stands still.
         run: |

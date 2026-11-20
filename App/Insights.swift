@@ -160,6 +160,8 @@ enum Insights {
         var widened: Set<String> = []
         /// What changed lately (restarts, new settings), handed to the findings as evidence.
         var changes: [Change] = []
+        /// What Tokenmeter found about itself (see `FootprintRules`): facts, so they show at every level.
+        var footprint: [FootprintRules.Finding] = []
     }
 
     struct Result: Equatable {
@@ -199,6 +201,7 @@ enum Insights {
             if let insight = cache(history, now, first, input) { found.append(insight) }
         }
         found += queuing(input)
+        found += FootprintRules.insights(input.footprint, now: input.now)
         return Result(found: found, learning: learning)
     }
 
@@ -474,7 +477,8 @@ enum Insights {
             let first = rows.lastIndex { $0.time < earliest }.map { $0 + 1 } ?? 0
             let result = Insights.detect(Insights.Input(rows: Array(rows[first...]),
                                                         servers: EngineMonitor.shared.servers.map(StatusReport.server),
-                                                        now: now, sensitivity: level, widened: widened, changes: changes))
+                                                        now: now, sensitivity: level, widened: widened, changes: changes,
+                                                        footprint: SelfWatch.shared.findings))
             apply(result.found, now: now)
             learning = result.learning
         }
