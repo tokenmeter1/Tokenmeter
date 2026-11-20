@@ -82,6 +82,8 @@ struct EngineReading {
     var perModel: [EngineReading] = []
     /// Tells apart models with the same name (two instances of one model, say); the model name when nil.
     var modelKey: String?
+    /// Where a proxy sends this model's requests ("host:port"), for a proxy in front of other servers (LiteLLM).
+    var upstream: (host: String, port: Int)?
     /// Other ports on this Mac that belong to this server (Lemonade's backend processes), claimed with its own so
     /// the engines after it don't show them as servers of their own.
     var ownedPorts: [Int] = []
@@ -164,6 +166,11 @@ class HTTPEngine: InferenceEngine {
 
     /// Reads one server. Runs off the main actor, every poll.
     nonisolated func read(_ target: EngineTarget) async -> EngineReading { EngineReading() }
+
+    /// The name of the engine whose card already counts what this reading counts, for a proxy in front of a server
+    /// Tokenmeter also watches; nil when nothing else counts it. Its requests and tokens then go into neither Usage
+    /// nor the request log a second time.
+    func countedElsewhere(_ reading: EngineReading, target: EngineTarget) -> String? { nil }
 
     /// A line under the sheet's fields, and the hint shown when a server wants a key.
     var keyHint: String { "Add the server's API key to this engine to see its figures." }
@@ -275,12 +282,16 @@ class HTTPEngine: InferenceEngine {
 
         let model = reading.model ?? target.name ?? displayName
         let server = UsageStore.serverKey(host: target.host, port: target.port)
+        let elsewhere = countedElsewhere(reading, target: target)
+        if let elsewhere, reading.warning == nil {
+            reading.warning = "This model's requests go to a \(elsewhere) server Tokenmeter also watches; they are counted in Usage on that card, not again here."
+        }
         // An engine that lists its finished requests: each new one goes into the request log with its own
         // timings. The ones listed when the server is first seen finished before, so they only set the baseline.
         if !reading.recentRequests.isEmpty {
             let ids = Set(reading.recentRequests.map(\.id))
             if let logged = state.logged {
-                for request in reading.recentRequests where !logged.contains(request.id) {
+                for request in reading.recentRequests where !logged.contains(request.id) && elsewhere == nil {
                     RequestLogStore.shared.add(LoggedRequest(request, server: server, engine: displayName, model: model))
                 }
                 state.logged = logged.count > 2000 ? ids : logged.union(ids)
@@ -317,6 +328,7 @@ class HTTPEngine: InferenceEngine {
         let requests = now.requests.map { $0 - (recorded.requests ?? $0) } ?? finished
         guard requests > 0 else { return }
         state.recorded = now
+        guard elsewhere == nil else { return }
         UsageStore.shared.record(prompt: now.prompt - recorded.prompt,
                                  cached: max(0, now.cached - recorded.cached),
                                  output: now.completion - recorded.completion,
@@ -501,6 +513,8 @@ struct PrometheusText {
 
     let samples: [Sample]
 
+    init(samples: [Sample]) { self.samples = samples }
+
     init(_ text: String) {
         var samples: [Sample] = []
         for raw in text.split(whereSeparator: \.isNewline) {
@@ -512,6 +526,9 @@ struct PrometheusText {
     }
 
     var isEmpty: Bool { samples.isEmpty }
+
+    /// Only the series for which `keep` holds, such as one model's.
+    func filtered(_ keep: (Sample) -> Bool) -> PrometheusText { PrometheusText(samples: samples.filter(keep)) }
 
     func has(prefix: String) -> Bool { samples.contains { $0.name.hasPrefix(prefix) } }
 

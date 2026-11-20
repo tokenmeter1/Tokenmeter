@@ -298,6 +298,17 @@ struct EngineCapabilities: Equatable {
             table.memory = .needs(hint: perf, source: source)
             table.context = .needs(hint: perf, source: source)
             table.cache = .needs(hint: perf, source: source)
+        case .litellm:
+            let metrics = "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this."
+            table.active = .reported("LiteLLM /health/backlog (whole proxy)")
+            table.desks = .never("LiteLLM passes requests on; the slot limit is the model server's behind it.")
+            table.waiting = .reported("LiteLLM /health/backlog (whole proxy)")
+            table.throughput = .needs(hint: metrics, source: "LiteLLM's token totals between two readings")
+            table.served = .needs(hint: metrics, source: "LiteLLM /metrics")
+            table.memory = .notApplicable("LiteLLM holds no model; the server behind it does.")
+            table.context = .reported("LiteLLM /v1/model/info")
+            table.cache = .needs(hint: metrics, source: "LiteLLM /metrics (cached prompt tokens the provider reports)")
+            table.perRequest = .needs(hint: "Connect LiteLLM to its database and it lists each request.", source: "LiteLLM /spend/logs")
         case .strata, .basalt, .adamant:
             let name = kind.displayName
             table.active = .reported("\(name) /metrics")

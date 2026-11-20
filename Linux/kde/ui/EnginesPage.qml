@@ -33,7 +33,7 @@ Flickable {
                 Label { text: "Engines"; font.pixelSize: 26; font.bold: true }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
-                    text: "llama.cpp, Ollama, vLLM, SGLang, TensorRT-LLM, LM Studio, Lemonade, NInfer, Adamant, Basalt and Strata on this computer show on the Monitor by themselves, on their usual ports. Add a server here when it uses another port, runs on another machine, or needs an API key."
+                    text: "llama.cpp, Ollama, vLLM, SGLang, TensorRT-LLM, LM Studio, Lemonade, the LiteLLM proxy, NInfer, Adamant, Basalt and Strata on this computer show on the Monitor by themselves, on their usual ports. Add a server here when it uses another port, runs on another machine, or needs an API key."
                 }
             }
             Button { text: "Add Engine…"; enabled: backend.kinds.length > 0; onClicked: dialog.show(null) }
