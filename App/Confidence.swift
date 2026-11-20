@@ -138,7 +138,7 @@ enum Confidence {
             return (.measured, "The engine's own slot limit, read as it is.", nil)
         case .firstToken, .requestLatency:
             switch kind {
-            case .vllm?, .sglang?, .tensorrt?, .ninfer?:
+            case .vllm?, .sglang?, .tensorrt?, .ninfer?, .litellm?:
                 return (.calculated, "The median, from the engine's histogram.", histogram)
             case .splash?, .lemonade?:
                 return (.measured, "The engine's own figure, read as it is.", nil)
@@ -147,7 +147,7 @@ enum Confidence {
             }
         case .queueWait:
             switch kind {
-            case .vllm?, .sglang?, .tensorrt?, .ninfer?:
+            case .vllm?, .sglang?, .tensorrt?, .ninfer?, .litellm?:
                 return (.calculated, "Total time waited over the requests that waited, from the engine's counters.", nil)
             case .mtplx?:
                 return (.calculated, rows, nil)
@@ -163,7 +163,7 @@ enum Confidence {
     /// speed the engine reports.
     private static func countsBetweenReadings(_ kind: EngineKind, _ figure: ServerFigure) -> Bool {
         switch kind {
-        case .splash, .ninfer, .vllm: return true
+        case .splash, .ninfer, .vllm, .litellm: return true
         case .lemonade: return figure == .promptTPS
         default: return false
         }
@@ -186,6 +186,7 @@ enum Confidence {
         case .lmstudio, .ollama: return .never("\(kind.displayName) keeps no token counter. " + EngineCapabilities.proxyHint)
         case .llamacpp: return .needs(hint: "Start llama-server with --metrics and it reports this.", source: "llama.cpp /metrics")
         case .sglang: return .needs(hint: "Start SGLang with --enable-metrics and it reports this.", source: "SGLang /metrics")
+        case .litellm: return .needs(hint: litellmHint, source: "LiteLLM /metrics")
         case .tensorrt: return .needs(hint: tensorrtHint, source: "TensorRT-LLM's performance metrics")
         case .kapitsa: return .reported("Kapitsa's control socket, or its log")
         default:
@@ -199,6 +200,7 @@ enum Confidence {
         switch kind {
         case .vllm: return .reported("vLLM /metrics")
         case .sglang: return .needs(hint: "Start SGLang with --enable-metrics and it reports this.", source: "SGLang /metrics")
+        case .litellm: return .needs(hint: litellmHint, source: "LiteLLM /metrics")
         case .tensorrt: return .needs(hint: tensorrtHint, source: "TensorRT-LLM's performance metrics")
         case .ninfer: return .reported("NInfer /metrics")
         case .splash: return .reported("Splash /status")
@@ -215,6 +217,7 @@ enum Confidence {
         switch kind {
         case .vllm: return .reported("vLLM /metrics")
         case .sglang: return .needs(hint: "Start SGLang with --enable-metrics and it reports this.", source: "SGLang /metrics")
+        case .litellm: return .needs(hint: litellmHint, source: "LiteLLM /metrics")
         case .tensorrt: return .needs(hint: tensorrtHint, source: "TensorRT-LLM's performance metrics")
         case .kapitsa, .mtplx, .strata, .basalt, .adamant: return .reported(EngineCapabilities.of(kind).perRequest.source)
         case .omlx: return .reported("oMLX's usage history")
@@ -227,6 +230,7 @@ enum Confidence {
         switch kind {
         case .vllm: return .reported("vLLM /metrics")
         case .sglang: return .needs(hint: "Start SGLang with --enable-metrics and it reports this.", source: "SGLang /metrics")
+        case .litellm: return .needs(hint: litellmHint, source: "LiteLLM /metrics")
         case .tensorrt: return .needs(hint: tensorrtHint, source: "TensorRT-LLM's performance metrics")
         case .ninfer: return .reported("NInfer /metrics")
         case .splash: return .reported("Splash /status")
@@ -235,6 +239,8 @@ enum Confidence {
         default: return .never("\(kind.displayName) doesn't time the wait before a request starts.")
         }
     }
+
+    private static let litellmHint = "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this."
 
     private static let tensorrtHint = "Switch its performance metrics on (return_perf_metrics in --extra_llm_api_options, or enable_iter_perf_stats) and it reports this."
 

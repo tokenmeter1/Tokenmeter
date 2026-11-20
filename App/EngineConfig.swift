@@ -21,6 +21,7 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
     case adamant
     case sglang
     case tensorrt = "trtllm"
+    case litellm
 
     var id: String { rawValue }
     var displayName: String {
@@ -40,6 +41,7 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
         case .adamant: return "Adamant"
         case .sglang: return "SGLang"
         case .tensorrt: return "TensorRT-LLM"
+        case .litellm: return "LiteLLM"
         }
     }
     /// The port the engine serves on unless told otherwise.
@@ -52,6 +54,7 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
         case .lmstudio: return 1234
         case .ollama: return 11434
         case .lemonade: return 13305
+        case .litellm: return 4000
         }
     }
     /// Whether the server may need an API key: oMLX for its admin API, Kapitsa to ask an older server its model,
@@ -119,6 +122,8 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
             #else
             return "Figures come from trtllm-serve's /v1/models and /prometheus/metrics. Put enable_iter_perf_stats: true and return_perf_metrics: true in its --extra_llm_api_options file for live speed, token totals and Usage. NVIDIA's DGX Spark guides use port 8355."
             #endif
+        case .litellm:
+            return "A card for each model the proxy routes to, from its /v1/model/info. For live speed, requests, tokens, spend and time to first token, add prometheus to callbacks under litellm_settings in its config (no Enterprise licence needed). With a database it also lists each request (/spend/logs). Add the master key (LITELLM_MASTER_KEY). Models it sends to a server Tokenmeter already watches are counted in Usage on that server's card only."
         }
     }
 }

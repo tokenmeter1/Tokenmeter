@@ -2,7 +2,7 @@
 
 **See how fast your local AI models run, and how many tokens you use.**
 
-Tokenmeter watches the LLM servers on your computer (Kapitsa, oMLX, MTPLX, Splash, vLLM, SGLang, TensorRT-LLM, llama.cpp, LM Studio, Ollama, Lemonade, NInfer, Adamant, Basalt, Strata) and shows their speed, GPU load and memory live, and counts every token they read and write. A Servers page per machine shows what each computer draws and how hard it works, and tells you why a model is slow. A Tuning Lab measures what a setting change really did. It loads no models itself, so it works however you start your servers.
+Tokenmeter watches the LLM servers on your computer (Kapitsa, oMLX, MTPLX, Splash, vLLM, SGLang, TensorRT-LLM, llama.cpp, LM Studio, Ollama, Lemonade, NInfer, Adamant, Basalt, Strata, and the LiteLLM proxy in front of them or of cloud models) and shows their speed, GPU load and memory live, and counts every token they read and write. A Servers page per machine shows what each computer draws and how hard it works, and tells you why a model is slow. A Tuning Lab measures what a setting change really did. It loads no models itself, so it works however you start your servers.
 
 It also hears from your coding agents (oh-my-pi, Claude Code, Codex, GitHub Copilot CLI, Mistral Vibe, Pi, OpenCode, OpenClaw, Hermes Agent, DeepSeek Harness), so each request is counted under the agent that made it.
 

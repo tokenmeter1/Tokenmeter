@@ -16,7 +16,7 @@ set -euo pipefail
 project_dir=${0:A:h:h}
 app="$project_dir/Tokenmeter.app"
 dist="$project_dir/dist"
-export APP_VERSION=${APP_VERSION:-0.6.11}
+export APP_VERSION=${APP_VERSION:-0.6.12}
 identity=${SIGN_IDENTITY:-}
 profile=${NOTARY_PROFILE:-}
 

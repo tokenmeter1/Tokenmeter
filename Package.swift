@@ -56,6 +56,7 @@ let sources = [
     "App/KapitsaRemoteEngine.swift",
     "App/LMStudioEngine.swift",
     "App/LemonadeEngine.swift",
+    "App/LiteLLMEngine.swift",
     "App/LlamaCppEngine.swift",
     "App/MachineReader.swift",
     "App/MachineStats.swift",
