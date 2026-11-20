@@ -37,6 +37,7 @@ enum TokenmeterService {
 
         // Lines reach the journal as they are printed, not when a buffer fills.
         setlinebuf(stdout)
+        raiseOpenFileLimit()
         var port = StatusReport.defaultPort, network = false
         var index = 2
         while index < arguments.count {
@@ -278,6 +279,17 @@ enum TokenmeterService {
         FileHandle.standardError.write(Data((message + "\n").utf8))
         exit(1)
     }
+}
+
+/// Lifts the soft limit on open files to the hard one. systemd starts services with a soft limit of 1024, which
+/// the proxies, the status port and the engines they talk to share; the hard limit is usually far higher.
+func raiseOpenFileLimit() {
+    var limit = rlimit()
+    guard getrlimit(Int32(RLIMIT_NOFILE.rawValue), &limit) == 0, limit.rlim_cur < limit.rlim_max else { return }
+    // Capped: a child process started by Foundation closes every descriptor up to the limit before it runs.
+    limit.rlim_cur = min(limit.rlim_max, 65_536)
+    guard limit.rlim_cur > 1024 else { return }
+    setrlimit(Int32(RLIMIT_NOFILE.rawValue), &limit)
 }
 
 /// Just enough HTTP for the status endpoint, on plain sockets (the Mac app uses Network.framework): reads one
