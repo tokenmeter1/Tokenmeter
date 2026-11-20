@@ -11,7 +11,7 @@ It listens on `http://127.0.0.1:7733`:
 
 | Route | Returns |
 |---|---|
-| `GET /status` | Everything on the Monitor as JSON: servers, totals, GPU, memory, power, today's tokens, the saved engines (no API keys) and the machine itself (`machine`: processor and each core, graphics, memory, thermals, power by part and energy by day, disk and network, headroom for another model, the inference servers' processes, and what the machine is). Add `?history=1` for the last five minutes of samples. |
+| `GET /status` | Everything on the Monitor as JSON: servers, totals, GPU, memory, power, today's tokens, the saved engines (no API keys) and the machine itself (`machine`: processor and each core, graphics, memory, thermals, power by part and energy by day, disk and network, headroom for another model, the inference servers' processes, and what the machine is). Add `?history=1` for the last five minutes of samples. A read counts as someone watching, so the service refreshes every two seconds for the next twelve; add `watch=0` when nobody looks at the result (a panel icon, a logger), and with no server running the service then rests at one refresh every ten seconds. |
 | `GET /metrics` | The same figures in Prometheus text format |
 | `GET /machine/history` | The Servers page's charts: five minutes of every refresh (`recent`) and a day of one point a minute (`minutes`). `?since=` and `?minutesSince=` (seconds since 1970) send only newer points |
 | `POST /v1/agent-reports` | Takes [coding-agent reports](Coding-Agents.md); from another machine only with the agents' key, while Accept Agent Reports From Other Machines is on |

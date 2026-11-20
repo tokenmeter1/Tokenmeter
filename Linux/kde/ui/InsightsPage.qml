@@ -55,12 +55,12 @@ Flickable {
     }
     Timer {
         interval: 15000; repeat: true; triggeredOnStart: true
-        running: page.visible && page.tab === "visibility"
+        running: page.visible && page.backend.running && page.tab === "visibility"
         onTriggered: page.backend.refreshVisibility()
     }
     Timer {
         interval: 15000; repeat: true; triggeredOnStart: true
-        running: page.visible && page.tab === "history"
+        running: page.visible && page.backend.running && page.tab === "history"
         onTriggered: page.backend.refreshHistory()
     }
     readonly property real columnWidth: Math.min(1100, width - 48)

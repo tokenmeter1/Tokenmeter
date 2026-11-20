@@ -17,6 +17,10 @@ PlasmoidItem {
         id: backend
         base: Plasmoid.configuration.serviceUrl || "http://127.0.0.1:7733"
         detailed: false
+        // Folded, the widget is a gauge and a number: it tells the service nobody is looking, and asks less often
+        // while no server is up.
+        watching: root.expanded
+        interval: root.expanded || backend.online.length > 0 ? 2000 : 6000
     }
 
     // What Insights noticed, read every half minute: the widget isn't detailed, so the backend doesn't ask by itself.

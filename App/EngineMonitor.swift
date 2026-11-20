@@ -78,12 +78,44 @@ final class EngineMonitor: ObservableObject {
     private var tasks: [Task<Void, Never>] = []
     /// The servers seen in the history, by id, so a series keeps its name and colour after its server stops.
     private(set) var series: [String: Series] = [:]
-    /// Whether the main window is on screen; set by the app. The monitor slows down when it isn't and no server is up.
-    var isWatched: () -> Bool = { true }
+    /// Whether the main window is on screen; set by the Mac app. The Linux service has no window of its own: it is
+    /// watched while something that is being looked at keeps asking it (`noteAsked`).
+    var isWatched: () -> Bool = { false }
+    /// When a reader that someone is looking at last asked for this machine's figures.
+    private var lastAsked: Date?
+    /// How long one such ask counts for: the app asks every two seconds, another machine every five.
+    static let askedFor: TimeInterval = 12
+    /// The waits at the idle pace, which end at once when someone starts watching or a server comes up.
+    private var idleWaits: [Int: Task<Void, Never>] = [:]
+    private var waits = 0
+
+    /// Whether anyone is looking: this machine's window is on screen, or a reader that is being looked at asked
+    /// in the last few seconds. The monitor slows down when nobody is and no server is up.
+    var watched: Bool {
+        isWatched() || (lastAsked.map { Date().timeIntervalSince($0) < Self.askedFor } ?? false)
+    }
 
     /// The gap between refreshes now.
     var currentInterval: TimeInterval {
-        servers.contains(where: \.isUp) || isWatched() ? Self.interval : Self.idleInterval
+        servers.contains(where: \.isUp) || watched ? Self.interval : Self.idleInterval
+    }
+
+    /// A reader asked for the status report. It counts as someone watching unless the reader says nobody is
+    /// (`?watch=0`): the notification area icon, a folded widget, and another machine's Tokenmeter whose own
+    /// window is shut. So two idle machines that list each other don't keep each other awake.
+    func noteAsked(_ request: LocalRequest) {
+        // A change made from a page (an engine added, a setting switched) shows without waiting out the idle pace.
+        if request.method.uppercased() != "GET", ["/engines", "/settings", "/machines"].contains(request.path) { hurry() }
+        guard request.method.uppercased() == "GET", request.path == "/status", !request.has(query: "watch=0") else { return }
+        let before = watched
+        lastAsked = Date()
+        if !before { hurry() }
+    }
+
+    /// Ends the waits at the idle pace, so the figures are fresh at once for whoever just started looking.
+    func hurry() {
+        for wait in idleWaits.values { wait.cancel() }
+        idleWaits = [:]
     }
 
     /// Each engine refreshes on its own, so one that waits on a busy or silent server doesn't hold up the others
@@ -109,14 +141,34 @@ final class EngineMonitor: ObservableObject {
                 await self.pause()
             }
         })
+        #if os(Linux)
+        // At the idle pace the engines ask their ports every ten seconds. The kernel's list of listening ports
+        // costs two small reads, so it is looked at every two seconds meanwhile: a port that starts listening
+        // puts everything back on the quick pace at once, and a server shows as soon as it answers.
+        tasks.append(Task { [weak self] in
+            var before: Set<Int>?
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(Self.interval * 1_000_000_000))
+                guard let self else { return }
+                guard self.currentInterval > Self.interval else { before = nil; continue }
+                let listening = await Task.detached { LinuxSystem.listeningPorts() }.value
+                if let before, !listening.isSubset(of: before) { self.hurry() }
+                before = listening
+            }
+        })
+        #endif
     }
 
-    /// Waits one interval, in short steps so the monitor speeds up at once when the window opens.
+    /// Waits one interval in one sleep. A wait at the idle pace is cut short by `hurry`, so the monitor speeds up
+    /// at once when the window opens, a reader starts asking or a server comes up.
     private func pause() async {
-        let started = Date()
-        while !Task.isCancelled, Date().timeIntervalSince(started) < currentInterval {
-            try? await Task.sleep(nanoseconds: 500_000_000)
-        }
+        let seconds = currentInterval
+        let wait = Task { _ = try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+        waits += 1
+        let id = waits
+        if seconds > Self.interval { idleWaits[id] = wait }
+        await withTaskCancellationHandler { await wait.value } onCancel: { wait.cancel() }
+        idleWaits[id] = nil
     }
 
     /// Tells an engine which ports on this Mac the others hold, before it polls. Several engines share default
@@ -140,7 +192,11 @@ final class EngineMonitor: ObservableObject {
             latest[index].extras.reactionMs = NetworkTimings.shared.reactionMs(host: latest[index].host, port: latest[index].port)
                 .map { $0.rounded() }
         }
-        if latest != servers { servers = latest }
+        guard latest != servers else { return }
+        let wasUp = servers.contains(where: \.isUp)
+        servers = latest
+        // The first server to come up puts every engine and the sampler back on the quick pace.
+        if !wasUp, latest.contains(where: \.isUp) { hurry() }
     }
 
     private func sample() async {

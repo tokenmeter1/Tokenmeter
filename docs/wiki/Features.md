@@ -23,7 +23,7 @@ Nothing that is fine is drawn in amber or red, and a chart never gives a line gr
 ![Monitor](../images/mac-monitor.png)
 
 - **Summary bar:** servers online, total throughput, tokens generated, prompt tokens, active and deferred requests, GPU load and memory, and power where it can be read.
-- **Charts:** GPU load and throughput per server over the last five minutes (refreshed every two seconds), the last hour or the last 24 hours (one point a minute, kept across launches). Hover to read the values at a moment.
+- **Charts:** GPU load and throughput per server over the last five minutes (refreshed every two seconds), the last hour or the last 24 hours (one point a minute, kept across launches). Hover to read the values at a moment. While no server runs and nobody looks (the window shut or minimised, the widget folded), Tokenmeter rests: it refreshes every ten seconds and is back at two the moment a window opens or a server starts.
 - **A card per server:** generation and prompt speed, active and waiting requests, tokens generated and read, uptime, requests served, a throughput sparkline, slots, Metal memory against its budget, KV cache in use and prompt-cache hit rate. Each server keeps its own colour, shared with its line in the throughput chart. Drag cards to reorder them; the order is remembered.
 - **More on a card, where the engine measures it:** time to first token (typical and slow), queue wait, average prompt speed, batch size, draft acceptance, preemptions, peak context, how requests ended, and the engine's own memory and heat warnings.
 - **Recent requests** (Kapitsa): prompt, cache, time to first token, read and write speed, finish reason and the client that sent it.

@@ -11,6 +11,8 @@ Flickable {
     // The state colours, light or dark as the desktop is.
     readonly property var tones: Format.tones(palette.window)
     property Backend backend
+    // Whether this is the page showing; its charts aren't read for while it isn't.
+    property bool active: true
     signal usageRequested()
     signal insightsRequested()
 
@@ -31,8 +33,10 @@ Flickable {
         var asked = span
         backend.readHistory(asked, function (answer) { if (page.span === asked) page.longHistory = answer })
     }
+    // Back on the page with the hour or the day showing: read anew rather than wait for the minute's turn.
+    onActiveChanged: if (active && span !== "minutes") loadHistory()
     onSpanChanged: { longHistory = { samples: [], series: {} }; gpuLines = []; loadHistory(); loadGPU() }
-    Timer { interval: 60000; running: page.span !== "minutes"; repeat: true; onTriggered: page.loadHistory() }
+    Timer { interval: 60000; running: page.span !== "minutes" && page.active && page.backend.running; repeat: true; onTriggered: page.loadHistory() }
 
     // Every card, this computer's servers then the other machines', each { key, keys, name, server }: `keys`
     // are the card's lines in the charts (its id for the last five minutes, its place for the hour and day).
@@ -92,7 +96,7 @@ Flickable {
     }
     Timer {
         interval: page.span === "minutes" ? page.backend.interval : 30000
-        running: page.backend.running; repeat: true; triggeredOnStart: true
+        running: page.active && page.backend.running; repeat: true; triggeredOnStart: true
         onTriggered: page.loadGPU()
     }
     // This machine violet, as the Machine Room draws a model answering; the others in turn.
@@ -473,7 +477,7 @@ Flickable {
                     model: agents.waiting
                     Row {
                         spacing: 8
-                        BusyIndicator { running: true; width: 16; height: 16; padding: 0; anchors.verticalCenter: parent.verticalCenter }
+                        Waiting { height: 16; anchors.verticalCenter: parent.verticalCenter }
                         Label { text: agents.caller(modelData) + " is waiting on " + modelData.model + " at " + modelData.place }
                     }
                 }

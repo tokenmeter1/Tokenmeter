@@ -78,6 +78,14 @@ final class AppStore: ObservableObject {
         EngineMonitor.shared.isWatched = {
             NSApp.windows.contains { $0.canBecomeMain && $0.isVisible && $0.occlusionState.contains(.visible) }
         }
+        // A window coming back on screen ends the slow wait at once, rather than at its next step.
+        for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didBecomeMainNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                Task { @MainActor in
+                    if EngineMonitor.shared.isWatched() { EngineMonitor.shared.hurry() }
+                }
+            }
+        }
         EngineMonitor.shared.start()
         AlertCenter.shared.start()
         SharedHistory.register()

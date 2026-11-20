@@ -190,6 +190,11 @@ jobs:
       - name: Other machines, sharing the endpoint, and the Monitor's details
         # A second service stands in for another machine: shared from its settings, then watched from the first.
         run: sh Linux/tests/machines.sh .build/release/tokenmeter
+      - name: The KDE app rests when nothing changes
+        # Opens each page with sample data and counts the frames drawn while it stands still.
+        run: |
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qml-qt6 'qml6-module-qtquick*' 'qml6-module-qtqml*' qml6-module-qtcore qml6-module-qt-labs-settings fonts-dejavu-core xvfb > /dev/null
+          sh Linux/tests/idle-frames.sh
       - name: Install from the download
         # The packed download installs with no Swift on the machine: the service, the app's pages and its launcher.
         run: |
@@ -250,8 +255,8 @@ jobs:
         # What tokenmeter-app has flatpak-spawn run on the computer, here with no systemd user session.
         run: |
           files=$(flatpak info --user --show-location io.github.tokenmeter1.tokenmeter)/files
-          sh "$files/share/tokenmeter/host-setup.sh" "$files" 0.6.11
+          sh "$files/share/tokenmeter/host-setup.sh" "$files" 0.6.13
           "$files/bin/tokenmeter" status
-          sh "$files/share/tokenmeter/host-setup.sh" --remove "$files" 0.6.11
+          sh "$files/share/tokenmeter/host-setup.sh" --remove "$files" 0.6.13
           sleep 2
           if "$files/bin/tokenmeter" status; then echo "The service still runs after --remove"; exit 1; fi

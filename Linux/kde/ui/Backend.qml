@@ -11,9 +11,13 @@ QtObject {
     // engines.json), for working on the pages without a service.
     property string base: "http://127.0.0.1:7733"
     property string mock: ""
-    readonly property string url: mock ? mock + "/status.json" : base + "/status?history=1"
+    readonly property string url: mock ? mock + "/status.json" : base + "/status?history=1" + (watching ? "" : "&watch=0")
     property int interval: 2000
+    // Off while nobody can see what this reads (the app's window minimized or closed to the notification area).
     property bool running: true
+    // Whether someone is looking at what this reads. A reader that only feeds a small icon (the widget while it is
+    // folded) says it isn't, and the service is then free to rest when no server is up.
+    property bool watching: true
     // Whether to also read the usage history and the saved engines; the tray widget shows neither.
     property bool detailed: true
 

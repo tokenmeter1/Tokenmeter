@@ -209,9 +209,16 @@ void Tray::read(const QString &path, std::function<void(const QJsonObject &)> do
 
 void Tray::refresh()
 {
-    read(QStringLiteral("/status?history=1"), [this](const QJsonObject &answer) {
+    // The icon is a gauge nobody stares at: it tells the service so ("watch=0"), which is then free to rest while no
+    // server is up, and it asks less often itself until one is.
+    read(QStringLiteral("/status?history=1&watch=0"), [this](const QJsonObject &answer) {
         m_connected = !answer.isEmpty();
         m_status = answer;
+        bool online = false;
+        for (const QJsonValue &server : answer.value(QStringLiteral("servers")).toArray())
+            if (server.toObject().value(QStringLiteral("status")).toString() == QStringLiteral("online")) online = true;
+        const int interval = online ? 2000 : 6000;
+        if (m_poll.interval() != interval) m_poll.setInterval(interval);
         update();
     });
 }
