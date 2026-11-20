@@ -133,6 +133,10 @@ ApplicationWindow {
     // when the window comes back.
     readonly property bool shown: visible && visibility !== Window.Minimized && visibility !== Window.Hidden
 
+    // The pages are built inside LazyPage, where a bare `backend` would mean the page's own property, so they
+    // are handed the service by this name.
+    readonly property alias service: backend
+
     Backend {
         id: backend
         running: window.shown
@@ -300,57 +304,76 @@ ApplicationWindow {
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
             currentIndex: window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
-            MonitorPage { backend: backend; active: StackLayout.isCurrentItem && window.shown; onUsageRequested: window.current = "usage"; onInsightsRequested: window.current = "insights" }
+            // Each page is built the first time it is opened (LazyPage), so the window opens with one page, not thirteen.
+            LazyPage {
+                id: monitorSlot
+                sourceComponent: MonitorPage { backend: window.service; active: monitorSlot.current && window.shown; onUsageRequested: window.current = "usage"; onInsightsRequested: window.current = "insights" }
+            }
             // All use, or a saved engine's, which also has a Telemetry tab: what Tokenmeter can see of it.
-            Item {
-                id: usageTabs
-                property string tab: "usage"
-                readonly property bool telemetry: window.engine !== null && tab === "telemetry"
-                UsagePage { anchors.fill: parent; visible: !usageTabs.telemetry; backend: backend; engine: window.engine; active: usageTabs.StackLayout.isCurrentItem && visible && window.shown }
-                TelemetryPage { anchors.fill: parent; visible: usageTabs.telemetry; backend: backend; engine: window.engine }
-                Row {
-                    visible: window.engine !== null
-                    anchors.top: parent.top; anchors.right: parent.right; anchors.topMargin: 24; anchors.rightMargin: 28
-                    Repeater {
-                        model: [{ id: "usage", title: "Usage" }, { id: "telemetry", title: "Telemetry" }]
-                        Button {
-                            text: modelData.title
-                            checkable: true; autoExclusive: true
-                            checked: usageTabs.tab === modelData.id
-                            flat: !checked
-                            onClicked: usageTabs.tab = modelData.id
+            LazyPage {
+                id: usageSlot
+                sourceComponent: Item {
+                    id: usageTabs
+                    property string tab: "usage"
+                    readonly property bool telemetry: window.engine !== null && tab === "telemetry"
+                    UsagePage { anchors.fill: parent; visible: !usageTabs.telemetry; backend: window.service; engine: window.engine; active: usageSlot.current && visible && window.shown }
+                    TelemetryPage { anchors.fill: parent; visible: usageTabs.telemetry; backend: window.service; engine: window.engine }
+                    Row {
+                        visible: window.engine !== null
+                        anchors.top: parent.top; anchors.right: parent.right; anchors.topMargin: 24; anchors.rightMargin: 28
+                        Repeater {
+                            model: [{ id: "usage", title: "Usage" }, { id: "telemetry", title: "Telemetry" }]
+                            Button {
+                                text: modelData.title
+                                checkable: true; autoExclusive: true
+                                checked: usageTabs.tab === modelData.id
+                                flat: !checked
+                                onClicked: usageTabs.tab = modelData.id
+                            }
                         }
                     }
                 }
             }
-            EnginesPage {
-                backend: backend
-                onUsageRequested: function (engine) { window.current = engine.id }
-                onRemoteRequested: function (shared) { window.current = shared.key }
+            LazyPage {
+                sourceComponent: EnginesPage {
+                    backend: window.service
+                    onUsageRequested: function (engine) { window.current = engine.id }
+                    onRemoteRequested: function (shared) { window.current = shared.key }
+                }
             }
-            PerformancePage { backend: backend; active: StackLayout.isCurrentItem && window.shown }
-            GizmoPage { backend: backend; active: StackLayout.isCurrentItem && window.shown }
-            SettingsPage { backend: backend; active: StackLayout.isCurrentItem && window.shown }
-            RemoteEnginePage { backend: backend; shared: window.shared }
-            ServerPage {
-                backend: backend; serverId: window.serverPage ? window.current.slice(7) : "here"; active: StackLayout.isCurrentItem && window.shown
-                onDigRequested: window.current = "dig:" + serverId
-                onLabRequested: function (finding) { labPage.ask(finding); window.current = "lab" }
+            LazyPage { id: performanceSlot; sourceComponent: PerformancePage { backend: window.service; active: performanceSlot.current && window.shown } }
+            LazyPage { id: gizmoSlot; sourceComponent: GizmoPage { backend: window.service; active: gizmoSlot.current && window.shown } }
+            LazyPage { id: settingsSlot; sourceComponent: SettingsPage { backend: window.service; active: settingsSlot.current && window.shown } }
+            LazyPage { sourceComponent: RemoteEnginePage { backend: window.service; shared: window.shared } }
+            LazyPage {
+                id: serverSlot
+                sourceComponent: ServerPage {
+                    backend: window.service; serverId: window.serverPage ? window.current.slice(7) : "here"; active: serverSlot.current && window.shown
+                    onDigRequested: window.current = "dig:" + serverId
+                    // The Lab is built if it wasn't yet, so it can take the finding.
+                    onLabRequested: function (finding) { labSlot.active = true; labSlot.item.ask(finding); window.current = "lab" }
+                }
             }
-            RoomPage {
-                backend: backend; active: StackLayout.isCurrentItem && window.shown
-                onPerformanceRequested: window.current = "performance"
-                onServerRequested: function (machine) { window.current = "server:" + machine }
+            LazyPage {
+                id: roomSlot
+                sourceComponent: RoomPage {
+                    backend: window.service; active: roomSlot.current && window.shown
+                    onPerformanceRequested: window.current = "performance"
+                    onServerRequested: function (machine) { window.current = "server:" + machine }
+                }
             }
-            DigPage {
-                backend: backend; active: StackLayout.isCurrentItem && window.shown
-                machineId: window.digPage ? window.current.slice(4) : "here"
-                machineName: machineId === "here" ? "This PC" : machineId
-                onBackRequested: window.current = "server:" + machineId
+            LazyPage {
+                id: digSlot
+                sourceComponent: DigPage {
+                    backend: window.service; active: digSlot.current && window.shown
+                    machineId: window.digPage ? window.current.slice(4) : "here"
+                    machineName: machineId === "here" ? "This PC" : machineId
+                    onBackRequested: window.current = "server:" + machineId
+                }
             }
-            SessionsPage { backend: backend; active: StackLayout.isCurrentItem && window.shown }
-            LabPage { id: labPage; backend: backend; active: StackLayout.isCurrentItem && window.shown }
-            InsightsPage { backend: backend; onDoctorRequested: window.current = "server:here" }
+            LazyPage { id: sessionsSlot; sourceComponent: SessionsPage { backend: window.service; active: sessionsSlot.current && window.shown } }
+            LazyPage { id: labSlot; sourceComponent: LabPage { backend: window.service; active: labSlot.current && window.shown } }
+            LazyPage { sourceComponent: InsightsPage { backend: window.service; onDoctorRequested: window.current = "server:here" } }
         }
     }
 }
