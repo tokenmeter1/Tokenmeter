@@ -26,6 +26,7 @@ enum Tests {
         prometheus()
         kapitsaLog()
         sniffer()
+        proxyNetwork()
         clients()
         backoff()
         alerts()
@@ -150,6 +151,27 @@ enum Tests {
         equal(stats.outputTokens, 51, "output tokens")
         equal(stats.requests.last?.finish, "stop", "finish reason")
         expect(abs((stats.meanSpeed ?? 0) - 50) < 0.01, "mean speed leaves out the first token")
+    }
+
+    static func proxyNetwork() {
+        // Routes saved before the network switch existed read as this-machine-only.
+        let old = Data(#"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","listenPort":9000,"host":"127.0.0.1","port":11434}"#.utf8)
+        let route = try? JSONDecoder().decode(ProxyRoute.self, from: old)
+        equal(route?.network, false, "old route stays local")
+        equal(route?.networkURLs(["192.168.1.5"]), [], "no network URLs while local")
+        let open = ProxyRoute(listenPort: 9000, host: "127.0.0.1", port: 11434, network: true)
+        equal(open.networkURLs(["192.168.1.5", "172.17.0.1", "fd00::2"]),
+              ["http://192.168.1.5:9000/v1", "http://172.17.0.1:9000/v1", "http://[fd00::2]:9000/v1"], "network URLs")
+        let saved = try? JSONDecoder().decode(ProxyRoute.self, from: JSONEncoder().encode(ProxyRoute(listenPort: 1, host: "h", port: 2, network: true)))
+        equal(saved?.network, true, "network round-trips")
+        // Who a proxy open to the network lets in.
+        for address in ["127.0.0.1", "10.1.2.3", "172.17.0.2", "172.31.255.1", "192.168.122.5", "169.254.3.3", "100.101.102.103",
+                        "::1", "fd7a:115c::1", "fe80::1%en0", "::ffff:192.168.1.9", "[fd00::1]"] {
+            expect(ProxyRoute.allowsPeer(address), "\(address) is let in")
+        }
+        for address in ["8.8.8.8", "172.32.0.1", "192.169.0.1", "100.128.0.1", "2001:db8::1", "::ffff:8.8.8.8", "", "nonsense"] {
+            expect(!ProxyRoute.allowsPeer(address), "\(address) is turned away")
+        }
     }
 
     static func sniffer() {

@@ -32,8 +32,8 @@ final class SocketListener: @unchecked Sendable {
         return fd
     }
 
-    /// The next connection and whether it comes from this machine; nil when the socket no longer accepts.
-    static func accept(_ fd: Int32) -> (client: Int32, local: Bool)? {
+    /// The next connection, whether it comes from this machine, and its address; nil when the socket no longer accepts.
+    static func accept(_ fd: Int32) -> (client: Int32, local: Bool, peer: String)? {
         while true {
             var peer = sockaddr_in()
             var length = socklen_t(MemoryLayout<sockaddr_in>.size)
@@ -42,7 +42,9 @@ final class SocketListener: @unchecked Sendable {
             }
             if client >= 0 {
                 // 127.0.0.0/8, in network byte order.
-                return (client, UInt32(bigEndian: peer.sin_addr.s_addr) >> 24 == 127)
+                let address = UInt32(bigEndian: peer.sin_addr.s_addr)
+                let text = [24, 16, 8, 0].map { String((address >> UInt32($0)) & 0xFF) }.joined(separator: ".")
+                return (client, address >> 24 == 127, text)
             }
             switch errno {
             case EINTR, ECONNABORTED: continue
@@ -59,7 +61,7 @@ final class SocketListener: @unchecked Sendable {
         self.fd = fd
         lock.unlock()
         let thread = Thread { [self] in
-            while let (client, local) = Self.accept(fd) {
+            while let (client, local, peer) = Self.accept(fd) {
                 lock.lock()
                 let over = stopped
                 lock.unlock()
@@ -67,7 +69,7 @@ final class SocketListener: @unchecked Sendable {
                     close(client)
                     break
                 }
-                handler(SocketConnection(fd: client, isLocal: local))
+                handler(SocketConnection(fd: client, isLocal: local, peer: peer))
             }
             close(fd)
         }
@@ -92,12 +94,15 @@ final class SocketConnection: ProxyClient, @unchecked Sendable {
     let fd: Int32
     /// Whether the other end is on this machine.
     let isLocal: Bool
+    /// The other end's IPv4 address, such as "172.17.0.2".
+    let peer: String
     private let reads: DispatchQueue
     private let writes: DispatchQueue
 
-    init(fd: Int32, isLocal: Bool) {
+    init(fd: Int32, isLocal: Bool, peer: String = "") {
         self.fd = fd
         self.isLocal = isLocal
+        self.peer = peer
         reads = DispatchQueue(label: "tokenmeter.socket.read")
         writes = DispatchQueue(label: "tokenmeter.socket.write")
         // A client that stops reading doesn't hold a write forever.

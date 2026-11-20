@@ -297,7 +297,7 @@ final class LocalServer: @unchecked Sendable {
         let fd = try SocketListener.open(port: port, network: network)
         let ended = DispatchSemaphore(value: 0)
         let thread = Thread { [self] in
-            while let (client, local) = SocketListener.accept(fd) {
+            while let (client, local, _) = SocketListener.accept(fd) {
                 Task.detached { await self.serve(client, local: local) }
             }
             close(fd)

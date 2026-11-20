@@ -519,7 +519,7 @@ Flickable {
 
         Section {
             title: "Proxy"
-            note: "Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. The proxy answers this computer only."
+            note: "Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. A proxy answers this computer only until you open it to Docker, VMs and other machines; then it also answers on this computer's network addresses, to local and private addresses only."
             Repeater {
                 model: page.proxies
                 RowLayout {
@@ -529,6 +529,30 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: 2
                         Label { text: modelData.clientURL + "  →  " + modelData.target; font.family: "monospace"; font.pixelSize: 12 }
+                        RowLayout {
+                            spacing: 6
+                            Switch {
+                                checked: modelData.network === true
+                                onToggled: backend.send("POST", "/proxies/network", { id: modelData.id, network: checked }, function (error, answer) {
+                                    page.proxyProblem = error
+                                    if (answer) page.proxies = answer.proxies || []
+                                })
+                            }
+                            Label { text: "Open to Docker, VMs and other machines"; font.pixelSize: 12 }
+                        }
+                        Repeater {
+                            model: modelData.networkURLs || []
+                            RowLayout {
+                                spacing: 6
+                                Label { text: modelData; font.family: "monospace"; font.pixelSize: 11 }
+                                Button { text: "Copy"; flat: true; onClicked: page.copy(modelData) }
+                            }
+                        }
+                        Label {
+                            width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                            visible: modelData.network === true
+                            text: "A Docker container usually reaches this computer at 172.17.0.1, a libvirt VM at 192.168.122.1. Anyone on your local network can send requests through it to " + modelData.target + ". Your firewall may need port " + modelData.listenPort + " opened."
+                        }
                         Label { text: modelData.problem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: 11 }
                     }
                     Button {

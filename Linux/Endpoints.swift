@@ -126,7 +126,19 @@ extension TokenmeterService {
             guard let port = JSONValue.int(fields["listenPort"]), let target = fields["target"] as? String else {
                 return .text("Send JSON with listenPort and target (host:port).\n", code: 400)
             }
-            if let problem = ProxyStore.shared.add(listenPort: port, target: target) { return .text(problem + "\n", code: 400) }
+            let network = fields["network"] as? Bool ?? false
+            if let problem = ProxyStore.shared.add(listenPort: port, target: target, network: network) { return .text(problem + "\n", code: 400) }
+            return json(ProxiesAnswer())
+        }
+        // Opens a proxy to Docker, VMs and the local network, or back to this machine only: {"id": …, "network": true}.
+        endpoint.route("POST", "/proxies/network") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            guard let id = (fields["id"] as? String).flatMap(UUID.init(uuidString:)), let network = fields["network"] as? Bool,
+                  ProxyStore.shared.routes.contains(where: { $0.id == id }) else {
+                return .text("Send JSON with a proxy's id and network (true or false).\n", code: 400)
+            }
+            ProxyStore.shared.setNetwork(id, network)
             return json(ProxiesAnswer())
         }
         endpoint.route("DELETE", "/proxies") { request in
@@ -338,15 +350,19 @@ extension TokenmeterService {
             let id: String
             let listenPort: Int
             let target: String, clientURL: String
+            /// Whether the proxy is open to Docker, VMs and the local network, and the addresses they use for it then.
+            let network: Bool
+            let networkURLs: [String]
             let problem: String?
         }
         let proxies: [Proxy]
 
         @MainActor init() {
             let store = ProxyStore.shared
+            let addresses = store.routes.contains { $0.network } ? AgentNetwork.addresses() : []
             proxies = store.routes.map {
                 Proxy(id: $0.id.uuidString, listenPort: $0.listenPort, target: $0.target, clientURL: $0.clientURL,
-                      problem: store.problems[$0.id])
+                      network: $0.network, networkURLs: $0.networkURLs(addresses), problem: store.problems[$0.id])
             }
         }
     }
