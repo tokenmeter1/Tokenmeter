@@ -291,6 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
             UsageStore.shared.save(wait: true)
+            Saver.shared.flush(wait: true)
             EngineMonitor.shared.saveMinutes(wait: true)
             MachineMonitor.shared.save(wait: true)
             RequestLogStore.shared.flush(wait: true)

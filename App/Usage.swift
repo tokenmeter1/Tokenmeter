@@ -225,6 +225,13 @@ final class UsageStore: ObservableObject {
         if let saved: [String: [String: DayUsage]] = Self.load(Self.serversURL) {
             servers = Self.migrated(saved)
         }
+        // What was counted after the last save, when Tokenmeter stopped without saving: added back, then saved.
+        let left = journal.read()
+        if !left.isEmpty {
+            for entry in left { entry.apply(to: &days, servers: &servers) }
+            unsaved = true
+            Saver.shared.schedule("usage", within: 2) { [weak self] in self?.saving() }
+        }
     }
 
     /// Earlier builds keyed servers "kind:host:port"; folds those into "host:port", adding up days kept under
@@ -275,21 +282,12 @@ final class UsageStore: ObservableObject {
             RequestLedger.shared.engineCounted(server)
             if client == DayUsage.unidentified { shares = RequestLedger.shared.split(tokens: tokens, server: server, at: date) }
         }
-        func add(_ day: inout DayUsage) {
-            day.requests += max(1, requests)
-            day.prompt += prompt
-            day.cached += cached
-            day.output += output
-            if !model.isEmpty {
-                day.models[model, default: 0] += tokens
-                day.modelTokens[model, default: TokenSplit()] += TokenSplit(prompt: prompt, cached: cached, output: output)
-            }
-            for share in shares { day.clients[share.client, default: 0] += share.tokens }
-            day.add(tokens, hour: hour)
-        }
+        let entry = UsageEntry(day: key, hour: hour, server: server, requests: max(1, requests), prompt: prompt, cached: cached,
+                               output: output, model: model,
+                               shares: Dictionary(shares.map { ($0.client, $0.tokens) }, uniquingKeysWith: +))
         let firstOfDay = (days[key]?.total ?? 0) == 0
-        add(&days[key, default: DayUsage()])
-        add(&servers[server, default: [:]][key, default: DayUsage()])
+        entry.apply(to: &days, servers: &servers)
+        journal.append(entry)
         counted.send(UsageEvent(prompt: prompt, output: output, requests: max(1, requests), model: model,
                                 date: date, firstOfDay: firstOfDay))
         scheduleSave()
@@ -298,46 +296,46 @@ final class UsageStore: ObservableObject {
     /// Credits `tokens` already counted as unidentified to the client that turned out to have sent them.
     func rename(tokens: Int, to client: String, server: String, on date: Date) {
         let key = Self.dayFormat.string(from: date)
-        func move(_ day: inout DayUsage) {
-            let moved = min(tokens, day.clients[DayUsage.unidentified] ?? 0)
-            guard moved > 0 else { return }
-            day.clients[DayUsage.unidentified] = (day.clients[DayUsage.unidentified] ?? 0) - moved
-            if day.clients[DayUsage.unidentified] == 0 { day.clients[DayUsage.unidentified] = nil }
-            day.clients[client, default: 0] += moved
-        }
-        if days[key] != nil { move(&days[key]!) }
-        if servers[server]?[key] != nil { move(&servers[server]![key]!) }
+        let entry = UsageEntry(day: key, server: server, moved: tokens, client: client)
+        entry.apply(to: &days, servers: &servers)
+        journal.append(entry)
         scheduleSave()
     }
 
     // MARK: Saving
 
-    /// Seconds a request may wait before it is on disk: requests that finish close together share one save.
-    private static let saveDelay: UInt64 = 5
-    private var pendingSave: Task<Void, Never>?
-    /// Writes happen one at a time, off the main thread.
-    private static let writer = DispatchQueue(label: "tokenmeter.usage.save", qos: .utility)
+    /// What was counted since the history was last saved whole, a line each (see `UsageJournal`).
+    private let journal = UsageJournal(url: AppPaths.support.appendingPathComponent("usage.journal"))
+    private var unsaved = false
 
+    /// The history is written whole once a minute at most; meanwhile each request is a line in the journal.
     private func scheduleSave() {
-        guard pendingSave == nil else { return }
-        pendingSave = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: Self.saveDelay * 1_000_000_000)
-            self?.save(wait: false)
+        unsaved = true
+        Saver.shared.schedule("usage") { [weak self] in self?.saving() }
+    }
+
+    /// The writing of both files as they are now, then the journal emptied: everything in it is in them.
+    private func saving() -> (() -> Void)? {
+        guard unsaved else { return nil }
+        unsaved = false
+        let days = days, servers = servers, journal = journal
+        let url = Self.url, serversURL = Self.serversURL
+        return {
+            guard let allData = try? JSONEncoder().encode(days), let serverData = try? JSONEncoder().encode(servers) else { return }
+            do {
+                try allData.write(to: url, options: .atomic)
+                try serverData.write(to: serversURL, options: .atomic)
+                journal.clear()
+            } catch {}
         }
     }
 
     /// Writes any use not saved yet. With `wait`, returns once it is on disk (when the app quits).
     func save(wait: Bool) {
-        guard pendingSave != nil else { return }
-        pendingSave?.cancel()
-        pendingSave = nil
-        let allData = try? JSONEncoder().encode(days), serverData = try? JSONEncoder().encode(servers)
-        let url = Self.url, serversURL = Self.serversURL
-        let write: @Sendable () -> Void = {
-            if let allData { try? allData.write(to: url, options: .atomic) }
-            if let serverData { try? serverData.write(to: serversURL, options: .atomic) }
-        }
-        if wait { Self.writer.sync(execute: write) } else { Self.writer.async(execute: write) }
+        guard let write = saving() else { return }
+        let job = SendableBox(write)
+        let run: @Sendable () -> Void = { job.value() }
+        if wait { Saver.queue.sync(execute: run) } else { Saver.queue.async(execute: run) }
     }
 
     // MARK: Summaries

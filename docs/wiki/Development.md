@@ -64,7 +64,7 @@ CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds 
 
 ## Releases
 
-The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.6.13 now). Pushing a tag such as `v0.6.13` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
+The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.6.14 now). Pushing a tag such as `v0.6.14` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
 
 ## Screenshots
 
@@ -86,7 +86,7 @@ protocol InferenceEngine: AnyObject {
 
 `ServerSnapshot` is the engine-neutral picture of one server (status, port, model, live and total tokens, requests, slots, memory, context, cache). Fill in what the engine reports and leave the rest `nil`.
 
-Most engines speak HTTP and only need to subclass `HTTPEngine` (`App/HTTPEngine.swift`), which handles finding servers, saved servers, polling, rates and Usage; the subclass reads the server's endpoints into an `EngineReading`. `App/LlamaCppEngine.swift` and `App/SplashEngine.swift` are short examples. Then:
+Most engines speak HTTP and only need to subclass `HTTPEngine` (`App/HTTPEngine.swift`), which handles finding servers, saved servers, polling, rates and Usage, and remembers which default ports can't be its server now (`PortMemory`: a port another engine's server answers on is asked again after a minute, one nothing listens on every half minute); the subclass reads the server's endpoints into an `EngineReading`. `App/LlamaCppEngine.swift` and `App/SplashEngine.swift` are short examples. Then:
 
 1. Add a case to `EngineKind` (`App/EngineConfig.swift`) so it can be added under Engines.
 2. Register the engine in `EngineMonitor` (`App/EngineMonitor.swift`).

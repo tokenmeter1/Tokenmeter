@@ -25,4 +25,108 @@ extension Tests {
         window.isWatched = { true }
         expect(window.watched, "a window on screen counts by itself")
     }
+
+    /// Which ports on this machine an engine asks, and which it leaves alone for a while.
+    static func ports() {
+        let start = Date(timeIntervalSince1970: 3_000_000)
+        func later(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
+
+        // A Mac doesn't say which ports are listened on: a silent port is asked every time, as before.
+        var mac = PortMemory()
+        mac.see(listening: nil)
+        mac.note(8080, reachable: false, identified: false, now: start)
+        expect(mac.isDue(8080, now: start), "with no list of listening ports a silent port is asked again at once")
+
+        // Another engine's server answers there: two answers are free, then it is left alone for a minute.
+        mac.note(8000, reachable: true, identified: false, now: start)
+        mac.note(8000, reachable: true, identified: false, now: start)
+        expect(mac.isDue(8000, now: start), "a server that is starting may answer oddly twice")
+        mac.note(8000, reachable: true, identified: false, now: start)
+        expect(!mac.isDue(8000, now: later(59)), "a port that answers as something else is left alone")
+        expect(mac.isDue(8000, now: later(60)), "for a minute")
+        mac.note(8000, reachable: true, identified: true, now: later(60))
+        expect(mac.isDue(8000, now: later(60)), "its own server is asked every time")
+
+        // Linux lists the listening ports: one nothing listens on is asked every half minute only.
+        var linux = PortMemory()
+        linux.see(listening: [22, 8000])
+        linux.note(8080, reachable: false, identified: false, now: start)
+        expect(!linux.isDue(8080, now: later(29)), "a port nothing listens on waits")
+        expect(linux.isDue(8080, now: later(30)), "half a minute, in case it is forwarded into a container")
+        linux.see(listening: [22, 8000, 8080])
+        expect(linux.isDue(8080, now: later(1)), "a port that starts being listened on is asked at once")
+        // A listening port that doesn't answer in time is a busy server, not an empty port.
+        linux.note(8080, reachable: false, identified: false, now: later(1))
+        expect(linux.isDue(8080, now: later(1)), "a listening port that is slow to answer is asked again")
+        for _ in 0..<3 { linux.note(8000, reachable: true, identified: false, now: start) }
+        expect(!linux.isDue(8000, now: later(10)), "another engine's server is left alone")
+        linux.see(listening: [22, 8080])
+        linux.see(listening: [22, 8000, 8080])
+        expect(linux.isDue(8000, now: later(10)), "until the port is taken anew")
+        // A server reached through a forwarded port answers without being listed, and is never taken for an empty port.
+        linux.note(9000, reachable: true, identified: true, now: start)
+        linux.note(9000, reachable: false, identified: false, now: later(2))
+        expect(linux.isDue(9000, now: later(2)), "a forwarded port that went quiet is asked every time")
+        linux.keep([8080])
+        expect(linux.isDue(8000, now: start), "ports no longer looked at are forgotten")
+    }
+
+    /// The usage journal: what was counted since the last save comes back after a crash, once.
+    static func journal() {
+        var days: [String: DayUsage] = [:], servers: [String: [String: DayUsage]] = [:]
+        let request = UsageEntry(day: "2026-11-20", hour: 9, server: "localhost:8080", requests: 1, prompt: 1000, cached: 400,
+                                 output: 200, model: "qwen", shares: [DayUsage.unidentified: 1200])
+        request.apply(to: &days, servers: &servers)
+        equal(days["2026-11-20"]?.prompt, 1000, "a request is counted into the day")
+        equal(days["2026-11-20"]?.cached, 400, "with its cached tokens")
+        equal(servers["localhost:8080"]?["2026-11-20"]?.output, 200, "and into its server's day")
+        equal(days["2026-11-20"]?.clients[DayUsage.unidentified], 1200, "under whoever sent it")
+        let credit = UsageEntry(day: "2026-11-20", server: "localhost:8080", moved: 500, client: "opencode")
+        credit.apply(to: &days, servers: &servers)
+        equal(days["2026-11-20"]?.clients["opencode"], 500, "tokens are credited to the client found later")
+        equal(days["2026-11-20"]?.clients[DayUsage.unidentified], 700, "and leave the unidentified ones")
+        equal(days["2026-11-20"]?.requests, 1, "a credit isn't a request")
+
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("tokenmeter-journal-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let journal = UsageJournal(url: url)
+        expect(journal.read().isEmpty, "no journal reads as nothing counted")
+        journal.append(request)
+        journal.append(credit)
+        journal.settle()
+        // Tokenmeter stops here without saving. The next launch reads the journal and counts the same again.
+        if let handle = try? FileHandle(forWritingTo: url) {
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data("{\"day\":\"2026-11-20\",\"serv".utf8))   // a line cut short by the crash
+            try? handle.close()
+        }
+        let left = UsageJournal(url: url).read()
+        equal(left.count, 2, "both entries come back; a line cut short is left out")
+        var again: [String: DayUsage] = [:], againServers: [String: [String: DayUsage]] = [:]
+        for entry in left { entry.apply(to: &again, servers: &againServers) }
+        expect(again == days && againServers == servers, "replayed, they give the same history")
+        Saver.queue.sync { journal.clear() }
+        expect(UsageJournal(url: url).read().isEmpty, "after a save the journal starts again empty")
+        journal.append(request)
+        journal.settle()
+        equal(UsageJournal(url: url).read().count, 1, "and takes what is counted next")
+    }
+
+    /// The shared saver: the newest state, once, when asked.
+    @MainActor static func saver() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("tokenmeter-saver-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var value = ["a": 1]
+        Saver.shared.schedule(url) { value }
+        expect(!FileManager.default.fileExists(atPath: url.path), "nothing is written before its time")
+        value = ["a": 2]
+        Saver.shared.schedule(url) { value }
+        let before = Saver.shared.rounds
+        Saver.shared.flush(wait: true)
+        let saved = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) }
+        equal(saved?["a"], 2, "the newest state is what is written")
+        equal(Saver.shared.rounds, before + 1, "in one round")
+        Saver.shared.flush(wait: true)
+        equal(Saver.shared.rounds, before + 1, "and nothing more until something changes")
+    }
 }

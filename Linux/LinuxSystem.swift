@@ -121,8 +121,23 @@ enum LinuxSystem {
         return ports
     }
 
-    /// Every TCP port something on this machine listens on, whoever runs it.
-    static func listeningPorts() -> Set<Int> { Set(listeningSockets().values) }
+    private static var ports: (set: Set<Int>, read: Date)?
+
+    /// Every TCP port something on this machine listens on, whoever runs it. Read at most once a second, since
+    /// every engine asks before it looks for its server.
+    static func listeningPorts() -> Set<Int> {
+        lock.lock()
+        if let ports, abs(Date().timeIntervalSince(ports.read)) < 1 {
+            defer { lock.unlock() }
+            return ports.set
+        }
+        lock.unlock()
+        let set = Set(listeningSockets().values)
+        lock.lock()
+        ports = (set, Date())
+        lock.unlock()
+        return set
+    }
 
     /// Every TCP port a process of this user listens on, with the process. Read at most once a second, since
     /// several engines ask in the same poll.

@@ -460,7 +460,7 @@ enum Insights {
         guard !found.isEmpty || watch != before else { return }
         changes = Self.trim(changes + found, now: now)
         if !found.isEmpty { at = .distantPast }
-        save()
+        save(within: Saver.interval)
     }
 
     /// Looks again when it is time (or the sensitivity changed), and answers with every finding, newest first.
@@ -511,7 +511,7 @@ enum Insights {
     /// Opens what is new, updates what goes on, resolves what stopped, and forgets what is past `keepDays`.
     func apply(_ found: [Insight], now: Date) {
         insights = Self.merge(insights, found, now: now)
-        save()
+        save(within: Saver.interval)
     }
 
     /// The lifecycle on its own, for the tests: the findings so far and what the rules find now.
@@ -551,9 +551,11 @@ enum Insights {
         return true
     }
 
-    private func save() {
-        guard let data = try? StatusReport.encode(Saved(insights: insights, changes: changes, watch: watch)) else { return }
-        try? data.write(to: Self.url, options: .atomic)
+    /// On disk within `seconds`, encoded and written off the main thread.
+    private func save(within seconds: TimeInterval = 5) {
+        Saver.shared.schedule(Self.url, within: seconds, encode: { try? StatusReport.encode($0) }) { [weak self] in
+            self.map { Saved(insights: $0.insights, changes: $0.changes, watch: $0.watch) }
+        }
     }
 }
 
