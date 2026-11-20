@@ -553,6 +553,11 @@ struct AgentSetupSheet: View {
         }
         .padding(20)
         .frame(width: 640)
+        // The sheet's window is sized once, from the size the view asks for when it is first shown. Without a
+        // definite height the wrapping lines asked for less than they need, and on a Mac the first sheet came
+        // up narrower than its content, cutting both edges off. Fixing the height to what the lines need at
+        // this width gives the window one exact size from the start.
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             load()
             try? AgentKit.write()
