@@ -73,9 +73,10 @@ for try in 1 2 3 4 5 6; do
 done
 curl -sf "$here/server?id=$address:7744&span=minutes" | field 'd["online"], d["supported"], len(d["points"]) > 0, d["stats"]["info"]["cores"] > 0' | grep -q "(True, True, True, True)" || fail "the other machine's Servers page"
 curl -sf "$here/server?id=$address:7744&span=day" | field 'type(d["points"]).__name__' | grep -q list || fail "the other machine's day of charts"
-# The Monitor's GPU Load chart: this machine first, then that one with its charts, then this machine's memory.
-curl -sf "$here/gpu?span=minutes" | field '[l["id"] for l in d["lines"]][0], "'"$address"':7744" in [l["id"] for l in d["lines"]], d["lines"][-1]["id"], d["lines"][-1]["memory"], len(d["lines"][-1]["points"]) > 0' \
-  | grep -q "('here', True, 'memory', True, True)" || fail "/gpu didn't list both machines and the memory line"
+# The Monitor's GPU Load chart: this machine first, then that one. Graphics only: memory has its own chart on
+# the Servers page, and a machine without a graphics card (as on CI) has a line with no points.
+curl -sf "$here/gpu?span=minutes" | field '[l["id"] for l in d["lines"]], [l["memory"] for l in d["lines"]], type(d["lines"][0]["points"]).__name__' \
+  | grep -q "(\['here', '$address:7744'\], \[False, False\], 'list')" || fail "/gpu didn't list both machines, graphics only"
 curl -sf "$here/gpu?span=minutes" | field '[l for l in d["lines"] if l["id"] == "'"$address"':7744"][0]["online"]' | grep -q True || fail "/gpu didn't show the other machine online"
 curl -sf "$here/gpu?span=day" | field 'type(d["lines"][0]["points"]).__name__' | grep -q list || fail "/gpu for a day"
 if curl -sf -m 3 http://$address:7744/gpu >/dev/null; then fail "/gpu was readable from the network"; fi
