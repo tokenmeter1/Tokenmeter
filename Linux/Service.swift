@@ -173,7 +173,7 @@ enum TokenmeterService {
 
     /// The engines that can be added, in the order the Add Engine sheet lists them: the ones that run on Linux,
     /// then the ones that run on Apple silicon only, which are watched on a Mac over the network.
-    static let kinds: [EngineKind] = [.llamacpp, .ollama, .vllm, .sglang, .tensorrt, .lmstudio, .lemonade, .ninfer, .adamant, .basalt, .strata, .kapitsa, .omlx, .mtplx, .splash]
+    static let kinds: [EngineKind] = [.llamacpp, .ollama, .vllm, .sglang, .tensorrt, .lmstudio, .lemonade, .litellm, .ninfer, .adamant, .basalt, .strata, .kapitsa, .omlx, .mtplx, .splash]
 
     /// `GET /usage?machine=<all|here|address>`: every day's tokens, all servers together and, for this machine,
     /// per server (keyed "host:port").

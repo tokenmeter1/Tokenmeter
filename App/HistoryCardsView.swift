@@ -206,7 +206,15 @@ struct SpeedOverTime: View {
 
     /// The bars' top, which the machine's line is scaled to.
     private var peak: Double {
-        let top = chart.buckets.map { max(($0.queue ?? 0) + ($0.prefill ?? 0) + ($0.decode ?? 0), $0.slowTotal ?? 0) }.max() ?? 0
+        // Typed step by step: as one expression the compiler can run out of time checking it.
+        let tops: [Double] = chart.buckets.map { bucket -> Double in
+            let queue: Double = bucket.queue ?? 0
+            let prefill: Double = bucket.prefill ?? 0
+            let decode: Double = bucket.decode ?? 0
+            let slow: Double = bucket.slowTotal ?? 0
+            return max(queue + prefill + decode, slow)
+        }
+        let top: Double = tops.max() ?? 0
         return top > 0 ? top * 1.1 : 1
     }
 

@@ -1297,6 +1297,192 @@
    ]
   },
   {
+   "defaultPort": 4000,
+   "id": "litellm",
+   "name": "LiteLLM",
+   "note": "A card for each model the proxy routes to, from its /v1/model/info. For live speed, requests, tokens, spend and time to first token, add prometheus to callbacks under litellm_settings in its config (no Enterprise licence needed). With a database it also lists each request (/spend/logs). Add the master key (LITELLM_MASTER_KEY). Models it sends to a server Tokenmeter already watches are counted in Usage on that server's card only.",
+   "remoteOnly": false,
+   "telemetry": [
+    {
+     "figure": "generationTPS",
+     "label": "Generation speed",
+     "provenance": {
+      "availability": {
+       "hint": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+      "source": "LiteLLM's token totals between two readings"
+     }
+    },
+    {
+     "figure": "promptTPS",
+     "label": "Prompt speed",
+     "provenance": {
+      "availability": {
+       "hint": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+      "source": "LiteLLM's token totals between two readings"
+     }
+    },
+    {
+     "figure": "activeRequests",
+     "label": "Active requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From LiteLLM /health/backlog (whole proxy).",
+      "source": "LiteLLM /health/backlog (whole proxy)"
+     }
+    },
+    {
+     "figure": "deferredRequests",
+     "label": "Waiting requests",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From LiteLLM /health/backlog (whole proxy).",
+      "source": "LiteLLM /health/backlog (whole proxy)"
+     }
+    },
+    {
+     "figure": "slots",
+     "label": "Parallel slots",
+     "provenance": {
+      "availability": {
+       "state": "notSupported"
+      },
+      "grade": "unknown",
+      "method": "LiteLLM passes requests on; the slot limit is the model server's behind it.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "requestsServed",
+     "label": "Requests served",
+     "provenance": {
+      "availability": {
+       "hint": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+      "source": "LiteLLM /metrics"
+     }
+    },
+    {
+     "figure": "tokensGenerated",
+     "label": "Tokens written",
+     "provenance": {
+      "availability": {
+       "hint": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+      "source": "LiteLLM /metrics"
+     }
+    },
+    {
+     "figure": "promptTokens",
+     "label": "Prompt tokens read",
+     "provenance": {
+      "availability": {
+       "hint": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+      "source": "LiteLLM /metrics"
+     }
+    },
+    {
+     "figure": "memoryUsedGB",
+     "label": "Model memory",
+     "provenance": {
+      "availability": {
+       "state": "notApplicable"
+      },
+      "grade": "unknown",
+      "method": "LiteLLM holds no model; the server behind it does.",
+      "source": ""
+     }
+    },
+    {
+     "figure": "contextUsedFraction",
+     "label": "Context in use",
+     "provenance": {
+      "availability": {
+       "state": "unavailable"
+      },
+      "grade": "unknown",
+      "method": "From LiteLLM /v1/model/info.",
+      "source": "LiteLLM /v1/model/info"
+     }
+    },
+    {
+     "figure": "cacheHitRate",
+     "label": "Prompt cache share",
+     "provenance": {
+      "availability": {
+       "hint": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+      "source": "LiteLLM /metrics (cached prompt tokens the provider reports)"
+     }
+    },
+    {
+     "figure": "firstToken",
+     "label": "First token time",
+     "provenance": {
+      "availability": {
+       "hint": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+      "source": "LiteLLM /metrics"
+     }
+    },
+    {
+     "figure": "requestLatency",
+     "label": "Request time",
+     "provenance": {
+      "availability": {
+       "hint": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+      "source": "LiteLLM /metrics"
+     }
+    },
+    {
+     "figure": "queueWait",
+     "label": "Queue wait",
+     "provenance": {
+      "availability": {
+       "hint": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+       "state": "notEnabled"
+      },
+      "grade": "unknown",
+      "method": "Add prometheus to callbacks under litellm_settings in LiteLLM's config and it reports this.",
+      "source": "LiteLLM /metrics"
+     }
+    }
+   ]
+  },
+  {
    "id": "ninfer",
    "name": "NInfer",
    "defaultPort": 8080,
