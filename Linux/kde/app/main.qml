@@ -128,8 +128,14 @@ ApplicationWindow {
     onClosing: savePlace()
     Component.onCompleted: place()
 
+    // Whether the window can be seen: not while it is minimized, or closed with the notification area icon still
+    // there. Out of sight, nothing asks the service and no page reads or moves; everything is read again at once
+    // when the window comes back.
+    readonly property bool shown: visible && visibility !== Window.Minimized && visibility !== Window.Hidden
+
     Backend {
         id: backend
+        running: window.shown
         // `--mock <folder>` shows sample answers instead of a running service.
         mock: {
             var index = Qt.application.arguments.indexOf("--mock")
@@ -294,13 +300,13 @@ ApplicationWindow {
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
             currentIndex: window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
-            MonitorPage { backend: backend; onUsageRequested: window.current = "usage"; onInsightsRequested: window.current = "insights" }
+            MonitorPage { backend: backend; active: StackLayout.isCurrentItem && window.shown; onUsageRequested: window.current = "usage"; onInsightsRequested: window.current = "insights" }
             // All use, or a saved engine's, which also has a Telemetry tab: what Tokenmeter can see of it.
             Item {
                 id: usageTabs
                 property string tab: "usage"
                 readonly property bool telemetry: window.engine !== null && tab === "telemetry"
-                UsagePage { anchors.fill: parent; visible: !usageTabs.telemetry; backend: backend; engine: window.engine; active: usageTabs.StackLayout.isCurrentItem && visible }
+                UsagePage { anchors.fill: parent; visible: !usageTabs.telemetry; backend: backend; engine: window.engine; active: usageTabs.StackLayout.isCurrentItem && visible && window.shown }
                 TelemetryPage { anchors.fill: parent; visible: usageTabs.telemetry; backend: backend; engine: window.engine }
                 Row {
                     visible: window.engine !== null
@@ -322,28 +328,28 @@ ApplicationWindow {
                 onUsageRequested: function (engine) { window.current = engine.id }
                 onRemoteRequested: function (shared) { window.current = shared.key }
             }
-            PerformancePage { backend: backend; active: StackLayout.isCurrentItem }
-            GizmoPage { backend: backend; active: StackLayout.isCurrentItem }
-            SettingsPage { backend: backend; active: StackLayout.isCurrentItem }
+            PerformancePage { backend: backend; active: StackLayout.isCurrentItem && window.shown }
+            GizmoPage { backend: backend; active: StackLayout.isCurrentItem && window.shown }
+            SettingsPage { backend: backend; active: StackLayout.isCurrentItem && window.shown }
             RemoteEnginePage { backend: backend; shared: window.shared }
             ServerPage {
-                backend: backend; serverId: window.serverPage ? window.current.slice(7) : "here"; active: StackLayout.isCurrentItem
+                backend: backend; serverId: window.serverPage ? window.current.slice(7) : "here"; active: StackLayout.isCurrentItem && window.shown
                 onDigRequested: window.current = "dig:" + serverId
                 onLabRequested: function (finding) { labPage.ask(finding); window.current = "lab" }
             }
             RoomPage {
-                backend: backend; active: StackLayout.isCurrentItem
+                backend: backend; active: StackLayout.isCurrentItem && window.shown
                 onPerformanceRequested: window.current = "performance"
                 onServerRequested: function (machine) { window.current = "server:" + machine }
             }
             DigPage {
-                backend: backend; active: StackLayout.isCurrentItem
+                backend: backend; active: StackLayout.isCurrentItem && window.shown
                 machineId: window.digPage ? window.current.slice(4) : "here"
                 machineName: machineId === "here" ? "This PC" : machineId
                 onBackRequested: window.current = "server:" + machineId
             }
-            SessionsPage { backend: backend; active: StackLayout.isCurrentItem }
-            LabPage { id: labPage; backend: backend; active: StackLayout.isCurrentItem }
+            SessionsPage { backend: backend; active: StackLayout.isCurrentItem && window.shown }
+            LabPage { id: labPage; backend: backend; active: StackLayout.isCurrentItem && window.shown }
             InsightsPage { backend: backend; onDoctorRequested: window.current = "server:here" }
         }
     }

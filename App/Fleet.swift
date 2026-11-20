@@ -205,10 +205,17 @@ final class FleetStore: ObservableObject {
                 while !Task.isCancelled {
                     guard let self else { return }
                     await step(self)
-                    try? await Task.sleep(nanoseconds: 5_000_000_000)
+                    try? await Task.sleep(nanoseconds: UInt64(self.pollInterval * 1_000_000_000))
                 }
             })
         }
+    }
+
+    /// Seconds between asks: five while someone is looking or a server is up here or there, twelve while nothing
+    /// runs and nobody looks, which still asks a machine twice within the half minute it counts as answering.
+    private var pollInterval: TimeInterval {
+        EngineMonitor.shared.watched || EngineMonitor.shared.servers.contains(where: \.isUp)
+            || remoteCards.contains { $0.server.status == "online" } ? 5 : 12
     }
 
     /// Asks every machine at once. One that keeps not answering is asked less often.
@@ -218,7 +225,9 @@ final class FleetStore: ObservableObject {
         let due = addresses.filter { backoff.isDue($0) }
         guard !due.isEmpty else { return }
         let answers = await withTaskGroup(of: (String, Fetched).self) { group in
-            for address in due { group.addTask { (address, await FleetStore.fetch(address)) } }
+            // A machine asked while nobody looks here is told so, so the asking doesn't keep it from resting.
+            let watched = EngineMonitor.shared.watched
+            for address in due { group.addTask { (address, await FleetStore.fetch(address, watched: watched)) } }
             var answers: [String: Fetched] = [:]
             for await (address, answer) in group { answers[address] = answer }
             return answers
@@ -404,8 +413,10 @@ final class FleetStore: ObservableObject {
         case failed(String)
     }
 
-    private nonisolated static func fetch(_ address: String) async -> Fetched {
-        guard let url = url(for: address) else { return .failed("Not an address") }
+    private nonisolated static func fetch(_ address: String, watched: Bool = true) async -> Fetched {
+        guard let status = url(for: address), let url = watched ? status : URL(string: status.absoluteString + "?watch=0") else {
+            return .failed("Not an address")
+        }
         var request = URLRequest(url: url)
         request.timeoutInterval = timeout
         let data: Data, response: URLResponse

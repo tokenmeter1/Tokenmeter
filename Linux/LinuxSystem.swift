@@ -10,15 +10,27 @@ enum LinuxSystem {
     // MARK: Memory
 
     /// /proc/meminfo, in kB by field name ("MemTotal", "MemAvailable", "SwapFree"…).
+    /// Read at most twice a second: one sample asks for it half a dozen times (available memory, swap, the
+    /// machine's card, each engine's share).
     static func meminfo() -> [String: Double] {
+        lock.lock()
+        if let memory, Date().timeIntervalSince(memory.read) < 0.5 {
+            defer { lock.unlock() }
+            return memory.fields
+        }
+        lock.unlock()
         var fields: [String: Double] = [:]
         for line in (text("/proc/meminfo") ?? "").split(separator: "\n") {
             let parts = line.split(separator: ":", maxSplits: 1)
             guard parts.count == 2, let value = Double(parts[1].split(separator: " ").first ?? "") else { continue }
             fields[String(parts[0])] = value
         }
+        lock.lock()
+        memory = (fields, Date())
+        lock.unlock()
         return fields
     }
+    private static var memory: (fields: [String: Double], read: Date)?
 
     /// Memory the kernel can hand out without swapping (its own MemAvailable estimate), in GB.
     static func availableGB() -> Double? { meminfo()["MemAvailable"].map { $0 / 1_048_576 } }
@@ -87,20 +99,15 @@ enum LinuxSystem {
     }
 
     private static let lock = NSLock()
+    /// The last table, when it was read, and the listening sockets (inode to port) it was worked out for and when.
     private static var listening: (table: [Int: Int32], read: Date)?
+    private static var walked: (sockets: [String: Int], at: Date)?
     /// Each process's CPU time at the last `usage` call, to turn the total into a current percentage.
     private static var cpu: [Int32: (seconds: Double, at: Date)] = [:]
 
-    /// Every TCP port a process of this user listens on, with the process. Read at most once a second, since
-    /// several engines ask in the same poll.
-    static func listeners() -> [Int: Int32] {
-        lock.lock()
-        if let listening, Date().timeIntervalSince(listening.read) < 1 {
-            defer { lock.unlock() }
-            return listening.table
-        }
-        lock.unlock()
-        // The listening sockets by inode, from the kernel's tables.
+    /// The listening TCP sockets by inode, with their ports, from the kernel's tables: every user's, at the
+    /// cost of two small reads.
+    private static func listeningSockets() -> [String: Int] {
         var ports: [String: Int] = [:]
         for table in ["/proc/net/tcp", "/proc/net/tcp6"] {
             // "sl local_address rem_address st … uid timeout inode"; state 0A is LISTEN, the port is hex.
@@ -111,6 +118,32 @@ enum LinuxSystem {
                 ports[String(fields[9])] = port
             }
         }
+        return ports
+    }
+
+    /// Every TCP port something on this machine listens on, whoever runs it.
+    static func listeningPorts() -> Set<Int> { Set(listeningSockets().values) }
+
+    /// Every TCP port a process of this user listens on, with the process. Read at most once a second, since
+    /// several engines ask in the same poll.
+    static func listeners() -> [Int: Int32] {
+        lock.lock()
+        if let listening, Date().timeIntervalSince(listening.read) < 1 {
+            defer { lock.unlock() }
+            return listening.table
+        }
+        lock.unlock()
+        let ports = listeningSockets()
+        // The same sockets as last time, and their processes still there: the same answer, without looking through
+        // every process's open files again. Looked through anew once a minute all the same.
+        lock.lock()
+        if let walked, let listening, walked.sockets == ports, Date().timeIntervalSince(walked.at) < 60,
+           listening.table.values.allSatisfy({ FileManager.default.fileExists(atPath: "/proc/\($0)") }) {
+            self.listening = (listening.table, Date())
+            defer { lock.unlock() }
+            return listening.table
+        }
+        lock.unlock()
         // Then the process holding each: the lowest id, which is the server rather than a worker it forked.
         var table: [Int: Int32] = [:]
         if !ports.isEmpty {
@@ -122,6 +155,7 @@ enum LinuxSystem {
         }
         lock.lock()
         listening = (table, Date())
+        walked = (ports, Date())
         lock.unlock()
         return table
     }

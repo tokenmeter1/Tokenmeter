@@ -29,6 +29,7 @@ enum Tests {
         proxyNetwork()
         clients()
         backoff()
+        pace()
         alerts()
         statusReport()
         ollama()

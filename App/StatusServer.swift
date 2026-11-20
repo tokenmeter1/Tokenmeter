@@ -51,6 +51,8 @@ final class StatusEndpoint: ObservableObject {
     }
 
     func respond(to request: LocalRequest) -> LocalResponse {
+        // Another machine looking at this Mac keeps its figures fresh though its own window is shut.
+        EngineMonitor.shared.noteAsked(request)
         if let handler = routes["\(request.method.uppercased()) \(request.path)"] { return handler(request) }
         let known = routes.keys.contains { $0.hasSuffix(" " + request.path) }
         return known ? .text("That method isn't answered here.\n", code: 405) : .text("Not found. Try /status or /metrics.\n", code: 404)

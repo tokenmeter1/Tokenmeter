@@ -27,6 +27,8 @@ final class StatusEndpoint {
                                            "/agents/setup.py", "/agents/kit"]
 
     func respond(to request: LocalRequest) -> LocalResponse {
+        // The service has no window: it keeps its quick pace while the app, or another machine being looked at, asks.
+        EngineMonitor.shared.noteAsked(request)
         if request.method.uppercased() == "GET", request.headers[LocalServer.peerHeader] != "local", !Self.sharedPaths.contains(request.path) {
             return .text("Other machines can read /status and /metrics only.\n", code: 403)
         }

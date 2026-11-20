@@ -326,7 +326,7 @@ Flickable {
                                     + (page.costs.failure ? " " + page.costs.failure + "; showing the last prices fetched." : "")
                             }
                         }
-                        BusyIndicator { running: true; visible: page.costs !== null && page.costs.loading; implicitWidth: 22; implicitHeight: 22; padding: 0 }
+                        Waiting { visible: page.costs !== null && page.costs.loading; height: 22 }
                         Button {
                             text: "Fetch Prices"; flat: true; font.pixelSize: 11
                             visible: page.costs !== null && !page.costs.loading

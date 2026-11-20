@@ -138,9 +138,8 @@ final class AgentReportStore: ObservableObject {
 
     /// Where agents write: `~/.tokenmeter/reports/<agent>.jsonl`. A dot folder in the home folder, so an
     /// agent finds it the same way on any system.
-    nonisolated static var folder: URL {
+    nonisolated static let folder: URL =
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokenmeter/reports", isDirectory: true)
-    }
 
     /// Finished replies, oldest first, about any server; the Monitor page shows those about watched servers.
     @Published private(set) var replies: [AgentReport] = []
@@ -182,13 +181,64 @@ final class AgentReportStore: ObservableObject {
         // The setup script and the reporters it installs, for `curl … | python3 - install <agent>` on another machine.
         StatusEndpoint.shared.route("GET", "/agents/setup.py") { request in AgentNetwork.setupScript(for: request) }
         StatusEndpoint.shared.route("GET", "/agents/kit") { request in AgentNetwork.kitFile(for: request) }
+        watchSpool()
         task = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.readSpool()
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                await self.spoolWait()
             }
         }
+    }
+
+    // MARK: Waiting for the reports folder to change
+
+    /// The wait between two reads, which a change in the folder cuts short.
+    private var spoolSleep: Task<Void, Never>?
+    /// Whether the folder changed since the last read began.
+    private var spoolChanged = false
+    #if os(Linux)
+    private var folderWatch: FolderWatch?
+    #endif
+
+    /// On Linux the kernel says when a report is written, so the folder needn't be listed every two seconds.
+    /// Elsewhere, and where the kernel can't watch the folder, it is listed on a clock as before.
+    private func watchSpool() {
+        #if os(Linux)
+        try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        folderWatch = FolderWatch(Self.folder) { [weak self] in
+            Task { @MainActor in
+                self?.spoolChanged = true
+                self?.spoolSleep?.cancel()
+            }
+        }
+        #endif
+    }
+
+    /// Seconds to the next read when nothing says the folder changed: two on a clock alone. With the kernel
+    /// watching, two while a request is waiting (its row ages out on this clock), else a slow look in case a
+    /// change went untold (a folder on a network drive).
+    private var spoolPause: UInt64 {
+        #if os(Linux)
+        if folderWatch != nil, waiting.isEmpty { return 15 }
+        #endif
+        return 2
+    }
+
+    private func spoolWait() async {
+        // Written while the last read was under way: read again, after a moment for the line to be whole.
+        let seconds = spoolPause
+        if spoolChanged {
+            spoolChanged = false
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            return
+        }
+        let sleep = Task { _ = try? await Task.sleep(nanoseconds: seconds * 1_000_000_000) }
+        spoolSleep = sleep
+        await sleep.value
+        spoolSleep = nil
+        if spoolChanged { try? await Task.sleep(nanoseconds: 150_000_000) }
+        spoolChanged = false
     }
 
     // MARK: Reading the reports folder
@@ -374,5 +424,36 @@ struct AgentActivityCard: View {
     private static func place(_ report: AgentReport) -> String {
         report.server.hasPrefix("localhost:") ? ":\(String(report.port))" : report.server
     }
+}
+#endif
+
+#if os(Linux)
+import Glibc
+
+/// Tells when something in a folder is written, made, moved in or removed, from the kernel (inotify).
+final class FolderWatch: @unchecked Sendable {
+    private let source: DispatchSourceRead
+
+    /// Nil where the kernel can't watch the folder; the caller then looks on a clock.
+    init?(_ folder: URL, changed: @escaping @Sendable () -> Void) {
+        let descriptor = inotify_init1(Int32(IN_NONBLOCK) | Int32(IN_CLOEXEC))
+        guard descriptor >= 0 else { return nil }
+        let events = UInt32(IN_MODIFY) | UInt32(IN_CREATE) | UInt32(IN_MOVED_TO) | UInt32(IN_CLOSE_WRITE) | UInt32(IN_DELETE)
+        guard inotify_add_watch(descriptor, folder.path, events) >= 0 else {
+            close(descriptor)
+            return nil
+        }
+        source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: DispatchQueue.global(qos: .utility))
+        source.setEventHandler {
+            // What changed doesn't matter, only that something did: the events are read and dropped.
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while read(descriptor, &buffer, buffer.count) > 0 {}
+            changed()
+        }
+        source.setCancelHandler { close(descriptor) }
+        source.resume()
+    }
+
+    deinit { source.cancel() }
 }
 #endif

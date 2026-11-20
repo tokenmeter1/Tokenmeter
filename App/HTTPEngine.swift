@@ -463,12 +463,23 @@ enum EngineHTTP {
 /// cancelled as the reader returns. Here the request runs in a task of its own, which a cancelled caller doesn't
 /// cancel; it ends at its own timeout.
 enum HTTPFetch {
+    /// The session every poll goes through. It keeps no cache and no cookies: the shared session looks each request up
+    /// in a cache on disk first, several times a second, for answers that are never worth keeping.
+    static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        return URLSession(configuration: configuration)
+    }()
+
     static func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         let started = Date()
         #if canImport(FoundationNetworking)
-        let answer = try await Task.detached { try await URLSession.shared.data(for: request) }.value
+        let answer = try await Task.detached { try await session.data(for: request) }.value
         #else
-        let answer = try await URLSession.shared.data(for: request)
+        let answer = try await session.data(for: request)
         #endif
         // Every call Tokenmeter makes anyway times the network to where it went; nothing is sent to measure it.
         NetworkTimings.shared.note(request.url, seconds: Date().timeIntervalSince(started))

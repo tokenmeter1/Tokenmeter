@@ -119,8 +119,11 @@ final class MachineReader: @unchecked Sendable {
         return result
     }
 
+    /// The home folder, found once: asking for it reads the user table each time.
+    private static let home = NSHomeDirectory()
+
     private func diskStats(_ now: Date) -> MachineStats.Disk? {
-        let home = NSHomeDirectory()
+        let home = Self.home
         guard let space = Self.space(home) else { return nil }
         var result = MachineStats.Disk(path: home, freeGB: space.free / 1_073_741_824, totalGB: space.total / 1_073_741_824)
         if let bytes = Self.diskBytes() {
