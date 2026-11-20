@@ -53,7 +53,8 @@ struct LegendFlow: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         let rows = rows(width, subviews)
-        let height = rows.map { $0.map(\.size.height).max() ?? 0 }.reduce(0, +) + lineSpacing * CGFloat(max(0, rows.count - 1))
+        let heights: [CGFloat] = rows.map { row -> CGFloat in row.map(\.size.height).max() ?? 0 }
+        let height: CGFloat = heights.reduce(0, +) + lineSpacing * CGFloat(max(0, rows.count - 1))
         // Typed step by step: as one expression the compiler can run out of time checking it.
         let widths: [CGFloat] = rows.map { row -> CGFloat in
             let items: CGFloat = row.map(\.size.width).reduce(0, +)
