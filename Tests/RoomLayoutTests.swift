@@ -126,6 +126,11 @@ extension Tests {
             let view = CampusProjection(scene: scene, width: width, height: CampusProjection.height(scene: scene, width: width))
             var painter = CampusPainter(scene: scene, view: view, clock: 2)
             let inks = painter.paint()
+            // In two layers it is the same campus: what moves, then the names and labels over it, which don't.
+            var moving = CampusPainter(scene: scene, view: view, clock: 2), still = CampusPainter(scene: scene, view: view, clock: 0)
+            let below = moving.paint(.scene), above = still.paint(.writing)
+            expect(!below.isEmpty && !above.isEmpty, "\(what): both layers have something to draw")
+            expect(below + above == inks, "\(what): the two layers, one over the other, are every stroke of the campus in order")
             var plates: [(x0: Double, y0: Double, x1: Double, y1: Double)] = []
             for ink in inks {
                 if case .pill(let left, let y, let title, let line, _, let below) = ink {

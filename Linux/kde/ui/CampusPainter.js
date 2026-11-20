@@ -270,7 +270,11 @@ function drawGizmo(c, gx, gy, s, clock, walking, facing, speaking) {
 }
 
 // `guide` is where Gizmo is on its rounds ({ x, y, walking, facing, speaking }), or nothing to leave it out.
-function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
+// `layer` says what to draw. The names on the ground and the labels come last, over everything, and don't move,
+// and placing them is half the work of a frame: a page draws them on a canvas of their own that is only painted
+// when the scene changes ("writing"), and everything else ("scene") as often as it moves. Left out, the whole
+// campus is drawn. One over the other the two are the same picture.
+function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer) {
     var U = view.tile
 
     function P(x, y, z) { return point(view, x, y, z) }
@@ -988,6 +992,7 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
 
     // The whole campus, in the order the Mac draws it.
     var i, j
+    if (layer === "writing") { yardTags(); labels(); return }
     ground()
     for (i = 0; i < scene.links.length; i++) drawLink(scene.links[i])
     for (i = 0; i < scene.plots.length; i++) drawGround(scene.plots[i])
@@ -1036,6 +1041,7 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide) {
         }
         else drawBuilding(item.what)
     }
+    if (layer === "scene") return
     yardTags()
     labels()
 }
