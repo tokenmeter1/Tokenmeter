@@ -113,6 +113,8 @@ struct GeneralSettings: View {
     @ObservedObject private var proxy = ProxyStore.shared
     @State private var proxyPort = ""
     @State private var proxyTarget = ""
+    /// This Mac's addresses, for the URLs of proxies open to Docker, VMs and the network.
+    @State private var proxyAddresses: [String] = []
 
     var body: some View {
         Form {
@@ -211,9 +213,24 @@ struct GeneralSettings: View {
                                 .buttonStyle(.borderless)
                             Button { proxy.remove(route.id) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
                         }
+                        Toggle("Open to Docker, VMs and Other Machines", isOn: Binding(get: { route.network },
+                                                                                         set: { proxy.setNetwork(route.id, $0) }))
+                            .toggleStyle(.switch).controlSize(.mini).font(.caption)
+                        ForEach(route.networkURLs(proxyAddresses), id: \.self) { url in
+                            HStack {
+                                Text(url).font(.caption.monospaced()).textSelection(.enabled)
+                                Button { AppStore.shared.copy(url, "Proxy URL copied.") } label: { Image(systemName: "doc.on.doc") }
+                                    .buttonStyle(.borderless).controlSize(.small)
+                            }
+                        }
+                        if route.network {
+                            Text("Docker Desktop also reaches it at http://host.docker.internal:\(String(route.listenPort))/v1. A VM uses its bridge address, such as 192.168.64.1. Anyone on your local network can send requests through it to \(route.target).")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                         if let problem = proxy.problems[route.id] { Text(problem).font(.caption).foregroundStyle(Tone.red) }
                     }
                 }
+                .onAppear { proxyAddresses = AgentNetwork.addresses() }
                 HStack {
                     TextField("Listen on Port", text: $proxyPort, prompt: Text("9000")).frame(maxWidth: 190)
                     TextField("Server", text: $proxyTarget, prompt: Text("127.0.0.1:8080"))
@@ -223,7 +240,7 @@ struct GeneralSettings: View {
             } header: {
                 Text("Proxy")
             } footer: {
-                Text("Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. The proxy answers this Mac only.")
+                Text("Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. A proxy answers this Mac only until you open it to Docker, VMs and other machines; then it also answers on the Mac's network addresses, to local and private addresses only.")
             }
         }.formStyle(.grouped).scrollContentBackground(.hidden)
     }

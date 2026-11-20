@@ -12,10 +12,65 @@ struct ProxyRoute: Codable, Identifiable, Equatable {
     var listenPort: Int
     var host: String
     var port: Int
+    /// Whether the port is open on every network address (IPv4), so a Docker container, a VM or another machine
+    /// on the local network can use the proxy too. Off, it answers this machine only (127.0.0.1).
+    var network = false
+
+    init(id: UUID = UUID(), listenPort: Int, host: String, port: Int, network: Bool = false) {
+        self.id = id
+        self.listenPort = listenPort
+        self.host = host
+        self.port = port
+        self.network = network
+    }
+
+    /// Routes saved before `network` existed read as this-machine-only.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        listenPort = try values.decode(Int.self, forKey: .listenPort)
+        host = try values.decode(String.self, forKey: .host)
+        port = try values.decode(Int.self, forKey: .port)
+        network = try values.decodeIfPresent(Bool.self, forKey: .network) ?? false
+    }
 
     var target: String { "\(host):\(port)" }
-    /// What a client uses as its base URL.
+    /// What a client on this machine uses as its base URL.
     var clientURL: String { "http://127.0.0.1:\(listenPort)/v1" }
+
+    /// The base URLs a container, a VM or another machine can use when the proxy is open to the network: one per
+    /// address of this machine (`AgentNetwork.addresses()`), empty when it isn't open.
+    func networkURLs(_ addresses: [String]) -> [String] {
+        guard network else { return [] }
+        return addresses.map { "http://\($0.contains(":") && !$0.hasPrefix("[") ? "[\($0)]" : $0):\(listenPort)/v1" }
+    }
+
+    /// Whether a proxy open to the network takes a connection from `address`: this machine, the private ranges
+    /// (home and office networks, Docker's and VMs' bridges), link-local, and the shared range Tailscale uses.
+    /// Anyone else (a public address, when the machine has one) is turned away, since the proxy has no key of its own;
+    /// this machine itself is always let in, whichever of its addresses it uses.
+    static func letsIn(_ address: String) -> Bool { allowsPeer(address) || LocalHost.isThisMac(address) }
+
+    static func allowsPeer(_ address: String) -> Bool {
+        var text = address.lowercased()
+        if text.hasPrefix("[") { text = String(text.dropFirst().prefix { $0 != "]" }) }
+        if let percent = text.firstIndex(of: "%") { text = String(text[..<percent]) }
+        if text.hasPrefix("::ffff:"), text.contains(".") { text = String(text.dropFirst(7)) }
+        let parts = text.split(separator: ".", omittingEmptySubsequences: false).compactMap { UInt8($0) }
+        if parts.count == 4 {
+            switch (parts[0], parts[1]) {
+            case (127, _), (10, _): return true
+            case (172, 16...31), (192, 168), (169, 254): return true
+            case (100, 64...127): return true
+            default: return false
+            }
+        }
+        guard text.contains(":") else { return false }
+        // IPv6: loopback, unique local (fc00::/7) and link-local (fe80::/10).
+        if text == "::1" { return true }
+        let first = UInt16(text.split(separator: ":", omittingEmptySubsequences: false).first.map(String.init) ?? "", radix: 16) ?? 0
+        return (first & 0xFE00) == 0xFC00 || (first & 0xFFC0) == 0xFE80
+    }
 }
 
 /// Proxy mode: Tokenmeter listens on a port of this Mac and passes every request on to an inference server,
@@ -23,8 +78,9 @@ struct ProxyRoute: Codable, Identifiable, Equatable {
 /// counters don't say: which app sent each request, how long the first token took, and (for servers with no
 /// counters at all) how many tokens went by. Each finished request becomes a note in the `RequestLedger`.
 ///
-/// Point a client at `http://127.0.0.1:<listen port>/v1` instead of the server's own address. Nothing is stored
-/// of the requests or answers themselves.
+/// Point a client at `http://127.0.0.1:<listen port>/v1` instead of the server's own address; a route open to the
+/// network also answers on this machine's other addresses, for Docker containers and VMs. Nothing is stored of
+/// the requests or answers themselves.
 @MainActor
 final class ProxyStore: ObservableObject {
     static let shared = ProxyStore()
@@ -52,7 +108,7 @@ final class ProxyStore: ObservableObject {
     func start() { for route in routes { listen(route) } }
 
     /// Adds a route from a listen port and a target "host:port". Returns what is wrong with them, or nil.
-    func add(listenPort: Int, target: String) -> String? {
+    func add(listenPort: Int, target: String, network: Bool = false) -> String? {
         guard (1024...65535).contains(listenPort) else { return "The port to listen on must be between 1024 and 65535." }
         guard !routes.contains(where: { $0.listenPort == listenPort }) else { return "Port \(listenPort) already has a proxy." }
         let target = target.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "http://", with: "")
@@ -61,7 +117,7 @@ final class ProxyStore: ObservableObject {
               !target[..<colon].isEmpty else { return "The server is written as host:port, such as 127.0.0.1:8080." }
         let host = String(target[..<colon])
         guard !(LocalHost.isThisMac(host) && port == listenPort) else { return "A proxy can't pass requests on to itself." }
-        let route = ProxyRoute(listenPort: listenPort, host: host, port: port)
+        let route = ProxyRoute(listenPort: listenPort, host: host, port: port, network: network)
         routes.append(route)
         save()
         listen(route)
@@ -80,6 +136,21 @@ final class ProxyStore: ObservableObject {
     }
 
     func remove(_ id: UUID) {
+        stop(id)
+        routes.removeAll { $0.id == id }
+        save()
+    }
+
+    /// Opens a route's port to the network (every IPv4 address), or back to this machine only, and reopens it.
+    func setNetwork(_ id: UUID, _ on: Bool) {
+        guard let index = routes.firstIndex(where: { $0.id == id }), routes[index].network != on else { return }
+        routes[index].network = on
+        save()
+        stop(id)
+        listen(routes[index])
+    }
+
+    private func stop(_ id: UUID) {
         #if canImport(Network)
         listeners[id]?.cancel()
         #else
@@ -87,8 +158,6 @@ final class ProxyStore: ObservableObject {
         #endif
         listeners[id] = nil
         problems[id] = nil
-        routes.removeAll { $0.id == id }
-        save()
     }
 
     private func save() {
@@ -104,13 +173,15 @@ final class ProxyStore: ObservableObject {
         do {
             let parameters = NWParameters.tcp
             parameters.allowLocalEndpointReuse = true
-            parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port)
+            // Open to the network, every IPv4 address (as on Linux); otherwise this Mac only.
+            parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(route.network ? .any : .loopback), port: port)
             let listener = try NWListener(using: parameters)
             listener.stateUpdateHandler = { [weak self] state in
                 guard case .failed(let error) = state else { return }
                 Task { @MainActor in self?.problems[route.id] = "Port \(route.listenPort) can't be opened: \(error.localizedDescription)" }
             }
             listener.newConnectionHandler = { [queue] connection in
+                if route.network, !Self.allows(connection.endpoint) { return connection.cancel() }
                 connection.start(queue: queue)
                 ProxyExchange(client: connection, route: route).readRequest(Data())
             }
@@ -121,12 +192,24 @@ final class ProxyStore: ObservableObject {
             problems[route.id] = "Port \(route.listenPort) can't be opened: \(error.localizedDescription)"
         }
     }
+
+    /// Whether a connection's far end is one `ProxyRoute.allowsPeer` lets in.
+    nonisolated private static func allows(_ endpoint: NWEndpoint) -> Bool {
+        guard case let .hostPort(host, _) = endpoint else { return false }
+        switch host {
+        case .ipv4(let address): return ProxyRoute.letsIn("\(address)")
+        case .ipv6(let address): return ProxyRoute.letsIn(address.asIPv4.map { "\($0)" } ?? "\(address)")
+        case .name(let name, _): return name == "localhost"
+        @unknown default: return false
+        }
+    }
     #else
     /// On Linux the port is a plain socket (`SocketListener`); the exchange is the same.
     private func listen(_ route: ProxyRoute) {
         let listener = SocketListener()
         do {
-            try listener.start(port: route.listenPort, network: false) { connection in
+            try listener.start(port: route.listenPort, network: route.network) { connection in
+                if route.network, !ProxyRoute.letsIn(connection.peer) { return connection.cancel() }
                 ProxyExchange(client: connection, route: route).readRequest(Data())
             }
             listeners[route.id] = listener
