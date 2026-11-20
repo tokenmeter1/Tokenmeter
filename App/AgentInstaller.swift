@@ -247,6 +247,7 @@ struct AgentReporter: Identifiable {
             throw Failure(message: "Couldn't run python3, which the hooks need: \(error.localizedDescription)")
         }
         let output = errors.fileHandleForReading.readDataToEndOfFile()
+        try? errors.fileHandleForReading.close()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else {
             let said = String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)

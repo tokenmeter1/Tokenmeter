@@ -132,7 +132,13 @@ enum Kapitsa {
         let reader = DispatchQueue.global()
         let data = SendableBox(Data())
         let done = DispatchSemaphore(value: 0)
-        reader.async { data.value = pipe.fileHandleForReading.readDataToEndOfFile(); done.signal() }
+        reader.async {
+            data.value = pipe.fileHandleForReading.readDataToEndOfFile()
+            // Closed here, by the reader, once it is done: on Linux the pipe is otherwise never closed, and a
+            // service that runs nvidia-smi every few seconds ran out of open files within the hour.
+            try? pipe.fileHandleForReading.close()
+            done.signal()
+        }
         if done.wait(timeout: deadline) == .timedOut || exited.wait(timeout: deadline) == .timedOut {
             process.terminate()
             throw Failure(errorDescription: "\(URL(fileURLWithPath: executable).lastPathComponent) \(arguments.first ?? "") timed out")
