@@ -36,6 +36,91 @@ final class StatusEndpoint {
         let known = routes.keys.contains { $0.hasSuffix(" " + request.path) }
         return known ? .text("That method isn't answered here.\n", code: 405) : .text("Not found. Try /status or /metrics.\n", code: 404)
     }
+
+    // MARK: The feed
+
+    /// The longest a feed request is held, in seconds.
+    static let feedWait = 10.0
+    /// `GET /feed`: several of this service's answers in one request, and only the ones that changed. The app
+    /// read each on a timer of its own (twenty requests every ten seconds on the Monitor page, each the whole
+    /// answer); with the feed it asks once and is told when there is something new.
+    ///
+    /// The query lists what to read as `p=` (a GET path of this service with its query, percent-encoded), each
+    /// followed in the same order by `h=` (the hash the reader got for it last time, empty at first), then `r=`
+    /// (the revision it saw last), `wait=` (seconds to hold the request for news, 10 at most) and `watch=0` as on
+    /// `/status`. The answer is `{"revision": n, "answers": [{"index": i, "hash": "…", "body": …}]}` with the
+    /// answers that changed, or 204 when nothing did in that time. For this machine's own programs only.
+    func feed(_ request: LocalRequest) async -> LocalResponse {
+        guard request.headers[LocalServer.peerHeader] == "local" else {
+            return .text("Other machines can read /status and /metrics only.\n", code: 403)
+        }
+        var paths: [String] = [], have: [String] = []
+        for item in request.query.split(separator: "&") {
+            let parts = item.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2 else { continue }
+            let value = String(parts[1]).removingPercentEncoding ?? String(parts[1])
+            if parts[0] == "p" { paths.append(value) } else if parts[0] == "h" { have.append(value) }
+        }
+        guard !paths.isEmpty, paths.count <= 16 else { return .text("Name 1 to 16 paths as p=.\n", code: 400) }
+        let wait = min(Self.feedWait, max(0, request.value("wait").flatMap(Double.init) ?? 0))
+        let watching = !request.has(query: "watch=0")
+        let monitor = EngineMonitor.shared
+        let deadline = Date().addingTimeInterval(wait)
+        // A reader that has seen this revision waits for the next; one that is behind is answered at once.
+        // The monitor's revision moves with every sample it takes (two seconds apart while someone watches or a
+        // server is up, ten otherwise), and that is when the answers are looked at again.
+        var seen = request.value("r").flatMap(Int.init) ?? -1
+        while true {
+            if watching { monitor.noteWatched() }
+            let now = Date()
+            if monitor.revision != seen {
+                seen = monitor.revision
+                if let body = Self.feedBody(answers(paths, request: request), have: have, revision: seen) {
+                    return LocalResponse(body: body)
+                }
+            }
+            if now >= deadline { return LocalResponse(code: 204) }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+    }
+
+    /// Each path's answer as its own route gives it now; nil for one that isn't a GET answered with JSON.
+    private func answers(_ paths: [String], request: LocalRequest) -> [Data?] {
+        paths.map { full in
+            let parts = full.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+            let path = String(parts.first ?? "")
+            guard path != "/feed", let handler = routes["GET \(path)"] else { return nil }
+            let answer = handler(LocalRequest(method: "GET", path: path, query: parts.count > 1 ? String(parts[1]) : "",
+                                              headers: request.headers, body: Data()))
+            return answer.code == 200 && answer.type.hasPrefix("application/json") && !answer.body.isEmpty ? answer.body : nil
+        }
+    }
+
+    /// The feed's answer: the answers whose hash isn't the one the reader has, or nil when there is none.
+    nonisolated static func feedBody(_ answers: [Data?], have: [String], revision: Int) -> Data? {
+        var body = Data("{\"revision\":\(revision),\"answers\":[".utf8)
+        var changed = 0
+        for (index, answer) in answers.enumerated() {
+            guard let answer else { continue }
+            let hash = feedHash(answer)
+            if index < have.count, have[index] == hash { continue }
+            if changed > 0 { body.append(UInt8(ascii: ",")) }
+            body.append(Data("{\"index\":\(index),\"hash\":\"\(hash)\",\"body\":".utf8))
+            body.append(answer)
+            body.append(UInt8(ascii: "}"))
+            changed += 1
+        }
+        guard changed > 0 else { return nil }
+        body.append(Data("]}".utf8))
+        return body
+    }
+
+    /// A short name for an answer's bytes (FNV-1a), so a reader can say which one it has.
+    nonisolated static func feedHash(_ data: Data) -> String {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in data { hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01b3 }
+        return String(hash, radix: 16)
+    }
 }
 
 extension LocalRequest {

@@ -112,6 +112,17 @@ final class EngineMonitor: ObservableObject {
         if !before { hurry() }
     }
 
+    /// Goes up whenever what the monitor shows may have changed: a server came, went or changed, or a sample was
+    /// taken. A reader that has seen this number has nothing new to read (`GET /feed`).
+    private(set) var revision = 0
+
+    /// A reader that holds a request open while it waits for news is someone watching for as long as it waits.
+    func noteWatched() {
+        let before = watched
+        lastAsked = Date()
+        if !before { hurry() }
+    }
+
     /// Ends the waits at the idle pace, so the figures are fresh at once for whoever just started looking.
     func hurry() {
         for wait in idleWaits.values { wait.cancel() }
@@ -197,6 +208,7 @@ final class EngineMonitor: ObservableObject {
         guard latest != servers else { return }
         let wasUp = servers.contains(where: \.isUp)
         servers = latest
+        revision += 1
         // The first server to come up puts every engine and the sampler back on the quick pace.
         if !wasUp, latest.contains(where: \.isUp) { hurry() }
     }
@@ -241,6 +253,7 @@ final class EngineMonitor: ObservableObject {
         let charted = Set(history.flatMap { $0.throughput.keys }).union(minutes.flatMap { $0.throughput.keys })
             .union(servers.map(\.id)).union(servers.map(\.placeKey)).union(remote.map(\.id))
         series = series.filter { charted.contains($0.key) }
+        revision += 1
     }
 
     // MARK: The last day, a sample a minute
