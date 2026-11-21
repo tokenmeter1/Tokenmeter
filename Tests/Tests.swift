@@ -33,6 +33,7 @@ enum Tests {
         ports()
         journal()
         saver()
+        footprint()
         alerts()
         statusReport()
         ollama()

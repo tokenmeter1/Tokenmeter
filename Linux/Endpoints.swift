@@ -312,6 +312,8 @@ extension TokenmeterService {
         let addresses: [String]
         let statusProblem: String?
         let version: String?
+        /// What the service itself costs this machine now.
+        let footprint: Footprint
 
         @MainActor init() {
             let options = AlertCenter.shared.options
@@ -333,6 +335,7 @@ extension TokenmeterService {
             host = StatusReport.machineName
             addresses = TokenmeterService.networkAddresses
             statusProblem = TokenmeterService.sharingProblem
+            footprint = SelfWatch.shared.footprint()
             version = StatusReport.appVersion
         }
     }

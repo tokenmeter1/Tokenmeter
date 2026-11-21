@@ -761,6 +761,25 @@ Flickable {
             title: "About"
             note: "Tokenmeter is independent of the projects whose servers it watches, and everything it counts stays on this computer."
             Line { label: "Tokenmeter"; value: page.settings.version ? "Version " + page.settings.version : "for Linux" }
+            // What the service itself costs this machine, so a leak or a busy loop shows here first.
+            Line {
+                visible: !!page.settings.footprint
+                label: "Its Own Footprint"
+                value: {
+                    var f = page.settings.footprint
+                    if (!f) return ""
+                    return f.cpuPercent.toFixed(1) + "% of a core · " + Math.round(f.memoryMB) + " MB · " + f.openFiles + " of " + f.fileLimit + " files open"
+                }
+            }
+            Line {
+                visible: !!page.settings.footprint && page.settings.footprint.slowestRefreshMs !== undefined
+                label: "Slowest Refresh, Last 5 Minutes"
+                value: visible ? Math.round(page.settings.footprint.slowestRefreshMs) + " ms" + (page.settings.footprint.slowestEngine ? " · " + page.settings.footprint.slowestEngine : "") : ""
+            }
+            Repeater {
+                model: page.settings.footprint ? (page.settings.footprint.notes || []) : []
+                Label { width: parent.width; wrapMode: Text.Wrap; text: modelData; color: "#f0b24a" }
+            }
             Label {
                 width: parent.width; wrapMode: Text.Wrap; opacity: 0.7
                 text: "A performance monitor for the inference servers on your computer: " + backend.kinds.map(function (kind) { return kind.name }).join(", ") + "."

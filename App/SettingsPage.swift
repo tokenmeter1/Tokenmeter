@@ -279,10 +279,28 @@ extension GeneralSettings {
 }
 
 struct AboutSettings: View {
+    /// What Tokenmeter itself costs this Mac, read when the tab opens and every ten seconds after.
+    @State private var footprint: Footprint?
+
+    private var footprintText: String {
+        guard let footprint else { return "—" }
+        return String(format: "%.1f%% of a core · %.0f MB · %d of %d files open", footprint.cpuPercent, footprint.memoryMB,
+                      footprint.openFiles, footprint.fileLimit)
+    }
 
     var body: some View {
         Form {
             LabeledContent("Tokenmeter", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
+            LabeledContent("Its Own Footprint", value: footprintText)
+            if let footprint, let slowest = footprint.slowestRefreshMs {
+                LabeledContent("Slowest Refresh, Last 5 Minutes",
+                               value: String(format: "%.0f ms", slowest) + (footprint.slowestEngine.map { " · \($0)" } ?? ""))
+            }
+            if let footprint {
+                ForEach(footprint.notes, id: \.self) { note in
+                    Text(note).font(.callout).foregroundStyle(.orange)
+                }
+            }
             Text("A performance monitor for the inference servers on your Mac: \(EngineKind.allCases.map(\.displayName).formatted(.list(type: .and))). Tokenmeter is independent of those projects, and everything it counts stays on this Mac.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 16) {
@@ -290,5 +308,11 @@ struct AboutSettings: View {
             }.font(.callout)
         }
         .formStyle(.grouped).scrollContentBackground(.hidden)
+        .task {
+            while !Task.isCancelled {
+                footprint = SelfWatch.shared.footprint()
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+            }
+        }
     }
 }

@@ -128,7 +128,9 @@ final class EngineMonitor: ObservableObject {
                 while !Task.isCancelled {
                     guard let self else { return }
                     self.claimPorts(for: engine)
+                    let began = Date()
                     await engine.poll()
+                    SelfWatch.shared.noteRefresh(engine: engine.displayName, seconds: Date().timeIntervalSince(began))
                     self.collect()
                     await self.pause()
                 }
@@ -213,6 +215,7 @@ final class EngineMonitor: ObservableObject {
         CampusStore.shared.sample()
         let now = Date()
         track(now)
+        SelfWatch.shared.tick(busy: currentInterval <= Self.interval, at: now)
         let memory = max(0, min(100, (SystemMemory.totalGB - SystemMemory.availableGB()) / SystemMemory.totalGB * 100))
         // Other machines' servers that have a card here are charted too, under the card's key ("address/id"),
         // so the throughput chart and its totals match the cards.

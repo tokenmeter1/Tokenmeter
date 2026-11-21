@@ -303,7 +303,7 @@ Servers added by hand, with buttons to see their usage, edit or remove them. See
 | General | Open at login, speed in the menu bar, how long to keep machine history, [alerts](Alerts.md), the [status endpoint](Status-Endpoint.md), other machines, and [proxies](Proxy-Mode.md) |
 | Agents | Install or remove [coding-agent reporters](Coding-Agents.md), and the reports folder |
 | Gizmo | Star economy, humor, notifications, reset, and whether Gizmo is in sync with each connected machine |
-| About | Version and project link |
+| About | Version, project link, and Tokenmeter's own footprint: its share of a processor core, memory, open files against the limit, and the slowest engine refresh of the last five minutes. If its open files or memory keep climbing, or it stays busy with nothing to do, Insights says so |
 
 On Linux these are one Settings page:
 
