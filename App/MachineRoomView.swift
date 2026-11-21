@@ -239,6 +239,11 @@ struct MachineRoomView: View {
                             canvas(size: size, clock: 0, now: 0)
                         }
                     }
+                    // The names and labels don't move, and placing them is half the work of a frame: they are on a
+                    // layer of their own, drawn when the scene changes and not thirty times a second.
+                    .overlay {
+                        if room == nil { writing(size: size).allowsHitTesting(false) }
+                    }
                     .onContinuousHover { phase in
                         switch phase {
                         case .active(let point): follow(point, size: size)
@@ -304,7 +309,16 @@ struct MachineRoomView: View {
                                         leaving: leaving)
             painter.guide = scene.guide.place(guideClock(clock))
             painter.speaking = !guideSays(clock).isEmpty
-            for ink in painter.paint() { carry(ink, &context) }
+            for ink in painter.paint(.scene) { carry(ink, &context) }
+        }
+    }
+
+    /// The campus's names and labels, over everything else (see `CampusPainter.Layer`).
+    private func writing(size: CGSize) -> some View {
+        Canvas { context, _ in
+            let view = CampusProjection(scene: scene, width: size.width, height: size.height)
+            var painter = CampusPainter(scene: scene, view: view, clock: 0)
+            for ink in painter.paint(.writing) { carry(ink, &context) }
         }
     }
 

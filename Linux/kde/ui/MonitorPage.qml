@@ -94,9 +94,17 @@ Flickable {
         var asked = span
         backend.get("/gpu?span=" + asked, function (answer) { if (page.span === asked) page.gpuLines = answer.lines || [] })
     }
+    // The last minutes come with the feed while the page shows; the longer spans, and a service without the feed,
+    // are read on a timer.
+    readonly property bool gpuFed: page.active && page.backend.feeding && page.span === "minutes"
+    onGpuFedChanged: {
+        if (gpuFed) page.backend.watch("gpu", "/gpu?span=minutes", function (answer) { if (page.span === "minutes") page.gpuLines = answer.lines || [] })
+        else page.backend.unwatch("gpu")
+    }
+    Component.onCompleted: if (gpuFed) gpuFedChanged()
     Timer {
         interval: page.span === "minutes" ? page.backend.interval : 30000
-        running: page.active && page.backend.running; repeat: true; triggeredOnStart: true
+        running: page.active && page.backend.running && !page.gpuFed; repeat: true; triggeredOnStart: true
         onTriggered: page.loadGPU()
     }
     // This machine violet, as the Machine Room draws a model answering; the others in turn.

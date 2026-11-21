@@ -340,7 +340,8 @@ extension StatusReport {
 
 extension StatusReport {
     /// This machine's figures now, from the monitor and the usage history.
-    @MainActor static func current(history: Bool) -> StatusReport {
+    /// `since` leaves out the history a reader already has: only samples after that moment are given.
+    @MainActor static func current(history: Bool, since: Date? = nil) -> StatusReport {
         let monitor = EngineMonitor.shared
         var report = StatusReport(host: machineName, time: Date())
         report.version = StatusReport.appVersion
@@ -371,7 +372,7 @@ extension StatusReport {
         report.machine = MachineMonitor.shared.current
         report.doctor = DoctorStore.shared.findings
         if history {
-            report.history = monitor.history.map {
+            report.history = monitor.history.filter { sample in since.map { sample.time > $0 } ?? true }.map {
                 StatusReport.Sample(time: $0.time, gpuPercent: $0.gpuPercent, gpuMemoryGB: $0.gpuMemoryGB,
                                     memoryPercent: $0.memoryPercent, throughput: $0.throughput)
             }
@@ -424,7 +425,7 @@ struct LocalResponse {
 extension StatusReport {
     /// Tokenmeter's version. The Mac app reads it from its Info.plist, which build-library-app.sh writes; the
     /// Linux service has no Info.plist, so it uses `releaseVersion`. Keep that in step with the build scripts.
-    static let releaseVersion = "0.6.15"
+    static let releaseVersion = "0.6.16"
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? releaseVersion
     }

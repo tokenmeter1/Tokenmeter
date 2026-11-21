@@ -34,6 +34,9 @@ enum Tests {
         journal()
         saver()
         footprint()
+        #if os(Linux)
+        feedAnswers()
+        #endif
         alerts()
         statusReport()
         ollama()

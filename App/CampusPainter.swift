@@ -131,8 +131,18 @@ struct CampusPainter {
 
     // MARK: The whole campus
 
-    mutating func paint() -> [RoomInk] {
+    /// What to draw. The names on the ground and the labels come last, over everything, and don't move, so a view
+    /// can draw them on a layer of their own that is only redrawn when the scene changes (`.writing`), and
+    /// everything else (`.scene`) as often as it moves. Drawn one over the other they are the whole campus.
+    enum Layer { case all, scene, writing }
+
+    mutating func paint(_ layer: Layer = .all) -> [RoomInk] {
         inks = []
+        if layer == .writing {
+            yardTags()
+            labels()
+            return inks
+        }
         ground()
         for link in scene.links { draw(link) }
         for plot in scene.plots { draw(ground: plot) }
@@ -165,6 +175,7 @@ struct CampusPainter {
             }))
         }
         for item in standing.sorted(by: { $0.depth < $1.depth }) { item.draw(&self) }
+        if layer == .scene { return inks }
         yardTags()
         labels()
         return inks

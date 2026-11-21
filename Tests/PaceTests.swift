@@ -163,4 +163,25 @@ extension Tests {
         expect(SelfWatch.openFiles() > 0 && SelfWatch.fileLimit() >= SelfWatch.openFiles(), "its own open files are counted, under the limit")
         expect(SelfWatch.processorSeconds() > 0, "and its processor time")
     }
+
+    #if os(Linux)
+    /// The feed's answer: only what the reader doesn't have yet.
+    static func feedAnswers() {
+        let status = Data("{\"host\":\"tower\"}".utf8), agents = Data("{\"waiting\":[]}".utf8)
+        let first = StatusEndpoint.feedBody([status, agents], have: [], revision: 7)
+        let parsed = first.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        equal(parsed?["revision"] as? Int, 7, "the answer says which revision it is")
+        let answers = parsed?["answers"] as? [[String: Any]] ?? []
+        equal(answers.count, 2, "a reader with nothing gets every answer")
+        equal((answers.first?["body"] as? [String: Any])?["host"] as? String, "tower", "each as its own route gives it")
+        let hashes = answers.compactMap { $0["hash"] as? String }
+        expect(StatusEndpoint.feedBody([status, agents], have: hashes, revision: 8) == nil, "a reader that has both gets nothing")
+        let changed = Data("{\"host\":\"forge\"}".utf8)
+        let second = StatusEndpoint.feedBody([changed, agents], have: hashes, revision: 9)
+        let again = (second.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["answers"] as? [[String: Any]] ?? []
+        equal(again.map { $0["index"] as? Int ?? -1 }, [0], "and only the answer that changed after that")
+        expect(StatusEndpoint.feedBody([nil, agents], have: ["", hashes[1]], revision: 9) == nil, "a path that isn't answered is left out")
+        expect(StatusEndpoint.feedHash(status) != StatusEndpoint.feedHash(changed), "different answers have different hashes")
+    }
+    #endif
 }

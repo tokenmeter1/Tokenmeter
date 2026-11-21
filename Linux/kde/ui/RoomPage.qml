@@ -176,7 +176,12 @@ Flickable {
             if (page.replaying && answer.timeline !== undefined) page.timeline = answer.timeline
         })
     }
-    Timer { interval: 40; running: page.moving; repeat: true; onTriggered: page.clock += 0.04 }
+    // Twenty-five frames a second, unless a frame takes this machine longer to paint than that leaves room for:
+    // then fewer, so painting never takes more than about half of one core. The clock moves on by the real gap,
+    // so everything keeps its speed.
+    property real paintCost: 0
+    readonly property int frameGap: Math.max(40, Math.min(200, Math.ceil(paintCost * 2 / 20) * 20))
+    Timer { interval: page.frameGap; running: page.moving; repeat: true; onTriggered: page.clock += interval / 1000 }
 
     // The room is always dark, whatever the desktop theme, because the campus is lit from inside. The same
     // colours as the Mac's RoomPalette: state, never engine kind.
@@ -393,6 +398,11 @@ Flickable {
                 readonly property var view: page.scene ? Painter.projection(page.scene, width, height, 24) : null
 
                 onPaint: {
+                    var began = Date.now()
+                    draw()
+                    page.paintCost = page.paintCost * 0.8 + (Date.now() - began) * 0.2
+                }
+                function draw() {
                     var c = getContext("2d")
                     c.reset()
                     // The stage is lit from above and behind, as in the rendering.
@@ -413,7 +423,28 @@ Flickable {
                         : pointer.grabbed.building || !pointer.dropOn ? pointer.grabbed.id : pointer.dropOn.id
                     Painter.paint(c, page.scene, view, page.clock, hovered, marked, page.leaving,
                                   guide ? { x: guide.x, y: guide.y, walking: guide.walking, facing: guide.facing,
-                                            speaking: page.guideSays !== "" } : undefined)
+                                            speaking: page.guideSays !== "" } : undefined, "scene")
+                }
+            }
+
+            // The campus's names and labels, over everything that moves. They are painted when the scene changes
+            // (every two seconds at most) and not with every frame: placing them was half of a frame's work.
+            Canvas {
+                id: writing
+                anchors.fill: canvas
+                visible: !page.room
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                Connections {
+                    target: page
+                    function onSceneChanged() { writing.requestPaint() }
+                    function onInsideChanged() { writing.requestPaint() }
+                }
+                onPaint: {
+                    var c = getContext("2d")
+                    c.reset()
+                    if (page.room || !page.scene || !canvas.view) return
+                    Painter.paint(c, page.scene, canvas.view, 0, "", "", {}, undefined, "writing")
                 }
             }
 

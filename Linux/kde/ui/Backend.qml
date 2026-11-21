@@ -328,6 +328,8 @@ QtObject {
     }
 
     function refresh() {
+        // With the feed the status report comes when it changes; asking again answers at once.
+        if (feeding) { revision = -1; ask(); return }
         var request = new XMLHttpRequest()
         request.onreadystatechange = function () {
             if (request.readyState !== XMLHttpRequest.DONE) return
@@ -347,6 +349,122 @@ QtObject {
         request.send()
     }
 
+    // MARK: The feed
+    //
+    // One request for everything that is read again and again (`GET /feed`): it names what to read and the hash of
+    // each answer it already has, the service holds it until something changed, and answers with only that. Before,
+    // each was read whole on a timer of its own: twenty requests every ten seconds on the Monitor page. A service
+    // from before the feed answers 404, and the timers below take over as they did.
+
+    // False for sample data, and once the service turns out not to have the feed.
+    property bool feeding: mock === ""
+    // What is read: by a name of the reader's choosing, { path, hash, done }. `done` gets the parsed answer.
+    property var feedSlots: ({})
+    // The revision the service last gave: it holds the next request until it has a newer one.
+    property int revision: -1
+    property var feedRequest: null
+    property real feedAsked: 0
+    // The newest history sample this has, in seconds, so the service sends only what came after.
+    property real historyUntil: 0
+
+    // Reads `path` through the feed under `name`, from now until `unwatch(name)`. Naming it again with another
+    // path reads that instead.
+    function watch(name, path, done) {
+        var slot = feedSlots[name]
+        if (slot && slot.path === path) { slot.done = done; return }
+        feedSlots[name] = { path: path, hash: "", done: done }
+        if (feeding && running) ask()
+    }
+    function unwatch(name) {
+        if (feedSlots[name] === undefined) return
+        delete feedSlots[name]
+    }
+
+    // The status report as the feed gives it: the history is only what is new, added to what is already here.
+    function takeStatus(report) {
+        var fresh = normalized(report).history || []
+        var kept = snapshot && snapshot.history ? snapshot.history : []
+        if (fresh.length > 0) {
+            var from = fresh[fresh.length - 1].time - 300
+            kept = kept.filter(function (sample) { return sample.time >= from && sample.time < fresh[0].time }).concat(fresh)
+            historyUntil = fresh[fresh.length - 1].time
+        }
+        report.history = kept
+        snapshot = report
+        connected = true
+        error = ""
+    }
+
+    function statusPath() { return "/status?history=1" + (historyUntil > 0 ? "&since=" + (historyUntil + 0.999) : "") }
+
+    function ask() {
+        if (!feeding || !running) return
+        if (feedRequest) { var old = feedRequest; feedRequest = null; old.abort() }
+        feedSlots["status"] = { path: statusPath(), hash: "", done: takeStatus }
+        var names = Object.keys(feedSlots), query = "r=" + revision + "&wait=10" + (watching ? "" : "&watch=0")
+        for (var i = 0; i < names.length; i++) {
+            query += "&p=" + encodeURIComponent(feedSlots[names[i]].path) + "&h=" + feedSlots[names[i]].hash
+        }
+        var request = new XMLHttpRequest()
+        feedRequest = request
+        feedAsked = Date.now()
+        request.onreadystatechange = function () {
+            if (request.readyState !== XMLHttpRequest.DONE || backend.feedRequest !== request) return
+            backend.feedRequest = null
+            if (request.status === 404 || request.status === 405) {
+                // A service from before the feed: the timers read everything, as they did.
+                backend.feeding = false
+                return
+            }
+            if (request.status === 200) {
+                try {
+                    var answer = JSON.parse(request.responseText)
+                    backend.revision = answer.revision
+                    for (var n = 0; n < answer.answers.length; n++) {
+                        var slot = backend.feedSlots[names[answer.answers[n].index]]
+                        if (!slot) continue
+                        slot.hash = answer.answers[n].hash
+                        slot.done(answer.answers[n].body)
+                    }
+                } catch (e) { backend.error = "The Tokenmeter service sent something unreadable." }
+            } else if (request.status !== 204) {
+                backend.connected = false
+                backend.error = "The Tokenmeter service isn't running."
+                backend.revision = -1
+                backend.historyUntil = 0
+                for (var name in backend.feedSlots) backend.feedSlots[name].hash = ""
+                feedPause.interval = 2000
+                feedPause.restart()
+                return
+            }
+            // Asked again at once, but never more than a few times a second whatever the service answers.
+            feedPause.interval = Math.max(1, 300 - (Date.now() - backend.feedAsked))
+            feedPause.restart()
+        }
+        request.open("GET", base + "/feed?" + query)
+        request.send()
+    }
+
+    property Timer feedPause: Timer { repeat: false; onTriggered: backend.ask() }
+    onRunningChanged: {
+        if (!feeding) return
+        if (running) { ask(); return }
+        feedPause.stop()
+        if (feedRequest) { var old = feedRequest; feedRequest = null; old.abort() }
+    }
+    onWatchingChanged: if (feeding && running) ask()
+    onFeedingChanged: if (feeding && running) ask()
+    Component.onCompleted: {
+        if (detailed) {
+            feedSlots["agents"] = { path: "/agents", hash: "", done: function (answer) { backend.agents = answer } }
+            feedSlots["details"] = { path: "/monitor", hash: "", done: function (answer) { backend.details = answer } }
+            feedSlots["machines"] = { path: "/machines", hash: "", done: function (answer) { backend.machines = answer.machines || [] } }
+            feedSlots["servers"] = { path: "/servers", hash: "", done: function (answer) { backend.serverList = answer.servers || [] } }
+            feedSlots["insights"] = { path: "/insights", hash: "", done: function (answer) { backend.insights = answer } }
+        }
+        if (feeding && running) ask()
+    }
+
     // Usage and engines change slowly; a look every half minute keeps the pages current.
     property Timer slowTimer: Timer {
         interval: 30000
@@ -356,10 +474,11 @@ QtObject {
         onTriggered: { backend.refreshUsage(); backend.refreshEngines() }
     }
 
-    // A request an agent is waiting on should show soon after it starts, and a finished one in its table.
+    // A request an agent is waiting on should show soon after it starts, and a finished one in its table. (Read by
+    // the feed where the service has it.)
     property Timer agentTimer: Timer {
         interval: 5000
-        running: backend.running && backend.detailed
+        running: backend.running && backend.detailed && !backend.feeding
         repeat: true
         triggeredOnStart: true
         onTriggered: { backend.refreshAgents(); backend.refreshDetails(); backend.refreshMachines(); backend.refreshServers(); backend.refreshInsights() }
@@ -367,7 +486,7 @@ QtObject {
 
     property Timer timer: Timer {
         interval: backend.interval
-        running: backend.running
+        running: backend.running && !backend.feeding
         repeat: true
         triggeredOnStart: true
         onTriggered: backend.refresh()

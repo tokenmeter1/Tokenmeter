@@ -78,7 +78,11 @@ enum TokenmeterService {
         networkFlag = network
         statusPort = port
         FleetStore.ownPort = port
-        let server = LocalServer { request in await StatusEndpoint.shared.respond(to: request) }
+        let server = LocalServer { request in
+            // The feed may hold its answer until there is news; everything else answers at once.
+            if request.path == "/feed", request.method.uppercased() == "GET" { return await StatusEndpoint.shared.feed(request) }
+            return await StatusEndpoint.shared.respond(to: request)
+        }
         do {
             try server.start(port: port, network: sharing)
         } catch {
@@ -140,7 +144,10 @@ enum TokenmeterService {
     @MainActor static func registerRoutes() {
         let endpoint = StatusEndpoint.shared
         endpoint.route("GET", "/status") { request in
-            LocalResponse(body: StatusReport.current(history: request.has(query: "history=1") || request.has(query: "history=true")).json())
+            // `since` (seconds since 1970) leaves out the samples a reader already has.
+            let since = request.value("since").flatMap(Double.init).map { Date(timeIntervalSince1970: $0) }
+            return LocalResponse(body: StatusReport.current(history: request.has(query: "history=1") || request.has(query: "history=true"),
+                                                            since: since).json())
         }
         endpoint.route("GET", "/metrics") { _ in
             LocalResponse(type: "text/plain; version=0.0.4; charset=utf-8", body: Data(StatusReport.current(history: false).prometheus().utf8))
