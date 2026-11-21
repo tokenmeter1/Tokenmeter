@@ -336,6 +336,10 @@ struct AgentSettings: View {
                     Text("No coding agent was found in its usual folder. Set one up below.").foregroundStyle(.secondary)
                 }
                 ForEach(here) { reporter in hereRow(reporter) }
+                Button("Connect an Agent…") {
+                    setup = AgentSetupTarget(agent: here.first?.id ?? reporters.first?.id ?? "claude-code", place: .here)
+                }
+                .buttonStyle(.borderedProminent)
             } header: {
                 Text("On This Mac")
             } footer: {
@@ -353,7 +357,7 @@ struct AgentSettings: View {
                         }
                     }
                 }
-                Button("Set Up an Agent Elsewhere…") {
+                Button("Connect an Agent Elsewhere…") {
                     setup = AgentSetupTarget(agent: here.first?.id ?? reporters.first?.id ?? "claude-code", place: .docker)
                 }
             } header: {
@@ -482,13 +486,22 @@ private struct AgentPill: View {
 /// Which agent the Set Up sheet opens on, and where it says the agent runs.
 struct AgentSetupTarget: Identifiable {
     enum Place: String, CaseIterable, Identifiable {
-        case folder, docker, remote
+        case here, folder, docker, remote
         var id: String { rawValue }
         var title: String {
             switch self {
+            case .here: return "On This Mac"
             case .folder: return "In Another Folder"
             case .docker: return "In a Docker Container"
             case .remote: return "In a VM or on Another Computer"
+            }
+        }
+        /// Where the agent calls the model from: another folder is still this Mac.
+        var connect: AgentConnect.Place {
+            switch self {
+            case .here, .folder: return .here
+            case .docker: return .docker
+            case .remote: return .remote
             }
         }
     }
@@ -497,8 +510,10 @@ struct AgentSetupTarget: Identifiable {
     var id: String { agent + "/" + place.rawValue }
 }
 
-/// Sets up an agent this Mac doesn't find in its usual folder: points Tokenmeter at another folder, or gives the
-/// two steps that install its reporter in a Docker container that shares Tokenmeter's folder.
+/// Connect an Agent: the model's address from where the agent runs (inside a container 127.0.0.1 is the container
+/// itself), the reporter that tells Tokenmeter who is calling (on this Mac, in another folder, in a Docker container
+/// that shares Tokenmeter's folder, or over the network from a VM), and live checks that turn green as each part
+/// arrives. Nothing is sent to test it.
 struct AgentSetupSheet: View {
     @State private var agentID: String
     @State private var place: AgentSetupTarget.Place
@@ -511,8 +526,14 @@ struct AgentSetupSheet: View {
     @State private var addresses: [String] = []
     @State private var address = ""
     @State private var key = ""
+    @State private var serverID = ""
+    @State private var watch = AgentConnect.Watch(opened: Date())
+    @State private var openedProxy: (id: String, created: Bool)?
+    @State private var proxyProblem = ""
     @ObservedObject private var elsewhere = ElsewhereStore.shared
     @ObservedObject private var endpoint = StatusEndpoint.shared
+    @ObservedObject private var monitor = EngineMonitor.shared
+    @ObservedObject private var proxies = ProxyStore.shared
     @Environment(\.dismiss) private var dismiss
     let changed: () -> Void
 
@@ -528,21 +549,28 @@ struct AgentSetupSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Set Up").font(.title3.bold())
+                Text("Connect an Agent").font(.title3.bold())
                 Picker("", selection: $agentID) {
                     ForEach(AgentReporter.all) { Text($0.title).tag($0.id) }
                 }
                 .labelsHidden().fixedSize()
             }
+            Text("One place for everything an agent needs: an address to call the model at, and a way to tell Tokenmeter who is calling.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text("Where does \(title) run?").font(.headline)
             Picker("", selection: $place) {
                 ForEach(AgentSetupTarget.Place.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden()
-            switch place {
-            case .folder: folderSteps
-            case .docker: dockerSteps
-            case .remote: remoteSteps
+            HStack(alignment: .top, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
+                    modelStep
+                    Divider()
+                    Text("Let it report who is calling").font(.headline)
+                    placeSteps
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                liveCheck.frame(width: 290)
             }
             Divider()
             HStack {
@@ -553,7 +581,7 @@ struct AgentSetupSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 640)
+        .frame(width: 940)
         // The sheet's window is sized once, from the size the view asks for when it is first shown. Without a
         // definite height the wrapping lines asked for less than they need, and on a Mac the first sheet came
         // up narrower than its content, cutting both edges off. Fixing the height to what the lines need at
@@ -568,6 +596,193 @@ struct AgentSetupSheet: View {
         }
         .onChange(of: agentID) { load() }
     }
+
+    @ViewBuilder private var placeSteps: some View {
+        switch place {
+        case .here: hereSteps
+        case .folder: folderSteps
+        case .docker: dockerSteps
+        case .remote: remoteSteps
+        }
+    }
+
+    // MARK: The model's address
+
+    private var servers: [AgentConnect.Server] {
+        _ = monitor.servers
+        return AgentConnect.servers()
+    }
+
+    private var server: AgentConnect.Server? {
+        let list: [AgentConnect.Server] = servers
+        return list.first { $0.id == serverID } ?? list.first
+    }
+
+    private var modelAddress: AgentConnect.Address? {
+        guard let server else { return nil }
+        return AgentConnect.address(place: place.connect, port: server.port, reach: server.reach, proxyPort: server.proxyPort,
+                                    proxyOpen: server.proxyOpen, addresses: AgentNetwork.addresses().filter { $0.first?.isNumber ?? false }, mac: true)
+    }
+
+    @ViewBuilder private var modelStep: some View {
+        Text("Point the agent at the model").font(.headline)
+        if servers.isEmpty {
+            Text("No model server is running on this Mac. Start one, and its address shows here.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        } else {
+            if servers.count > 1 {
+                Picker("Model", selection: Binding(get: { server?.id ?? "" }, set: { serverID = $0 })) {
+                    ForEach(servers, id: \.id) { Text($0.title).tag($0.id) }
+                }
+            }
+            if let address = modelAddress {
+                addressLines(address)
+            }
+            if place == .remote, let server, !server.proxyOpen {
+                Button("Open a Proxy to Other Computers") { openToGuests(server.port) }
+                    .help("Tokenmeter's proxy passes requests on to the model and answers the network, for a model that answers this Mac only.")
+            }
+            if openedProxy != nil {
+                HStack {
+                    Text("Tokenmeter's proxy now passes requests on to the model and answers other computers (it was this Mac only).")
+                        .font(.caption).foregroundStyle(Tone.green).fixedSize(horizontal: false, vertical: true)
+                    Button("Undo") { undoOpen() }
+                }
+            }
+            if !proxyProblem.isEmpty {
+                Text(proxyProblem).font(.caption).foregroundStyle(Tone.red)
+            }
+        }
+    }
+
+    @ViewBuilder private func addressLines(_ address: AgentConnect.Address) -> some View {
+        if !address.url.isEmpty {
+            Text(place == .docker ? "In the container, use this as the model's address:" : place == .remote ? "There, use this as the model's address:" : "Use this as the model's address (the base URL):")
+            CopyLine(text: address.url)
+        }
+        ForEach(address.alternatives, id: \.self) { CopyLine(text: $0) }
+        Text(address.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func openToGuests(_ port: Int) {
+        if let opened = AgentConnect.openToGuests(port: port) {
+            openedProxy = opened
+            proxyProblem = ""
+        } else {
+            proxyProblem = "No free port was found for a proxy in front of that model."
+        }
+    }
+
+    private func undoOpen() {
+        guard let openedProxy else { return }
+        AgentConnect.undoOpen(id: openedProxy.id, created: openedProxy.created)
+        self.openedProxy = nil
+    }
+
+    // MARK: Live checks
+
+    private func checks(now: Date) -> [AgentConnect.Check] {
+        guard let server else { return [] }
+        let connect: AgentConnect.Place = place.connect
+        let snapshot: ServerSnapshot? = monitor.servers.first { $0.id == server.id }
+        let reached: Bool = snapshot.map { watch.reached($0) } ?? false
+        var peer: (address: String, time: Date)?
+        if connect != .here, let proxyPort = server.proxyPort, let heard = proxies.peers[proxyPort], heard.time >= watch.opened { peer = heard }
+        let installed: Bool = reporter.map { $0.state == .installed || $0.state == .outdated } ?? false
+        var hello: (machine: String, time: Date)?
+        if connect != .here {
+            let recent: [ElsewhereAgent] = elsewhere.agents.filter { $0.agent == agentID && $0.setUp >= watch.opened.addingTimeInterval(-600) }
+            if let latest = recent.max(by: { $0.setUp < $1.setUp }) { hello = (latest.machine, latest.setUp) }
+        }
+        let named: Date? = AgentReportStore.shared.replies.last { $0.agent == agentID && $0.time >= watch.opened }?.time
+        return AgentConnect.checks(place: connect, agentTitle: title, port: server.port, reached: reached || peer != nil, peer: peer,
+                                   reporterInstalled: installed, hello: hello, named: named, now: now)
+    }
+
+    @ViewBuilder private var liveCheck: some View {
+        TimelineView(.periodic(from: .now, by: 2)) { context in
+            let list: [AgentConnect.Check] = checks(now: context.date)
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Live Check").font(.headline)
+                    if list.isEmpty {
+                        Text("Starts once a model is running.").foregroundStyle(.secondary)
+                    }
+                    ForEach(list.indices, id: \.self) { index in
+                        checkRow(list[index])
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+                if let hint = AgentConnect.hint(place: place.connect, checks: list) {
+                    hintBox(title: hint.title, text: hint.text)
+                }
+            }
+        }
+    }
+
+    private func checkRow(_ check: AgentConnect.Check) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: check.done ? "checkmark" : "circle.dotted")
+                .foregroundStyle(check.done ? Tone.green : Tone.amber)
+                .frame(width: 16)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(check.title).fixedSize(horizontal: false, vertical: true)
+                Text(check.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func hintBox(title: String, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.headline).foregroundStyle(Tone.amber)
+            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tone.amber.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tone.amber.opacity(0.45)))
+    }
+
+    // MARK: On this Mac
+
+    @ViewBuilder private var hereSteps: some View {
+        if let reporter, reporter.state != .agentMissing {
+            switch reporter.state {
+            case .installed:
+                Text("The reporter is installed in \(tilde(reporter.home.path)).")
+            case .outdated:
+                Text("The reporter in \(tilde(reporter.home.path)) is from an older Tokenmeter.")
+                Button("Update the Reporter") { installHere(reporter) }.buttonStyle(.borderedProminent)
+            default:
+                Text("Install the reporter in \(tilde(reporter.home.path)).")
+                Button("Install the Reporter") { installHere(reporter) }.buttonStyle(.borderedProminent)
+            }
+            Button("It Uses Another Folder…") { place = .folder }.buttonStyle(.link)
+        } else {
+            Text("\(title) isn't in its usual folder on this Mac.").fixedSize(horizontal: false, vertical: true)
+            Button("Choose Its Folder…") { place = .folder }
+        }
+        if !message.isEmpty {
+            Text(message).font(.caption).foregroundStyle(failed ? Tone.red : Tone.green).fixedSize(horizontal: false, vertical: true)
+        }
+        Text("Then restart \(title) and send it one prompt.").foregroundStyle(.secondary)
+    }
+
+    private func installHere(_ reporter: AgentReporter) {
+        do {
+            try reporter.install()
+            failed = false
+            message = "Installed. " + (reporter.afterInstall ?? "")
+        } catch {
+            failed = true
+            message = error.localizedDescription
+        }
+        changed()
+    }
+
+    private func tilde(_ path: String) -> String { path.replacingOccurrences(of: NSHomeDirectory(), with: "~") }
 
     private func load() {
         folder = reporter.map { $0.location == .usual && $0.state == .agentMissing ? "" : $0.home.path } ?? ""

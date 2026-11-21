@@ -1,0 +1,19 @@
+{
+  "servers" : [
+    { "id" : "llamacpp:8000", "title" : "Qwen3-Coder-30B-A3B-Q4_K_M · llama.cpp :8000", "port" : 8000, "reach" : "loopback", "proxyID" : "6A1F0C2E-3B7D-4E59-9C11-2D5F8A7B4C30", "proxyPort" : 8001, "proxyOpen" : true },
+    { "id" : "ollama:11434", "title" : "gpt-oss:20b · Ollama :11434", "port" : 11434, "reach" : "all", "proxyID" : null, "proxyPort" : null, "proxyOpen" : false }
+  ],
+  "server" : "llamacpp:8000",
+  "address" : {
+    "url" : "http://172.17.0.1:8001/v1",
+    "alternatives" : [ "http://host.docker.internal:8001/v1" ],
+    "note" : "Inside a container, 127.0.0.1 is the container itself, not this computer. host.docker.internal works too when the container was started with --add-host=host.docker.internal:host-gateway.",
+    "needsProxy" : false
+  },
+  "checks" : [
+    { "done" : true, "title" : "A request reached port 8001 from the container", "detail" : "from 172.17.0.2 · 12 seconds ago" },
+    { "done" : true, "title" : "The reporter is installed", "detail" : "it said hello as \"dev-box\" · 1 minute ago" },
+    { "done" : false, "title" : "Waiting for its first named request", "detail" : "shows here as soon as oh-my-pi answers a prompt" }
+  ],
+  "hint" : { "title" : "Reporter installed but no named request?", "text" : "Restart the agent so it loads the reporter, then send it one prompt." }
+}

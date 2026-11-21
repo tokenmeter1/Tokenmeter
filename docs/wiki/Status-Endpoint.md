@@ -19,7 +19,7 @@ It listens on `http://127.0.0.1:7733`:
 | `GET /agents/setup.py`, `GET /agents/kit` | The agent setup script and reporters, with the agents' key, for [an agent on a VM or another computer](Coding-Agents.md#agents-somewhere-else) |
 | `POST /mcp` | Tokenmeter's [MCP server](MCP-Server.md) for coding agents, to programs on this machine only |
 
-It is read-only (apart from agent reports, and the MCP server's Tuning Lab runs and task reports) and has no key for reading. Agent reports and the agent setup files from another machine need the key shown in Settings → Agents → Set Up (`Authorization: Bearer <key>`); reports from this machine need none.
+It is read-only (apart from agent reports, and the MCP server's Tuning Lab runs and task reports) and has no key for reading. Agent reports and the agent setup files from another machine need the key shown in Settings → Agents → Connect an Agent (`Authorization: Bearer <key>`); reports from this machine need none.
 
 ```sh
 curl -s http://127.0.0.1:7733/status | jq '.servers[] | {model, port}'

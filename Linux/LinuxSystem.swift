@@ -121,6 +121,34 @@ enum LinuxSystem {
         return ports
     }
 
+    /// The TCP ports listened on only on a loopback address (127.x.x.x, ::1, ::ffff:127.x.x.x), so that a Docker
+    /// container, a VM or another machine can't reach them. A port also listened on another address, or on all of
+    /// them, isn't one.
+    static func loopbackOnlyPorts() -> Set<Int> {
+        var loopback = Set<Int>(), open = Set<Int>()
+        for table in ["/proc/net/tcp", "/proc/net/tcp6"] {
+            for line in (text(table) ?? "").split(separator: "\n").dropFirst() {
+                let fields = line.split(separator: " ", omittingEmptySubsequences: true)
+                guard fields.count > 3, fields[3] == "0A" else { continue }
+                let parts = fields[1].split(separator: ":")
+                guard parts.count == 2, let port = Int(parts[1], radix: 16) else { continue }
+                if isLoopback(String(parts[0])) { loopback.insert(port) } else { open.insert(port) }
+            }
+        }
+        return loopback.subtracting(open)
+    }
+
+    /// Whether a /proc/net/tcp(6) address is a loopback one. The IPv4 address is four bytes in the machine's
+    /// order (little-endian: 127.0.0.1 is 0100007F); IPv6 is four such words.
+    static func isLoopback(_ hex: String) -> Bool {
+        if hex.count == 8 { return hex.uppercased().hasSuffix("7F") }
+        guard hex.count == 32 else { return false }
+        let upper = hex.uppercased()
+        if upper == "00000000000000000000000001000000" { return true }
+        // ::ffff:127.x.x.x
+        return upper.hasPrefix("0000000000000000FFFF0000") && upper.hasSuffix("7F")
+    }
+
     private static var ports: (set: Set<Int>, read: Date)?
 
     /// Every TCP port something on this machine listens on, whoever runs it. Read at most once a second, since

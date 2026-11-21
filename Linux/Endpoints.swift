@@ -237,6 +237,13 @@ extension TokenmeterService {
         }
 
         endpoint.route("GET", "/agents") { _ in json(AgentsAnswer()) }
+        // Connect an Agent: the model's address from where the agent runs, and the live checks.
+        // ?agent=<id>&place=<here|docker|remote>&server=<id>&opened=<seconds since 1970>
+        endpoint.route("GET", "/agents/connect") { request in
+            if let refusal = refusal(request) { return refusal }
+            return json(ConnectAnswer(agent: request.value("agent") ?? "", place: AgentConnect.Place(rawValue: request.value("place") ?? "") ?? .here,
+                                      server: request.value("server") ?? "", opened: request.value("opened").flatMap(Double.init) ?? Date().timeIntervalSince1970))
+        }
         endpoint.route("POST", "/agents") { request in
             if let refusal = refusal(request) { return refusal }
             let fields = request.fields
@@ -252,6 +259,16 @@ extension TokenmeterService {
                 return json(AgentsAnswer())
             case "newKey":
                 AgentNetwork.newKey()
+                return json(AgentsAnswer())
+            case "openToGuests":
+                // Tokenmeter's proxy in front of a model that answers this machine only, opened to containers and VMs.
+                guard let port = JSONValue.int(fields["port"]), let opened = AgentConnect.openToGuests(port: port) else {
+                    return .text("No free port was found for a proxy in front of that model.\n", code: 400)
+                }
+                struct Opened: Encodable { let id: String, created: Bool }
+                return json(Opened(id: opened.id, created: opened.created))
+            case "undoOpen":
+                AgentConnect.undoOpen(id: fields["proxy"] as? String ?? "", created: fields["created"] as? Bool ?? false)
                 return json(AgentsAnswer())
             default: break
             }
@@ -548,6 +565,58 @@ extension TokenmeterService {
             }
             waiting = store.waiting.filter { watched.contains($0.server) }.map(row)
             replies = store.replies.filter { watched.contains($0.server) }.suffix(8).reversed().map(row)
+        }
+    }
+
+    /// `GET /agents/connect`: Connect an Agent's servers, the address for the chosen one, and the live checks.
+    private struct ConnectAnswer: Encodable {
+        struct Hint: Encodable { let title: String, text: String }
+        let servers: [AgentConnect.Server]
+        let server: String
+        let address: AgentConnect.Address?
+        let checks: [AgentConnect.Check]
+        let hint: Hint?
+
+        @MainActor init(agent: String, place: AgentConnect.Place, server chosen: String, opened: Double) {
+            servers = AgentConnect.servers()
+            let picked = servers.first { $0.id == chosen } ?? servers.first
+            server = picked?.id ?? ""
+            let watch = Self.watch(opened)
+            let title = AgentReporter.all.first { $0.id == agent }?.title ?? "the agent"
+            let reporter = AgentReporter.all.first { $0.id == agent }
+            let installed = reporter.map { $0.state == .installed || $0.state == .outdated } ?? false
+            let hello = ElsewhereStore.shared.agents
+                .filter { $0.agent == agent && place != .here && max($0.setUp, $0.lastReport ?? .distantPast) >= watch.opened.addingTimeInterval(-600) }
+                .max { max($0.setUp, $0.lastReport ?? .distantPast) < max($1.setUp, $1.lastReport ?? .distantPast) }
+                .map { (machine: $0.machine, time: max($0.setUp, $0.lastReport ?? .distantPast)) }
+            let named = AgentReportStore.shared.replies.last { $0.agent == agent && $0.time >= watch.opened }?.time
+            guard let picked else {
+                address = nil
+                checks = []
+                hint = nil
+                return
+            }
+            address = AgentConnect.address(place: place, port: picked.port, reach: picked.reach, proxyPort: picked.proxyPort,
+                                           proxyOpen: picked.proxyOpen, addresses: AgentNetwork.addresses().filter { $0.first?.isNumber ?? false }, mac: false)
+            let snapshot = EngineMonitor.shared.servers.first { $0.id == picked.id }
+            let reached = snapshot.map(watch.reached) ?? false
+            // Through the proxy the far end is known; straight to the model, it isn't.
+            let peer = picked.proxyPort.flatMap { ProxyStore.shared.peers[$0] }.flatMap { $0.time >= watch.opened ? $0 : nil }
+            let port = place == .here || picked.reach != .loopback ? picked.port : picked.proxyPort ?? picked.port
+            checks = AgentConnect.checks(place: place, agentTitle: title, port: port, reached: reached || peer != nil, peer: place == .here ? nil : peer,
+                                         reporterInstalled: installed, hello: hello, named: named, now: Date())
+            hint = AgentConnect.hint(place: place, checks: checks).map { Hint(title: $0.title, text: $0.text) }
+        }
+
+        /// The watches of open Connect an Agent windows, by the moment they opened; an hour old, they are let go.
+        @MainActor private static var watches: [Double: AgentConnect.Watch] = [:]
+        @MainActor private static func watch(_ opened: Double) -> AgentConnect.Watch {
+            let now = Date().timeIntervalSince1970
+            watches = watches.filter { now - $0.key < 3600 }
+            if let watch = watches[opened] { return watch }
+            let watch = AgentConnect.Watch(opened: Date(timeIntervalSince1970: opened))
+            watches[opened] = watch
+            return watch
         }
     }
 

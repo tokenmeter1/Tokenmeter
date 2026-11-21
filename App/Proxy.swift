@@ -91,6 +91,9 @@ final class ProxyStore: ObservableObject {
     @Published private(set) var problems: [UUID: String] = [:]
     /// Who each proxy passed requests on for in the last day, in this run of Tokenmeter: the Topology page's lines.
     @Published private(set) var sightings: [ProxySighting] = []
+    /// The address each proxy's latest connection came from, and when, by listen port: Connect an Agent's
+    /// "a request reached the model from the container".
+    private(set) var peers: [Int: (address: String, time: Date)] = [:]
     #if canImport(Network)
     private var listeners: [UUID: NWListener] = [:]
     private let queue = DispatchQueue(label: "tokenmeter.proxy")
@@ -123,6 +126,9 @@ final class ProxyStore: ObservableObject {
         listen(route)
         return nil
     }
+
+    /// Notes where a connection to a proxy came from.
+    func heard(_ address: String, listenPort: Int) { peers[listenPort] = (address, Date()) }
 
     /// Notes that a proxy passed on a request from `client`.
     func saw(_ client: String, listenPort: Int, server: String, at: Date) {
@@ -182,6 +188,9 @@ final class ProxyStore: ObservableObject {
             }
             listener.newConnectionHandler = { [queue] connection in
                 if route.network, !Self.allows(connection.endpoint) { return connection.cancel() }
+                if let peer = Self.address(connection.endpoint) {
+                    Task { @MainActor in ProxyStore.shared.heard(peer, listenPort: route.listenPort) }
+                }
                 connection.start(queue: queue)
                 ProxyExchange(client: connection, route: route).readRequest(Data())
             }
@@ -190,6 +199,17 @@ final class ProxyStore: ObservableObject {
             problems[route.id] = nil
         } catch {
             problems[route.id] = "Port \(route.listenPort) can't be opened: \(error.localizedDescription)"
+        }
+    }
+
+    /// A connection's far end as an address, "172.17.0.2".
+    nonisolated private static func address(_ endpoint: NWEndpoint) -> String? {
+        guard case let .hostPort(host, _) = endpoint else { return nil }
+        switch host {
+        case .ipv4(let address): return "\(address)"
+        case .ipv6(let address): return address.asIPv4.map { "\($0)" } ?? "\(address)"
+        case .name(let name, _): return name
+        @unknown default: return nil
         }
     }
 
@@ -210,6 +230,8 @@ final class ProxyStore: ObservableObject {
         do {
             try listener.start(port: route.listenPort, network: route.network) { connection in
                 if route.network, !ProxyRoute.letsIn(connection.peer) { return connection.cancel() }
+                let peer = connection.peer
+                Task { @MainActor in ProxyStore.shared.heard(peer, listenPort: route.listenPort) }
                 ProxyExchange(client: connection, route: route).readRequest(Data())
             }
             listeners[route.id] = listener
