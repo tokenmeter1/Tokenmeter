@@ -36,6 +36,10 @@ That `swift` is the OpenStack client. See [Install on Linux](Install-Linux.md#2b
 
 ## Linux: the app says it can't reach the service
 
+While the service isn't running, the window shows **The Tokenmeter service isn't running** in place of its pages. **Start the Service** starts it (with systemd when Tokenmeter was installed that way, else in the background with its output in `~/.local/state/tokenmeter/service.log`), and **Start it when I log in** keeps it that way. Below, the last line of its log says why it stopped. When another program holds its port, it names that program and its process number. **Show the Log** shows the last 40 lines.
+
+The button needs the compiled window, which the Flatpak always has and `Linux/install.sh` builds when CMake, a C++ compiler and Qt 6's development files are there. Opened with Qt's `qml` tool, the screen gives the commands to copy instead. From a terminal:
+
 ```sh
 systemctl --user status tokenmeter
 journalctl --user -u tokenmeter -n 50

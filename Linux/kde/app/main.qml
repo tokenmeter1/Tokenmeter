@@ -64,6 +64,15 @@ ApplicationWindow {
     readonly property var kept: backend.mock === "" ? backend.keptSettings("Window", "geometry") : null
     property bool placed: false
 
+    // The service hasn't answered for a second and a half (see ServiceStopped).
+    property bool serviceDown: false
+    Timer {
+        running: !backend.connected && backend.error !== "" && !window.serviceDown
+        interval: 1500
+        onTriggered: window.serviceDown = true
+    }
+    Connections { target: backend; function onConnectedChanged() { if (backend.connected) window.serviceDown = false } }
+
     function keptGeometry() {
         if (!kept || kept.geometry === "") return null
         try { return JSON.parse(kept.geometry) } catch (e) { return null }
@@ -299,8 +308,11 @@ ApplicationWindow {
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: window.room.line }
         }
 
-        StackLayout {
+        Item {
             Layout.fillWidth: true; Layout.fillHeight: true
+
+        StackLayout {
+            anchors.fill: parent
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
             currentIndex: window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
@@ -374,6 +386,16 @@ ApplicationWindow {
             LazyPage { id: sessionsSlot; sourceComponent: SessionsPage { backend: window.service; active: sessionsSlot.current && window.shown } }
             LazyPage { id: labSlot; sourceComponent: LabPage { backend: window.service; active: labSlot.current && window.shown } }
             LazyPage { sourceComponent: InsightsPage { backend: window.service; onDoctorRequested: window.current = "server:here" } }
+        }
+
+        // In place of the pages while the service isn't running: they would all be empty. Shown once the service
+        // hasn't answered for a moment, so a restart doesn't flash it.
+        ServiceStopped {
+            anchors.fill: parent
+            backend: window.service
+            control: typeof serviceControl !== "undefined" ? serviceControl : null
+            visible: backend.mock === "" && window.serviceDown
+        }
         }
     }
 }

@@ -10,12 +10,14 @@
 #include <QIcon>
 #include <QLockFile>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 #include <QWindow>
 
 #include "onewindow.h"
+#include "service.h"
 #include "tray.h"
 
 int main(int argc, char *argv[])
@@ -71,6 +73,10 @@ int main(int argc, char *argv[])
     if (!arguments.contains(QStringLiteral("--mock"))
         && OneWindow::askOpenWindow(pageArgument >= 0 && pageArgument + 1 < arguments.size() ? arguments.at(pageArgument + 1) : QString()))
         return 0;
+
+    // The "service isn't running" screen starts the service and reads its log through this.
+    ServiceControl service;
+    engine.rootContext()->setContextProperty(QStringLiteral("serviceControl"), &service);
 
     // main.qml reads --page and --mock from the arguments, which it gets as they were given.
     engine.load(QUrl::fromLocalFile(page));
