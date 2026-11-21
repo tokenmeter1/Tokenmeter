@@ -27,9 +27,19 @@ The hooks (Claude Code, Codex, Copilot CLI, Vibe) run one small script, `~/.toke
 
 For an agent whose reporter can't time requests, or to see every request whatever the agent, [proxy mode](Proxy-Mode.md) times each request at the server's door, first token included.
 
+## Connect an Agent
+
+**Connect an Agent…** (Settings › Agents, on Linux Settings › Coding Agents) puts everything an agent needs in one place. Pick the agent and where it runs: **On This Computer** (On This Mac), **In a Docker Container**, or **On a VM or Another Computer**.
+
+1. **Point the agent at the model.** It shows the model's address to use as the agent's base URL from there. Inside a container, `127.0.0.1` is the container itself: on Linux the address is Docker's bridge (`172.17.0.1`), or `host.docker.internal` when the container was started with `--add-host=host.docker.internal:host-gateway`; on a Mac, `host.docker.internal`. A VM or another computer gets this computer's network addresses. On Linux, Tokenmeter also sees when the model listens on `127.0.0.1` only, which a container or VM can't reach, and offers to open its [proxy](Proxy-Mode.md) in front of the model to them, with **Undo**.
+2. **Let it report who is calling.** On this computer, install the reporter (or choose the agent's folder). In a container or a VM, the steps below.
+3. **Restart the agent and send it one prompt.**
+
+The **Live Check** beside the steps turns green as each part arrives: a request reached the model (through the proxy, with the address it came from), the reporter said hello, and the first request came in under the agent's name. When a check stays grey, the box below it says what to try. Nothing is sent to test it: Tokenmeter only watches what the agent sends anyway.
+
 ## Agents somewhere else
 
-**Set Up…** asks where the agent runs and shows the steps for each answer.
+Connect an Agent's second step, for each place:
 
 **In another folder.** Choose the agent's own folder, the one it uses instead of `~/.claude`, `~/.codex` and so on, and **Use This Folder and Install**. Tokenmeter remembers the folder for that agent and looks there from now on. The row's **…** menu changes it later or goes back to the usual folder. Claude Code, Codex, Copilot CLI and Vibe also say where their folder is through `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME` and `VIBE_HOME`; Tokenmeter reads those from your login shell, so an agent moved that way is found without choosing anything.
 
@@ -45,7 +55,7 @@ A VM that shares a folder with the host (UTM, Parallels, virtiofs and the like) 
 **On a VM or another computer.** Over the network, when no folder is shared:
 
 1. Switch on **Accept Agent Reports From Other Machines**. This opens the [status endpoint](Status-Endpoint.md) to your network (as Let Other Machines Read It does); reports and the setup files then need Tokenmeter's key.
-2. Pick the address the other machine reaches this one at (a VM usually reaches its host at its bridge address, such as 192.168.64.1 in UTM or 192.168.122.1 with libvirt), and run the command Set Up shows there:
+2. Pick the address the other machine reaches this one at (a VM usually reaches its host at its bridge address, such as 192.168.64.1 in UTM or 192.168.122.1 with libvirt), and run the command Connect an Agent shows there:
    `curl -fsS 'http://192.168.1.30:7733/agents/setup.py?key=…' | python3 - install claude-code`
 
 The script comes from Tokenmeter with its address and key written in. It downloads the reporter, installs it, and has every reporter on that machine post its reports to Tokenmeter instead of writing a file. Nothing else is installed there; it needs python3 and curl. **New Key** makes a new key, and machines set up with the old one stop being heard until they are set up again.

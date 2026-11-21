@@ -241,6 +241,9 @@ enum SystemProcess {
     static func listener(_ port: Int) -> Int32 { listeners()[port] ?? 0 }
     /// Every TCP port listened on, where the system tells at little cost (Linux); nil on a Mac.
     static func listeningPorts() -> Set<Int>? { nil }
+    /// The TCP ports listened on by this machine only (127.0.0.1 or ::1), out of reach of containers and VMs; nil
+    /// where it can't be told at little cost (a Mac).
+    static func loopbackOnlyPorts() -> Set<Int>? { nil }
 
     /// The Unix sockets a process is bound to and the files it has open, by path.
     static func openPaths(_ pid: Int32) -> [String] {
@@ -318,6 +321,7 @@ enum SystemProcess {
     static func listeners() -> [Int: Int32] { LinuxSystem.listeners() }
     static func listener(_ port: Int) -> Int32 { listeners()[port] ?? 0 }
     static func listeningPorts() -> Set<Int>? { LinuxSystem.listeningPorts() }
+    static func loopbackOnlyPorts() -> Set<Int>? { LinuxSystem.loopbackOnlyPorts() }
     static func openPaths(_ pid: Int32) -> [String] { LinuxSystem.openPaths(pid) }
     static func usage(_ pid: Int32) -> String { LinuxSystem.usage(pid) }
     static func stats(_ pid: Int32) -> (cpu: Double, memoryGB: Double)? { LinuxSystem.stats(pid) }

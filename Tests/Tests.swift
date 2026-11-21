@@ -34,6 +34,7 @@ enum Tests {
         journal()
         saver()
         footprint()
+        agentConnect()
         #if os(Linux)
         feedAnswers()
         #endif
