@@ -192,7 +192,11 @@ jobs:
         run: sh Linux/tests/machines.sh .build/release/tokenmeter
       - name: The idle service stays within its budget
         # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
-        run: sh Linux/tests/idle-budget.sh .build/release/tokenmeter
+        # The stand-in engines of the steps above are stopped first: with them it has work to do.
+        run: |
+          pkill -f 'Linux/tests/fake_' || true
+          sleep 2
+          sh Linux/tests/idle-budget.sh .build/release/tokenmeter
       - name: The KDE app rests when nothing changes
         # Opens each page with sample data and counts the frames drawn while it stands still.
         run: |
