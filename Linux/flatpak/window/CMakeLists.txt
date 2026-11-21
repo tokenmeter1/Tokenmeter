@@ -12,7 +12,7 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Network DBus Qml Quick)
 set(TOKENMETER_ID "io.github.tokenmeter1.tokenmeter" CACHE STRING "Name of the .desktop file and icon")
 set(TOKENMETER_QML_PATH "${CMAKE_INSTALL_PREFIX}/share/tokenmeter/app/main.qml" CACHE STRING "The window's main.qml")
 
-add_executable(tokenmeter-window main.cpp onewindow.cpp onewindow.h tray.cpp tray.h)
+add_executable(tokenmeter-window main.cpp onewindow.cpp onewindow.h service.cpp service.h tray.cpp tray.h)
 target_compile_definitions(tokenmeter-window PRIVATE TOKENMETER_ID="${TOKENMETER_ID}" TOKENMETER_QML="${TOKENMETER_QML_PATH}")
 target_link_libraries(tokenmeter-window PRIVATE Qt6::Widgets Qt6::Network Qt6::DBus Qt6::Qml Qt6::Quick)
 install(TARGETS tokenmeter-window RUNTIME DESTINATION bin)

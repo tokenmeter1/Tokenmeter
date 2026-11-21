@@ -56,4 +56,9 @@ if [ "${1:-}" != "--tray" ]; then
     fi
 fi
 
+# The window's "service isn't running" screen starts the service the same way (see window/service.cpp).
+if files=$(host_files); then
+    export TOKENMETER_START_COMMAND="flatpak-spawn --host sh '$files/share/tokenmeter/host-setup.sh' '$files' '$version'"
+fi
+
 exec tokenmeter-window "$@"
