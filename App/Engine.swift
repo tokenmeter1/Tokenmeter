@@ -399,6 +399,61 @@ struct PollBackoff {
     mutating func keep(_ keys: Set<String>) { misses = misses.filter { keys.contains($0.key) } }
 }
 
+/// What an engine remembers about the ports on this machine where it looks for its server, so it stops asking
+/// the ones that can't be its own: a port another engine's server (or something else altogether) answers on is
+/// asked again after a minute, and a port nothing listens on every half minute. Without it every engine asked
+/// every default port on every refresh, and each server was asked by all the engines ahead of its own.
+struct PortMemory {
+    /// How long a port that answers as something else is left alone, after two answers in a row.
+    static let otherFor: TimeInterval = 60
+    /// How long a port nothing listens on is left alone. It is still asked now and then: a port forwarded into a
+    /// container by the firewall answers without showing in the kernel's list.
+    static let silentFor: TimeInterval = 30
+
+    private var next: [Int: Date] = [:]
+    private var others: [Int: Int] = [:]
+    /// Ports that answered as this engine's while the kernel didn't list them.
+    private var unlisted: Set<Int> = []
+    private var listening: Set<Int>?
+
+    func isDue(_ port: Int, now: Date = Date()) -> Bool { next[port].map { now >= $0 } ?? true }
+
+    /// The ports listened on now, where the system tells (nil on a Mac). A port that started or stopped being
+    /// listened on is asked at once: a server just started there, or another took its place.
+    mutating func see(listening now: Set<Int>?) {
+        if let now, let before = listening {
+            for port in now.symmetricDifference(before) { next[port] = nil; others[port] = nil }
+        }
+        listening = now
+    }
+
+    /// What the port answered: as this engine's server, as something else, or not at all.
+    mutating func note(_ port: Int, reachable: Bool, identified: Bool, now: Date = Date()) {
+        if identified {
+            next[port] = nil
+            others[port] = nil
+            if listening?.contains(port) == false { unlisted.insert(port) }
+        } else if reachable {
+            // A server that is starting may answer oddly at first, so the first two answers are free.
+            others[port, default: 0] += 1
+            next[port] = others[port]! > 2 ? now.addingTimeInterval(Self.otherFor) : nil
+        } else if let listening, !listening.contains(port), !unlisted.contains(port) {
+            others[port] = nil
+            next[port] = now.addingTimeInterval(Self.silentFor)
+        } else {
+            others[port] = nil
+            next[port] = nil
+        }
+    }
+
+    /// Forgets ports that are no longer looked at.
+    mutating func keep(_ ports: Set<Int>) {
+        next = next.filter { ports.contains($0.key) }
+        others = others.filter { ports.contains($0.key) }
+        unlisted.formIntersection(ports)
+    }
+}
+
 /// Helpers for engines that speak the OpenAI-compatible HTTP API most local servers expose.
 enum OpenAICompatible {
     /// The first model id `GET /v1/models` lists, or nil when the server doesn't answer.

@@ -329,7 +329,7 @@ final class ActivityStore: ObservableObject {
         days[day, default: [:]][server.placeKey] = entry
         guard pendingSave == nil else { return }
         pendingSave = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            try? await Task.sleep(nanoseconds: UInt64(Saver.interval) * 1_000_000_000)
             self?.save(wait: false)
         }
     }
@@ -339,9 +339,10 @@ final class ActivityStore: ObservableObject {
         pendingSave?.cancel()
         pendingSave = nil
         saved += 1
-        guard let data = try? JSONEncoder().encode(days) else { return }
+        let days = SendableBox(days)
         let url = Self.url
-        let write: @Sendable () -> Void = { _ = try? data.write(to: url, options: .atomic) }
+        // Encoded where it is written, off the main thread.
+        let write: @Sendable () -> Void = { if let data = try? JSONEncoder().encode(days.value) { try? data.write(to: url, options: .atomic) } }
         if wait { Self.writer.sync(execute: write) } else { Self.writer.async(execute: write) }
     }
 }

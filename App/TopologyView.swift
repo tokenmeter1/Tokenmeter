@@ -126,28 +126,47 @@ struct TopologyView: View {
         .frame(width: width, height: map.height * k, alignment: .topLeading)
     }
 
+    // In steps with their types written out: as one expression the Mac compiler ran out of time checking it.
     private func box(_ node: TopologyMap.Node, k: Double) -> some View {
-        let engine = node.kind == "engine", proxy = node.kind == "proxy"
-        return HStack(spacing: 8 * k) {
+        let engine: Bool = node.kind == "engine", proxy: Bool = node.kind == "proxy"
+        let lit: Bool = hovered == node.id && engine
+        let fill: Color = (proxy ? RoomColors.blue : RoomColors.ink).opacity(lit ? 0.1 : 0.05)
+        let edge: Color = proxy ? RoomColors.blue.opacity(0.6) : RoomColors.ink.opacity(0.16)
+        let shape = RoundedRectangle(cornerRadius: 8)
+        let width: CGFloat = CGFloat(node.width * k), height: CGFloat = CGFloat(TopologyMap.box * k)
+        let tip: String = node.title + "\n" + node.detail
+        return boxContent(node, k: k, engine: engine)
+            .padding(.horizontal, CGFloat(10 * k))
+            .frame(width: width, height: height)
+            .background(fill, in: shape)
+            .overlay(shape.stroke(edge))
+            .opacity(node.dim ? 0.55 : 1)
+            .help(tip)
+            .onHover { inside in hover(node.id, inside) }
+            .onTapGesture { if engine { open(node.id) } }
+    }
+
+    private func boxContent(_ node: TopologyMap.Node, k: Double, engine: Bool) -> some View {
+        HStack(spacing: CGFloat(8 * k)) {
             if engine { Circle().fill(color(node.tone)).frame(width: 8, height: 8) }
             VStack(alignment: .leading, spacing: 1) {
-                Text(node.title).font(.system(size: 12 * k, weight: .semibold)).foregroundStyle(RoomColors.ink).lineLimit(1).truncationMode(.middle)
-                Text(node.detail).font(.system(size: 10 * k)).foregroundStyle(RoomColors.muted).lineLimit(1)
+                Text(node.title).font(.system(size: CGFloat(12 * k), weight: .semibold)).foregroundStyle(RoomColors.ink).lineLimit(1).truncationMode(.middle)
+                Text(node.detail).font(.system(size: CGFloat(10 * k))).foregroundStyle(RoomColors.muted).lineLimit(1)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10 * k)
-        .frame(width: node.width * k, height: TopologyMap.box * k)
-        .background((proxy ? RoomColors.blue : RoomColors.ink).opacity(hovered == node.id && engine ? 0.1 : 0.05), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(proxy ? RoomColors.blue.opacity(0.6) : RoomColors.ink.opacity(0.16)))
-        .opacity(node.dim ? 0.55 : 1)
-        .help(node.title + "\n" + node.detail)
-        .onHover { inside in hovered = inside ? node.id : (hovered == node.id ? nil : hovered) }
-        .onTapGesture {
-            guard engine else { return }
-            let parts = node.id.split(separator: "|", omittingEmptySubsequences: false)
-            if parts.count > 1 { AppStore.shared.server = String(parts[1]) }
-        }
+    }
+
+    private func hover(_ id: String, _ inside: Bool) {
+        if inside { hovered = id } else if hovered == id { hovered = nil }
+    }
+
+    /// An engine's box opens its server's page: the id is "engine|<server>|…".
+    private func open(_ id: String) {
+        let parts: [Substring] = id.split(separator: "|", omittingEmptySubsequences: false)
+        guard parts.count > 1 else { return }
+        let server: String = String(parts[1])
+        AppStore.shared.server = server
     }
 
     private func color(_ tone: String) -> Color { RoomColors.of(tone) }

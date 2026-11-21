@@ -111,7 +111,7 @@ systemctl --user restart tokenmeter
 journalctl --user -u tokenmeter
 ```
 
-Usage history lives in `~/.local/share/Tokenmeter`. Tokens are counted while the service runs.
+Usage history lives in `~/.local/share/Tokenmeter`. Tokens are counted while the service runs. The history is written once a minute and when the service stops; in between, each finished request is a line in `usage.journal` there, so a crash loses nothing and the next start adds those lines back.
 
 ## Where the figures come from on Linux
 

@@ -590,14 +590,14 @@ final class GizmoStore: ObservableObject {
         if ledger.currentStreak > 0 { state.lastStreak = ledger.currentStreak }
 
         if let best = reactions.max(by: { $0.0.priority < $1.0.priority }) { say(best.0, best.1) }
-        save()
+        saveLater()
     }
 
     private func checkQuiet() {
         guard let last = state.lastActivity, Date().timeIntervalSince(last) > Self.quiet,
               state.speech?.trigger != .inactivity else { return }
         say(.inactivity)
-        save()
+        saveLater()
     }
 
     /// Says a line for `trigger`, unless Gizmo is in the middle of something more important.
@@ -664,7 +664,13 @@ final class GizmoStore: ObservableObject {
         }
     }
 
+    /// On disk within a few seconds, off the main thread; several changes close together are one write.
     private func save() {
-        if let data = try? JSONEncoder().encode(state) { try? data.write(to: Self.url, options: .atomic) }
+        Saver.shared.schedule(Self.url, within: 5) { [weak self] in self?.state }
+    }
+
+    /// The same for what changes by itself while a model works, which can wait for the once-a-minute save.
+    private func saveLater() {
+        Saver.shared.schedule(Self.url) { [weak self] in self?.state }
     }
 }

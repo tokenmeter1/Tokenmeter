@@ -154,6 +154,7 @@ class HTTPEngine: InferenceEngine {
     private var candidates: (list: [LocalCandidate], read: Date)?
     private var polls = 0
     private var backoff = PollBackoff()
+    private var ports = PortMemory()
 
     init(kind: EngineKind) { self.kind = kind }
 
@@ -184,15 +185,23 @@ class HTTPEngine: InferenceEngine {
         // A saved server that keeps not answering is asked less often; meanwhile it shows as not answering.
         func backoffKey(_ target: EngineTarget) -> String { "\(target.key)@\(target.address)" }
         backoff.keep(Set(targets.map(backoffKey)))
-        let due = targets.filter { !$0.isSaved || backoff.isDue(backoffKey($0)) }
+        // A port on this machine that can't be this engine's server now is left alone for a while.
+        let found = targets.filter { !$0.isSaved }
+        ports.keep(Set(found.map(\.port)))
+        ports.see(listening: found.isEmpty ? nil : await Task.detached { SystemProcess.listeningPorts() }.value)
+        let due = targets.filter { $0.isSaved ? backoff.isDue(backoffKey($0)) : ports.isDue($0.port) }
         var results = await withTaskGroup(of: (String, EngineReading).self) { group in
             for target in due { group.addTask { (target.key, await self.read(target)) } }
             var results: [String: EngineReading] = [:]
             for await (key, reading) in group { results[key] = reading }
             return results
         }
-        for target in targets where target.isSaved {
-            if let reading = results[target.key] {
+        for target in targets {
+            if !target.isSaved {
+                if let reading = results[target.key] {
+                    ports.note(target.port, reachable: reading.reachable, identified: reading.identified || (reading.denied && target.vouched))
+                }
+            } else if let reading = results[target.key] {
                 backoff.note(backoffKey(target), answered: reading.reachable)
             } else {
                 results[target.key] = EngineReading()
@@ -214,13 +223,13 @@ class HTTPEngine: InferenceEngine {
         }
 
         var result: [ServerSnapshot] = []
-        var ports: Set<Int> = []
+        var owned: Set<Int> = []
         for target in targets {
             guard var reading = results[target.key] else { continue }
             if reading.denied && target.vouched { reading.identified = true }
             // A server found on this Mac shows only while it answers like this engine; saved ones show offline too.
             if !target.isSaved && !reading.identified { continue }
-            if target.isLocal && reading.identified { ports.insert(target.port); ports.formUnion(reading.ownedPorts) }
+            if target.isLocal && reading.identified { owned.insert(target.port); owned.formUnion(reading.ownedPorts) }
             guard reading.identified, !reading.perModel.isEmpty else {
                 if reading.identified { update(&reading, for: target, state: target.key) }
                 result.append(snapshot(for: target, reading: reading))
@@ -236,7 +245,7 @@ class HTTPEngine: InferenceEngine {
                 result.append(card)
             }
         }
-        localPorts = ports
+        localPorts = owned
         // By port, then each server's models in the order it lists them.
         snapshots = result.enumerated().sorted { ($0.element.port, $0.offset) < ($1.element.port, $1.offset) }.map(\.element)
     }
