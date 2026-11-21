@@ -52,6 +52,10 @@ enum TokenmeterService {
             index += 1
         }
 
+        // What it prints may have nowhere to go: started from a terminal that has closed, or piped to a reader that
+        // has finished. Writing there must not stop the service.
+        signal(SIGPIPE, SIG_IGN)
+
         // Saves what is counted before stopping, as the Mac app does when it quits.
         for number in [SIGINT, SIGTERM] {
             signal(number, SIG_IGN)
