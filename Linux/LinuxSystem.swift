@@ -121,6 +121,20 @@ enum LinuxSystem {
         return ports
     }
 
+    /// Whether the service starts when this user logs in: its systemd user unit is enabled (Linux/install.sh and
+    /// the Flatpak's setup install one), or there is an autostart entry for it, which the window writes where
+    /// there is no systemd (see Linux/flatpak/window/service.cpp).
+    static func startsAtLogin(environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
+        let home = environment["HOME"] ?? NSHomeDirectory()
+        let config = environment["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? home + "/.config"
+        for wants in ["default.target.wants", "graphical-session.target.wants"] {
+            let link = config + "/systemd/user/" + wants + "/tokenmeter.service"
+            if (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) != nil || FileManager.default.fileExists(atPath: link) { return true }
+        }
+        guard let entry = try? String(contentsOfFile: config + "/autostart/tokenmeter-service.desktop", encoding: .utf8) else { return false }
+        return !entry.contains("Hidden=true")
+    }
+
     /// The TCP ports listened on only on a loopback address (127.x.x.x, ::1, ::ffff:127.x.x.x), so that a Docker
     /// container, a VM or another machine can't reach them. A port also listened on another address, or on all of
     /// them, isn't one.

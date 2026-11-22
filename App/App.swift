@@ -86,6 +86,8 @@ struct MainWindow: View {
             }
         }
         .frame(minWidth: 1000, minHeight: 680)
+        // ⌘K: find any model, machine, page, setting or action.
+        .overlay { CommandPaletteOverlay() }
         .alert("Tokenmeter", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button("OK") { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
@@ -119,9 +121,14 @@ struct MainWindow: View {
             }
             // The app's version, from its Info.plist (build-library-app.sh writes it; StatusReport.releaseVersion
             // where there is none), the same one Settings and the status JSON give.
-            Text("Tokenmeter \(StatusReport.appVersion)")
-                .font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
-                .textSelection(.enabled)
+            // Beside it, the search glass that opens the command palette (⌘K).
+            HStack(spacing: 6) {
+                Text("Tokenmeter \(StatusReport.appVersion)")
+                    .font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
+                    .textSelection(.enabled)
+                Spacer(minLength: 4)
+                PaletteButton()
+            }
         }.padding(12)
     }
 }
@@ -334,8 +341,11 @@ struct TokenmeterApp: App {
             // Settings is a page of the main window, so ⌘, opens it there.
             CommandGroup(replacing: .appSettings) { OpenSettingsButton() }
             CommandMenu("Go") {
+                Button("Search…") { AppStore.shared.paletteOpen.toggle() }
+                    .keyboardShortcut("k", modifiers: .command)
+                Divider()
                 ForEach(Array(Page.allCases.enumerated()), id: \.element) { index, page in
-                    Button(page.title) { AppStore.shared.page = page }
+                    Button(page.title) { AppStore.shared.paletteOpen = false; AppStore.shared.page = page }
                         .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
                 }
             }

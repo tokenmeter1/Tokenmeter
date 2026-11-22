@@ -35,6 +35,8 @@ enum Tests {
         saver()
         footprint()
         agentConnect()
+        setupChecklist()
+        commandPalette()
         #if os(Linux)
         feedAnswers()
         #endif

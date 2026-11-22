@@ -17,6 +17,8 @@ It listens on `http://127.0.0.1:7733`:
 | `GET /machine/history` | The Servers page's charts: five minutes of every refresh (`recent`) and a day of one point a minute (`minutes`). `?since=` and `?minutesSince=` (seconds since 1970) send only newer points |
 | `POST /v1/agent-reports` | Takes [coding-agent reports](Coding-Agents.md); from another machine only with the agents' key, while Accept Agent Reports From Other Machines is on |
 | `GET /agents/setup.py`, `GET /agents/kit` | The agent setup script and reporters, with the agents' key, for [an agent on a VM or another computer](Coding-Agents.md#agents-somewhere-else) |
+| `GET /setup`, `POST /setup` | On Linux, the Monitor's Getting set up checklist: its five steps, how many are done, whether it shows and Gizmo's line. `POST` `{"shown": false}` hides it, `{"shown": true}` brings it back |
+| `GET /palette?q=` | On Linux, the command palette's matches for what was typed: models, machines, actions, pages and settings, best first in each section |
 | `POST /mcp` | Tokenmeter's [MCP server](MCP-Server.md) for coding agents, to programs on this machine only |
 
 It is read-only (apart from agent reports, and the MCP server's Tuning Lab runs and task reports) and has no key for reading. Agent reports and the agent setup files from another machine need the key shown in Settings → Agents → Connect an Agent (`Authorization: Bearer <key>`); reports from this machine need none.

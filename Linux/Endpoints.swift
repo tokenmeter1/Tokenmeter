@@ -206,6 +206,24 @@ extension TokenmeterService {
             return json(SettingsAnswer())
         }
 
+        // Getting set up: the Monitor's checklist (see SetupChecklist). The window passes `login=1` or `login=0`
+        // when it knows better than the files whether the service starts at login (it asks systemd itself).
+        endpoint.route("GET", "/setup") { request in
+            json(SetupChecklist.current(platform: .linux, startsAtLogin: request.value("login").map { $0 == "1" } ?? LinuxSystem.startsAtLogin()))
+        }
+        // {"shown": false} hides it (its Hide button), {"shown": true} brings it back (Settings, the command palette).
+        endpoint.route("POST", "/setup") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let shown = request.fields["shown"] as? Bool else { return .text("Send JSON with shown: true or false.\n", code: 400) }
+            SetupChecklist.show(shown)
+            Prefs.defaults.synchronize()
+            return json(SetupChecklist.current(platform: .linux, startsAtLogin: request.value("login").map { $0 == "1" } ?? LinuxSystem.startsAtLogin()))
+        }
+        // The command palette's matches for what was typed (`q`), best first in each section (see CommandPalette).
+        endpoint.route("GET", "/palette") { request in
+            json(PaletteAnswer(items: CommandPalette.search(request.value("q") ?? "", platform: .linux)))
+        }
+
         endpoint.route("GET", "/proxies") { _ in json(ProxiesAnswer()) }
         endpoint.route("POST", "/proxies") { request in
             if let refusal = refusal(request) { return refusal }
@@ -394,6 +412,10 @@ extension TokenmeterService {
 
     /// `GET /settings`: which alerts are on, whether this desktop can show them, and who can read the status
     /// endpoint.
+    private struct PaletteAnswer: Encodable {
+        let items: [CommandPalette.Item]
+    }
+
     private struct SettingsAnswer: Encodable {
         let alertServerDown: Bool, alertMemoryPressure: Bool, alertSwapGrowth: Bool
         let alertTooHot: Bool, alertDiskFull: Bool, alertMachineOffline: Bool

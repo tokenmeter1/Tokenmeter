@@ -156,6 +156,87 @@ ApplicationWindow {
         }
     }
 
+    // The window's way to start the service (Linux/flatpak/window/service.cpp); null when run without it.
+    readonly property var control: typeof serviceControl !== "undefined" ? serviceControl : null
+
+    // Does an action of the command palette or the Getting set up card (see App/CommandPalette.swift).
+    function perform(action) {
+        var colon = action.indexOf(":")
+        var kind = colon < 0 ? action : action.slice(0, colon), rest = colon < 0 ? "" : action.slice(colon + 1)
+        switch (kind) {
+        case "page": current = rest; break
+        case "server": current = "server:" + rest; break
+        case "engine": current = rest; break
+        case "settings":
+            current = "settings"; settingsSlot.active = true
+            Qt.callLater(function () { settingsSlot.item.reveal(rest) })
+            break
+        case "connect-agent":
+            current = "settings"; settingsSlot.active = true
+            Qt.callLater(function () { settingsSlot.item.connectAgent() })
+            break
+        case "add-engine":
+            current = "engines"; enginesSlot.active = true
+            Qt.callLater(function () { enginesSlot.item.addEngine() })
+            break
+        case "lab":
+            labSlot.active = true; labSlot.item.server = rest; current = "lab"
+            break
+        case "copy":
+            clipboard.text = rest; clipboard.selectAll(); clipboard.copy()
+            toast.say("Copied " + rest)
+            break
+        case "login":
+            if (control && control.canStartAtLogin) { control.start(true); toast.say("The service now starts when you log in.") }
+            break
+        case "setup":
+            backend.send("POST", "/setup", { shown: true }, function () { if (monitorSlot.item) monitorSlot.item.reloadSetup() })
+            current = "monitor"
+            break
+        }
+    }
+
+    // Ctrl K opens the command palette; Ctrl 1 to 9 open the pages in the sidebar's order (Settings is 9), as
+    // ⌘1 to ⌘9 do on the Mac.
+    Shortcut { sequence: "Ctrl+K"; context: Qt.ApplicationShortcut; onActivated: commandPalette.opened ? commandPalette.close() : commandPalette.open() }
+    readonly property var numbered: ["monitor", "insights", "usage", "performance", "sessions", "lab", "room", "gizmo", "settings"]
+    Instantiator {
+        model: 9
+        delegate: Shortcut {
+            sequence: "Ctrl+" + (index + 1)
+            context: Qt.ApplicationShortcut
+            onActivated: { commandPalette.close(); window.current = window.numbered[index] }
+        }
+    }
+
+    CommandPalette {
+        id: commandPalette
+        parent: Overlay.overlay
+        backend: window.service
+        unavailable: window.control && window.control.canStartAtLogin ? [] : ["login"]
+        onChosen: function (item) { window.perform(item.action) }
+    }
+
+    // For "Copy the API address of …".
+    TextEdit { id: clipboard; visible: false }
+
+    // A line at the bottom of the window for a moment, after a copy.
+    Rectangle {
+        id: toast
+        parent: Overlay.overlay
+        z: 10
+        function say(text) { words.text = text; opacity = 1; hideToast.restart() }
+        opacity: 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+        y: parent ? parent.height - height - 24 : 0
+        width: words.implicitWidth + 28; height: 32; radius: 8
+        color: window.room.raised; border.color: window.room.line
+        Label { id: words; anchors.centerIn: parent; color: window.room.ink; font.pixelSize: 12 }
+        Timer { id: hideToast; interval: 2200; onTriggered: toast.opacity = 0 }
+    }
+
     component SidebarRow: ItemDelegate {
         property string page
         width: ListView.view ? ListView.view.width : parent.width
@@ -297,12 +378,37 @@ ApplicationWindow {
                         }
                     }
                 }
-                // The version the service reports (StatusReport.releaseVersion, the same one Settings shows).
-                Label {
-                    visible: text !== ""
-                    Layout.leftMargin: 14; Layout.bottomMargin: 12; Layout.topMargin: -6
-                    font.pixelSize: 10; color: window.room.muted
-                    text: backend.snapshot && backend.snapshot.version ? "Tokenmeter " + backend.snapshot.version : ""
+                // The version the service reports (StatusReport.releaseVersion, the same one Settings shows), and
+                // beside it the search glass that opens the command palette (Ctrl K).
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14; Layout.rightMargin: 10; Layout.bottomMargin: 8; Layout.topMargin: -8
+                    spacing: 6
+                    Label {
+                        Layout.fillWidth: true
+                        font.pixelSize: 10; color: window.room.muted
+                        text: backend.snapshot && backend.snapshot.version ? "Tokenmeter " + backend.snapshot.version : ""
+                    }
+                    ToolButton {
+                        id: searchGlass
+                        implicitHeight: 26
+                        leftPadding: 8; rightPadding: 8
+                        onClicked: commandPalette.open()
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 400
+                        ToolTip.text: "Search models, machines, pages, settings and actions (Ctrl K)"
+                        Accessible.name: "Search"
+                        contentItem: RowLayout {
+                            spacing: 6
+                            SidebarIcon { name: "search"; color: searchGlass.hovered ? window.room.ink : window.room.accent; Layout.preferredWidth: 14; Layout.preferredHeight: 14 }
+                            Label { text: "Ctrl K"; font.pixelSize: 10; color: window.room.muted }
+                        }
+                        background: Rectangle {
+                            radius: 6
+                            color: searchGlass.hovered ? Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.08) : "transparent"
+                            border.color: window.room.line
+                        }
+                    }
                 }
             }
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: window.room.line }
@@ -319,7 +425,12 @@ ApplicationWindow {
             // Each page is built the first time it is opened (LazyPage), so the window opens with one page, not thirteen.
             LazyPage {
                 id: monitorSlot
-                sourceComponent: MonitorPage { backend: window.service; active: monitorSlot.current && window.shown; onUsageRequested: window.current = "usage"; onInsightsRequested: window.current = "insights" }
+                sourceComponent: MonitorPage {
+                    backend: window.service; active: monitorSlot.current && window.shown
+                    control: window.control
+                    onUsageRequested: window.current = "usage"; onInsightsRequested: window.current = "insights"
+                    onSetupAction: function (action) { window.perform(action) }
+                }
             }
             // All use, or a saved engine's, which also has a Telemetry tab: what Tokenmeter can see of it.
             LazyPage {
@@ -347,6 +458,7 @@ ApplicationWindow {
                 }
             }
             LazyPage {
+                id: enginesSlot
                 sourceComponent: EnginesPage {
                     backend: window.service
                     onUsageRequested: function (engine) { window.current = engine.id }

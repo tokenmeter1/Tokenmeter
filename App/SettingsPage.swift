@@ -115,8 +115,28 @@ struct GeneralSettings: View {
     @State private var proxyTarget = ""
     /// This Mac's addresses, for the URLs of proxies open to Docker, VMs and the network.
     @State private var proxyAddresses: [String] = []
+    /// The Monitor's Getting set up card is shown (see SetupChecklist).
+    @State private var setupShown = false
+    @ObservedObject private var store = AppStore.shared
 
     var body: some View {
+        // Scrolled to a part when the command palette or Getting set up opened Settings on it.
+        ScrollViewReader { reader in
+            form
+                .onAppear { reveal(reader) }
+                .onChange(of: store.settingsPart) { reveal(reader) }
+        }
+    }
+
+    private func reveal(_ reader: ScrollViewProxy) {
+        guard let part = store.settingsPart else { return }
+        DispatchQueue.main.async {
+            withAnimation { reader.scrollTo(part, anchor: .top) }
+            store.settingsPart = nil
+        }
+    }
+
+    private var form: some View {
         Form {
             Section {
                 Toggle("Open at Login", isOn: Binding(get: { loginItem }, set: { on in
@@ -127,6 +147,20 @@ struct GeneralSettings: View {
                 }))
             } footer: {
                 Text("Tokenmeter keeps running in the menu bar when its window is closed.")
+            }
+            .id("login")
+            Section {
+                Toggle("Show Getting Set Up", isOn: Binding(get: { setupShown }, set: { on in
+                    SetupChecklist.show(on)
+                    setupShown = on
+                    store.setupRevision += 1
+                }))
+            } footer: {
+                Text("The checklist at the top of the Monitor: opening at login, servers, an agent, other machines and alerts, each ticking itself off. It puts itself away once all five are done.")
+            }
+            .id("monitor")
+            .onAppear {
+                setupShown = SetupChecklist.current(platform: .mac, startsAtLogin: SMAppService.mainApp.status == .enabled).shown
             }
             Section {
                 Toggle("Show Speed in the Menu Bar", isOn: $menuBarSpeed)
@@ -140,6 +174,7 @@ struct GeneralSettings: View {
             } footer: {
                 Text("A point a minute of memory pressure, swap, heat, power and processor use, so a slow request can be set against what the machine was doing at the time. 14 days take a few megabytes. Finished requests are kept for \(RequestLogStore.keepDays) days.")
             }
+            .id("history")
             Section {
                 Toggle("A Server Stops", isOn: alert($alertServerDown))
                 Toggle("Memory Pressure Turns Critical", isOn: alert($alertMemoryPressure))
@@ -154,6 +189,7 @@ struct GeneralSettings: View {
             } footer: {
                 Text("Tokenmeter sends a notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held. macOS asks for permission the first time.")
             }
+            .id("alerts")
             Section {
                 Toggle("Status Endpoint", isOn: $statusEndpoint)
                 Toggle("Let Other Machines Read It", isOn: $statusNetwork).disabled(!statusEndpoint)
@@ -177,6 +213,7 @@ struct GeneralSettings: View {
             } footer: {
                 Text("Lets other programs read Tokenmeter's figures: `/status` (JSON) and `/metrics` (Prometheus), and the `tokenmeter` command (`tokenmeter status`, `tokenmeter tps`). It is read-only and has no key. It answers this Mac only, unless you let other machines read it, which another machine's Tokenmeter needs to show this one. Share Usage History also hands those machines this Mac's Usage and Performance history (tokens by day, model and client, and the log of finished requests); it is off unless you switch it on.")
             }
+            .id("status")
             .onChange(of: statusEndpoint) { endpoint.apply() }
             .onChange(of: statusNetwork) { endpoint.apply() }
             Section {
@@ -201,6 +238,7 @@ struct GeneralSettings: View {
             } footer: {
                 Text("Machines running Tokenmeter with their status endpoint open to other machines. Each shows on the Monitor with its GPU, memory, speed and servers, and one that shares its usage history joins Usage and Performance. Add a port after a colon if it isn't \(String(StatusReport.defaultPort)).")
             }
+            .id("machines")
             Section {
                 ForEach(proxy.routes) { route in
                     VStack(alignment: .leading, spacing: 2) {
@@ -242,6 +280,7 @@ struct GeneralSettings: View {
             } footer: {
                 Text("Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. A proxy answers this Mac only until you open it to Docker, VMs and other machines; then it also answers on the Mac's network addresses, to local and private addresses only.")
             }
+            .id("proxy")
         }.formStyle(.grouped).scrollContentBackground(.hidden)
     }
 }

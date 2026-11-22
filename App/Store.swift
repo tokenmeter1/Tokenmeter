@@ -65,6 +65,14 @@ final class AppStore: ObservableObject {
         let machine: String
         let id: String
     }
+    /// The command palette is open (⌘K, or the search glass at the bottom of the sidebar).
+    @Published var paletteOpen = false
+    /// Connect an Agent was asked for from the Monitor or the palette: the Agents settings open its sheet.
+    @Published var connectAgentAsked = false
+    /// The part of Settings to scroll to once it opens ("alerts", "machines"…); nil once there.
+    @Published var settingsPart: String?
+    /// Bumped when the Getting set up card is hidden or brought back, so it is read again at once.
+    @Published var setupRevision = 0
     @Published var notice = ""
     @Published var errorMessage: String?
     private var booted = false
