@@ -16,7 +16,7 @@ set -euo pipefail
 project_dir=${0:A:h:h}
 app="$project_dir/Tokenmeter.app"
 dist="$project_dir/dist"
-export APP_VERSION=${APP_VERSION:-0.6.25}
+export APP_VERSION=${APP_VERSION:-0.7.0}
 identity=${SIGN_IDENTITY:-}
 profile=${NOTARY_PROFILE:-}
 
@@ -30,6 +30,7 @@ mkdir -p "$dist"
 
 if [[ -n "$identity" ]]; then
   # Hardened runtime is required for notarization.
+  /usr/bin/codesign --force --timestamp --options runtime --sign "$identity" "$app/Contents/MacOS/tokenmeter-service"
   /usr/bin/codesign --force --timestamp --options runtime --sign "$identity" "$app"
   /usr/bin/codesign --verify --strict --verbose=2 "$app"
 else

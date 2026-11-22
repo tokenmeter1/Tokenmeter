@@ -87,6 +87,7 @@ enum WorkLock {
     /// Takes the lock for this process; false when another process holds it.
     static func take() -> Bool {
         if fd >= 0 { return true }
+        try? FileManager.default.createDirectory(at: AppPaths.support, withIntermediateDirectories: true)
         let opened = open(url.path, O_RDWR | O_CREAT, 0o644)
         guard opened >= 0 else { return true }
         guard flock(opened, LOCK_EX | LOCK_NB) == 0 else {

@@ -59,7 +59,7 @@ enum SettingsIndex {
             entries.append(Entry(part: part, section: section, title: title, keywords: keywords))
         }
         if mac { add("login", .general, "Open at Login", "startup boot autostart menu bar") }
-        if mac { add("service", .general, "Use the Background Service", "service daemon launchd background proxy reports keep running window closed preview") }
+        if mac { add("service", .general, "Run in the Background", "background service daemon launchd login items proxy reports keep running window closed quit") }
         add("monitor", .general, "Show Getting Set Up", "setup checklist onboarding monitor card")
         if mac { add("menubar", .general, "Show Speed in the Menu Bar", "tokens per second gauge menu bar") }
         add("text", .general, "Text Size and Contrast", "font bigger smaller larger small large readable legibility contrast accessibility")

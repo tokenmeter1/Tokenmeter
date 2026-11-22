@@ -425,7 +425,7 @@ struct LocalResponse {
 extension StatusReport {
     /// Tokenmeter's version. The Mac app reads it from its Info.plist, which build-library-app.sh writes; the
     /// Linux service has no Info.plist, so it uses `releaseVersion`. Keep that in step with the build scripts.
-    static let releaseVersion = "0.6.25"
+    static let releaseVersion = "0.7.0"
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? releaseVersion
     }

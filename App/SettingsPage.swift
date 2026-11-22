@@ -170,7 +170,7 @@ struct OpenSettingsButton: View {
 /// General: opening at login, Getting set up, the menu bar's speed and how long machine history is kept.
 struct GeneralSettings: View {
     @State private var loginItem = SMAppService.mainApp.status == .enabled
-    @State private var useService = ClientMode.preferred
+    @State private var serviceOn = BackgroundAgent.enabled
     @AppStorage("menuBarSpeed", store: Prefs.defaults) private var menuBarSpeed = false
     @AppStorage(MachineHistoryLength.key, store: Prefs.defaults) private var machineHistoryDays = MachineHistoryLength.standard
     @AppStorage(TextLook.sizeKey, store: Prefs.defaults) private var textSize = TextLook.Size.standard.rawValue
@@ -193,16 +193,26 @@ struct GeneralSettings: View {
             }
             .id("login")
             Section {
-                Toggle("Use the Background Service", isOn: Binding(get: { useService }, set: { on in
-                    Prefs.defaults.set(on, forKey: ClientMode.preferenceKey)
-                    useService = on
+                Toggle("Run in the Background", isOn: Binding(get: { serviceOn }, set: { on in
+                    do { try BackgroundAgent.set(on) } catch { AppStore.shared.errorMessage = error.localizedDescription }
+                    serviceOn = BackgroundAgent.enabled
                 }))
-                LabeledContent("Now", value: ServiceLink.isClient ? "Showing the background service" : "Doing the work itself")
+                .disabled(!BackgroundAgent.bundled)
+                LabeledContent("Now", value: ServiceLink.isClient ? "The background service does the work" : "This window does the work")
+                if serviceOn != ServiceLink.isClient {
+                    Button("Restart Tokenmeter") { ClientMode.relaunch() }
+                }
+                if BackgroundAgent.needsApproval {
+                    Text("macOS asks you to allow it first, under Login Items.").font(.callout).foregroundStyle(.secondary)
+                    Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
+                }
                 if let note = ClientMode.note { Text(note).font(.callout).foregroundStyle(.secondary) }
             } header: {
-                Text("Background Service (Preview)")
+                Text("Background Service")
             } footer: {
-                Text("The proxies, agent reports, MCP and the status endpoint run in Tokenmeter's background service, as on Linux, and this window only shows them. Start the service with `tokenmeter serve`. Takes effect when Tokenmeter next opens.")
+                Text(BackgroundAgent.bundled
+                     ? "Tokenmeter's background service keeps the proxies, agent reports, MCP, the status endpoint, alerts and the history going while the window is closed or Tokenmeter has quit, and starts when you log in. This window only shows it, as on Linux. It is listed as Tokenmeter under Login Items."
+                     : "This copy of Tokenmeter was built without its background service. Build it with build-library-app.sh to have it.")
             }
             .id("service")
             Section {

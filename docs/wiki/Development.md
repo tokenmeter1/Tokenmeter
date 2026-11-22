@@ -30,7 +30,7 @@ swift build -c release            # .build/release/tokenmeter
 .build/release/tokenmeter serve
 ```
 
-One of them does the work: whoever holds `work.lock` in Tokenmeter's folder (`WorkLock`), so two never count the same requests or open the same ports. A service refuses to start while the app holds it; an app that finds the service holding it shows the service's figures instead of its own. Settings › General › Use the Background Service (a preview) makes the app look for the service first at launch.
+One of them does the work: whoever holds `work.lock` in Tokenmeter's folder (`WorkLock`), so two never count the same requests or open the same ports. A service refuses to start while the app holds it; an app that finds the service holding it shows the service's figures instead of its own. build-library-app.sh puts the service inside Tokenmeter.app (`Contents/MacOS/tokenmeter-service`, with its launch agent in `Contents/Library/LaunchAgents`), and the app registers it with `SMAppService` the first time it opens (Settings › General › Run in the Background). At each launch the app starts it if it isn't running, restarts it when another version answers, and shows it (`ClientMode`).
 
 Shown from the service, the app keeps no state of its own: each store the pages read says what it holds (`MirroredStore` in `App/ServiceMirror.swift`), the service answers `GET /mirror/<name>` with it, and the app holds one `GET /feed` request open for every part and adopts the ones that changed. Long histories (finished requests, agent replies) send only their last stretch. What the app changes (a proxy, a saved engine, a machine, the status endpoint's sharing) goes to the service's own routes, the ones the KDE app uses. Every page is shown this way, the Machine Room and its replay too; the app still reads other machines itself.
 
@@ -79,7 +79,7 @@ CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds 
 
 ## Releases
 
-The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.6.25 now). Pushing a tag such as `v0.6.25` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
+The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.7.0 now). Pushing a tag such as `v0.7.0` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
 
 ## Screenshots
 

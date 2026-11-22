@@ -144,7 +144,7 @@ Your agents can ask it too: Tokenmeter is an [MCP server](docs/wiki/MCP-Server.m
 
 ## Install
 
-**macOS** (Apple silicon, macOS 14 or later): download the DMG from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases), or build it with `./build-library-app.sh`. [More →](docs/wiki/Install-macOS.md)
+**macOS** (Apple silicon, macOS 14 or later): download the DMG from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases), or build it with `./build-library-app.sh`. A background service inside the app keeps watching (proxies, agent reports, MCP, alerts) while the window is closed, as on Linux. [More →](docs/wiki/Install-macOS.md)
 
 **Linux** (KDE Plasma 6): install the Flatpak from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases), or run the installer from a clone:
 

@@ -10,7 +10,13 @@ You need a Mac with Apple silicon and macOS 14 or later.
 
 The gauge appears in the menu bar. Click it for the server list, or choose **Open Monitor** for the full window.
 
-To start it at login, switch on **Open at Login** in Settings › General.
+To have the gauge at login, switch on **Open at Login** in Settings › General.
+
+## The background service
+
+The watching is done by Tokenmeter's background service, as on Linux: the proxies, agent reports, MCP, the status endpoint, alerts and the history keep going while the window is closed or Tokenmeter has quit, and it starts when you log in. The window only shows it. It comes inside Tokenmeter.app and is switched on the first time Tokenmeter opens; macOS lists it as **Tokenmeter** under System Settings › General › Login Items and says so in a notification.
+
+To switch it off, turn off **Run in the Background** in Settings › General and restart Tokenmeter: the window then does the work itself while it is open, as before. When Tokenmeter is updated, the next launch restarts the service with the new version.
 
 ## Building it yourself
 
@@ -22,7 +28,7 @@ cd Tokenmeter
 ./build-library-app.sh     # builds Tokenmeter.app with Xcode, even if xcode-select points at the Command Line Tools
 ```
 
-Quit a running copy before opening the new build:
+Quit a running copy before opening the new build (the new one restarts the background service with its own version):
 
 ```sh
 pkill -x Tokenmeter
