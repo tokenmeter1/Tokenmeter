@@ -306,6 +306,8 @@ final class EngineMonitor: ObservableObject {
 
     /// Writes the one-a-minute history. With `wait`, returns once it is on disk (when the app quits).
     func saveMinutes(wait: Bool) {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         unsavedMinutes = 0
         let kept = Set(minutes.flatMap { $0.throughput.keys })
         guard let data = try? JSONEncoder().encode(Saved(minutes: minutes, series: series.filter { kept.contains($0.key) })) else { return }
@@ -478,7 +480,7 @@ extension MonitorTotals.Figures {
 /// GPU figures macOS publishes in the I/O Registry, the same ones Activity Monitor's GPU History reads.
 /// No elevated rights needed. Power draw comes from `PowerMeter`.
 enum GPUStats {
-    struct Reading: Equatable, Sendable {
+    struct Reading: Equatable, Sendable, Codable {
         var utilization: Double?
         var memoryInUseGB: Double?
         var name: String?
@@ -573,4 +575,46 @@ enum GPUStats {
     /// The processor's name, and the graphics card's once one has been read.
     static var chipName: String { LinuxSystem.cpuName }
     #endif
+}
+
+// MARK: Shown from the background service
+
+extension EngineMonitor: MirroredStore {
+    struct Mirror: Codable {
+        var servers: [ServerSnapshot]
+        var history: [Sample]
+        var gpu: GPUStats.Reading
+        /// The one-a-minute history: all of it, or the minutes after `since`.
+        var minutes: [Sample]
+        var whole: Bool
+        var power: PowerMeter.Reading?
+        var network: [NetworkCard]
+        var helperTraffic: [HelperFlow]
+        var series: [String: Series]
+    }
+
+    func mirror(since: Double?) -> Mirror {
+        Mirror(servers: servers, history: history, gpu: gpu,
+               minutes: since.map { since in minutes.filter { $0.time.timeIntervalSince1970 >= since } } ?? minutes,
+               whole: since == nil, power: power, network: network, helperTraffic: helperTraffic, series: series)
+    }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if servers != mirror.servers { servers = mirror.servers }
+        history = mirror.history
+        if gpu != mirror.gpu { gpu = mirror.gpu }
+        if mirror.whole {
+            minutes = mirror.minutes
+        } else if !mirror.minutes.isEmpty {
+            let now = Date()
+            minutes = (minutes.filter { $0.time < mirror.minutes[0].time } + mirror.minutes)
+                .filter { now.timeIntervalSince($0.time) <= Self.minutesSpan }
+        }
+        if power != mirror.power { power = mirror.power }
+        if network != mirror.network { network = mirror.network }
+        if helperTraffic != mirror.helperTraffic { helperTraffic = mirror.helperTraffic }
+        series = mirror.series
+        revision += 1
+        return minutes.last?.time.timeIntervalSince1970
+    }
 }

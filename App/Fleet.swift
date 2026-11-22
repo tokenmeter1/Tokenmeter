@@ -84,6 +84,9 @@ final class FleetStore: ObservableObject {
         }
         peers.append(Peer(address: address))
         save()
+        // The app watches the machines it lists itself; the service, which shares their history with Gizmo and
+        // the Machine Room, is told too.
+        if ServiceLink.isClient { _ = ServiceLink.change("POST", "/machines", json: ["address": address]) }
         return nil
     }
 
@@ -153,6 +156,9 @@ final class FleetStore: ObservableObject {
         machineHistories.removeValue(forKey: address)
         RoomBackfillStore.shared.forget(address)
         save()
+        if ServiceLink.isClient {
+            _ = ServiceLink.change("DELETE", "/machines?address=" + (address.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? address))
+        }
     }
 
     /// An engine saved on one of the machines, with whose it is.

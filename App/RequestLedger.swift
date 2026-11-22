@@ -5,7 +5,7 @@ import Foundation
 
 /// One finished request as something other than the engine saw it: the proxy, or a coding agent's report.
 /// It says who sent the request, which the engines' own counters don't.
-struct RequestNote: Equatable {
+struct RequestNote: Equatable, Codable {
     /// The server that answered, as `UsageStore.serverKey(host:port:)` names it.
     var server: String
     var model: String
@@ -138,5 +138,18 @@ final class RequestLedger: ObservableObject {
                                          client: note.client, server: server, on: note.at, fromLedger: true)
             }
         }
+    }
+}
+
+// MARK: Shown from the background service
+
+extension RequestLedger: MirroredStore {
+    struct Mirror: Codable { var recent: [RequestNote] }
+
+    func mirror(since: Double?) -> Mirror { Mirror(recent: recent) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if recent != mirror.recent { recent = mirror.recent }
+        return nil
     }
 }

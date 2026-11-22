@@ -1005,6 +1005,8 @@ final class TuningLab: ObservableObject {
     }
 
     private func save() {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         guard let data = try? JSONEncoder().encode(runs) else { return }
         try? data.write(to: Self.url, options: .atomic)
     }

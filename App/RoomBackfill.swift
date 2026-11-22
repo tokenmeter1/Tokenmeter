@@ -203,7 +203,8 @@ final class RoomBackfillStore {
     private init() {}
 
     func check(_ address: String, now: Date = Date()) {
-        guard !asking.contains(address) else { return }
+        // The service fills its own recording in; the app showing it has nothing of its own to fill.
+        guard !ServiceLink.isClient, !asking.contains(address) else { return }
         if let last = tried[address], now.timeIntervalSince(last) < Self.retry { return }
         let start = now.addingTimeInterval(-RoomBackfill.reach)
         // What it sent before stands; only the frames after its latest are asked for.
@@ -228,6 +229,7 @@ final class RoomBackfillStore {
     /// Forgets what a machine sent, when it is removed.
     func forget(_ address: String) {
         tried[address] = nil
+        guard !ServiceLink.isClient else { return }
         RoomRecorder.shared.forget(address)
     }
 

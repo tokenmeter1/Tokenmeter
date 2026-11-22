@@ -8,7 +8,7 @@ import Foundation
 final class PowerMeter: @unchecked Sendable {
     static let shared = PowerMeter()
 
-    struct Reading: Equatable, Sendable {
+    struct Reading: Equatable, Sendable, Codable {
         /// Watts over the stretch since the last reading.
         var cpu = 0.0
         var gpu = 0.0

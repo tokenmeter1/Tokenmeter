@@ -41,7 +41,12 @@ enum AppPaths {
 /// UserDefaults keys shared with the Settings view's @AppStorage.
 enum Prefs {
     static let defaults: UserDefaults = {
+        #if os(macOS) && TOKENMETER_SERVICE
+        // The background service keeps the app's settings, whichever way it was started (see MacService).
+        let defaults = Bundle.main.bundleIdentifier == nil ? UserDefaults(suiteName: MacService.appDomain) ?? .standard : .standard
+        #else
         let defaults = UserDefaults.standard
+        #endif
         // Settings from when this app was Kapitsa Monitor (saved engines, server card order, preferences) carry
         // over once. They come first, so its own Nearloop migration flag comes with them and isn't repeated.
         if !defaults.bool(forKey: "migratedFromKapitsaMonitor") {

@@ -244,6 +244,8 @@ final class DoctorLog {
     }
 
     func save(wait: Bool) {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         guard unsaved > 0, let data = try? JSONEncoder().encode(days) else { return }
         unsaved = 0
         let url = Self.url

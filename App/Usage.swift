@@ -332,6 +332,8 @@ final class UsageStore: ObservableObject {
 
     /// Writes any use not saved yet. With `wait`, returns once it is on disk (when the app quits).
     func save(wait: Bool) {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         guard let write = saving() else { return }
         let job = SendableBox(write)
         let run: @Sendable () -> Void = { job.value() }
@@ -516,5 +518,22 @@ enum LocalHost {
             }
         }
         return names
+    }
+}
+
+// MARK: Shown from the background service
+
+extension UsageStore: MirroredStore {
+    struct Mirror: Codable {
+        var days: [String: DayUsage]
+        var servers: [String: [String: DayUsage]]
+    }
+
+    func mirror(since: Double?) -> Mirror { Mirror(days: days, servers: servers) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if days != mirror.days { days = mirror.days }
+        if servers != mirror.servers { servers = mirror.servers }
+        return nil
     }
 }

@@ -7,11 +7,11 @@ import SwiftUI
 /// it made: that it started, or that the reply finished with these tokens and timings. The agent knows what no
 /// server tells: who asked, for which project, and how long the first token took to arrive. The line format is
 /// in agents/README.md.
-struct AgentReport: Identifiable, Equatable {
+struct AgentReport: Identifiable, Equatable, Codable {
     /// `start` and `reply` are about one model request (format 1). Format 2 adds what the agent did around its
     /// requests: a task (your prompt to its final answer) starting and ending, a tool running, a retry, and the
     /// context being compacted. Those carry no server or model.
-    enum Event: String {
+    enum Event: String, Codable {
         case start, reply
         case taskStart = "task_start", taskEnd = "task_end", toolStart = "tool_start", toolEnd = "tool_end", retry, compaction
         /// Tokenmeter's setup script installed the agent's reporter on another machine (a container, a VM or
@@ -457,3 +457,20 @@ final class FolderWatch: @unchecked Sendable {
     deinit { source.cancel() }
 }
 #endif
+
+// MARK: Shown from the background service
+
+extension AgentReportStore: MirroredStore {
+    struct Mirror: Codable {
+        var replies: [AgentReport]
+        var waiting: [AgentReport]
+    }
+
+    func mirror(since: Double?) -> Mirror { Mirror(replies: replies, waiting: waiting) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if replies != mirror.replies { replies = mirror.replies }
+        if waiting != mirror.waiting { waiting = mirror.waiting }
+        return nil
+    }
+}

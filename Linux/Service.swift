@@ -58,6 +58,11 @@ enum TokenmeterService {
         setlinebuf(stdout)
         raiseOpenFileLimit()
         var port = StatusReport.defaultPort, network = false
+        #if os(macOS)
+        // On a Mac the port is the app's status endpoint setting, so the app finds the service where it looks.
+        let saved = Prefs.defaults.integer(forKey: "statusEndpointPort")
+        if (1...65535).contains(saved) { port = saved }
+        #endif
         var index = 2
         while index < arguments.count {
             switch arguments[index] {
@@ -97,11 +102,10 @@ enum TokenmeterService {
             signalSources.append(source)
         }
 
-        #if canImport(Darwin)
-        if let app = MacService.appDoingTheWork() {
-            fail("Tokenmeter.app is open (process \(app)) and watches this Mac itself. Quit it first: the app and the service mustn't count the same requests or open the same ports.")
+        // One of them does the work: this service, or a Tokenmeter app that watches this machine itself.
+        guard WorkLock.take() else {
+            fail("Tokenmeter is already watching this machine (\(WorkLock.holder ?? "another process")). Quit it first: two of them mustn't count the same requests or open the same ports.")
         }
-        #endif
         registerRoutes()
         networkFlag = network
         statusPort = port
@@ -202,6 +206,10 @@ enum TokenmeterService {
         registerServerRoutes()
         registerHistoryRoutes()
         registerLabRoutes()
+        // What the Mac app shows when it leaves the work to this service (see ServiceMirror).
+        ServiceMirror.register { path, handler in
+            endpoint.route("GET", path) { request in handler(request.query, request.headers[LocalServer.peerHeader] == "local") }
+        }
     }
 
     // MARK: Usage and engines, for the KDE app
@@ -232,6 +240,15 @@ enum TokenmeterService {
         }
     }
 
+    /// Whether servers of this kind can run on this machine: on Linux, not the ones for Apple silicon only.
+    static func runsHere(_ kind: EngineKind) -> Bool {
+        #if os(Linux)
+        return !kind.appleSiliconOnly
+        #else
+        return true
+        #endif
+    }
+
     private struct KindAnswer: Encodable {
         let id: String, name: String
         let defaultPort: Int
@@ -244,7 +261,7 @@ enum TokenmeterService {
 
         init(_ kind: EngineKind) {
             id = kind.rawValue; name = kind.displayName; defaultPort = kind.defaultPort; note = kind.note
-            remoteOnly = kind.appleSiliconOnly
+            remoteOnly = !TokenmeterService.runsHere(kind)
             telemetry = Confidence.telemetry(kind: kind)
         }
     }
@@ -262,6 +279,8 @@ enum TokenmeterService {
         var server: String?
         var port: Int?
         var apiKey: String?
+        /// Kapitsa's data folder on this Mac (KAPITSA_HOME), from the Mac app's sheet.
+        var dataFolder: String?
     }
 
     static func json<T: Encodable>(_ value: T, code: Int = 200) -> LocalResponse {
@@ -285,7 +304,7 @@ enum TokenmeterService {
         guard (1...65535).contains(port) else { return .text("The port must be from 1 to 65535.\n", code: 400) }
         let server = (input.server ?? "").trimmingCharacters(in: .whitespaces)
         let name = (input.name ?? "").trimmingCharacters(in: .whitespaces)
-        if kind.appleSiliconOnly, server.isEmpty || OMLX.isLoopback(server) {
+        if !runsHere(kind), server.isEmpty || OMLX.isLoopback(server) {
             return .text("\(kind.displayName) runs on Apple silicon Macs only. Enter the Mac's address, such as studio.local or 192.168.1.20.\n", code: 400)
         }
         let existing = input.id.flatMap { id in EngineConfigStore.shared.engines.first { $0.id.uuidString == id } }
@@ -296,6 +315,7 @@ enum TokenmeterService {
         engine.server = server.isEmpty ? "127.0.0.1" : server
         engine.port = port
         if let key = input.apiKey { engine.apiKey = key.isEmpty ? nil : key }
+        if let folder = input.dataFolder { engine.dataFolder = folder.isEmpty ? nil : folder }
         EngineConfigStore.shared.save(engine)
         return json(SavedEngine(engine))
     }

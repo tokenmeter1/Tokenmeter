@@ -117,7 +117,8 @@ final class AgentHistoryStore: ObservableObject {
             let saved = Self.read(url)
             Task { @MainActor in
                 let store = AgentHistoryStore.shared
-                store.replies = (saved + store.replies).sorted { $0.time < $1.time }
+                let first = store.replies.first?.time ?? .infinity
+                store.replies = (saved.filter { $0.time < first } + store.replies).sorted { $0.time < $1.time }
             }
         }
     }
@@ -134,7 +135,7 @@ final class AgentHistoryStore: ObservableObject {
             replies.append(reply)
         }
         if replies.count > limit { replies.removeFirst(replies.count - limit) }
-        if replies.count != lines {
+        if replies.count != lines, !ServiceLink.isClient {
             let encoder = JSONEncoder()
             var out = Data()
             for reply in replies {
@@ -169,4 +170,15 @@ final class AgentHistoryStore: ObservableObject {
     #if TESTING
     func replaceForTesting(_ replies: [SavedReply]) { self.replies = replies }
     #endif
+}
+
+// MARK: Shown from the background service
+
+extension AgentHistoryStore: MirroredStore {
+    func mirror(since: Double?) -> TailMirror<SavedReply> { Tail.mirror(replies, since: since, time: \.time) }
+
+    func adopt(_ mirror: TailMirror<SavedReply>) -> Double? {
+        if let next = Tail.adopt(mirror, into: replies, time: \.time) { replies = next }
+        return Tail.next(replies, mirror, time: \.time)
+    }
 }

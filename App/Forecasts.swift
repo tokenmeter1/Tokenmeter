@@ -438,6 +438,8 @@ enum Forecasts {
     }
 
     private func save() {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         guard let data = try? StatusReport.encode(Saved(forecasts: forecasts)) else { return }
         try? data.write(to: Self.url, options: .atomic)
     }

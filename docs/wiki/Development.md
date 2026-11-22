@@ -23,12 +23,16 @@ pkill -x Tokenmeter        # quit a running copy before opening a new build
 
 ### The Mac background service
 
-`Package.swift` also builds on a Mac: there it is Tokenmeter's background service, the same `tokenmeter serve` as on Linux (its local server and routes in `Linux/`, built with `TOKENMETER_SERVICE`, which leaves out the views the shared files keep for the app). It answers what the KDE app's pages ask, on port 7733, while no window is open. Run it by hand to try it, with Tokenmeter.app quit (the two would count the same requests, so the service refuses to start while the app is open):
+`Package.swift` also builds on a Mac: there it is Tokenmeter's background service, the same `tokenmeter serve` as on Linux (its local server and routes in `Linux/`, built with `TOKENMETER_SERVICE`, which leaves out the views the shared files keep for the app). It answers what the KDE app's pages ask, on the app's status endpoint port (7733 unless changed), while no window is open. Run it by hand to try it, with Tokenmeter.app quit:
 
 ```sh
 swift build -c release            # .build/release/tokenmeter
 .build/release/tokenmeter serve
 ```
+
+One of them does the work: whoever holds `work.lock` in Tokenmeter's folder (`WorkLock`), so two never count the same requests or open the same ports. A service refuses to start while the app holds it; an app that finds the service holding it shows the service's figures instead of its own. Settings › General › Use the Background Service (a preview) makes the app look for the service first at launch.
+
+Shown from the service, the app keeps no state of its own: each store the pages read says what it holds (`MirroredStore` in `App/ServiceMirror.swift`), the service answers `GET /mirror/<name>` with it, and the app holds one `GET /feed` request open for every part and adopts the ones that changed. Long histories (finished requests, agent replies) send only their last stretch. What the app changes (a proxy, a saved engine, a machine, the status endpoint's sharing) goes to the service's own routes, the ones the KDE app uses. Insights, Gizmo and the Machine Room are not shown from the service yet.
 
 A service started by hand only prints its alerts; the copy inside Tokenmeter.app posts them to Notification Center.
 
@@ -75,7 +79,7 @@ CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds 
 
 ## Releases
 
-The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.6.23 now). Pushing a tag such as `v0.6.23` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
+The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.6.24 now). Pushing a tag such as `v0.6.24` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
 
 ## Screenshots
 

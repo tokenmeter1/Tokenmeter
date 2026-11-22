@@ -129,6 +129,8 @@ final class RoomLayoutStore {
     }
 
     private func save() {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         guard let data = try? JSONEncoder().encode(layout) else { return }
         Prefs.defaults.set(data, forKey: Self.key)
         Prefs.defaults.synchronize()

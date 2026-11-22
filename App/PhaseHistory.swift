@@ -49,6 +49,8 @@ final class MarkerStore: ObservableObject {
     }
 
     private func save() {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         guard let data = try? JSONEncoder().encode(markers) else { return }
         try? data.write(to: Self.url, options: .atomic)
     }
