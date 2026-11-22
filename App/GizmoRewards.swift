@@ -155,8 +155,8 @@ enum GizmoLevels {
 }
 
 /// One thing Gizmo gave out, on the day it was earned.
-struct GizmoAward: Identifiable, Equatable {
-    enum Kind: Int { case trophy = 0, streak = 1, level = 2, evolution = 3 }
+struct GizmoAward: Identifiable, Equatable, Codable {
+    enum Kind: Int, Codable { case trophy = 0, streak = 1, level = 2, evolution = 3 }
     /// Stable across recalculations, so "seen" survives: "level-3", "streak-7", "trophy-2026-11-08".
     let id: String
     let kind: Kind
@@ -178,8 +178,8 @@ struct GizmoAward: Identifiable, Equatable {
 /// Everything Gizmo has given out, worked out from the usage history alone. Nothing earned is stored: the same
 /// calculation fills in the past on first launch, keeps today current, and reprices everything when the
 /// economy changes, so the three can never disagree.
-struct GizmoLedger: Equatable {
-    struct Day: Equatable {
+struct GizmoLedger: Equatable, Codable {
+    struct Day: Equatable, Codable {
         var blue = 0, purple = 0, gold = 0
         /// Past the daily soft cap, stars came slower.
         var capped = false

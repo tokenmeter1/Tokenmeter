@@ -118,12 +118,17 @@ final class RoomLayoutStore {
     func move(_ id: String, onto target: String, in campus: CampusState) -> Bool {
         guard layout.move(id, onto: target, in: campus) else { return false }
         save()
+        // The background service keeps the arrangement too, for when it answers the page.
+        if ServiceLink.isClient {
+            ServiceLink.change("POST", "/room/layout", json: ["move": id, "onto": target, "at": campus.at.timeIntervalSince1970])
+        }
         return true
     }
 
     /// Back to the campus as the monitor lists it.
     func reset() {
         layout = RoomLayout()
+        if ServiceLink.isClient { ServiceLink.change("POST", "/room/layout", json: ["reset": true]) }
         Prefs.defaults.removeObject(forKey: Self.key)
         Prefs.defaults.synchronize()
     }

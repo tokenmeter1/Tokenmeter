@@ -585,3 +585,18 @@ extension RequestLogStore: MirroredStore {
         return Tail.next(rows, mirror, time: \.time)
     }
 }
+
+// MARK: Shown from the background service
+
+extension ActivityStore: MirroredStore {
+    struct Mirror: Codable { var days: [String: [String: ServerActivity]] }
+
+    func mirror(since: Double?) -> Mirror { Mirror(days: days) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        guard days != mirror.days else { return nil }
+        days = mirror.days
+        saved += 1
+        return nil
+    }
+}

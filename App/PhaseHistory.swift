@@ -35,6 +35,12 @@ final class MarkerStore: ObservableObject {
     func add(_ note: String, server: String?, at time: Date = Date()) -> ChangeMarker? {
         let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
+        if ServiceLink.isClient {
+            var fields: [String: Any] = ["note": text, "time": time.timeIntervalSince1970]
+            if let server, !server.isEmpty { fields["server"] = server }
+            guard ServiceMirror.change("POST", "/markers", json: fields, refresh: ["markers"]) == nil else { return nil }
+            return markers.last { $0.note == String(text.prefix(200)) }
+        }
         let marker = ChangeMarker(time: time, server: server.flatMap { $0.isEmpty ? nil : $0 }, note: String(text.prefix(200)))
         markers.append(marker)
         markers.sort { $0.time < $1.time }
@@ -44,6 +50,10 @@ final class MarkerStore: ObservableObject {
     }
 
     func remove(_ id: String) {
+        if ServiceLink.isClient {
+            ServiceMirror.change("DELETE", "/markers?id=" + (id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? id), refresh: ["markers"])
+            return
+        }
         markers.removeAll { $0.id == id }
         save()
     }
@@ -393,5 +403,18 @@ enum PhaseHistorySource {
                         custom: ((Date, Date), (Date, Date))? = nil) -> PhaseHistory.CompareAnswer {
         PhaseHistory.compareAnswer(rows: FleetStore.shared.requests(scope), markers: MarkerStore.shared.markers(scope),
                                    server: server, model: model, preset: preset, custom: custom)
+    }
+}
+
+// MARK: Shown from the background service
+
+extension MarkerStore: MirroredStore {
+    struct Mirror: Codable { var markers: [ChangeMarker] }
+
+    func mirror(since: Double?) -> Mirror { Mirror(markers: markers) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if markers != mirror.markers { markers = mirror.markers }
+        return nil
     }
 }

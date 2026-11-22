@@ -211,6 +211,7 @@ final class GizmoStore: ObservableObject {
 
     /// Wears `accessory`, taking off whatever was in its slot; or takes it off if it's already worn.
     func toggle(_ accessory: GizmoAccessory) {
+        if forwarded("wear", accessory.rawValue) { return }
         state.outfit[accessory.slot.rawValue] = outfit.contains(accessory) ? "none" : accessory.rawValue
         state.changed["outfit"] = Date()
         save()
@@ -218,8 +219,10 @@ final class GizmoStore: ObservableObject {
 
     /// Notifications for trophies, levels and evolutions, asking macOS for permission the first time.
     func setNotify(_ on: Bool) {
-        state.notify = on
-        save()
+        if !forwarded("notify", on) {
+            state.notify = on
+            save()
+        }
         #if canImport(UserNotifications) && !TOKENMETER_SERVICE
         if on { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
         #endif
@@ -249,6 +252,7 @@ final class GizmoStore: ObservableObject {
 
     /// A reaction nobody has seen yet stays up; otherwise Gizmo says something new every time the page opens.
     func pageOpened() {
+        if forwarded("open") { return }
         pageVisible = true
         ensureBoard()
         if var speech = state.speech, !speech.shown, !speech.expired, speech.trigger.priority > Trigger.inactivity.priority {
@@ -315,11 +319,13 @@ final class GizmoStore: ObservableObject {
     }
 
     func pageClosed() {
+        if forwarded("close") { return }
         pageVisible = false
         markAllSeen()
     }
 
     func markAllSeen() {
+        if forwarded("seen") { return }
         let ids = Set(ledger.awards.map(\.id))
         guard !ids.isSubset(of: state.seen) else { return }
         state.seen.formUnion(ids)
@@ -330,6 +336,7 @@ final class GizmoStore: ObservableObject {
 
     /// Picks another economy. Everything is repriced from the history, so stars stay comparable.
     func setPreset(_ preset: GizmoEconomy.Preset) {
+        if forwarded("preset", preset.rawValue) { return }
         state.economy = GizmoEconomy.make(preset, from: history)
         state.changed["economy"] = Date()
         refresh(history, react: false)
@@ -341,6 +348,7 @@ final class GizmoStore: ObservableObject {
     func recalibrate() { setPreset(.auto) }
 
     func setHumor(_ humor: GizmoPersonality.HumorSetting) {
+        if forwarded("humor", humor.rawValue) { return }
         state.humor = humor
         state.changed["humor"] = Date()
         say(.pageOpen, force: true)
@@ -350,6 +358,7 @@ final class GizmoStore: ObservableObject {
 
     /// Forgets what was seen and fills in the history again, as on first launch.
     func reset() {
+        if forwarded("reset") { return }
         let kept = state
         state = GizmoState()
         state.humor = kept.humor
@@ -674,5 +683,42 @@ final class GizmoStore: ObservableObject {
     /// The same for what changes by itself while a model works, which can wait for the once-a-minute save.
     private func saveLater() {
         Saver.shared.schedule(Self.url) { [weak self] in self?.state }
+    }
+}
+
+// MARK: Shown from the background service
+
+extension GizmoStore: MirroredStore {
+    struct Mirror: Codable {
+        var state: GizmoState
+        var ledger: GizmoLedger
+        var typicalDay: Int
+        var announcement: String
+        var specialties: [GizmoSpecialtyProgress]
+        var battle: BattleCard?
+    }
+
+    func mirror(since: Double?) -> Mirror {
+        Mirror(state: state, ledger: ledger, typicalDay: typicalDay, announcement: announcement, specialties: specialties, battle: battle)
+    }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if state != mirror.state { state = mirror.state }
+        if ledger != mirror.ledger { ledger = mirror.ledger }
+        if typicalDay != mirror.typicalDay { typicalDay = mirror.typicalDay }
+        if announcement != mirror.announcement { announcement = mirror.announcement }
+        if specialties != mirror.specialties { specialties = mirror.specialties }
+        if battle != mirror.battle { battle = mirror.battle }
+        return nil
+    }
+
+    /// In the app shown from the background service, Gizmo lives in the service: the action goes there and
+    /// Gizmo is read again. True when it went.
+    fileprivate func forwarded(_ action: String, _ value: Any? = nil) -> Bool {
+        guard ServiceLink.isClient else { return false }
+        var fields: [String: Any] = ["action": action]
+        if let value { fields["value"] = value }
+        ServiceMirror.change("POST", "/gizmo", json: fields, refresh: ["gizmo"])
+        return true
     }
 }

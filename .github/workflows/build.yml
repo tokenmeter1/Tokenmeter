@@ -69,6 +69,7 @@ jobs:
           curl -sf localhost:7733/mirror/proxies | grep -q 18181
           curl -sf localhost:7733/mirror/reports | grep -q test-agent
           curl -sf "localhost:7733/feed?p=%2Fmirror%2Fmonitor&h=&wait=0" | grep -q '"servers"'
+          for part in insights forecasts markers doctor activity lab gizmo campus room; do curl -sf localhost:7733/mirror/$part > /dev/null; done
           if .build/release/tokenmeter serve --port 7734; then echo "A second service started"; exit 1; fi
 
   linux:

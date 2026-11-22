@@ -468,6 +468,8 @@ enum Insights {
 
     /// Looks again when it is time (or the sensitivity changed), and answers with every finding, newest first.
     func current(now: Date = Date()) -> [Insight] {
+        // Shown from the background service, which runs the rules and keeps each finding's life.
+        if ServiceLink.isClient { return insights }
         let level = InsightSensitivity.current
         if now.timeIntervalSince(at) >= Self.every || level != sensitivity {
             at = now
@@ -496,6 +498,7 @@ enum Insights {
     /// Keeps history for this many days from now on, and forgets what is older at once.
     func setRetention(_ days: Int, now: Date = Date()) -> Bool {
         guard InsightRetention.choices.contains(days) else { return false }
+        if ServiceLink.isClient { return ServiceMirror.change("POST", "/insights/retention", json: ["days": days], refresh: ["insights"]) == nil }
         Prefs.defaults.set(days, forKey: InsightRetention.key)
         insights = Self.merge(insights, insights.filter(\.isOpen), now: now)
         changes = Self.trim(changes, now: now)
@@ -546,6 +549,7 @@ enum Insights {
     /// The person says this is normal for it: it leaves the open list, and its rule needs twice the gap from
     /// now on, so it opens again only on a clearly bigger drift.
     func markNormal(_ id: String, now: Date = Date()) -> Bool {
+        if ServiceLink.isClient { return ServiceMirror.change("POST", "/insights/normal", json: ["id": id], refresh: ["insights"]) == nil }
         guard let index = insights.firstIndex(where: { $0.id == id && $0.isOpen }) else { return false }
         insights[index].state = "normal"
         insights[index].updated = now
@@ -599,5 +603,24 @@ struct InsightsReport: Codable, Equatable {
                               fleet: nil,
                               notSharing: FleetStore.shared.notSharing,
                               headline: InsightOutlet.headline(all.filter(\.isOpen)))
+    }
+}
+
+// MARK: Shown from the background service
+
+extension InsightStore: MirroredStore {
+    struct Mirror: Codable {
+        var insights: [Insight]
+        var learning: [InsightLearning]
+        var changes: [Change]
+    }
+
+    func mirror(since: Double?) -> Mirror { Mirror(insights: insights, learning: learning, changes: changes) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        insights = mirror.insights
+        learning = mirror.learning
+        changes = mirror.changes
+        return nil
     }
 }
