@@ -47,6 +47,9 @@ enum PortCheck {
         setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, socklen_t(MemoryLayout<Int32>.size))
         var address = sockaddr_in()
         address.sin_family = sa_family_t(AF_INET)
+        #if canImport(Darwin)
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        #endif
         address.sin_port = in_port_t(port).bigEndian
         address.sin_addr = in_addr(s_addr: network ? 0 : inet_addr("127.0.0.1"))
         let bound = withUnsafePointer(to: &address) {
