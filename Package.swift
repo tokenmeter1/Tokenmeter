@@ -69,6 +69,8 @@ let sources = [
     "App/PhaseHistory.swift",
     "App/Footprint.swift",
     "App/Saver.swift",
+    "App/SetupChecklist.swift",
+    "App/CommandPalette.swift",
     "App/AgentConnect.swift",
     "App/PowerMeter.swift",
     "App/Proxy.swift",

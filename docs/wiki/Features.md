@@ -22,6 +22,7 @@ Nothing that is fine is drawn in amber or red, and a chart never gives a line gr
 
 ![Monitor](../images/mac-monitor.png)
 
+- **Getting set up:** at the top until it is done, a checklist of the five things that make Tokenmeter useful, each ticking itself off: Tokenmeter opening at login (on Linux, the service running and starting at login), servers found, an agent or a proxy telling it who is calling, other machines added, and alerts chosen. Each open step has a button that goes there (Connect an Agent opens [its guided setup](Coding-Agents.md)), and Gizmo says what to do next. **Hide** puts it away; it puts itself away once all five are done. Either way, Settings › General (Mac) or Settings › Monitor (Linux) › **Show Getting Set Up** brings it back.
 - **Summary bar:** servers online, total throughput, tokens generated, prompt tokens, active and deferred requests, GPU load and memory, and power where it can be read.
 - **Charts:** GPU load and throughput per server over the last five minutes (refreshed every two seconds), the last hour or the last 24 hours (one point a minute, kept across launches). Hover to read the values at a moment. While no server runs and nobody looks (the window shut or minimised, the widget folded), Tokenmeter rests: it refreshes every ten seconds and is back at two the moment a window opens or a server starts.
 - **A card per server:** generation and prompt speed, active and waiting requests, tokens generated and read, uptime, requests served, a throughput sparkline, slots, Metal memory against its budget, KV cache in use and prompt-cache hit rate. Each server keeps its own colour, shared with its line in the throughput chart. Drag cards to reorder them; the order is remembered.
@@ -296,11 +297,17 @@ Servers added by hand, with buttons to see their usage, edit or remove them. See
 
 ![Engines page on Linux](../images/linux-engines.png)
 
+## Finding anything
+
+Press **⌘K** on the Mac or **Ctrl K** on Linux, or click the search glass beside the version number at the bottom of the sidebar, and type: a model (with what it runs on and how busy it is), a machine, a page, a saved engine, a setting (Alerts, Other Machines, Proxy…) or something to do (Connect an Agent, Add a Machine, Copy the API address of a model, Why is it slow?, Test it in the Tuning Lab). Arrow keys move, Enter opens, Esc closes. A few letters are enough: `mr` finds the Machine Room, `notif` the alerts.
+
+**⌘1** to **⌘9** (Ctrl 1 to 9 on Linux) open the pages in the sidebar's order: Monitor, Insights, Usage, Performance, Sessions, Tuning Lab, Machine Room, Gizmo and Settings.
+
 ## Settings
 
 | Mac tab | What's there |
 |---|---|
-| General | Open at login, speed in the menu bar, how long to keep machine history, [alerts](Alerts.md), the [status endpoint](Status-Endpoint.md), other machines, and [proxies](Proxy-Mode.md) |
+| General | Open at login, Show Getting Set Up, speed in the menu bar, how long to keep machine history, [alerts](Alerts.md), the [status endpoint](Status-Endpoint.md), other machines, and [proxies](Proxy-Mode.md) |
 | Agents | Install or remove [coding-agent reporters](Coding-Agents.md), and the reports folder |
 | Gizmo | Star economy, humor, notifications, reset, and whether Gizmo is in sync with each connected machine |
 | About | Version, project link, and Tokenmeter's own footprint: its share of a processor core, memory, open files against the limit, and the slowest engine refresh of the last five minutes. If its open files or memory keep climbing, or it stays busy with nothing to do, Insights says so |

@@ -163,6 +163,7 @@ Linux/install.sh
 1. Start your model server as usual (`llama-server`, `ollama serve`, `kapitsa serve`, LM Studio…).
 2. Open Tokenmeter. Servers on their usual ports show up by themselves.
 3. Server on another port or another machine? Add it under **Engines**. [How →](docs/wiki/Engines.md)
+4. The **Getting set up** card on the Monitor walks you through the rest. Press **⌘K** (Ctrl K on Linux) to jump to any model, machine, page or setting.
 
 ## Learn more
 

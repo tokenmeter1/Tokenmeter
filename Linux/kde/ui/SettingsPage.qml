@@ -15,6 +15,8 @@ Flickable {
     property bool active: false
 
     property var settings: ({})
+    // The Monitor's Getting set up card (`GET /setup`), for its switch.
+    property var setup: null
     property var proxies: []
     property var gizmo: null
     property string proxyProblem: ""
@@ -40,8 +42,35 @@ Flickable {
         setupDialog.open()
     }
 
+    // Scrolls to a section by its part ("alerts", "machines", "status", "proxy", "agents", "history", "gizmo",
+    // "about", "monitor") and lights it up for a moment.
+    function reveal(part) {
+        for (var i = 0; i < column.children.length; i++) {
+            var section = column.children[i]
+            if (section.part !== part) continue
+            contentY = Math.max(0, Math.min(section.y + column.y - 16, contentHeight - height))
+            flash.target = section
+            flash.restart()
+            return
+        }
+    }
+    SequentialAnimation {
+        id: flash
+        property var target: null
+        ColorAnimation { target: flash.target; property: "border.color"; to: Format.room.accent; duration: 150 }
+        PauseAnimation { duration: 900 }
+        ColorAnimation { target: flash.target; property: "border.color"; to: Format.room.line; duration: 400 }
+    }
+    // Connect an Agent, on the first agent found here (from Getting set up and the command palette).
+    function connectAgent() {
+        var reporters = backend.agents.reporters || []
+        var here = reporters.filter(function (r) { return r.state !== "missing" })
+        openSetup(here.length > 0 ? here[0].id : reporters.length > 0 ? reporters[0].id : "claude-code", "here")
+    }
+
     function load() {
         backend.get("/settings", function (answer) { page.settings = answer })
+        backend.get("/setup", function (answer) { page.setup = answer })
         backend.get("/proxies", function (answer) { page.proxies = answer.proxies || [] })
         backend.get("/gizmo", function (answer) { page.gizmo = answer })
         backend.refreshAgents()
@@ -87,6 +116,8 @@ Flickable {
 
     component Section: Card {
         property string title
+        // Its name for `reveal` (Getting set up, the command palette): "alerts", "machines"…
+        property string part
         property string note
         default property alias rows: body.data
         Layout.fillWidth: true
@@ -595,7 +626,25 @@ Flickable {
         }
 
         Section {
+            title: "Monitor"
+            part: "monitor"
+            note: page.setup && page.setup.finished && !page.setup.hidden
+                  ? "All five steps were done, so the card put itself away. Switch it on to keep it on the Monitor anyway."
+                  : "The checklist at the top of the Monitor: the service starting at login, servers, an agent, other machines and alerts, each ticking itself off. It puts itself away once all five are done."
+            RowLayout {
+                width: parent.width
+                Label { text: "Show Getting Set Up"; Layout.fillWidth: true }
+                Switch {
+                    checked: page.setup !== null && page.setup.shown === true
+                    enabled: backend.connected
+                    onToggled: backend.send("POST", "/setup", { shown: checked }, function (error, answer) { if (answer) page.setup = answer })
+                }
+            }
+        }
+
+        Section {
             title: "History"
+            part: "history"
             note: "A point a minute of memory pressure, swap, heat, power and processor use, so a slow request can be set against what the machine was doing at the time. 14 days take a few megabytes. Finished requests are kept for "
                   + (page.settings.requestDays || 90) + " days."
             RowLayout {
@@ -613,6 +662,7 @@ Flickable {
 
         Section {
             title: "Alerts"
+            part: "alerts"
             note: "Tokenmeter sends a desktop notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held."
                   + (page.settings.notifications === false ? " This desktop has no notify-send command (the libnotify tools), so alerts are only written to the service's log until it is installed." : "")
             Repeater {
@@ -639,6 +689,7 @@ Flickable {
 
         Section {
             title: "Status Endpoint"
+            part: "status"
             note: "Lets other programs read Tokenmeter's figures: `/status` (JSON) and `/metrics` (Prometheus), and the `tokenmeter` command (`tokenmeter status`, `tokenmeter tps`). It is always on for this computer, read-only and has no key. Other machines can read those two only once you let them, which another machine's Tokenmeter needs to show this one; anyone who can reach the port can then read the model names, speeds and token counts."
                   + (page.settings.shareForced === true ? " The service was started with --network, so this stays on until it is started without it." : "")
             RowLayout {
@@ -687,6 +738,7 @@ Flickable {
 
         Section {
             title: "Other Machines"
+            part: "machines"
             note: "Machines running Tokenmeter, on a Mac or on Linux, with their status endpoint open to other machines. Each shows on the Monitor with its GPU, memory, speed and servers, and one that shares its usage history joins Usage and Performance. Add a port after a colon if it isn't 7733."
             Repeater {
                 model: backend.machines
@@ -729,6 +781,7 @@ Flickable {
 
         Section {
             title: "Proxy"
+            part: "proxy"
             note: "Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. A proxy answers this computer only until you open it to Docker, VMs and other machines; then it also answers on this computer's network addresses, to local and private addresses only."
             Repeater {
                 model: page.proxies
@@ -798,6 +851,7 @@ Flickable {
 
         Section {
             title: "Coding Agents on This Computer"
+            part: "agents"
             note: "A reporter is a small extension or a set of hooks that tells Tokenmeter about each request the agent makes: the server, the model, the tokens and the time it took. Tokenmeter then counts those tokens under the agent's name and shows its requests on the Monitor and Sessions pages. Prompts and replies are never written. Hooks run python3. Restart the agent after installing.\n\nAny agent or script can report by adding lines to a file in the reports folder. The format is described in agents/README.md of the Tokenmeter repository."
             Button {
                 text: "Connect an Agent…"; highlighted: true
@@ -910,6 +964,7 @@ Flickable {
 
         Section {
             title: "Gizmo Rewards"
+            part: "gizmo"
             visible: page.gizmo !== null
             note: page.gizmo ? page.gizmo.settings.rewardsNote : ""
             RowLayout {
@@ -976,6 +1031,7 @@ Flickable {
 
         Section {
             title: "About"
+            part: "about"
             note: "Tokenmeter is independent of the projects whose servers it watches, and everything it counts stays on this computer."
             Line { label: "Tokenmeter"; value: page.settings.version ? "Version " + page.settings.version : "for Linux" }
             // What the service itself costs this machine, so a leak or a busy loop shows here first.

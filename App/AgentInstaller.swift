@@ -324,6 +324,7 @@ struct AgentSettings: View {
     @State private var setup: AgentSetupTarget?
     @State private var showMissing = false
     @ObservedObject private var elsewhere = ElsewhereStore.shared
+    @ObservedObject private var store = AppStore.shared
 
     var body: some View {
         let reporters = AgentReporter.all
@@ -400,6 +401,17 @@ struct AgentSettings: View {
         .sheet(item: $setup) { target in
             AgentSetupSheet(target: target) { refresh += 1 }
         }
+        // Connect an Agent asked for from the Monitor's Getting set up or the command palette.
+        .onAppear(perform: takeConnectAsk)
+        .onChange(of: store.connectAgentAsked) { takeConnectAsk() }
+    }
+
+    private func takeConnectAsk() {
+        guard store.connectAgentAsked else { return }
+        store.connectAgentAsked = false
+        let reporters = AgentReporter.all
+        let here = reporters.filter { $0.state != .agentMissing }
+        setup = AgentSetupTarget(agent: here.first?.id ?? reporters.first?.id ?? "claude-code", place: .here)
     }
 
     @ViewBuilder private func hereRow(_ reporter: AgentReporter) -> some View {

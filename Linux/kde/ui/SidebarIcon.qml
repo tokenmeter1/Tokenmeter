@@ -77,6 +77,10 @@ Canvas {
             box(2, 2, 12, 5, 1.5); box(2, 9, 12, 5, 1.5)
             dot(5, 4.5, 0.9); dot(5, 11.5, 0.9)
             break
+        case "search":           // a magnifying glass (the command palette)
+            c.beginPath(); c.arc(6.8, 6.8, 4.6, 0, 2 * Math.PI); c.stroke()
+            line([10.3, 10.3, 14.2, 14.2])
+            break
         case "settings":         // a cog
             c.beginPath(); c.arc(8, 8, 2.3, 0, 2 * Math.PI); c.stroke()
             for (var i = 0; i < 8; i++) {
