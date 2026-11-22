@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "Look"
 
 // A plain table: a row of headings, then rows of text. `columns` is [{ title, weight, right, bold }], where
 // `weight` shares out the width and `right` aligns numbers; `rows` is a list of rows, each a list of cells.
@@ -26,7 +27,7 @@ Column {
             model: table.columns
             Label {
                 width: table.cellWidth(index)
-                text: modelData.title; font.pixelSize: 12; opacity: 0.6; elide: Text.ElideRight
+                text: modelData.title; font.pixelSize: Look.px(12); opacity: Look.dim(0.6); elide: Text.ElideRight
                 horizontalAlignment: modelData.right ? Text.AlignRight : Text.AlignLeft
             }
         }
@@ -45,7 +46,7 @@ Column {
                     width: table.cellWidth(index)
                     text: rich ? cell.text : String(cell)
                     color: rich && cell.color ? cell.color : palette.text
-                    font.pixelSize: 12
+                    font.pixelSize: Look.px(12)
                     font.family: modelData.right ? "monospace" : Qt.application.font.family
                     font.weight: modelData.bold ? Font.DemiBold : Font.Normal
                     elide: modelData.right ? Text.ElideRight : Text.ElideMiddle

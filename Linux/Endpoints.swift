@@ -219,6 +219,8 @@ extension TokenmeterService {
             Prefs.defaults.synchronize()
             return json(SetupChecklist.current(platform: .linux, startsAtLogin: request.value("login").map { $0 == "1" } ?? LinuxSystem.startsAtLogin()))
         }
+        // What each page says when it has nothing, and the buttons that lead to what would fill it (see EmptyPages).
+        endpoint.route("GET", "/empty") { _ in json(EmptyPages.current(platform: .linux)) }
         // The command palette's matches for what was typed (`q`), best first in each section (see CommandPalette).
         endpoint.route("GET", "/palette") { request in
             json(PaletteAnswer(items: CommandPalette.search(request.value("q") ?? "", platform: .linux)))
@@ -248,6 +250,16 @@ extension TokenmeterService {
                 return .text("Send JSON with a proxy's id and network (true or false).\n", code: 400)
             }
             ProxyStore.shared.setNetwork(id, network)
+            return json(ProxiesAnswer())
+        }
+        // Moves a proxy to another listen port, such as the free one its problem offers: {"id": …, "listenPort": 9001}.
+        endpoint.route("POST", "/proxies/port") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            guard let id = (fields["id"] as? String).flatMap(UUID.init(uuidString:)), let port = JSONValue.int(fields["listenPort"]) else {
+                return .text("Send JSON with a proxy's id and listenPort.\n", code: 400)
+            }
+            if let problem = ProxyStore.shared.move(id, to: port) { return .text(problem + "\n", code: 400) }
             return json(ProxiesAnswer())
         }
         endpoint.route("DELETE", "/proxies") { request in
@@ -490,7 +502,10 @@ extension TokenmeterService {
             /// Whether the proxy is open to Docker, VMs and the local network, and the addresses they use for it then.
             let network: Bool
             let networkURLs: [String]
+            /// Why it isn't listening, and a free port to move it to ("Use 9001 Instead") when its own is taken.
             let problem: String?
+            let freePort: Int?
+            let freeAction: String?
         }
         let proxies: [Proxy]
 
@@ -499,7 +514,8 @@ extension TokenmeterService {
             let addresses = store.routes.contains { $0.network } ? AgentNetwork.addresses() : []
             proxies = store.routes.map {
                 Proxy(id: $0.id.uuidString, listenPort: $0.listenPort, target: $0.target, clientURL: $0.clientURL,
-                      network: $0.network, networkURLs: $0.networkURLs(addresses), problem: store.problems[$0.id])
+                      network: $0.network, networkURLs: $0.networkURLs(addresses), problem: store.problems[$0.id]?.text,
+                      freePort: store.problems[$0.id]?.suggestion, freeAction: store.problems[$0.id]?.action)
             }
         }
     }

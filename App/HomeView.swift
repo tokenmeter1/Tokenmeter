@@ -52,8 +52,7 @@ struct HomeView: View {
             // The other machines' servers, after this Mac's: live from each machine's status report.
             let remote = fleet.remoteCards
             if monitor.servers.isEmpty && remote.isEmpty {
-                ContentUnavailableView("No Server Running", systemImage: "server.rack",
-                                       description: Text("Start one with `kapitsa serve`, `omlx serve`, `mtplx serve`, `splash serve`, `vllm serve`, `llama-server`, `lms server start`, `ollama serve`, `lemonade-server serve` or `strata serve` in Terminal. Servers on this Mac show here on their usual ports, however they were started; add servers on other ports or Macs under Engines."))
+                EmptyPageView(page: .monitor, systemImage: "server.rack")
                     .frame(maxWidth: .infinity).padding(.vertical, 30).card()
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
@@ -88,7 +87,7 @@ struct HomeView: View {
                             RequestsTable(requests: Array(server.recentRequests.reversed()))
                         }
                         if let detail = server.processDetail {
-                            Text(detail + (server.version.map { "  ·  \(server.engine) \($0)" } ?? "")).font(.caption2).foregroundStyle(.tertiary)
+                            Text(detail + (server.version.map { "  ·  \(server.engine) \($0)" } ?? "")).font(.sized(.caption2)).foregroundStyle(.tertiary)
                         }
                     }
                 }.card()
@@ -291,13 +290,13 @@ private struct Figure: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(title).font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 if let value {
                     FigureMark(name: title, figure: figure, size: 9).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
-                    Text(value).font(.system(size: 22, weight: .semibold, design: .monospaced)).foregroundStyle(tint)
+                    Text(value).font(.system(size: TextLook.pt(22), weight: .semibold, design: .monospaced)).foregroundStyle(tint)
                         .contentTransition(.numericText())
-                    if let unit { Text(unit).font(.caption.monospaced()).foregroundStyle(.secondary) }
+                    if let unit { Text(unit).font(.sized(.caption).monospaced()).foregroundStyle(.secondary) }
                 } else {
                     FigureDash(name: title, figure: figure, font: .system(size: 22, weight: .semibold, design: .monospaced))
                 }
@@ -313,10 +312,10 @@ private struct Meter: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.sized(.caption)).foregroundStyle(.secondary)
             HStack(spacing: 8) {
                 ProgressView(value: max(0, min(1, fraction))).tint(Tone.violet).frame(width: 96)
-                if let detail { Text(detail).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                if let detail { Text(detail).font(.sized(.caption).monospacedDigit()).foregroundStyle(.secondary) }
             }
         }.fixedSize()
     }
@@ -338,11 +337,11 @@ private struct ChartHeader: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(title).font(.headline).lineLimit(1).layoutPriority(1)
+            Text(title).font(.sized(.headline)).lineLimit(1).layoutPriority(1)
             Spacer(minLength: 0)
             if let time {
                 Text(time.formatted(date: .omitted, time: .standard) + "  ·  " + readout)
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                    .font(.sized(.caption).monospacedDigit()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
             }
         }
     }
@@ -415,7 +414,7 @@ private struct GPULoadChart: View {
             .frame(height: 180)
             .overlay {
                 if empty {
-                    Text(!lines.isEmpty && drawn.isEmpty ? "Every line is switched off" : span.waiting).font(.caption).foregroundStyle(.secondary)
+                    Text(!lines.isEmpty && drawn.isEmpty ? "Every line is switched off" : span.waiting).font(.sized(.caption)).foregroundStyle(.secondary)
                 }
             }
             LegendFlow(spacing: 14, lineSpacing: 6) {
@@ -425,7 +424,7 @@ private struct GPULoadChart: View {
                         HStack(spacing: 5) {
                             Circle().fill(palette[line.id] ?? Tone.grey).frame(width: 8, height: 8)
                             Text([line.name, note(line)].compactMap { $0 }.joined(separator: "  ·  "))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                .font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         }
                     }
                     .toggleStyle(.checkbox)
@@ -489,7 +488,7 @@ private struct ThroughputChart: View {
             .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) { _ in AxisGridLine(); AxisValueLabel(format: span.axisFormat) } }
             .chartLegend(.hidden)
             .frame(height: 180)
-            .overlay { if points.isEmpty { Text(history.isEmpty ? span.waiting : "No server online").font(.caption).foregroundStyle(.secondary) } }
+            .overlay { if points.isEmpty { Text(history.isEmpty ? span.waiting : "No server online").font(.sized(.caption)).foregroundStyle(.secondary) } }
             // Our own legend rather than Swift Charts': that one lays every name on fixed columns and lets a long
             // model name run off the card.
             ChartLegend(entries: Set(points.map(\.series)).sorted().map { ChartLegend.Entry(name: $0, color: palette[$0] ?? Tone.grey) })
@@ -554,14 +553,14 @@ private struct ServerTile: View {
                 if let context = snapshot.contextTokens {
                     Text("Context ").foregroundColor(.secondary) + Text(shortTokens(context))
                 }
-            }.font(.caption.monospacedDigit())
+            }.font(.sized(.caption).monospacedDigit())
         }
         ServerInsights(extras: snapshot.extras, figures: snapshot.isUp ? Confidence.figures(of: snapshot) : [:])
         if let warning = snapshot.warning {
-            Label(warning, systemImage: "memorychip").font(.caption).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)
+            Label(warning, systemImage: "memorychip").font(.sized(.caption)).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)
         }
         if case .failed(let reason) = snapshot.status {
-            Text(reason).font(.caption).foregroundStyle(Tone.red).fixedSize(horizontal: false, vertical: true)
+            Text(reason).font(.sized(.caption)).foregroundStyle(Tone.red).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -596,9 +595,9 @@ private struct ServerTile: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(snapshot.model).font(.headline).lineLimit(1).truncationMode(.middle)
+                Text(snapshot.model).font(.sized(.headline)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
-                Text(snapshot.status.label).font(.caption.weight(.semibold))
+                Text(snapshot.status.label).font(.sized(.caption).weight(.semibold))
                     .padding(.horizontal, 9).padding(.vertical, 3)
                     .background(Capsule().fill(statusColor.opacity(0.85))).foregroundStyle(Tone.onTone)
                 CollapseButton(collapsed: folded) {
@@ -625,7 +624,7 @@ private struct ServerTile: View {
 
     private var sparkline: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("tok/s").font(.caption).foregroundStyle(.secondary)
+            Text("tok/s").font(.sized(.caption)).foregroundStyle(.secondary)
             Chart(history) { sample in
                 LineMark(x: .value("Time", sample.time), y: .value("tok/s", sample.throughput[snapshot.id] ?? 0))
                     .foregroundStyle(color).interpolationMethod(.monotone)
@@ -637,7 +636,7 @@ private struct ServerTile: View {
 
     private func slotDots(_ count: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Slots").font(.caption).foregroundStyle(.secondary)
+            Text("Slots").font(.sized(.caption)).foregroundStyle(.secondary)
             HStack(spacing: 5) {
                 ForEach(0..<count, id: \.self) { index in
                     Circle().fill(index < (snapshot.activeRequests ?? 0) ? Tone.violet : Tone.violet.opacity(0.25)).frame(width: 9, height: 9)
@@ -666,12 +665,12 @@ private struct Stat: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.sized(.caption)).foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 if let value {
                     FigureMark(name: title, figure: figure).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                    Text(value).font(.system(.callout, design: .monospaced).weight(.semibold))
-                    if let unit { Text(unit).font(.caption2.monospaced()).foregroundStyle(.secondary) }
+                    Text(value).font(.sized(.callout, design: .monospaced).weight(.semibold))
+                    if let unit { Text(unit).font(.sized(.caption2).monospaced()).foregroundStyle(.secondary) }
                 } else {
                     FigureDash(name: title, figure: figure)
                 }
@@ -688,10 +687,10 @@ private struct Bar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.sized(.caption)).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 ProgressView(value: max(0, min(1, fraction))).tint(tint)
-                Text(value).font(.caption.monospacedDigit()).fixedSize()
+                Text(value).font(.sized(.caption).monospacedDigit()).fixedSize()
             }
         }
     }
@@ -724,7 +723,7 @@ private struct NamedRequestsCard: View {
                             Text(note.outputSpeed.map { String(format: "%.1f", $0) } ?? "—").fontWeight(.semibold)
                         }
                     }
-                }.font(.caption.monospacedDigit())
+                }.font(.sized(.caption).monospacedDigit())
             }.card()
         }
     }

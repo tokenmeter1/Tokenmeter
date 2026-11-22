@@ -78,7 +78,7 @@ struct ServerView: View {
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                     Spacer()
                     if let booted = stats.info.bootedAt {
-                        Text("Up \(uptime(since: booted))").font(.caption).foregroundStyle(.secondary)
+                        Text("Up \(uptime(since: booted))").font(.sized(.caption)).foregroundStyle(.secondary)
                     }
                 }
                 tiles(stats)
@@ -118,20 +118,20 @@ struct ServerView: View {
     @ViewBuilder private var notice: some View {
         VStack(alignment: .leading, spacing: 4) {
             if isLocal {
-                Text("Collecting").font(.headline)
-                Text("The first reading comes a couple of seconds after Tokenmeter starts.").font(.callout).foregroundStyle(.secondary)
+                Text("Collecting").font(.sized(.headline))
+                Text("The first reading comes a couple of seconds after Tokenmeter starts.").font(.sized(.callout)).foregroundStyle(.secondary)
             } else if let peer, !peer.isOnline {
-                Text("No Answer").font(.headline)
+                Text("No Answer").font(.sized(.headline))
                 Text(peer.seen.map { "No answer from \(machine) since \($0.formatted(date: .omitted, time: .shortened))." }
                      ?? "Nothing from \(machine) yet. On that machine, switch on the status endpoint and \"Let Other Machines Read It\" in Tokenmeter's settings.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else if peer != nil {
-                Text("No Machine Figures").font(.headline)
+                Text("No Machine Figures").font(.sized(.headline))
                 Text("\(name)’s Tokenmeter doesn't report its machine figures yet. Update it there to see them here.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("Not Listed").font(.headline)
-                Text("\(machine) is no longer under Other Machines.").font(.callout).foregroundStyle(.secondary)
+                Text("Not Listed").font(.sized(.headline))
+                Text("\(machine) is no longer under Other Machines.").font(.sized(.callout)).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -182,15 +182,15 @@ private struct Figure: View {
     var large = false
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.system(large ? .title3 : .callout, design: .monospaced).weight(.semibold))
+            Text(title).font(.sized(.caption)).foregroundStyle(.secondary)
+            Text(value).font(.sized(large ? .title3 : .callout, design: .monospaced).weight(.semibold))
         }
     }
 }
 
 private struct CardTitle: View {
     let title: String
-    var body: some View { Text(title).font(.headline).lineLimit(1) }
+    var body: some View { Text(title).font(.sized(.headline)).lineLimit(1) }
 }
 
 /// A bar split into coloured parts by size.
@@ -230,7 +230,7 @@ private struct Legend: View {
             ForEach(entries, id: \.name) { entry in
                 HStack(spacing: 5) {
                     Circle().fill(entry.color).frame(width: 8, height: 8)
-                    Text(entry.name).font(.caption).foregroundStyle(.secondary)
+                    Text(entry.name).font(.sized(.caption)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -282,7 +282,7 @@ private struct MachineChart: View {
         .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisGridLine(); AxisValueLabel(format: span.axisFormat) } }
         .chartLegend(lines.count > 1 ? .visible : .hidden)
         .frame(height: 130)
-        .overlay { if points.isEmpty { Text(span.waiting).font(.caption).foregroundStyle(.secondary) } }
+        .overlay { if points.isEmpty { Text(span.waiting).font(.sized(.caption)).foregroundStyle(.secondary) } }
     }
 }
 
@@ -334,7 +334,7 @@ private struct PowerCard: View {
                                                        .init(name: "CPU", color: Tone.blue) { $0.cpuWatts },
                                                        .init(name: "GPU", color: Tone.violet) { $0.gpuWatts }],
                              span: span, unit: " W")
-                Text("Energy by Day").font(.caption).foregroundStyle(.secondary)
+                Text("Energy by Day").font(.sized(.caption)).foregroundStyle(.secondary)
                 Chart(week) { day in
                     BarMark(x: .value("Day", day.label), y: .value("Wh", day.wattHours)).foregroundStyle(Tone.indigo.opacity(0.8))
                 }
@@ -343,13 +343,13 @@ private struct PowerCard: View {
                 .help(week.map { "\($0.label): \(energyText($0.wattHours))" + (cost($0.wattHours).map { " · \($0)" } ?? "") }.joined(separator: "\n"))
             } else {
                 Text("This machine doesn't say what it draws (an Intel Mac, or a Linux machine whose energy counters only root can read).")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 6) {
-                Text("Electricity price").font(.caption).foregroundStyle(.secondary)
+                Text("Electricity price").font(.sized(.caption)).foregroundStyle(.secondary)
                 TextField("$", text: $currency).frame(width: 36)
                 TextField("0.30", value: $rate, format: .number).frame(width: 64)
-                Text("per kWh").font(.caption).foregroundStyle(.secondary)
+                Text("per kWh").font(.sized(.caption)).foregroundStyle(.secondary)
             }
             .textFieldStyle(.roundedBorder).controlSize(.small)
             .help("What a kilowatt-hour costs you, to put a price on each machine's energy.")
@@ -375,7 +375,7 @@ private struct CPUCard: View {
             }
             MachineChart(samples: samples, lines: [.init(name: "CPU", color: Tone.blue) { $0.cpu }], span: span, maximum: 100, unit: "%")
             Text("\(cpu.cores.count) cores" + (info.performanceCores.map { p in " · \(p) performance, \(info.efficiencyCores ?? 0) efficiency" } ?? ""))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.sized(.caption)).foregroundStyle(.secondary)
             HStack(alignment: .bottom, spacing: 2) {
                 ForEach(Array(cpu.cores.enumerated()), id: \.offset) { index, load in
                     let efficiency = cpu.kinds?[safe: index] == "E"
@@ -420,22 +420,22 @@ private struct GPUCard: View {
                 if let used = gpu.memoryUsedGB {
                     let total = gpu.memoryTotalGB ?? memoryTotalGB
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(gpu.memoryTotalGB == nil ? "Memory in Use by the GPU (shared)" : "Graphics Memory").font(.caption).foregroundStyle(.secondary)
+                        Text(gpu.memoryTotalGB == nil ? "Memory in Use by the GPU (shared)" : "Graphics Memory").font(.sized(.caption)).foregroundStyle(.secondary)
                         HStack(spacing: 10) {
                             ProgressView(value: total > 0 ? max(0, min(1, used / total)) : 0).tint(Tone.violet)
-                            Text("\(gbText(used)) of \(gbText(total))").font(.caption.monospacedDigit()).fixedSize()
+                            Text("\(gbText(used)) of \(gbText(total))").font(.sized(.caption).monospacedDigit()).fixedSize()
                         }
                     }
                 }
                 MachineChart(samples: samples, lines: [.init(name: "GPU", color: Tone.violet) { $0.gpu }], span: span, maximum: 100, unit: "%")
                 if let cores = info.gpuCores, cores > 0 {
                     Text("\(cores) cores" + (info.gpuCoreKind.map { " (\($0)s)" } ?? "") + " · the GPU doesn't report each core's load, simulated")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.sized(.caption)).foregroundStyle(.secondary)
                     GPUCoreBars(count: min(cores, 80), load: gpu.percent ?? 0)
                         .help("All \(cores) GPU cores share one load figure: \(gpu.percent.map(percentText) ?? "not reported").")
                 }
             } else {
-                Text("This machine reports no GPU figures.").font(.callout).foregroundStyle(.secondary)
+                Text("This machine reports no GPU figures.").font(.sized(.callout)).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -500,7 +500,7 @@ private struct MemoryCard: View {
             HStack {
                 CardTitle(title: "Memory")
                 Spacer()
-                Text("\(pressureName(memory.pressure)) pressure").font(.caption.weight(.semibold))
+                Text("\(pressureName(memory.pressure)) pressure").font(.sized(.caption).weight(.semibold))
                     .padding(.horizontal, 8).padding(.vertical, 2)
                     .background(Capsule().fill(tint.opacity(0.85))).foregroundStyle(Tone.onTone)
             }
@@ -513,12 +513,12 @@ private struct MemoryCard: View {
             Legend(entries: parts.map { Legend.Entry(name: "\($0.name) \(gbText($0.value))", color: $0.color) })
             if (memory.swapTotalGB ?? 0) > 0 || memory.swapUsedGB > 0 {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Swap").font(.caption).foregroundStyle(.secondary)
+                    Text("Swap").font(.sized(.caption)).foregroundStyle(.secondary)
                     HStack(spacing: 10) {
                         ProgressView(value: (memory.swapTotalGB ?? 0) > 0 ? min(1, memory.swapUsedGB / memory.swapTotalGB!) : 0)
                             .tint(memory.swapUsedGB > 1 ? Tone.amber : Tone.grey)
                         Text(gbText(memory.swapUsedGB) + (memory.swapTotalGB.map { " of \(gbText($0))" } ?? ""))
-                            .font(.caption.monospacedDigit()).fixedSize()
+                            .font(.sized(.caption).monospacedDigit()).fixedSize()
                     }
                 }
             }
@@ -540,7 +540,7 @@ private struct ThermalsCard: View {
                 CardTitle(title: "Thermals")
                 Spacer()
                 if let throttling = thermals.throttling {
-                    Text(throttling ? "Throttling" : "Not throttling").font(.caption.weight(.semibold))
+                    Text(throttling ? "Throttling" : "Not throttling").font(.sized(.caption).weight(.semibold))
                         .padding(.horizontal, 8).padding(.vertical, 2)
                         .background(Capsule().fill((throttling ? Tone.red : Tone.green).opacity(0.85))).foregroundStyle(Tone.onTone)
                 }
@@ -551,7 +551,7 @@ private struct ThermalsCard: View {
                 if let state = thermals.state { Figure(title: "State", value: state.capitalized) }
             }
             if thermals.cpu == nil && thermals.gpu == nil {
-                Text("No temperature sensors can be read on this machine.").font(.callout).foregroundStyle(.secondary)
+                Text("No temperature sensors can be read on this machine.").font(.sized(.callout)).foregroundStyle(.secondary)
             } else {
                 MachineChart(samples: samples, lines: [.init(name: "CPU", color: Tone.blue) { $0.cpuTemp }, .init(name: "GPU", color: Tone.violet) { $0.gpuTemp }],
                              span: span, unit: "°")
@@ -572,11 +572,11 @@ private struct DiskCard: View {
             CardTitle(title: "Disk")
             if let disk {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Free space where your home folder is").font(.caption).foregroundStyle(.secondary)
+                    Text("Free space where your home folder is").font(.sized(.caption)).foregroundStyle(.secondary)
                     HStack(spacing: 10) {
                         ProgressView(value: disk.totalGB > 0 ? max(0, min(1, 1 - disk.freeGB / disk.totalGB)) : 0)
                             .tint(disk.freeGB < disk.totalGB * 0.1 ? Tone.red : Tone.blue)
-                        Text("\(gbText(disk.freeGB)) free").font(.caption.monospacedDigit()).fixedSize()
+                        Text("\(gbText(disk.freeGB)) free").font(.sized(.caption).monospacedDigit()).fixedSize()
                     }
                 }
             }
@@ -611,7 +611,7 @@ private struct NetworkPanel: View {
             HStack(alignment: .firstTextBaseline) {
                 CardTitle(title: "Network")
                 Spacer()
-                Text("From traffic already flowing; nothing is sent only to measure").font(.caption).foregroundStyle(.secondary)
+                Text("From traffic already flowing; nothing is sent only to measure").font(.sized(.caption)).foregroundStyle(.secondary)
             }
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 28) { interfaces(cards).frame(minWidth: 340); others(links, sending).frame(minWidth: 340) }
@@ -630,18 +630,18 @@ private struct NetworkPanel: View {
                 Figure(title: "Received", value: rateText(network?.receivedMBs))
                 Figure(title: "Sent", value: rateText(network?.sentMBs))
             }
-            if !cards.isEmpty { Text("Interfaces").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+            if !cards.isEmpty { Text("Interfaces").font(.sized(.caption).weight(.semibold)).foregroundStyle(.secondary) }
             ForEach(cards, id: \.name) { card in
                 let link = Double(card.speedMbps ?? 0) * 125_000
                 let busiest = max(card.receivedPerSecond, card.sentPerSecond)
                 VStack(alignment: .leading, spacing: 5) {
                     Text([card.name, card.linkName, link > 0 ? "\(Int((busiest / link * 100).rounded()))% of the link" : nil]
                             .compactMap { $0 }.joined(separator: "  ·  "))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.sized(.caption)).foregroundStyle(.secondary)
                     HStack(spacing: 10) {
                         ProgressView(value: link > 0 ? max(0, min(1, busiest / link)) : 0).tint(link > 0 && busiest / link > 0.8 ? Tone.amber : Tone.indigo)
                         Text("↓ \(NetworkWords.rate(card.receivedPerSecond))   ↑ \(NetworkWords.rate(card.sentPerSecond))")
-                            .font(.caption.monospacedDigit()).fixedSize()
+                            .font(.sized(.caption).monospacedDigit()).fixedSize()
                     }
                 }
                 .help("Bytes a second through \(card.name) since the last refresh, from the counters the system keeps for it. The bar is the busier direction against the link speed"
@@ -652,15 +652,15 @@ private struct NetworkPanel: View {
 
     private func others(_ links: [NetworkTimings.Link], _ sending: [HelperFlow]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("To other machines").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text("To other machines").font(.sized(.caption).weight(.semibold)).foregroundStyle(.secondary)
             if links.isEmpty {
-                Text("No calls to other machines in the last minute.").font(.caption).foregroundStyle(.secondary)
+                Text("No calls to other machines in the last minute.").font(.sized(.caption)).foregroundStyle(.secondary)
             } else {
                 Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 5) {
                     GridRow {
                         Text("Machine").gridColumnAlignment(.leading)
                         Text("Round trip"); Text("Jitter"); Text("Calls")
-                    }.font(.caption2).foregroundStyle(.secondary)
+                    }.font(.sized(.caption2)).foregroundStyle(.secondary)
                     ForEach(links, id: \.host) { link in
                         GridRow {
                             Text(name(link.host) == link.host ? link.host : "\(name(link.host))  (\(link.host))").lineLimit(1)
@@ -670,34 +670,34 @@ private struct NetworkPanel: View {
                                 .foregroundStyle(link.jitterMs > link.roundTripMs ? Tone.amber : Color.primary)
                             Text("\(link.calls)").monospacedDigit()
                         }
-                        .font(.callout)
+                        .font(.sized(.callout))
                         .help(NetworkWords.linkMethod)
                     }
                 }
             }
             if !helped.isEmpty || !sending.isEmpty {
-                Text("Prefill offload").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 6)
+                Text("Prefill offload").font(.sized(.caption).weight(.semibold)).foregroundStyle(.secondary).padding(.top, 6)
             }
             ForEach(helped) { entry in
                 HStack(spacing: 8) {
                     Circle().fill(entry.helper.reading ? Tone.lime : Tone.grey).frame(width: 8, height: 8)
                     Text((entry.helper.reading ? "Reading prompts via " : "Helper ") + name(entry.helper.name) + "  ·  " + entry.model)
-                        .font(.callout).lineLimit(1).truncationMode(.middle)
+                        .font(.sized(.callout)).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 6)
                     Text(entry.helper.reading && entry.helper.held != nil
                          ? (entry.helper.used.map { "\($0)/" } ?? "") + "\(entry.helper.held!) layers"
                          : entry.helper.stateWords.lowercased())
-                        .font(.callout.monospacedDigit()).foregroundStyle(entry.helper.reading ? Tone.lime : Color.secondary)
+                        .font(.sized(.callout).monospacedDigit()).foregroundStyle(entry.helper.reading ? Tone.lime : Color.secondary)
                 }
                 .help(entry.helper.line + (entry.helper.lastLine.map { "\n" + $0 } ?? ""))
             }
             ForEach(sending, id: \.peer) { flow in
                 HStack(spacing: 8) {
                     Circle().fill(Tone.lime).frame(width: 8, height: 8)
-                    Text("Helping \(name(flow.peer)) read its prompts").font(.callout).lineLimit(1)
+                    Text("Helping \(name(flow.peer)) read its prompts").font(.sized(.callout)).lineLimit(1)
                     Spacer(minLength: 6)
                     Text("↑ \(NetworkWords.rate(flow.sentPerSecond))  ↓ \(NetworkWords.rate(flow.receivedPerSecond))")
-                        .font(.callout.monospacedDigit()).foregroundStyle(Tone.lime)
+                        .font(.sized(.callout).monospacedDigit()).foregroundStyle(Tone.lime)
                 }
                 .help(NetworkWords.helperMethod)
             }
@@ -713,45 +713,45 @@ private struct EnginesCard: View {
         VStack(alignment: .leading, spacing: 12) {
             CardTitle(title: "Engines on This Server")
             if shares.isEmpty {
-                Text("No inference server found on this machine.").font(.callout).foregroundStyle(.secondary)
+                Text("No inference server found on this machine.").font(.sized(.callout)).foregroundStyle(.secondary)
             }
             ForEach(shares, id: \.server.id) { share in
                 let server = share.server
                 HStack(spacing: 12) {
                     Circle().fill(server.isUp ? Tone.green : Color.secondary.opacity(0.5)).frame(width: 8, height: 8)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(server.model.isEmpty ? "No model loaded" : server.model).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                        Text("\(server.engine) · :\(String(server.port))").font(.caption).foregroundStyle(.secondary)
+                        Text(server.model.isEmpty ? "No model loaded" : server.model).font(.sized(.callout).weight(.medium)).lineLimit(1).truncationMode(.middle)
+                        Text("\(server.engine) · :\(String(server.port))").font(.sized(.caption)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
                     Text(server.isUp ? (server.generationTPS.map { String(format: "%.1f tok/s", $0) } ?? "idle") : server.status.capitalized)
-                        .font(.caption.monospacedDigit()).frame(width: 90, alignment: .trailing)
+                        .font(.sized(.caption).monospacedDigit()).frame(width: 90, alignment: .trailing)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Share of memory").font(.caption2).foregroundStyle(.secondary)
+                        Text("Share of memory").font(.sized(.caption2)).foregroundStyle(.secondary)
                         HStack(spacing: 6) {
                             ProgressView(value: share.memory ?? 0).tint(Tone.pink).frame(width: 90)
                             Text(share.memory.map { String(format: "%@ · %.0f%%", gbText(server.memoryUsedGB ?? 0), $0 * 100) } ?? "—")
-                                .font(.caption.monospacedDigit()).fixedSize()
+                                .font(.sized(.caption).monospacedDigit()).fixedSize()
                         }
                     }
                     Figure(title: "Power", value: server.isUp ? share.watts.map(wattsText) ?? "—" : "—").frame(width: 80, alignment: .leading)
                 }
             }
             if !processes.isEmpty {
-                Text("Processes").font(.caption).foregroundStyle(.secondary).padding(.top, 4)
+                Text("Processes").font(.sized(.caption)).foregroundStyle(.secondary).padding(.top, 4)
                 Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 5) {
                     GridRow {
                         Text("Process").gridColumnAlignment(.leading)
                         Text("PID"); Text("Port"); Text("CPU"); Text("Memory"); Text("GPU Memory")
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
                     ForEach(processes, id: \.pid) { process in
                         GridRow {
                             Text(process.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                             Text(String(process.pid)); Text(String(process.port)); Text(percentText(process.cpu))
                             Text(gbText(process.memoryGB)); Text(process.gpuMemoryGB.map(gbText) ?? "—")
                         }
-                        .font(.caption.monospacedDigit())
+                        .font(.sized(.caption).monospacedDigit())
                     }
                 }
             }
@@ -786,16 +786,16 @@ private struct TokensPerWattCard: View {
                 }
                 Text(now == nil ? "Now counts while a model is writing. Today is the tokens written today over the energy the machine drew today, idle time included."
                      : String(format: "Writing %.1f tok/s on %@.", tps, wattsText(power.watts)))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 20) {
                     let perMillion = (today ?? now).flatMap { TokenEnergy.costPerMillion(tokensPerWattHour: $0, rate: rate) }
                     Figure(title: "Electricity per 1M Tokens", value: rate > 0 ? perMillion.map { currency + String(format: "%.2f", $0) } ?? "—" : "set a price")
                     Figure(title: "\(cloud.name) per 1M Output", value: String(format: "$%.2f", cloud.output))
                 }
                 Text("Electricity only, at the price under Power; the cloud model is the one picked on the Usage page.")
-                    .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.caption2)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("Needs this machine's power reading.").font(.callout).foregroundStyle(.secondary)
+                Text("Needs this machine's power reading.").font(.sized(.callout)).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -828,23 +828,23 @@ private struct DoctorCard: View {
                 Button("Dig Deeper") { digging = true }
                     .help("Pick a slow request and see where its time went")
                 Text(findings.isEmpty ? "Nothing found" : findings.count == 1 ? "1 finding" : "\(findings.count) findings")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
                 CollapseButton(collapsed: folded) {
                     withAnimation(.snappy) { collapsedCards = CollapsedCards.toggled(collapsedCards, foldKey) }
                 }
             }
             if findings.isEmpty, !folded {
                 Text("Nothing here is slowing inference down right now. Checked: \(Doctor.checks).")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(folded ? [] : findings) { finding in
                 HStack(alignment: .top, spacing: 10) {
                     Circle().fill(tint(finding.severity)).frame(width: 8, height: 8).padding(.top, 5)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(finding.title + (finding.subject.map { finding.title.contains($0) ? "" : " · \($0)" } ?? ""))
-                            .font(.callout.weight(.semibold))
-                        Text(finding.evidence).font(.callout)
-                        Text(finding.advice).font(.callout).foregroundStyle(.secondary)
+                            .font(.sized(.callout).weight(.semibold))
+                        Text(finding.evidence).font(.sized(.callout))
+                        Text(finding.advice).font(.sized(.callout)).foregroundStyle(.secondary)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -872,7 +872,7 @@ private struct DoctorCard: View {
         let picked = choices.first { $0.placeKey == narratorServer } ?? choices.first
         if let picked {
             HStack(spacing: 8) {
-                Text("In plain words, by").font(.callout).foregroundStyle(.secondary)
+                Text("In plain words, by").font(.sized(.callout)).foregroundStyle(.secondary)
                 Picker("Model", selection: Binding(get: { picked.placeKey }, set: { narratorServer = $0 })) {
                     ForEach(choices) { Text("\($0.model) · \($0.engine)").tag($0.placeKey) }
                 }
@@ -885,13 +885,13 @@ private struct DoctorCard: View {
         }
         if let explanation, explanation.status != "working" {
             VStack(alignment: .leading, spacing: 6) {
-                Text(explanation.text).font(.callout)
+                Text(explanation.text).font(.sized(.callout))
                     .foregroundStyle(explanation.status == "failed" ? Tone.red : Color.primary)
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 if explanation.status == "done" {
                     Text("Written by \(explanation.model) on \(explanation.engine). The findings above are what was measured; this is the model's reading of them and can be wrong."
                          + (explanation.findings != findings.map(\.id) ? " The findings have changed since." : ""))
-                        .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.sized(.caption2)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(12)
@@ -911,7 +911,7 @@ private struct HeadroomCard: View {
             CardTitle(title: "Headroom")
             if let headroom {
                 Text("About \(gbText(headroom.memoryGB)) more could be loaded" + (headroom.gpuFreeGB.map { ", \(gbText($0)) of it on the graphics card" } ?? "") + ".")
-                    .font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.title3).weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                 if let limit = headroom.gpuLimitGB, limit > 0 {
                     let used = max(0, limit - headroom.memoryGB)
                     meter("GPU wired-memory limit", fraction: used / limit, value: "\(gbText(used)) of \(gbText(limit))")
@@ -921,9 +921,9 @@ private struct HeadroomCard: View {
                 }
                 Text("What the system can hand out without swapping, less 2 GB for everything else" + (headroom.gpuLimitGB != nil ? ", and no more than the GPU may still wire." : ".")
                      + " A model needs about its file size, plus its context's KV cache.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("This machine's Tokenmeter doesn't report its headroom yet.").font(.callout).foregroundStyle(.secondary)
+                Text("This machine's Tokenmeter doesn't report its headroom yet.").font(.sized(.callout)).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -932,10 +932,10 @@ private struct HeadroomCard: View {
 
     private func meter(_ title: String, fraction: Double, value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.sized(.caption)).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 ProgressView(value: max(0, min(1, fraction))).tint(Tone.violet)
-                Text(value).font(.caption.monospacedDigit()).fixedSize()
+                Text(value).font(.sized(.caption).monospacedDigit()).fixedSize()
             }
         }
     }
@@ -949,11 +949,11 @@ private struct TimelineCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             CardTitle(title: "Timeline")
-            Text("Throughput and requests").font(.caption).foregroundStyle(.secondary)
+            Text("Throughput and requests").font(.sized(.caption)).foregroundStyle(.secondary)
             MachineChart(samples: samples, lines: [.init(name: "tok/s", color: Tone.violet) { $0.tps }, .init(name: "Requests", color: Tone.blue) { $0.requests }], span: span)
-            Text("Power").font(.caption).foregroundStyle(.secondary)
+            Text("Power").font(.sized(.caption)).foregroundStyle(.secondary)
             MachineChart(samples: samples, lines: [.init(name: "Watts", color: Tone.indigo) { $0.watts }], span: span, unit: " W")
-            Text("GPU").font(.caption).foregroundStyle(.secondary)
+            Text("GPU").font(.sized(.caption)).foregroundStyle(.secondary)
             MachineChart(samples: samples, lines: [.init(name: "GPU", color: Tone.violet) { $0.gpu }], span: span, maximum: 100, unit: "%")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -989,8 +989,8 @@ private struct InfoCard: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 20, alignment: .leading)], alignment: .leading, spacing: 10) {
                 ForEach(rows.filter { $0.value != nil }, id: \.title) { row in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(row.title).font(.caption).foregroundStyle(.secondary)
-                        Text(row.value ?? "").font(.callout).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+                        Text(row.title).font(.sized(.caption)).foregroundStyle(.secondary)
+                        Text(row.value ?? "").font(.sized(.callout)).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
                     }
                 }
             }

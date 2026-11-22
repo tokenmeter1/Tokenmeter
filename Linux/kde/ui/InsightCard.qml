@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // One finding: what changed, about what, since when, with its evidence, a way to call it normal, and a way to
 // the Doctor when it has something to say about the same model.
@@ -26,21 +27,21 @@ Card {
             Rectangle {
                 radius: 9; color: Qt.rgba(card.tint.r, card.tint.g, card.tint.b, 0.18)
                 implicitWidth: kind.implicitWidth + 14; implicitHeight: kind.implicitHeight + 4
-                Label { id: kind; anchors.centerIn: parent; text: card.insight.source === "engine" ? "Engine reports" : "Anomaly"; color: card.tint; font.pixelSize: 10; font.weight: Font.DemiBold }
+                Label { id: kind; anchors.centerIn: parent; text: card.insight.source === "engine" ? "Engine reports" : "Anomaly"; color: card.tint; font.pixelSize: Look.px(10); font.weight: Font.DemiBold }
             }
-            Label { text: card.insight.priority >= 2 ? "High priority" : "Worth knowing"; font.pixelSize: 11; opacity: 0.6 }
+            Label { text: card.insight.priority >= 2 ? "High priority" : "Worth knowing"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
             Item { Layout.fillWidth: true }
             Label {
                 text: card.insight.opened ? "since " + new Date(card.insight.opened).toLocaleTimeString(Qt.locale(), "HH:mm") : ""
-                font.pixelSize: 11; opacity: 0.6
+                font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
             }
         }
-        Label { text: card.insight.title || ""; font.bold: true; font.pixelSize: 14; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        Label { text: card.insight.title || ""; font.bold: true; font.pixelSize: Look.px(14); Layout.fillWidth: true; wrapMode: Text.Wrap }
         Label {
             text: [card.insight.model, card.insight.engine, card.insight.server, card.insight.machine ? "on " + card.insight.machine : ""].filter(function (s) { return !!s }).join(" · ")
-            font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true; elide: Text.ElideRight
+            font.pixelSize: Look.px(11); opacity: Look.dim(0.6); Layout.fillWidth: true; elide: Text.ElideRight
         }
-        Label { text: card.insight.summary || ""; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        Label { text: card.insight.summary || ""; font.pixelSize: Look.px(12); Layout.fillWidth: true; wrapMode: Text.Wrap }
         EvidencePanel { Layout.fillWidth: true; visible: card.expanded; evidence: card.insight.evidence || ({}) }
         RowLayout {
             spacing: 8
@@ -56,7 +57,7 @@ Card {
             Label {
                 visible: card.insight.source === "anomaly" && !!card.insight.machine
                 text: "Found on " + (card.insight.machine || "") + ": mark it normal there."
-                font.pixelSize: 11; opacity: 0.6
+                font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
             }
         }
     }

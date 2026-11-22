@@ -205,7 +205,7 @@ struct EnginesSection: View {
     var body: some View {
         Section {
             if store.engines.isEmpty && fleet.sharedEngines.isEmpty {
-                Text("No engines yet").font(.callout).foregroundStyle(.secondary)
+                Text("No engines yet").font(.sized(.callout)).foregroundStyle(.secondary)
             }
             ForEach(store.engines) { engine in
                 // The tag must stay the outermost modifier, or the row can't be selected (see MainWindow.row).
@@ -298,7 +298,7 @@ private struct RemoteEngineRow: View {
         HStack(spacing: 2) {
             Label(shared.engine.name, systemImage: "cpu").lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 4)
-            Image(systemName: "network").font(.caption).foregroundStyle(.secondary)
+            Image(systemName: "network").font(.sized(.caption)).foregroundStyle(.secondary)
                 .accessibilityLabel("From \(shared.machineName)’s Tokenmeter")
         }
         .contentShape(Rectangle())
@@ -350,10 +350,10 @@ struct EngineEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(original == nil ? "Add Engine" : "Edit Engine").font(.headline)
+                Text(original == nil ? "Add Engine" : "Edit Engine").font(.sized(.headline))
                 Text(original == nil ? "Connect Tokenmeter to an inference engine server."
                                      : "Change how Tokenmeter reaches this engine.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.sized(.callout)).foregroundStyle(.secondary)
             }
             Form {
                 Picker("Engine", selection: $kind) {
@@ -385,11 +385,11 @@ struct EngineEditor: View {
             .formStyle(.columns)
             if kind == .kapitsa {
                 Text("Kapitsa servers on this Mac are found through the run/ and logs/ folders in the data folder; change it only if you set KAPITSA_HOME. The API key is used only to ask an older Kapitsa (no control socket) which model it serves.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if let note = kind.note {
                 Text(note)
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()

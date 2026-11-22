@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "CampusPainter.js" as Painter
+import "Look"
 
 // The Machine Room's replay scrubber: the last day along a track, with a mark where a queue formed, a machine
 // slowed down or something stopped answering. Dragging the handle back shows the room as it was recorded at
@@ -60,7 +61,7 @@ Rectangle {
             }
             Label {
                 text: bar.replaying ? "Replaying " + bar.clock(bar.moment) : "Live"
-                color: bar.colors.ink; font.pixelSize: 13; font.weight: Font.Bold
+                color: bar.colors.ink; font.pixelSize: Look.px(13); font.weight: Font.Bold
             }
         }
 
@@ -161,7 +162,7 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
             // One line, so the bar keeps one height and the track never moves up or down either.
             elide: Text.ElideRight; maximumLineCount: 1
-            color: bar.colors.muted; font.pixelSize: 12
+            color: bar.colors.muted; font.pixelSize: Look.px(12)
             text: !bar.known || bar.timeline.recordedShare >= 1 ? "Nothing is recorded yet. The room is recorded while Tokenmeter runs."
                 : bar.replaying ? (bar.note !== "" ? bar.note : "The room as it was recorded.")
                 : "Drag back to replay the last 24 hours. A mark is a queue forming, a machine slowing down or something going away."
@@ -174,7 +175,7 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
             implicitWidth: liveLabel.implicitWidth + 24; implicitHeight: 28; radius: 8
             color: liveArea.containsMouse ? Qt.lighter(bar.colors.blue, 1.12) : bar.colors.blue
-            Label { id: liveLabel; anchors.centerIn: parent; text: "Back to live"; color: "#0B111E"; font.pixelSize: 12; font.weight: Font.DemiBold }
+            Label { id: liveLabel; anchors.centerIn: parent; text: "Back to live"; color: "#0B111E"; font.pixelSize: Look.px(12); font.weight: Font.DemiBold }
             MouseArea { id: liveArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.moved(0) }
         }
         }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // The Tuning Lab's batch test (`GET /lab`): pick a server, run the same requests every time, and put two runs side
 // by side (`GET /lab/compare`). Tokenmeter never changes the server: you change one thing, run it again and compare.
@@ -197,9 +198,9 @@ Flickable {
             ColumnLayout {
                 spacing: 2
                 Layout.fillWidth: true
-                Label { text: "Tuning Lab"; font.pixelSize: 26; font.bold: true }
+                Label { text: "Tuning Lab"; font.pixelSize: Look.px(26); font.bold: true }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                     text: "The same batch of requests every time, so you can change one thing on your server, run it again and see what it did. Tokenmeter never changes the server itself."
                 }
             }
@@ -218,15 +219,15 @@ Flickable {
                     visible: page.finding !== null && !page.progress
                     Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 5; implicitWidth: 8; implicitHeight: 8; radius: 4; color: page.tones.amber }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
                         text: page.finding ? "From the Doctor: " + page.finding.title + ". Run the test once as the server is now, then change "
                               + (page.finding.lab === "other" ? "one thing" : page.settingTitle(page.finding.lab)) + " on the server and run it again"
                               + (page.stated !== "" ? ", naming its new value below." : ".") : ""
                     }
-                    Button { text: "Dismiss"; flat: true; font.pixelSize: 11; onClicked: page.finding = null }
+                    Button { text: "Dismiss"; flat: true; font.pixelSize: Look.px(11); onClicked: page.finding = null }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.6)
                     visible: page.lab !== null && (page.lab.servers || []).length === 0 && !page.progress
                     text: "No server with a model loaded is up on " + (page.backend.machineScope === "here" ? "this computer"
                           : page.backend.machineScope === "all" || page.backend.machineScope === "" ? "this computer or the connected machines"
@@ -236,7 +237,7 @@ Flickable {
                     Layout.fillWidth: true
                     visible: !page.progress && page.choice !== null
                     columns: 2; columnSpacing: 14; rowSpacing: 8
-                    Label { text: "Server"; font.pixelSize: 12; opacity: 0.6 }
+                    Label { text: "Server"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6) }
                     ComboBox {
                         Layout.fillWidth: true
                         model: page.lab ? page.lab.servers || [] : []
@@ -244,32 +245,32 @@ Flickable {
                         currentIndex: Math.max(0, (page.lab ? page.lab.servers || [] : []).findIndex(function (s) { return page.choice && s.id === page.choice.id }))
                         onActivated: function (index) { page.server = page.lab.servers[index].id }
                     }
-                    Label { text: "Request sizes"; font.pixelSize: 12; opacity: 0.6 }
+                    Label { text: "Request sizes"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6) }
                     RowLayout {
                         spacing: 4
-                        Button { text: "Fixed"; checkable: true; highlighted: checked; checked: page.basis === "synthetic"; onClicked: page.basis = "synthetic"; font.pixelSize: 12 }
+                        Button { text: "Fixed"; checkable: true; highlighted: checked; checked: page.basis === "synthetic"; onClicked: page.basis = "synthetic"; font.pixelSize: Look.px(12) }
                         Button {
-                            text: "Like Your Traffic"; checkable: true; highlighted: checked; checked: page.basis === "traffic"; onClicked: page.basis = "traffic"; font.pixelSize: 12
+                            text: "Like Your Traffic"; checkable: true; highlighted: checked; checked: page.basis === "traffic"; onClicked: page.basis = "traffic"; font.pixelSize: Look.px(12)
                             enabled: page.choice !== null && page.choice.traffic >= (page.lab ? page.lab.minimumTraffic : 10)
                             ToolTip.visible: hovered; ToolTip.delay: 500
                             ToolTip.text: enabled ? "Prompt and answer sizes taken from this server's logged requests over 14 days. No prompt text is kept; the words are the lab's own."
                                 : "Needs at least " + (page.lab ? page.lab.minimumTraffic : 10) + " logged requests for this model."
                         }
                         Label {
-                            leftPadding: 8; font.pixelSize: 11; opacity: 0.55
+                            leftPadding: 8; font.pixelSize: Look.px(11); opacity: Look.dim(0.55)
                             text: page.basis === "synthetic" ? "200 and " + page.tokensText(page.sentPrompt) + " prompt tokens, 64 and 512 written"
                                 : "Sized like " + (page.choice ? page.choice.traffic : 0) + " recent requests"
                         }
                     }
                     // The long prompt's size: only for fixed sizes; sizes like your traffic take theirs from your requests.
-                    Label { text: "Long prompt"; font.pixelSize: 12; opacity: page.basis === "synthetic" ? 0.6 : 0.3 }
+                    Label { text: "Long prompt"; font.pixelSize: Look.px(12); opacity: page.basis === "synthetic" ? 0.6 : 0.3 }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 4
                         enabled: page.basis === "synthetic"
                         opacity: enabled ? 1 : 0.45
                         TextField {
                             id: promptField
-                            implicitWidth: 90; font.pixelSize: 12
+                            implicitWidth: 90; font.pixelSize: Look.px(12)
                             horizontalAlignment: Text.AlignRight
                             validator: IntValidator { bottom: 1; top: page.lab ? page.lab.largestPrompt : 1048576 }
                             text: String(page.promptTokens)
@@ -277,11 +278,11 @@ Flickable {
                             ToolTip.visible: hovered; ToolTip.delay: 500
                             ToolTip.text: "Tokens in the long prompt the Long Prompt tests send. 8,000 is the usual size."
                         }
-                        Label { text: "tokens"; font.pixelSize: 11; opacity: 0.55; rightPadding: 6 }
+                        Label { text: "tokens"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); rightPadding: 6 }
                         Repeater {
                             model: page.lab ? page.lab.promptChoices || [] : []
                             Button {
-                                text: page.tokensText(modelData); checkable: true; highlighted: checked; font.pixelSize: 12
+                                text: page.tokensText(modelData); checkable: true; highlighted: checked; font.pixelSize: Look.px(12)
                                 implicitWidth: Math.max(46, implicitContentWidth + 16)
                                 checked: page.promptTokens === modelData
                                 onClicked: { page.promptTokens = modelData; promptField.text = String(modelData) }
@@ -290,7 +291,7 @@ Flickable {
                             }
                         }
                         Label {
-                            Layout.fillWidth: true; leftPadding: 8; font.pixelSize: 11; elide: Text.ElideRight
+                            Layout.fillWidth: true; leftPadding: 8; font.pixelSize: Look.px(11); elide: Text.ElideRight
                             readonly property bool cut: page.basis === "synthetic" && page.sentPrompt < page.promptTokens
                             color: cut ? page.tones.amber : palette.text
                             opacity: cut ? 1 : 0.55
@@ -299,42 +300,42 @@ Flickable {
                                 : page.choice && page.choice.context > 0 ? "This server's context: " + page.tokensText(page.choice.context) : ""
                         }
                     }
-                    Label { text: "At once"; font.pixelSize: 12; opacity: 0.6 }
+                    Label { text: "At once"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6) }
                     RowLayout {
                         spacing: 4
                         Repeater {
                             model: [0].concat(page.lab ? page.lab.concurrencyChoices || [] : [])
                             Button {
-                                text: modelData === 0 ? "Off" : String(modelData); checkable: true; highlighted: checked; font.pixelSize: 12
+                                text: modelData === 0 ? "Off" : String(modelData); checkable: true; highlighted: checked; font.pixelSize: Look.px(12)
                                 implicitWidth: Math.max(40, implicitContentWidth + 16)
                                 checked: page.concurrency === modelData
                                 onClicked: page.concurrency = modelData
                             }
                         }
                         Label {
-                            leftPadding: 8; font.pixelSize: 11; opacity: 0.55
+                            leftPadding: 8; font.pixelSize: Look.px(11); opacity: Look.dim(0.55)
                             text: page.levels.length === 0 ? "No requests sent together"
                                 : page.levels.length === 1 ? page.levels[0] + " requests sent together"
                                 : page.levels.join(", ") + " requests sent together, to see where more stops paying"
                         }
                     }
-                    Label { text: "Length"; font.pixelSize: 12; opacity: 0.6 }
+                    Label { text: "Length"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6) }
                     RowLayout {
                         spacing: 4
-                        Button { text: "Full"; checkable: true; highlighted: checked; checked: page.mode === "full"; onClicked: page.mode = "full"; font.pixelSize: 12 }
-                        Button { text: "Quick"; checkable: true; highlighted: checked; checked: page.mode === "quick"; onClicked: page.mode = "quick"; font.pixelSize: 12 }
+                        Button { text: "Full"; checkable: true; highlighted: checked; checked: page.mode === "full"; onClicked: page.mode = "full"; font.pixelSize: Look.px(12) }
+                        Button { text: "Quick"; checkable: true; highlighted: checked; checked: page.mode === "quick"; onClicked: page.mode = "quick"; font.pixelSize: Look.px(12) }
                         Label {
-                            leftPadding: 8; font.pixelSize: 11; opacity: 0.55
+                            leftPadding: 8; font.pixelSize: Look.px(11); opacity: Look.dim(0.55)
                             text: (4 + page.levels.length) + " tests, " + (page.mode === "full" ? "five repeats each after a warm-up. A few minutes of full load."
                                 : "three repeats each after a warm-up.")
                         }
                     }
-                    Label { text: "Settings"; font.pixelSize: 12; opacity: 0.6; Layout.alignment: Qt.AlignTop }
+                    Label { text: "Settings"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6); Layout.alignment: Qt.AlignTop }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
                         text: page.shownPreview ? page.shownPreview.settings.map(page.settingText).join("  ·  ") : ""
                     }
-                    Label { text: "You changed"; font.pixelSize: 12; opacity: 0.6 }
+                    Label { text: "You changed"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6) }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 8
                         ComboBox {
@@ -352,7 +353,7 @@ Flickable {
                             onTextEdited: page.statedValue = text.trim()
                         }
                     }
-                    Label { text: "Note"; font.pixelSize: 12; opacity: 0.6 }
+                    Label { text: "Note"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6) }
                     TextField {
                         id: noteField
                         Layout.fillWidth: true
@@ -360,21 +361,21 @@ Flickable {
                     }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
                     visible: !page.progress && page.shownPreview !== null
                     color: page.shownPreview ? page.verdictTint[page.shownPreview.verdict] || palette.text : palette.text
                     text: page.shownPreview ? (page.shownPreview.verdict === "one" ? "✓ " : page.shownPreview.verdict === "first" ? "" : "⚠ ") + page.shownPreview.message : ""
                 }
                 Repeater {
                     model: page.progress ? page.progress.checks || [] : page.choice ? page.choice.checks || [] : []
-                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: page.tones.amber; text: "⚠ " + modelData }
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: page.tones.amber; text: "⚠ " + modelData }
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     visible: !page.progress
                     Button { text: "Run Test"; highlighted: true; enabled: page.choice !== null; onClicked: page.start() }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: page.tones.red
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: page.tones.red
                         text: page.error || (page.lab && page.lab.problem ? page.lab.problem : "")
                     }
                 }
@@ -383,7 +384,7 @@ Flickable {
                     visible: page.progress !== null
                     Label {
                         text: page.progress ? "Testing " + page.progress.model + " on " + page.progress.engine + ": " + page.progress.step : ""
-                        font.pixelSize: 13
+                        font.pixelSize: Look.px(13)
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -395,7 +396,7 @@ Flickable {
                     }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.5
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.5)
                     text: "Temperature 0 and fixed answer lengths. The lab's requests are kept out of Usage, Gizmo and the Performance history. It measures speed and energy only, not how good the answers are."
                 }
             }
@@ -409,10 +410,10 @@ Flickable {
                     Layout.fillWidth: true
                     Label { text: "Runs"; font.bold: true }
                     Item { Layout.fillWidth: true }
-                    Label { text: "Pick two to compare; A is the earlier."; font.pixelSize: 11; opacity: 0.55; visible: page.runs.length > 1 }
+                    Label { text: "Pick two to compare; A is the earlier."; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); visible: page.runs.length > 1 }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.6)
                     visible: page.runs.length === 0
                     text: "No runs yet. Run the test once before you change anything, so later runs have something to compare with."
                 }
@@ -420,10 +421,10 @@ Flickable {
                     Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8; spacing: 12
                     visible: page.runs.length > 0
                     Label { text: ""; Layout.preferredWidth: 22 }
-                    Label { text: "When"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 100 }
-                    Label { text: "Model"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 200 }
-                    Label { text: "What changed"; font.pixelSize: 11; opacity: 0.55; Layout.fillWidth: true }
-                    Label { text: "Short chat · long reply"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 210; horizontalAlignment: Text.AlignRight }
+                    Label { text: "When"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.preferredWidth: 100 }
+                    Label { text: "Model"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.preferredWidth: 200 }
+                    Label { text: "What changed"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.fillWidth: true }
+                    Label { text: "Short chat · long reply"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.preferredWidth: 210; horizontalAlignment: Text.AlignRight }
                     Label { text: ""; Layout.preferredWidth: 24 }
                 }
                 Repeater {
@@ -443,15 +444,15 @@ Flickable {
                                 color: slot === 0 ? page.tones.blue : slot === 1 ? page.tones.pink : "transparent"
                                 border.width: slot >= 0 ? 0 : 1
                                 border.color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.3)
-                                Label { anchors.centerIn: parent; text: slot === 0 ? "A" : slot === 1 ? "B" : ""; color: page.tones.onTone; font.pixelSize: 11; font.bold: true }
+                                Label { anchors.centerIn: parent; text: slot === 0 ? "A" : slot === 1 ? "B" : ""; color: page.tones.onTone; font.pixelSize: Look.px(11); font.bold: true }
                             }
-                            Label { text: page.when(modelData.started); font.pixelSize: 12; Layout.preferredWidth: 100 }
+                            Label { text: page.when(modelData.started); font.pixelSize: Look.px(12); Layout.preferredWidth: 100 }
                             Label {
-                                Layout.preferredWidth: 200; elide: Text.ElideRight; font.pixelSize: 12
+                                Layout.preferredWidth: 200; elide: Text.ElideRight; font.pixelSize: Look.px(12)
                                 text: modelData.model + " · " + modelData.engine + (modelData.machine ? " · " + modelData.machine : "")
                             }
                             Label {
-                                Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 12
+                                Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(12)
                                 readonly property string what: modelData.note || page.changesText(modelData)
                                 text: (modelData.noisy || []).length > 0 ? "⚠ " + what : (what || "—")
                                 color: (modelData.noisy || []).length > 0 ? page.tones.amber : palette.text
@@ -461,11 +462,11 @@ Flickable {
                                 HoverHandler { id: tipHover }
                             }
                             Label {
-                                Layout.preferredWidth: 210; horizontalAlignment: Text.AlignRight; font.pixelSize: 12; font.family: "monospace"
+                                Layout.preferredWidth: 210; horizontalAlignment: Text.AlignRight; font.pixelSize: Look.px(12); font.family: "monospace"
                                 text: page.headline(modelData) + (modelData.mode === "quick" ? " (quick)" : "")
                             }
                             ToolButton {
-                                Layout.preferredWidth: 24; text: "✕"; font.pixelSize: 11; opacity: 0.6
+                                Layout.preferredWidth: 24; text: "✕"; font.pixelSize: Look.px(11); opacity: 0.6
                                 visible: !modelData.machine
                                 onClicked: page.remove(modelData.id)
                                 ToolTip.visible: hovered; ToolTip.text: "Delete this run"
@@ -485,17 +486,17 @@ Flickable {
                 width: parent.width; spacing: 8
                 Label { text: "Try Next"; font.bold: true }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.6)
                     text: "From the last run on " + (page.choice ? page.choice.title : "") + ". Change one of these, then run the test again."
                 }
                 Repeater {
                     model: page.choice ? page.choice.suggestions || [] : []
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2; Layout.topMargin: 4
-                        Label { text: modelData.title; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.8; text: modelData.why }
+                        Label { text: modelData.title; font.pixelSize: Look.px(13); font.weight: Font.DemiBold }
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: 0.8; text: modelData.why }
                         Label {
-                            visible: !!modelData.term; font.pixelSize: 12; font.family: "monospace"; opacity: 0.8
+                            visible: !!modelData.term; font.pixelSize: Look.px(12); font.family: "monospace"; opacity: 0.8
                             text: modelData.term ? "In " + page.choice.title.split(" · ").slice(-1)[0] + ": " + modelData.term : ""
                         }
                     }
@@ -515,9 +516,9 @@ Flickable {
                 RowLayout {
                     Layout.fillWidth: true
                     Label { text: "Profiles"; font.bold: true; Layout.fillWidth: true }
-                    Label { text: "Quietest keeps"; font.pixelSize: 12; opacity: 0.6 }
+                    Label { text: "Quietest keeps"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6) }
                     ComboBox {
-                        implicitWidth: 90; font.pixelSize: 12
+                        implicitWidth: 90; font.pixelSize: Look.px(12)
                         readonly property var shares: [0.5, 0.6, 0.7, 0.8, 0.9, 1]
                         model: shares.map(function (v) { return Math.round(v * 100) + "%" })
                         currentIndex: Math.max(0, shares.findIndex(function (v) { return page.lab && Math.abs(v - page.lab.quietShare) < 0.01 }))
@@ -525,10 +526,10 @@ Flickable {
                         ToolTip.visible: hovered; ToolTip.delay: 500
                         ToolTip.text: "How much of the fastest writing speed the quietest profile must keep."
                     }
-                    Label { text: "of the fastest"; font.pixelSize: 12; opacity: 0.6 }
+                    Label { text: "of the fastest"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6) }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.6)
                     text: profilesCard.profiles.length === 0
                           ? "Once " + (page.choice ? page.choice.title : "this server") + " has " + (page.lab ? page.lab.minimumRuns : 2)
                             + " runs, the lab picks the one with the fastest response, the best throughput and the quietest acceptable speed, with what to set to return to it."
@@ -543,17 +544,17 @@ Flickable {
                         readonly property var target: page.run(info.run)
                         RowLayout {
                             spacing: 8
-                            Label { text: profileBox.info.title; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            Label { text: profileBox.info.title; font.pixelSize: Look.px(13); font.weight: Font.DemiBold }
                             Label {
-                                font.pixelSize: 11; opacity: 0.55
+                                font.pixelSize: Look.px(11); opacity: Look.dim(0.55)
                                 text: "Run of " + page.when(profileBox.info.started) + (profileBox.target && profileBox.target.note ? " · " + profileBox.target.note : "")
                             }
-                            Label { visible: profileBox.info.noisy; text: "⚠ noisy"; font.pixelSize: 11; color: page.tones.amber }
-                            Button { text: "Show Run"; flat: true; font.pixelSize: 11; onClicked: { page.picked = [profileBox.info.run]; page.compare() } }
+                            Label { visible: profileBox.info.noisy; text: "⚠ noisy"; font.pixelSize: Look.px(11); color: page.tones.amber }
+                            Button { text: "Show Run"; flat: true; font.pixelSize: Look.px(11); onClicked: { page.picked = [profileBox.info.run]; page.compare() } }
                         }
-                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.8; text: profileBox.info.why }
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: 0.8; text: profileBox.info.why }
                         Label {
-                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; font.family: "monospace"
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); font.family: "monospace"
                             visible: profileBox.info.recipe !== undefined && profileBox.info.recipe !== null
                             text: !profileBox.info.recipe ? "" : profileBox.info.recipe.length === 0 ? "The server is set this way now."
                                   : profileBox.info.recipe.map(function (c) { return "Set " + c.title + " to " + c.after + (Format.has(c.before) ? " (now " + c.before + ")" : "") }).join("\n")
@@ -571,23 +572,23 @@ Flickable {
                 width: parent.width; spacing: 8
                 Label { text: "A Against B"; font.bold: true }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(13)
                     text: page.comparison ? page.comparison.headline : ""
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.7
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
                     readonly property var b: page.comparison ? page.run(page.comparison.b) : null
                     visible: b !== null && !!b.note
                     text: b && b.note ? "B's note: " + b.note : ""
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
                     visible: page.comparison !== null && (page.comparison.changes || []).length > 0
                     text: page.comparison ? "Settings from A to B: " + (page.comparison.changes || []).map(page.changeText).join("; ") : ""
                 }
                 Repeater {
                     model: page.comparison ? page.comparison.warnings : []
-                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: page.tones.amber; text: "⚠ " + modelData }
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: page.tones.amber; text: "⚠ " + modelData }
                 }
                 Repeater {
                     model: {
@@ -600,37 +601,37 @@ Flickable {
                         id: group
                         Layout.fillWidth: true; Layout.topMargin: 6; spacing: 4
                         readonly property string test: modelData
-                        Label { text: group.test; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Label { text: group.test; font.pixelSize: Look.px(12); font.weight: Font.DemiBold }
                         Repeater {
                             model: (page.comparison ? page.comparison.rows : []).filter(function (row) { return row.testTitle === group.test })
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 12
-                                Label { text: modelData.title; font.pixelSize: 12; Layout.preferredWidth: 220; elide: Text.ElideRight }
+                                Label { text: modelData.title; font.pixelSize: Look.px(12); Layout.preferredWidth: 220; elide: Text.ElideRight }
                                 Label {
-                                    text: page.value(modelData.a, modelData.unit); font.pixelSize: 12; font.family: "monospace"
+                                    text: page.value(modelData.a, modelData.unit); font.pixelSize: Look.px(12); font.family: "monospace"
                                     Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight
                                     ToolTip.visible: aHover.hovered && Format.has(modelData.aLow)
                                     ToolTip.text: "A's repeats: " + page.value(modelData.aLow, modelData.unit) + " – " + page.value(modelData.aHigh, modelData.unit)
                                     HoverHandler { id: aHover }
                                 }
                                 Label {
-                                    text: page.value(modelData.b, modelData.unit); font.pixelSize: 12; font.family: "monospace"
+                                    text: page.value(modelData.b, modelData.unit); font.pixelSize: Look.px(12); font.family: "monospace"
                                     Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight
                                     ToolTip.visible: bHover.hovered && Format.has(modelData.bLow)
                                     ToolTip.text: "B's repeats: " + page.value(modelData.bLow, modelData.unit) + " – " + page.value(modelData.bHigh, modelData.unit)
                                     HoverHandler { id: bHover }
                                 }
                                 Label {
-                                    Layout.fillWidth: true; font.pixelSize: 12
+                                    Layout.fillWidth: true; font.pixelSize: Look.px(12)
                                     text: page.verdictText(modelData); color: page.verdictColors[modelData.verdict]
                                 }
-                                Label { text: modelData.grade; font.pixelSize: 11; opacity: 0.5 }
+                                Label { text: modelData.grade; font.pixelSize: Look.px(11); opacity: Look.dim(0.5) }
                             }
                         }
                     }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.5; Layout.topMargin: 6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.5); Layout.topMargin: 6
                     text: "Medians of the repeats. A gap no wider than the two runs' own spread (hover a figure for it), or under 3%, is no real difference. Energy is the whole machine's draw above its idle before the run."
                 }
             }
@@ -646,13 +647,13 @@ Flickable {
                 width: parent.width; spacing: 8
                 Label { text: "Run Figures"; font.bold: true }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.7
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
                     readonly property var shown: runCard.shown
                     text: shown ? shown.model + " on " + shown.engine + ", " + shown.repeats + " repeats per test. " + (shown.shape.note || "")
                           + (Format.has(shown.idleWatts) ? " Idle draw " + Math.round(shown.idleWatts) + " W." : "") : ""
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
                     visible: runCard.shown !== null && (runCard.shown.settings || []).length > 0
                     text: runCard.shown ? "Settings: " + (runCard.shown.settings || []).map(page.settingText).join("  ·  ") : ""
                 }
@@ -661,15 +662,15 @@ Flickable {
                     Layout.fillWidth: true; spacing: 2
                     readonly property var recipe: runCard.shown && page.lab && page.lab.recipes ? page.lab.recipes[runCard.shown.id] : undefined
                     visible: recipe !== undefined
-                    Label { text: "To Get Back Here"; font.pixelSize: 12; font.weight: Font.DemiBold; Layout.topMargin: 4 }
+                    Label { text: "To Get Back Here"; font.pixelSize: Look.px(12); font.weight: Font.DemiBold; Layout.topMargin: 4 }
                     Label {
                         visible: recipeBox.recipe !== undefined && recipeBox.recipe.length === 0
-                        font.pixelSize: 12; opacity: 0.7; text: "The server is set as it was for this run."
+                        font.pixelSize: Look.px(12); opacity: Look.dim(0.7); text: "The server is set as it was for this run."
                     }
                     Repeater {
                         model: recipeBox.recipe || []
                         Label {
-                            font.pixelSize: 12; font.family: "monospace"
+                            font.pixelSize: Look.px(12); font.family: "monospace"
                             text: "Set " + modelData.title + " to " + modelData.after + (Format.has(modelData.before) ? " (now " + modelData.before + ")" : " (now unknown)")
                                   + (modelData.source === "stated" ? "  · as you said" : "")
                         }
@@ -681,19 +682,19 @@ Flickable {
                         id: result
                         Layout.fillWidth: true; Layout.topMargin: 6; spacing: 4
                         readonly property var info: modelData
-                        Label { text: result.info.title || ""; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Label { text: result.info.title || ""; font.pixelSize: Look.px(12); font.weight: Font.DemiBold }
                         Label {
-                            visible: !!result.info.problem; color: page.tones.red; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap
+                            visible: !!result.info.problem; color: page.tones.red; font.pixelSize: Look.px(12); Layout.fillWidth: true; wrapMode: Text.Wrap
                             text: result.info.problem || ""
                         }
                         Repeater {
                             model: result.info.figures
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 12
-                                Label { text: modelData.title; font.pixelSize: 12; Layout.preferredWidth: 220 }
-                                Label { text: page.value(modelData.median, modelData.unit); font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight }
-                                Label { text: page.spread(modelData); font.pixelSize: 11; opacity: 0.55; Layout.fillWidth: true }
-                                Label { text: modelData.grade; font.pixelSize: 11; opacity: 0.5 }
+                                Label { text: modelData.title; font.pixelSize: Look.px(12); Layout.preferredWidth: 220 }
+                                Label { text: page.value(modelData.median, modelData.unit); font.pixelSize: Look.px(12); font.family: "monospace"; Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight }
+                                Label { text: page.spread(modelData); font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.fillWidth: true }
+                                Label { text: modelData.grade; font.pixelSize: Look.px(11); opacity: Look.dim(0.5) }
                             }
                         }
                     }

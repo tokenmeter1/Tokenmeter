@@ -87,8 +87,8 @@ final class ProxyStore: ObservableObject {
     private static let key = "proxyRoutes"
 
     @Published private(set) var routes: [ProxyRoute] = []
-    /// Why a route isn't listening, by route id.
-    @Published private(set) var problems: [UUID: String] = [:]
+    /// Why a route isn't listening, by route id, with a free port to move it to when its own is taken.
+    @Published private(set) var problems: [UUID: PortProblem] = [:]
     /// Who each proxy passed requests on for in the last day, in this run of Tokenmeter: the Topology page's lines.
     @Published private(set) var sightings: [ProxySighting] = []
     /// The address each proxy's latest connection came from, and when, by listen port: Connect an Agent's
@@ -156,6 +156,24 @@ final class ProxyStore: ObservableObject {
         listen(routes[index])
     }
 
+    /// Moves a route to another listen port, such as the free one its problem offers. Returns what is wrong, or nil.
+    func move(_ id: UUID, to listenPort: Int) -> String? {
+        guard let index = routes.firstIndex(where: { $0.id == id }) else { return "That proxy is gone." }
+        guard (1024...65535).contains(listenPort) else { return "The port to listen on must be between 1024 and 65535." }
+        guard !routes.contains(where: { $0.listenPort == listenPort && $0.id != id }) else { return "Port \(String(listenPort)) already has a proxy." }
+        stop(id)
+        routes[index].listenPort = listenPort
+        save()
+        listen(routes[index])
+        return nil
+    }
+
+    /// Notes why a route couldn't listen, naming the program on its port and a free one to use instead.
+    private func failed(_ route: ProxyRoute, _ error: Error) {
+        let others = Set(routes.map(\.listenPort))
+        problems[route.id] = PortCheck.problem(port: route.listenPort, error: error, what: "the proxy", network: route.network, avoiding: others)
+    }
+
     private func stop(_ id: UUID) {
         #if canImport(Network)
         listeners[id]?.cancel()
@@ -184,7 +202,7 @@ final class ProxyStore: ObservableObject {
             let listener = try NWListener(using: parameters)
             listener.stateUpdateHandler = { [weak self] state in
                 guard case .failed(let error) = state else { return }
-                Task { @MainActor in self?.problems[route.id] = "Port \(route.listenPort) can't be opened: \(error.localizedDescription)" }
+                Task { @MainActor in self?.failed(route, error) }
             }
             listener.newConnectionHandler = { [queue] connection in
                 if route.network, !Self.allows(connection.endpoint) { return connection.cancel() }
@@ -198,7 +216,7 @@ final class ProxyStore: ObservableObject {
             listeners[route.id] = listener
             problems[route.id] = nil
         } catch {
-            problems[route.id] = "Port \(route.listenPort) can't be opened: \(error.localizedDescription)"
+            failed(route, error)
         }
     }
 
@@ -237,7 +255,7 @@ final class ProxyStore: ObservableObject {
             listeners[route.id] = listener
             problems[route.id] = nil
         } catch {
-            problems[route.id] = "Port \(route.listenPort) can't be opened: \(error.localizedDescription)"
+            failed(route, error)
         }
     }
     #endif

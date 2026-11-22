@@ -24,8 +24,8 @@ final class StatusEndpoint: ObservableObject {
         static let port = "statusEndpointPort"
     }
 
-    /// Why the endpoint isn't listening, when it should be.
-    @Published private(set) var problem: String?
+    /// Why the endpoint isn't listening, when it should be, with a free port to move to when its own is taken.
+    @Published private(set) var problem: PortProblem?
     @Published private(set) var listening = false
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "tokenmeter.status")
@@ -87,7 +87,7 @@ final class StatusEndpoint: ObservableObject {
                     case .ready: self.listening = true
                     case .failed(let error):
                         self.listening = false
-                        self.problem = "Port \(Self.port) can't be opened: \(error.localizedDescription)"
+                        self.problem = Self.portProblem(error)
                     default: break
                     }
                 }
@@ -99,8 +99,23 @@ final class StatusEndpoint: ObservableObject {
             listener.start(queue: queue)
             self.listener = listener
         } catch {
-            problem = "Port \(Self.port) can't be opened: \(error.localizedDescription)"
+            problem = Self.portProblem(error)
         }
+    }
+
+    /// Why the port couldn't be listened on, naming the program on it and a free port to use instead.
+    private static func portProblem(_ error: Error) -> PortProblem {
+        PortCheck.problem(port: port, error: error, what: "the status endpoint", network: Prefs.defaults.bool(forKey: Key.network),
+                          avoiding: Set(ProxyStore.shared.routes.map(\.listenPort)))
+    }
+
+    /// Moves the endpoint to another port, such as the free one its problem offers. Other machines that watch this
+    /// Mac need the new port added after its name (`name.local:7734`).
+    func use(port: Int) {
+        guard (1024...65535).contains(port) else { return }
+        Prefs.defaults.set(port, forKey: Key.port)
+        apply()
+        AppStore.shared.notice = "The status endpoint moved to port \(String(port)). Machines that watch this Mac need it after its name, such as \(StatusReport.machineName).local:\(String(port))."
     }
 
     /// This Mac's figures now.

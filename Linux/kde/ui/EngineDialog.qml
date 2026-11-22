@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // Adds a server by hand, or edits one: its kind, a name, where it is, and its key when it wants one. Engines that
 // run on Apple silicon only (Kapitsa, oMLX, MTPLX, Splash) are added by a Mac's address and watched over the network.
@@ -85,12 +86,12 @@ Dialog {
             }
         }
         Label {
-            Layout.fillWidth: true; Layout.preferredWidth: form.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.65
+            Layout.fillWidth: true; Layout.preferredWidth: form.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.65)
             visible: dialog.kind && dialog.kind.remoteOnly
             text: dialog.kind ? dialog.kind.name + " runs on Apple silicon Macs only. Enter the Mac's address, and start the server so it listens on the network, not only on 127.0.0.1." : ""
         }
         Label {
-            Layout.fillWidth: true; Layout.preferredWidth: form.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.65
+            Layout.fillWidth: true; Layout.preferredWidth: form.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.65)
             visible: text !== ""; text: dialog.kind && dialog.kind.note ? dialog.kind.note : ""
         }
         Label { id: problem; Layout.fillWidth: true; Layout.preferredWidth: form.width; wrapMode: Text.Wrap; color: Format.tones(palette.window).red; visible: text !== "" }

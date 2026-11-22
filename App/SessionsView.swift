@@ -20,7 +20,7 @@ struct SessionsView: View {
         PageScaffold(title: "Sessions",
                      subtitle: "Each run of requests told as a story: where the time went, how the context grew, what went wrong, and what each task took from your prompt to the final answer.") {
             if let hint = list.hint {
-                Label(hint, systemImage: "info.circle").font(.callout).frame(maxWidth: .infinity, alignment: .leading).card()
+                Label(hint, systemImage: "info.circle").font(.sized(.callout)).frame(maxWidth: .infinity, alignment: .leading).card()
             }
             sessionList(list, chosen: chosen).card()
             if let story {
@@ -29,8 +29,8 @@ struct SessionsView: View {
                 if !story.tasks.isEmpty { tasksCard(story).card() }
                 if !story.toolTotals.isEmpty { toolsCard(story).card() }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("How This Is Known").font(.headline)
-                    ForEach(story.notes, id: \.self) { Text("• " + $0).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                    Text("How This Is Known").font(.sized(.headline))
+                    ForEach(story.notes, id: \.self) { Text("• " + $0).font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).card()
             }
@@ -40,7 +40,7 @@ struct SessionsView: View {
     private func sessionList(_ list: XRay.List, chosen: String?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Recent Sessions").font(.headline)
+                Text("Recent Sessions").font(.sized(.headline))
                 Spacer()
                 MachinePicker(selection: $machine)
                 Picker("Days", selection: $days) {
@@ -52,7 +52,7 @@ struct SessionsView: View {
                 .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 280)
             }
             if list.sessions.isEmpty {
-                Text("No requests in this time.").font(.callout).foregroundStyle(.secondary)
+                EmptyPageView(page: .sessions, systemImage: "person.2.wave.2").frame(maxWidth: .infinity).padding(.vertical, 12)
             }
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
                 if !list.sessions.isEmpty {
@@ -60,14 +60,14 @@ struct SessionsView: View {
                         Text("Started"); Text("Session"); Text("Where the time went"); Text("Tasks").gridColumnAlignment(.trailing)
                         Text("Peak Context").gridColumnAlignment(.trailing); Text("Energy").gridColumnAlignment(.trailing)
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
                 }
                 ForEach(list.sessions) { session in
                     GridRow {
                         Text(Self.when(session.start))
                         HStack(spacing: 6) {
                             Text(session.name + (session.project.map { " · \($0)" } ?? "")).lineLimit(1)
-                            Text(Self.sourceLabel(session.source)).font(.caption2).foregroundStyle(.secondary)
+                            Text(Self.sourceLabel(session.source)).font(.sized(.caption2)).foregroundStyle(.secondary)
                                 .help(Self.sourceHelp(session.source))
                         }
                         TimeShare(session: session).frame(width: 160, height: 8)
@@ -100,8 +100,8 @@ struct SessionsView: View {
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 14) {
             ForEach(figures, id: \.0) { title, value, tint in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.caption).foregroundStyle(.secondary)
-                    Text(value).font(.title3.weight(.semibold)).foregroundStyle(tint ?? .primary).monospacedDigit()
+                    Text(title).font(.sized(.caption)).foregroundStyle(.secondary)
+                    Text(value).font(.sized(.title3).weight(.semibold)).foregroundStyle(tint ?? .primary).monospacedDigit()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).card()
             }
@@ -110,13 +110,13 @@ struct SessionsView: View {
 
     private func tasksCard(_ story: XRay.Story) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Tasks").font(.headline)
+            Text("Tasks").font(.sized(.headline))
             Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 5) {
                 GridRow {
                     Text("#").gridColumnAlignment(.leading); Text("Started").gridColumnAlignment(.leading); Text("Took"); Text("Model")
                     Text("Tools"); Text("Can't Tell"); Text("Requests"); Text("Prompt → Reply"); Text("Energy"); Text("Ended")
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.sized(.caption)).foregroundStyle(.secondary)
                 ForEach(story.tasks) { task in
                     GridRow {
                         Text("\(task.id)")
@@ -138,19 +138,19 @@ struct SessionsView: View {
                 }
             }
             Text("A task is one prompt from you to the agent's final answer. Prompt is every request's prompt tokens added up, so it grows with each tool call.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func toolsCard(_ story: XRay.Story) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Tools Used").font(.headline)
+            Text("Tools Used").font(.sized(.headline))
             Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 5) {
                 GridRow {
                     Text("Tool").gridColumnAlignment(.leading); Text("Runs"); Text("Time"); Text("Share of Tool Time"); Text("Failed")
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.sized(.caption)).foregroundStyle(.secondary)
                 ForEach(story.toolTotals, id: \.name) { tool in
                     GridRow {
                         Text(tool.name)
@@ -163,7 +163,7 @@ struct SessionsView: View {
                 }
             }
             Text("As the agent reported each tool starting and ending. Tools that ran at the same time count once in the session's tool time, so the shares can add up to more than 100%.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -221,7 +221,7 @@ private struct SessionTimeline: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Timeline").font(.headline)
+            Text("Timeline").font(.sized(.headline))
             Chart {
                 ForEach(Array(story.gaps.enumerated()), id: \.offset) { _, gap in
                     RectangleMark(xStart: .value("From", gap.start), xEnd: .value("To", gap.end), y: .value("Lane", "Requests"), height: 10)
@@ -240,7 +240,7 @@ private struct SessionTimeline: View {
                 ForEach(story.tasks) { task in
                     RectangleMark(xStart: .value("From", task.start), xEnd: .value("To", task.end), y: .value("Lane", "Tasks"), height: 4)
                         .foregroundStyle(task.finished == false ? Tone.amber : Color.secondary)
-                        .annotation(position: .bottom, alignment: .leading) { Text("\(task.id)").font(.caption2).foregroundStyle(.secondary) }
+                        .annotation(position: .bottom, alignment: .leading) { Text("\(task.id)").font(.sized(.caption2)).foregroundStyle(.secondary) }
                 }
                 ForEach(Array(story.marks.enumerated()), id: \.offset) { _, mark in
                     RuleMark(x: .value("When", mark.time))
@@ -262,11 +262,11 @@ private struct SessionTimeline: View {
             .frame(height: 120)
             HStack(spacing: 14) {
                 ForEach(story.session.models, id: \.self) { model in
-                    Label(model, systemImage: "square.fill").foregroundStyle(color(model)).font(.caption)
+                    Label(model, systemImage: "square.fill").foregroundStyle(color(model)).font(.sized(.caption))
                 }
-                Label("Tool running", systemImage: "square.fill").foregroundStyle(Tone.blue).font(.caption)
-                Label("Waiting for you", systemImage: "square.fill").foregroundStyle(Tone.grey).font(.caption)
-                Label("Prompt from cache", systemImage: "square.fill").foregroundStyle(Tone.blue.opacity(0.3)).font(.caption)
+                Label("Tool running", systemImage: "square.fill").foregroundStyle(Tone.blue).font(.sized(.caption))
+                Label("Waiting for you", systemImage: "square.fill").foregroundStyle(Tone.grey).font(.sized(.caption))
+                Label("Prompt from cache", systemImage: "square.fill").foregroundStyle(Tone.blue.opacity(0.3)).font(.sized(.caption))
             }
             if !story.marks.isEmpty { events }
         }
@@ -285,12 +285,12 @@ private struct SessionTimeline: View {
         return VStack(alignment: .leading, spacing: 4) {
             Text(total > Self.eventCap ? "Latest \(Self.eventCap) of \(total) events, newest first"
                  : "\(total) \(total == 1 ? "event" : "events"), newest first")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.sized(.caption)).foregroundStyle(.secondary)
             ScrollView(.vertical) {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(latest.enumerated()), id: \.offset) { _, mark in
                         Text("\(mark.time.formatted(date: .omitted, time: .shortened))  \(mark.detail)")
-                            .font(.caption).foregroundStyle(Self.markColors[mark.kind] ?? .secondary)
+                            .font(.sized(.caption)).foregroundStyle(Self.markColors[mark.kind] ?? .secondary)
                             .lineLimit(1).truncationMode(.tail).help(mark.detail)
                             .frame(maxWidth: .infinity, minHeight: Self.eventRowHeight, maxHeight: Self.eventRowHeight, alignment: .leading)
                     }

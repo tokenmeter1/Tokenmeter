@@ -627,7 +627,7 @@ enum XRay {
         .sorted { $0.end > $1.end }
         var hint: String?
         if !sessions.contains(where: { $0.source == "agent" }) {
-            hint = "Sessions here are guessed from the engine or from quiet time. Install a coding agent's reporter under Settings → Coding Agents to see tool time, waiting time and tasks as the agent saw them."
+            hint = "Sessions here are guessed from the engine or from quiet time. Connect a coding agent on the Agents page to see tool time, waiting time and tasks as the agent saw them."
         }
         return List(days: days, sessions: Array(sessions.prefix(150)), hint: hint)
     }

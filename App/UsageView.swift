@@ -47,8 +47,13 @@ struct UsageView: View {
             if history.all.requests == 0 {
                 // The way back from a machine that has counted nothing yet.
                 if engine == nil, !fleet.sharers.isEmpty { HStack { Spacer(minLength: 0); MachinePicker(selection: $machine) } }
-                ContentUnavailableView("No Usage Yet", systemImage: "chart.bar.xaxis", description: Text(emptyMessage))
-                    .frame(maxWidth: .infinity).padding(.vertical, 40).card()
+                if engine == nil {
+                    EmptyPageView(page: .usage, systemImage: "chart.bar.xaxis")
+                        .frame(maxWidth: .infinity).padding(.vertical, 40).card()
+                } else {
+                    ContentUnavailableView("No Usage Yet", systemImage: "chart.bar.xaxis", description: Text(emptyMessage))
+                        .frame(maxWidth: .infinity).padding(.vertical, 40).card()
+                }
             } else if all.requests == 0 {
                 rangeBar(history)
                 ContentUnavailableView("No Usage \(range.title)", systemImage: "calendar",
@@ -84,7 +89,7 @@ struct UsageView: View {
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             Spacer(minLength: 0)
-            Text(span(history)).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+            Text(span(history)).font(.sized(.caption)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
             if engine == nil { MachinePicker(selection: $machine) }
         }
     }
@@ -121,13 +126,13 @@ struct UsageView: View {
 
     private func comparisonCard(_ all: DayUsage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("That’s Like Reading", systemImage: "books.vertical").font(.headline)
-            Text(TokenComparisons.headline(all.total)).font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+            Label("That’s Like Reading", systemImage: "books.vertical").font(.sized(.headline))
+            Text(TokenComparisons.headline(all.total)).font(.sized(.title2).weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             if let next = TokenComparisons.next(all.total) {
                 VStack(alignment: .leading, spacing: 4) {
                     ProgressView(value: next.progress).tint(Tone.violet)
                     Text("\(TokenComparisons.percent(next.progress)) of the way to \(next.work.name)")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -137,9 +142,9 @@ struct UsageView: View {
                 if all.prompt > 0 {
                     Text("They read \(TokenComparisons.phrase(all.prompt))")
                 }
-            }.font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }.font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text("That’s \(TokenComparisons.readingTime(all.total)) at 250 words a minute, counting about 1.3 tokens per English word.")
-                .font(.caption).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -148,7 +153,7 @@ struct UsageView: View {
         let cost = model.cost(TokenSplit(prompt: all.prompt, cached: all.cached, output: all.output))
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("On a Cloud API", systemImage: "cloud").font(.headline)
+                Label("On a Cloud API", systemImage: "cloud").font(.sized(.headline))
                 Spacer()
                 Menu {
                     ForEach(CloudPrices.featuredProviders, id: \.self) { provider in
@@ -174,17 +179,17 @@ struct UsageView: View {
                     Text(model.name)
                 }.menuStyle(.borderlessButton).fixedSize()
             }
-            Text(dollars(cost)).font(.system(size: 34, weight: .bold)).monospacedDigit()
+            Text(dollars(cost)).font(.system(size: TextLook.pt(34), weight: .bold)).monospacedDigit()
             Text("is what these tokens would have cost on \(model.name). On your Mac they cost nothing beyond electricity.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(priceNote(model)).font(.caption).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                Text(priceNote(model)).font(.sized(.caption)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if prices.isLoading {
                     ProgressView().controlSize(.mini)
                 } else {
                     Button { Task { await prices.refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                        .buttonStyle(.borderless).font(.caption).foregroundStyle(.secondary).help("Fetch prices from OpenRouter again")
+                        .buttonStyle(.borderless).font(.sized(.caption)).foregroundStyle(.secondary).help("Fetch prices from OpenRouter again")
                 }
             }
         }
@@ -210,26 +215,26 @@ struct UsageView: View {
         let matched = rows.filter { $0.twin != nil }
         let total = matched.reduce(0) { $0 + $1.cost }
         return VStack(alignment: .leading, spacing: 10) {
-            Label("Your Models in the Cloud", systemImage: "server.rack").font(.headline)
+            Label("Your Models in the Cloud", systemImage: "server.rack").font(.sized(.headline))
             if matched.isEmpty {
                 Text(prices.isLive ? "None of your models has a match on OpenRouter."
                                    : "Matching your models needs OpenRouter’s model list, which hasn’t been fetched yet.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.sized(.callout)).foregroundStyle(.secondary)
             } else {
-                Text(dollars(total)).font(.title2.weight(.semibold)).monospacedDigit()
+                Text(dollars(total)).font(.sized(.title2).weight(.semibold)).monospacedDigit()
                 Text("is what the same models would have cost from the cheapest OpenRouter host.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.sized(.callout)).foregroundStyle(.secondary)
             }
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                 ForEach(rows) { row in
                     GridRow {
-                        Text(row.local).font(.callout).lineLimit(1).truncationMode(.middle)
-                        Text(compactTokens(row.tokens)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                        Text(row.local).font(.sized(.callout)).lineLimit(1).truncationMode(.middle)
+                        Text(compactTokens(row.tokens)).font(.sized(.callout)).monospacedDigit().foregroundStyle(.secondary)
                             .gridColumnAlignment(.trailing)
-                        Text(row.twin.map { (row.closest ? "≈ " : "") + $0.name } ?? "No cloud match").font(.callout).lineLimit(1)
+                        Text(row.twin.map { (row.closest ? "≈ " : "") + $0.name } ?? "No cloud match").font(.sized(.callout)).lineLimit(1)
                             .foregroundStyle(row.twin == nil ? .tertiary : .secondary)
                         Text(row.twin == nil ? "—" : dollars(row.cost) + (row.estimated ? "*" : ""))
-                            .font(.callout).monospacedDigit().gridColumnAlignment(.trailing)
+                            .font(.sized(.callout)).monospacedDigit().gridColumnAlignment(.trailing)
                     }
                 }
             }
@@ -238,7 +243,7 @@ struct UsageView: View {
                     ? " ≈ No exact match, so the closest model was used (e.g. the base model of a variant)." : "")
                 + (rows.contains { $0.estimated && $0.twin != nil }
                     ? " * Includes use from before input and output were counted per model, split like your overall use." : ""))
-                .font(.caption).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -254,7 +259,7 @@ private struct CloudModelPicker: View {
         let selected = prices.model(selection).id
         VStack(spacing: 0) {
             HStack {
-                Text("Price Use As").font(.headline)
+                Text("Price Use As").font(.sized(.headline))
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }.padding()
@@ -268,17 +273,17 @@ private struct CloudModelPicker: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(option.name)
-                            Text(option.id).font(.caption).foregroundStyle(.secondary)
+                            Text(option.id).font(.sized(.caption)).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text("\(perMillion(option.input)) in · \(perMillion(option.output)) out")
-                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            .font(.sized(.caption)).monospacedDigit().foregroundStyle(.secondary)
                         Image(systemName: "checkmark").opacity(option.id == selected ? 1 : 0)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
             Text(prices.isLive ? "Prices per million tokens, from OpenRouter." : "Only built-in prices until OpenRouter can be reached.")
-                .font(.caption).foregroundStyle(.secondary).padding(10)
+                .font(.sized(.caption)).foregroundStyle(.secondary).padding(10)
         }
         .frame(width: 520, height: 520)
     }
@@ -291,9 +296,9 @@ private struct UsageTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-            Text(detail).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+            Text(label).font(.sized(.caption)).foregroundStyle(.secondary)
+            Text(value).font(.sized(.title2).weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(detail).font(.sized(.caption)).foregroundStyle(.tertiary).lineLimit(1)
         }.frame(maxWidth: .infinity, alignment: .leading).card(padding: 16)
     }
 }
@@ -313,7 +318,7 @@ private struct ActivityGrid: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline)
+                Text(title).font(.sized(.headline))
                 Spacer()
                 legend
             }
@@ -324,7 +329,7 @@ private struct ActivityGrid: View {
             }
             if missingHours {
                 Text("Hourly detail is counted from this update on. Days before it show their total but no hours.")
-                    .font(.caption).foregroundStyle(.tertiary)
+                    .font(.sized(.caption)).foregroundStyle(.tertiary)
             }
         }.card()
     }
@@ -402,14 +407,14 @@ private struct ActivityGrid: View {
                 let first = date == days.first || calendar.component(.day, from: date) == 1
                 VStack(spacing: 4) {
                     Text(week ? date.formatted(.dateTime.weekday(.abbreviated)) : first ? date.formatted(.dateTime.month(.abbreviated)) : " ")
-                        .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize()
+                        .font(.system(size: TextLook.pt(10))).foregroundStyle(.secondary).fixedSize()
                     dayBlock(future ? nil : color(Heatmap.level(day?.total ?? 0, among: used)), week: week)
                         .help(future ? date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) + ": still to come" : tooltip(date, day))
                     Text(week ? date.formatted(.dateTime.month(.abbreviated).day()) : "\(calendar.component(.day, from: date))")
-                        .font(.system(size: 10)).foregroundStyle(.secondary).monospacedDigit().fixedSize()
+                        .font(.system(size: TextLook.pt(10))).foregroundStyle(.secondary).monospacedDigit().fixedSize()
                     if week {
                         Text(day.map { $0.total > 0 ? compactTokens($0.total) : "—" } ?? "—")
-                            .font(.caption).monospacedDigit().fixedSize()
+                            .font(.sized(.caption)).monospacedDigit().fixedSize()
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -455,7 +460,7 @@ private struct ActivityGrid: View {
                 Color.clear.frame(width: rowLabel, height: 10)
                 ForEach(0..<24, id: \.self) { hour in
                     Text(hour % 3 == 0 ? hourName(hour, on: today) : "")
-                        .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize()
+                        .font(.system(size: TextLook.pt(10))).foregroundStyle(.secondary).fixedSize()
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -463,7 +468,7 @@ private struct ActivityGrid: View {
                 let day = history.usage(on: date)
                 HStack(spacing: gap) {
                     Text(date == today ? "Today" : date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
                         .frame(width: rowLabel, alignment: .leading)
                     ForEach(0..<24, id: \.self) { hour in
                         let tokens = day.flatMap { $0.hours.isEmpty ? nil : $0.hours[hour] } ?? 0
@@ -521,9 +526,9 @@ private struct ActivityGrid: View {
 
     private var legend: some View {
         HStack(spacing: 4) {
-            Text("Less").font(.caption2).foregroundStyle(.secondary)
+            Text("Less").font(.sized(.caption2)).foregroundStyle(.secondary)
             ForEach(0..<5, id: \.self) { RoundedRectangle(cornerRadius: 2).fill(color($0)).frame(width: 10, height: 10) }
-            Text("More").font(.caption2).foregroundStyle(.secondary)
+            Text("More").font(.sized(.caption2)).foregroundStyle(.secondary)
         }
     }
 
@@ -533,7 +538,7 @@ private struct ActivityGrid: View {
             ForEach(0..<7, id: \.self) { row in
                 let weekday = (calendar.firstWeekday - 1 + row) % 7   // 0 is Sunday
                 Text([1, 3, 5].contains(weekday) ? calendar.shortWeekdaySymbols[weekday] : "")
-                    .font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                    .font(.system(size: TextLook.pt(9))).foregroundStyle(.secondary).lineLimit(1).fixedSize()
                     .frame(width: labelWidth, height: cell, alignment: .leading)
             }
         }
@@ -547,7 +552,7 @@ private struct ActivityGrid: View {
                 // A month's name sits over its first week; none in the last two columns, where it would be cut off.
                 let starts = index < weeks.count - 2 && (first.map { calendar.component(.day, from: $0) <= 7 } ?? false)
                 Text(starts ? first!.formatted(.dateTime.month(.abbreviated)) : "")
-                    .font(.system(size: 9)).foregroundStyle(.secondary).fixedSize().frame(width: cell, alignment: .leading)
+                    .font(.system(size: TextLook.pt(9))).foregroundStyle(.secondary).fixedSize().frame(width: cell, alignment: .leading)
             }
         }
     }
@@ -564,16 +569,16 @@ private struct Breakdown: View {
             : ordered.prefix(5).map { ($0.key, $0.value) } + [("\(ordered.count - 5) others", ordered.dropFirst(5).reduce(0) { $0 + $1.value })]
         let top = max(1, sorted.map(\.value).max() ?? 1)
         VStack(alignment: .leading, spacing: 10) {
-            Label(title, systemImage: symbol).font(.headline)
+            Label(title, systemImage: symbol).font(.sized(.headline))
             if sorted.isEmpty {
-                Text("Nothing yet.").font(.callout).foregroundStyle(.secondary)
+                Text("Nothing yet.").font(.sized(.callout)).foregroundStyle(.secondary)
             }
             ForEach(sorted, id: \.key) { name, tokens in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(name).font(.callout).lineLimit(1).truncationMode(.middle)
+                        Text(name).font(.sized(.callout)).lineLimit(1).truncationMode(.middle)
                         Spacer()
-                        Text(compactTokens(tokens)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                        Text(compactTokens(tokens)).font(.sized(.callout)).monospacedDigit().foregroundStyle(.secondary)
                     }
                     GeometryReader { proxy in
                         Capsule().fill(Color.accentColor.opacity(0.55))

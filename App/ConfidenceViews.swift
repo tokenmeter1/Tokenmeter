@@ -104,7 +104,7 @@ struct FigureMark: View {
 struct FigureDash: View {
     let name: String
     let figure: Provenance?
-    var font: Font = .system(.callout, design: .monospaced).weight(.semibold)
+    var font: Font = .sized(.callout, design: .monospaced).weight(.semibold)
     @State private var open = false
 
     var body: some View {
@@ -128,13 +128,13 @@ struct ProvenanceCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(name).font(.headline)
+            Text(name).font(.sized(.headline))
             if figure.known {
                 HStack(spacing: 7) {
                     GradeMark(grade: figure.grade, size: 9)
-                    Text(figure.grade.label).font(.callout.weight(.semibold)).foregroundStyle(GradeStyle.word(figure.grade))
+                    Text(figure.grade.label).font(.sized(.callout).weight(.semibold)).foregroundStyle(GradeStyle.word(figure.grade))
                 }
-                Text(figure.grade.meaning).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(figure.grade.meaning).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 4) {
                     GridRow {
                         Text("Source").foregroundStyle(.secondary)
@@ -144,23 +144,23 @@ struct ProvenanceCard: View {
                         Text("How").foregroundStyle(.secondary)
                         Text(figure.method).fixedSize(horizontal: false, vertical: true)
                     }
-                }.font(.caption)
+                }.font(.sized(.caption))
                 if let caveat = figure.caveat {
-                    Text(caveat).font(.caption).foregroundStyle(GradeStyle.amber).fixedSize(horizontal: false, vertical: true)
+                    Text(caveat).font(.sized(.caption)).foregroundStyle(GradeStyle.amber).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 let dash = GradeStyle.dash(figure.availability)
                 HStack(spacing: 7) {
                     Capsule().fill(dash.color).frame(width: 12, height: 2.5)
                     Text(dash.label).underline(figure.availability.state == "notEnabled")
-                        .font(.callout.weight(.semibold)).foregroundStyle(dash.color)
+                        .font(.sized(.callout).weight(.semibold)).foregroundStyle(dash.color)
                 }
                 let note = { () -> String in
                     if case .notEnabled(let hint) = figure.availability, !hint.isEmpty { return hint }
                     return figure.method
                 }()
-                if !note.isEmpty { Text(note).font(.caption).fixedSize(horizontal: false, vertical: true) }
-                Text("A dash is never zero: it means the figure isn't known.").font(.caption2).foregroundStyle(.secondary)
+                if !note.isEmpty { Text(note).font(.sized(.caption)).fixedSize(horizontal: false, vertical: true) }
+                Text("A dash is never zero: it means the figure isn't known.").font(.sized(.caption2)).foregroundStyle(.secondary)
             }
         }
         .padding(14)
@@ -186,10 +186,10 @@ struct TelemetryMeter: View {
         if !shown.isEmpty {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
-                    Text(title).font(.caption).foregroundStyle(.secondary)
+                    Text(title).font(.sized(.caption)).foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     Text(coverage.summary + (coverage.switchable > 0 ? "  ·  \(coverage.switchable) can be switched on" : ""))
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.sized(.caption).monospacedDigit()).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 2) {
                     ForEach(shown) { row in
@@ -206,7 +206,7 @@ struct TelemetryMeter: View {
                     VStack(alignment: .leading, spacing: 6) {
                         TelemetryList(rows: rows, compact: true)
                         Text("Hover a figure for why it's missing or where it comes from.")
-                            .font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 6)
+                            .font(.sized(.caption2)).foregroundStyle(.secondary).padding(.horizontal, 6)
                     }
                     .padding(8).frame(width: 360)
                 }
@@ -249,11 +249,11 @@ struct TelemetryList: View {
                             Capsule().fill(dash.color).frame(width: 10, height: 2.5)
                         }
                     }.frame(width: 12)
-                    Text(row.label).font(.callout)
+                    Text(row.label).font(.sized(.callout))
                     Text(p.known ? p.grade.label : dash.label).underline(!p.known && p.availability.state == "notEnabled")
-                        .font(.callout.weight(.semibold))
+                        .font(.sized(.callout).weight(.semibold))
                         .foregroundStyle(p.known ? GradeStyle.word(p.grade) : dash.color)
-                    Text(p.known ? p.source : Self.note(p)).font(.caption).foregroundStyle(.secondary)
+                    Text(p.known ? p.source : Self.note(p)).font(.sized(.caption)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -282,9 +282,9 @@ private struct CompactTelemetryLine: View {
                     Capsule().fill(dash.color).frame(width: 10, height: 2.5)
                 }
             }.frame(width: 12)
-            Text(row.label).font(.callout).lineLimit(1).frame(width: 150, alignment: .leading)
+            Text(row.label).font(.sized(.callout)).lineLimit(1).frame(width: 150, alignment: .leading)
             Text(p.known ? p.grade.label : dash.label).underline(!p.known && p.availability.state == "notEnabled")
-                .font(.callout.weight(.semibold)).lineLimit(1)
+                .font(.sized(.callout).weight(.semibold)).lineLimit(1)
                 .foregroundStyle(p.known ? GradeStyle.word(p.grade) : dash.color)
             Spacer(minLength: 0)
         }
@@ -315,16 +315,16 @@ struct TelemetryView: View {
             ForEach(servers) { server in
                 let rows = Confidence.telemetry(kind: engine.kind, figures: Confidence.figures(of: server))
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(server.model).font(.headline).lineLimit(1).truncationMode(.middle)
+                    Text(server.model).font(.sized(.headline)).lineLimit(1).truncationMode(.middle)
                     TelemetryMeter(rows: rows, title: "Telemetry coverage", details: false)
                     TelemetryList(rows: rows)
                 }.card()
             }
             if servers.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Not Answering Now").font(.headline)
+                    Text("Not Answering Now").font(.sized(.headline))
                     Text("Nothing answers at \(engine.address) right now, so no figure is known. Below is what \(engine.kind.displayName) can report once it does, and what it never can.")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     TelemetryList(rows: Confidence.telemetry(kind: engine.kind))
                 }.card()
             }
@@ -334,14 +334,14 @@ struct TelemetryView: View {
 
     private var legend: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("The Dots").font(.headline)
+            Text("The Dots").font(.sized(.headline))
             Text("A dot says how a figure is known; a dash says it isn't known, and its colour says why. A dash is never zero. White stands for the engine or the machine, blue for Tokenmeter itself, violet for a judgment.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach([Evidence.measured, .timed, .averaged, .calculated, .declared, .inferred], id: \.self) { grade in
                 HStack(spacing: 6) {
                     GradeMark(grade: grade, size: 8)
-                    Text(grade.label).font(.caption.weight(.semibold)).foregroundStyle(GradeStyle.word(grade))
-                    Text(grade.meaning).font(.caption).foregroundStyle(.secondary)
+                    Text(grade.label).font(.sized(.caption).weight(.semibold)).foregroundStyle(GradeStyle.word(grade))
+                    Text(grade.meaning).font(.sized(.caption)).foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 16) {
@@ -349,7 +349,7 @@ struct TelemetryView: View {
                     let dash = GradeStyle.dash(state)
                     HStack(spacing: 6) {
                         Capsule().fill(dash.color).frame(width: 10, height: 2.5)
-                        Text(dash.label).font(.caption.weight(.semibold)).foregroundStyle(dash.color)
+                        Text(dash.label).font(.sized(.caption).weight(.semibold)).foregroundStyle(dash.color)
                     }
                 }
             }

@@ -360,9 +360,9 @@ struct GizmoWardrobe: View {
                         HStack(spacing: 8) {
                             Image(systemName: owned ? accessory.symbol : "lock.fill").frame(width: 18)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(accessory.rawValue).font(.callout).lineLimit(1)
+                                Text(accessory.rawValue).font(.sized(.callout)).lineLimit(1)
                                 Text(owned ? (wearing ? "Wearing" : "In the closet") : accessory.unlockedBy)
-                                    .font(.caption2).foregroundStyle(.secondary)
+                                    .font(.sized(.caption2)).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
                         }

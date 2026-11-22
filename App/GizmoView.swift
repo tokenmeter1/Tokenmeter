@@ -64,10 +64,10 @@ struct GizmoView: View {
                 .frame(width: 120, height: 120)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text("GIZMO").font(.system(size: 28, weight: .heavy)).tracking(1)
-                    Text(heroDetail(ledger)).font(.callout).foregroundStyle(.white.opacity(0.7))
+                    Text("GIZMO").font(.system(size: TextLook.pt(28), weight: .heavy)).tracking(1)
+                    Text(heroDetail(ledger)).font(.sized(.callout)).foregroundStyle(.white.opacity(0.7))
                 }
-                Text("“\(gizmo.state.speech?.text ?? mood.line)”").font(.title3).foregroundStyle(.white.opacity(0.92))
+                Text("“\(gizmo.state.speech?.text ?? mood.line)”").font(.sized(.title3)).foregroundStyle(.white.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Chip(text: (gizmo.state.speech?.mode ?? gizmo.mode).title, color: GizmoColors.purple)
@@ -95,11 +95,11 @@ struct GizmoView: View {
     private func specialtiesCard(_ specialties: [GizmoSpecialtyProgress]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Specialties")
-            Text(GizmoSpecialtyText.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(GizmoSpecialtyText.note).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach(specialties) { progress in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
-                        Text(progress.title ?? progress.specialty.titles[0]).font(.callout.weight(.semibold))
+                        Text(progress.title ?? progress.specialty.titles[0]).font(.sized(.callout).weight(.semibold))
                             .foregroundStyle(progress.tier > 0 ? Color.primary : Color.secondary)
                         HStack(spacing: 3) {
                             ForEach(0..<3, id: \.self) { index in
@@ -107,11 +107,11 @@ struct GizmoView: View {
                             }
                         }
                         Spacer(minLength: 0)
-                        Text(GizmoSpecialtyText.today(progress)).font(.caption2).foregroundStyle(.secondary)
+                        Text(GizmoSpecialtyText.today(progress)).font(.sized(.caption2)).foregroundStyle(.secondary)
                     }
-                    Text(progress.specialty.rule + ".").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(progress.specialty.rule + ".").font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     ProgressView(value: progress.fraction).tint(.green)
-                    Text(GizmoSpecialtyText.detail(progress)).font(.caption).foregroundStyle(.secondary)
+                    Text(GizmoSpecialtyText.detail(progress)).font(.sized(.caption)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -125,38 +125,38 @@ struct GizmoView: View {
             HStack {
                 SectionHeader(title: "Machine Cup")
                 Spacer(minLength: 0)
-                Text(battle.headline).font(.callout.weight(.semibold)).foregroundStyle(GizmoColors.gold)
+                Text(battle.headline).font(.sized(.callout).weight(.semibold)).foregroundStyle(GizmoColors.gold)
             }
             if !battle.waiting.isEmpty {
-                Text(battle.waiting).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(battle.waiting).font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if !battle.machines.isEmpty {
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
                     ForEach(Array(battle.machines.enumerated()), id: \.offset) { _, name in
-                        Text(name).font(.caption.weight(.semibold)).lineLimit(1).frame(width: 110, alignment: .trailing)
+                        Text(name).font(.sized(.caption).weight(.semibold)).lineLimit(1).frame(width: 110, alignment: .trailing)
                     }
                 }
             }
             ForEach(Array(battle.rounds.enumerated()), id: \.offset) { _, round in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
-                        Text(round.title).font(.callout.weight(.semibold)).lineLimit(1)
+                        Text(round.title).font(.sized(.callout).weight(.semibold)).lineLimit(1)
                         Spacer(minLength: 0)
                         ForEach(Array(round.values.enumerated()), id: \.offset) { index, value in
                             Text((index == round.winner ? "★ " : "") + value)
-                                .font(.callout.weight(index == round.winner ? .semibold : .regular))
+                                .font(.sized(.callout).weight(index == round.winner ? .semibold : .regular))
                                 .foregroundStyle(index == round.winner ? GizmoColors.gold : Color.secondary)
                                 .frame(width: 110, alignment: .trailing)
                         }
                     }
-                    Text(round.rule + (round.note.isEmpty ? "" : ". " + round.note) + ".").font(.caption).foregroundStyle(.secondary)
+                    Text(round.rule + (round.note.isEmpty ? "" : ". " + round.note) + ".").font(.sized(.caption)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             let past = [battle.lastWeek, battle.cups].filter { !$0.isEmpty }.joined(separator: "  ·  ")
-            if !past.isEmpty { Text(past).font(.caption) }
-            Text(battle.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !past.isEmpty { Text(past).font(.sized(.caption)) }
+            Text(battle.note).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -170,7 +170,7 @@ struct GizmoView: View {
             }
             ForEach(awards.prefix(8)) { award in AwardRow(award: award, isNew: true) }
             if awards.count > 8 {
-                Text("And \(awards.count - 8) more.").font(.caption).foregroundStyle(.secondary)
+                Text("And \(awards.count - 8) more.").font(.sized(.caption)).foregroundStyle(.secondary)
             }
         }.card()
     }
@@ -198,19 +198,19 @@ struct GizmoView: View {
     private func levelBar(_ ledger: GizmoLedger) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(ledger.nextLevel.map { "Next level: \($0.name)" } ?? "Top level: \(ledger.levelName)").font(.headline)
+                Text(ledger.nextLevel.map { "Next level: \($0.name)" } ?? "Top level: \(ledger.levelName)").font(.sized(.headline))
                 Spacer()
                 if let next = ledger.nextLevel, let end = ledger.levelEnd {
                     Text("Level \(ledger.level) · \(compactTokens(ledger.lifetime)) of \(compactTokens(end)) · "
                          + next.reward)
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.sized(.caption)).foregroundStyle(.secondary)
                 }
             }
             HStack {
                 Text("Level progress").foregroundStyle(.secondary)
                 Spacer()
                 Text("\(Int((ledger.levelProgress * 100).rounded(.down)))%").monospacedDigit()
-            }.font(.callout)
+            }.font(.sized(.callout))
             ProgressView(value: ledger.levelProgress).tint(GizmoColors.purple)
         }
     }
@@ -230,13 +230,13 @@ struct GizmoView: View {
                     HStack(alignment: .center) {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
-                                Text(mission.title).font(.body.weight(.semibold))
+                                Text(mission.title).font(.sized(.body).weight(.semibold))
                                 if mission.tier == .stretch {
-                                    Text("STRETCH").font(.caption2.weight(.bold)).foregroundStyle(GizmoColors.orange)
+                                    Text("STRETCH").font(.sized(.caption2).weight(.bold)).foregroundStyle(GizmoColors.orange)
                                 }
                             }
                             Text(done ? mission.goal : "\(mission.goal) · \(mission.status(inputs))")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.sized(.caption)).foregroundStyle(.secondary)
                         }
                         Spacer()
                         if done {
@@ -254,14 +254,14 @@ struct GizmoView: View {
                 Spacer()
                 Text(board.clearedAt == nil ? "+\(GizmoBoard.clearBonus) bonus gold" : "Cleared · +\(GizmoBoard.clearBonus) gold")
                     .foregroundStyle(GizmoColors.gold).fontWeight(.semibold)
-            }.font(.callout)
+            }.font(.sized(.callout))
             HStack {
                 Text("This week: \(GizmoWeekly.title.lowercased())").foregroundStyle(.secondary)
                 Spacer()
                 Text(gizmo.weeklyDone ? "Done · +\(GizmoWeekly.gold) gold"
                      : "\(min(gizmo.weeklyActiveDays, GizmoWeekly.target)) of \(GizmoWeekly.target) · +\(GizmoWeekly.gold) gold")
                     .monospacedDigit()
-            }.font(.callout)
+            }.font(.sized(.callout))
         }
     }
 
@@ -282,12 +282,12 @@ struct GizmoView: View {
                             .fill(active ? (isToday ? GizmoColors.gold : GizmoColors.purple) : Color.primary.opacity(0.08))
                             .frame(height: 28)
                         Text(isToday ? "Today" : day.formatted(.dateTime.weekday(.narrow)))
-                            .font(.caption2).foregroundStyle(.secondary)
+                            .font(.sized(.caption2)).foregroundStyle(.secondary)
                     }.frame(maxWidth: .infinity)
                 }
             }
             Text("Longest: \(ledger.longestStreak) days. A day counts once it earns a star.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.sized(.caption)).foregroundStyle(.secondary)
         }
     }
 
@@ -298,7 +298,7 @@ struct GizmoView: View {
             SectionHeader(title: "Recent achievements")
             if ledger.awards.isEmpty {
                 Text("Nothing yet. The first level comes at \(compactTokens(ledger.economy.lifetimeUnit)) lifetime tokens.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.sized(.callout)).foregroundStyle(.secondary)
             }
             ForEach(ledger.awards.prefix(4)) { award in
                 AwardRow(award: award, isNew: !gizmo.state.seen.contains(award.id))
@@ -319,9 +319,9 @@ struct GizmoView: View {
     private func announcement(today: DayUsage, ledger: GizmoLedger) -> some View {
         let text = gizmo.announcement
         return VStack(alignment: .leading, spacing: 8) {
-            Label("GIZMO ANNOUNCEMENT", systemImage: "megaphone.fill").font(.headline.weight(.heavy))
+            Label("GIZMO ANNOUNCEMENT", systemImage: "megaphone.fill").font(.sized(.headline).weight(.heavy))
                 .foregroundStyle(GizmoColors.orange)
-            Text("“\(text)”").font(.body).fixedSize(horizontal: false, vertical: true)
+            Text("“\(text)”").font(.sized(.body)).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -332,7 +332,7 @@ private struct Chip: View {
     let text: String
     let color: Color
     var body: some View {
-        Text(text).font(.callout.weight(.semibold)).foregroundStyle(color)
+        Text(text).font(.sized(.callout).weight(.semibold)).foregroundStyle(color)
             .padding(.horizontal, 12).padding(.vertical, 4)
             .background(Capsule().fill(color.opacity(0.18)))
     }
@@ -344,13 +344,13 @@ private struct StarTile: View {
     let detail: String
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption.weight(.semibold)).tracking(0.6).foregroundStyle(.secondary)
-            Text(value).font(.system(size: 26, weight: .heavy, design: .rounded)).monospacedDigit()
+            Text(title).font(.sized(.caption).weight(.semibold)).tracking(0.6).foregroundStyle(.secondary)
+            Text(value).font(.system(size: TextLook.pt(26), weight: .heavy, design: .rounded)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.6)
             HStack(spacing: 5) {
                 if let color { Image(systemName: "star.fill").foregroundStyle(color) }
                 Text(detail).foregroundStyle(.secondary).lineLimit(2)
-            }.font(.caption)
+            }.font(.sized(.caption))
         }.card(padding: 16)
     }
 }
@@ -363,7 +363,7 @@ private struct AwardRow: View {
             Image(systemName: award.symbol).foregroundStyle(color).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(award.title)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(detail).font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer()
             if isNew { Badge(text: "New", color: GizmoColors.gold) } else { Badge(text: "Unlocked", color: .green) }
@@ -392,7 +392,7 @@ private struct LockedRow: View {
             Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).foregroundStyle(.secondary)
-                Text(detail).font(.caption).foregroundStyle(.tertiary)
+                Text(detail).font(.sized(.caption)).foregroundStyle(.tertiary)
             }
             Spacer()
             Badge(text: "Locked")
@@ -421,7 +421,7 @@ struct GizmoSettings: View {
                     HStack {
                         Text(economy.calibratedAt.map { "Set from your history on \($0.formatted(date: .abbreviated, time: .omitted))." }
                              ?? "Using Regular until there are \(GizmoEconomy.daysToCalibrate) active days of history.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.sized(.caption)).foregroundStyle(.secondary)
                         Spacer()
                         Button("Recalibrate") { gizmo.recalibrate() }
                     }
@@ -451,7 +451,7 @@ struct GizmoSettings: View {
             let sync = gizmo.syncStatus
             if !sync.isEmpty {
                 Section {
-                    ForEach(sync, id: \.self) { Text($0).font(.callout) }
+                    ForEach(sync, id: \.self) { Text($0).font(.sized(.callout)) }
                 } header: {
                     Text("Other Machines")
                 }

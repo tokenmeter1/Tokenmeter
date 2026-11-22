@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // A saved engine's Telemetry tab: what Tokenmeter can and cannot see of it, figure by figure. Each server the
 // engine runs gets its coverage and its figures with their grades; while none answers, the engine kind's own
@@ -32,9 +33,9 @@ Flickable {
         ColumnLayout {
             spacing: 2
             Layout.fillWidth: true
-            Label { text: engine ? engine.name : "Telemetry"; font.pixelSize: 26; font.bold: true }
+            Label { text: engine ? engine.name : "Telemetry"; font.pixelSize: Look.px(26); font.bold: true }
             Label {
-                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                 text: engine ? (kind ? kind.name + " · " : "") + engine.server + ":" + engine.port + ". What Tokenmeter can and cannot see of this engine." : ""
             }
         }
@@ -46,7 +47,7 @@ Flickable {
                 ColumnLayout {
                     width: parent.width
                     spacing: 12
-                    Label { text: modelData.model || "No model"; font.bold: true; font.pixelSize: 14; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                    Label { text: modelData.model || "No model"; font.bold: true; font.pixelSize: Look.px(14); elide: Text.ElideMiddle; Layout.fillWidth: true }
                     TelemetryMeter { Layout.fillWidth: true; title: "Telemetry coverage"; details: false; rows: Format.telemetryRows(modelData, page.kind ? page.kind.telemetry : null) }
                     TelemetryList { Layout.fillWidth: true; rows: Format.telemetryRows(modelData, page.kind ? page.kind.telemetry : null) }
                 }
@@ -59,9 +60,9 @@ Flickable {
             ColumnLayout {
                 width: parent.width
                 spacing: 12
-                Label { text: "Not answering now"; font.bold: true; font.pixelSize: 14 }
+                Label { text: "Not answering now"; font.bold: true; font.pixelSize: Look.px(14) }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.7
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
                     text: "Nothing answers at " + (engine ? engine.server + ":" + engine.port : "this address") + " right now, so no figure is known. "
                           + "Below is what " + (page.kind ? page.kind.name : "this engine") + " can report once it does, and what it never can."
                 }
@@ -76,7 +77,7 @@ Flickable {
                 spacing: 8
                 Label { text: "The Dots"; font.bold: true }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.7
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.7)
                     text: "A dot says how a figure is known; a dash says it isn't known, and its colour says why. A dash is never zero. White stands for the engine or the machine, blue for Tokenmeter itself, violet for a judgment."
                 }
                 Flow {
@@ -87,8 +88,8 @@ Flickable {
                         Row {
                             spacing: 6
                             GradeMark { grade: modelData; size: 9; anchors.verticalCenter: parent.verticalCenter }
-                            Label { text: page.grades[modelData].label; color: page.grades[modelData].word; font.pixelSize: 11; font.weight: Font.DemiBold }
-                            Label { text: Format.gradeMeaning[modelData]; font.pixelSize: 11; opacity: 0.6 }
+                            Label { text: page.grades[modelData].label; color: page.grades[modelData].word; font.pixelSize: Look.px(11); font.weight: Font.DemiBold }
+                            Label { text: Format.gradeMeaning[modelData]; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                         }
                     }
                 }
@@ -101,7 +102,7 @@ Flickable {
                             readonly property var reason: Format.availability(modelData, palette.window)
                             spacing: 6
                             Rectangle { width: 10; height: 2.5; radius: 1.25; color: parent.reason.color; anchors.verticalCenter: parent.verticalCenter }
-                            Label { text: parent.reason.label; color: parent.reason.color; font.pixelSize: 11; font.weight: Font.DemiBold }
+                            Label { text: parent.reason.label; color: parent.reason.color; font.pixelSize: Look.px(11); font.weight: Font.DemiBold }
                         }
                     }
                 }

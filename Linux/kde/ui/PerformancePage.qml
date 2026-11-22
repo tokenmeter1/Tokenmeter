@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
 import "Usage.js" as Usage
+import "Look"
 
 // How fast the servers answer, worked out by the service from every finished request it has seen and from how
 // long each server was busy (`GET /performance`). Speeds are the middle request ("typical") and a slow one,
@@ -50,9 +51,9 @@ Flickable {
         ColumnLayout {
             spacing: 2
             Layout.fillWidth: true
-            Label { text: "Performance"; font.pixelSize: 26; font.bold: true }
+            Label { text: "Performance"; font.pixelSize: Look.px(26); font.bold: true }
             Label {
-                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                 text: "How fast your models answer, from every request Tokenmeter has seen finish. Kept on this computer for "
                       + (page.report ? page.report.keepDays : 90) + " days, and only sent to another machine if you share your usage history in Settings."
                       + (backend.sharers.length > 0 ? " Machines that share theirs are counted in here too." : "")
@@ -64,13 +65,20 @@ Flickable {
             visible: page.empty || page.report === null
             Column {
                 width: parent.width; spacing: 6; topPadding: 26; bottomPadding: 26
-                Label { anchors.horizontalCenter: parent.horizontalCenter; text: page.report === null ? "Waiting for the Service" : "No Requests Yet"; font.pixelSize: 18; font.bold: true }
+                visible: page.report === null
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Waiting for the Service"; font.pixelSize: Look.px(18); font.bold: true }
                 Label {
                     width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
-                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
-                    text: page.report === null ? "The Tokenmeter service hasn't answered yet."
-                        : "Send a model a request from any client. Each one that finishes while the Tokenmeter service runs is timed here from now on."
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
+                    text: "The Tokenmeter service hasn't answered yet."
                 }
+            }
+            EmptyState {
+                width: parent.width
+                visible: page.report !== null
+                backend: page.backend; name: "performance"
+                fallbackTitle: "No Requests Yet"
+                fallbackText: "Send a model a request from any client. Each one that finishes while the Tokenmeter service runs is timed here from now on."
             }
         }
 
@@ -89,7 +97,7 @@ Flickable {
                 }
             }
             Item { Layout.fillWidth: true }
-            Label { text: Format.grouped(page.all.requests || 0) + " requests"; font.pixelSize: 11; opacity: 0.6; rightPadding: 10 }
+            Label { text: Format.grouped(page.all.requests || 0) + " requests"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); rightPadding: 10 }
             ComboBox {
                 id: serverPicker
                 // Every server's requests together, or one server's, like the Usage page's choice of machine.
@@ -111,7 +119,7 @@ Flickable {
             Layout.fillWidth: true
             visible: page.quiet
             Label {
-                width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; opacity: 0.7
+                width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; opacity: Look.dim(0.7)
                 property var entry: Usage.ranges.find(function (r) { return r.id === page.range })
                 text: "Nothing finished " + (entry ? entry.phrase : "") + ". Pick a longer range."
             }
@@ -148,9 +156,9 @@ Flickable {
                     padding: 16
                     Column {
                         width: parent.width; spacing: 4
-                        Label { text: modelData.label; font.pixelSize: 11; opacity: 0.6 }
-                        Label { text: modelData.value; font.pixelSize: 22; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
-                        Label { text: modelData.detail; font.pixelSize: 11; opacity: 0.6; width: parent.width; elide: Text.ElideRight }
+                        Label { text: modelData.label; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                        Label { text: modelData.value; font.pixelSize: Look.px(22); font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
+                        Label { text: modelData.detail; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); width: parent.width; elide: Text.ElideRight }
                     }
                     HoverHandler { id: tileHover }
                     ToolTip.visible: tileHover.hovered
@@ -186,7 +194,7 @@ Flickable {
                             })
                         }
                     }
-                    Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6; text: "The typical request of each day, for the five most used models." }
+                    Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); text: "The typical request of each day, for the five most used models." }
                 }
             }
             Card {
@@ -202,9 +210,9 @@ Flickable {
                         bars: timed.map(function (b) {
                             return { label: b.label + (Format.has(b.typicalFirstToken) ? ", first token " + Format.duration(b.typicalFirstToken) : ""), value: b.typicalWrite, tick: b.label }
                         })
-                        Label { anchors.centerIn: parent; text: "No timed requests yet"; font.pixelSize: 11; opacity: 0.6; visible: lengths.timed.length === 0 }
+                        Label { anchors.centerIn: parent; text: "No timed requests yet"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); visible: lengths.timed.length === 0 }
                     }
-                    Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6; text: "The typical request in each range of prompt tokens. Speed falls as the context fills; hover a bar for its wait for the first token." }
+                    Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); text: "The typical request in each range of prompt tokens. Speed falls as the context fills; hover a bar for its wait for the first token." }
                 }
             }
         }
@@ -231,7 +239,7 @@ Flickable {
                     })
                 }
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: "Write and read speeds and first token are the middle request; Slow is the one request in twenty at the bad end. Prompt → Reply is the average tokens read and written per request."
                 }
             }
@@ -278,7 +286,7 @@ Flickable {
                     })
                 }
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: "Counted while the Tokenmeter service runs. Busy is the time a server had a request in hand; Energy is what the processor and graphics cards drew in that time, where the machine says."
                 }
             }
@@ -321,10 +329,10 @@ Flickable {
                                     figure: ({ grade: modelData.key, availability: { state: "reported" }, source: "", method: modelData.tip })
                                     name: modelData.label; size: 7; anchors.verticalCenter: parent.verticalCenter
                                 }
-                                Label { text: modelData.label; font.pixelSize: 11; color: Format.grades(palette.window)[modelData.key].word }
+                                Label { text: modelData.label; font.pixelSize: Look.px(11); color: Format.grades(palette.window)[modelData.key].word }
                             }
-                            Label { text: Format.grouped(count); font.pixelSize: 18; font.bold: true }
-                            Label { text: Math.round(count / Math.max(1, evidenceCard.total) * 100) + "%"; font.pixelSize: 10; opacity: 0.6 }
+                            Label { text: Format.grouped(count); font.pixelSize: Look.px(18); font.bold: true }
+                            Label { text: Math.round(count / Math.max(1, evidenceCard.total) * 100) + "%"; font.pixelSize: Look.px(10); opacity: Look.dim(0.6) }
                             ToolTip.text: modelData.tip
                             ToolTip.visible: tipHover.hovered
                             HoverHandler { id: tipHover }
@@ -332,11 +340,11 @@ Flickable {
                     }
                 }
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: "Measured: the engine reported the request's own times. Timed: Tokenmeter's proxy or a coding agent clocked it. Averaged: the engine reports totals, so requests that finished between two readings share them. Inferred: worked out from the prompt time."
                 }
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11)
                     visible: page.report !== null && !!page.report.proxyHint
                     text: page.report && page.report.proxyHint ? page.report.proxyHint : ""
                 }

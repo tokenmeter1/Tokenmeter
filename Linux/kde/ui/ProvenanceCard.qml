@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // How one figure is known, or why it isn't: the grade or the reason it is missing, where it came from, how
 // Tokenmeter got to it and anything to keep in mind. Opened from a figure's dot or dash.
@@ -35,7 +36,7 @@ Popup {
     ColumnLayout {
         width: parent.width
         spacing: 8
-        Label { text: card.name; font.bold: true; font.pixelSize: 13; visible: card.name !== ""; Layout.fillWidth: true; elide: Text.ElideRight }
+        Label { text: card.name; font.bold: true; font.pixelSize: Look.px(13); visible: card.name !== ""; Layout.fillWidth: true; elide: Text.ElideRight }
         RowLayout {
             spacing: 8
             GradeMark { grade: card.grade; size: 10; visible: card.known; Layout.alignment: Qt.AlignVCenter }
@@ -47,12 +48,12 @@ Popup {
             Label {
                 text: card.known ? (card.grades[card.grade] || card.grades.unknown).label : card.reason.label
                 color: card.known ? (card.grades[card.grade] || card.grades.unknown).word : card.reason.color
-                font.pixelSize: 12; font.weight: Font.DemiBold
+                font.pixelSize: Look.px(12); font.weight: Font.DemiBold
                 font.underline: !card.known && !!card.reason.link
             }
         }
         Label {
-            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.75
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.75)
             visible: card.known
             text: Format.gradeMeaning[card.grade] || ""
         }
@@ -60,24 +61,24 @@ Popup {
             Layout.fillWidth: true
             visible: card.known
             columns: 2; columnSpacing: 10; rowSpacing: 4
-            Label { text: "Source"; font.pixelSize: 11; opacity: 0.6 }
-            Label { text: card.figure ? card.figure.source || "—" : "—"; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            Label { text: "How"; font.pixelSize: 11; opacity: 0.6; Layout.alignment: Qt.AlignTop }
-            Label { text: card.figure ? card.figure.method || "—" : "—"; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            Label { text: "Source"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+            Label { text: card.figure ? card.figure.source || "—" : "—"; font.pixelSize: Look.px(11); Layout.fillWidth: true; wrapMode: Text.Wrap }
+            Label { text: "How"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); Layout.alignment: Qt.AlignTop }
+            Label { text: card.figure ? card.figure.method || "—" : "—"; font.pixelSize: Look.px(11); Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
         Label {
-            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11)
             visible: card.known && !!(card.figure && card.figure.caveat)
             text: card.figure && card.figure.caveat ? card.figure.caveat : ""
             color: Format.availability("stale", palette.window).color
         }
         Label {
-            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.85
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: 0.85
             visible: !card.known && card.hint !== ""
             text: card.hint
         }
         Label {
-            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 10; opacity: 0.5
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(10); opacity: Look.dim(0.5)
             visible: !card.known
             text: "A dash is never zero: it means the figure isn't known."
         }

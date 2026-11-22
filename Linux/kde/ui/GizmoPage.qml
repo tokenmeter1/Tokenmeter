@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // Gizmo: today's stars, the level, missions, the streak and achievements, with Gizmo's commentary. The rewards
 // and what Gizmo says are worked out by the service (`GET /gizmo`), with the same code as the Mac app; this
@@ -55,7 +56,7 @@ Flickable {
         implicitWidth: chipLabel.implicitWidth + 24; implicitHeight: chipLabel.implicitHeight + 8
         radius: height / 2
         color: Qt.rgba(tint.r, tint.g, tint.b, 0.18)
-        Label { id: chipLabel; anchors.centerIn: parent; text: parent.text; color: parent.onDark ? parent.tint : Qt.darker(parent.tint, 1.7); font.weight: Font.DemiBold; font.pixelSize: 12 }
+        Label { id: chipLabel; anchors.centerIn: parent; text: parent.text; color: parent.onDark ? parent.tint : Qt.darker(parent.tint, 1.7); font.weight: Font.DemiBold; font.pixelSize: Look.px(12) }
     }
 
     component Bar: Rectangle {
@@ -84,12 +85,12 @@ Flickable {
         property color badgeTint
         property bool locked: false
         spacing: 10
-        Label { text: glyph; color: locked ? page.faint(0.5) : tint; font.pixelSize: 16; Layout.preferredWidth: 22; horizontalAlignment: Text.AlignHCenter }
+        Label { text: glyph; color: locked ? page.faint(0.5) : tint; font.pixelSize: Look.px(16); Layout.preferredWidth: 22; horizontalAlignment: Text.AlignHCenter }
         Column {
             Layout.fillWidth: true
             spacing: 2
             Label { text: title; width: parent.width; elide: Text.ElideRight; opacity: locked ? 0.6 : 1 }
-            Label { text: detail; width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 11; opacity: locked ? 0.4 : 0.6 }
+            Label { text: detail; width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: Look.px(11); opacity: locked ? 0.4 : 0.6 }
         }
         Chip { text: badge; tint: locked ? page.faint(0.6) : badgeTint }
     }
@@ -104,7 +105,7 @@ Flickable {
             Layout.fillWidth: true
             visible: page.gizmo === null
             Label {
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.7
+                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: Look.dim(0.7)
                 topPadding: 18; bottomPadding: 18
                 text: backend.connected ? "Waking Gizmo…" : "The Tokenmeter service isn't running, and Gizmo lives there."
             }
@@ -133,13 +134,13 @@ Flickable {
                 spacing: 10
                 Flow {
                     width: parent.width; spacing: 12
-                    Label { id: name; text: "GIZMO"; color: "white"; font.pixelSize: 28; font.weight: Font.Black; font.letterSpacing: 1 }
+                    Label { id: name; text: "GIZMO"; color: "white"; font.pixelSize: Look.px(28); font.weight: Font.Black; font.letterSpacing: 1 }
                     Label { text: page.gizmo ? page.gizmo.heroDetail : ""; color: Qt.rgba(1, 1, 1, 0.7); height: name.height; verticalAlignment: Text.AlignBottom; bottomPadding: 5 }
                 }
                 Label {
                     width: parent.width; wrapMode: Text.Wrap
                     text: page.gizmo ? "“" + page.gizmo.speech + "”" : ""
-                    color: Qt.rgba(1, 1, 1, 0.92); font.pixelSize: 18
+                    color: Qt.rgba(1, 1, 1, 0.92); font.pixelSize: Look.px(18)
                 }
                 Flow {
                     width: parent.width; spacing: 8
@@ -174,7 +175,7 @@ Flickable {
                         badge: "New"; badgeTint: page.colors.gold
                     }
                 }
-                Label { text: page.gizmo ? "And " + page.gizmo.moreNewAwards + " more." : ""; visible: page.gizmo !== null && page.gizmo.moreNewAwards > 0; font.pixelSize: 11; opacity: 0.6 }
+                Label { text: page.gizmo ? "And " + page.gizmo.moreNewAwards + " more." : ""; visible: page.gizmo !== null && page.gizmo.moreNewAwards > 0; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
             }
         }
 
@@ -190,12 +191,12 @@ Flickable {
                     padding: 16
                     Column {
                         width: parent.width; spacing: 6
-                        Label { text: modelData.title; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 0.6; opacity: 0.6 }
-                        Label { text: modelData.value; font.pixelSize: 26; font.weight: Font.Black; width: parent.width; elide: Text.ElideRight }
+                        Label { text: modelData.title; font.pixelSize: Look.px(11); font.weight: Font.DemiBold; font.letterSpacing: 0.6; opacity: Look.dim(0.6) }
+                        Label { text: modelData.value; font.pixelSize: Look.px(26); font.weight: Font.Black; width: parent.width; elide: Text.ElideRight }
                         Row {
                             width: parent.width; spacing: 5
-                            Label { id: star; text: "★"; visible: modelData.star !== ""; color: page.colors[modelData.star] || palette.text; font.pixelSize: 12 }
-                            Label { text: modelData.detail; font.pixelSize: 11; opacity: 0.6; wrapMode: Text.Wrap; width: parent.width - (star.visible ? star.width + 5 : 0) }
+                            Label { id: star; text: "★"; visible: modelData.star !== ""; color: page.colors[modelData.star] || palette.text; font.pixelSize: Look.px(12) }
+                            Label { text: modelData.detail; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); wrapMode: Text.Wrap; width: parent.width - (star.visible ? star.width + 5 : 0) }
                         }
                     }
                 }
@@ -208,12 +209,12 @@ Flickable {
             spacing: 8
             RowLayout {
                 width: parent.width
-                Label { text: page.gizmo ? page.gizmo.levelTitle : ""; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
-                Label { text: page.gizmo ? page.gizmo.levelDetail : ""; font.pixelSize: 11; opacity: 0.6 }
+                Label { text: page.gizmo ? page.gizmo.levelTitle : ""; font.bold: true; font.pixelSize: Look.px(15); Layout.fillWidth: true }
+                Label { text: page.gizmo ? page.gizmo.levelDetail : ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
             }
             RowLayout {
                 width: parent.width
-                Label { text: "Level progress"; opacity: 0.6; Layout.fillWidth: true }
+                Label { text: "Level progress"; opacity: Look.dim(0.6); Layout.fillWidth: true }
                 Label { text: page.gizmo ? Math.floor(page.gizmo.levelProgress * 100) + "%" : ""; font.family: "monospace" }
             }
             Bar { width: parent.width; fraction: page.gizmo ? page.gizmo.levelProgress : 0 }
@@ -229,7 +230,7 @@ Flickable {
                 RowLayout {
                     width: parent.width
                     Label { text: "Today’s missions"; font.bold: true; Layout.fillWidth: true }
-                    Label { text: missions.board ? missions.board.detail : ""; font.pixelSize: 11; opacity: 0.6 }
+                    Label { text: missions.board ? missions.board.detail : ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 }
                 Repeater {
                     model: missions.board ? missions.board.missions : []
@@ -243,9 +244,9 @@ Flickable {
                                 Row {
                                     spacing: 6
                                     Label { text: modelData.title; font.weight: Font.DemiBold }
-                                    Label { text: "STRETCH"; visible: modelData.stretch; color: page.colors.orange; font.pixelSize: 10; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+                                    Label { text: "STRETCH"; visible: modelData.stretch; color: page.colors.orange; font.pixelSize: Look.px(10); font.bold: true; anchors.verticalCenter: parent.verticalCenter }
                                 }
-                                Label { text: modelData.detail; font.pixelSize: 11; opacity: 0.6; width: parent.width; elide: Text.ElideRight }
+                                Label { text: modelData.detail; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); width: parent.width; elide: Text.ElideRight }
                             }
                             Chip { text: modelData.badge; tint: modelData.done ? page.colors.green : page.faint(0.7) }
                         }
@@ -255,12 +256,12 @@ Flickable {
                 Rectangle { width: parent.width; height: 1; color: page.faint(0.1) }
                 RowLayout {
                     width: parent.width
-                    Label { text: "Clear the board"; opacity: 0.6; Layout.fillWidth: true }
+                    Label { text: "Clear the board"; opacity: Look.dim(0.6); Layout.fillWidth: true }
                     Label { text: missions.board ? missions.board.clear : ""; color: palette.window.hslLightness < 0.5 ? page.colors.gold : Qt.darker(page.colors.gold, 1.7); font.weight: Font.DemiBold }
                 }
                 RowLayout {
                     width: parent.width
-                    Label { text: missions.board ? missions.board.weeklyTitle : ""; opacity: 0.6; Layout.fillWidth: true }
+                    Label { text: missions.board ? missions.board.weeklyTitle : ""; opacity: Look.dim(0.6); Layout.fillWidth: true }
                     Label { text: missions.board ? missions.board.weekly : "" }
                 }
             }
@@ -278,7 +279,7 @@ Flickable {
                     RowLayout {
                         width: parent.width
                         Label { text: page.gizmo ? page.gizmo.streakTitle : ""; font.bold: true; Layout.fillWidth: true }
-                        Label { text: page.gizmo ? page.gizmo.streakDetail : ""; font.pixelSize: 11; opacity: 0.6 }
+                        Label { text: page.gizmo ? page.gizmo.streakDetail : ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                     }
                     Row {
                         id: week
@@ -291,11 +292,11 @@ Flickable {
                                     width: parent.width; height: 28; radius: 7
                                     color: modelData.active ? (modelData.today ? page.colors.gold : page.colors.purple) : page.faint(0.08)
                                 }
-                                Label { text: modelData.label; font.pixelSize: 10; opacity: 0.6; anchors.horizontalCenter: parent.horizontalCenter }
+                                Label { text: modelData.label; font.pixelSize: Look.px(10); opacity: Look.dim(0.6); anchors.horizontalCenter: parent.horizontalCenter }
                             }
                         }
                     }
-                    Label { text: page.gizmo ? page.gizmo.streakNote : ""; font.pixelSize: 11; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+                    Label { text: page.gizmo ? page.gizmo.streakNote : ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); width: parent.width; wrapMode: Text.Wrap }
                 }
             }
             Card {
@@ -303,7 +304,7 @@ Flickable {
                 Column {
                     width: parent.width; spacing: 12
                     Label { text: "Recent achievements"; font.bold: true }
-                    Label { text: page.gizmo ? page.gizmo.achievementsNote : ""; visible: text !== ""; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+                    Label { text: page.gizmo ? page.gizmo.achievementsNote : ""; visible: text !== ""; opacity: Look.dim(0.6); width: parent.width; wrapMode: Text.Wrap }
                     Repeater {
                         model: page.gizmo ? page.gizmo.achievements : []
                         AwardRow {
@@ -344,7 +345,7 @@ Flickable {
             Column {
                 width: parent.width; spacing: 12
                 Label { text: "Specialties"; font.bold: true }
-                Label { text: page.gizmo ? page.gizmo.specialtiesNote || "" : ""; font.pixelSize: 11; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+                Label { text: page.gizmo ? page.gizmo.specialtiesNote || "" : ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); width: parent.width; wrapMode: Text.Wrap }
                 Repeater {
                     model: page.gizmo ? page.gizmo.specialties || [] : []
                     Column {
@@ -360,14 +361,14 @@ Flickable {
                                 Rectangle { width: 7; height: 7; radius: 3.5; color: index < specialty.tier ? page.colors.gold : page.faint(0.15) }
                             }
                             Item { Layout.fillWidth: true }
-                            Label { text: modelData.today; font.pixelSize: 10; opacity: 0.6; visible: text !== "" }
+                            Label { text: modelData.today; font.pixelSize: Look.px(10); opacity: Look.dim(0.6); visible: text !== "" }
                         }
-                        Label { text: modelData.rule + "."; font.pixelSize: 11; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+                        Label { text: modelData.rule + "."; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); width: parent.width; wrapMode: Text.Wrap }
                         Rectangle {
                             width: parent.width; height: 6; radius: 3; color: page.faint(0.08)
                             Rectangle { width: parent.width * modelData.fraction; height: parent.height; radius: 3; color: page.colors.green }
                         }
-                        Label { text: modelData.detail; font.pixelSize: 11; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+                        Label { text: modelData.detail; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); width: parent.width; wrapMode: Text.Wrap }
                     }
                 }
             }
@@ -384,16 +385,16 @@ Flickable {
                 RowLayout {
                     width: parent.width
                     Label { text: "Machine Cup"; font.bold: true; Layout.fillWidth: true }
-                    Label { text: cup.battle ? cup.battle.headline : ""; font.pixelSize: 12; font.weight: Font.DemiBold; color: page.colors.gold }
+                    Label { text: cup.battle ? cup.battle.headline : ""; font.pixelSize: Look.px(12); font.weight: Font.DemiBold; color: page.colors.gold }
                 }
-                Label { text: cup.battle ? cup.battle.waiting : ""; visible: text !== ""; font.pixelSize: 12; opacity: 0.7; width: parent.width; wrapMode: Text.Wrap }
+                Label { text: cup.battle ? cup.battle.waiting : ""; visible: text !== ""; font.pixelSize: Look.px(12); opacity: Look.dim(0.7); width: parent.width; wrapMode: Text.Wrap }
                 RowLayout {
                     width: parent.width; spacing: 8
                     visible: cup.battle !== null && cup.battle.machines.length > 0
                     Item { Layout.fillWidth: true }
                     Repeater {
                         model: cup.battle ? cup.battle.machines : []
-                        Label { text: modelData; font.pixelSize: 11; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; Layout.preferredWidth: 110 }
+                        Label { text: modelData; font.pixelSize: Look.px(11); font.weight: Font.DemiBold; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; Layout.preferredWidth: 110 }
                     }
                 }
                 Repeater {
@@ -410,21 +411,21 @@ Flickable {
                                 model: modelData.values
                                 Label {
                                     text: (index === round.winner ? "★ " : "") + modelData
-                                    font.pixelSize: 12; font.weight: index === round.winner ? Font.DemiBold : Font.Normal
+                                    font.pixelSize: Look.px(12); font.weight: index === round.winner ? Font.DemiBold : Font.Normal
                                     color: index === round.winner ? page.colors.gold : palette.text
                                     opacity: index === round.winner ? 1 : 0.75
                                     horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 110
                                 }
                             }
                         }
-                        Label { text: modelData.rule + (modelData.note !== "" ? ". " + modelData.note : "") + "."; font.pixelSize: 11; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+                        Label { text: modelData.rule + (modelData.note !== "" ? ". " + modelData.note : "") + "."; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); width: parent.width; wrapMode: Text.Wrap }
                     }
                 }
                 Label {
                     text: cup.battle ? [cup.battle.lastWeek, cup.battle.cups].filter(function (part) { return part !== "" }).join("  ·  ") : ""
-                    visible: text !== ""; font.pixelSize: 11; width: parent.width; wrapMode: Text.Wrap
+                    visible: text !== ""; font.pixelSize: Look.px(11); width: parent.width; wrapMode: Text.Wrap
                 }
-                Label { text: cup.battle ? cup.battle.note : ""; font.pixelSize: 11; opacity: 0.6; width: parent.width; wrapMode: Text.Wrap }
+                Label { text: cup.battle ? cup.battle.note : ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); width: parent.width; wrapMode: Text.Wrap }
             }
         }
 
@@ -436,7 +437,7 @@ Flickable {
                 RowLayout {
                     width: parent.width
                     Label { text: "Wardrobe"; font.bold: true; Layout.fillWidth: true }
-                    Label { text: page.gizmo ? page.gizmo.wardrobeDetail : ""; font.pixelSize: 11; opacity: 0.6 }
+                    Label { text: page.gizmo ? page.gizmo.wardrobeDetail : ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 }
                 Flow {
                     id: closet
@@ -452,7 +453,7 @@ Flickable {
                                 anchors { left: parent.left; leftMargin: 12; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                                 spacing: 1
                                 Label { text: modelData.name; width: parent.width; elide: Text.ElideRight }
-                                Label { text: modelData.detail; font.pixelSize: 10; opacity: 0.6 }
+                                Label { text: modelData.detail; font.pixelSize: Look.px(10); opacity: Look.dim(0.6) }
                             }
                             HoverHandler { id: wardrobeHover; cursorShape: modelData.owned ? Qt.PointingHandCursor : Qt.ArrowCursor }
                             TapHandler { enabled: modelData.owned; onTapped: page.tell("wear", modelData.name) }
@@ -462,7 +463,7 @@ Flickable {
                         }
                     }
                 }
-                Label { text: "Gizmo's rewards, humor and notifications are under Settings."; font.pixelSize: 11; opacity: 0.6 }
+                Label { text: "Gizmo's rewards, humor and notifications are under Settings."; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
             }
         }
     }

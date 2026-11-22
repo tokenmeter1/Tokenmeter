@@ -18,7 +18,7 @@ struct ChartLegend: View {
             ForEach(entries, id: \.name) { entry in
                 HStack(spacing: 5) {
                     Circle().fill(entry.color).frame(width: 8, height: 8)
-                    Text(entry.name).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    Text(entry.name).font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 .help(entry.name)
             }

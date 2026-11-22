@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // The session X-ray: sessions found lately (`GET /xray`), from a coding agent's own session id, the engine's
 // conversation id, or quiet time; and the one picked told as a story (`GET /xray/session`): where the time went
@@ -85,9 +86,9 @@ Flickable {
             ColumnLayout {
                 spacing: 2
                 Layout.fillWidth: true
-                Label { text: "Sessions"; font.pixelSize: 26; font.bold: true }
+                Label { text: "Sessions"; font.pixelSize: Look.px(26); font.bold: true }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                     text: "Each run of requests told as a story: where the time went, how the context grew, what went wrong, and what each task took from your prompt to the final answer."
                 }
             }
@@ -98,7 +99,7 @@ Flickable {
             Layout.fillWidth: true
             visible: page.list !== null && !!page.list.hint
             accent: page.tones.blue
-            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12; text: page.list && page.list.hint ? page.list.hint : "" }
+            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); text: page.list && page.list.hint ? page.list.hint : "" }
         }
 
         Card {
@@ -112,26 +113,27 @@ Flickable {
                     Repeater {
                         model: [{ days: 1, label: "Today" }, { days: 3, label: "3 Days" }, { days: 7, label: "7 Days" }, { days: 14, label: "14 Days" }]
                         Button {
-                            text: modelData.label; flat: true; font.pixelSize: 12
+                            text: modelData.label; flat: true; font.pixelSize: Look.px(12)
                             checkable: true; checked: Math.abs(page.days - modelData.days) < 0.001
                             onClicked: page.days = modelData.days
                         }
                     }
                 }
-                Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
+                EmptyState {
+                    Layout.fillWidth: true; big: false
                     visible: page.list !== null && (page.list.sessions || []).length === 0
-                    text: "No requests in this time."
+                    backend: page.backend; name: "sessions"
+                    fallbackText: "No requests in this time."
                 }
                 RowLayout {
                     Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8; spacing: 12
                     visible: page.list !== null && (page.list.sessions || []).length > 0
-                    Label { text: "Started"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 110 }
-                    Label { text: "Session"; font.pixelSize: 11; opacity: 0.55; Layout.fillWidth: true }
-                    Label { text: "Where the time went"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 180 }
-                    Label { text: "Tasks"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 50; horizontalAlignment: Text.AlignRight }
-                    Label { text: "Peak Context"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight }
-                    Label { text: "Energy"; font.pixelSize: 11; opacity: 0.55; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
+                    Label { text: "Started"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.preferredWidth: 110 }
+                    Label { text: "Session"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.fillWidth: true }
+                    Label { text: "Where the time went"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.preferredWidth: 180 }
+                    Label { text: "Tasks"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.preferredWidth: 50; horizontalAlignment: Text.AlignRight }
+                    Label { text: "Peak Context"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight }
+                    Label { text: "Energy"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
                 }
                 Repeater {
                     model: page.list ? page.list.sessions || [] : []
@@ -144,15 +146,15 @@ Flickable {
                         TapHandler { onTapped: page.pick(modelData.id) }
                         RowLayout {
                             anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 12
-                            Label { text: page.when(modelData.start); font.pixelSize: 12; Layout.preferredWidth: 110 }
+                            Label { text: page.when(modelData.start); font.pixelSize: Look.px(12); Layout.preferredWidth: 110 }
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 6
                                 Label {
                                     text: modelData.name + (modelData.project ? " · " + modelData.project : "")
-                                    font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true
+                                    font.pixelSize: Look.px(12); elide: Text.ElideRight; Layout.fillWidth: true
                                 }
                                 Label {
-                                    text: page.sourceLabel(modelData.source); font.pixelSize: 10; opacity: 0.6
+                                    text: page.sourceLabel(modelData.source); font.pixelSize: Look.px(10); opacity: Look.dim(0.6)
                                     ToolTip.text: modelData.source === "agent" ? "Found by the agent's own session id" : modelData.source === "engine"
                                                   ? "Found by the engine's conversation id" : "Guessed from quiet time between requests"
                                     ToolTip.visible: srcHover.hovered
@@ -174,9 +176,9 @@ Flickable {
                                     }
                                 }
                             }
-                            Label { text: modelData.knowsStops ? modelData.finishedTasks + "/" + modelData.tasks : String(modelData.tasks); font.pixelSize: 12; Layout.preferredWidth: 50; horizontalAlignment: Text.AlignRight }
-                            Label { text: page.tokens(modelData.peakContext); font.pixelSize: 12; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight }
-                            Label { text: page.energy(modelData.energyWh); font.pixelSize: 12; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
+                            Label { text: modelData.knowsStops ? modelData.finishedTasks + "/" + modelData.tasks : String(modelData.tasks); font.pixelSize: Look.px(12); Layout.preferredWidth: 50; horizontalAlignment: Text.AlignRight }
+                            Label { text: page.tokens(modelData.peakContext); font.pixelSize: Look.px(12); Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight }
+                            Label { text: page.energy(modelData.energyWh); font.pixelSize: Look.px(12); Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
                         }
                     }
                 }
@@ -203,8 +205,8 @@ Flickable {
                     Layout.fillWidth: true; Layout.preferredWidth: 1
                     Column {
                         width: parent.width; spacing: 4
-                        Label { text: modelData.title; font.pixelSize: 11; opacity: 0.6 }
-                        Label { text: modelData.value; font.pixelSize: 18; font.bold: true; color: modelData.tint || palette.text }
+                        Label { text: modelData.title; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                        Label { text: modelData.value; font.pixelSize: Look.px(18); font.bold: true; color: modelData.tint || palette.text }
                     }
                 }
             }
@@ -342,7 +344,7 @@ Flickable {
                         Row {
                             spacing: 5
                             Rectangle { width: 10; height: 10; radius: 2; color: page.modelColors[index % page.modelColors.length]; anchors.verticalCenter: parent.verticalCenter }
-                            Label { text: modelData; font.pixelSize: 11 }
+                            Label { text: modelData; font.pixelSize: Look.px(11) }
                         }
                     }
                     Repeater {
@@ -351,24 +353,24 @@ Flickable {
                         Row {
                             spacing: 5
                             Rectangle { width: 10; height: 10; radius: 2; color: page.gapColors[modelData.k]; opacity: 0.55; anchors.verticalCenter: parent.verticalCenter }
-                            Label { text: modelData.l; font.pixelSize: 11 }
+                            Label { text: modelData.l; font.pixelSize: Look.px(11) }
                         }
                     }
                     Row {
                         spacing: 5; visible: page.story !== null && page.story.session.toolsMeasured
                         Rectangle { width: 10; height: 10; radius: 2; color: page.tones.blue; anchors.verticalCenter: parent.verticalCenter }
-                        Label { text: "A tool's run (failed in red)"; font.pixelSize: 11 }
+                        Label { text: "A tool's run (failed in red)"; font.pixelSize: Look.px(11) }
                     }
                     Row {
                         spacing: 5
                         Rectangle { width: 10; height: 10; radius: 2; color: page.tones.blue; opacity: 0.3; anchors.verticalCenter: parent.verticalCenter }
-                        Label { text: "Prompt from cache"; font.pixelSize: 11 }
+                        Label { text: "Prompt from cache"; font.pixelSize: Look.px(11) }
                     }
                 }
                 // What happened, newest first: at most the 200 most recent, about 20 rows showing and a scroll bar for the rest,
                 // so a long session doesn't stretch the page.
                 Label {
-                    visible: events.total > 0; font.pixelSize: 11; opacity: 0.6
+                    visible: events.total > 0; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: events.total > events.cap ? "Latest " + events.cap + " of " + events.total + " events, newest first"
                         : events.total + (events.total === 1 ? " event" : " events") + ", newest first"
                 }
@@ -402,7 +404,7 @@ Flickable {
                         }
                         delegate: Label {
                             width: events.width - (events.scrolls ? 14 : 0); height: events.rowHeight
-                            verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; font.pixelSize: 11
+                            verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; font.pixelSize: Look.px(11)
                             color: page.markColors[modelData.kind] || palette.text
                             text: page.clock(modelData.time) + "  " + modelData.detail
                             ToolTip.text: text; ToolTip.visible: truncated && rowHover.hovered; ToolTip.delay: 400
@@ -436,7 +438,7 @@ Flickable {
                     })
                 }
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: "A task is one prompt from you to the agent's final answer. Prompt is every request's prompt tokens added up, so it grows with each tool call."
                 }
             }
@@ -459,7 +461,7 @@ Flickable {
                     })
                 }
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: "As the agent reported each tool starting and ending. Tools that ran at the same time count once in the session's tool time, so the shares can add up to more than 100%."
                 }
             }
@@ -473,7 +475,7 @@ Flickable {
                 Label { text: "How This Is Known"; font.bold: true }
                 Repeater {
                     model: page.story ? page.story.notes : []
-                    Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.75; text: "• " + modelData }
+                    Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.75); text: "• " + modelData }
                 }
             }
         }

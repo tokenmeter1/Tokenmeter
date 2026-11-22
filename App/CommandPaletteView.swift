@@ -94,7 +94,7 @@ private struct CommandPalettePanel: View {
             list
             Divider().overlay(RoomColors.line)
             Text("↑↓ move      ↩ open      ⌘1 to ⌘9 pages      esc close")
-                .font(.caption).foregroundStyle(RoomColors.muted)
+                .font(.sized(.caption)).foregroundStyle(RoomColors.muted)
                 .padding(.horizontal, 22).padding(.vertical, 10)
         }
         .frame(maxWidth: 720)
@@ -111,7 +111,7 @@ private struct CommandPalettePanel: View {
         HStack {
             TextField("Search models, machines, pages, settings and actions", text: $query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 18))
+                .font(.system(size: TextLook.pt(18)))
                 .focused($focused)
                 .onSubmit { choose(current) }
                 .onChange(of: query) { search(query) }
@@ -119,7 +119,7 @@ private struct CommandPalettePanel: View {
                 .onKeyPress(.upArrow) { move(-1); return .handled }
                 .onKeyPress(.tab) { move(1); return .handled }
                 .onKeyPress(.escape) { store.paletteOpen = false; return .handled }
-            Text("⌘K").font(.caption).foregroundStyle(RoomColors.muted)
+            Text("⌘K").font(.sized(.caption)).foregroundStyle(RoomColors.muted)
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
     }
@@ -147,7 +147,7 @@ private struct CommandPalettePanel: View {
         let first: Bool = index == 0 || results[index - 1].group != item.group
         if first {
             Text(item.group.title.uppercased())
-                .font(.system(size: 10, weight: .bold)).kerning(0.9).foregroundStyle(RoomColors.muted)
+                .font(.system(size: TextLook.pt(10), weight: .bold)).kerning(0.9).foregroundStyle(RoomColors.muted)
                 .padding(.leading, 22).padding(.top, index == 0 ? 4 : 10).padding(.bottom, 4)
         }
         CommandPaletteRow(item: item, lit: index == current)
@@ -192,9 +192,9 @@ private struct CommandPaletteRow: View {
         HStack(spacing: 10) {
             Circle().fill(dot).frame(width: 8, height: 8)
             Text(item.title).foregroundStyle(RoomColors.ink).lineLimit(1)
-            Text(item.detail).font(.caption).foregroundStyle(RoomColors.muted).lineLimit(1).truncationMode(.middle)
+            Text(item.detail).font(.sized(.caption)).foregroundStyle(RoomColors.muted).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 8)
-            Text(hint).font(.caption).foregroundStyle(RoomColors.muted)
+            Text(hint).font(.sized(.caption)).foregroundStyle(RoomColors.muted)
         }
         .padding(.horizontal, 20)
         .frame(height: 32)
@@ -218,9 +218,9 @@ struct PaletteButton: View {
     var body: some View {
         Button { store.paletteOpen = true } label: {
             HStack(spacing: 5) {
-                Image(systemName: "magnifyingglass").font(.caption)
+                Image(systemName: "magnifyingglass").font(.sized(.caption))
                     .foregroundStyle(hovered ? RoomColors.ink : RoomColors.blue)
-                Text("⌘K").font(.caption2).foregroundStyle(RoomColors.muted)
+                Text("⌘K").font(.sized(.caption2)).foregroundStyle(RoomColors.muted)
             }
             .padding(.horizontal, 7).padding(.vertical, 4)
             .background(RoundedRectangle(cornerRadius: 6).fill(hovered ? RoomColors.ink.opacity(0.08) : Color.clear))
@@ -262,13 +262,13 @@ struct SetupCard: View {
     private func checklist(_ answer: SetupChecklist.Answer) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Getting set up · \(answer.done) of \(answer.total)").font(.headline)
+                Text("Getting set up · \(answer.done) of \(answer.total)").font(.sized(.headline))
                 Spacer()
                 Button("Hide") {
                     SetupChecklist.show(false)
                     store.setupRevision += 1
                 }
-                .buttonStyle(.borderless).font(.caption)
+                .buttonStyle(.borderless).font(.sized(.caption))
                 .help("It comes back under Settings, General.")
             }
             ProgressView(value: Double(answer.done), total: Double(max(answer.total, 1))).tint(RoomColors.blue)
@@ -282,7 +282,7 @@ struct SetupCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(step.title)
                 if !step.detail.isEmpty {
-                    Text(step.detail).font(.caption).foregroundStyle(RoomColors.muted)
+                    Text(step.detail).font(.sized(.caption)).foregroundStyle(RoomColors.muted)
                 }
             }
             Spacer(minLength: 12)
@@ -292,7 +292,7 @@ struct SetupCard: View {
 
     @ViewBuilder private func mark(_ step: SetupChecklist.Step) -> some View {
         if step.done {
-            Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(RoomColors.green)
+            Image(systemName: "checkmark").font(.sized(.caption).weight(.bold)).foregroundStyle(RoomColors.green)
         } else {
             Circle().strokeBorder(step.primary ? RoomColors.amber : RoomColors.grey, lineWidth: 1.6)
         }
@@ -313,7 +313,7 @@ struct SetupCard: View {
                         accessories: gizmo.outfit)
                 .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 2) {
-                Text("GIZMO").font(.system(size: 10, weight: .bold)).kerning(0.8).foregroundStyle(RoomColors.green)
+                Text("GIZMO").font(.system(size: TextLook.pt(10), weight: .bold)).kerning(0.8).foregroundStyle(RoomColors.green)
                 Text(line).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)

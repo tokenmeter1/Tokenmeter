@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // Why Tokenmeter thinks what it thinks: what was observed, what it worked out, what it judges (and so could be
 // wrong), what is missing, and what else could explain the same figures. Each line carries its grade's mark.
@@ -28,18 +29,18 @@ Rectangle {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                Label { text: modelData.title; font.pixelSize: 11; font.weight: Font.DemiBold; opacity: 0.6 }
+                Label { text: modelData.title; font.pixelSize: Look.px(11); font.weight: Font.DemiBold; opacity: Look.dim(0.6) }
                 Repeater {
                     model: modelData.lines
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
                         GradeMark { grade: modelData.grade || "unknown"; size: 7; Layout.alignment: Qt.AlignVCenter }
-                        Label { text: modelData.label; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                        Label { text: modelData.label; font.pixelSize: Look.px(11); Layout.fillWidth: true; wrapMode: Text.Wrap }
                         // A number reads in monospace; a sentence (a likely factor) in the normal face, wrapped.
                         Label {
                             readonly property bool sentence: modelData.value.length > 24
-                            text: modelData.value; font.pixelSize: 11; font.weight: Font.DemiBold
+                            text: modelData.value; font.pixelSize: Look.px(11); font.weight: Font.DemiBold
                             font.family: sentence ? Qt.application.font.family : "monospace"
                             wrapMode: Text.Wrap; horizontalAlignment: Text.AlignRight
                             Layout.maximumWidth: panel.width * 0.55
@@ -55,14 +56,14 @@ Rectangle {
             Layout.fillWidth: true
             visible: (panel.evidence.missing || []).length > 0
             spacing: 4
-            Label { text: "Missing"; font.pixelSize: 11; font.weight: Font.DemiBold; opacity: 0.6 }
+            Label { text: "Missing"; font.pixelSize: Look.px(11); font.weight: Font.DemiBold; opacity: Look.dim(0.6) }
             Repeater {
                 model: panel.evidence.missing || []
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
                     Rectangle { width: 10; height: 2.5; radius: 1.25; color: Format.availability("notSupported", palette.window).color; Layout.alignment: Qt.AlignVCenter }
-                    Label { text: modelData; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    Label { text: modelData; font.pixelSize: Look.px(11); Layout.fillWidth: true; wrapMode: Text.Wrap }
                 }
             }
         }
@@ -70,16 +71,16 @@ Rectangle {
             Layout.fillWidth: true
             visible: (panel.evidence.alternatives || []).length > 0
             spacing: 4
-            Label { text: "Could also be"; font.pixelSize: 11; font.weight: Font.DemiBold; opacity: 0.6 }
+            Label { text: "Could also be"; font.pixelSize: Look.px(11); font.weight: Font.DemiBold; opacity: Look.dim(0.6) }
             Repeater {
                 model: panel.evidence.alternatives || []
-                Label { text: "· " + modelData; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                Label { text: "· " + modelData; font.pixelSize: Look.px(11); Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
         }
         Label {
             visible: !!panel.evidence.asOf
             text: "As of " + (panel.evidence.asOf ? new Date(panel.evidence.asOf).toLocaleTimeString(Qt.locale(), "HH:mm:ss") : "")
-            font.pixelSize: 10; opacity: 0.5
+            font.pixelSize: Look.px(10); opacity: Look.dim(0.5)
         }
     }
 }

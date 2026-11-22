@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "CampusPainter.js" as Painter
+import "Look"
 
 // The Machine Room's Topology lens: who talks to what, as observed in the last day. Clients, Tokenmeter's proxies,
 // the engines on this machine and the connected ones, and the models they hold; each line says how it is known.
@@ -40,10 +41,10 @@ Rectangle {
         id: body
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
         spacing: 0
-        Label { text: "Topology"; color: lens.colors.ink; font.pixelSize: 16; font.weight: Font.Bold; bottomPadding: 6 }
+        Label { text: "Topology"; color: lens.colors.ink; font.pixelSize: Look.px(16); font.weight: Font.Bold; bottomPadding: 6 }
         Label {
             width: Math.min(parent.width, 680); wrapMode: Text.Wrap; bottomPadding: 12
-            color: lens.colors.muted; font.pixelSize: 13
+            color: lens.colors.muted; font.pixelSize: Look.px(13)
             text: "Who sends requests, through what, to which engine and model, as observed in " + (lens.map ? lens.map.window : "the last 24 hours")
                 + ". Each line says how Tokenmeter knows it. Click an engine to open its machine."
         }
@@ -65,15 +66,15 @@ Rectangle {
                             c.beginPath(); c.moveTo(1, 7); c.lineTo(27, 7); c.stroke()
                         }
                     }
-                    Label { text: modelData.text; color: lens.colors.muted; font.pixelSize: 12 }
+                    Label { text: modelData.text; color: lens.colors.muted; font.pixelSize: Look.px(12) }
                 }
             }
         }
         Label {
             visible: lens.map !== null && lens.empty
-            text: lens.map && lens.map.empty ? lens.map.empty : ""; color: lens.colors.muted; font.pixelSize: 12
+            text: lens.map && lens.map.empty ? lens.map.empty : ""; color: lens.colors.muted; font.pixelSize: Look.px(12)
         }
-        Label { visible: lens.map === null; text: "Waiting for the Tokenmeter service…"; color: lens.colors.muted; font.pixelSize: 12 }
+        Label { visible: lens.map === null; text: "Waiting for the Tokenmeter service…"; color: lens.colors.muted; font.pixelSize: Look.px(12) }
 
         Item {
             id: sheet
@@ -218,7 +219,7 @@ Rectangle {
             width: parent.width; topPadding: 12; wrapMode: Text.Wrap
             visible: !lens.empty
             text: "No line means nothing was observed. Nothing is drawn only because two things share a machine."
-            color: lens.colors.muted; font.pixelSize: 12
+            color: lens.colors.muted; font.pixelSize: Look.px(12)
         }
     }
 }

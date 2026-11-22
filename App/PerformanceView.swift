@@ -28,8 +28,7 @@ struct PerformanceView: View {
             if rows.isEmpty {
                 // The way back from a machine that has logged nothing yet.
                 if !fleet.sharers.isEmpty { HStack { Spacer(minLength: 0); MachinePicker(selection: $machine) } }
-                ContentUnavailableView("No Requests Yet", systemImage: "speedometer",
-                                       description: Text("Send a model a request from any client. Each one that finishes while Tokenmeter runs is timed here from now on."))
+                EmptyPageView(page: .performance, systemImage: "speedometer")
                     .frame(maxWidth: .infinity).padding(.vertical, 40).card()
             } else {
                 rangeBar(analysis, servers: choices, shown: shown)
@@ -62,7 +61,7 @@ struct PerformanceView: View {
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             Spacer(minLength: 0)
-            Text("\(analysis.all.requests.formatted()) requests").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            Text("\(analysis.all.requests.formatted()) requests").font(.sized(.caption)).foregroundStyle(.secondary).monospacedDigit()
             if !servers.isEmpty {
                 Picker("Server", selection: Binding(get: { shown }, set: { server = $0 })) {
                     Text("All Servers").tag("")
@@ -105,7 +104,7 @@ struct PerformanceView: View {
 
     private func modelsCard(_ analysis: RequestAnalysis) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Models Compared", systemImage: "cpu").font(.headline)
+            Label("Models Compared", systemImage: "cpu").font(.sized(.headline))
             Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 8) {
                 GridRow {
                     Text("Model").gridColumnAlignment(.leading)
@@ -126,15 +125,15 @@ struct PerformanceView: View {
                         Text(model.tokensPerWattHour.map { compactTokens(Int($0)) } ?? "—")
                     }
                 }
-            }.font(.callout.monospacedDigit())
+            }.font(.sized(.callout).monospacedDigit())
             Text("Write and read speeds and first token are the middle request; Slow is the one request in twenty at the bad end. Prompt → Reply is the average tokens read and written per request.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private func clientsCard(_ analysis: RequestAnalysis) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("By Client", systemImage: "terminal").font(.headline)
+            Label("By Client", systemImage: "terminal").font(.sized(.headline))
             Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 8) {
                 GridRow {
                     Text("Client").gridColumnAlignment(.leading)
@@ -151,13 +150,13 @@ struct PerformanceView: View {
                         Text(speed(client.typicalWrite))
                     }
                 }
-            }.font(.callout.monospacedDigit())
+            }.font(.sized(.callout).monospacedDigit())
         }
     }
 
     private func serversCard(_ analysis: RequestAnalysis) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Server Activity", systemImage: "server.rack").font(.headline)
+            Label("Server Activity", systemImage: "server.rack").font(.sized(.headline))
             Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 8) {
                 GridRow {
                     Text("Server").gridColumnAlignment(.leading)
@@ -174,9 +173,9 @@ struct PerformanceView: View {
                         Text(server.tokensPerWattHour.map { compactTokens(Int($0)) } ?? "—")
                     }
                 }
-            }.font(.callout.monospacedDigit())
+            }.font(.sized(.callout).monospacedDigit())
             Text("Counted while Tokenmeter runs. Busy is the time a server had a request in hand; Energy is what the chip drew in that time.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -192,7 +191,7 @@ private struct SpeedTrendChart: View {
         let models = Set(points.map(\.model)).sorted()
         let colors = models.indices.map { Self.colors[$0 % Self.colors.count] }
         VStack(alignment: .leading, spacing: 12) {
-            Text("Writing Speed by Day (tok/s)").font(.headline)
+            Text("Writing Speed by Day (tok/s)").font(.sized(.headline))
             Chart(points) { point in
                 LineMark(x: .value("Day", point.day, unit: .day), y: .value("tok/s", point.speed), series: .value("Model", point.model))
                     .foregroundStyle(by: .value("Model", point.model))
@@ -204,9 +203,9 @@ private struct SpeedTrendChart: View {
             .chartForegroundStyleScale(domain: models, range: colors)
             .chartLegend(.hidden)
             .frame(height: 200)
-            .overlay { if points.isEmpty { Text("No timed requests yet").font(.caption).foregroundStyle(.secondary) } }
+            .overlay { if points.isEmpty { Text("No timed requests yet").font(.sized(.caption)).foregroundStyle(.secondary) } }
             ChartLegend(entries: zip(models, colors).map { ChartLegend.Entry(name: $0.0, color: $0.1) })
-            Text("The typical request of each day, for the five most used models.").font(.caption).foregroundStyle(.secondary)
+            Text("The typical request of each day, for the five most used models.").font(.sized(.caption)).foregroundStyle(.secondary)
         }
     }
 }
@@ -218,19 +217,19 @@ private struct PromptLengthChart: View {
     var body: some View {
         let timed = buckets.filter { $0.group.typicalWrite != nil }
         VStack(alignment: .leading, spacing: 12) {
-            Text("Writing Speed by Prompt Length (tok/s)").font(.headline)
+            Text("Writing Speed by Prompt Length (tok/s)").font(.sized(.headline))
             Chart(timed) { bucket in
                 BarMark(x: .value("Prompt", bucket.label), y: .value("tok/s", bucket.group.typicalWrite ?? 0))
                     .foregroundStyle(Color.accentColor.opacity(0.7))
                     .annotation(position: .top) {
                         Text(bucket.group.typicalFirstToken.map { "first token " + shortDuration($0) } ?? "")
-                            .font(.caption2).foregroundStyle(.secondary)
+                            .font(.sized(.caption2)).foregroundStyle(.secondary)
                     }
             }
             .chartXScale(domain: timed.map(\.label))
             .frame(height: 200)
-            .overlay { if timed.isEmpty { Text("No timed requests yet").font(.caption).foregroundStyle(.secondary) } }
-            Text("The typical request in each range of prompt tokens, with its wait for the first token.").font(.caption).foregroundStyle(.secondary)
+            .overlay { if timed.isEmpty { Text("No timed requests yet").font(.sized(.caption)).foregroundStyle(.secondary) } }
+            Text("The typical request in each range of prompt tokens, with its wait for the first token.").font(.sized(.caption)).foregroundStyle(.secondary)
         }
     }
 }
@@ -247,26 +246,26 @@ struct EvidenceCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("How These Timings Were Measured").font(.headline)
+            Text("How These Timings Were Measured").font(.sized(.headline))
             HStack(alignment: .top, spacing: 18) {
                 ForEach(grades, id: \.0) { grade, count in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) {
                             GradeMark(grade: grade, size: 7)
-                            Text(grade.label).font(.caption).foregroundStyle(GradeStyle.word(grade))
+                            Text(grade.label).font(.sized(.caption)).foregroundStyle(GradeStyle.word(grade))
                         }
-                        Text(count.formatted()).font(.title3.weight(.semibold)).monospacedDigit()
+                        Text(count.formatted()).font(.sized(.title3).weight(.semibold)).monospacedDigit()
                         Text(String(format: "%.0f%%", Double(count) / Double(max(1, coverage.total)) * 100))
-                            .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                            .font(.sized(.caption2)).foregroundStyle(.secondary).monospacedDigit()
                     }
                     .help(grade.meaning)
                 }
                 Spacer(minLength: 0)
             }
             Text("Measured: the engine reported the request's own times. Timed: Tokenmeter's proxy or a coding agent clocked it. Averaged: the engine reports totals, so requests that finished between two readings share them. Inferred: worked out from the prompt time.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if coverage.needsProxyHint {
-                Text(EvidenceCoverage.proxyHint).font(.caption).fixedSize(horizontal: false, vertical: true)
+                Text(EvidenceCoverage.proxyHint).font(.sized(.caption)).fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

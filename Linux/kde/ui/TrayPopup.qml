@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // What the tray widget shows when opened: the speed now, GPU and memory, a row per server (with its API
 // address to copy), Gizmo's line and missions, and today's tokens.
@@ -40,15 +41,15 @@ Item {
                 Layout.fillWidth: true
                 Label { text: "Tokenmeter"; font.bold: true }
                 Label {
-                    Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 11; opacity: 0.6
+                    Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: !backend.connected ? "Service not running"
                         : backend.online.length + " of " + backend.servers.length + (backend.servers.length === 1 ? " server online" : " servers online")
                 }
             }
             Row {
                 spacing: 4
-                Label { id: speed; text: backend.totalThroughput.toFixed(1); font.pixelSize: 24; font.weight: Font.DemiBold; font.family: "monospace" }
-                Label { text: "tok/s"; font.pixelSize: 11; opacity: 0.6; anchors.baseline: speed.baseline }
+                Label { id: speed; text: backend.totalThroughput.toFixed(1); font.pixelSize: Look.px(24); font.weight: Font.DemiBold; font.family: "monospace" }
+                Label { text: "tok/s"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); anchors.baseline: speed.baseline }
             }
         }
 
@@ -62,7 +63,7 @@ Item {
             Layout.fillWidth: true
             visible: backend.connected && !!(backend.insights || {}).headline
             text: "<a href=\"insights\">" + ((backend.insights || {}).headline || "") + "</a>"
-            textFormat: Text.StyledText; wrapMode: Text.Wrap; font.pixelSize: 11
+            textFormat: Text.StyledText; wrapMode: Text.Wrap; font.pixelSize: Look.px(11)
             linkColor: popup.tones.amber
             onLinkActivated: popup.openRequested("insights")
         }
@@ -113,20 +114,20 @@ Item {
                         spacing: 0
                         Label { Layout.fillWidth: true; text: modelData.model || "No model"; elide: Text.ElideMiddle }
                         Label {
-                            Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 10; opacity: 0.6
+                            Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(10); opacity: Look.dim(0.6)
                             text: modelData.engine + " :" + modelData.port
                                   + (modelData.activeRequests ? "  ·  " + modelData.activeRequests + (modelData.activeRequests === 1 ? " request" : " requests") : "")
                                   + (Format.has(modelData.tokensGenerated) ? "  ·  " + Format.compactTokens(modelData.tokensGenerated) + " written" : "")
                         }
                     }
                     Label {
-                        font.family: "monospace"; font.pixelSize: 12
+                        font.family: "monospace"; font.pixelSize: Look.px(12)
                         text: modelData.status !== "online" ? Format.statusLabel(modelData.status)
                             : Format.has(modelData.generationTPS) ? modelData.generationTPS.toFixed(1) + " tok/s" : "Online"
                         opacity: modelData.status === "online" ? 1 : 0.6
                     }
                     ToolButton {
-                        text: "Copy"; font.pixelSize: 10
+                        text: "Copy"; font.pixelSize: Look.px(10)
                         enabled: modelData.status === "online"
                         onClicked: { clipboard.text = popup.apiURL(modelData); clipboard.selectAll(); clipboard.copy() }
                         ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: "Copy " + popup.apiURL(modelData)
@@ -137,7 +138,7 @@ Item {
 
         Label {
             visible: backend.connected && backend.servers.length === 0
-            Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+            Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
             text: "No server running. llama.cpp, Ollama, vLLM, LM Studio and Lemonade show here when they start."
         }
 
@@ -155,12 +156,12 @@ Item {
             Repeater {
                 model: popup.gizmo && popup.gizmo.board ? popup.gizmo.board.missions : []
                 Label {
-                    Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 11; opacity: 0.7
+                    Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(11); opacity: Look.dim(0.7)
                     text: modelData.done ? "✓ " + modelData.title : modelData.title + ": " + Math.floor((modelData.fraction || 0) * 100) + "%"
                 }
             }
             Label {
-                text: "<a href='gizmo'>Open Gizmo</a>"; font.pixelSize: 11; linkColor: palette.highlight
+                text: "<a href='gizmo'>Open Gizmo</a>"; font.pixelSize: Look.px(11); linkColor: palette.highlight
                 onLinkActivated: popup.openRequested("gizmo")
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
             }
@@ -171,7 +172,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             Label {
-                Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 11; opacity: 0.7
+                Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(11); opacity: Look.dim(0.7)
                 text: "Today: " + Format.compactTokens(backend.todayTokens) + " tokens in " + (backend.today.requests || 0) + " requests"
             }
             Button { text: "Open Tokenmeter"; onClicked: popup.openRequested("") }

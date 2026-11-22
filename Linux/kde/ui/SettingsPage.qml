@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // Settings the service keeps, in six sections picked from a rail on the left (the same sections, names and order
 // as the Mac's buttons, from App/SettingsIndex.swift): General, Alerts, Machines and Sharing, Proxy, Gizmo, About.
@@ -138,7 +139,7 @@ Item {
             width: parent.width; spacing: 12
             Label { text: title; font.bold: true }
             Column { id: body; width: parent.width; spacing: 8 }
-            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6; text: note; visible: note !== "" }
+            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); text: note; visible: note !== "" }
         }
     }
 
@@ -147,7 +148,7 @@ Item {
         property string value
         width: parent ? parent.width : 0
         Label { text: label; Layout.fillWidth: true }
-        Label { text: value; opacity: 0.7; visible: value !== "" }
+        Label { text: value; opacity: Look.dim(0.7); visible: value !== "" }
     }
 
     Dialog {
@@ -175,7 +176,7 @@ Item {
             ColumnLayout {
                 anchors { fill: parent; topMargin: 24; leftMargin: 14; rightMargin: 14 }
                 spacing: 4
-                Label { text: "Settings"; font.pixelSize: 26; font.bold: true; Layout.bottomMargin: 8 }
+                Label { text: "Settings"; font.pixelSize: Look.px(26); font.bold: true; Layout.bottomMargin: 8 }
                 TextField {
                     id: search
                     Layout.fillWidth: true; Layout.bottomMargin: 10
@@ -230,9 +231,9 @@ Item {
 
         ColumnLayout {
             spacing: 2
-            Label { text: page.query !== "" ? "Settings Matching “" + page.query + "”" : page.areaTitle; font.pixelSize: 22; font.bold: true }
+            Label { text: page.query !== "" ? "Settings Matching “" + page.query + "”" : page.areaTitle; font.pixelSize: Look.px(22); font.bold: true }
             Label {
-                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                 text: backend.connected ? "Kept by the Tokenmeter service, so they hold whether or not this window is open."
                                         : "The Tokenmeter service isn't running, so settings can't be read or changed."
             }
@@ -247,7 +248,7 @@ Item {
                 width: parent.width
                 Label {
                     visible: page.found.length === 0
-                    padding: 12; opacity: 0.6
+                    padding: 12; opacity: Look.dim(0.6)
                     text: backend.connected ? "No setting matches “" + page.query + "”." : "Search needs the Tokenmeter service."
                 }
                 Repeater {
@@ -259,7 +260,7 @@ Item {
                         contentItem: RowLayout {
                             spacing: 10
                             Label { text: modelData.title; Layout.fillWidth: true; elide: Text.ElideRight; color: Format.room.ink }
-                            Label { text: modelData.sectionTitle; font.pixelSize: 11; color: Format.room.muted }
+                            Label { text: modelData.sectionTitle; font.pixelSize: Look.px(11); color: Format.room.muted }
                             Label { text: "›"; color: Format.room.faint }
                         }
                         background: Rectangle {
@@ -286,6 +287,31 @@ Item {
                     enabled: backend.connected
                     onToggled: backend.send("POST", "/setup", { shown: checked }, function (error, answer) { if (answer) page.setup = answer })
                 }
+            }
+        }
+
+        Section {
+            title: "Text"
+            area: "general"
+            part: "text"
+            note: "Small, Default or Large text on every page but the Machine Room's drawings. Higher Contrast draws the quieter second lines brighter. Kept by this window, on this computer."
+            RowLayout {
+                width: parent.width
+                Label { text: "Text Size"; Layout.fillWidth: true }
+                Repeater {
+                    model: [{ value: "small", label: "Small" }, { value: "default", label: "Default" }, { value: "large", label: "Large" }]
+                    Button {
+                        text: modelData.label
+                        checkable: true
+                        checked: Look.size === modelData.value
+                        onClicked: Look.setSize(modelData.value)
+                    }
+                }
+            }
+            RowLayout {
+                width: parent.width
+                Label { text: "Higher Contrast"; Layout.fillWidth: true }
+                Switch { checked: Look.highContrast; onToggled: Look.setHighContrast(checked) }
             }
         }
 
@@ -361,7 +387,7 @@ Item {
                 }
             }
             Label {
-                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                 text: "Also lets those machines read this computer's Usage and Performance history (tokens by day, model and client, and the log of finished requests), so a Tokenmeter that has added this computer can show it with its own. Off unless you switch it on."
             }
             RowLayout {
@@ -369,7 +395,7 @@ Item {
                 spacing: 10
                 Label { text: "Address"; Layout.fillWidth: true }
                 Label {
-                    font.family: "monospace"; font.pixelSize: 12; opacity: 0.8
+                    font.family: "monospace"; font.pixelSize: Look.px(12); opacity: 0.8
                     text: page.settings.shareStatus === true ? page.sharedAddress : "http://127.0.0.1:" + (page.settings.statusPort || 7733) + "/status"
                 }
                 Button {
@@ -378,12 +404,12 @@ Item {
                 }
             }
             Label {
-                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                 visible: page.settings.shareStatus === true
                 text: "On the other machine, add this computer as " + ((page.settings.addresses || []).concat(page.settings.host ? [page.settings.host + ".local"] : [])).join(" or ")
                       + ((page.settings.statusPort || 7733) !== 7733 ? ", with :" + page.settings.statusPort + " after it" : "") + ". A firewall on this computer has to allow port " + (page.settings.statusPort || 7733) + "."
             }
-            Label { width: parent.width; wrapMode: Text.Wrap; text: page.settings.statusProblem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: 12 }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: page.settings.statusProblem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(12) }
         }
 
         Section {
@@ -398,7 +424,7 @@ Item {
                     spacing: 10
                     Label { text: modelData.address; Layout.fillWidth: true; elide: Text.ElideMiddle }
                     Label {
-                        font.pixelSize: 11; opacity: 0.6
+                        font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         Layout.maximumWidth: parent.width * 0.6; elide: Text.ElideRight
                         text: !modelData.online ? "No answer" + (modelData.problem ? ": " + modelData.problem : "")
                               : (modelData.report ? modelData.report.host : "Online")
@@ -427,7 +453,7 @@ Item {
                 TextField { id: machine; placeholderText: "Add a machine, such as studio.local or 192.168.1.20"; Layout.fillWidth: true; onAccepted: parent.add(); onTextEdited: page.machineProblem = "" }
                 Button { text: "Add"; enabled: machine.text.trim() !== ""; onClicked: parent.add() }
             }
-            Label { width: parent.width; wrapMode: Text.Wrap; text: page.machineProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: 12 }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: page.machineProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(12) }
         }
 
         Section {
@@ -443,7 +469,7 @@ Item {
                     Column {
                         Layout.fillWidth: true
                         spacing: 2
-                        Label { text: modelData.clientURL + "  →  " + modelData.target; font.family: "monospace"; font.pixelSize: 12 }
+                        Label { text: modelData.clientURL + "  →  " + modelData.target; font.family: "monospace"; font.pixelSize: Look.px(12) }
                         RowLayout {
                             spacing: 6
                             Switch {
@@ -453,22 +479,31 @@ Item {
                                     if (answer) page.proxies = answer.proxies || []
                                 })
                             }
-                            Label { text: "Open to Docker, VMs and other machines"; font.pixelSize: 12 }
+                            Label { text: "Open to Docker, VMs and other machines"; font.pixelSize: Look.px(12) }
                         }
                         Repeater {
                             model: modelData.networkURLs || []
                             RowLayout {
                                 spacing: 6
-                                Label { text: modelData; font.family: "monospace"; font.pixelSize: 11 }
+                                Label { text: modelData; font.family: "monospace"; font.pixelSize: Look.px(11) }
                                 Button { text: "Copy"; flat: true; onClicked: page.copy(modelData) }
                             }
                         }
                         Label {
-                            width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                            width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                             visible: modelData.network === true
                             text: "A Docker container usually reaches this computer at 172.17.0.1, a libvirt VM at 192.168.122.1. Anyone on your local network can send requests through it to " + modelData.target + ". Your firewall may need port " + modelData.listenPort + " opened."
                         }
-                        Label { text: modelData.problem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: 11 }
+                        // What is wrong and, when the port is taken, a free one to move to.
+                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.problem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(11) }
+                        Button {
+                            visible: !!modelData.freePort
+                            text: modelData.freeAction || ""
+                            onClicked: backend.send("POST", "/proxies/port", { id: modelData.id, listenPort: modelData.freePort }, function (error, answer) {
+                                page.proxyProblem = error
+                                if (answer) page.proxies = answer.proxies || []
+                            })
+                        }
                     }
                     Button {
                         text: "Copy Address"; flat: true
@@ -498,7 +533,7 @@ Item {
                     })
                 }
             }
-            Label { width: parent.width; wrapMode: Text.Wrap; text: page.proxyProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: 12 }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: page.proxyProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(12) }
         }
 
         Section {
@@ -525,7 +560,7 @@ Item {
             RowLayout {
                 width: parent.width
                 visible: page.gizmo !== null && page.gizmo.settings.calibration !== ""
-                Label { text: page.gizmo ? page.gizmo.settings.calibration : ""; font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                Label { text: page.gizmo ? page.gizmo.settings.calibration : ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Button { text: "Recalibrate"; onClicked: page.tellGizmo("recalibrate", "") }
             }
         }
@@ -558,7 +593,7 @@ Item {
             }
             RowLayout {
                 width: parent.width
-                Label { text: "Forget which rewards you've seen and recount them from your usage history (unlocked accessories stay)"; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.7 }
+                Label { text: "Forget which rewards you've seen and recount them from your usage history (unlocked accessories stay)"; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.7) }
                 Button { text: "Reset Gizmo…"; onClicked: resetDialog.open() }
             }
         }
@@ -601,7 +636,7 @@ Item {
                 Label { width: parent.width; wrapMode: Text.Wrap; text: modelData; color: "#f0b24a" }
             }
             Label {
-                width: parent.width; wrapMode: Text.Wrap; opacity: 0.7
+                width: parent.width; wrapMode: Text.Wrap; opacity: Look.dim(0.7)
                 text: "A performance monitor for the inference servers on your computer: " + backend.kinds.map(function (kind) { return kind.name }).join(", ") + "."
             }
             Label {

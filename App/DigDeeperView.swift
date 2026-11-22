@@ -28,9 +28,9 @@ struct DigDeeperView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Dig Deeper").font(.title2.weight(.bold))
+                    Text("Dig Deeper").font(.sized(.title2).weight(.bold))
                     Text("\(name): the slowest requests lately, against what the same model usually takes on the same server.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.sized(.callout)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
@@ -51,7 +51,7 @@ struct DigDeeperView: View {
     private func requestList(_ list: [DigDeeper.Slow], chosen: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Slowest Requests").font(.headline)
+                Text("Slowest Requests").font(.sized(.headline))
                 Spacer()
                 TextField("Search model or date", text: $search)
                     .textFieldStyle(.roundedBorder)
@@ -68,10 +68,9 @@ struct DigDeeperView: View {
             }
             if list.isEmpty && !search.trimmingCharacters(in: .whitespaces).isEmpty {
                 Text("No request in this time matches \u{201C}\(search.trimmingCharacters(in: .whitespaces))\u{201D}. Search by model, server or date, such as 16 Nov, 2026-11-16, Monday or 21:50.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else if list.isEmpty {
-                Text("No request with its own timings finished in this time. Engines that report totals only (oMLX, vLLM, llama.cpp) get one when you send your apps through Tokenmeter's proxy.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                EmptyPageView(page: .dig, systemImage: "magnifyingglass").frame(maxWidth: .infinity).padding(.vertical, 12)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 12) {
@@ -84,7 +83,7 @@ struct DigDeeperView: View {
                             .help("Seconds over what this model's usual speeds give for a request of this size")
                         header(.timings, "Timings").frame(width: 70, alignment: .leading)
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
                     ForEach(list) { row in
                         HStack(spacing: 12) {
                             Circle().fill(row.slow ? Tone.amber : Color.clear)
@@ -102,7 +101,7 @@ struct DigDeeperView: View {
                             Text(row.evidence.label).foregroundStyle(EvidenceColor.of(row.evidence))
                                 .frame(width: 70, alignment: .leading)
                         }
-                        .font(.callout)
+                        .font(.sized(.callout))
                         .padding(.vertical, 3).padding(.horizontal, 4)
                         .background(RoundedRectangle(cornerRadius: 5).fill(row.id == chosen ? Color.accentColor.opacity(0.15) : Color.clear))
                         .contentShape(Rectangle())
@@ -121,7 +120,7 @@ struct DigDeeperView: View {
         } label: {
             HStack(spacing: 3) {
                 Text(title)
-                if current { Image(systemName: ascending ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold)) }
+                if current { Image(systemName: ascending ? "chevron.up" : "chevron.down").font(.sized(.caption2).weight(.bold)) }
             }
             .fontWeight(current ? .semibold : .regular)
             .foregroundStyle(current ? Color.primary : Color.secondary)
@@ -189,10 +188,10 @@ struct DigReportView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(report.model) · \(report.engine) · \(report.server)").font(.headline).lineLimit(1)
-                Text(summary).font(.caption).foregroundStyle(.secondary)
+                Text("\(report.model) · \(report.engine) · \(report.server)").font(.sized(.headline)).lineLimit(1)
+                Text(summary).font(.sized(.caption)).foregroundStyle(.secondary)
             }
-            Text(report.headline).font(.title3).fixedSize(horizontal: false, vertical: true)
+            Text(report.headline).font(.sized(.title3)).fixedSize(horizontal: false, vertical: true)
             timeline
             if report.lanes.count >= 2 { machineLanes }
             causes
@@ -201,7 +200,7 @@ struct DigReportView: View {
                 notes("Can't tell", report.cantTell)
             }
             Text("Measured: the engine reported it for this request. Timed: Tokenmeter's proxy or a coding agent clocked it. Averaged: the engine's totals, shared over the requests that finished together. Inferred: worked out from other figures, such as what was going on at the time. Causes rank by seconds, with inferred ones weighed lower.")
-                .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption2)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -216,7 +215,7 @@ struct DigReportView: View {
 
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("This request").font(.caption).foregroundStyle(.secondary)
+            Text("This request").font(.sized(.caption)).foregroundStyle(.secondary)
             GeometryReader { proxy in
                 HStack(spacing: 0) {
                     ForEach(Self.phases, id: \.key) { phase in
@@ -235,7 +234,7 @@ struct DigReportView: View {
             }
             .frame(height: 24)
             if let expected = report.expectedTotal, expected > 0 {
-                Text("At this model's usual speeds").font(.caption).foregroundStyle(.secondary)
+                Text("At this model's usual speeds").font(.sized(.caption)).foregroundStyle(.secondary)
                 GeometryReader { proxy in
                     HStack(spacing: 0) {
                         Rectangle().fill(Tone.grey.opacity(0.4)).frame(width: proxy.size.width * (report.typical.queue ?? 0) / span)
@@ -253,9 +252,9 @@ struct DigReportView: View {
                         HStack(spacing: 5) {
                             if let color = item.color { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 10, height: 10) }
                             Text("\(item.label) \(graded.seconds.map(DigDeeper.duration) ?? "—")")
-                            Text(graded.evidence.label).font(.caption).foregroundStyle(EvidenceColor.of(graded.evidence))
+                            Text(graded.evidence.label).font(.sized(.caption)).foregroundStyle(EvidenceColor.of(graded.evidence))
                         }
-                        .font(.callout)
+                        .font(.sized(.callout))
                     }
                 }
             }
@@ -267,13 +266,13 @@ struct DigReportView: View {
         let end = report.time
         let start = report.trace.start ?? end.addingTimeInterval(-span)
         return VStack(alignment: .leading, spacing: 6) {
-            Text("The machine at the time" + (report.machine.map { " (\($0))" } ?? "")).font(.headline)
+            Text("The machine at the time" + (report.machine.map { " (\($0))" } ?? "")).font(.sized(.headline))
             ForEach(Self.laneRows, id: \.title) { row in
                 let title = row.title, color = row.color, maximum = row.maximum
                 let points: [(Date, Double)] = lanes.compactMap { lane in lane[keyPath: row.path].map { (lane.time, $0) } }
                 if points.count >= 2, let first = points.first?.0, let last = points.last?.0 {
                     HStack(spacing: 10) {
-                        Text(title).font(.caption).foregroundStyle(.secondary).frame(width: 150, alignment: .leading)
+                        Text(title).font(.sized(.caption)).foregroundStyle(.secondary).frame(width: 150, alignment: .leading)
                         GeometryReader { proxy in
                             let width = proxy.size.width, height = proxy.size.height
                             let range = max(1, last.timeIntervalSince(first))
@@ -293,14 +292,14 @@ struct DigReportView: View {
                             }
                         }
                         .frame(height: 30)
-                        Text(peakText(title, points.map(\.1).max() ?? 0)).font(.caption).monospacedDigit().frame(width: 60, alignment: .trailing)
+                        Text(peakText(title, points.map(\.1).max() ?? 0)).font(.sized(.caption)).monospacedDigit().frame(width: 60, alignment: .trailing)
                     }
                 }
             }
             let same = report.neighbours.filter(\.sameServer).count
             Text(report.neighbours.isEmpty ? "No other logged request ran at the same time."
                  : "\(same) other request\(same == 1 ? "" : "s") on the same server and \(report.neighbours.count - same) on other servers of this machine ran at the same time.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.sized(.caption)).foregroundStyle(.secondary)
         }
     }
 
@@ -312,29 +311,29 @@ struct DigReportView: View {
 
     private var causes: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Where the extra time went").font(.headline)
+            Text("Where the extra time went").font(.sized(.headline))
             if report.causes.isEmpty {
                 Text((report.extra ?? 1) < 0.5 ? "It took about as long as a typical request of this model." : "No cause Tokenmeter can check accounts for it.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.sized(.callout)).foregroundStyle(.secondary)
             }
             ForEach(Array(report.causes.enumerated()), id: \.element.id) { index, cause in
                 HStack(alignment: .top, spacing: 10) {
-                    Text("\(index + 1).").font(.callout.weight(.bold))
+                    Text("\(index + 1).").font(.sized(.callout).weight(.bold))
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 8) {
-                            Text(cause.title).font(.callout.weight(.semibold))
-                            Text(DigDeeper.duration(cause.seconds)).font(.callout).monospacedDigit()
-                            Text(cause.evidence.label).font(.caption2)
+                            Text(cause.title).font(.sized(.callout).weight(.semibold))
+                            Text(DigDeeper.duration(cause.seconds)).font(.sized(.callout)).monospacedDigit()
+                            Text(cause.evidence.label).font(.sized(.caption2))
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .background(Capsule().fill(EvidenceColor.of(cause.evidence).opacity(0.15)))
                                 .foregroundStyle(EvidenceColor.of(cause.evidence))
                         }
-                        Text(cause.detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(cause.detail).font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             if let unexplained = report.unexplained, unexplained >= 0.3 {
-                Text("Unexplained: \(DigDeeper.duration(unexplained)). Nothing Tokenmeter checked accounts for this part.").font(.callout)
+                Text("Unexplained: \(DigDeeper.duration(unexplained)). Nothing Tokenmeter checked accounts for this part.").font(.sized(.callout))
             }
         }
     }
@@ -342,9 +341,9 @@ struct DigReportView: View {
     @ViewBuilder private func notes(_ title: String, _ notes: [DigDeeper.Note]) -> some View {
         if !notes.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.headline)
+                Text(title).font(.sized(.headline))
                 ForEach(notes) { note in
-                    (Text(note.title + ". ").bold() + Text(note.detail)).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    (Text(note.title + ". ").bold() + Text(note.detail)).font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)

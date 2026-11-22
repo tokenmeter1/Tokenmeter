@@ -19,7 +19,7 @@ struct SettingsPage: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Settings").font(.system(size: 28, weight: .bold))
+                    Text("Settings").font(.system(size: TextLook.pt(28), weight: .bold))
                     Spacer()
                     searchField
                 }
@@ -69,7 +69,7 @@ struct SettingsPage: View {
         let selected = query.isEmpty && chosen == item
         return Button { query = ""; category = item.rawValue } label: {
             Label(item.title, systemImage: item.symbol)
-                .font(.callout.weight(selected ? .semibold : .regular))
+                .font(.sized(.callout).weight(selected ? .semibold : .regular))
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(Capsule().fill(selected ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.05)))
                 .foregroundStyle(selected ? Color.primary : Color.secondary)
@@ -106,8 +106,8 @@ struct SettingsPage: View {
                     HStack {
                         Text(entry.title)
                         Spacer()
-                        Text(entry.section.title).font(.caption).foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                        Text(entry.section.title).font(.sized(.caption)).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.sized(.caption)).foregroundStyle(.tertiary)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
@@ -172,6 +172,8 @@ struct GeneralSettings: View {
     @State private var loginItem = SMAppService.mainApp.status == .enabled
     @AppStorage("menuBarSpeed", store: Prefs.defaults) private var menuBarSpeed = false
     @AppStorage(MachineHistoryLength.key, store: Prefs.defaults) private var machineHistoryDays = MachineHistoryLength.standard
+    @AppStorage(TextLook.sizeKey, store: Prefs.defaults) private var textSize = TextLook.Size.standard.rawValue
+    @AppStorage(TextLook.contrastKey, store: Prefs.defaults) private var highContrast = false
     /// The Monitor's Getting set up card is shown (see SetupChecklist).
     @State private var setupShown = false
     @ObservedObject private var store = AppStore.shared
@@ -208,6 +210,18 @@ struct GeneralSettings: View {
                 Text("Shows the tokens per second of every server together next to the gauge while a model is writing.")
             }
             .id("menubar")
+            Section {
+                Picker("Text Size", selection: $textSize) {
+                    ForEach(TextLook.Size.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                .pickerStyle(.segmented).fixedSize()
+                Toggle("Higher Contrast", isOn: $highContrast)
+            } header: {
+                Text("Text")
+            } footer: {
+                Text("Small, Default or Large text on every page but the Machine Room's drawings. Higher Contrast draws the quieter second lines brighter.")
+            }
+            .id("text")
             Section {
                 Stepper(value: $machineHistoryDays, in: MachineHistoryLength.range) {
                     LabeledContent("Keep Machine History", value: machineHistoryDays == 1 ? "1 day" : "\(machineHistoryDays) days")
@@ -281,7 +295,7 @@ struct MachineSettings: View {
                 if statusEndpoint {
                     LabeledContent("Address") {
                         Text("http://\(statusNetwork ? StatusEndpoint.machineName + ".local" : "127.0.0.1"):\(String(StatusEndpoint.port))/status")
-                            .font(.callout.monospaced()).textSelection(.enabled)
+                            .font(.sized(.callout).monospaced()).textSelection(.enabled)
                     }
                     LabeledContent("Command") {
                         Button("Copy Install Command") {
@@ -290,7 +304,7 @@ struct MachineSettings: View {
                         }
                     }
                 }
-                if let problem = endpoint.problem { Text(problem).font(.caption).foregroundStyle(Tone.red) }
+                if let problem = endpoint.problem { PortProblemRow(problem: problem) { endpoint.use(port: $0) } }
             } header: {
                 Text("Status Endpoint")
             } footer: {
@@ -305,7 +319,7 @@ struct MachineSettings: View {
                         Text(peer.address)
                         Spacer()
                         Text(peer.isOnline ? (peer.report?.host ?? "Online") + (fleet.histories[peer.address] != nil ? " · shares usage history" : "") : "No answer")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.sized(.caption)).foregroundStyle(.secondary)
                         Button { fleet.remove(peer.address) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
                     }
                 }
@@ -315,7 +329,7 @@ struct MachineSettings: View {
                     Button("Add", action: addMachine).disabled(newMachine.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 .onChange(of: newMachine) { machineProblem = nil }
-                if let machineProblem { Text(machineProblem).font(.caption).foregroundStyle(Tone.red) }
+                if let machineProblem { Text(machineProblem).font(.sized(.caption)).foregroundStyle(Tone.red) }
             } header: {
                 Text("Other Machines")
             } footer: {
@@ -350,9 +364,9 @@ struct ProxySettings: View {
                 ForEach(proxy.routes) { route in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(route.clientURL).font(.callout.monospaced()).textSelection(.enabled)
-                            Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary)
-                            Text(route.target).font(.callout.monospaced())
+                            Text(route.clientURL).font(.sized(.callout).monospaced()).textSelection(.enabled)
+                            Image(systemName: "arrow.right").font(.sized(.caption)).foregroundStyle(.secondary)
+                            Text(route.target).font(.sized(.callout).monospaced())
                             Spacer()
                             Button { AppStore.shared.copy(route.clientURL, "Proxy URL copied.") } label: { Image(systemName: "doc.on.doc") }
                                 .buttonStyle(.borderless)
@@ -360,19 +374,19 @@ struct ProxySettings: View {
                         }
                         Toggle("Open to Docker, VMs and Other Machines", isOn: Binding(get: { route.network },
                                                                                          set: { proxy.setNetwork(route.id, $0) }))
-                            .toggleStyle(.switch).controlSize(.mini).font(.caption)
+                            .toggleStyle(.switch).controlSize(.mini).font(.sized(.caption))
                         ForEach(route.networkURLs(proxyAddresses), id: \.self) { url in
                             HStack {
-                                Text(url).font(.caption.monospaced()).textSelection(.enabled)
+                                Text(url).font(.sized(.caption).monospaced()).textSelection(.enabled)
                                 Button { AppStore.shared.copy(url, "Proxy URL copied.") } label: { Image(systemName: "doc.on.doc") }
                                     .buttonStyle(.borderless).controlSize(.small)
                             }
                         }
                         if route.network {
                             Text("Docker Desktop also reaches it at http://host.docker.internal:\(String(route.listenPort))/v1. A VM uses its bridge address, such as 192.168.64.1. Anyone on your local network can send requests through it to \(route.target).")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.sized(.caption)).foregroundStyle(.secondary)
                         }
-                        if let problem = proxy.problems[route.id] { Text(problem).font(.caption).foregroundStyle(Tone.red) }
+                        if let problem = proxy.problems[route.id] { PortProblemRow(problem: problem) { move(route.id, to: $0) } }
                     }
                 }
                 .onAppear { proxyAddresses = AgentNetwork.addresses() }
@@ -390,6 +404,10 @@ struct ProxySettings: View {
         .modifier(RevealsSettingsPart(.proxy))
     }
 
+    fileprivate func move(_ id: UUID, to port: Int) {
+        if let problem = proxy.move(id, to: port) { AppStore.shared.errorMessage = problem }
+    }
+
     fileprivate func addProxy() {
         guard let port = Int(proxyPort.trimmingCharacters(in: .whitespaces)) else {
             AppStore.shared.errorMessage = "The port to listen on is a number, such as 9000."
@@ -400,6 +418,21 @@ struct ProxySettings: View {
         } else {
             proxyPort = ""
             proxyTarget = ""
+        }
+    }
+}
+
+/// Why a port couldn't be listened on, in red, with a button that moves to the free port it names.
+struct PortProblemRow: View {
+    let problem: PortProblem
+    let use: (Int) -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(problem.text).font(.sized(.caption)).foregroundStyle(Tone.red).fixedSize(horizontal: false, vertical: true)
+            if let port = problem.suggestion, let action = problem.action {
+                Button(action) { use(port) }.controlSize(.small)
+            }
         }
     }
 }
@@ -424,14 +457,14 @@ struct AboutSettings: View {
             }
             if let footprint {
                 ForEach(footprint.notes, id: \.self) { note in
-                    Text(note).font(.callout).foregroundStyle(.orange)
+                    Text(note).font(.sized(.callout)).foregroundStyle(.orange)
                 }
             }
             Text("A performance monitor for the inference servers on your Mac: \(EngineKind.allCases.map(\.displayName).formatted(.list(type: .and))). Tokenmeter is independent of those projects, and everything it counts stays on this Mac.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 16) {
                 Link("Tokenmeter on GitHub", destination: URL(string: "https://github.com/tokenmeter1/Tokenmeter")!)
-            }.font(.callout)
+            }.font(.sized(.callout))
         }
         .formStyle(.grouped).scrollContentBackground(.hidden)
         .modifier(RevealsSettingsPart(.about))

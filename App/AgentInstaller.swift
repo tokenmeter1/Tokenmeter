@@ -351,7 +351,7 @@ struct AgentSettings: View {
                     VStack(alignment: .leading, spacing: 10) {
                         if elsewhere.agents.isEmpty {
                             Text("Agents in a Docker container, a VM or on another computer show here once they are set up.")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.sized(.caption)).foregroundStyle(.secondary)
                         }
                         ForEach(elsewhere.agents) { agent in
                             elsewhereRow(agent, title: titles[agent.agent] ?? agent.agent, now: context.date)
@@ -372,7 +372,7 @@ struct AgentSettings: View {
                                 Button("Set Up…") { setup = AgentSetupTarget(agent: reporter.id, place: .folder) }
                             } label: {
                                 Text(reporter.title)
-                                Text("Looked in " + tilde(reporter.home.path)).font(.caption).foregroundStyle(.secondary)
+                                Text("Looked in " + tilde(reporter.home.path)).font(.sized(.caption)).foregroundStyle(.secondary)
                             }
                         }
                     } label: {
@@ -444,15 +444,15 @@ struct AgentSettings: View {
             }
         } label: {
             Text(reporter.title)
-            Text(reporter.coverage).font(.caption).foregroundStyle(.secondary)
-            Text(tilde(reporter.file.path)).font(.caption).foregroundStyle(.secondary)
+            Text(reporter.coverage).font(.sized(.caption)).foregroundStyle(.secondary)
+            Text(tilde(reporter.file.path)).font(.sized(.caption)).foregroundStyle(.secondary)
             switch reporter.location {
-            case .chosen: Text("In the folder you chose").font(.caption).foregroundStyle(.secondary)
-            case .variable: Text("Found through \(AgentFolders.variables[reporter.id] ?? "its variable")").font(.caption).foregroundStyle(.secondary)
+            case .chosen: Text("In the folder you chose").font(.sized(.caption)).foregroundStyle(.secondary)
+            case .variable: Text("Found through \(AgentFolders.variables[reporter.id] ?? "its variable")").font(.sized(.caption)).foregroundStyle(.secondary)
             case .usual: EmptyView()
             }
             if state == .installed, let after = reporter.afterInstall {
-                Text(after).font(.caption).foregroundStyle(.secondary)
+                Text(after).font(.sized(.caption)).foregroundStyle(.secondary)
             }
         }
     }
@@ -461,7 +461,7 @@ struct AgentSettings: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text("\(agent.placeTitle) \(agent.machine) · \(agent.status(now: now))").font(.caption).foregroundStyle(.secondary)
+                Text("\(agent.placeTitle) \(agent.machine) · \(agent.status(now: now))").font(.sized(.caption)).foregroundStyle(.secondary)
             }
             Spacer()
             AgentPill(text: agent.placePill, color: Tone.violet)
@@ -488,7 +488,7 @@ private struct AgentPill: View {
     let text: String
     let color: Color
     var body: some View {
-        Text(text).font(.caption)
+        Text(text).font(.sized(.caption))
             .padding(.horizontal, 7).padding(.vertical, 2)
             .foregroundStyle(color)
             .background(color.opacity(0.14), in: Capsule())
@@ -561,15 +561,15 @@ struct AgentSetupSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Connect an Agent").font(.title3.bold())
+                Text("Connect an Agent").font(.sized(.title3).bold())
                 Picker("", selection: $agentID) {
                     ForEach(AgentReporter.all) { Text($0.title).tag($0.id) }
                 }
                 .labelsHidden().fixedSize()
             }
             Text("One place for everything an agent needs: an address to call the model at, and a way to tell Tokenmeter who is calling.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Text("Where does \(title) run?").font(.headline)
+                .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("Where does \(title) run?").font(.sized(.headline))
             Picker("", selection: $place) {
                 ForEach(AgentSetupTarget.Place.allCases) { Text($0.title).tag($0) }
             }
@@ -578,7 +578,7 @@ struct AgentSetupSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     modelStep
                     Divider()
-                    Text("Let it report who is calling").font(.headline)
+                    Text("Let it report who is calling").font(.sized(.headline))
                     placeSteps
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -587,7 +587,7 @@ struct AgentSetupSheet: View {
             Divider()
             HStack {
                 Text("Can't install anything there? An agent can also write the report lines itself; agents/README.md describes them.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 12)
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }
@@ -637,7 +637,7 @@ struct AgentSetupSheet: View {
     }
 
     @ViewBuilder private var modelStep: some View {
-        Text("Point the agent at the model").font(.headline)
+        Text("Point the agent at the model").font(.sized(.headline))
         if servers.isEmpty {
             Text("No model server is running on this Mac. Start one, and its address shows here.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -657,12 +657,12 @@ struct AgentSetupSheet: View {
             if openedProxy != nil {
                 HStack {
                     Text("Tokenmeter's proxy now passes requests on to the model and answers other computers (it was this Mac only).")
-                        .font(.caption).foregroundStyle(Tone.green).fixedSize(horizontal: false, vertical: true)
+                        .font(.sized(.caption)).foregroundStyle(Tone.green).fixedSize(horizontal: false, vertical: true)
                     Button("Undo") { undoOpen() }
                 }
             }
             if !proxyProblem.isEmpty {
-                Text(proxyProblem).font(.caption).foregroundStyle(Tone.red)
+                Text(proxyProblem).font(.sized(.caption)).foregroundStyle(Tone.red)
             }
         }
     }
@@ -673,7 +673,7 @@ struct AgentSetupSheet: View {
             CopyLine(text: address.url)
         }
         ForEach(address.alternatives, id: \.self) { CopyLine(text: $0) }
-        Text(address.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(address.note).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     private func openToGuests(_ port: Int) {
@@ -716,7 +716,7 @@ struct AgentSetupSheet: View {
             let list: [AgentConnect.Check] = checks(now: context.date)
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Live Check").font(.headline)
+                    Text("Live Check").font(.sized(.headline))
                     if list.isEmpty {
                         Text("Starts once a model is running.").foregroundStyle(.secondary)
                     }
@@ -741,15 +741,15 @@ struct AgentSetupSheet: View {
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 2) {
                 Text(check.title).fixedSize(horizontal: false, vertical: true)
-                Text(check.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(check.detail).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
     private func hintBox(title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.headline).foregroundStyle(Tone.amber)
-            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.sized(.headline)).foregroundStyle(Tone.amber)
+            Text(text).font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -777,7 +777,7 @@ struct AgentSetupSheet: View {
             Button("Choose Its Folder…") { place = .folder }
         }
         if !message.isEmpty {
-            Text(message).font(.caption).foregroundStyle(failed ? Tone.red : Tone.green).fixedSize(horizontal: false, vertical: true)
+            Text(message).font(.sized(.caption)).foregroundStyle(failed ? Tone.red : Tone.green).fixedSize(horizontal: false, vertical: true)
         }
         Text("Then restart \(title) and send it one prompt.").foregroundStyle(.secondary)
     }
@@ -809,11 +809,11 @@ struct AgentSetupSheet: View {
             Text(folderPrompt)
             HStack {
                 TextField("Folder", text: $folder).textFieldStyle(.roundedBorder)
-                    .font(.system(.body, design: .monospaced))
+                    .font(.sized(.body, design: .monospaced))
                 Button("Choose…") { chooseFolder() }
             }
             if let hint = folderHint {
-                Text(hint).font(.caption).foregroundStyle(.secondary)
+                Text(hint).font(.sized(.caption)).foregroundStyle(.secondary)
             }
         }
         SetupStep(number: 2) {
@@ -830,12 +830,12 @@ struct AgentSetupSheet: View {
                 }
             }
             if !message.isEmpty {
-                Text(message).font(.caption).foregroundStyle(failed ? Tone.red : Tone.green)
+                Text(message).font(.sized(.caption)).foregroundStyle(failed ? Tone.red : Tone.green)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         Text("Tokenmeter remembers this folder for \(title) and looks there from now on. Reports still go to ~/.tokenmeter/reports, so nothing else changes.")
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     private var folderPrompt: String {
@@ -901,7 +901,7 @@ struct AgentSetupSheet: View {
             Text("Inside the container, install the reporter. It is already in the shared folder:")
             CopyLine(text: AgentKit.dockerCommand(agentID, name: name))
             HStack {
-                Text("Name it").font(.caption).foregroundStyle(.secondary)
+                Text("Name it").font(.sized(.caption)).foregroundStyle(.secondary)
                 TextField("the container's host name", text: $name).textFieldStyle(.roundedBorder).frame(maxWidth: 220)
             }
         }
@@ -910,7 +910,7 @@ struct AgentSetupSheet: View {
             setupStatus
         }
         Text("No network and no port to open: the container writes to the same reports folder this app reads. Requests to host.docker.internal count as this Mac's servers. The container needs python3; run the command again when the container is made anew, or add it to the image.")
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: A VM or another computer
@@ -934,9 +934,9 @@ struct AgentSetupSheet: View {
         SetupStep(number: 1) {
             Toggle("Accept Agent Reports From Other Machines", isOn: Binding(get: { accepting }, set: { setAccepting($0) }))
             Text("Opens the status endpoint (port \(String(StatusEndpoint.port))) to your network. Other machines can then read its figures, and post reports only with the key in the command below.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let problem = endpoint.problem {
-                Text(problem).font(.caption).foregroundStyle(Tone.red)
+                PortProblemRow(problem: problem) { endpoint.use(port: $0) }
             }
         }
         SetupStep(number: 2) {
@@ -949,14 +949,14 @@ struct AgentSetupSheet: View {
             }
             CopyLine(text: AgentNetwork.command(agentID, address: address, port: StatusEndpoint.port, name: name)).id(key)
             HStack {
-                Text("Name it").font(.caption).foregroundStyle(.secondary)
+                Text("Name it").font(.sized(.caption)).foregroundStyle(.secondary)
                 TextField("its host name", text: $name).textFieldStyle(.roundedBorder).frame(maxWidth: 220)
                 Spacer()
                 Button("New Key") { key = AgentNetwork.newKey() }
                     .help("Machines set up with the old key stop being heard until they are set up again.")
             }
             Text("It downloads the reporter from this Mac, installs it, and has it send reports here instead of writing a file. Nothing else to install there; it needs python3 and curl. A VM in UTM or Parallels usually reaches the Mac at its bridge address, such as 192.168.64.1.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .disabled(!accepting)
         SetupStep(number: 3) {
@@ -984,7 +984,7 @@ private struct SetupStep<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Text("\(number)").font(.caption.bold())
+            Text("\(number)").font(.sized(.caption).bold())
                 .frame(width: 20, height: 20)
                 .background(Color.secondary.opacity(0.2), in: Circle())
             VStack(alignment: .leading, spacing: 6) { content }
@@ -998,7 +998,7 @@ private struct CopyLine: View {
     let text: String
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Text(text).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+            Text(text).font(.sized(.caption, design: .monospaced)).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
             Button("Copy") { AppStore.shared.copy(text, "Copied") }
         }

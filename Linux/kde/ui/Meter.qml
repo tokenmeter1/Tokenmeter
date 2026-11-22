@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "Look"
 
 // A titled progress bar with its value at the right.
 Column {
@@ -17,7 +18,7 @@ Column {
     Behavior on shown { enabled: meter.ready; NumberAnimation { duration: 250 } }
     Component.onCompleted: ready = true
 
-    Label { text: meter.title; font.pixelSize: 11; opacity: 0.6 }
+    Label { text: meter.title; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
     Row {
         width: meter.width
         spacing: 10
@@ -32,6 +33,6 @@ Column {
                 height: parent.height; radius: 3; color: meter.tint
             }
         }
-        Label { id: detail; text: meter.value; visible: text !== ""; font.pixelSize: 11; font.family: "monospace" }
+        Label { id: detail; text: meter.value; visible: text !== ""; font.pixelSize: Look.px(11); font.family: "monospace" }
     }
 }

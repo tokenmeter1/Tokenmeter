@@ -89,8 +89,8 @@ private struct PanelTitle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(text.uppercased()).font(.caption2.weight(.semibold)).tracking(0.8).foregroundStyle(.secondary)
-            if let detail { Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            Text(text.uppercased()).font(.sized(.caption2).weight(.semibold)).tracking(0.8).foregroundStyle(.secondary)
+            if let detail { Text(detail).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
@@ -111,7 +111,7 @@ private struct DetailRow: View {
             }
             Divider().opacity(0.5)
         }
-        .font(.caption)
+        .font(.sized(.caption))
     }
 }
 
@@ -182,10 +182,10 @@ private struct SpeculationPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             if let perPass = speculation.tokensPerPass {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(String(format: "%.2f", perPass)).font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
-                    Text("tok / pass").font(.callout).foregroundStyle(.secondary)
+                    Text(String(format: "%.2f", perPass)).font(.system(size: TextLook.pt(34), weight: .semibold, design: .rounded)).monospacedDigit()
+                    Text("tok / pass").font(.sized(.callout)).foregroundStyle(.secondary)
                 }
-                Text("Tokens committed per verify call; plain decoding yields 1.0.").font(.caption).foregroundStyle(.secondary)
+                Text("Tokens committed per verify call; plain decoding yields 1.0.").font(.sized(.caption)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(stats.enumerated()), id: \.offset) { _, row in DetailRow(label: row.0, value: row.1) }
@@ -202,7 +202,7 @@ private struct SpeculationPanel: View {
                     legend("drafted, not accepted", Tone.blue.opacity(0.3))
                     if !speculation.acceptProbabilityByDepth.isEmpty {
                         Spacer()
-                        Text("thin bar = mean accept probability").font(.caption2).foregroundStyle(.secondary)
+                        Text("thin bar = mean accept probability").font(.sized(.caption2)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -216,13 +216,13 @@ private struct SpeculationPanel: View {
         let share = accepted.flatMap { a in drafted.flatMap { $0 > 0 ? Double(a) / Double($0) : nil } }
         return VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text("Depth \(index + 1)").font(.callout.weight(.medium))
+                Text("Depth \(index + 1)").font(.sized(.callout).weight(.medium))
                 Spacer()
                 if let accepted {
                     (Text(accepted.formatted()).fontWeight(.semibold)
                      + Text(drafted.map { " of \($0.formatted()) accepted" } ?? " accepted").foregroundColor(.secondary)
                      + Text(share.map { " · \(percent($0))" } ?? "").fontWeight(.semibold))
-                        .font(.caption.monospacedDigit())
+                        .font(.sized(.caption).monospacedDigit())
                 }
             }
             if let share {
@@ -236,9 +236,9 @@ private struct SpeculationPanel: View {
             }
             if let probability {
                 HStack(spacing: 8) {
-                    Text("mean accept probability").font(.caption2).foregroundStyle(.secondary)
+                    Text("mean accept probability").font(.sized(.caption2)).foregroundStyle(.secondary)
                     ProgressView(value: min(1, max(0, probability))).tint(Tone.blue)
-                    Text(percent(probability)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(percent(probability)).font(.sized(.caption2).monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
         }
@@ -247,17 +247,17 @@ private struct SpeculationPanel: View {
     private func legend(_ text: String, _ color: Color) -> some View {
         HStack(spacing: 4) {
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 9, height: 9)
-            Text(text).font(.caption2).foregroundStyle(.secondary)
+            Text(text).font(.sized(.caption2)).foregroundStyle(.secondary)
         }
     }
 
     private var recent: some View {
         let values = speculation.recentAcceptance
         return VStack(alignment: .leading, spacing: 6) {
-            Text("Acceptance rate, recent requests").font(.caption.weight(.medium))
+            Text("Acceptance rate, recent requests").font(.sized(.caption).weight(.medium))
             Sparkline(values: values, tint: Tone.blue, domain: 0...1)
             Text("last \(values.count) requests · min \(percent(values.min() ?? 0)) · max \(percent(values.max() ?? 0))")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.sized(.caption2)).foregroundStyle(.secondary)
         }
     }
 }
@@ -277,12 +277,12 @@ private struct RequestTrend: View {
             PanelTitle(text: title)
             if let latest = values.last {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(format(latest)).font(.system(size: 24, weight: .semibold, design: .rounded)).monospacedDigit()
-                    if let unit { Text(unit).font(.caption).foregroundStyle(.secondary) }
+                    Text(format(latest)).font(.system(size: TextLook.pt(24), weight: .semibold, design: .rounded)).monospacedDigit()
+                    if let unit { Text(unit).font(.sized(.caption)).foregroundStyle(.secondary) }
                 }
             }
             if values.count > 1 { Sparkline(values: values) }
-            Text("latest request; the line shows the last \(values.count)").font(.caption2).foregroundStyle(.secondary)
+            Text("latest request; the line shows the last \(values.count)").font(.sized(.caption2)).foregroundStyle(.secondary)
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 if let value = row.1 { DetailRow(label: row.0, value: value) }
             }
@@ -302,8 +302,8 @@ private struct ContextWindowPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             PanelTitle(text: "Context Window")
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(compactTokens(used)).font(.system(size: 24, weight: .semibold, design: .rounded)).monospacedDigit()
-                Text("/ \(shortTokens(window)) tok").font(.caption).foregroundStyle(.secondary)
+                Text(compactTokens(used)).font(.system(size: TextLook.pt(24), weight: .semibold, design: .rounded)).monospacedDigit()
+                Text("/ \(shortTokens(window)) tok").font(.sized(.caption)).foregroundStyle(.secondary)
             }
             ProgressView(value: min(1, Double(used) / Double(window))).tint(Tone.blue)
             HStack {
@@ -311,7 +311,7 @@ private struct ContextWindowPanel: View {
                 Spacer()
                 Text("\(window.formatted()) max")
             }
-            .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+            .font(.sized(.caption2).monospacedDigit()).foregroundStyle(.secondary)
             StackedBar(parts: [(Double(request.cached), Tone.blueSoft), (Double(fresh), Tone.blue), (Double(request.output), Tone.violet)])
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) { keys(fresh) }
@@ -338,7 +338,7 @@ private struct ContextWindowPanel: View {
             Text(label).foregroundStyle(.secondary)
             Text(value).fontWeight(.semibold)
         }
-        .font(.caption2.monospacedDigit())
+        .font(.sized(.caption2).monospacedDigit())
     }
 }
 
@@ -422,7 +422,7 @@ private struct CachePanel: View {
                         Spacer(minLength: 8)
                         Text(String(format: "%.1f / %.0f GB", used / 1_073_741_824, limit / 1_073_741_824)).monospacedDigit().fontWeight(.medium)
                     }
-                    .font(.caption)
+                    .font(.sized(.caption))
                     ProgressView(value: min(1, used / limit)).tint(Tone.blue)
                 }
             }
@@ -448,8 +448,8 @@ private struct ToolParsingPanel: View {
             PanelTitle(text: "Tool-Call Parsing")
             if let share = parsing.cleanShare {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(String(format: "%.1f%%", share * 100)).font(.system(size: 24, weight: .semibold, design: .rounded)).monospacedDigit()
-                    Text("clean").font(.caption).foregroundStyle(.secondary)
+                    Text(String(format: "%.1f%%", share * 100)).font(.system(size: TextLook.pt(24), weight: .semibold, design: .rounded)).monospacedDigit()
+                    Text("clean").font(.sized(.caption)).foregroundStyle(.secondary)
                 }
                 StackedBar(parts: [(Double(parsing.clean), Tone.green), (Double(parsing.fallback), Tone.red)])
             }

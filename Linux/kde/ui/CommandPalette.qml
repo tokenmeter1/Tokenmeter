@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // The command palette (Ctrl K, or the search glass at the bottom of the sidebar): type a model, a machine, a page,
 // a setting or something to do, and Enter goes there. The service finds the matches (`GET /palette?q=`, see
@@ -66,7 +67,7 @@ Popup {
             TextField {
                 id: field
                 Layout.fillWidth: true
-                font.pixelSize: 18
+                font.pixelSize: Look.px(18)
                 placeholderText: "Search models, machines, pages, settings and actions"
                 background: Item {}
                 onTextEdited: finder.search(text)
@@ -78,7 +79,7 @@ Popup {
                 Keys.onEnterPressed: finder.choose(finder.current)
                 Keys.onEscapePressed: finder.close()
             }
-            Label { text: "Ctrl K"; color: finder.room.faint; font.pixelSize: 11; Layout.rightMargin: 12 }
+            Label { text: "Ctrl K"; color: finder.room.faint; font.pixelSize: Look.px(11); Layout.rightMargin: 12 }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: finder.room.line }
 
@@ -100,7 +101,7 @@ Popup {
                     visible: parent.first
                     leftPadding: 22; topPadding: index === 0 ? 4 : 10; bottomPadding: 4
                     text: ({ models: "MODELS", machines: "MACHINES", actions: "ACTIONS", pages: "PAGES AND SETTINGS" })[modelData.group] || ""
-                    font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.9; color: finder.room.muted
+                    font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.9; color: finder.room.muted
                 }
                 ItemDelegate {
                     width: parent.width
@@ -119,15 +120,15 @@ Popup {
                             width: 8; height: 8; radius: 4
                             color: finder.dotColors[modelData.tone] || finder.room.faint
                         }
-                        Label { text: modelData.title; font.pixelSize: 13; color: finder.room.ink; elide: Text.ElideRight; Layout.maximumWidth: list.width * 0.55 }
+                        Label { text: modelData.title; font.pixelSize: Look.px(13); color: finder.room.ink; elide: Text.ElideRight; Layout.maximumWidth: list.width * 0.55 }
                         Label {
                             Layout.fillWidth: true
-                            text: modelData.detail || ""; font.pixelSize: 11; color: finder.room.muted; elide: Text.ElideRight
+                            text: modelData.detail || ""; font.pixelSize: Look.px(11); color: finder.room.muted; elide: Text.ElideRight
                         }
                         Label {
                             Layout.rightMargin: 8
                             text: index === finder.current ? "Enter" : modelData.key ? "Ctrl " + modelData.key : ""
-                            font.pixelSize: 11; color: finder.room.faint
+                            font.pixelSize: Look.px(11); color: finder.room.faint
                         }
                     }
                 }
@@ -144,7 +145,7 @@ Popup {
             Layout.fillWidth: true
             Layout.margins: 12; Layout.leftMargin: 22
             text: "↑↓ move      Enter open      Ctrl 1 to 9 pages      Esc close"
-            font.pixelSize: 11; color: finder.room.muted
+            font.pixelSize: Look.px(11); color: finder.room.muted
         }
     }
 }

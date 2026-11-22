@@ -69,20 +69,20 @@ struct LabView: View {
     private func testCard(_ state: LabState) -> some View {
         let choice = state.servers.first { $0.id == server } ?? state.servers.first
         return VStack(alignment: .leading, spacing: 10) {
-            Text("Batch Test").font(.headline)
+            Text("Batch Test").font(.sized(.headline))
             if let finding = lab.asked, let setting = finding.lab, state.progress == nil {
                 HStack(alignment: .top, spacing: 8) {
                     Circle().fill(Tone.amber).frame(width: 8, height: 8).padding(.top, 5)
                     Text("From the Doctor: \(finding.title). Run the test once as the server is now, then change "
                          + (setting == "other" ? "one thing" : LabSettings.title(setting)) + " on the server and run it again"
                          + (stated.isEmpty ? "." : ", naming its new value below."))
-                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                        .font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Button("Dismiss") { lab.asked = nil }.buttonStyle(.borderless).font(.caption)
+                    Button("Dismiss") { lab.asked = nil }.buttonStyle(.borderless).font(.sized(.caption))
                 }
             }
             if let progress = state.progress {
-                Text("Testing \(progress.model) on \(progress.engine): \(progress.step)").font(.callout)
+                Text("Testing \(progress.model) on \(progress.engine): \(progress.step)").font(.sized(.callout))
                 HStack {
                     ProgressView(value: Double(progress.done), total: Double(max(1, progress.total)))
                     Button("Stop") { lab.cancel() }
@@ -108,7 +108,7 @@ struct LabView: View {
                             Text(basis == "synthetic" ? "200 and \(Self.tokens(sentPrompt(choice))) prompt tokens, 64 and 512 written"
                                  : choice.traffic >= state.minimumTraffic ? "Sized like \(choice.traffic) recent requests; no prompt text is kept"
                                  : "Needs at least \(state.minimumTraffic) logged requests for this model")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.sized(.caption)).foregroundStyle(.secondary)
                         }
                     }
                     // The long prompt's size: only for fixed sizes; sizes like your traffic take theirs from your requests.
@@ -118,7 +118,7 @@ struct LabView: View {
                             TextField("Tokens", value: $promptTokens, format: .number)
                                 .multilineTextAlignment(.trailing).frame(width: 90)
                                 .help("Tokens in the long prompt the Long Prompt tests send. 8,000 is the usual size.")
-                            Text("tokens").font(.caption).foregroundStyle(.secondary)
+                            Text("tokens").font(.sized(.caption)).foregroundStyle(.secondary)
                             ForEach(state.promptChoices, id: \.self) { size in
                                 Button(Self.tokens(size)) { promptTokens = size }
                                     .buttonStyle(.bordered).controlSize(.small)
@@ -129,7 +129,7 @@ struct LabView: View {
                             Text(basis != "synthetic" ? "Taken from your traffic"
                                  : sent < promptTokens ? "Cut to \(Self.tokens(sent)) to fit this server's \(Self.tokens(choice.context ?? 0)) context"
                                  : choice.context.map { "This server's context: \(Self.tokens($0))" } ?? "")
-                                .font(.caption).foregroundStyle(basis == "synthetic" && sent < promptTokens ? Tone.amber : .secondary)
+                                .font(.sized(.caption)).foregroundStyle(basis == "synthetic" && sent < promptTokens ? Tone.amber : .secondary)
                         }
                         .disabled(basis != "synthetic")
                         .opacity(basis == "synthetic" ? 1 : 0.45)
@@ -146,7 +146,7 @@ struct LabView: View {
                             Text(levels.isEmpty ? "No requests sent together"
                                  : levels.count == 1 ? "\(levels[0]) requests sent together"
                                  : levels.map(String.init).joined(separator: ", ") + " requests sent together, to see where more stops paying")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.sized(.caption)).foregroundStyle(.secondary)
                         }
                     }
                     GridRow {
@@ -160,12 +160,12 @@ struct LabView: View {
                             let count = LabMath.singleTests.count + LabMath.levels(mode: mode, concurrency: concurrency).count
                             Text("\(count) tests, " + (mode == "full" ? "five repeats each after a warm-up. A few minutes of full load."
                                                        : "three repeats each after a warm-up."))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.sized(.caption)).foregroundStyle(.secondary)
                         }
                     }
                     GridRow {
                         Text("Settings").foregroundStyle(.secondary)
-                        Text(preview(choice).settings.map(Self.setting).joined(separator: "  ·  ")).font(.callout)
+                        Text(preview(choice).settings.map(Self.setting).joined(separator: "  ·  ")).font(.sized(.callout))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     GridRow {
@@ -192,7 +192,7 @@ struct LabView: View {
                 }
                 let check = preview(choice)
                 Text((check.verdict == "one" ? "✓ " : check.verdict == "first" ? "" : "⚠ ") + check.message)
-                    .font(.callout).foregroundStyle(check.verdict == "one" ? Tone.green : check.verdict == "first" ? Tone.blue : Tone.amber)
+                    .font(.sized(.callout)).foregroundStyle(check.verdict == "one" ? Tone.green : check.verdict == "first" ? Tone.blue : Tone.amber)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(choice.checks, id: \.self) { warning($0) }
                 HStack {
@@ -204,14 +204,14 @@ struct LabView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(basis == "traffic" && choice.traffic < state.minimumTraffic)
                     let shown = problem.isEmpty ? state.problem ?? "" : problem
-                    if !shown.isEmpty { Text(shown).font(.callout).foregroundStyle(Tone.red) }
+                    if !shown.isEmpty { Text(shown).font(.sized(.callout)).foregroundStyle(Tone.red) }
                 }
             } else {
                 Text(Self.nothingUp(MachineScope(machine)))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.sized(.callout)).foregroundStyle(.secondary)
             }
             Text("Temperature 0 and fixed answer lengths. The lab's requests are kept out of Usage, Gizmo and the Performance history. It measures speed and energy only, not how good the answers are.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -251,14 +251,14 @@ struct LabView: View {
 
     private func suggestionsCard(_ choice: LabState.Choice) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Try Next").font(.headline)
-            Text("From the last run on \(choice.title). Change one of these, then run the test again.").font(.callout).foregroundStyle(.secondary)
+            Text("Try Next").font(.sized(.headline))
+            Text("From the last run on \(choice.title). Change one of these, then run the test again.").font(.sized(.callout)).foregroundStyle(.secondary)
             ForEach(choice.suggestions, id: \.setting) { suggestion in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(suggestion.title).bold()
-                    Text(suggestion.why).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    Text(suggestion.why).font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
                     if let term = suggestion.term {
-                        Text("In \(choice.title.components(separatedBy: " · ").last ?? ""): \(term)").font(.callout.monospaced()).foregroundStyle(.secondary)
+                        Text("In \(choice.title.components(separatedBy: " · ").last ?? ""): \(term)").font(.sized(.callout).monospaced()).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.top, 4)
@@ -271,34 +271,34 @@ struct LabView: View {
     private func profilesCard(_ choice: LabState.Choice, state: LabState) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Profiles").font(.headline)
+                Text("Profiles").font(.sized(.headline))
                 Spacer()
-                Text("Quietest keeps").font(.caption).foregroundStyle(.secondary)
+                Text("Quietest keeps").font(.sized(.caption)).foregroundStyle(.secondary)
                 Picker("Quietest keeps", selection: $quietShare) {
                     ForEach([0.5, 0.6, 0.7, 0.8, 0.9, 1.0], id: \.self) { Text("\(Int(($0 * 100).rounded()))%").tag($0) }
                 }
                 .labelsHidden().fixedSize()
                 .help("How much of the fastest writing speed the quietest profile must keep.")
-                Text("of the fastest").font(.caption).foregroundStyle(.secondary)
+                Text("of the fastest").font(.sized(.caption)).foregroundStyle(.secondary)
             }
             Text(choice.profiles.isEmpty
                  ? "Once \(choice.title) has \(state.minimumRuns) runs, the lab picks the one with the fastest response, the best throughput and the quietest acceptable speed, with what to set to return to it."
                  : "The best of the runs on \(choice.title) for each goal. Clean runs are preferred.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach(choice.profiles, id: \.key) { profile in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
                         Text(profile.title).bold()
                         let note = state.runs.first { $0.id == profile.run }?.note
-                        Text("Run of \(SessionsView.when(profile.started))" + (note.map { " · \($0)" } ?? "")).font(.caption).foregroundStyle(.secondary)
-                        if profile.noisy { Label("noisy", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Tone.amber) }
-                        Button("Show Run") { picked = [profile.run] }.buttonStyle(.link).font(.caption)
+                        Text("Run of \(SessionsView.when(profile.started))" + (note.map { " · \($0)" } ?? "")).font(.sized(.caption)).foregroundStyle(.secondary)
+                        if profile.noisy { Label("noisy", systemImage: "exclamationmark.triangle").font(.sized(.caption)).foregroundStyle(Tone.amber) }
+                        Button("Show Run") { picked = [profile.run] }.buttonStyle(.link).font(.sized(.caption))
                     }
-                    Text(profile.why).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    Text(profile.why).font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
                     if let recipe = profile.recipe {
                         Text(recipe.isEmpty ? "The server is set this way now."
                              : recipe.map { "Set \($0.title) to \($0.after ?? "")" + ($0.before.map { " (now \($0))" } ?? "") }.joined(separator: "\n"))
-                            .font(.callout.monospaced()).fixedSize(horizontal: false, vertical: true)
+                            .font(.sized(.callout).monospaced()).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .padding(.top, 4)
@@ -308,7 +308,7 @@ struct LabView: View {
     }
 
     private func warning(_ text: String) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Tone.amber)
+        Label(text, systemImage: "exclamationmark.triangle").font(.sized(.callout)).foregroundStyle(Tone.amber)
     }
 
     // MARK: Runs
@@ -316,14 +316,14 @@ struct LabView: View {
     private func runsCard(_ runs: [LabRun], chosen: [String]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Runs").font(.headline)
+                Text("Runs").font(.sized(.headline))
                 Spacer()
-                if runs.count > 1 { Text("Pick two to compare; A is the earlier.").font(.caption).foregroundStyle(.secondary) }
+                if runs.count > 1 { Text("Pick two to compare; A is the earlier.").font(.sized(.caption)).foregroundStyle(.secondary) }
                 MachinePicker(selection: $machine)
             }
             if runs.isEmpty {
                 Text("No runs yet. Run the test once before you change anything, so later runs have something to compare with.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.sized(.callout)).foregroundStyle(.secondary)
             }
             ForEach(runs) { run in
                 let slot = chosen.firstIndex(of: run.id)
@@ -331,7 +331,7 @@ struct LabView: View {
                     ZStack {
                         Circle().fill(slot == 0 ? Tone.blue : slot == 1 ? Tone.pink : .clear)
                         Circle().strokeBorder(.secondary.opacity(slot == nil ? 0.5 : 0))
-                        Text(slot == 0 ? "A" : slot == 1 ? "B" : "").font(.caption.bold()).foregroundStyle(Tone.onTone)
+                        Text(slot == 0 ? "A" : slot == 1 ? "B" : "").font(.sized(.caption).bold()).foregroundStyle(Tone.onTone)
                     }
                     .frame(width: 20, height: 20)
                     Text(SessionsView.when(run.started)).frame(width: 110, alignment: .leading)
@@ -389,17 +389,17 @@ struct LabView: View {
 
     private func compareCard(_ comparison: LabComparison, b: LabRun) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("A Against B").font(.headline)
+            Text("A Against B").font(.sized(.headline))
             Text(comparison.headline)
-            if let note = b.note { Text("B's note: " + note).font(.callout).foregroundStyle(.secondary) }
+            if let note = b.note { Text("B's note: " + note).font(.sized(.callout)).foregroundStyle(.secondary) }
             if !comparison.changes.isEmpty {
-                Text("Settings from A to B: " + comparison.changes.map(\.sentence).joined(separator: "; ")).font(.callout)
+                Text("Settings from A to B: " + comparison.changes.map(\.sentence).joined(separator: "; ")).font(.sized(.callout))
             }
             ForEach(comparison.warnings, id: \.self) { warning($0) }
             ForEach(Self.groups(comparison.rows), id: \.self) { group in
                 let rows = comparison.rows.filter { $0.testTitle == group }
                 if !rows.isEmpty {
-                    Text(group).font(.subheadline.bold()).padding(.top, 4)
+                    Text(group).font(.sized(.subheadline).bold()).padding(.top, 4)
                     Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
                         ForEach(rows, id: \.key) { row in
                             GridRow {
@@ -409,15 +409,15 @@ struct LabView: View {
                                 Text(Self.value(row.b, row.unit)).monospacedDigit().gridColumnAlignment(.trailing)
                                     .help(row.bLow.map { "B's repeats: \(Self.value($0, row.unit)) – \(Self.value(row.bHigh, row.unit))" } ?? "")
                                 Text(Self.verdict(row)).foregroundStyle(row.verdict == "better" ? Tone.green : row.verdict == "worse" ? Tone.red : .secondary)
-                                Text(row.grade).font(.caption).foregroundStyle(.secondary)
+                                Text(row.grade).font(.sized(.caption)).foregroundStyle(.secondary)
                             }
-                            .font(.callout)
+                            .font(.sized(.callout))
                         }
                     }
                 }
             }
             Text("Medians of the repeats. A gap no wider than the two runs' own spread (hover a figure for it), or under 3%, is no real difference. Energy is the whole machine's draw above its idle before the run.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -444,34 +444,34 @@ struct LabView: View {
 
     private func figuresCard(_ run: LabRun, recipe: [LabChange]?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Run Figures").font(.headline)
+            Text("Run Figures").font(.sized(.headline))
             Text("\(run.model) on \(run.engine), \(run.repeats) repeats per test. " + (run.shape.note ?? "")
                  + (run.idleWatts.map { " Idle draw \(Int($0.rounded())) W." } ?? ""))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let settings = run.settings, !settings.isEmpty {
-                Text("Settings: " + settings.map(Self.setting).joined(separator: "  ·  ")).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text("Settings: " + settings.map(Self.setting).joined(separator: "  ·  ")).font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
             }
             if let recipe {
-                Text("To Get Back Here").font(.subheadline.bold()).padding(.top, 4)
-                if recipe.isEmpty { Text("The server is set as it was for this run.").font(.callout).foregroundStyle(.secondary) }
+                Text("To Get Back Here").font(.sized(.subheadline).bold()).padding(.top, 4)
+                if recipe.isEmpty { Text("The server is set as it was for this run.").font(.sized(.callout)).foregroundStyle(.secondary) }
                 ForEach(recipe, id: \.key) { change in
                     Text("Set \(change.title) to \(change.after ?? "")" + (change.before.map { " (now \($0))" } ?? " (now unknown)")
                          + (change.source == "stated" ? "  · as you said" : ""))
-                        .font(.callout.monospaced())
+                        .font(.sized(.callout).monospaced())
                 }
             }
             ForEach(run.results, id: \.slot) { result in
-                Text(result.title).font(.subheadline.bold()).padding(.top, 4)
-                if let problem = result.problem { Text(problem).font(.callout).foregroundStyle(Tone.red) }
+                Text(result.title).font(.sized(.subheadline).bold()).padding(.top, 4)
+                if let problem = result.problem { Text(problem).font(.sized(.callout)).foregroundStyle(Tone.red) }
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
                     ForEach(result.figures, id: \.key) { figure in
                         GridRow {
                             Text(figure.title).frame(width: 210, alignment: .leading)
                             Text(Self.value(figure.median, figure.unit)).monospacedDigit().gridColumnAlignment(.trailing)
                             Text(Self.value(figure.low, figure.unit) + " – " + Self.value(figure.high, figure.unit)).foregroundStyle(.secondary)
-                            Text(figure.grade).font(.caption).foregroundStyle(.secondary)
+                            Text(figure.grade).font(.sized(.caption)).foregroundStyle(.secondary)
                         }
-                        .font(.callout)
+                        .font(.sized(.callout))
                     }
                 }
             }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "Format.js" as Format
+import "Look"
 
 // Bars over time. `bars` is [{ label, value, tick }]: `tick` is the text under the bar, "" for none.
 Item {
@@ -23,7 +24,7 @@ Item {
             y: (chart.height - 22) * (1 - index / 4)
             width: chart.width
             Rectangle { x: chart.gutter; width: parent.width - chart.gutter; height: 1; color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.1) }
-            Label { width: chart.gutter - 6; y: -7; horizontalAlignment: Text.AlignRight; font.pixelSize: 10; opacity: 0.55; text: chart.shown(chart.peak * index / 4) }
+            Label { width: chart.gutter - 6; y: -7; horizontalAlignment: Text.AlignRight; font.pixelSize: Look.px(10); opacity: Look.dim(0.55); text: chart.shown(chart.peak * index / 4) }
         }
     }
     Repeater {
@@ -43,7 +44,7 @@ Item {
             Label {
                 visible: modelData.tick !== ""
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: chart.height - 15; font.pixelSize: 10; opacity: 0.55; text: modelData.tick
+                y: chart.height - 15; font.pixelSize: Look.px(10); opacity: Look.dim(0.55); text: modelData.tick
             }
             HoverHandler { id: hover }
             ToolTip.visible: hover.hovered
