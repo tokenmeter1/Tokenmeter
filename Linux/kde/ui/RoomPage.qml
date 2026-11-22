@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import "Format.js" as Format
 import "CampusPainter.js" as Painter
 import "InsidePainter.js" as Inside
+import "Look"
 
 // The Machine Room: an isometric campus. A plot is a machine, with a tower that is the machine itself; a
 // building is one model on one engine. The service says where everything stands and which parts of a building
@@ -224,7 +225,7 @@ Flickable {
                 Rectangle { width: 9; height: 9; radius: 4.5; color: Format.darkTones.onTone }
                 Label {
                     text: "REPLAY"; color: Format.darkTones.onTone
-                    font.pixelSize: 13; font.weight: Font.Black; font.letterSpacing: 1.2
+                    font.pixelSize: Look.px(13); font.weight: Font.Black; font.letterSpacing: 1.2
                 }
                 Label {
                     Layout.fillWidth: true
@@ -232,14 +233,14 @@ Flickable {
                     text: page.replay && page.replay.recorded === false
                         ? "Not live. There is no recording of " + replayBar.clock(page.replayAt) + "."
                         : "Not live. This is the room as it was at " + replayBar.clock(page.replayAt) + "."
-                    color: Format.darkTones.onTone; font.pixelSize: 13; font.weight: Font.DemiBold
+                    color: Format.darkTones.onTone; font.pixelSize: Look.px(13); font.weight: Font.DemiBold
                 }
                 Rectangle {
                     implicitWidth: flagLive.implicitWidth + 24; implicitHeight: 28; radius: 8
                     color: flagLiveArea.containsMouse ? page.alpha(Format.darkTones.onTone, 0.85) : Format.darkTones.onTone
                     Label {
                         id: flagLive; anchors.centerIn: parent; text: "Back to live"
-                        color: page.colors.amber; font.pixelSize: 12; font.weight: Font.DemiBold
+                        color: page.colors.amber; font.pixelSize: Look.px(12); font.weight: Font.DemiBold
                     }
                     MouseArea {
                         id: flagLiveArea; anchors.fill: parent; hoverEnabled: true
@@ -297,15 +298,15 @@ Flickable {
                         }
                         Label {
                             visible: modelData.figure !== ""
-                            text: modelData.figure; color: page.colors.ink; font.pixelSize: 13; font.weight: Font.Bold
+                            text: modelData.figure; color: page.colors.ink; font.pixelSize: Look.px(13); font.weight: Font.Bold
                         }
-                        Label { text: modelData.text; color: page.colors.muted; font.pixelSize: 13 }
+                        Label { text: modelData.text; color: page.colors.muted; font.pixelSize: Look.px(13) }
                     }
                 }
                 Label {
                     visible: page.scene === null
                     text: backend.connected ? "Opening the doors…" : "The Tokenmeter service isn't running, so there is nothing to show."
-                    color: page.colors.muted; font.pixelSize: 13
+                    color: page.colors.muted; font.pixelSize: Look.px(13)
                 }
             }
             // The lenses: the same campus, looked at another way.
@@ -324,7 +325,7 @@ Flickable {
                             Label {
                                 id: tabLabel
                                 anchors.centerIn: parent
-                                text: modelData.name; font.pixelSize: 12
+                                text: modelData.name; font.pixelSize: Look.px(12)
                                 color: page.lens === modelData.id ? page.colors.ink : page.colors.muted
                             }
                             MouseArea {
@@ -343,7 +344,7 @@ Flickable {
                     id: motionLabel
                     anchors.centerIn: parent
                     text: page.motion ? "Motion: on" : "Motion: off"
-                    color: page.alpha(page.colors.ink, page.motion ? 0.85 : 0.55); font.pixelSize: 12
+                    color: page.alpha(page.colors.ink, page.motion ? 0.85 : 0.55); font.pixelSize: Look.px(12)
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -470,9 +471,9 @@ Flickable {
                     id: said
                     anchors { left: avatar.right; leftMargin: 9; right: parent.right; rightMargin: 11; top: parent.top; topMargin: 9 }
                     spacing: 2
-                    Label { text: "GIZMO"; color: page.colors.green; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.8 }
+                    Label { text: "GIZMO"; color: page.colors.green; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.8 }
                     Label {
-                        width: parent.width; wrapMode: Text.Wrap; color: page.colors.ink; font.pixelSize: 13
+                        width: parent.width; wrapMode: Text.Wrap; color: page.colors.ink; font.pixelSize: Look.px(13)
                         text: {
                             if (!page.room) return page.guideSays
                             if (!page.room.visible || page.room.stations.length === 0) return page.room.say
@@ -494,7 +495,7 @@ Flickable {
                 Label {
                     id: roomNote
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 9; leftMargin: 11; rightMargin: 11 }
-                    wrapMode: Text.Wrap; color: page.colors.muted; font.pixelSize: 12
+                    wrapMode: Text.Wrap; color: page.colors.muted; font.pixelSize: Look.px(12)
                     text: page.room ? page.room.note : ""
                 }
             }
@@ -505,7 +506,7 @@ Flickable {
                 width: Math.min(420, canvas.width - 60)
                 visible: page.scene !== null && page.scene.buildings.length === 0
                 wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
-                color: page.colors.muted; font.pixelSize: 13
+                color: page.colors.muted; font.pixelSize: Look.px(13)
                 text: !page.replaying ? "No engine is running yet. Add one under Engines and a building goes up for it."
                     : page.replay && page.replay.recorded === false ? "There is no recording of this moment."
                     : "Nothing was running at this moment."
@@ -533,17 +534,17 @@ Flickable {
                     Label {
                         width: parent.width; elide: Text.ElideMiddle
                         text: card.over ? (card.over.model !== undefined ? card.over.model : card.over.name) : ""
-                        color: page.colors.ink; font.pixelSize: 13; font.weight: Font.DemiBold
+                        color: page.colors.ink; font.pixelSize: Look.px(13); font.weight: Font.DemiBold
                     }
                     Label {
                         width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
                         text: card.over ? (card.over.model !== undefined ? card.over.engine + " · " + card.over.caption : card.over.detail) : ""
-                        color: page.alpha(page.colors.ink, 0.7); font.pixelSize: 11
+                        color: page.alpha(page.colors.ink, 0.7); font.pixelSize: Look.px(11)
                     }
                     Label {
                         width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
                         text: card.over && card.over.trouble !== undefined ? card.over.trouble : ""
-                        color: page.colors.amber; font.pixelSize: 11; font.weight: Font.Medium
+                        color: page.colors.amber; font.pixelSize: Look.px(11); font.weight: Font.Medium
                     }
                     Rectangle {
                         width: parent.width; height: 1; color: page.alpha(page.colors.ink, 0.15)
@@ -559,11 +560,11 @@ Flickable {
                             spacing: 10
                             Label {
                                 width: 62; horizontalAlignment: Text.AlignRight
-                                text: modelData[0]; color: page.colors.ink; font.pixelSize: 12; font.weight: Font.DemiBold
+                                text: modelData[0]; color: page.colors.ink; font.pixelSize: Look.px(12); font.weight: Font.DemiBold
                             }
                             Label {
                                 width: parent.width - 72; wrapMode: Text.Wrap
-                                text: modelData[1]; color: page.alpha(page.colors.ink, 0.65); font.pixelSize: 11
+                                text: modelData[1]; color: page.alpha(page.colors.ink, 0.65); font.pixelSize: Look.px(11)
                             }
                         }
                     }
@@ -571,7 +572,7 @@ Flickable {
                         width: parent.width; wrapMode: Text.Wrap
                         visible: card.over !== null && card.over !== undefined && card.over.foot !== undefined && card.over.foot !== ""
                         text: visible ? card.over.foot : ""
-                        color: page.alpha(page.colors.ink, 0.55); font.pixelSize: 11
+                        color: page.alpha(page.colors.ink, 0.55); font.pixelSize: Look.px(11)
                     }
                     Repeater {
                         model: card.over && card.over.meters ? card.over.meters : []
@@ -579,11 +580,11 @@ Flickable {
                             width: cardColumn.width
                             spacing: 8
                             Label {
-                                text: modelData.name; color: page.alpha(page.colors.ink, 0.6); font.pixelSize: 11
+                                text: modelData.name; color: page.alpha(page.colors.ink, 0.6); font.pixelSize: Look.px(11)
                                 Layout.preferredWidth: 110
                             }
                             Label {
-                                text: modelData.text; font.pixelSize: 11; font.weight: Font.Medium
+                                text: modelData.text; font.pixelSize: Look.px(11); font.weight: Font.Medium
                                 color: modelData.known ? page.tone(modelData.tone) : page.colors.grey
                             }
                             Item { Layout.fillWidth: true }
@@ -762,7 +763,7 @@ Flickable {
                 Label {
                     id: carriedLabel
                     anchors.centerIn: parent
-                    font.pixelSize: 12
+                    font.pixelSize: Look.px(12)
                     color: pointer.dropOn ? page.colors.ink : page.colors.muted
                     text: !pointer.grabbed ? ""
                         : pointer.dropOn ? pointer.grabbed.name + " trades places with " + (pointer.grabbed.building ? pointer.dropOn.model : pointer.dropOn.name)
@@ -781,7 +782,7 @@ Flickable {
                 Label {
                     id: backLabel
                     anchors.centerIn: parent
-                    text: "← Back to campus"; color: page.alpha(page.colors.ink, 0.85); font.pixelSize: 12
+                    text: "← Back to campus"; color: page.alpha(page.colors.ink, 0.85); font.pixelSize: Look.px(12)
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -815,23 +816,23 @@ Flickable {
                         Label {
                             width: parent.width - 40; elide: Text.ElideMiddle
                             text: drawer.shown ? drawer.shown.title : ""
-                            color: page.colors.ink; font.pixelSize: 15; font.weight: Font.DemiBold
+                            color: page.colors.ink; font.pixelSize: Look.px(15); font.weight: Font.DemiBold
                         }
                         Label {
-                            text: "✕"; color: page.alpha(page.colors.ink, 0.6); font.pixelSize: 13
+                            text: "✕"; color: page.alpha(page.colors.ink, 0.6); font.pixelSize: Look.px(13)
                             MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: page.opened = "" }
                         }
                     }
                     Label {
                         width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
                         text: drawer.shown ? drawer.shown.subtitle : ""
-                        color: page.alpha(page.colors.ink, 0.6); font.pixelSize: 11
+                        color: page.alpha(page.colors.ink, 0.6); font.pixelSize: Look.px(11)
                     }
                     Label {
                         width: parent.width; wrapMode: Text.Wrap
                         text: drawer.shown ? drawer.shown.state : ""
                         color: drawer.shown ? page.tone(drawer.shown.tone) : page.colors.grey
-                        font.pixelSize: 11; font.weight: Font.Medium
+                        font.pixelSize: Look.px(11); font.weight: Font.Medium
                     }
                     // A building can be entered: the same as a double-click on it.
                     Rectangle {
@@ -847,7 +848,7 @@ Flickable {
                         Label {
                             id: goInside
                             anchors.centerIn: parent
-                            text: "Go inside  →"; color: "#0B111E"; font.pixelSize: 12; font.weight: Font.DemiBold
+                            text: "Go inside  →"; color: "#0B111E"; font.pixelSize: Look.px(12); font.weight: Font.DemiBold
                         }
                         MouseArea {
                             id: enterArea
@@ -865,7 +866,7 @@ Flickable {
                                 Label {
                                     id: chip
                                     anchors.centerIn: parent
-                                    text: modelData; color: page.colors.blue; font.pixelSize: 10; font.weight: Font.Medium
+                                    text: modelData; color: page.colors.blue; font.pixelSize: Look.px(10); font.weight: Font.Medium
                                 }
                             }
                         }
@@ -883,12 +884,12 @@ Flickable {
                             Label {
                                 width: parent.width; wrapMode: Text.Wrap
                                 text: drawer.shown ? drawer.shown.trouble : ""
-                                color: page.colors.amber; font.pixelSize: 11; font.weight: Font.DemiBold
+                                color: page.colors.amber; font.pixelSize: Look.px(11); font.weight: Font.DemiBold
                             }
                             Label {
                                 width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
                                 text: drawer.shown ? drawer.shown.advice : ""
-                                color: page.alpha(page.colors.ink, 0.75); font.pixelSize: 10
+                                color: page.alpha(page.colors.ink, 0.75); font.pixelSize: Look.px(10)
                             }
                         }
                     }
@@ -915,18 +916,18 @@ Flickable {
                                 spacing: 5
                                 Label {
                                     text: part.section.title.toUpperCase()
-                                    color: page.alpha(page.colors.ink, 0.45); font.pixelSize: 10; font.weight: Font.Bold
+                                    color: page.alpha(page.colors.ink, 0.45); font.pixelSize: Look.px(10); font.weight: Font.Bold
                                 }
                                 Label {
                                     width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
                                     text: part.section.note
-                                    color: page.alpha(page.colors.ink, 0.55); font.pixelSize: 10
+                                    color: page.alpha(page.colors.ink, 0.55); font.pixelSize: Look.px(10)
                                 }
                                 Label {
                                     width: parent.width; wrapMode: Text.Wrap
                                     visible: part.section.rows.length === 0
                                     text: part.section.empty
-                                    color: page.colors.grey; font.pixelSize: 10
+                                    color: page.colors.grey; font.pixelSize: Look.px(10)
                                 }
                                 Repeater {
                                     model: part.section.rows
@@ -937,7 +938,7 @@ Flickable {
                                             id: name
                                             width: 120; wrapMode: Text.Wrap
                                             text: modelData.name
-                                            color: page.alpha(page.colors.ink, 0.6); font.pixelSize: 11
+                                            color: page.alpha(page.colors.ink, 0.6); font.pixelSize: Look.px(11)
                                         }
                                         Column {
                                             id: figures
@@ -951,7 +952,7 @@ Flickable {
                                                     wrapMode: Text.Wrap
                                                     text: modelData.text
                                                     color: modelData.known ? page.tone(modelData.tone) : page.colors.grey
-                                                    font.pixelSize: 11; font.weight: Font.Medium
+                                                    font.pixelSize: Look.px(11); font.weight: Font.Medium
                                                 }
                                                 Rectangle {
                                                     visible: modelData.pill !== ""
@@ -960,14 +961,14 @@ Flickable {
                                                     Label {
                                                         id: pill
                                                         anchors.centerIn: parent
-                                                        text: modelData.pill; color: page.tone(modelData.tone); font.pixelSize: 9
+                                                        text: modelData.pill; color: page.tone(modelData.tone); font.pixelSize: Look.px(9)
                                                     }
                                                 }
                                             }
                                             Label {
                                                 width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
                                                 text: modelData.detail
-                                                color: page.alpha(page.colors.ink, 0.42); font.pixelSize: 10
+                                                color: page.alpha(page.colors.ink, 0.42); font.pixelSize: Look.px(10)
                                             }
                                         }
                                         MouseArea {
@@ -1000,7 +1001,7 @@ Flickable {
                     Flow {
                         width: parent.width
                         spacing: 18
-                        Label { text: "What is exact"; color: page.colors.ink; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Label { text: "What is exact"; color: page.colors.ink; font.pixelSize: Look.px(12); font.weight: Font.DemiBold }
                         Repeater {
                             model: page.scene ? page.scene.legend : []
                             Row {
@@ -1009,7 +1010,7 @@ Flickable {
                                     width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
                                     color: page.tone(modelData.tone)
                                 }
-                                Label { text: modelData.label; color: page.colors.muted; font.pixelSize: 12 }
+                                Label { text: modelData.label; color: page.colors.muted; font.pixelSize: Look.px(12) }
                             }
                         }
                     }
@@ -1020,7 +1021,7 @@ Flickable {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             text: "Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Drag a building onto another of its machine, or a connected machine onto another, and they trade places. Click Gizmo for the Doctor's latest finding."
-                            color: page.colors.muted; font.pixelSize: 12
+                            color: page.colors.muted; font.pixelSize: Look.px(12)
                         }
                         // Back to the campus as the Monitor lists it, once something was moved.
                         Rectangle {
@@ -1029,7 +1030,7 @@ Flickable {
                             implicitWidth: resetLabel.implicitWidth + 22; implicitHeight: 26; radius: 8
                             color: resetArea.containsMouse ? page.alpha(page.colors.ink, 0.08) : "transparent"
                             border.color: page.alpha(page.colors.ink, 0.16)
-                            Label { id: resetLabel; anchors.centerIn: parent; text: "Reset layout"; color: page.alpha(page.colors.ink, 0.85); font.pixelSize: 12 }
+                            Label { id: resetLabel; anchors.centerIn: parent; text: "Reset layout"; color: page.alpha(page.colors.ink, 0.85); font.pixelSize: Look.px(12) }
                             MouseArea {
                                 id: resetArea
                                 anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -1055,15 +1056,15 @@ Flickable {
                 id: lanesColumn
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
                 spacing: 0
-                Label { text: "Activity"; color: page.colors.ink; font.pixelSize: 16; font.weight: Font.Bold; bottomPadding: 6 }
+                Label { text: "Activity"; color: page.colors.ink; font.pixelSize: Look.px(16); font.weight: Font.Bold; bottomPadding: 6 }
                 Label {
                     width: Math.min(parent.width, 620); wrapMode: Text.Wrap; bottomPadding: 14
-                    color: page.colors.muted; font.pixelSize: 13
+                    color: page.colors.muted; font.pixelSize: Look.px(13)
                     text: "The same state as lanes: who is waiting, which workstations are busy, and how fast tokens leave. A building only shows the parts its engine reports."
                 }
                 Label {
                     visible: page.lanes.length === 0
-                    text: "No engine is running yet."; color: page.colors.muted; font.pixelSize: 12
+                    text: "No engine is running yet."; color: page.colors.muted; font.pixelSize: Look.px(12)
                 }
                 Repeater {
                     model: page.lanes
@@ -1087,19 +1088,19 @@ Flickable {
                             spacing: 2
                             Label {
                                 width: parent.width; elide: Text.ElideMiddle
-                                text: modelData.model; color: page.colors.ink; font.pixelSize: 13; font.weight: Font.DemiBold
+                                text: modelData.model; color: page.colors.ink; font.pixelSize: Look.px(13); font.weight: Font.DemiBold
                             }
-                            Label { width: parent.width; elide: Text.ElideRight; text: modelData.sub; color: page.colors.muted; font.pixelSize: 11 }
+                            Label { width: parent.width; elide: Text.ElideRight; text: modelData.sub; color: page.colors.muted; font.pixelSize: Look.px(11) }
                             Row {
                                 width: parent.width; spacing: 6
                                 Rectangle { width: 8; height: 8; radius: 4; y: 4; color: page.tone(modelData.tone) }
-                                Label { width: parent.width - 14; elide: Text.ElideRight; text: modelData.status; color: page.colors.muted; font.pixelSize: 11 }
+                                Label { width: parent.width - 14; elide: Text.ElideRight; text: modelData.status; color: page.colors.muted; font.pixelSize: Look.px(11) }
                             }
                         }
                         Column {
                             x: lane.first; y: 18; width: lane.second - 14
                             spacing: 5
-                            Label { text: "Waiting"; color: page.colors.muted; font.pixelSize: 11 }
+                            Label { text: "Waiting"; color: page.colors.muted; font.pixelSize: Look.px(11) }
                             Row {
                                 spacing: 4
                                 visible: modelData.waiting > 0
@@ -1107,14 +1108,14 @@ Flickable {
                                     model: modelData.waiting
                                     Rectangle { width: 13; height: 13; radius: 3; color: page.colors.amber }
                                 }
-                                Label { visible: text !== ""; text: modelData.waitingMore; color: page.colors.amber; font.pixelSize: 11 }
+                                Label { visible: text !== ""; text: modelData.waitingMore; color: page.colors.amber; font.pixelSize: Look.px(11) }
                             }
-                            Label { visible: text !== ""; text: modelData.waitingText; color: page.alpha(page.colors.ink, 0.75); font.pixelSize: 11 }
+                            Label { visible: text !== ""; text: modelData.waitingText; color: page.alpha(page.colors.ink, 0.75); font.pixelSize: Look.px(11) }
                         }
                         Column {
                             x: lane.first + lane.second; y: 18; width: lane.third - 14
                             spacing: 5
-                            Label { text: modelData.desksHead; color: page.colors.muted; font.pixelSize: 11 }
+                            Label { text: modelData.desksHead; color: page.colors.muted; font.pixelSize: Look.px(11) }
                             Flow {
                                 width: parent.width; spacing: 4
                                 visible: modelData.desks > 0
@@ -1126,19 +1127,19 @@ Flickable {
                                     }
                                 }
                             }
-                            Label { visible: text !== ""; text: modelData.desksText; color: page.alpha(page.colors.ink, 0.75); font.pixelSize: 11 }
+                            Label { visible: text !== ""; text: modelData.desksText; color: page.alpha(page.colors.ink, 0.75); font.pixelSize: Look.px(11) }
                         }
                         Column {
                             x: lane.first + lane.second + lane.third; y: 18; width: lane.width - x
                             spacing: 7
-                            Label { text: modelData.outputHead; color: page.colors.muted; font.pixelSize: 11 }
+                            Label { text: modelData.outputHead; color: page.colors.muted; font.pixelSize: Look.px(11) }
                             Rectangle {
                                 visible: modelData.output >= 0
                                 width: parent.width; height: 6; radius: 3
                                 color: page.alpha(page.colors.ink, 0.08)
                                 Rectangle { width: Math.max(modelData.output > 0 ? 6 : 0, parent.width * modelData.output); height: 6; radius: 3; color: page.colors.blue }
                             }
-                            Label { visible: text !== ""; text: modelData.outputText; color: page.alpha(page.colors.ink, 0.75); font.pixelSize: 11 }
+                            Label { visible: text !== ""; text: modelData.outputText; color: page.alpha(page.colors.ink, 0.75); font.pixelSize: Look.px(11) }
                         }
                     }
                 }
@@ -1180,13 +1181,13 @@ Flickable {
                 spacing: 0
                 Label {
                     text: page.replaying ? "ACTIVITY UP TO " + replayBar.clock(page.replayAt).toUpperCase() : "LIVE ACTIVITY"; bottomPadding: 8
-                    color: page.colors.muted; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 0.9
+                    color: page.colors.muted; font.pixelSize: Look.px(11); font.weight: Font.Bold; font.letterSpacing: 0.9
                 }
                 Label {
                     width: parent.width; wrapMode: Text.Wrap
                     visible: page.entries.length === 0
                     text: "Nothing yet. A request starting, a queue forming, a model loading or a server going quiet all turn up here."
-                    color: page.colors.muted; font.pixelSize: 12
+                    color: page.colors.muted; font.pixelSize: Look.px(12)
                 }
                 Repeater {
                     model: page.entries.slice(0, page.wide ? 9 : 6)
@@ -1203,9 +1204,9 @@ Flickable {
                             spacing: 2
                             Label {
                                 width: parent.width; wrapMode: Text.Wrap
-                                text: modelData.text; color: page.colors.ink; font.pixelSize: 13
+                                text: modelData.text; color: page.colors.ink; font.pixelSize: Look.px(13)
                             }
-                            Label { text: modelData.time; color: page.colors.muted; font.pixelSize: 11 }
+                            Label { text: modelData.time; color: page.colors.muted; font.pixelSize: Look.px(11) }
                         }
                         Rectangle {
                             anchors.bottom: parent.bottom; width: parent.width; height: 1
@@ -1225,7 +1226,7 @@ Flickable {
         Label {
             id: about
             Layout.fillWidth: true
-            wrapMode: Text.Wrap; font.pixelSize: 11; color: page.colors.muted
+            wrapMode: Text.Wrap; font.pixelSize: Look.px(11); color: page.colors.muted
             text: page.scene ? page.scene.note : ""
         }
     }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // How much of a server Tokenmeter can see, as a row of segments: one per figure that applies, in its grade's
 // colour when known and its reason's colour when not, with "11 of 14 visible" beside it. Clicking it lists the
@@ -18,12 +19,12 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Label { text: meter.title; font.pixelSize: 11; opacity: 0.6 }
+        Label { text: meter.title; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
         Item { Layout.fillWidth: true }
         Label {
             text: meter.counts.visible + " of " + meter.counts.applicable + " visible"
                   + (meter.counts.switchable > 0 ? "  ·  " + meter.counts.switchable + " can be switched on" : "")
-            font.pixelSize: 11; font.family: "monospace"; opacity: 0.8
+            font.pixelSize: Look.px(11); font.family: "monospace"; opacity: 0.8
         }
     }
     Row {
@@ -65,7 +66,7 @@ ColumnLayout {
             Label {
                 Layout.leftMargin: 6; Layout.topMargin: 4
                 text: "Hover a figure for why it's missing or where it comes from."
-                font.pixelSize: 10; opacity: 0.5
+                font.pixelSize: Look.px(10); opacity: Look.dim(0.5)
             }
         }
     }

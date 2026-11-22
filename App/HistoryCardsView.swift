@@ -33,14 +33,14 @@ struct HistoryCards: View {
         let comparison = answer.comparison
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Compare Before and After").font(.headline)
+                Text("Compare Before and After").font(.sized(.headline))
                 Spacer()
                 Picker("Compare", selection: Binding(get: { answer.preset }, set: { preset = $0 })) {
                     ForEach(answer.presets) { Text($0.label).tag($0.id) }
                 }
                 .labelsHidden().frame(maxWidth: 340)
             }
-            Text(comparison.summary).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+            Text(comparison.summary).font(.sized(.body).weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
                 GridRow {
                     Text("").gridColumnAlignment(.leading)
@@ -49,7 +49,7 @@ struct HistoryCards: View {
                     Text("Change")
                     Text("Verdict")
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.sized(.caption)).foregroundStyle(.secondary)
                 ForEach(comparison.figures) { figure in
                     GridRow {
                         Text(figure.label)
@@ -62,26 +62,26 @@ struct HistoryCards: View {
                 }
             }
             if !comparison.markers.isEmpty {
-                Text("Changes noted within these spans").font(.caption).foregroundStyle(.secondary)
+                Text("Changes noted within these spans").font(.sized(.caption)).foregroundStyle(.secondary)
                 ForEach(comparison.markers) { marker in
                     Text("\(stamp(marker.time)): \(marker.note)\(marker.machine.map { " (\($0))" } ?? "")")
-                        .font(.caption).foregroundStyle(SpeedOverTime.markerColor)
+                        .font(.sized(.caption)).foregroundStyle(SpeedOverTime.markerColor)
                 }
             }
             Text("Each figure is the middle request of each span. Better or Worse only when the gap is more than twice what the requests' own spread could give by chance, and at least 3%; five requests a side are needed. The cache share is shown but not judged.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 TextField(server.map { "Note a change to \($0), such as \"context 32k\"" } ?? "Note a change to this Mac, such as \"closed the browser\"", text: $note)
                     .onSubmit(addMarker)
                 Button("Add Marker", action: addMarker).disabled(note.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             Text("A marker is a dated note of something you changed. It shows on the chart and can be compared since. Machines you share history with see yours.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach(chart.markers.filter { $0.machine == nil }) { marker in
                 HStack {
-                    Text("\(stamp(marker.time))  \(marker.note)\(marker.server.map { "  (\($0))" } ?? "")").font(.caption).lineLimit(1)
+                    Text("\(stamp(marker.time))  \(marker.note)\(marker.server.map { "  (\($0))" } ?? "")").font(.sized(.caption)).lineLimit(1)
                     Spacer()
-                    Button("Remove") { markers.remove(marker.id) }.buttonStyle(.borderless).font(.caption)
+                    Button("Remove") { markers.remove(marker.id) }.buttonStyle(.borderless).font(.sized(.caption))
                 }
             }
         }
@@ -224,7 +224,7 @@ struct SpeedOverTime: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Speed Over Time").font(.headline)
+            Text("Speed Over Time").font(.sized(.headline))
             HStack {
                 Picker("Days", selection: $days) {
                     ForEach([1, 3, 7, 14, 30], id: \.self) { Text($0 == 1 ? "1 day" : "\($0) days").tag($0) }
@@ -272,7 +272,7 @@ struct SpeedOverTime: View {
                         .foregroundStyle(Self.markerColor)
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                         .annotation(position: .top, alignment: .leading) {
-                            Text("\(index + 1)").font(.caption2).foregroundStyle(Self.markerColor)
+                            Text("\(index + 1)").font(.sized(.caption2)).foregroundStyle(Self.markerColor)
                         }
                 }
             }
@@ -292,21 +292,21 @@ struct SpeedOverTime: View {
             .frame(height: 240)
             .overlay {
                 if chart.counted == 0 {
-                    Text("No requests with their own timings in these days").font(.caption).foregroundStyle(.secondary)
+                    Text("No requests with their own timings in these days").font(.sized(.caption)).foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 14) {
-                Label("A slow request (1 in 10)", systemImage: "minus").font(.caption)
+                Label("A slow request (1 in 10)", systemImage: "minus").font(.sized(.caption))
                 if overlay != .none {
                     Label(overlay.label + (chart.machine.map { " (\($0))" } ?? ""), systemImage: "line.diagonal")
-                        .font(.caption).foregroundStyle(Self.overlayColor)
+                        .font(.sized(.caption)).foregroundStyle(Self.overlayColor)
                 }
             }
             ForEach(Array(chart.markers.enumerated()), id: \.element.id) { index, marker in
                 Text("\(index + 1). \(Self.stamp(marker.time, hours: true))  \(marker.note)\(marker.machine.map { "  (\($0))" } ?? "")")
-                    .font(.caption).foregroundStyle(Self.markerColor)
+                    .font(.sized(.caption)).foregroundStyle(Self.markerColor)
             }
-            Text(footnote).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(footnote).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

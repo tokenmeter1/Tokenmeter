@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Look"
 
 // What an empty page says, and the buttons that lead to what would fill it (Connect an Agent, the proxy setting,
 // Add an Engine): the service's `GET /empty` (App/EmptyPages.swift), so the Mac app says the same. A button asks
@@ -35,16 +36,16 @@ Column {
         wrapMode: Text.Wrap
         text: empty.shown ? empty.shown.title : empty.fallbackTitle
         visible: text !== ""
-        font.pixelSize: empty.big ? 18 : 13; font.bold: true
+        font.pixelSize: Look.px(empty.big ? 18 : 13); font.bold: true
     }
     Label {
         width: Math.min(parent.width, 600)
         anchors.horizontalCenter: empty.big ? parent.horizontalCenter : undefined
         horizontalAlignment: empty.big ? Text.AlignHCenter : Text.AlignLeft
-        wrapMode: Text.Wrap; opacity: 0.7
+        wrapMode: Text.Wrap; opacity: Look.dim(0.7)
         textFormat: Text.StyledText
         text: empty.styled(empty.shown ? empty.shown.text : empty.fallbackText)
-        font.pixelSize: empty.big ? 13 : 12
+        font.pixelSize: Look.px(empty.big ? 13 : 12)
     }
     Row {
         anchors.horizontalCenter: empty.big ? parent.horizontalCenter : undefined

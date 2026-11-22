@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "Format.js" as Format
+import "Look"
 
 // A forecast's chart: what was read (a line), the limit it is heading for (dashed), and the range it projects
 // to (shaded between the fast and the slow end). `chart` is a `ForecastChart` from `GET /insights`.
@@ -91,7 +92,7 @@ Item {
         visible: !!root.bounds && root.chart.limit !== undefined && root.chart.limit !== null
         text: root.chart.limitLabel || ""
         x: root.plotLeft + 4; y: root.bounds ? root.py(root.chart.limit || 0) - height - 1 : 0
-        font.pixelSize: 10; color: root.tones.amber
+        font.pixelSize: Look.px(10); color: root.tones.amber
     }
     // The value now, and the lowest drawn.
     Label {
@@ -99,14 +100,14 @@ Item {
         text: root.points.length ? Format.fixed(root.points[root.points.length - 1].value, 1) : ""
         width: root.plotLeft - 6; horizontalAlignment: Text.AlignRight
         y: root.points.length && root.bounds ? root.py(root.points[root.points.length - 1].value) - height / 2 : 0
-        font.pixelSize: 10; opacity: 0.7
+        font.pixelSize: Look.px(10); opacity: Look.dim(0.7)
     }
     Label {
         visible: !!root.bounds
         text: root.bounds ? Format.fixed(root.bounds.lo, 0) : ""
         width: root.plotLeft - 6; horizontalAlignment: Text.AlignRight
         y: root.height - root.plotBottom - height / 2
-        font.pixelSize: 10; opacity: 0.5
+        font.pixelSize: Look.px(10); opacity: Look.dim(0.5)
     }
     // Times along the bottom: the first reading, now, and each end of the range.
     Repeater {
@@ -121,7 +122,7 @@ Item {
             text: root.minutesLabel(modelData)
             x: Math.max(root.plotLeft, Math.min(root.width - width, root.px(modelData) - width / 2))
             y: root.height - root.plotBottom + 3
-            font.pixelSize: 10; opacity: 0.6
+            font.pixelSize: Look.px(10); opacity: Look.dim(0.6)
         }
     }
 }

@@ -18,20 +18,20 @@ struct RoomMeasuresView: View {
         let inner = max(280, width - 32)
         let count = inner >= 780 ? 3 : inner >= 500 ? 2 : 1
         return VStack(alignment: .leading, spacing: 0) {
-            Text("Performance").font(.system(size: 16, weight: .bold)).foregroundStyle(RoomColors.ink).padding(.bottom, 6)
+            Text("Performance").font(.system(size: TextLook.pt(16), weight: .bold)).foregroundStyle(RoomColors.ink).padding(.bottom, 6)
             Text("One measure per panel, so buildings compare on a shared scale. A figure an engine does not report is named, not drawn as zero.")
-                .font(.system(size: 13)).foregroundStyle(RoomColors.muted)
+                .font(.system(size: TextLook.pt(13))).foregroundStyle(RoomColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 620, alignment: .leading)
                 .padding(.bottom, 14)
             if empty {
-                Text("No engine is running yet.").font(.system(size: 12)).foregroundStyle(RoomColors.muted)
+                Text("No engine is running yet.").font(.system(size: TextLook.pt(12))).foregroundStyle(RoomColors.muted)
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 22, alignment: .top), count: count),
                           alignment: .leading, spacing: 22) {
                     ForEach(measures.panels) { panel in
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(panel.title.uppercased()).font(.system(size: 11, weight: .semibold)).kerning(1)
+                            Text(panel.title.uppercased()).font(.system(size: TextLook.pt(11), weight: .semibold)).kerning(1)
                                 .foregroundStyle(RoomColors.muted).padding(.bottom, 8)
                             ForEach(panel.bars) { bar in row(bar) }
                         }
@@ -41,7 +41,7 @@ struct RoomMeasuresView: View {
                     AppStore.shared.page = .performance
                 }
                 .buttonStyle(.plain)
-                .font(.system(size: 12)).foregroundStyle(RoomColors.muted)
+                .font(.system(size: TextLook.pt(12))).foregroundStyle(RoomColors.muted)
                 .padding(.top, 18)
             }
         }
@@ -57,7 +57,7 @@ struct RoomMeasuresView: View {
             let name = (Double(geometry.size.width) * 0.46).rounded(), figure = 58.0
             let track = max(0, Double(geometry.size.width) - name - figure)
             HStack(spacing: 0) {
-                Text(bar.name).font(.system(size: 12)).foregroundStyle(RoomColors.ink)
+                Text(bar.name).font(.system(size: TextLook.pt(12))).foregroundStyle(RoomColors.ink)
                     .lineLimit(1).truncationMode(.middle)
                     .frame(width: max(0, name - 10), alignment: .leading)
                     .padding(.trailing, 10)
@@ -68,10 +68,10 @@ struct RoomMeasuresView: View {
                         Capsule().fill(RoomColors.violet).frame(width: max(4, track * max(0.015, bar.share)))
                     }
                     .frame(width: track, height: 8)
-                    Text(bar.text).font(.system(size: 12).monospacedDigit()).foregroundStyle(RoomColors.ink)
+                    Text(bar.text).font(.system(size: TextLook.pt(12)).monospacedDigit()).foregroundStyle(RoomColors.ink)
                         .frame(width: figure, alignment: .trailing)
                 } else {
-                    Text(bar.text).font(.system(size: 11)).foregroundStyle(RoomColors.muted).lineLimit(1)
+                    Text(bar.text).font(.system(size: TextLook.pt(11))).foregroundStyle(RoomColors.muted).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }

@@ -574,22 +574,22 @@ private struct PeerCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(peer.report?.host ?? peer.address).font(.headline).lineLimit(1)
+                    Text(peer.report?.host ?? peer.address).font(.sized(.headline)).lineLimit(1)
                     Text((here ? ["This machine", peer.report?.chip] : [peer.report?.chip, peer.report?.host == nil ? nil : peer.address])
                             .compactMap { $0 }.joined(separator: "  ·  "))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Text(peer.isOnline ? "Online" : "No Answer").font(.caption.weight(.semibold))
+                Text(peer.isOnline ? "Online" : "No Answer").font(.sized(.caption).weight(.semibold))
                     .padding(.horizontal, 9).padding(.vertical, 3)
                     .background(Capsule().fill((peer.isOnline ? Tone.green : Tone.grey).opacity(0.85))).foregroundStyle(Tone.onTone)
             }
             if let report = peer.report, peer.isOnline {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(String(format: "%.1f", report.totals.throughput)).font(.system(size: 22, weight: .semibold, design: .monospaced))
-                    Text("tok/s").font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Text(String(format: "%.1f", report.totals.throughput)).font(.system(size: TextLook.pt(22), weight: .semibold, design: .monospaced))
+                    Text("tok/s").font(.sized(.caption).monospaced()).foregroundStyle(.secondary)
                     Spacer()
-                    Text("\(report.totals.online)/\(report.totals.servers) servers").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text("\(report.totals.online)/\(report.totals.servers) servers").font(.sized(.caption).monospacedDigit()).foregroundStyle(.secondary)
                 }
                 if let gpu = report.system.gpuPercent {
                     meter("GPU", gpu / 100, String(format: "%.0f%%", gpu), tint: Tone.violet)
@@ -602,27 +602,27 @@ private struct PeerCard: View {
                           tint: pressure >= 4 ? Tone.red : pressure >= 2 ? Tone.amber : Tone.pink)
                     Text((pressure >= 4 ? "Memory pressure critical.  " : pressure >= 2 ? "Memory pressure elevated.  " : "")
                          + (swap > 0.05 ? String(format: "%.1f GB of swap in use. Swapping slows inference sharply.", swap) : "No swap in use."))
-                        .font(.caption2).fixedSize(horizontal: false, vertical: true)
+                        .font(.sized(.caption2)).fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(pressure >= 4 ? Tone.red : pressure >= 2 || swap > 0.05 ? Tone.amber : Color.secondary)
                 }
                 ForEach(report.servers.prefix(6)) { server in
                     HStack(spacing: 6) {
                         Circle().fill(server.isUp ? Tone.green : Color.secondary.opacity(0.4)).frame(width: 7, height: 7)
-                        Text(server.model).font(.caption).lineLimit(1).truncationMode(.middle)
+                        Text(server.model).font(.sized(.caption)).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 6)
                         Text(server.isUp ? (server.generationTPS.map { String(format: "%.0f tok/s", $0) } ?? server.engine) : server.status.capitalized)
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .font(.sized(.caption).monospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
                 if report.servers.count > 6 {
-                    Text("and \(report.servers.count - 6) more").font(.caption2).foregroundStyle(.secondary)
+                    Text("and \(report.servers.count - 6) more").font(.sized(.caption2)).foregroundStyle(.secondary)
                 }
                 HStack {
                     Text("Today: \(compactTokens(report.today.prompt + report.today.output)) tokens in \(report.today.requests) requests"
                          + (here ? report.today.streak.map { "  ·  \($0)-day streak" } ?? "" : ""))
-                        .font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                        .font(.sized(.caption2)).foregroundStyle(.tertiary).lineLimit(1)
                     Spacer(minLength: 6)
-                    if here { Button("View Usage", action: showUsage).buttonStyle(.link).font(.caption2) }
+                    if here { Button("View Usage", action: showUsage).buttonStyle(.link).font(.sized(.caption2)) }
                 }
                 network(report)
             } else {
@@ -630,7 +630,7 @@ private struct PeerCard: View {
                      ? "Nothing from \(peer.address) yet. On that machine, switch on the status endpoint and \"Let Other Machines Read It\" in Tokenmeter's settings."
                      : "No answer from \(peer.address) since \(peer.seen!.formatted(date: .omitted, time: .shortened)).")
                      + (peer.problem.map { "\n\($0)." } ?? ""))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .card()
@@ -646,24 +646,24 @@ private struct PeerCard: View {
         if !cards.isEmpty || !links.isEmpty || !helped.isEmpty || !sending.isEmpty {
             Divider()
             VStack(alignment: .leading, spacing: 5) {
-                Text("Network").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Network").font(.sized(.caption).weight(.semibold)).foregroundStyle(.secondary)
                 ForEach(cards, id: \.name) { card in
                     HStack(spacing: 6) {
-                        Text(card.name).font(.caption.weight(.medium))
-                        if let link = card.linkName { Text(link).font(.caption2).foregroundStyle(.secondary) }
+                        Text(card.name).font(.sized(.caption).weight(.medium))
+                        if let link = card.linkName { Text(link).font(.sized(.caption2)).foregroundStyle(.secondary) }
                         Spacer()
                         Text("↓ \(NetworkWords.rate(card.receivedPerSecond))  ↑ \(NetworkWords.rate(card.sentPerSecond))")
-                            .font(.caption.monospacedDigit())
+                            .font(.sized(.caption).monospacedDigit())
                     }
                     .help("Bytes a second through \(card.name) since the last refresh, from the counters the system keeps for it.")
                 }
                 ForEach(links, id: \.host) { link in
                     HStack(spacing: 6) {
                         Circle().fill(Tone.blue).frame(width: 6, height: 6)
-                        Text("to \(name(link.host))").font(.caption).lineLimit(1)
+                        Text("to \(name(link.host))").font(.sized(.caption)).lineLimit(1)
                         Spacer()
                         Text("\(NetworkWords.milliseconds(link.roundTripMs))  ·  jitter \(NetworkWords.milliseconds(link.jitterMs))")
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .font(.sized(.caption).monospacedDigit()).foregroundStyle(.secondary)
                     }
                     .help(NetworkWords.linkMethod)
                 }
@@ -671,12 +671,12 @@ private struct PeerCard: View {
                     HStack(spacing: 6) {
                         Circle().fill(entry.helper.reading ? Tone.lime : Tone.grey).frame(width: 6, height: 6)
                         Text((entry.helper.reading ? "Prefill via " : "Prefill helper ") + name(entry.helper.name) + "  ·  " + entry.model)
-                            .font(.caption).lineLimit(1).truncationMode(.middle)
+                            .font(.sized(.caption)).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 6)
                         Text(entry.helper.reading && entry.helper.held != nil
                              ? (entry.helper.used.map { "\($0)/" } ?? "") + "\(entry.helper.held!) layers"
                              : entry.helper.stateWords.lowercased())
-                            .font(.caption.monospacedDigit())
+                            .font(.sized(.caption).monospacedDigit())
                             .foregroundStyle(entry.helper.reading ? Tone.lime : Color.secondary)
                     }
                     .help(entry.helper.line + (entry.helper.lastLine.map { "\n" + $0 } ?? ""))
@@ -684,9 +684,9 @@ private struct PeerCard: View {
                 ForEach(sending, id: \.peer) { flow in
                     HStack(spacing: 6) {
                         Circle().fill(Tone.lime).frame(width: 6, height: 6)
-                        Text("Prefill helper → \(name(flow.peer))").font(.caption).lineLimit(1)
+                        Text("Prefill helper → \(name(flow.peer))").font(.sized(.caption)).lineLimit(1)
                         Spacer()
-                        Text("↑ \(NetworkWords.rate(flow.sentPerSecond))").font(.caption.monospacedDigit()).foregroundStyle(Tone.lime)
+                        Text("↑ \(NetworkWords.rate(flow.sentPerSecond))").font(.sized(.caption).monospacedDigit()).foregroundStyle(Tone.lime)
                     }
                     .help(NetworkWords.helperMethod)
                 }
@@ -696,10 +696,10 @@ private struct PeerCard: View {
 
     private func meter(_ title: String, _ fraction: Double, _ value: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.sized(.caption)).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 ProgressView(value: max(0, min(1, fraction))).tint(tint)
-                Text(value).font(.caption.monospacedDigit()).fixedSize()
+                Text(value).font(.sized(.caption).monospacedDigit()).fixedSize()
             }
         }
     }
@@ -717,7 +717,7 @@ struct RemoteEngineView: View {
         PageScaffold(title: shared?.engine.name ?? "Engine", subtitle: subtitle(shared)) {
             Label("This engine is saved on \(shared?.machineName ?? remote.machine)’s Tokenmeter and shown here as that machine reports it. Edit or remove it there.",
                   systemImage: "network")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let peer, let report = peer.report, let shared {
                 let servers = report.servers(for: shared.engine)
                 if !peer.isOnline {
@@ -740,8 +740,8 @@ struct RemoteEngineView: View {
 
     private func notice(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.headline)
-            Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.sized(.headline))
+            Text(detail).font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.card()
     }
 }
@@ -798,9 +798,9 @@ struct RemoteServerCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(server.model).font(.headline).lineLimit(1).truncationMode(.middle)
+                Text(server.model).font(.sized(.headline)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
-                Text(server.status.capitalized).font(.caption.weight(.semibold))
+                Text(server.status.capitalized).font(.sized(.caption).weight(.semibold))
                     .padding(.horizontal, 9).padding(.vertical, 3)
                     .background(Capsule().fill((server.isUp ? Tone.green : Tone.grey).opacity(0.85))).foregroundStyle(Tone.onTone)
                 if let foldKey {
@@ -826,12 +826,12 @@ struct RemoteServerCard: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 20, alignment: .leading)], alignment: .leading, spacing: 12) {
                 ForEach(figures, id: \.title) { figure in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(figure.title).font(.caption).foregroundStyle(.secondary)
+                        Text(figure.title).font(.sized(.caption)).foregroundStyle(.secondary)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             // The grade the other machine sent; none from a Tokenmeter before grades.
                             FigureMark(name: figure.title, figure: figure.key.flatMap { server.figures?[$0] })
                                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                            Text(figure.value).font(.system(.callout, design: .monospaced).weight(.semibold))
+                            Text(figure.value).font(.sized(.callout, design: .monospaced).weight(.semibold))
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -842,10 +842,10 @@ struct RemoteServerCard: View {
         }
         if let extras = server.extras { ServerInsights(extras: extras, figures: server.figures ?? [:]) }
         if let warning = server.warning {
-            Text(warning).font(.caption).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)
+            Text(warning).font(.sized(.caption)).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)
         }
         if let failure = server.failure {
-            Text(failure).font(.caption).foregroundStyle(Tone.red).fixedSize(horizontal: false, vertical: true)
+            Text(failure).font(.sized(.caption)).foregroundStyle(Tone.red).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

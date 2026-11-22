@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // Dig Deeper: a machine's slowest requests lately (`GET /dig`), and the one picked laid out as a timeline beside
 // what the machine was doing, with where its extra seconds went (`GET /dig/request`). Every figure says how it
@@ -86,7 +87,7 @@ Flickable {
         property string title: ""
         readonly property bool current: page.sortKey === key
         text: current ? (horizontalAlignment === Text.AlignRight ? (page.ascending ? "▲ " : "▼ ") + title : title + (page.ascending ? " ▲" : " ▼")) : title
-        font.pixelSize: 11; font.bold: current
+        font.pixelSize: Look.px(11); font.bold: current
         opacity: current || headerHover.hovered ? 0.9 : 0.55
         HoverHandler { id: headerHover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: page.sortBy(header.key) }
@@ -144,9 +145,9 @@ Flickable {
         ColumnLayout {
             spacing: 2
             Layout.fillWidth: true
-            Label { text: "Dig Deeper"; font.pixelSize: 26; font.bold: true }
+            Label { text: "Dig Deeper"; font.pixelSize: Look.px(26); font.bold: true }
             Label {
-                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                 text: "The slowest requests lately, against what the same model usually takes on the same server. Pick one to see where its time went, what the machine was doing, and how each figure was obtained."
             }
         }
@@ -165,7 +166,7 @@ Flickable {
                         Layout.preferredWidth: 240
                         placeholderText: "Search model or date"
                         selectByMouse: true
-                        font.pixelSize: 12
+                        font.pixelSize: Look.px(12)
                         rightPadding: clearSearch.visible ? clearSearch.width + 6 : padding
                         onTextChanged: page.search = text.trim()
                         ToolTip.text: "A model, a server, or a date such as 16 Nov, 2026-11-16, Monday, yesterday or 21:50. Every word must match."
@@ -176,7 +177,7 @@ Flickable {
                             id: clearSearch
                             visible: searchField.text.length > 0
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                            text: "✕"; font.pixelSize: 10; flat: true
+                            text: "✕"; font.pixelSize: Look.px(10); flat: true
                             implicitWidth: 24; implicitHeight: 24
                             onClicked: searchField.text = ""
                         }
@@ -184,14 +185,14 @@ Flickable {
                     Repeater {
                         model: [{ days: 1 / 24, label: "Last Hour" }, { days: 1, label: "Today" }, { days: 3, label: "3 Days" }, { days: 7, label: "7 Days" }]
                         Button {
-                            text: modelData.label; flat: true; font.pixelSize: 12
+                            text: modelData.label; flat: true; font.pixelSize: Look.px(12)
                             checkable: true; checked: Math.abs(page.days - modelData.days) < 0.001
                             onClicked: page.days = modelData.days
                         }
                     }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.6)
                     visible: page.list !== null && (page.list.requests || []).length === 0 && page.search !== ""
                     text: "No request in this time matches \u201C" + page.search + "\u201D. Search by model, server or date, such as 16 Nov, 2026-11-16, Monday or 21:50."
                 }
@@ -226,14 +227,14 @@ Flickable {
                         RowLayout {
                             anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 12
                             Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: modelData.slow ? page.tones.amber : "transparent"; border.color: modelData.slow ? "transparent" : Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.3) }
-                            Label { text: page.day(modelData.time) + " " + page.clock(modelData.time); font.pixelSize: 12; Layout.preferredWidth: 130 }
-                            Label { text: modelData.model; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
-                            Label { text: Format.compactTokens(modelData.prompt) + " → " + Format.compactTokens(modelData.output); font.pixelSize: 12; opacity: 0.7; Layout.preferredWidth: 110; horizontalAlignment: Text.AlignRight }
-                            Label { text: page.seconds(modelData.total); font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
+                            Label { text: page.day(modelData.time) + " " + page.clock(modelData.time); font.pixelSize: Look.px(12); Layout.preferredWidth: 130 }
+                            Label { text: modelData.model; font.pixelSize: Look.px(12); elide: Text.ElideRight; Layout.fillWidth: true }
+                            Label { text: Format.compactTokens(modelData.prompt) + " → " + Format.compactTokens(modelData.output); font.pixelSize: Look.px(12); opacity: Look.dim(0.7); Layout.preferredWidth: 110; horizontalAlignment: Text.AlignRight }
+                            Label { text: page.seconds(modelData.total); font.pixelSize: Look.px(12); font.family: "monospace"; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
                             Label {
                                 text: Format.has(modelData.extra) && modelData.extra > 0 ? "+" + page.seconds(modelData.extra) : ""
                                 color: modelData.slow ? page.tones.amber : palette.text; opacity: modelData.slow ? 1 : 0.6
-                                font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight
+                                font.pixelSize: Look.px(12); font.family: "monospace"; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight
                             }
                             Row {
                                 Layout.preferredWidth: 84; spacing: 5
@@ -241,7 +242,7 @@ Flickable {
                                     figure: ({ grade: modelData.evidence, availability: { state: "reported" }, source: "", method: Format.gradeMeaning[modelData.evidence] || "" })
                                     name: page.gradeLabel(modelData.evidence); size: 7; anchors.verticalCenter: parent.verticalCenter
                                 }
-                                Label { text: page.gradeLabel(modelData.evidence); color: page.gradeColor[modelData.evidence] || page.tones.slate; font.pixelSize: 11 }
+                                Label { text: page.gradeLabel(modelData.evidence); color: page.gradeColor[modelData.evidence] || page.tones.slate; font.pixelSize: Look.px(11) }
                             }
                         }
                     }
@@ -271,24 +272,24 @@ Flickable {
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 2
                     Label {
-                        Layout.fillWidth: true; elide: Text.ElideRight; font.bold: true; font.pixelSize: 14
+                        Layout.fillWidth: true; elide: Text.ElideRight; font.bold: true; font.pixelSize: Look.px(14)
                         text: (detail.r.model || "") + " · " + (detail.r.engine || "") + " · " + (detail.r.server || "")
                     }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.65
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.65)
                         text: (detail.r.time ? page.day(detail.r.time) + " " + page.clock(detail.r.time) : "")
                               + " · " + Format.grouped(detail.r.prompt || 0) + " prompt tokens (" + Format.grouped(detail.r.cached || 0) + " cached), "
                               + Format.grouped(detail.r.output || 0) + " written"
                               + (detail.r.client ? " · " + detail.r.client : "") + (detail.r.machine ? " · on " + detail.r.machine : "")
                     }
                 }
-                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 15; text: detail.r.headline || "" }
+                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(15); text: detail.r.headline || "" }
 
                 // The timeline: each phase as long as it took, solid where measured or timed, faint where averaged
                 // or worked out. Below it, the same request at this model's usual speeds.
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 4
-                    Label { text: "This request"; font.pixelSize: 11; opacity: 0.6 }
+                    Label { text: "This request"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                     Item {
                         id: bar
                         Layout.fillWidth: true; implicitHeight: 26
@@ -310,7 +311,7 @@ Flickable {
                             }
                         }
                     }
-                    Label { text: "At this model's usual speeds"; font.pixelSize: 11; opacity: 0.6; visible: Format.has(detail.r.expectedTotal) }
+                    Label { text: "At this model's usual speeds"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); visible: Format.has(detail.r.expectedTotal) }
                     Item {
                         Layout.fillWidth: true; implicitHeight: 10
                         visible: Format.has(detail.r.expectedTotal)
@@ -329,8 +330,8 @@ Flickable {
                                 spacing: 5
                                 visible: modelData.key !== "load" || Format.has(part.seconds)
                                 Rectangle { width: 10; height: 10; radius: 2; y: 3; color: modelData.color; visible: modelData.color !== "transparent" }
-                                Label { text: modelData.label + " " + page.seconds(part.seconds); font.pixelSize: 12 }
-                                Label { text: page.gradeLabel(part.evidence); font.pixelSize: 11; color: page.gradeColor[part.evidence] || page.tones.slate; y: 1 }
+                                Label { text: modelData.label + " " + page.seconds(part.seconds); font.pixelSize: Look.px(12) }
+                                Label { text: page.gradeLabel(part.evidence); font.pixelSize: Look.px(11); color: page.gradeColor[part.evidence] || page.tones.slate; y: 1 }
                             }
                         }
                     }
@@ -340,7 +341,7 @@ Flickable {
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 6
                     visible: (detail.r.lanes || []).length >= 2
-                    Label { text: "The machine at the time" + (detail.r.machine ? " (" + detail.r.machine + ")" : ""); font.bold: true; font.pixelSize: 13 }
+                    Label { text: "The machine at the time" + (detail.r.machine ? " (" + detail.r.machine + ")" : ""); font.bold: true; font.pixelSize: Look.px(13) }
                     Repeater {
                         model: [
                             { key: "pressure", label: "Memory pressure", tint: page.tones.pink, max: 4 },
@@ -357,7 +358,7 @@ Flickable {
                             readonly property real to: points.length > 0 ? new Date(points[points.length - 1].time).getTime() : 0
                             visible: points.length >= 2
                             Layout.fillWidth: true; spacing: 10
-                            Label { text: modelData.label; font.pixelSize: 11; opacity: 0.7; Layout.preferredWidth: 150 }
+                            Label { text: modelData.label; font.pixelSize: Look.px(11); opacity: Look.dim(0.7); Layout.preferredWidth: 150 }
                             Item {
                                 Layout.fillWidth: true; implicitHeight: 34
                                 // The request's span, shaded.
@@ -384,12 +385,12 @@ Flickable {
                                     return modelData.key === "throttled" ? Math.round(peak * 100) + "%" : modelData.key === "pressure"
                                         ? (peak >= 4 ? "critical" : peak >= 2 ? "elevated" : "normal") : peak.toFixed(peak >= 100 ? 0 : 1)
                                 }
-                                font.pixelSize: 11; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight
+                                font.pixelSize: Look.px(11); Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight
                             }
                         }
                     }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         text: {
                             var n = detail.r.neighbours || []
                             var same = n.filter(function (x) { return x.sameServer }).length
@@ -402,9 +403,9 @@ Flickable {
                 // Where the extra seconds went.
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 8
-                    Label { text: "Where the extra time went"; font.bold: true; font.pixelSize: 13 }
+                    Label { text: "Where the extra time went"; font.bold: true; font.pixelSize: Look.px(13) }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.65
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.65)
                         visible: (detail.r.causes || []).length === 0
                         text: Format.has(detail.r.extra) && detail.r.extra < 0.5 ? "It took about as long as a typical request of this model." : "No cause Tokenmeter can check accounts for it."
                     }
@@ -412,25 +413,25 @@ Flickable {
                         model: detail.r.causes || []
                         RowLayout {
                             Layout.fillWidth: true; spacing: 12
-                            Label { text: (index + 1) + "."; font.pixelSize: 13; font.bold: true; Layout.alignment: Qt.AlignTop }
+                            Label { text: (index + 1) + "."; font.pixelSize: Look.px(13); font.bold: true; Layout.alignment: Qt.AlignTop }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 2
                                 RowLayout {
                                     spacing: 8
-                                    Label { text: modelData.title; font.pixelSize: 13; font.weight: Font.DemiBold }
-                                    Label { text: page.seconds(modelData.seconds); font.pixelSize: 12; font.family: "monospace" }
+                                    Label { text: modelData.title; font.pixelSize: Look.px(13); font.weight: Font.DemiBold }
+                                    Label { text: page.seconds(modelData.seconds); font.pixelSize: Look.px(12); font.family: "monospace" }
                                     Rectangle {
                                         implicitWidth: gradeText.implicitWidth + 12; implicitHeight: 18; radius: 9
                                         color: Qt.rgba(Qt.color(page.gradeColor[modelData.evidence]).r, Qt.color(page.gradeColor[modelData.evidence]).g, Qt.color(page.gradeColor[modelData.evidence]).b, 0.15)
-                                        Label { id: gradeText; anchors.centerIn: parent; text: page.gradeLabel(modelData.evidence); font.pixelSize: 10; color: page.gradeColor[modelData.evidence] }
+                                        Label { id: gradeText; anchors.centerIn: parent; text: page.gradeLabel(modelData.evidence); font.pixelSize: Look.px(10); color: page.gradeColor[modelData.evidence] }
                                     }
                                 }
-                                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.8; text: modelData.detail }
+                                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: 0.8; text: modelData.detail }
                             }
                         }
                     }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
                         visible: Format.has(detail.r.unexplained) && detail.r.unexplained >= 0.3
                         text: "Unexplained: " + page.seconds(detail.r.unexplained) + ". Nothing Tokenmeter checked accounts for this part."
                     }
@@ -441,18 +442,18 @@ Flickable {
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 6
                         visible: (detail.r[modelData.key] || []).length > 0
-                        Label { text: modelData.title; font.bold: true; font.pixelSize: 13 }
+                        Label { text: modelData.title; font.bold: true; font.pixelSize: Look.px(13) }
                         Repeater {
                             model: detail.r[modelData.key] || []
                             Label {
-                                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; textFormat: Text.StyledText
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); textFormat: Text.StyledText
                                 text: "<b>" + modelData.title + ".</b> " + modelData.detail
                             }
                         }
                     }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.55
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.55)
                     text: "Measured: the engine reported it for this request. Timed: Tokenmeter's proxy or a coding agent clocked it. Averaged: the engine's totals, shared over the requests that finished together. Inferred: worked out from other figures, such as what was going on at the time. Causes rank by seconds, with inferred ones weighed lower."
                 }
             }

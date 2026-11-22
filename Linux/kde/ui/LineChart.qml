@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "Format.js" as Format
+import "Look"
 
 // Lines over time on a canvas. `series` is [{ name, color, points: [{ t, v }] }], t in Unix seconds. With
 // `checkable`, each line also has an `id`, `shown` and an optional `note`, the legend gets a check box per line,
@@ -94,7 +95,7 @@ Item {
 
     Label {
         anchors.centerIn: canvas
-        text: chart.placeholder; font.pixelSize: 11; opacity: 0.6
+        text: chart.placeholder; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
         visible: chart.drawn.every(function (s) { return s.points.length === 0 })
     }
 
@@ -129,7 +130,7 @@ Item {
                     // full name shows on hover.
                     width: Math.min(implicitWidth, legend.width - (tick.visible ? tick.width + entry.spacing : 0) - 8 - entry.spacing)
                     elide: Text.ElideMiddle
-                    text: entry.text; font.pixelSize: 11; opacity: 0.75
+                    text: entry.text; font.pixelSize: Look.px(11); opacity: Look.dim(0.75)
                     MouseArea {
                         id: hover
                         anchors.fill: parent

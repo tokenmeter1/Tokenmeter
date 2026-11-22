@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "Format.js" as Format
+import "Look"
 
 // A small caption over a monospaced value, with an optional unit. Given a `figure` (a `Provenance` from the
 // status JSON), a known value gets its grade's dot and a missing one a dash in the colour of why it is
@@ -20,7 +21,7 @@ Column {
     visible: !(missing && availabilityState === "notApplicable")
     spacing: 3
 
-    Label { text: title; font.pixelSize: 11; opacity: 0.6 }
+    Label { text: title; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
     Row {
         spacing: 4
         ConfidenceDot {
@@ -32,7 +33,7 @@ Column {
         Label {
             id: number
             text: value
-            font.family: "monospace"; font.pixelSize: valueSize; font.weight: Font.DemiBold
+            font.family: "monospace"; font.pixelSize: Look.px(valueSize); font.weight: Font.DemiBold
             color: stat.missing && stat.availabilityState !== "" ? stat.reason.color : tint
             opacity: stat.availabilityState === "stale" ? 0.6 : 1
             HoverHandler { id: dashHover; enabled: stat.missing && stat.availabilityState !== ""; cursorShape: Qt.PointingHandCursor }
@@ -44,7 +45,7 @@ Column {
         }
         Label {
             text: unit; visible: unit !== "" && value !== "—"
-            font.family: "monospace"; font.pixelSize: 10; opacity: 0.6
+            font.family: "monospace"; font.pixelSize: Look.px(10); opacity: Look.dim(0.6)
             anchors.baseline: number.baseline
         }
     }

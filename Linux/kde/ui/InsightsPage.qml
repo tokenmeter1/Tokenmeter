@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // The Insights section: what Tokenmeter noticed on its own. Overview leads with what needs attention and the
 // models still learning their normal; Anomalies lists every drift from normal and engine-reported fact with its
@@ -93,9 +94,9 @@ Flickable {
         ColumnLayout {
             spacing: 2
             Layout.fillWidth: true
-            Label { text: "Insights"; font.pixelSize: 26; font.bold: true }
+            Label { text: "Insights"; font.pixelSize: Look.px(26); font.bold: true }
             Label {
-                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                 text: "What Tokenmeter noticed on its own: each model against its own normal, and what the engines report. Insights notice; the Doctor investigates."
             }
         }
@@ -116,7 +117,7 @@ Flickable {
                 }
             }
             Item { Layout.fillWidth: true }
-            Label { text: "Sensitivity"; font.pixelSize: 11; opacity: 0.6; rightPadding: 8 }
+            Label { text: "Sensitivity"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); rightPadding: 8 }
             ComboBox {
                 id: level
                 model: page.levels
@@ -155,10 +156,10 @@ Flickable {
             visible: page.open.length === 0 && (page.tab === "overview" || page.tab === "anomalies")
             Column {
                 width: parent.width; spacing: 6; topPadding: 18; bottomPadding: 18
-                Label { anchors.horizontalCenter: parent.horizontalCenter; text: page.tab === "overview" ? "Nothing Needs Attention" : "No Anomalies"; font.pixelSize: 16; font.bold: true }
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: page.tab === "overview" ? "Nothing Needs Attention" : "No Anomalies"; font.pixelSize: Look.px(16); font.bold: true }
                 Label {
                     width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
-                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                     text: "Every model with enough history is within its normal, and no engine reports trouble."
                 }
             }
@@ -185,12 +186,12 @@ Flickable {
                 Label { text: "Across the Fleet"; font.bold: true }
                 Label {
                     visible: page.fleet.length > 0
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
                     text: "This machine's findings, forecasts and history, with " + page.fleet.map(function (m) { return m.name }).join(", ") + "'s. Each one from another machine says where it is; it is marked normal there."
                 }
                 Label {
                     visible: (page.report.notSharing || []).length > 0
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: (page.report.notSharing || []).join(", ") + ((page.report.notSharing || []).length === 1 ? " doesn't share its usage history, so its findings stay there. Switch on Share Usage History in its" : " don't share their usage history, so their findings stay there. Switch on Share Usage History in their") + " Tokenmeter settings to see them here."
                 }
             }
@@ -204,7 +205,7 @@ Flickable {
                 spacing: 8
                 Label { text: "Still Learning Their Normal"; font.bold: true }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: "A model is judged only against its own history. Until it has enough, nothing about it is called unusual."
                 }
                 Repeater {
@@ -212,11 +213,11 @@ Flickable {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 10
-                        Label { text: modelData.model; font.pixelSize: 12; elide: Text.ElideMiddle; Layout.preferredWidth: 260 }
-                        Label { text: modelData.engine + " · " + modelData.server + (modelData.machine ? " · on " + modelData.machine : ""); font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Label { text: modelData.model; font.pixelSize: Look.px(12); elide: Text.ElideMiddle; Layout.preferredWidth: 260 }
+                        Label { text: modelData.engine + " · " + modelData.server + (modelData.machine ? " · on " + modelData.machine : ""); font.pixelSize: Look.px(11); opacity: Look.dim(0.6); Layout.fillWidth: true; elide: Text.ElideRight }
                         Label {
                             text: modelData.requests + " of " + modelData.needRequests + " requests · " + modelData.days.toFixed(1) + " of " + modelData.needDays.toFixed(0) + " days"
-                            font.pixelSize: 11; font.family: "monospace"; opacity: 0.7
+                            font.pixelSize: Look.px(11); font.family: "monospace"; opacity: Look.dim(0.7)
                         }
                         Meter {
                             Layout.preferredWidth: 80
@@ -245,11 +246,11 @@ Flickable {
                             text: modelData.state === "normal" ? "Marked normal" : "Resolved"
                             color: modelData.state === "normal" ? palette.text : page.tones.green
                             opacity: modelData.state === "normal" ? 0.6 : 1
-                            font.pixelSize: 11; font.weight: Font.DemiBold; Layout.preferredWidth: 100
+                            font.pixelSize: Look.px(11); font.weight: Font.DemiBold; Layout.preferredWidth: 100
                         }
-                        Label { text: modelData.title; font.pixelSize: 12 }
-                        Label { text: [modelData.model, modelData.engine, modelData.server, modelData.machine ? "on " + modelData.machine : ""].filter(function (s) { return !!s }).join(" · "); font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Label { text: page.lasted(modelData); font.pixelSize: 11; opacity: 0.6 }
+                        Label { text: modelData.title; font.pixelSize: Look.px(12) }
+                        Label { text: [modelData.model, modelData.engine, modelData.server, modelData.machine ? "on " + modelData.machine : ""].filter(function (s) { return !!s }).join(" · "); font.pixelSize: Look.px(11); opacity: Look.dim(0.6); Layout.fillWidth: true; elide: Text.ElideRight }
+                        Label { text: page.lasted(modelData); font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                     }
                 }
             }
@@ -258,7 +259,7 @@ Flickable {
         // MARK: Forecasts: what is likely to happen next, and how far each kind has been right.
         Label {
             visible: page.tab === "forecasts"
-            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.7
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
             text: "What is likely to happen next. Every item here is a prediction, not an engine-reported fact."
         }
         Card {
@@ -268,20 +269,20 @@ Flickable {
                 width: parent.width
                 spacing: 8
                 Label { text: "Track Record"; font.bold: true }
-                Label { text: "How past forecasts turned out on each machine, last 30 days"; font.pixelSize: 11; opacity: 0.6 }
+                Label { text: "How past forecasts turned out on each machine, last 30 days"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 Label {
                     visible: page.record.length === 0
                     text: "No forecast has come due yet. Each is scored when its time comes, and a kind notifies only once most of its forecasts held."
-                    font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    font.pixelSize: Look.px(11); wrapMode: Text.Wrap; Layout.fillWidth: true
                 }
                 Repeater {
                     model: page.record
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 12
-                        Label { text: modelData.label + (modelData.machine ? " · " + modelData.machine : ""); font.pixelSize: 12; Layout.preferredWidth: 260; elide: Text.ElideRight }
-                        Label { text: modelData.held + " of " + modelData.scored + " held"; font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 130 }
-                        Label { text: modelData.note; font.pixelSize: 11; color: page.toneColor(modelData.tone); Layout.fillWidth: true }
+                        Label { text: modelData.label + (modelData.machine ? " · " + modelData.machine : ""); font.pixelSize: Look.px(12); Layout.preferredWidth: 260; elide: Text.ElideRight }
+                        Label { text: modelData.held + " of " + modelData.scored + " held"; font.pixelSize: Look.px(12); font.family: "monospace"; Layout.preferredWidth: 130 }
+                        Label { text: modelData.note; font.pixelSize: Look.px(11); color: page.toneColor(modelData.tone); Layout.fillWidth: true }
                     }
                 }
             }
@@ -291,10 +292,10 @@ Flickable {
             visible: page.tab === "forecasts" && page.forecasts.length === 0
             Column {
                 width: parent.width; spacing: 6; topPadding: 18; bottomPadding: 18
-                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Nothing Forecast"; font.pixelSize: 16; font.bold: true }
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Nothing Forecast"; font.pixelSize: Look.px(16); font.bold: true }
                 Label {
                     width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
-                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                     text: "Nothing is heading for a limit within the hour, and no slow trend stands out over the last two weeks."
                 }
             }
@@ -305,14 +306,14 @@ Flickable {
         }
         Label {
             visible: page.tab === "forecasts" && (page.forecastReport.notForecast || []).length > 0
-            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
             text: "Not forecast: " + (page.forecastReport.notForecast || []).join("; ") + "."
         }
 
         // MARK: Visibility: how much of each engine Tokenmeter can see, and what would show more.
         Label {
             visible: page.tab === "visibility"
-            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.7
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
             text: "How much of each engine Tokenmeter can actually see, and what would let it see more."
         }
         Card {
@@ -324,24 +325,24 @@ Flickable {
                 Label { text: "Telemetry Coverage Across the Fleet"; font.bold: true }
                 Label {
                     text: (page.visibilityReport.engines || 0) + " engine" + (page.visibilityReport.engines === 1 ? "" : "s") + " on " + (page.visibilityReport.machines || 0) + " machine" + (page.visibilityReport.machines === 1 ? "" : "s")
-                    font.pixelSize: 11; opacity: 0.6
+                    font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                 }
                 Label {
                     visible: (page.visibilityReport.rows || []).length === 0
                     text: "No engine is running. Each one shows here once it answers."
-                    font.pixelSize: 12; opacity: 0.7
+                    font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
                 }
                 // The header, laid out like the rows below so the columns line up.
                 RowLayout {
                     visible: (page.visibilityReport.rows || []).length > 0
                     Layout.fillWidth: true
                     spacing: 12
-                    Label { text: "Engine"; font.pixelSize: 11; opacity: 0.6; Layout.fillWidth: true }
+                    Label { text: "Engine"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); Layout.fillWidth: true }
                     Repeater {
                         model: ["Request activity", "Throughput", "Latency", "Queue", "Memory", "Cache", "Hardware"]
-                        Label { text: modelData; font.pixelSize: 11; opacity: 0.6; Layout.preferredWidth: 78; wrapMode: Text.Wrap }
+                        Label { text: modelData; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); Layout.preferredWidth: 78; wrapMode: Text.Wrap }
                     }
-                    Label { text: "Visible"; font.pixelSize: 11; opacity: 0.6; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
+                    Label { text: "Visible"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
                 }
                 Repeater {
                     model: page.visibilityReport.rows || []
@@ -351,15 +352,15 @@ Flickable {
                         ColumnLayout {
                             spacing: 0
                             Layout.fillWidth: true
-                            Label { text: modelData.engine; font.pixelSize: 12; font.weight: Font.DemiBold }
-                            Label { text: modelData.place; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Label { text: modelData.engine; font.pixelSize: Look.px(12); font.weight: Font.DemiBold }
+                            Label { text: modelData.place; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); elide: Text.ElideRight; Layout.fillWidth: true }
                         }
                         Repeater {
                             model: modelData.cells
                             Label {
                                 Layout.preferredWidth: 78
                                 text: modelData.label
-                                font.pixelSize: 11
+                                font.pixelSize: Look.px(11)
                                 font.weight: modelData.state === "none" || modelData.state === "notApplicable" ? Font.Normal : Font.DemiBold
                                 font.underline: modelData.state === "switchable"
                                 color: page.cellColor(modelData.state)
@@ -370,7 +371,7 @@ Flickable {
                                 ToolTip.text: modelData.group + ": " + modelData.detail
                             }
                         }
-                        Label { text: modelData.visible + " of " + modelData.applicable; font.pixelSize: 12; font.family: "monospace"; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
+                        Label { text: modelData.visible + " of " + modelData.applicable; font.pixelSize: Look.px(12); font.family: "monospace"; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
                     }
                 }
                 Flow {
@@ -383,7 +384,7 @@ Flickable {
                         Label {
                             text: "<b>" + modelData.t + "</b> " + modelData.d
                             textFormat: Text.StyledText
-                            font.pixelSize: 10; color: page.cellColor(modelData.s)
+                            font.pixelSize: Look.px(10); color: page.cellColor(modelData.s)
                         }
                     }
                 }
@@ -396,7 +397,7 @@ Flickable {
                 width: parent.width
                 spacing: 8
                 Label { text: "Unlock More"; font.bold: true }
-                Label { text: "A step for each engine in the table, on every machine, ordered by how much each one shows. Tokenmeter does not take them for you."; font.pixelSize: 11; opacity: 0.6; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                Label { text: "A step for each engine in the table, on every machine, ordered by how much each one shows. Tokenmeter does not take them for you."; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); wrapMode: Text.Wrap; Layout.fillWidth: true }
                 Repeater {
                     model: page.visibilityReport.unlocks || []
                     RowLayout {
@@ -405,11 +406,11 @@ Flickable {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 1
-                            Label { visible: !!modelData.engine; text: (modelData.engine || "") + " · " + (modelData.place || ""); font.pixelSize: 11; opacity: 0.6; elide: Text.ElideRight; Layout.fillWidth: true }
-                            Label { text: modelData.step; font.pixelSize: 12; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                            Label { text: modelData.gain; font.pixelSize: 11; opacity: 0.7; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            Label { visible: !!modelData.engine; text: (modelData.engine || "") + " · " + (modelData.place || ""); font.pixelSize: Look.px(11); opacity: Look.dim(0.6); elide: Text.ElideRight; Layout.fillWidth: true }
+                            Label { text: modelData.step; font.pixelSize: Look.px(12); font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            Label { text: modelData.gain; font.pixelSize: Look.px(11); opacity: Look.dim(0.7); wrapMode: Text.Wrap; Layout.fillWidth: true }
                         }
-                        Label { text: modelData.enables; font.pixelSize: 11; color: modelData.weight > 0 || !modelData.engine ? page.tones.blue : page.tones.grey; Layout.alignment: Qt.AlignTop }
+                        Label { text: modelData.enables; font.pixelSize: Look.px(11); color: modelData.weight > 0 || !modelData.engine ? page.tones.blue : page.tones.grey; Layout.alignment: Qt.AlignTop }
                     }
                 }
             }
@@ -423,10 +424,10 @@ Flickable {
                 Label { text: "Never Visible"; font.bold: true }
                 Repeater {
                     model: page.visibilityReport.never || []
-                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; text: "•  " + modelData + "." }
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); text: "•  " + modelData + "." }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: "No setting changes that. Findings that need them stay off for those engines and are never shown as zero."
                 }
             }
@@ -448,7 +449,7 @@ Flickable {
                 }
             }
             Item { Layout.fillWidth: true }
-            Label { text: "Keep"; font.pixelSize: 11; opacity: 0.6; rightPadding: 8 }
+            Label { text: "Keep"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); rightPadding: 8 }
             ComboBox {
                 readonly property var choices: page.history.choices || [30, 90, 180, 365]
                 model: choices.map(function (d) { return d === 365 ? "1 year" : d + " days" })
@@ -463,10 +464,10 @@ Flickable {
             visible: page.tab === "history" && page.historyEvents.length === 0
             Column {
                 width: parent.width; spacing: 6; topPadding: 18; bottomPadding: 18
-                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Nothing Yet"; font.pixelSize: 16; font.bold: true }
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Nothing Yet"; font.pixelSize: Look.px(16); font.bold: true }
                 Label {
                     width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
-                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                     text: "Findings and changes (restarts, new versions and context sizes, models loaded for the first time, machines that stop answering) show here as they happen."
                 }
             }
@@ -486,7 +487,7 @@ Flickable {
                             spacing: 10
                             Label {
                                 text: new Date(modelData.time).toLocaleTimeString(Qt.locale(), "HH:mm")
-                                font.pixelSize: 11; font.family: "monospace"; opacity: 0.6
+                                font.pixelSize: Look.px(11); font.family: "monospace"; opacity: Look.dim(0.6)
                                 Layout.alignment: Qt.AlignTop; Layout.topMargin: 2
                             }
                             // The tag never wraps: its box is as wide as its words.
@@ -498,7 +499,7 @@ Flickable {
                                     readonly property color tint: page.toneColor(modelData.tone)
                                     radius: 9; color: Qt.rgba(tint.r, tint.g, tint.b, 0.18)
                                     width: Math.min(104, tag.implicitWidth + 14); height: tag.implicitHeight + 4
-                                    Label { id: tag; anchors.centerIn: parent; text: modelData.tag; color: pill.tint; font.pixelSize: 10; font.weight: Font.DemiBold; elide: Text.ElideRight; width: Math.min(implicitWidth, 90) }
+                                    Label { id: tag; anchors.centerIn: parent; text: modelData.tag; color: pill.tint; font.pixelSize: Look.px(10); font.weight: Font.DemiBold; elide: Text.ElideRight; width: Math.min(implicitWidth, 90) }
                                 }
                             }
                             ColumnLayout {
@@ -509,13 +510,13 @@ Flickable {
                                     id: line
                                     Layout.fillWidth: true
                                     implicitHeight: title.implicitHeight
-                                    Label { id: title; text: modelData.title; font.pixelSize: 12; font.weight: Font.Medium; elide: Text.ElideRight; width: Math.min(implicitWidth, line.width * 0.7) }
+                                    Label { id: title; text: modelData.title; font.pixelSize: Look.px(12); font.weight: Font.Medium; elide: Text.ElideRight; width: Math.min(implicitWidth, line.width * 0.7) }
                                     Label {
                                         x: title.width + 8; width: Math.max(0, line.width - x); anchors.baseline: title.baseline
-                                        text: modelData.subject; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideRight
+                                        text: modelData.subject; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); elide: Text.ElideRight
                                     }
                                 }
-                                Label { text: modelData.detail; font.pixelSize: 11; opacity: 0.75; wrapMode: Text.Wrap; Layout.fillWidth: true; visible: text !== "" }
+                                Label { text: modelData.detail; font.pixelSize: Look.px(11); opacity: Look.dim(0.75); wrapMode: Text.Wrap; Layout.fillWidth: true; visible: text !== "" }
                             }
                             // How the change is known, as everywhere: the grade's dot, its meaning on hover.
                             GradeMark {

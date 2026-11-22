@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // What the window shows in place of its pages while the tokenmeter service isn't running: every page shows what the
 // service reports, so without it they are empty. It says so, offers to start it (with Start It When I Log In), and
@@ -115,7 +116,7 @@ Rectangle {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: "The Tokenmeter service isn't running"
-                font.pixelSize: 20; font.weight: Font.DemiBold
+                font.pixelSize: Look.px(20); font.weight: Font.DemiBold
             }
             Label {
                 Layout.fillWidth: true
@@ -187,7 +188,7 @@ Rectangle {
                 spacing: 8
                 Label {
                     Layout.fillWidth: true
-                    font.pixelSize: 11; color: Format.room.muted
+                    font.pixelSize: Look.px(11); color: Format.room.muted
                     text: stopped.lastLine === "" ? "ITS LOG"
                         : "WHY IT STOPPED · the last line of its log" + (stopped.lastTime ? ", " + stopped.lastTime : "")
                 }
@@ -206,7 +207,7 @@ Rectangle {
                             id: logText
                             width: parent.width
                             wrapMode: Text.WrapAnywhere
-                            font.family: "monospace"; font.pixelSize: 12
+                            font.family: "monospace"; font.pixelSize: Look.px(12)
                             color: stopped.lastLine === "" ? Format.room.muted : Format.room.ink
                             text: stopped.lastLine === ""
                                 ? "Nothing in it yet: it hasn't run since " + (stopped.control && stopped.control.method === "direct" ? "it was installed." : "you logged in.")

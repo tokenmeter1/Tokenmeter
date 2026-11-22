@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Fusion as F
 import "../Format.js" as Format
+import "../Look"
 
 // A Machine Room check box: a rounded square that fills with the Room's blue when ticked.
 F.CheckBox {
@@ -18,7 +19,7 @@ F.CheckBox {
             anchors.centerIn: parent
             visible: control.checkState !== Qt.Unchecked
             text: control.checkState === Qt.PartiallyChecked ? "–" : "✓"
-            color: control.room.onAccent; font.pixelSize: 11; font.bold: true
+            color: control.room.onAccent; font.pixelSize: Look.px(11); font.bold: true
         }
     }
 }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // An engine's figures one per line: the grade's dot or the reason's dash, the figure, the grade or reason in its
 // colour, and where it comes from or what to switch on. Figures with nothing to report are left out. `compact`
@@ -40,17 +41,17 @@ ColumnLayout {
                     ConfidenceDot { anchors.centerIn: parent; figure: line.p; name: modelData.label; size: 9; visible: line.known }
                     Rectangle { anchors.centerIn: parent; visible: !line.known; width: 10; height: 2.5; radius: 1.25; color: line.reason.color }
                 }
-                Label { text: modelData.label; font.pixelSize: 12; Layout.preferredWidth: 150; elide: Text.ElideRight }
+                Label { text: modelData.label; font.pixelSize: Look.px(12); Layout.preferredWidth: 150; elide: Text.ElideRight }
                 Label {
                     Layout.preferredWidth: 130; Layout.fillWidth: list.compact
                     text: line.known ? (list.grades[line.p.grade] || list.grades.unknown).label : line.reason.label
                     color: line.known ? (list.grades[line.p.grade] || list.grades.unknown).word : line.reason.color
-                    font.pixelSize: 12; font.weight: Font.DemiBold
+                    font.pixelSize: Look.px(12); font.weight: Font.DemiBold
                     font.underline: !line.known && !!line.reason.link
                 }
                 Label {
                     visible: !list.compact
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.7
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.7)
                     text: line.note
                 }
             }
@@ -62,7 +63,7 @@ ColumnLayout {
                 x: parent.width + 8
                 y: (parent.height - height) / 2
                 width: Math.min(implicitWidth, 300)
-                contentItem: Label { text: line.note; wrapMode: Text.Wrap; font.pixelSize: 11; color: palette.toolTipText }
+                contentItem: Label { text: line.note; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); color: palette.toolTipText }
             }
         }
     }

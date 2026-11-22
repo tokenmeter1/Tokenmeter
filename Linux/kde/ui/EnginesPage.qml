@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // The servers added by hand. Servers on this computer's usual ports are found without being added.
 Flickable {
@@ -32,9 +33,9 @@ Flickable {
             ColumnLayout {
                 spacing: 2
                 Layout.fillWidth: true
-                Label { text: "Engines"; font.pixelSize: 26; font.bold: true }
+                Label { text: "Engines"; font.pixelSize: Look.px(26); font.bold: true }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                     text: "llama.cpp, Ollama, vLLM, SGLang, TensorRT-LLM, LM Studio, Lemonade, the LiteLLM proxy, NInfer, Adamant, Basalt and Strata on this computer show on the Monitor by themselves, on their usual ports. Add a server here when it uses another port, runs on another machine, or needs an API key."
                 }
             }
@@ -45,7 +46,7 @@ Flickable {
             Layout.fillWidth: true
             visible: backend.engines.length === 0 && (backend.sharedEngines.length === 0 || !backend.connected)
             Label {
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.7
+                width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: Look.dim(0.7)
                 topPadding: 18; bottomPadding: 18
                 visible: !backend.connected
                 text: "The Tokenmeter service isn't running, so engines can't be listed."
@@ -78,7 +79,7 @@ Flickable {
                         spacing: 2
                         Label { text: modelData.name; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
                         Label {
-                            Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 11; opacity: 0.6
+                            Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                             property var kind: backend.kinds.find(function (k) { return k.id === modelData.kind })
                             text: (kind ? kind.name : modelData.kind) + "  ·  " + modelData.server + ":" + modelData.port
                                   + (modelData.hasAPIKey ? "  ·  API key saved" : "")
@@ -97,11 +98,11 @@ Flickable {
         Label {
             visible: backend.sharedEngines.length > 0
             Layout.fillWidth: true; Layout.topMargin: 8; wrapMode: Text.Wrap
-            text: "From Other Machines"; font.pixelSize: 15; font.bold: true
+            text: "From Other Machines"; font.pixelSize: Look.px(15); font.bold: true
         }
         Label {
             visible: backend.sharedEngines.length > 0
-            Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6; font.pixelSize: 12
+            Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6); font.pixelSize: Look.px(12)
             text: "Engines saved on the machines added under Other Machines in Settings. They are edited and removed on the machine they are saved on."
         }
         Repeater {
@@ -126,7 +127,7 @@ Flickable {
                             Item { Layout.fillWidth: true }
                         }
                         Label {
-                            Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 11; opacity: 0.6
+                            Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                             text: modelData.engine.kindName + "  ·  " + modelData.address + "  ·  from " + modelData.machineName + "’s Tokenmeter"
                                   + (!modelData.online ? "  ·  no answer" : remote.live && remote.live.status === "online" ? "  ·  " + remote.live.model : "")
                         }
@@ -145,7 +146,7 @@ Flickable {
         modal: true
         title: engine ? "Remove “" + engine.name + "”?" : ""
         standardButtons: Dialog.Ok | Dialog.Cancel
-        Label { text: "Its usage history is kept."; opacity: 0.7 }
+        Label { text: "Its usage history is kept."; opacity: Look.dim(0.7) }
         onAccepted: backend.deleteEngine(engine.id, null)
     }
 }

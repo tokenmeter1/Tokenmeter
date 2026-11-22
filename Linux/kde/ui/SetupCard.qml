@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // Getting set up: the five things that make Tokenmeter useful, at the top of the Monitor, each ticking itself off
 // once it is true, with a button to where it is done and Gizmo's line under it (see App/SetupChecklist.swift and
@@ -43,13 +44,13 @@ ColumnLayout {
                 width: parent.width
                 Label {
                     text: "Getting set up  ·  " + (setup.answer ? setup.answer.done + " of " + setup.answer.total : "")
-                    font.bold: true; font.pixelSize: 14
+                    font.bold: true; font.pixelSize: Look.px(14)
                 }
                 Item { Layout.fillWidth: true }
                 Button {
                     flat: true
                     text: "Hide"
-                    font.pixelSize: 11
+                    font.pixelSize: Look.px(11)
                     onClicked: setup.show(false)
                     ToolTip.visible: hovered
                     ToolTip.delay: 400
@@ -95,10 +96,10 @@ ColumnLayout {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
-                        Label { Layout.fillWidth: true; text: modelData.title; wrapMode: Text.Wrap; font.pixelSize: 13 }
+                        Label { Layout.fillWidth: true; text: modelData.title; wrapMode: Text.Wrap; font.pixelSize: Look.px(13) }
                         Label {
                             Layout.fillWidth: true; text: modelData.detail; visible: text !== ""
-                            wrapMode: Text.Wrap; font.pixelSize: 11; color: setup.room.muted
+                            wrapMode: Text.Wrap; font.pixelSize: Look.px(11); color: setup.room.muted
                         }
                     }
                     Button {
@@ -138,8 +139,8 @@ ColumnLayout {
             id: said
             anchors { left: avatar.right; leftMargin: 10; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
             spacing: 2
-            Label { text: "GIZMO"; color: setup.tones.green; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.8 }
-            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 13; text: setup.answer ? setup.answer.gizmo : "" }
+            Label { text: "GIZMO"; color: setup.tones.green; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.8 }
+            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(13); text: setup.answer ? setup.answer.gizmo : "" }
         }
     }
 }

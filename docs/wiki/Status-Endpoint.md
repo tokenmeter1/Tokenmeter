@@ -19,6 +19,8 @@ It listens on `http://127.0.0.1:7733`:
 | `GET /agents/setup.py`, `GET /agents/kit` | The agent setup script and reporters, with the agents' key, for [an agent on a VM or another computer](Coding-Agents.md#agents-somewhere-else) |
 | `GET /setup`, `POST /setup` | On Linux, the Monitor's Getting set up checklist: its five steps, how many are done, whether it shows and Gizmo's line. `POST` `{"shown": false}` hides it, `{"shown": true}` brings it back |
 | `GET /palette?q=` | On Linux, the command palette's matches for what was typed: models, machines, actions, pages and settings, best first in each section |
+| `GET /empty` | On Linux, what each page says when it is empty (`monitor`, `usage`, `performance`, `sessions`, `dig`, `engines`): a title, a text and the buttons, as command palette actions |
+| `POST /proxies/port` | On Linux, moves a proxy to another listen port: `{"id": …, "listenPort": 9001}`. `GET /proxies` gives a proxy that can't listen its `problem`, and `freePort` and `freeAction` when another port would do |
 | `GET /settings/search?q=` | On Linux, Settings' search field: the settings matching what was typed, best first, each with its part and section |
 | `POST /mcp` | Tokenmeter's [MCP server](MCP-Server.md) for coding agents, to programs on this machine only |
 

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "CampusPainter.js" as Painter
+import "Look"
 
 // The Machine Room's Performance lens: one measure per panel, so buildings and machines compare on a shared
 // scale. The service works the panels out (RoomMeasures in App/RoomLenses.swift): how full each bar is, the
@@ -29,15 +30,15 @@ Rectangle {
         id: body
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
         spacing: 0
-        Label { text: "Performance"; color: lens.colors.ink; font.pixelSize: 16; font.weight: Font.Bold; bottomPadding: 6 }
+        Label { text: "Performance"; color: lens.colors.ink; font.pixelSize: Look.px(16); font.weight: Font.Bold; bottomPadding: 6 }
         Label {
             width: Math.min(parent.width, 620); wrapMode: Text.Wrap; bottomPadding: 14
-            color: lens.colors.muted; font.pixelSize: 13
+            color: lens.colors.muted; font.pixelSize: Look.px(13)
             text: "One measure per panel, so buildings compare on a shared scale. A figure an engine does not report is named, not drawn as zero."
         }
         Label {
             visible: lens.empty
-            text: "No engine is running yet."; color: lens.colors.muted; font.pixelSize: 12
+            text: "No engine is running yet."; color: lens.colors.muted; font.pixelSize: Look.px(12)
         }
         GridLayout {
             id: grid
@@ -55,7 +56,7 @@ Rectangle {
                     spacing: 0
                     Label {
                         text: modelData.title.toUpperCase(); bottomPadding: 8
-                        color: lens.colors.muted; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1
+                        color: lens.colors.muted; font.pixelSize: Look.px(11); font.weight: Font.DemiBold; font.letterSpacing: 1
                     }
                     Repeater {
                         model: modelData.bars
@@ -68,7 +69,7 @@ Rectangle {
                             Label {
                                 width: row.nameWidth - 10; anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.name; elide: Text.ElideMiddle
-                                color: lens.colors.ink; font.pixelSize: 12
+                                color: lens.colors.ink; font.pixelSize: Look.px(12)
                             }
                             // The bar, on its panel's scale: never so short that it can't be seen.
                             Rectangle {
@@ -84,14 +85,14 @@ Rectangle {
                             Label {
                                 visible: row.known
                                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                text: modelData.text; color: lens.colors.ink; font.pixelSize: 12
+                                text: modelData.text; color: lens.colors.ink; font.pixelSize: Look.px(12)
                             }
                             // No figure: the reason, where the bar would be.
                             Label {
                                 visible: !row.known
                                 x: row.nameWidth; width: row.width - row.nameWidth; anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.text; elide: Text.ElideRight
-                                color: lens.colors.muted; font.pixelSize: 11
+                                color: lens.colors.muted; font.pixelSize: Look.px(11)
                             }
                             HoverHandler { id: hover }
                             ToolTip.visible: hover.hovered && modelData.tip !== ""
@@ -106,7 +107,7 @@ Rectangle {
             visible: !lens.empty
             topPadding: 18
             text: "These are the figures of this moment and the last hour. Open Performance for the history."
-            color: link.containsMouse ? lens.colors.ink : lens.colors.muted; font.pixelSize: 12
+            color: link.containsMouse ? lens.colors.ink : lens.colors.muted; font.pixelSize: Look.px(12)
             MouseArea {
                 id: link
                 anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

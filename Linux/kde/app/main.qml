@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../ui"
 import "../ui/Format.js" as Format
+import "../ui/Look"
 
 // The Tokenmeter window: a sidebar of pages and saved engines, like the Mac app's. It shows what the tokenmeter
 // service reports, so the service must be running (see Linux/README.md).
@@ -13,6 +14,8 @@ ApplicationWindow {
     // Shown once it has been given back the size and place it was left at (see `place` below).
     visible: false
     title: "Tokenmeter"
+    // Text with no size of its own follows the desktop's font at the chosen text size (Settings › General).
+    font.pointSize: (Qt.application.font.pointSize > 0 ? Qt.application.font.pointSize : 10) * Look.scale
 
     // Every page wears the Machine Room's colours, whatever the desktop's theme: the window hands them to every
     // control as its palette, and pages that colour themselves from `palette` follow.
@@ -240,7 +243,7 @@ ApplicationWindow {
         y: parent ? parent.height - height - 24 : 0
         width: words.implicitWidth + 28; height: 32; radius: 8
         color: window.room.raised; border.color: window.room.line
-        Label { id: words; anchors.centerIn: parent; color: window.room.ink; font.pixelSize: 12 }
+        Label { id: words; anchors.centerIn: parent; color: window.room.ink; font.pixelSize: Look.px(12) }
         Timer { id: hideToast; interval: 2200; onTriggered: toast.opacity = 0 }
     }
 
@@ -297,7 +300,7 @@ ApplicationWindow {
                         anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
                         radius: height / 2; height: 16; width: Math.max(16, badge.implicitWidth + 10)
                         color: Format.tones(palette.window).amber
-                        Label { id: badge; anchors.centerIn: parent; text: parent.count; font.pixelSize: 10; font.weight: Font.DemiBold; color: Format.tones(palette.window).onTone }
+                        Label { id: badge; anchors.centerIn: parent; text: parent.count; font.pixelSize: Look.px(10); font.weight: Font.DemiBold; color: Format.tones(palette.window).onTone }
                     }
                 }
                 SidebarRow { Layout.fillWidth: true; page: "usage"; glyph: "usage"; text: "Usage" }
@@ -308,7 +311,7 @@ ApplicationWindow {
                 SidebarRow { Layout.fillWidth: true; page: "gizmo"; glyph: "gizmo"; text: "Gizmo" }
 
                 Label {
-                    text: "ENGINES"; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
+                    text: "ENGINES"; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
                     Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
                     visible: backend.engines.length + backend.sharedEngines.length > 0
                 }
@@ -332,7 +335,7 @@ ApplicationWindow {
                 }
                 // This computer first, then the machines added under Other Machines, each with whether it answers.
                 Label {
-                    text: "SERVERS"; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
+                    text: "SERVERS"; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
                     Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
                 }
                 Repeater {
@@ -353,7 +356,7 @@ ApplicationWindow {
                 }
                 // Last, like the Mac's App section: managing engines, the coding agents, then Settings.
                 Label {
-                    text: "APP"; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
+                    text: "APP"; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
                     Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
                 }
                 SidebarRow { Layout.fillWidth: true; page: "engines"; glyph: "engines"; text: "Engines" }
@@ -372,14 +375,14 @@ ApplicationWindow {
                     ColumnLayout {
                         spacing: 1
                         Label {
-                            Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 11; font.weight: Font.Medium
+                            Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(11); font.weight: Font.Medium
                             readonly property var up: parent.parent.up
                             text: !backend.connected ? "Service Not Running"
                                 : up.length === 1 ? up[0].model + (up[0].machine ? " on " + up[0].machine : "")
                                 : up.length === 0 ? "No Server Running" : up.length + " Servers Online"
                         }
                         Label {
-                            font.pixelSize: 10; opacity: 0.6
+                            font.pixelSize: Look.px(10); opacity: Look.dim(0.6)
                             readonly property var up: parent.parent.up
                             text: up.length === 0 ? "Watching for servers"
                                 : up.reduce(function (sum, s) { return sum + s.tps }, 0).toFixed(1) + " tok/s"
@@ -394,7 +397,7 @@ ApplicationWindow {
                     spacing: 6
                     Label {
                         Layout.fillWidth: true
-                        font.pixelSize: 10; color: window.room.muted
+                        font.pixelSize: Look.px(10); color: window.room.muted
                         text: backend.snapshot && backend.snapshot.version ? "Tokenmeter " + backend.snapshot.version : ""
                     }
                     ToolButton {
@@ -409,7 +412,7 @@ ApplicationWindow {
                         contentItem: RowLayout {
                             spacing: 6
                             SidebarIcon { name: "search"; color: searchGlass.hovered ? window.room.ink : window.room.accent; Layout.preferredWidth: 14; Layout.preferredHeight: 14 }
-                            Label { text: "Ctrl K"; font.pixelSize: 10; color: window.room.muted }
+                            Label { text: "Ctrl K"; font.pixelSize: Look.px(10); color: window.room.muted }
                         }
                         background: Rectangle {
                             radius: 6

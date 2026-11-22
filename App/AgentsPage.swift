@@ -6,7 +6,7 @@ struct AgentsPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Agents").font(.system(size: 28, weight: .bold))
+                Text("Agents").font(.system(size: TextLook.pt(28), weight: .bold))
                 Text("Coding agents that tell Tokenmeter who is calling your servers.")
                     .foregroundStyle(.secondary)
             }

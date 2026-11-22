@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // One machine of the Servers section: this computer, or another one added under Other Machines, from the
 // figures its Tokenmeter reports (`GET /server`). Power, processor, graphics, memory, thermals, disk and network,
@@ -172,10 +173,10 @@ Flickable {
                 Label {
                     Layout.fillWidth: true; elide: Text.ElideRight
                     text: page.serverId === "here" ? "This PC" : (page.report ? page.report.name : page.serverId)
-                    font.pixelSize: 26; font.bold: true
+                    font.pixelSize: Look.px(26); font.bold: true
                 }
                 Label {
-                    Layout.fillWidth: true; elide: Text.ElideRight; opacity: 0.6
+                    Layout.fillWidth: true; elide: Text.ElideRight; opacity: Look.dim(0.6)
                     text: [page.serverId === "here" && page.report ? page.report.name : "", page.info.chip || "", page.info.os || "",
                            page.serverId !== "here" ? page.serverId : ""].filter(function (s) { return s !== "" }).join("  ·  ")
                 }
@@ -183,7 +184,7 @@ Flickable {
             Rectangle {
                 radius: height / 2; color: page.live ? page.tones.green : page.tones.grey
                 implicitWidth: pill.implicitWidth + 18; implicitHeight: pill.implicitHeight + 6
-                Label { id: pill; anchors.centerIn: parent; color: page.tones.onTone; font.pixelSize: 11; font.weight: Font.DemiBold
+                Label { id: pill; anchors.centerIn: parent; color: page.tones.onTone; font.pixelSize: Look.px(11); font.weight: Font.DemiBold
                         text: page.report === null ? "Waiting" : page.report.online ? "Online" : "No Answer" }
             }
         }
@@ -195,12 +196,12 @@ Flickable {
             Column {
                 width: parent.width; spacing: 6; topPadding: 22; bottomPadding: 22
                 Label {
-                    anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: 18; font.bold: true
+                    anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: Look.px(18); font.bold: true
                     text: page.report === null ? "Waiting for the Service" : !page.report.online ? "No Answer" : "No Machine Figures"
                 }
                 Label {
                     width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
-                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                     text: page.report === null ? "The Tokenmeter service hasn't answered yet."
                         : !page.report.online ? (page.report.seen ? "No answer from " + page.serverId + " since " + Format.clock(Date.parse(page.report.seen) / 1000) + "."
                                                                    : "Nothing from " + page.serverId + " yet. On that machine, switch on \"Let Other Machines Read It\" in Tokenmeter's settings.")
@@ -228,7 +229,7 @@ Flickable {
             Item { Layout.fillWidth: true }
             Label {
                 visible: page.info.bootedAt !== undefined
-                text: "Up " + page.since(page.info.bootedAt); font.pixelSize: 11; opacity: 0.6; rightPadding: 6
+                text: "Up " + page.since(page.info.bootedAt); font.pixelSize: Look.px(11); opacity: Look.dim(0.6); rightPadding: 6
             }
         }
 
@@ -254,9 +255,9 @@ Flickable {
                     padding: 14
                     Column {
                         width: parent.width; spacing: 3
-                        Label { text: modelData.title; font.pixelSize: 11; opacity: 0.6 }
-                        Label { text: modelData.value; font.pixelSize: 20; font.weight: Font.DemiBold; font.family: "monospace" }
-                        Label { width: parent.width; text: modelData.detail; font.pixelSize: 10; opacity: 0.55; elide: Text.ElideRight }
+                        Label { text: modelData.title; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                        Label { text: modelData.value; font.pixelSize: Look.px(20); font.weight: Font.DemiBold; font.family: "monospace" }
+                        Label { width: parent.width; text: modelData.detail; font.pixelSize: Look.px(10); opacity: Look.dim(0.55); elide: Text.ElideRight }
                     }
                 }
             }
@@ -271,16 +272,16 @@ Flickable {
                 width: parent.width; spacing: 12
                 RowLayout {
                     Layout.fillWidth: true; spacing: 8
-                    Label { text: "Why Is It Slow?"; font.bold: true; font.pixelSize: 14 }
+                    Label { text: "Why Is It Slow?"; font.bold: true; font.pixelSize: Look.px(14) }
                     Item { Layout.fillWidth: true }
                     Button {
-                        text: "Dig Deeper"; font.pixelSize: 12
+                        text: "Dig Deeper"; font.pixelSize: Look.px(12)
                         ToolTip.text: "Pick a slow request and see where its time went"
                         ToolTip.visible: hovered
                         onClicked: page.digRequested()
                     }
                     Label {
-                        font.pixelSize: 11; opacity: 0.6
+                        font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         text: page.findings === null || page.findings.length === 0 ? "Nothing found"
                             : page.findings.length === 1 ? "1 finding" : page.findings.length + " findings"
                     }
@@ -290,7 +291,7 @@ Flickable {
                     }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.7
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
                     visible: !page.doctorFolded && page.findings !== null && page.findings.length === 0
                     text: "Nothing here is slowing inference down right now. Checked: " + (page.report ? page.report.doctorChecks || "" : "") + "."
                 }
@@ -306,16 +307,16 @@ Flickable {
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 2
                             Label {
-                                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13; font.weight: Font.DemiBold
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(13); font.weight: Font.DemiBold
                                 text: modelData.title + (modelData.subject && modelData.title.indexOf(modelData.subject) < 0 ? " · " + modelData.subject : "")
                             }
-                            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; text: modelData.evidence }
-                            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.65; text: modelData.advice }
+                            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); text: modelData.evidence }
+                            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.65); text: modelData.advice }
                         }
                         Button {
                             Layout.alignment: Qt.AlignTop
                             visible: !!modelData.lab
-                            text: "Test in Tuning Lab"; font.pixelSize: 11
+                            text: "Test in Tuning Lab"; font.pixelSize: Look.px(11)
                             ToolTip.visible: hovered; ToolTip.delay: 500
                             ToolTip.text: "Measure the server as it is, change the setting, and measure again."
                             onClicked: page.labRequested(modelData)
@@ -326,10 +327,10 @@ Flickable {
                 RowLayout {
                     Layout.fillWidth: true; spacing: 8
                     visible: !page.doctorFolded && (page.findings || []).length > 0 && page.narrators.length > 0
-                    Label { text: "In plain words, by"; font.pixelSize: 12; opacity: 0.7 }
+                    Label { text: "In plain words, by"; font.pixelSize: Look.px(12); opacity: Look.dim(0.7) }
                     ComboBox {
                         id: narratorBox
-                        Layout.preferredWidth: 280; font.pixelSize: 12
+                        Layout.preferredWidth: 280; font.pixelSize: Look.px(12)
                         model: page.narrators; textRole: "title"; valueRole: "id"
                         // Keeps the pick while the page refreshes.
                         property string picked: ""
@@ -337,14 +338,14 @@ Flickable {
                         currentIndex: Math.max(0, indexOfValue(picked !== "" ? picked : (page.report ? page.report.narrator : "")))
                     }
                     Button {
-                        text: page.explaining ? "Asking…" : "Explain"; font.pixelSize: 12
+                        text: page.explaining ? "Asking…" : "Explain"; font.pixelSize: Look.px(12)
                         enabled: !page.explaining
                         onClicked: page.explain(narratorBox.currentValue)
                     }
                     Item { Layout.fillWidth: true }
                 }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; color: page.tones.red
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); color: page.tones.red
                     visible: !page.doctorFolded && text !== ""; text: page.explainError
                 }
                 Rectangle {
@@ -356,12 +357,12 @@ Flickable {
                         id: said
                         x: 12; y: 12; width: parent.width - 24; spacing: 6
                         Label {
-                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; textFormat: Text.PlainText
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); textFormat: Text.PlainText
                             text: page.explanation ? page.explanation.text : ""
                             color: page.explanation && page.explanation.status === "failed" ? page.tones.red : palette.text
                         }
                         Label {
-                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 10; opacity: 0.55
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(10); opacity: Look.dim(0.55)
                             visible: page.explanation !== null && page.explanation.status === "done"
                             text: page.explanation ? "Written by " + page.explanation.model + " on " + page.explanation.engine
                                 + ". The findings above are what was measured; this is the model's reading of them and can be wrong."
@@ -383,9 +384,9 @@ Flickable {
                 Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
                 ColumnLayout {
                     width: parent.width; spacing: 10
-                    Label { text: "Power"; font.bold: true; font.pixelSize: 14 }
+                    Label { text: "Power"; font.bold: true; font.pixelSize: Look.px(14) }
                     Label {
-                        Layout.fillWidth: true; visible: !page.power; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        Layout.fillWidth: true; visible: !page.power; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         text: "This machine doesn't say what it draws. On Linux the processor's energy counters are usually readable by root only; Linux/README.md says how to open them."
                     }
                     RowLayout {
@@ -408,7 +409,7 @@ Flickable {
                             Row {
                                 spacing: 5
                                 Rectangle { width: 8; height: 8; radius: 4; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
-                                Label { text: modelData.name + " " + page.watts(modelData.value); font.pixelSize: 11; opacity: 0.75 }
+                                Label { text: modelData.name + " " + page.watts(modelData.value); font.pixelSize: Look.px(11); opacity: Look.dim(0.75) }
                             }
                         }
                     }
@@ -417,25 +418,25 @@ Flickable {
                         series: [page.series("Total", page.tones.slate, "watts"), page.series("CPU", page.tones.blue, "cpuWatts"), page.series("GPU", page.tones.violet, "gpuWatts")]
                         placeholder: "Collecting…"
                     }
-                    Label { text: "Energy by Day"; font.pixelSize: 11; opacity: 0.6; visible: page.power !== null }
+                    Label { text: "Energy by Day"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); visible: page.power !== null }
                     BarChart {
                         Layout.fillWidth: true; implicitHeight: 110; visible: page.power !== null
                         bars: page.weekBars; plain: true; unit: " Wh"; tint: page.tones.indigo
                     }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 6
-                        Label { text: "Electricity price"; font.pixelSize: 11; opacity: 0.6 }
+                        Label { text: "Electricity price"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                         TextField {
-                            id: currencyField; implicitWidth: 44; font.pixelSize: 11
+                            id: currencyField; implicitWidth: 44; font.pixelSize: Look.px(11)
                             text: page.report ? page.report.currency : "$"
                         }
                         TextField {
-                            id: rateField; implicitWidth: 80; font.pixelSize: 11; placeholderText: "0.30"
+                            id: rateField; implicitWidth: 80; font.pixelSize: Look.px(11); placeholderText: "0.30"
                             text: page.report && page.report.rate > 0 ? String(page.report.rate) : ""
                             validator: DoubleValidator { bottom: 0 }
                             onEditingFinished: page.backend.send("POST", "/servers", { rate: Number(text) || 0, currency: currencyField.text }, function () { page.load() })
                         }
-                        Label { text: "per kWh"; font.pixelSize: 11; opacity: 0.6 }
+                        Label { text: "per kWh"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                         Item { Layout.fillWidth: true }
                     }
                 }
@@ -446,7 +447,7 @@ Flickable {
                 Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
                 ColumnLayout {
                     width: parent.width; spacing: 10
-                    Label { text: "CPU"; font.bold: true; font.pixelSize: 14 }
+                    Label { text: "CPU"; font.bold: true; font.pixelSize: Look.px(14) }
                     RowLayout {
                         spacing: 18
                         Stat { title: "Usage"; value: page.cpu.percent !== undefined ? page.cpu.percent.toFixed(0) : "—"; unit: "%"; valueSize: 20 }
@@ -459,7 +460,7 @@ Flickable {
                         placeholder: "Collecting…"
                     }
                     Label {
-                        font.pixelSize: 11; opacity: 0.6
+                        font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         text: (page.cpu.cores || []).length + " cores"
                               + (page.info.performanceCores ? " · " + page.info.performanceCores + " performance, " + page.info.efficiencyCores + " efficiency" : "")
                     }
@@ -501,8 +502,8 @@ Flickable {
                 Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
                 ColumnLayout {
                     width: parent.width; spacing: 10
-                    Label { text: "GPU" + (page.info.gpuName ? "  ·  " + page.info.gpuName : ""); font.bold: true; font.pixelSize: 14; elide: Text.ElideRight; Layout.fillWidth: true }
-                    Label { visible: !page.gpu; text: "This machine reports no GPU figures."; font.pixelSize: 11; opacity: 0.6 }
+                    Label { text: "GPU" + (page.info.gpuName ? "  ·  " + page.info.gpuName : ""); font.bold: true; font.pixelSize: Look.px(14); elide: Text.ElideRight; Layout.fillWidth: true }
+                    Label { visible: !page.gpu; text: "This machine reports no GPU figures."; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                     RowLayout {
                         visible: page.gpu !== null
                         spacing: 18
@@ -527,7 +528,7 @@ Flickable {
                     }
                     Label {
                         visible: page.gpuCores > 0
-                        font.pixelSize: 11; opacity: 0.6
+                        font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         text: page.gpuCores + " cores" + (page.info.gpuCoreKind ? " (" + page.info.gpuCoreKind + "s)" : "")
                               + " · the GPU doesn't report each core's load, simulated"
                     }
@@ -575,12 +576,12 @@ Flickable {
                     width: parent.width; spacing: 10
                     RowLayout {
                         Layout.fillWidth: true
-                        Label { text: "Memory"; font.bold: true; font.pixelSize: 14 }
+                        Label { text: "Memory"; font.bold: true; font.pixelSize: Look.px(14) }
                         Item { Layout.fillWidth: true }
                         Rectangle {
                             radius: height / 2; color: page.pressureColor
                             implicitWidth: pressureLabel.implicitWidth + 16; implicitHeight: pressureLabel.implicitHeight + 4
-                            Label { id: pressureLabel; anchors.centerIn: parent; color: page.tones.onTone; font.pixelSize: 10; font.weight: Font.DemiBold; text: page.pressureText + " pressure" }
+                            Label { id: pressureLabel; anchors.centerIn: parent; color: page.tones.onTone; font.pixelSize: Look.px(10); font.weight: Font.DemiBold; text: page.pressureText + " pressure" }
                         }
                     }
                     RowLayout {
@@ -606,7 +607,7 @@ Flickable {
                             Row {
                                 spacing: 5
                                 Rectangle { width: 8; height: 8; radius: 4; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
-                                Label { text: modelData.name + " " + page.gb(modelData.value); font.pixelSize: 11; opacity: 0.75 }
+                                Label { text: modelData.name + " " + page.gb(modelData.value); font.pixelSize: Look.px(11); opacity: Look.dim(0.75) }
                             }
                         }
                     }
@@ -632,14 +633,14 @@ Flickable {
                     width: parent.width; spacing: 10
                     RowLayout {
                         Layout.fillWidth: true
-                        Label { text: "Thermals"; font.bold: true; font.pixelSize: 14 }
+                        Label { text: "Thermals"; font.bold: true; font.pixelSize: Look.px(14) }
                         Item { Layout.fillWidth: true }
                         Rectangle {
                             // Hidden by opacity: a RowLayout doesn't always place an item that becomes visible later.
                             opacity: page.thermals.throttling !== undefined ? 1 : 0
                             radius: height / 2; color: page.thermals.throttling ? page.tones.red : page.tones.green
                             implicitWidth: throttleLabel.implicitWidth + 16; implicitHeight: throttleLabel.implicitHeight + 4
-                            Label { id: throttleLabel; anchors.centerIn: parent; color: page.tones.onTone; font.pixelSize: 10; font.weight: Font.DemiBold
+                            Label { id: throttleLabel; anchors.centerIn: parent; color: page.tones.onTone; font.pixelSize: Look.px(10); font.weight: Font.DemiBold
                                     text: page.thermals.throttling ? "Throttling" : "Not throttling" }
                         }
                     }
@@ -650,7 +651,7 @@ Flickable {
                         Stat { title: "State"; value: page.thermals.state ? page.thermals.state.charAt(0).toUpperCase() + page.thermals.state.slice(1) : "—"; visible: page.thermals.state !== undefined }
                     }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         visible: !Format.has(page.thermals.cpu) && !Format.has(page.thermals.gpu)
                         text: "No temperature sensors can be read on this machine."
                     }
@@ -668,7 +669,7 @@ Flickable {
                 Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
                 ColumnLayout {
                     width: parent.width; spacing: 10
-                    Label { text: "Disk"; font.bold: true; font.pixelSize: 14 }
+                    Label { text: "Disk"; font.bold: true; font.pixelSize: Look.px(14) }
                     Meter {
                         Layout.fillWidth: true; visible: page.disk !== null
                         title: "Free space where your home folder is" + (page.disk ? " (" + page.disk.path + ")" : "")
@@ -697,9 +698,9 @@ Flickable {
                     width: parent.width; spacing: 12
                     RowLayout {
                         Layout.fillWidth: true
-                        Label { text: "Network"; font.bold: true; font.pixelSize: 14 }
+                        Label { text: "Network"; font.bold: true; font.pixelSize: Look.px(14) }
                         Item { Layout.fillWidth: true }
-                        Label { text: "From traffic already flowing; nothing is sent only to measure"; font.pixelSize: 11; opacity: 0.55 }
+                        Label { text: "From traffic already flowing; nothing is sent only to measure"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55) }
                     }
                     GridLayout {
                         Layout.fillWidth: true; columns: page.columns; columnSpacing: 28; rowSpacing: 14
@@ -711,7 +712,7 @@ Flickable {
                                 Stat { title: "Received"; value: page.network ? page.rate(page.network.receivedMBs) : "—"; valueSize: 20 }
                                 Stat { title: "Sent"; value: page.network ? page.rate(page.network.sentMBs) : "—"; valueSize: 20 }
                             }
-                            Label { text: "Interfaces"; font.pixelSize: 11; font.weight: Font.DemiBold; opacity: 0.7; visible: page.cards.length > 0 }
+                            Label { text: "Interfaces"; font.pixelSize: Look.px(11); font.weight: Font.DemiBold; opacity: Look.dim(0.7); visible: page.cards.length > 0 }
                             Repeater {
                                 model: page.cards
                                 Meter {
@@ -732,25 +733,25 @@ Flickable {
                         // Other machines and prefill offload
                         ColumnLayout {
                             Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; spacing: 8
-                            Label { text: "To other machines"; font.pixelSize: 11; font.weight: Font.DemiBold; opacity: 0.7 }
+                            Label { text: "To other machines"; font.pixelSize: Look.px(11); font.weight: Font.DemiBold; opacity: Look.dim(0.7) }
                             Label {
-                                visible: page.links.length === 0; font.pixelSize: 11; opacity: 0.55; wrapMode: Text.Wrap; Layout.fillWidth: true
+                                visible: page.links.length === 0; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); wrapMode: Text.Wrap; Layout.fillWidth: true
                                 text: "No calls to other machines in the last minute."
                             }
                             GridLayout {
                                 Layout.fillWidth: true; visible: page.links.length > 0
                                 columns: 4; columnSpacing: 16; rowSpacing: 5
-                                Label { text: "Machine"; font.pixelSize: 10; opacity: 0.5; Layout.fillWidth: true }
-                                Label { text: "Round trip"; font.pixelSize: 10; opacity: 0.5; Layout.alignment: Qt.AlignRight }
-                                Label { text: "Jitter"; font.pixelSize: 10; opacity: 0.5; Layout.alignment: Qt.AlignRight }
-                                Label { text: "Calls"; font.pixelSize: 10; opacity: 0.5; Layout.alignment: Qt.AlignRight }
+                                Label { text: "Machine"; font.pixelSize: Look.px(10); opacity: Look.dim(0.5); Layout.fillWidth: true }
+                                Label { text: "Round trip"; font.pixelSize: Look.px(10); opacity: Look.dim(0.5); Layout.alignment: Qt.AlignRight }
+                                Label { text: "Jitter"; font.pixelSize: Look.px(10); opacity: Look.dim(0.5); Layout.alignment: Qt.AlignRight }
+                                Label { text: "Calls"; font.pixelSize: Look.px(10); opacity: Look.dim(0.5); Layout.alignment: Qt.AlignRight }
                                 Repeater {
                                     model: page.links.length * 4
                                     Label {
                                         readonly property var row: page.links[Math.floor(index / 4)]
                                         readonly property int column: index % 4
                                         Layout.fillWidth: column === 0; Layout.alignment: column === 0 ? Qt.AlignLeft : Qt.AlignRight
-                                        elide: Text.ElideRight; font.pixelSize: 12
+                                        elide: Text.ElideRight; font.pixelSize: Look.px(12)
                                         font.family: column === 0 ? Qt.application.font.family : "monospace"
                                         color: column === 2 && row.jitterMs > row.roundTripMs ? page.tones.amber : palette.windowText
                                         text: column === 0 ? page.machineName(row.host) + (page.machineName(row.host) !== row.host ? "  (" + row.host + ")" : "")
@@ -764,7 +765,7 @@ Flickable {
                                 }
                             }
                             Label {
-                                text: "Prefill offload"; font.pixelSize: 11; font.weight: Font.DemiBold; opacity: 0.7; Layout.topMargin: 6
+                                text: "Prefill offload"; font.pixelSize: Look.px(11); font.weight: Font.DemiBold; opacity: Look.dim(0.7); Layout.topMargin: 6
                                 visible: page.helped.length > 0 || page.sending.length > 0
                             }
                             Repeater {
@@ -773,11 +774,11 @@ Flickable {
                                     Layout.fillWidth: true; spacing: 8
                                     Rectangle { width: 8; height: 8; radius: 4; color: modelData.helper.reading ? page.tones.lime : page.tones.grey }
                                     Label {
-                                        Layout.fillWidth: true; font.pixelSize: 12; elide: Text.ElideMiddle
+                                        Layout.fillWidth: true; font.pixelSize: Look.px(12); elide: Text.ElideMiddle
                                         text: (modelData.helper.reading ? "Reading prompts via " : "Helper ") + page.machineName(modelData.helper.name) + "  ·  " + modelData.model
                                     }
                                     Label {
-                                        font.pixelSize: 12; font.family: "monospace"
+                                        font.pixelSize: Look.px(12); font.family: "monospace"
                                         color: modelData.helper.reading ? page.tones.lime : palette.windowText
                                         opacity: modelData.helper.reading ? 1 : 0.6
                                         text: modelData.helper.reading && Format.has(modelData.helper.held)
@@ -794,8 +795,8 @@ Flickable {
                                 RowLayout {
                                     Layout.fillWidth: true; spacing: 8
                                     Rectangle { width: 8; height: 8; radius: 4; color: page.tones.lime }
-                                    Label { text: "Helping " + page.machineName(modelData.peer) + " read its prompts"; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
-                                    Label { text: "↑ " + Format.rate(modelData.sentPerSecond) + "  ↓ " + Format.rate(modelData.receivedPerSecond); font.pixelSize: 12; font.family: "monospace"; color: page.tones.lime }
+                                    Label { text: "Helping " + page.machineName(modelData.peer) + " read its prompts"; font.pixelSize: Look.px(12); elide: Text.ElideRight; Layout.fillWidth: true }
+                                    Label { text: "↑ " + Format.rate(modelData.sentPerSecond) + "  ↓ " + Format.rate(modelData.receivedPerSecond); font.pixelSize: Look.px(12); font.family: "monospace"; color: page.tones.lime }
                                     HoverHandler { id: sendHover }
                                     ToolTip.visible: sendHover.hovered; ToolTip.delay: 600
                                     ToolTip.text: "What the oMLX prefill helper on this machine sends to the Mac it helps, from the byte counts the kernel keeps for its open connections (ports 8851 and 8852)."
@@ -823,9 +824,9 @@ Flickable {
                 Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
                 ColumnLayout {
                     width: parent.width; spacing: 10
-                    Label { text: "Tokens per Watt"; font.bold: true; font.pixelSize: 14 }
+                    Label { text: "Tokens per Watt"; font.bold: true; font.pixelSize: Look.px(14) }
                     Label {
-                        Layout.fillWidth: true; visible: !page.power; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        Layout.fillWidth: true; visible: !page.power; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         text: "Needs this machine's power reading."
                     }
                     RowLayout {
@@ -835,7 +836,7 @@ Flickable {
                         Stat { title: "Today"; value: page.perWhToday !== null ? Math.round(page.perWhToday).toLocaleString(Qt.locale(), "f", 0) : "—"; unit: "tok/Wh"; valueSize: 20 }
                     }
                     Label {
-                        Layout.fillWidth: true; visible: page.power !== null; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        Layout.fillWidth: true; visible: page.power !== null; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         text: page.perWhNow === null ? "Now counts while a model is writing. Today is the tokens written today over the energy the machine drew today, idle time included."
                             : "Writing " + page.tps.toFixed(1) + " tok/s on " + page.watts(page.power.watts) + "."
                     }
@@ -846,7 +847,7 @@ Flickable {
                         Stat { title: page.report ? page.report.cloudModel + " per 1M Output" : "Cloud"; value: page.report ? "$" + page.report.cloudOutput.toFixed(2) : "—" }
                     }
                     Label {
-                        Layout.fillWidth: true; visible: page.power !== null; wrapMode: Text.Wrap; font.pixelSize: 10; opacity: 0.5
+                        Layout.fillWidth: true; visible: page.power !== null; wrapMode: Text.Wrap; font.pixelSize: Look.px(10); opacity: Look.dim(0.5)
                         text: "Electricity only, at the price under Power; the cloud model is the one picked on the Usage page."
                     }
                 }
@@ -857,9 +858,9 @@ Flickable {
                 Layout.fillWidth: true; Layout.preferredWidth: page.half; Layout.alignment: Qt.AlignTop
                 ColumnLayout {
                     width: parent.width; spacing: 10
-                    Label { text: "Headroom"; font.bold: true; font.pixelSize: 14 }
+                    Label { text: "Headroom"; font.bold: true; font.pixelSize: Look.px(14) }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 15; font.weight: Font.Medium
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(15); font.weight: Font.Medium
                         text: page.headroom ? "About " + page.gb(page.headroom.memoryGB) + " more could be loaded" + (page.headroom.gpuFreeGB !== undefined ? ", " + page.gb(page.headroom.gpuFreeGB) + " of it on the graphics card" : "") + "." : "—"
                     }
                     Meter {
@@ -878,7 +879,7 @@ Flickable {
                         value: page.headroom && page.headroom.gpuFreeGB !== undefined ? page.gb(page.headroom.gpuFreeGB) + " free" : ""
                     }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         text: "What the system can hand out without swapping, less 2 GB for everything else"
                               + (page.headroom && page.headroom.gpuLimitGB !== undefined ? ", and no more than the GPU may still wire." : ".")
                               + " A model needs about its file size, plus its context's KV cache."
@@ -893,20 +894,20 @@ Flickable {
             visible: page.live
             ColumnLayout {
                 width: parent.width; spacing: 6
-                Label { text: "Timeline"; font.bold: true; font.pixelSize: 14 }
-                Label { text: "Throughput and requests"; font.pixelSize: 11; opacity: 0.6 }
+                Label { text: "Timeline"; font.bold: true; font.pixelSize: Look.px(14) }
+                Label { text: "Throughput and requests"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 LineChart {
                     Layout.fillWidth: true; implicitHeight: 110; coarse: page.coarse
                     series: [page.series("tok/s", page.tones.violet, "tps"), page.series("Requests", page.tones.blue, "requests")]
                     placeholder: "Collecting…"
                 }
-                Label { text: "Power"; font.pixelSize: 11; opacity: 0.6; visible: page.power !== null }
+                Label { text: "Power"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); visible: page.power !== null }
                 LineChart {
                     Layout.fillWidth: true; implicitHeight: 90; coarse: page.coarse; suffix: " W"; visible: page.power !== null
                     series: [page.series("Watts", page.tones.indigo, "watts")]
                     placeholder: "Collecting…"
                 }
-                Label { text: "GPU"; font.pixelSize: 11; opacity: 0.6; visible: page.gpu !== null }
+                Label { text: "GPU"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); visible: page.gpu !== null }
                 LineChart {
                     Layout.fillWidth: true; implicitHeight: 90; coarse: page.coarse; maximum: 100; suffix: "%"; visible: page.gpu !== null
                     series: [page.series("GPU", page.tones.violet, "gpu")]
@@ -921,9 +922,9 @@ Flickable {
             visible: page.live
             ColumnLayout {
                 width: parent.width; spacing: 10
-                Label { text: "Engines on This Server"; font.bold: true; font.pixelSize: 14 }
+                Label { text: "Engines on This Server"; font.bold: true; font.pixelSize: Look.px(14) }
                 Label {
-                    visible: page.engineKeys.keys.length === 0; font.pixelSize: 11; opacity: 0.6
+                    visible: page.engineKeys.keys.length === 0; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: "No inference server found on this machine."
                 }
                 Repeater {
@@ -937,11 +938,11 @@ Flickable {
                         ColumnLayout {
                             Layout.preferredWidth: 260; Layout.fillWidth: true
                             spacing: 1
-                            Label { Layout.fillWidth: true; text: server.model || "No model loaded"; elide: Text.ElideMiddle; font.pixelSize: 12; font.weight: Font.Medium }
-                            Label { text: server.engine + " · :" + server.port; font.pixelSize: 10; opacity: 0.6 }
+                            Label { Layout.fillWidth: true; text: server.model || "No model loaded"; elide: Text.ElideMiddle; font.pixelSize: Look.px(12); font.weight: Font.Medium }
+                            Label { text: server.engine + " · :" + server.port; font.pixelSize: Look.px(10); opacity: Look.dim(0.6) }
                         }
                         Label {
-                            Layout.preferredWidth: 90; horizontalAlignment: Text.AlignRight; font.family: "monospace"; font.pixelSize: 11
+                            Layout.preferredWidth: 90; horizontalAlignment: Text.AlignRight; font.family: "monospace"; font.pixelSize: Look.px(11)
                             text: server.status !== "online" ? Format.statusLabel(server.status) : Format.has(server.generationTPS) ? server.generationTPS.toFixed(1) + " tok/s" : "idle"
                         }
                         Meter {
@@ -956,7 +957,7 @@ Flickable {
                         }
                     }
                 }
-                Label { text: "Processes"; font.pixelSize: 11; opacity: 0.6; visible: page.processes.length > 0; topPadding: 6 }
+                Label { text: "Processes"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); visible: page.processes.length > 0; topPadding: 6 }
                 Table {
                     Layout.fillWidth: true
                     visible: page.processes.length > 0
@@ -975,7 +976,7 @@ Flickable {
             visible: page.live
             ColumnLayout {
                 width: parent.width; spacing: 10
-                Label { text: "Machine"; font.bold: true; font.pixelSize: 14 }
+                Label { text: "Machine"; font.bold: true; font.pixelSize: Look.px(14) }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: Math.max(1, Math.floor((page.columnWidth - 40) / 250))
@@ -995,8 +996,8 @@ Flickable {
                         ].filter(function (row) { return row.value !== "" })
                         Column {
                             Layout.fillWidth: true; spacing: 2
-                            Label { text: modelData.title; font.pixelSize: 11; opacity: 0.6 }
-                            Label { width: parent.width; text: modelData.value; font.pixelSize: 12; elide: Text.ElideRight }
+                            Label { text: modelData.title; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                            Label { width: parent.width; text: modelData.value; font.pixelSize: Look.px(12); elide: Text.ElideRight }
                         }
                     }
                 }

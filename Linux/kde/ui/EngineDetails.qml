@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // The detail an engine gives beyond its server card, laid out like MTPLX's own dashboard: speculative decoding by
 // depth, the latest request (speeds, time to first token, context window), where decoding time went, the prompt
@@ -35,8 +36,8 @@ Card {
     function promptSpeed(r) { return r.prefillMs > 0 && r.prompt > r.cached ? (r.prompt - r.cached) * 1000 / r.prefillMs : null }
     function gb(bytes) { return (bytes / 1073741824).toFixed(1) + " GB" }
 
-    component Title: Label { font.pixelSize: 10; font.weight: Font.DemiBold; font.letterSpacing: 0.8; opacity: 0.6; font.capitalization: Font.AllUppercase }
-    component Big: Label { font.pixelSize: 24; font.weight: Font.DemiBold; font.family: "monospace" }
+    component Title: Label { font.pixelSize: Look.px(10); font.weight: Font.DemiBold; font.letterSpacing: 0.8; opacity: Look.dim(0.6); font.capitalization: Font.AllUppercase }
+    component Big: Label { font.pixelSize: Look.px(24); font.weight: Font.DemiBold; font.family: "monospace" }
     component Row2: ColumnLayout {
         property string label
         property string value
@@ -46,8 +47,8 @@ Card {
         RowLayout {
             Layout.fillWidth: true
             Rectangle { visible: tint.a > 0; width: 7; height: 7; radius: 3.5; color: tint }
-            Label { text: label; font.pixelSize: 11; opacity: 0.65; Layout.fillWidth: true; elide: Text.ElideRight }
-            Label { text: value; font.pixelSize: 11; font.family: "monospace"; font.weight: Font.Medium }
+            Label { text: label; font.pixelSize: Look.px(11); opacity: Look.dim(0.65); Layout.fillWidth: true; elide: Text.ElideRight }
+            Label { text: value; font.pixelSize: Look.px(11); font.family: "monospace"; font.weight: Font.Medium }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.08) }
     }
@@ -58,8 +59,8 @@ Card {
         property color tint
         spacing: 4
         Rectangle { width: 8; height: 8; radius: 2; color: tint; anchors.verticalCenter: parent.verticalCenter }
-        Label { text: label; font.pixelSize: 10; opacity: 0.65 }
-        Label { text: value; font.pixelSize: 10; font.weight: Font.DemiBold; font.family: "monospace" }
+        Label { text: label; font.pixelSize: Look.px(10); opacity: Look.dim(0.65) }
+        Label { text: value; font.pixelSize: Look.px(10); font.weight: Font.DemiBold; font.family: "monospace" }
     }
 
     ColumnLayout {
@@ -72,7 +73,7 @@ Card {
             Item { Layout.fillWidth: true }
             Label {
                 text: (details.machine !== "" ? details.machine + "  ·  " : "") + server.model + "  ·  :" + server.port
-                font.pixelSize: 11; opacity: 0.6; elide: Text.ElideMiddle
+                font.pixelSize: Look.px(11); opacity: Look.dim(0.6); elide: Text.ElideMiddle
             }
             FoldButton {
                 visible: !!details.backend
@@ -94,7 +95,7 @@ Card {
                 readonly property var recent: s.recentAcceptance || []
                 Title { text: "Speculative Decoding" }
                 Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: "Tokens drafted ahead, verified and committed per pass of the main model" + (spec.s.scope ? " (" + spec.s.scope + ")" : "")
                 }
                 GridLayout {
@@ -106,8 +107,8 @@ Card {
                         Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; spacing: 6
                         Row {
                             spacing: 4; visible: Format.has(spec.s.tokensPerPass)
-                            Label { id: perPass; text: Format.fixed(spec.s.tokensPerPass, 2); font.pixelSize: 32; font.weight: Font.DemiBold }
-                            Label { text: "tok / pass"; opacity: 0.6; anchors.baseline: perPass.baseline }
+                            Label { id: perPass; text: Format.fixed(spec.s.tokensPerPass, 2); font.pixelSize: Look.px(32); font.weight: Font.DemiBold }
+                            Label { text: "tok / pass"; opacity: Look.dim(0.6); anchors.baseline: perPass.baseline }
                         }
                         Repeater {
                             model: {
@@ -139,7 +140,7 @@ Card {
                                     Layout.fillWidth: true
                                     Label { text: "Depth " + (index + 1); font.weight: Font.Medium; Layout.fillWidth: true }
                                     Label {
-                                        font.pixelSize: 11; font.family: "monospace"
+                                        font.pixelSize: Look.px(11); font.family: "monospace"
                                         text: depthRow.a + (depthRow.d > 0 ? " of " + depthRow.d + " accepted · " + details.percent(depthRow.a / depthRow.d) : " accepted")
                                     }
                                 }
@@ -162,10 +163,10 @@ Card {
                     ColumnLayout {
                         Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; spacing: 6
                         visible: spec.recent.length > 1
-                        Label { text: "Acceptance rate, recent requests"; font.pixelSize: 12; font.weight: Font.Medium }
+                        Label { text: "Acceptance rate, recent requests"; font.pixelSize: Look.px(12); font.weight: Font.Medium }
                         Sparkline { Layout.fillWidth: true; values: spec.recent; maximum: 1; tint: details.tones.blue }
                         Label {
-                            font.pixelSize: 10; opacity: 0.6
+                            font.pixelSize: Look.px(10); opacity: Look.dim(0.6)
                             readonly property var r: spec.recent
                             text: r.length > 0 ? "last " + r.length + " requests · min " + details.percent(Math.min.apply(null, r)) + " · max " + details.percent(Math.max.apply(null, r)) : ""
                         }
@@ -187,9 +188,9 @@ Card {
                 ColumnLayout {
                     width: parent.width; spacing: 8
                     Title { text: "Decode Throughput" }
-                    Row { spacing: 4; Big { id: decode; text: decodePanel.values.length ? decodePanel.values[decodePanel.values.length - 1].toFixed(1) : "—" } Label { text: "tok/s"; opacity: 0.6; anchors.baseline: decode.baseline } }
+                    Row { spacing: 4; Big { id: decode; text: decodePanel.values.length ? decodePanel.values[decodePanel.values.length - 1].toFixed(1) : "—" } Label { text: "tok/s"; opacity: Look.dim(0.6); anchors.baseline: decode.baseline } }
                     Sparkline { Layout.fillWidth: true; values: decodePanel.values }
-                    Label { text: "latest request; the line shows the last " + decodePanel.values.length; font.pixelSize: 10; opacity: 0.6 }
+                    Label { text: "latest request; the line shows the last " + decodePanel.values.length; font.pixelSize: Look.px(10); opacity: Look.dim(0.6) }
                 }
             }
             Panel {
@@ -199,9 +200,9 @@ Card {
                 ColumnLayout {
                     width: parent.width; spacing: 8
                     Title { text: "Prefill Throughput" }
-                    Row { spacing: 4; Big { id: prefill; text: prefillPanel.values.length ? prefillPanel.values[prefillPanel.values.length - 1].toFixed(0) : "—" } Label { text: "tok/s"; opacity: 0.6; anchors.baseline: prefill.baseline } }
+                    Row { spacing: 4; Big { id: prefill; text: prefillPanel.values.length ? prefillPanel.values[prefillPanel.values.length - 1].toFixed(0) : "—" } Label { text: "tok/s"; opacity: Look.dim(0.6); anchors.baseline: prefill.baseline } }
                     Sparkline { Layout.fillWidth: true; values: prefillPanel.values }
-                    Label { text: "latest request; the line shows the last " + prefillPanel.values.length; font.pixelSize: 10; opacity: 0.6 }
+                    Label { text: "latest request; the line shows the last " + prefillPanel.values.length; font.pixelSize: Look.px(10); opacity: Look.dim(0.6) }
                 }
             }
             Panel {
@@ -231,7 +232,7 @@ Card {
                     readonly property int used: r.prompt + r.output
                     readonly property int fresh: Math.max(0, r.prompt - r.cached)
                     Title { text: "Context Window" }
-                    Row { spacing: 4; Big { id: used; text: Format.compactTokens(context.used) } Label { text: "/ " + Format.shortTokens(context.window) + " tok"; opacity: 0.6; anchors.baseline: used.baseline } }
+                    Row { spacing: 4; Big { id: used; text: Format.compactTokens(context.used) } Label { text: "/ " + Format.shortTokens(context.window) + " tok"; opacity: Look.dim(0.6); anchors.baseline: used.baseline } }
                     Meter { Layout.fillWidth: true; title: (parent.used / parent.window * 100).toFixed(1) + "% used of " + Format.grouped(parent.window); fraction: parent.used / parent.window; tint: details.tones.blue }
                     StackedBar {
                         Layout.fillWidth: true
@@ -255,7 +256,7 @@ Card {
                     readonly property var colors: Format.series(palette.window)
                     readonly property real total: details.breakdown.reduce(function (sum, p) { return sum + p.seconds }, 0)
                     Title { text: "Verify-Time Breakdown" }
-                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6; text: "Where the latest request's decoding went, as a share of the measured parts (they can overlap the wall clock)" }
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); text: "Where the latest request's decoding went, as a share of the measured parts (they can overlap the wall clock)" }
                     StackedBar {
                         Layout.fillWidth: true
                         parts: details.breakdown.map(function (p, i) { return { value: p.seconds, color: split.colors[i % split.colors.length] } })
@@ -289,7 +290,7 @@ Card {
                             Rectangle {
                                 radius: 5; color: Qt.rgba(0, 0, 0, 0); border.color: modelData.color; border.width: 1
                                 width: chip.implicitWidth + 14; height: chip.implicitHeight + 6
-                                Label { id: chip; anchors.centerIn: parent; text: modelData.text; color: modelData.color; font.pixelSize: 10; font.weight: Font.DemiBold; font.letterSpacing: 0.6 }
+                                Label { id: chip; anchors.centerIn: parent; text: modelData.text; color: modelData.color; font.pixelSize: Look.px(10); font.weight: Font.DemiBold; font.letterSpacing: 0.6 }
                             }
                         }
                     }
@@ -321,10 +322,10 @@ Card {
                         readonly property real fraction: cachePanel.c.diskLimitBytes > 0 ? Math.min(1, cachePanel.c.diskBytes / cachePanel.c.diskLimitBytes) : 0
                         RowLayout {
                             Layout.fillWidth: true
-                            Label { text: "SSD cache"; font.pixelSize: 11; opacity: 0.65; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Label { text: "SSD cache"; font.pixelSize: Look.px(11); opacity: Look.dim(0.65); Layout.fillWidth: true; elide: Text.ElideRight }
                             Label {
                                 text: cachePanel.c.diskLimitBytes > 0 ? (cachePanel.c.diskBytes / 1073741824).toFixed(1) + " / " + (cachePanel.c.diskLimitBytes / 1073741824).toFixed(0) + " GB" : ""
-                                font.pixelSize: 11; font.family: "monospace"; font.weight: Font.Medium
+                                font.pixelSize: Look.px(11); font.family: "monospace"; font.weight: Font.Medium
                             }
                         }
                         Rectangle {
@@ -346,7 +347,7 @@ Card {
                     Row {
                         spacing: 4; visible: tools.total > 0
                         Big { id: clean; text: tools.total > 0 ? (tools.p.clean / tools.total * 100).toFixed(1) + "%" : "—" }
-                        Label { text: "clean"; opacity: 0.6; anchors.baseline: clean.baseline }
+                        Label { text: "clean"; opacity: Look.dim(0.6); anchors.baseline: clean.baseline }
                     }
                     StackedBar { Layout.fillWidth: true; parts: [{ value: parent.p.clean, color: details.tones.green }, { value: parent.p.fallback, color: details.tones.red }] }
                     Row2 { label: "Clean parses"; value: Format.grouped(parent.p.clean); tint: details.tones.green }

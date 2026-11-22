@@ -61,6 +61,7 @@ enum SettingsIndex {
         if mac { add("login", .general, "Open at Login", "startup boot autostart menu bar") }
         add("monitor", .general, "Show Getting Set Up", "setup checklist onboarding monitor card")
         if mac { add("menubar", .general, "Show Speed in the Menu Bar", "tokens per second gauge menu bar") }
+        add("text", .general, "Text Size and Contrast", "font bigger smaller larger small large readable legibility contrast accessibility")
         add("history", .general, "Keep Machine History", "days memory swap heat power processor requests")
         add("alerts", .alerts, "Alerts", "notifications notify server stops memory pressure swap hot throttles disk full machine offline insights forecasts")
         add("status", .machines, "Status Endpoint", "share usage history metrics prometheus json let other machines read address port")

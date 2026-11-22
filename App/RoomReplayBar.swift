@@ -44,7 +44,7 @@ struct RoomReplayBar: View {
             HStack(alignment: .center, spacing: 14) {
                 HStack(spacing: 7) {
                     Circle().fill(replaying ? RoomColors.amber : RoomColors.green).frame(width: 8, height: 8)
-                    Text(label).font(.system(size: 13, weight: .bold)).foregroundStyle(RoomColors.ink).fixedSize()
+                    Text(label).font(.system(size: TextLook.pt(13), weight: .bold)).foregroundStyle(RoomColors.ink).fixedSize()
                 }
                 // As wide as the longest label ("Replaying yesterday 23:59"), so the track never starts elsewhere.
                 .frame(width: Self.labelWidth, alignment: .leading)
@@ -54,13 +54,13 @@ struct RoomReplayBar: View {
             }
             HStack(alignment: .center, spacing: 14) {
                 // One line, so the bar keeps one height and the track never moves up or down either.
-                Text(words).font(.system(size: 12)).foregroundStyle(RoomColors.muted)
+                Text(words).font(.system(size: TextLook.pt(12))).foregroundStyle(RoomColors.muted)
                     .lineLimit(1).truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Keeps its place while the room is live, so the line is as tall live as replaying.
                 Button("Back to live") { move(nil) }
                     .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: TextLook.pt(12), weight: .semibold))
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(RoomColors.blue, in: RoundedRectangle(cornerRadius: 8))
                     .foregroundStyle(RoomColors.color("#0B111E"))

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // One server, whichever engine runs it: the figures every engine reports, then the ones only some do.
 Card {
@@ -87,11 +88,11 @@ Card {
 
         RowLayout {
             Layout.fillWidth: true
-            Label { text: server.model || "No model"; font.bold: true; font.pixelSize: 14; elide: Text.ElideMiddle; Layout.fillWidth: true }
+            Label { text: server.model || "No model"; font.bold: true; font.pixelSize: Look.px(14); elide: Text.ElideMiddle; Layout.fillWidth: true }
             Rectangle {
                 radius: height / 2; color: Format.statusColor(server.status, palette.window)
                 implicitWidth: state.implicitWidth + 18; implicitHeight: state.implicitHeight + 6
-                Label { id: state; anchors.centerIn: parent; text: Format.statusLabel(server.status); color: card.tones.onTone; font.pixelSize: 11; font.weight: Font.DemiBold }
+                Label { id: state; anchors.centerIn: parent; text: Format.statusLabel(server.status); color: card.tones.onTone; font.pixelSize: Look.px(11); font.weight: Font.DemiBold }
             }
             FoldButton {
                 visible: !!card.backend
@@ -110,7 +111,7 @@ Card {
                     anchors.centerIn: parent
                     spacing: 4
                     RemoteMark { from: card.machine; implicitWidth: 10; implicitHeight: 10; anchors.verticalCenter: parent.verticalCenter; opacity: 0.8 }
-                    Label { id: fromLabel; text: card.machine; font.pixelSize: 10; font.weight: Font.DemiBold; opacity: 0.85 }
+                    Label { id: fromLabel; text: card.machine; font.pixelSize: Look.px(10); font.weight: Font.DemiBold; opacity: 0.85 }
                 }
             }
             Repeater {
@@ -118,7 +119,7 @@ Card {
                 Rectangle {
                     radius: 5; color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.08)
                     width: badge.implicitWidth + 12; height: badge.implicitHeight + 4
-                    Label { id: badge; anchors.centerIn: parent; text: modelData; font.pixelSize: 10; font.family: "monospace"; opacity: 0.8 }
+                    Label { id: badge; anchors.centerIn: parent; text: modelData; font.pixelSize: Look.px(10); font.family: "monospace"; opacity: 0.8 }
                 }
             }
         }
@@ -157,7 +158,7 @@ Card {
             ColumnLayout {
                 Layout.fillWidth: true; visible: card.chart
                 spacing: 4
-                Label { text: "tok/s"; font.pixelSize: 11; opacity: 0.6 }
+                Label { text: "tok/s"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 LineChart {
                     Layout.fillWidth: true
                     implicitHeight: 40
@@ -171,7 +172,7 @@ Card {
             ColumnLayout {
                 visible: Format.has(server.slots)
                 spacing: 6
-                Label { text: "Slots"; font.pixelSize: 11; opacity: 0.6 }
+                Label { text: "Slots"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 Row {
                     spacing: 5
                     Repeater {
@@ -199,7 +200,7 @@ Card {
             Label {
                 Layout.fillWidth: true; elide: Text.ElideRight
                 visible: Format.has(server.cacheHitRate) || Format.has(server.cachedTokens)
-                font.pixelSize: 11; font.family: "monospace"; opacity: 0.8
+                font.pixelSize: Look.px(11); font.family: "monospace"; opacity: 0.8
                 text: "Hit rate " + (Format.has(server.cacheHitRate) ? (server.cacheHitRate * 100).toFixed(1) + "%" : "—")
                       + "    Reused " + Format.compactTokens(server.cachedTokens)
                       + (server.contextTokens ? "    Context " + Format.shortTokens(server.contextTokens) : "")
@@ -225,7 +226,7 @@ Card {
                 readonly property bool up: helper !== null && (helper.reading || helper.state === "ready" || helper.state === "working")
                 Layout.fillWidth: true; spacing: 2; visible: helper !== null
                 Label {
-                    Layout.fillWidth: true; elide: Text.ElideMiddle; font.pixelSize: 11
+                    Layout.fillWidth: true; elide: Text.ElideMiddle; font.pixelSize: Look.px(11)
                     font.bold: !!helperRow.helper && !!helperRow.helper.reading
                     color: helperRow.up ? (helperRow.helper.reading ? card.tones.lime : palette.text) : card.tones.amber
                     opacity: helperRow.up && !helperRow.helper.reading ? 0.75 : 1
@@ -235,11 +236,11 @@ Card {
                     ToolTip.text: "oMLX's Prefill Accelerator: another machine runs this model's first layers for each long prompt and sends the result back. Prompts under 2,048 tokens, and prompts with images, are read here."
                 }
                 Label {
-                    Layout.fillWidth: true; font.pixelSize: 10; font.family: "monospace"; opacity: 0.6
+                    Layout.fillWidth: true; font.pixelSize: Look.px(10); font.family: "monospace"; opacity: Look.dim(0.6)
                     visible: text !== ""; text: helperRow.helper ? Format.helperLast(helperRow.helper) : ""
                 }
                 Label {
-                    Layout.fillWidth: true; font.pixelSize: 10; color: card.tones.amber; wrapMode: Text.Wrap
+                    Layout.fillWidth: true; font.pixelSize: Look.px(10); color: card.tones.amber; wrapMode: Text.Wrap
                     visible: text !== ""
                     text: !helperRow.helper ? "" : helperRow.helper.outOfMemory ? "A long prompt didn't fit in the helper's graphics memory; this machine finished it."
                           : (!helperRow.up && helperRow.helper.reason ? helperRow.helper.reason : "")
@@ -247,7 +248,7 @@ Card {
             }
             Label {
                 Layout.fillWidth: true; visible: card.finishes !== ""
-                font.pixelSize: 11; font.family: "monospace"; opacity: 0.8; elide: Text.ElideRight
+                font.pixelSize: Look.px(11); font.family: "monospace"; opacity: 0.8; elide: Text.ElideRight
                 text: "Finished " + card.finishes
                 HoverHandler { id: finishHover }
                 ToolTip.visible: finishHover.hovered; ToolTip.delay: 600
@@ -263,21 +264,21 @@ Card {
                     Rectangle {
                         radius: 5; color: modelData.bad ? card.tones.red : card.tones.amber
                         width: pressure.implicitWidth + 12; height: pressure.implicitHeight + 4
-                        Label { id: pressure; anchors.centerIn: parent; text: modelData.text; color: card.tones.onTone; font.pixelSize: 10 }
+                        Label { id: pressure; anchors.centerIn: parent; text: modelData.text; color: card.tones.onTone; font.pixelSize: Look.px(10) }
                     }
                 }
             }
             Label {
                 Layout.fillWidth: true; visible: !!server.warning
-                text: server.warning || ""; color: card.tones.amber; font.pixelSize: 11; wrapMode: Text.Wrap
+                text: server.warning || ""; color: card.tones.amber; font.pixelSize: Look.px(11); wrapMode: Text.Wrap
             }
             Label {
                 Layout.fillWidth: true; visible: server.status === "failed" && !!server.failure
-                text: server.failure || ""; color: card.tones.red; font.pixelSize: 11; wrapMode: Text.Wrap
+                text: server.failure || ""; color: card.tones.red; font.pixelSize: Look.px(11); wrapMode: Text.Wrap
             }
             Label {
                 Layout.fillWidth: true; visible: !!server.processDetail
-                text: server.processDetail || ""; font.pixelSize: 10; opacity: 0.5; elide: Text.ElideRight
+                text: server.processDetail || ""; font.pixelSize: Look.px(10); opacity: Look.dim(0.5); elide: Text.ElideRight
             }
         }
     }

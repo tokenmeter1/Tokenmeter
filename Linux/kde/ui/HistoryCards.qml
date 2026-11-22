@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // The Performance page's history: how a server's requests moved over days, phase by phase, beside what the
 // machine was doing and the changes you noted (`GET /performance/history`); and two spans of time compared,
@@ -268,7 +269,7 @@ ColumnLayout {
                           + (cards.overlay !== "none" ? "\n" + cards.overlayEntry.label + ": " + cards.overlayText(bucket[cards.overlay]) : "")
                 }
                 Label {
-                    anchors.centerIn: parent; font.pixelSize: 11; opacity: 0.6
+                    anchors.centerIn: parent; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     visible: cards.chart !== null && cards.chart.counted === 0
                     text: "No requests with their own timings in these days"
                 }
@@ -281,30 +282,30 @@ ColumnLayout {
                     Row {
                         spacing: 5
                         Rectangle { width: 10; height: 10; radius: 2; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
-                        Label { text: modelData.label; font.pixelSize: 11 }
+                        Label { text: modelData.label; font.pixelSize: Look.px(11) }
                     }
                 }
                 Row {
                     spacing: 5
                     Rectangle { width: 12; height: 1; color: palette.text; opacity: 0.6; anchors.verticalCenter: parent.verticalCenter }
-                    Label { text: "A slow request (1 in 10)"; font.pixelSize: 11 }
+                    Label { text: "A slow request (1 in 10)"; font.pixelSize: Look.px(11) }
                 }
                 Row {
                     spacing: 5; visible: cards.overlay !== "none"
                     Rectangle { width: 12; height: 2; color: cards.overlayColor; anchors.verticalCenter: parent.verticalCenter }
-                    Label { text: cards.overlayEntry.label + (cards.chart && cards.chart.machine ? " (" + cards.chart.machine + ")" : ""); font.pixelSize: 11 }
+                    Label { text: cards.overlayEntry.label + (cards.chart && cards.chart.machine ? " (" + cards.chart.machine + ")" : ""); font.pixelSize: Look.px(11) }
                 }
             }
             Repeater {
                 model: cards.chart ? cards.chart.markers : []
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; color: cards.markerColor
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); color: cards.markerColor
                     text: (index + 1) + ". " + cards.stamp(modelData.time) + "  " + modelData.note
                           + (modelData.machine ? "  (" + modelData.machine + ")" : "")
                 }
             }
             Label {
-                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                 text: {
                     if (!cards.chart) return ""
                     var hours = cards.chart.bucketSeconds / 3600
@@ -359,17 +360,17 @@ ColumnLayout {
             }
             Label {
                 visible: !!compareCard.comparison && compareCard.comparison.markers.length > 0
-                text: "Changes noted within these spans"; font.pixelSize: 11; opacity: 0.6
+                text: "Changes noted within these spans"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
             }
             Repeater {
                 model: compareCard.comparison ? compareCard.comparison.markers : []
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; color: cards.markerColor
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); color: cards.markerColor
                     text: cards.stamp(modelData.time) + ": " + modelData.note + (modelData.machine ? " (" + modelData.machine + ")" : "")
                 }
             }
             Label {
-                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                 text: "Each figure is the middle request of each span. Better or Worse only when the gap is more than twice what the requests' own spread could give by chance, and at least 3%; five requests a side are needed. The cache share is shown but not judged."
             }
             RowLayout {
@@ -382,17 +383,17 @@ ColumnLayout {
                 }
                 Button { text: "Add Marker"; enabled: noteField.text.trim().length > 0; onClicked: cards.addMarker(noteField.text) }
             }
-            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; color: cards.tones.red; visible: cards.noteError !== ""; text: cards.noteError }
+            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); color: cards.tones.red; visible: cards.noteError !== ""; text: cards.noteError }
             Label {
-                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                 text: "A marker is a dated note of something you changed. It shows on the chart and can be compared since. Machines you share history with see yours."
             }
             Repeater {
                 model: (cards.chart ? cards.chart.markers : []).filter(function (m) { return !m.machine })
                 RowLayout {
                     width: parent.width; spacing: 6
-                    Label { Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 11; text: cards.stamp(modelData.time) + "  " + modelData.note + (modelData.server ? "  (" + modelData.server + ")" : "") }
-                    ToolButton { text: "Remove"; font.pixelSize: 11; onClicked: cards.removeMarker(modelData.id) }
+                    Label { Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(11); text: cards.stamp(modelData.time) + "  " + modelData.note + (modelData.server ? "  (" + modelData.server + ")" : "") }
+                    ToolButton { text: "Remove"; font.pixelSize: Look.px(11); onClicked: cards.removeMarker(modelData.id) }
                 }
             }
         }

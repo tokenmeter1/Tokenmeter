@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // The live monitor: totals across every server, GPU and throughput over time, a card per server, each server's
 // latest requests, named requests, coding agents, then the machines, this one first. The same
@@ -174,9 +175,9 @@ Flickable {
 
         ColumnLayout {
             spacing: 2
-            Label { text: "Tokenmeter"; font.pixelSize: 26; font.bold: true }
+            Label { text: "Tokenmeter"; font.pixelSize: Look.px(26); font.bold: true }
             Label {
-                opacity: 0.6
+                opacity: Look.dim(0.6)
                 text: (backend.hostName ? backend.hostName + "  ·  " : "")
                       + (page.cards.length === 1 ? "1 server" : page.cards.length + " servers")
                       + "  ·  auto-refresh " + Math.round(backend.interval / 1000) + "s"
@@ -212,7 +213,7 @@ Flickable {
             RowLayout {
                 width: parent.width
                 spacing: 12
-                Label { text: (backend.insights || {}).headline || ""; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
+                Label { text: (backend.insights || {}).headline || ""; font.pixelSize: Look.px(12); Layout.fillWidth: true; elide: Text.ElideRight }
                 Button { text: "Open Insights"; flat: true; onClicked: page.insightsRequested() }
             }
         }
@@ -425,7 +426,7 @@ Flickable {
         }
         Label {
             visible: backend.servers.length > 1
-            text: "Drag a card to reorder the servers."; font.pixelSize: 11; opacity: 0.5
+            text: "Drag a card to reorder the servers."; font.pixelSize: Look.px(11); opacity: Look.dim(0.5)
         }
 
         Repeater {
@@ -459,7 +460,7 @@ Flickable {
                     width: parent.width
                     Label { text: "Named Requests"; font.bold: true }
                     Item { Layout.fillWidth: true }
-                    Label { text: "Requests that came through the proxy or were reported by an agent"; font.pixelSize: 11; opacity: 0.6 }
+                    Label { text: "Requests that came through the proxy or were reported by an agent"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 }
                 Table {
                     width: parent.width
@@ -490,7 +491,7 @@ Flickable {
                     width: parent.width
                     Label { text: "Coding Agents"; font.bold: true }
                     Item { Layout.fillWidth: true }
-                    Label { text: "Requests as the agents that sent them saw them"; font.pixelSize: 11; opacity: 0.6 }
+                    Label { text: "Requests as the agents that sent them saw them"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 }
                 Repeater {
                     model: agents.waiting
@@ -520,11 +521,11 @@ Flickable {
 
         RowLayout {
             Layout.fillWidth: true; Layout.topMargin: 10
-            Label { text: "Machines"; font.pixelSize: 16; font.bold: true }
+            Label { text: "Machines"; font.pixelSize: Look.px(16); font.bold: true }
             Item { Layout.fillWidth: true }
             Label {
                 visible: backend.machines.length > 0
-                text: "Others read from each machine's Tokenmeter status endpoint"; font.pixelSize: 11; opacity: 0.6
+                text: "Others read from each machine's Tokenmeter status endpoint"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
             }
         }
         // This machine first, then every machine added under Other Machines, each with its network inside it.

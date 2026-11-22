@@ -79,9 +79,9 @@ struct MainWindow: View {
                 if !store.notice.isEmpty {
                     Divider()
                     HStack {
-                        Text(store.notice).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        Text(store.notice).font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(2)
                         Spacer()
-                        Button { store.notice = "" } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).font(.caption)
+                        Button { store.notice = "" } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).font(.sized(.caption))
                     }.padding(.horizontal, 16).padding(.vertical, 8)
                 }
             }
@@ -114,9 +114,9 @@ struct MainWindow: View {
                 Circle().fill(online.isEmpty ? Color.secondary.opacity(0.5) : Tone.green).frame(width: 8, height: 8)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.caption.weight(.medium)).lineLimit(1)
+                        .font(.sized(.caption).weight(.medium)).lineLimit(1)
                     Text(online.isEmpty ? "Watching for servers" : String(format: "%.1f tok/s", throughput))
-                        .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                        .font(.sized(.caption2)).foregroundStyle(.secondary).monospacedDigit()
                 }
                 Spacer()
             }
@@ -125,7 +125,7 @@ struct MainWindow: View {
             // Beside it, the search glass that opens the command palette (⌘K).
             HStack(spacing: 6) {
                 Text("Tokenmeter \(StatusReport.appVersion)")
-                    .font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
+                    .font(.sized(.caption2)).foregroundStyle(.tertiary).monospacedDigit()
                     .textSelection(.enabled)
                 Spacer(minLength: 4)
                 PaletteButton()
@@ -147,12 +147,12 @@ struct MenuBarPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Tokenmeter").font(.headline)
+                Text("Tokenmeter").font(.sized(.headline))
                 Spacer()
-                Text(String(format: "%.1f tok/s", monitor.totalThroughput)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                Text(String(format: "%.1f tok/s", monitor.totalThroughput)).font(.sized(.callout).monospacedDigit()).foregroundStyle(.secondary)
             }
             if monitor.servers.isEmpty {
-                Text("No Server Running").font(.callout).foregroundStyle(.secondary)
+                Text("No Server Running").font(.sized(.callout)).foregroundStyle(.secondary)
             }
             ForEach(monitor.servers.prefix(Self.limit)) { server in
                 MenuBarServerRow(server: server, history: monitor.history) {
@@ -160,7 +160,7 @@ struct MenuBarPanel: View {
                 }
             }
             if monitor.servers.count > Self.limit {
-                Text("and \(monitor.servers.count - Self.limit) more").font(.caption).foregroundStyle(.secondary)
+                Text("and \(monitor.servers.count - Self.limit) more").font(.sized(.caption)).foregroundStyle(.secondary)
             }
             InsightsBanner(compact: true) { store.page = .insights; openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
             GizmoMenuSection()
@@ -189,8 +189,8 @@ private struct MenuBarServerRow: View {
         HStack(spacing: 8) {
             Circle().fill(server.isUp ? color : Color.secondary.opacity(0.4)).frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 1) {
-                Text(server.model).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                Text("\(server.engine)  ·  :\(String(server.port))").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(server.model).font(.sized(.callout).weight(.medium)).lineLimit(1).truncationMode(.middle)
+                Text("\(server.engine)  ·  :\(String(server.port))").font(.sized(.caption2)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 6)
             if server.isUp, server.generationTPS != nil {
@@ -202,10 +202,10 @@ private struct MenuBarServerRow: View {
                 .frame(width: 64, height: 20)
             }
             Text(server.isUp ? (server.generationTPS.map { String(format: "%.0f tok/s", $0) } ?? "Online") : server.status.label)
-                .font(.caption.monospacedDigit()).foregroundStyle(server.isUp ? .primary : .secondary)
+                .font(.sized(.caption).monospacedDigit()).foregroundStyle(server.isUp ? .primary : .secondary)
                 .frame(minWidth: 58, alignment: .trailing)
             Button(action: copy) { Image(systemName: "doc.on.doc") }
-                .buttonStyle(.borderless).font(.caption).disabled(!server.isUp)
+                .buttonStyle(.borderless).font(.sized(.caption)).disabled(!server.isUp)
                 .help("Copy \(server.apiURL)")
         }
     }
@@ -239,19 +239,19 @@ struct GizmoMenuSection: View {
         Divider()
         VStack(alignment: .leading, spacing: 4) {
             if let speech = gizmo.state.speech {
-                Text("Gizmo: “\(speech.text)”").font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text("Gizmo: “\(speech.text)”").font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
             }
             Text("\(rewards.blue + rewards.purple) stars · \(rewards.gold + gizmo.missionGoldToday) gold today")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.sized(.caption)).foregroundStyle(.secondary)
             if let board = gizmo.board {
                 ForEach(board.missions) { mission in
                     Text(mission.completedAt != nil ? "✓ \(mission.title)"
                          : "\(mission.title): \(Int(mission.fraction(gizmo.missionInputs) * 100))%")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.sized(.caption)).foregroundStyle(.secondary)
                 }
             }
             Button("Open Gizmo") { store.page = .gizmo; openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
-                .buttonStyle(.link).font(.caption)
+                .buttonStyle(.link).font(.sized(.caption))
         }
     }
 }
@@ -332,7 +332,7 @@ struct TokenmeterApp: App {
             // Every page wears the Machine Room's colours, whatever the Mac's appearance: the window is always
             // dark, so its sheets, alerts and controls match the Room's navy and `Tone` gives the Room's own colours.
             // (Only the window and the panel: the menu bar glyph keeps following the menu bar.)
-            MainWindow().tint(RoomColors.blue).preferredColorScheme(.dark)
+            MainWindow().tint(RoomColors.blue).preferredColorScheme(.dark).textLook()
                 // Opens where it was left, at the size it was left (see WindowFrame.swift).
                 .background(WindowFrameKeeper())
         }

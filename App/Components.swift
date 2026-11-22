@@ -60,8 +60,8 @@ struct PageHeader: View {
     let subtitle: String
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 28, weight: .bold))
-            Text(subtitle).font(.body).foregroundStyle(.secondary)
+            Text(title).font(.system(size: TextLook.pt(28), weight: .bold))
+            Text(subtitle).font(.sized(.body)).foregroundStyle(.secondary)
                 .frame(maxWidth: 620, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -75,8 +75,8 @@ struct SectionHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.title3.weight(.semibold))
-                if let detail { Text(detail).font(.callout).foregroundStyle(.secondary) }
+                Text(title).font(.sized(.title3).weight(.semibold))
+                if let detail { Text(detail).font(.sized(.callout)).foregroundStyle(.secondary) }
             }
             Spacer()
             trailing
@@ -112,7 +112,7 @@ struct CollapseButton: View {
     var body: some View {
         Button(action: toggle) {
             Image(systemName: collapsed ? "plus" : "minus")
-                .font(.caption.weight(.bold))
+                .font(.sized(.caption).weight(.bold))
                 .frame(width: 20, height: 20)
                 .background(Circle().fill(Color.primary.opacity(0.06)))
                 .contentShape(Circle())
@@ -132,7 +132,7 @@ struct Badge: View {
             if let symbol { Image(systemName: symbol) }
             Text(text)
         }
-        .font(.caption.weight(.medium)).foregroundStyle(color)
+        .font(.sized(.caption).weight(.medium)).foregroundStyle(color)
         .padding(.horizontal, 7).padding(.vertical, 3)
         .background(Capsule().fill(color.opacity(0.12)))
     }
@@ -143,9 +143,9 @@ struct Tile: View {
     init(_ title: String, _ value: String?, _ detail: String) { self.title = title; self.value = value; self.detail = detail }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value ?? "—").font(.system(size: 22, weight: .semibold, design: .rounded)).monospacedDigit()
-            Text(detail).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+            Text(title).font(.sized(.caption)).foregroundStyle(.secondary)
+            Text(value ?? "—").font(.system(size: TextLook.pt(22), weight: .semibold, design: .rounded)).monospacedDigit()
+            Text(detail).font(.sized(.caption2)).foregroundStyle(.tertiary).lineLimit(1)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -158,7 +158,7 @@ struct CopyRow: View {
         HStack {
             Text(label).foregroundStyle(.secondary).frame(width: 140, alignment: .leading)
             if let value {
-                Text(value).font(.system(.callout, design: .monospaced)).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                Text(value).font(.sized(.callout, design: .monospaced)).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
             } else {
                 Text(placeholder).foregroundStyle(.tertiary)
             }
@@ -223,7 +223,7 @@ struct RequestsTable: View {
     var body: some View {
         let columns = self.columns
         VStack(alignment: .leading, spacing: 8) {
-            Text("Requests").font(.headline)
+            Text("Requests").font(.sized(.headline))
             ScrollView(.horizontal, showsIndicators: false) {
                 Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
                     GridRow {
@@ -238,7 +238,7 @@ struct RequestsTable: View {
                             }
                         }
                     }
-                }.font(.caption.monospacedDigit())
+                }.font(.sized(.caption).monospacedDigit())
             }
         }
     }
@@ -254,20 +254,20 @@ struct MemoryGauge: View {
         let total = SystemMemory.totalGB
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("Memory", systemImage: "memorychip").font(.headline)
+                Label("Memory", systemImage: "memorychip").font(.sized(.headline))
                 Spacer()
                 Text(pressure >= 4 ? "Critical" : pressure >= 2 ? "Elevated" : "Normal")
-                    .font(.caption.weight(.medium)).foregroundStyle(pressure >= 4 ? Tone.red : pressure >= 2 ? Tone.amber : Tone.green)
+                    .font(.sized(.caption).weight(.medium)).foregroundStyle(pressure >= 4 ? Tone.red : pressure >= 2 ? Tone.amber : Tone.green)
             }
             ProgressView(value: max(0, min(1, (total - free) / total)))
                 .tint(pressure >= 4 ? Tone.red : pressure >= 2 ? Tone.amber : Tone.pink)
             HStack(alignment: .firstTextBaseline) {
-                Text(String(format: "%.0f GB", free)).font(.system(size: 26, weight: .semibold, design: .rounded)).monospacedDigit()
+                Text(String(format: "%.0f GB", free)).font(.system(size: TextLook.pt(26), weight: .semibold, design: .rounded)).monospacedDigit()
                 Text(String(format: "available of %.0f GB", total)).foregroundStyle(.secondary)
             }
             Text(swap > 0.05 ? String(format: "%.1f GB of swap in use. Swapping slows inference sharply.", swap)
                  : "No swap in use.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .onReceive(timer) { _ in
             free = SystemMemory.availableGB()

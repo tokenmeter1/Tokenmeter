@@ -108,7 +108,7 @@ struct ServerInsights: View {
                 }
                 if let finishes {
                     (Text("Finished ").foregroundColor(.secondary) + Text(finishes))
-                        .font(.caption.monospacedDigit()).lineLimit(2)
+                        .font(.sized(.caption).monospacedDigit()).lineLimit(2)
                         .help("How this server's requests ended. Many ending on \"length\" means replies are being cut off by the token limit.")
                 }
                 if extras.memoryPressure != nil || extras.thermalState != nil {
@@ -127,12 +127,12 @@ struct ServerInsights: View {
 
     private func cell(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(item.id).font(.caption).foregroundStyle(.secondary)
+            Text(item.id).font(.sized(.caption)).foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 if let value = item.value {
                     FigureMark(name: item.id, figure: item.figure).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                    Text(value).font(.system(.callout, design: .monospaced).weight(.semibold))
-                    if let unit = item.unit { Text(unit).font(.caption2.monospaced()).foregroundStyle(.secondary) }
+                    Text(value).font(.sized(.callout, design: .monospaced).weight(.semibold))
+                    if let unit = item.unit { Text(unit).font(.sized(.caption2).monospaced()).foregroundStyle(.secondary) }
                 } else {
                     FigureDash(name: item.id, figure: item.figure)
                 }
@@ -153,17 +153,17 @@ struct PrefillHelperLine: View {
             HStack(spacing: 6) {
                 Image(systemName: helper.reading ? "arrow.left.arrow.right.circle.fill" : "arrow.left.arrow.right.circle")
                     .foregroundStyle(color)
-                Text(helper.line).font(.caption.weight(helper.reading ? .semibold : .regular))
+                Text(helper.line).font(.sized(.caption).weight(helper.reading ? .semibold : .regular))
                     .foregroundStyle(helper.reading ? color : .secondary).lineLimit(1).truncationMode(.middle)
             }
             if let last = helper.lastLine {
-                Text(last).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                Text(last).font(.sized(.caption2).monospacedDigit()).foregroundStyle(.secondary)
             }
             if helper.outOfMemory {
                 Text("A long prompt didn't fit in the helper's graphics memory; this machine finished it.")
-                    .font(.caption2).foregroundStyle(Tone.amber)
+                    .font(.sized(.caption2)).foregroundStyle(Tone.amber)
             } else if !helper.isUp, let reason = helper.reason {
-                Text(reason).font(.caption2).foregroundStyle(Tone.amber).lineLimit(2)
+                Text(reason).font(.sized(.caption2)).foregroundStyle(Tone.amber).lineLimit(2)
             }
         }
         .help("oMLX's Prefill Accelerator: another machine runs this model's first layers for each long prompt and sends the result back. Prompts under 2,048 tokens, and prompts with images, are read here.")
@@ -177,14 +177,14 @@ struct PowerFigure: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Power").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text("Power").font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(String(format: "%.1f", power.watts)).font(.system(size: 22, weight: .semibold, design: .monospaced))
+                Text(String(format: "%.1f", power.watts)).font(.system(size: TextLook.pt(22), weight: .semibold, design: .monospaced))
                     .contentTransition(.numericText())
-                Text("W").font(.caption.monospaced()).foregroundStyle(.secondary)
+                Text("W").font(.sized(.caption).monospaced()).foregroundStyle(.secondary)
                 if throughput >= 0.5, power.watts > 0.5 {
                     Text(compactTokens(Int(throughput / power.watts * 3600)) + " tok/Wh")
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.sized(.caption).monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
         }

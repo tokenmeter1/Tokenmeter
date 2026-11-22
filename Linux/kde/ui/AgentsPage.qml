@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "Look"
 
 // Agents, a page of the App section: the coding agents on this computer and elsewhere that report to Tokenmeter,
 // and Connect an Agent. It was a section of Settings until Settings was split into its six sections.
@@ -74,7 +75,7 @@ Flickable {
             width: parent.width; spacing: 12
             Label { text: title; font.bold: true }
             Column { id: body; width: parent.width; spacing: 8 }
-            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6; text: note; visible: note !== "" }
+            Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); text: note; visible: note !== "" }
         }
     }
 
@@ -85,7 +86,7 @@ Flickable {
         implicitWidth: pillLabel.implicitWidth + 14; implicitHeight: pillLabel.implicitHeight + 4
         radius: height / 2
         color: Qt.rgba(tone.r, tone.g, tone.b, 0.14)
-        Label { id: pillLabel; anchors.centerIn: parent; color: parent.tone; font.pixelSize: 11 }
+        Label { id: pillLabel; anchors.centerIn: parent; color: parent.tone; font.pixelSize: Look.px(11) }
     }
 
     // A command to paste somewhere else, with a Copy button.
@@ -102,7 +103,7 @@ Flickable {
             TextEdit {
                 Layout.fillWidth: true
                 text: parent.parent.text; readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere
-                color: palette.text; font.family: "monospace"; font.pixelSize: 11
+                color: palette.text; font.family: "monospace"; font.pixelSize: Look.px(11)
             }
             Button { text: "Copy"; onClicked: page.copy(parent.parent.text) }
         }
@@ -117,7 +118,7 @@ Flickable {
             Layout.alignment: Qt.AlignTop
             width: 20; height: 20; radius: 10
             color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.15)
-            Label { anchors.centerIn: parent; text: parent.parent.number; font.pixelSize: 11; font.bold: true }
+            Label { anchors.centerIn: parent; text: parent.parent.number; font.pixelSize: Look.px(11); font.bold: true }
         }
         Column { id: stepBody; Layout.fillWidth: true; spacing: 6 }
     }
@@ -127,7 +128,7 @@ Flickable {
         property string value
         width: parent ? parent.width : 0
         Label { text: label; Layout.fillWidth: true }
-        Label { text: value; opacity: 0.7; visible: value !== "" }
+        Label { text: value; opacity: Look.dim(0.7); visible: value !== "" }
     }
 
 
@@ -285,7 +286,7 @@ Flickable {
                                 CopyLine { text: modelData }
                             }
                             Label {
-                                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: 0.6
                                 visible: text !== ""
                                 text: setupDialog.connect.address ? setupDialog.connect.address.note : ""
                             }
@@ -308,7 +309,7 @@ Flickable {
                                 Button { text: "Undo"; onClicked: setupDialog.undoOpen() }
                             }
                             Label {
-                                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12; color: page.tones.red
+                                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: page.tones.red
                                 text: setupDialog.proxyMessage; visible: text !== ""
                             }
                         }
@@ -383,7 +384,7 @@ Flickable {
                                     }
                                 }
                                 Label {
-                                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12
+                                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
                                     text: setupDialog.message; visible: text !== ""
                                     color: setupDialog.failed ? page.tones.red : page.tones.green
                                 }
@@ -395,7 +396,7 @@ Flickable {
                                 visible: setupDialog.place === "docker"
                                 Label { width: parent.width; wrapMode: Text.Wrap; text: "Add this to docker run, so the container shares Tokenmeter's folder:" }
                                 CopyLine { text: backend.agents.kit ? backend.agents.kit.dockerOption : "" }
-                                Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6; text: "or, in a compose file, under the service's volumes:" }
+                                Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: 0.6; text: "or, in a compose file, under the service's volumes:" }
                                 CopyLine { text: backend.agents.kit ? backend.agents.kit.composeLine : "" }
                                 Label { width: parent.width; wrapMode: Text.Wrap; text: "Then, inside the container:" }
                                 CopyLine { text: setupDialog.reporter ? setupDialog.reporter.dockerCommand + setupDialog.nameOption : "" }
@@ -405,7 +406,7 @@ Flickable {
                                     TextField { Layout.fillWidth: true; placeholderText: "the container's host name"; text: setupDialog.machineName; onTextEdited: setupDialog.machineName = text }
                                 }
                                 Label {
-                                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: 0.6
                                     text: "No network and no port to open: the container writes to the same reports folder this computer reads. The container needs python3; run the command again when the container is made anew, or add it to the image."
                                 }
                             }
@@ -423,10 +424,10 @@ Flickable {
                                     }
                                 }
                                 Label {
-                                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: 0.6
                                     text: "Lets other machines read this computer's status endpoint (port " + setupDialog.network.port + "), as Let Other Machines Read It does, and post reports only with the key in the command below."
                                 }
-                                Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12; color: page.tones.red; text: setupDialog.network.problem || ""; visible: text !== "" }
+                                Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: page.tones.red; text: setupDialog.network.problem || ""; visible: text !== "" }
                                 Column {
                                     width: parent.width; spacing: 8
                                     enabled: setupDialog.network.accepting
@@ -453,7 +454,7 @@ Flickable {
                                         }
                                     }
                                     Label {
-                                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: 0.6
                                         text: "It downloads the reporter from this computer, installs it, and has it send reports here instead of writing a file. It needs python3 and curl there."
                                     }
                                 }
@@ -509,7 +510,7 @@ Flickable {
                                         Layout.fillWidth: true
                                         spacing: 2
                                         Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.title }
-                                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.detail; font.pixelSize: 11; opacity: 0.6 }
+                                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.detail; font.pixelSize: Look.px(11); opacity: 0.6 }
                                     }
                                 }
                             }
@@ -531,12 +532,12 @@ Flickable {
                         }
                     }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: 0.6
                         visible: setupDialog.latest !== null && setupDialog.place !== "here"
                         text: setupDialog.latest ? "Last heard from " + setupDialog.latest.machine + ": " + setupDialog.latest.status : ""
                     }
                     Label {
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: 0.6
                         text: "Can't install anything there? An agent can also write the report lines itself; agents/README.md describes them."
                     }
                 }
@@ -553,7 +554,7 @@ Flickable {
 
         ColumnLayout {
             spacing: 2
-            Label { text: "Agents"; font.pixelSize: 26; font.bold: true }
+            Label { text: "Agents"; font.pixelSize: Look.px(26); font.bold: true }
             Label {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
                 text: "Coding agents that tell Tokenmeter who is calling your servers."
@@ -586,15 +587,15 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: 2
                         Label { text: modelData.title }
-                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.coverage || ""; font.pixelSize: 11; opacity: 0.6; visible: text !== "" }
-                        Label { text: page.tilde(modelData.file); font.pixelSize: 11; opacity: 0.6 }
+                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.coverage || ""; font.pixelSize: Look.px(11); opacity: 0.6; visible: text !== "" }
+                        Label { text: page.tilde(modelData.file); font.pixelSize: Look.px(11); opacity: 0.6 }
                         Label {
-                            font.pixelSize: 11; opacity: 0.6
+                            font.pixelSize: Look.px(11); opacity: 0.6
                             text: modelData.location === "chosen" ? "In the folder you chose"
                                 : modelData.location === "variable" ? "Found through " + modelData.variable : ""
                             visible: text !== ""
                         }
-                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.afterInstall || ""; font.pixelSize: 11; opacity: 0.6; visible: modelData.state === "installed" && text !== "" }
+                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.afterInstall || ""; font.pixelSize: Look.px(11); opacity: 0.6; visible: modelData.state === "installed" && text !== "" }
                     }
                     Label { text: "Reporting"; color: page.tones.green; visible: modelData.state === "installed" }
                     Button { text: modelData.state === "outdated" ? "Update" : "Install"; visible: modelData.state === "notInstalled" || modelData.state === "outdated"; onClicked: reporter.act("install") }
@@ -616,7 +617,7 @@ Flickable {
                 }
             }
             Line { label: "Reports Folder"; value: page.tilde(backend.agents.folder) }
-            Label { width: parent.width; wrapMode: Text.Wrap; text: page.agentProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: 12 }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: page.agentProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(12) }
         }
 
         Section {
@@ -631,7 +632,7 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: 2
                         Label { text: modelData.title }
-                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.placeTitle + " " + modelData.machine + " · " + modelData.status; font.pixelSize: 11; opacity: 0.6 }
+                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.placeTitle + " " + modelData.machine + " · " + modelData.status; font.pixelSize: Look.px(11); opacity: 0.6 }
                     }
                     Pill { text: modelData.placePill; tone: page.tones.violet }
                     Pill { text: modelData.reporting ? "Reporting" : "Waiting"; tone: modelData.reporting ? page.tones.green : page.tones.amber }
@@ -665,7 +666,7 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: 2
                         Label { text: modelData.title }
-                        Label { text: "Looked in " + page.tilde(modelData.home); font.pixelSize: 11; opacity: 0.6 }
+                        Label { text: "Looked in " + page.tilde(modelData.home); font.pixelSize: Look.px(11); opacity: 0.6 }
                     }
                     Button { text: "Set Up…"; onClicked: page.openSetup(modelData.id, "folder") }
                 }

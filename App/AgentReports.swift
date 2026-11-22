@@ -386,7 +386,7 @@ struct AgentActivityCard: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text("\(Self.caller(report)) is waiting on \(report.model) at \(Self.place(report))")
-                            .font(.callout).lineLimit(1)
+                            .font(.sized(.callout)).lineLimit(1)
                     }
                 }
                 if !replies.isEmpty {
@@ -410,7 +410,7 @@ struct AgentActivityCard: View {
                                     .help(r.error).gridColumnAlignment(.leading)
                             }
                         }
-                    }.font(.caption.monospacedDigit())
+                    }.font(.sized(.caption).monospacedDigit())
                 }
             }.card()
         }

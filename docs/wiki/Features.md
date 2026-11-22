@@ -309,12 +309,18 @@ Settings has six sections, the same on the Mac (buttons across the top) and on L
 
 | Section | What's there |
 |---|---|
-| General | Open at login (Mac), Show Getting Set Up, speed in the menu bar (Mac), how long to keep machine history |
+| General | Open at login (Mac), Show Getting Set Up, speed in the menu bar (Mac), text size and contrast, how long to keep machine history |
 | Alerts | The [alerts](Alerts.md) Tokenmeter notifies about |
 | Machines and Sharing | The [status endpoint](Status-Endpoint.md), letting other machines read it and sharing usage history, and the other machines this one shows |
 | Proxy | [Proxies](Proxy-Mode.md), and opening one to Docker, VMs and other machines |
 | Gizmo | Star economy, humor, notifications, reset, and whether Gizmo is in sync with each connected machine |
 | About | Version, project link, and Tokenmeter's own footprint: its share of a processor core, memory, open files against the limit, and the slowest engine refresh of the last five minutes. If its open files or memory keep climbing, or it stays busy with nothing to do, Insights says so |
+
+**Text** sets the text size, Small, Default or Large, on every page but the Machine Room's drawings, and **Higher Contrast** draws the quieter second lines brighter. Even without it, second lines are never drawn fainter than 4.5:1 against the navy (WCAG AA). On Linux the window keeps this itself, in `~/.config/tokenmeter-kde.conf`.
+
+An empty page says what would fill it and has a button that goes there: Performance and Dig Deeper offer **Set Up a Proxy** and **Connect an Agent** (which time requests one by one for engines that report totals only), Sessions **Connect an Agent**, the Monitor **Add an Engine** and **Add Another Machine**. A button goes once what it leads to is done.
+
+When a port can't be opened, the message names the program holding it and offers a free one: "Port 9000 is used by llama-server (process 4121), so the proxy can't listen there. Port 9001 is free." with **Use 9001 Instead**. The same for the Mac's status endpoint; the Linux service names the program in its log when its own port is taken.
 
 ![Settings on Linux](../images/linux-settings.png)
 

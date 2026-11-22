@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
 import "Usage.js" as Usage
+import "Look"
 
 // Tokens over time: every server's use, or one saved engine's when `engine` is set.
 Flickable {
@@ -63,14 +64,14 @@ Flickable {
                         Column {
                             Layout.fillWidth: true
                             Label { text: modelData.name; elide: Text.ElideRight; width: parent.width }
-                            Label { text: modelData.id; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideRight; width: parent.width }
+                            Label { text: modelData.id; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); elide: Text.ElideRight; width: parent.width }
                         }
-                        Label { text: Format.perMillion(modelData.input) + " in · " + Format.perMillion(modelData.output) + " out"; font.pixelSize: 11; font.family: "monospace"; opacity: 0.7 }
+                        Label { text: Format.perMillion(modelData.input) + " in · " + Format.perMillion(modelData.output) + " out"; font.pixelSize: Look.px(11); font.family: "monospace"; opacity: Look.dim(0.7) }
                     }
                 }
             }
             Label {
-                font.pixelSize: 11; opacity: 0.6
+                font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                 text: page.costs && page.costs.live ? "Prices per million tokens, from OpenRouter." : "Only built-in prices until OpenRouter can be reached."
             }
         }
@@ -108,9 +109,9 @@ Flickable {
         ColumnLayout {
             spacing: 2
             Layout.fillWidth: true
-            Label { text: engine ? engine.name : "Usage"; font.pixelSize: 26; font.bold: true }
+            Label { text: engine ? engine.name : "Usage"; font.pixelSize: Look.px(26); font.bold: true }
             Label {
-                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                 text: engine ? engine.server + ":" + engine.port + ". Every token this server read and wrote, counted on this computer."
                              : backend.sharers.length === 0 ? "Every token your local models read and wrote. Counted on this computer, and kept here unless you share it with another machine in Settings."
                              : backend.machineScope === "all" ? "Every token local models read and wrote, on this computer and the machines that share their usage history."
@@ -132,10 +133,10 @@ Flickable {
             Column {
                 width: parent.width; spacing: 6; topPadding: 26; bottomPadding: 26
                 visible: !!engine
-                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No Usage Yet"; font.pixelSize: 18; font.bold: true }
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No Usage Yet"; font.pixelSize: Look.px(18); font.bold: true }
                 Label {
                     width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
-                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                     text: engine ? "Nothing from " + engine.server + ":" + engine.port + " yet. Each request it serves while the Tokenmeter service runs is counted here."
                                  : "Load a model and send it requests from any client. Every request is counted here while the Tokenmeter service runs."
                 }
@@ -158,7 +159,7 @@ Flickable {
                 }
             }
             Item { Layout.fillWidth: true }
-            Label { text: Usage.span(page.history, page.range); font.pixelSize: 11; opacity: 0.6; rightPadding: 10 }
+            Label { text: Usage.span(page.history, page.range); font.pixelSize: Look.px(11); opacity: Look.dim(0.6); rightPadding: 10 }
             MachinePicker { backend: page.backend; visible: backend.sharers.length > 0 && !page.engine }
         }
 
@@ -166,7 +167,7 @@ Flickable {
             Layout.fillWidth: true
             visible: !page.empty && page.all.requests === 0
             Label {
-                width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; opacity: 0.7
+                width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; opacity: Look.dim(0.7)
                 property var entry: Usage.ranges.find(function (r) { return r.id === page.range })
                 text: "Nothing was counted " + (entry ? entry.phrase : "") + ". Pick a longer range to see earlier use."
             }
@@ -190,9 +191,9 @@ Flickable {
                     padding: 16
                     Column {
                         width: parent.width; spacing: 4
-                        Label { text: modelData.label; font.pixelSize: 11; opacity: 0.6 }
-                        Label { text: modelData.value; font.pixelSize: 24; font.weight: Font.DemiBold }
-                        Label { text: modelData.detail; font.pixelSize: 11; opacity: 0.6; width: parent.width; elide: Text.ElideRight }
+                        Label { text: modelData.label; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                        Label { text: modelData.value; font.pixelSize: Look.px(24); font.weight: Font.DemiBold }
+                        Label { text: modelData.detail; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); width: parent.width; elide: Text.ElideRight }
                     }
                 }
             }
@@ -215,7 +216,7 @@ Flickable {
                 width: parent.width; spacing: 10
                 Label { text: "That’s Like Reading"; font.bold: true }
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 20; font.weight: Font.DemiBold
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(20); font.weight: Font.DemiBold
                     text: page.reading ? page.reading.headline : ""
                 }
                 Column {
@@ -227,18 +228,18 @@ Flickable {
                         Rectangle { width: parent.width * Math.max(0, Math.min(1, page.reading ? page.reading.progress || 0 : 0)); height: 6; radius: 3; color: Format.tones(palette.window).violet }
                     }
                     Label {
-                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.6
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         text: page.reading && page.reading.next ? page.reading.percent + " of the way to " + page.reading.next : ""
                     }
                 }
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; opacity: 0.7
+                    width: parent.width; wrapMode: Text.Wrap; opacity: Look.dim(0.7)
                     visible: text !== ""
                     text: page.reading ? [page.reading.wrote ? "Your models wrote " + page.reading.wrote : "", page.reading.read ? "They read " + page.reading.read : ""]
                                            .filter(function (line) { return line !== "" }).join("\n") : ""
                 }
                 Label {
-                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.5
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.5)
                     text: page.reading ? "That’s " + page.reading.time + " at 250 words a minute, counting about 1.3 tokens per English word." : ""
                 }
             }
@@ -259,7 +260,7 @@ Flickable {
                     Column {
                         width: parent.width; spacing: 10
                         Label { text: modelData.title; font.bold: true }
-                        Label { text: "Nothing yet."; opacity: 0.6; visible: breakdown.items.length === 0 }
+                        Label { text: "Nothing yet."; opacity: Look.dim(0.6); visible: breakdown.items.length === 0 }
                         Repeater {
                             model: breakdown.items.slice(0, 12)
                             Column {
@@ -267,7 +268,7 @@ Flickable {
                                 RowLayout {
                                     width: parent.width
                                     Label { text: modelData.name; elide: Text.ElideMiddle; Layout.fillWidth: true }
-                                    Label { text: Format.compactTokens(modelData.tokens); font.family: "monospace"; font.pixelSize: 12 }
+                                    Label { text: Format.compactTokens(modelData.tokens); font.family: "monospace"; font.pixelSize: Look.px(12) }
                                 }
                                 Rectangle {
                                     width: parent.width; height: 5; radius: 2.5
@@ -313,15 +314,15 @@ Flickable {
                             }
                         }
                     }
-                    Label { text: page.costs ? Format.dollars(page.costs.cost) : ""; font.pixelSize: 34; font.bold: true }
+                    Label { text: page.costs ? Format.dollars(page.costs.cost) : ""; font.pixelSize: Look.px(34); font.bold: true }
                     Label {
-                        width: parent.width; wrapMode: Text.Wrap; opacity: 0.7
+                        width: parent.width; wrapMode: Text.Wrap; opacity: Look.dim(0.7)
                         text: page.costs ? "is what these tokens would have cost on " + page.costs.model.name + ". On your computer they cost nothing beyond electricity." : ""
                     }
                     RowLayout {
                         width: parent.width
                         Label {
-                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.5
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.5)
                             text: {
                                 if (!page.costs) return ""
                                 var model = page.costs.model
@@ -336,7 +337,7 @@ Flickable {
                         }
                         Waiting { visible: page.costs !== null && page.costs.loading; height: 22 }
                         Button {
-                            text: "Fetch Prices"; flat: true; font.pixelSize: 11
+                            text: "Fetch Prices"; flat: true; font.pixelSize: Look.px(11)
                             visible: page.costs !== null && !page.costs.loading
                             ToolTip.visible: hovered; ToolTip.text: "Fetch prices from OpenRouter again"
                             onClicked: backend.send("POST", "/costs", { refresh: true }, function () { page.loadCosts() })
@@ -354,14 +355,14 @@ Flickable {
                     width: parent.width; spacing: 10
                     Label { text: "Your Models in the Cloud"; font.bold: true }
                     Label {
-                        width: parent.width; wrapMode: Text.Wrap; opacity: 0.7
+                        width: parent.width; wrapMode: Text.Wrap; opacity: Look.dim(0.7)
                         visible: twins.matched.length === 0
                         text: page.costs && page.costs.live ? "None of your models has a match on OpenRouter."
                                                             : "Matching your models needs OpenRouter's model list, which hasn't been fetched yet."
                     }
-                    Label { visible: twins.matched.length > 0; text: page.costs ? Format.dollars(page.costs.twinsCost) : ""; font.pixelSize: 20; font.weight: Font.DemiBold }
+                    Label { visible: twins.matched.length > 0; text: page.costs ? Format.dollars(page.costs.twinsCost) : ""; font.pixelSize: Look.px(20); font.weight: Font.DemiBold }
                     Label {
-                        width: parent.width; wrapMode: Text.Wrap; opacity: 0.7
+                        width: parent.width; wrapMode: Text.Wrap; opacity: Look.dim(0.7)
                         visible: twins.matched.length > 0
                         text: "is what the same models would have cost from the cheapest OpenRouter host."
                     }
@@ -376,7 +377,7 @@ Flickable {
                         })
                     }
                     Label {
-                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.5
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.5)
                         text: "Matched by Hugging Face repo or model name, ignoring quantization."
                             + (twins.matched.some(function (r) { return r.closest }) ? " ≈ No exact match, so the closest model was used (e.g. the base model of a variant)." : "")
                             + (twins.matched.some(function (r) { return r.estimated }) ? " * Includes use from before input and output were counted per model, split like your overall use." : "")
