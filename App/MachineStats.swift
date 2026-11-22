@@ -569,6 +569,8 @@ final class MachineMonitor: ObservableObject {
 
     /// Writes the one-a-minute history and the energy by day. With `wait`, returns once it is on disk.
     func save(wait: Bool) {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         unsaved = 0
         guard loaded, let data = try? JSONEncoder().encode(Saved(minutes: history.minutes, energyDays: energyDays)) else { return }
         let url = Self.url
@@ -590,5 +592,41 @@ final class MachineMonitor: ObservableObject {
             guard let data = try? StatusReport.encode(answer) else { return .text("The history couldn't be written out.\n", code: 500) }
             return LocalResponse(body: data)
         }
+    }
+}
+
+// MARK: Shown from the background service
+
+extension MachineMonitor: MirroredStore {
+    struct Mirror: Codable {
+        var current: MachineStats?
+        var recent: [MachineSample]
+        /// The one-a-minute history: all of it, or the minutes after `since`.
+        var minutes: [MachineSample]
+        var whole: Bool
+        var energyDays: [String: Double]
+    }
+
+    func mirror(since: Double?) -> Mirror {
+        Mirror(current: current, recent: history.recent,
+               minutes: since.map { since in history.minutes.filter { $0.time.timeIntervalSince1970 >= since } } ?? history.minutes,
+               whole: since == nil, energyDays: energyDays)
+    }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        loaded = true
+        if current != mirror.current { current = mirror.current }
+        var next = history
+        next.recent = mirror.recent
+        if mirror.whole {
+            next.minutes = mirror.minutes
+        } else if let first = mirror.minutes.first {
+            let now = Date()
+            next.minutes = (next.minutes.filter { $0.time < first.time } + mirror.minutes)
+                .filter { now.timeIntervalSince($0.time) <= Self.minutesSpan }
+        }
+        if next != history { history = next }
+        energyDays = mirror.energyDays
+        return history.minutes.last?.time.timeIntervalSince1970
     }
 }

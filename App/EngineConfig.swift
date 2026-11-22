@@ -147,7 +147,7 @@ struct EngineConfig: Codable, Identifiable, Equatable {
 
 /// The user's saved engines, kept in UserDefaults as JSON.
 @MainActor
-final class EngineConfigStore: ObservableObject {
+final class EngineConfigStore: ObservableObject, MirroredStore {
     static let shared = EngineConfigStore()
     nonisolated static let key = "engineConfigs"
 
@@ -167,6 +167,16 @@ final class EngineConfigStore: ObservableObject {
 
     /// Adds the engine, or replaces the saved one with the same id.
     func save(_ engine: EngineConfig) {
+        if ServiceLink.isClient {
+            var fields: [String: Any] = ["kind": engine.kind.rawValue, "name": engine.name, "server": engine.server, "port": engine.port,
+                                         "apiKey": engine.apiKey ?? ""]
+            if engines.contains(where: { $0.id == engine.id }) { fields["id"] = engine.id.uuidString }
+            if let folder = engine.dataFolder { fields["dataFolder"] = folder }
+            if let problem = ServiceMirror.change("POST", "/engines", json: fields, refresh: ["engines"]) {
+                FileHandle.standardError.write(Data("Background service: the engine wasn't saved: \(problem)\n".utf8))
+            }
+            return
+        }
         if let index = engines.firstIndex(where: { $0.id == engine.id }) {
             engines[index] = engine
         } else {
@@ -176,11 +186,29 @@ final class EngineConfigStore: ObservableObject {
     }
 
     func delete(_ engine: EngineConfig) {
+        if ServiceLink.isClient {
+            ServiceMirror.change("DELETE", "/engines?id=\(engine.id.uuidString)", refresh: ["engines"])
+            #if canImport(SwiftUI) && !TOKENMETER_SERVICE
+            if AppStore.shared.engine == engine.id { AppStore.shared.engine = nil }
+            #endif
+            return
+        }
         engines.removeAll { $0.id == engine.id }
         #if canImport(SwiftUI) && !TOKENMETER_SERVICE
         if AppStore.shared.engine == engine.id { AppStore.shared.engine = nil }
         #endif
         persist()
+    }
+
+    // MARK: Shown from the background service
+
+    struct Mirror: Codable { var engines: [EngineConfig] }
+
+    func mirror(since: Double?) -> Mirror { Mirror(engines: engines) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if engines != mirror.engines { engines = mirror.engines }
+        return nil
     }
 
     private func persist() {

@@ -298,6 +298,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Usage is saved a few seconds after each request; whatever is still waiting is saved before quitting.
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
+            // Shown from the background service, which keeps the files: nothing of the app's own to save.
+            guard !ServiceLink.isClient else { return }
             UsageStore.shared.save(wait: true)
             Saver.shared.flush(wait: true)
             EngineMonitor.shared.saveMinutes(wait: true)
@@ -319,6 +321,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 enum Launch {
     @MainActor static func main() {
         if CommandLineTool.handles(CommandLine.arguments) { exit(CommandLineTool.run(CommandLine.arguments)) }
+        ClientMode.decide()
         TokenmeterApp.main()
     }
 }

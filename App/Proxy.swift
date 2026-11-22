@@ -110,8 +110,36 @@ final class ProxyStore: ObservableObject {
     /// Opens every saved route's port.
     func start() { for route in routes { listen(route) } }
 
+    // MARK: Shown from the background service
+
+    struct Mirror: Codable {
+        struct Peer: Codable { var address: String; var time: Date }
+        var routes: [ProxyRoute]
+        var problems: [String: PortProblem]
+        var sightings: [ProxySighting]
+        var peers: [String: Peer]
+    }
+
+    func mirror(since: Double?) -> Mirror {
+        Mirror(routes: routes, problems: Dictionary(uniqueKeysWithValues: problems.map { ($0.key.uuidString, $0.value) }),
+               sightings: sightings,
+               peers: Dictionary(uniqueKeysWithValues: peers.map { (String($0.key), Mirror.Peer(address: $0.value.address, time: $0.value.time)) }))
+    }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if routes != mirror.routes { routes = mirror.routes }
+        let problems = Dictionary(uniqueKeysWithValues: mirror.problems.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
+        if self.problems != problems { self.problems = problems }
+        if sightings != mirror.sightings { sightings = mirror.sightings }
+        peers = Dictionary(uniqueKeysWithValues: mirror.peers.compactMap { key, value in Int(key).map { ($0, (value.address, value.time)) } })
+        return nil
+    }
+
     /// Adds a route from a listen port and a target "host:port". Returns what is wrong with them, or nil.
     func add(listenPort: Int, target: String, network: Bool = false) -> String? {
+        if ServiceLink.isClient {
+            return ServiceMirror.change("POST", "/proxies", json: ["listenPort": listenPort, "target": target, "network": network], refresh: ["proxies"])
+        }
         guard (1024...65535).contains(listenPort) else { return "The port to listen on must be between 1024 and 65535." }
         guard !routes.contains(where: { $0.listenPort == listenPort }) else { return "Port \(listenPort) already has a proxy." }
         let target = target.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "http://", with: "")
@@ -142,6 +170,10 @@ final class ProxyStore: ObservableObject {
     }
 
     func remove(_ id: UUID) {
+        if ServiceLink.isClient {
+            ServiceMirror.change("DELETE", "/proxies?id=\(id.uuidString)", refresh: ["proxies"])
+            return
+        }
         stop(id)
         routes.removeAll { $0.id == id }
         save()
@@ -149,6 +181,10 @@ final class ProxyStore: ObservableObject {
 
     /// Opens a route's port to the network (every IPv4 address), or back to this machine only, and reopens it.
     func setNetwork(_ id: UUID, _ on: Bool) {
+        if ServiceLink.isClient {
+            ServiceMirror.change("POST", "/proxies/network", json: ["id": id.uuidString, "network": on], refresh: ["proxies"])
+            return
+        }
         guard let index = routes.firstIndex(where: { $0.id == id }), routes[index].network != on else { return }
         routes[index].network = on
         save()
@@ -158,6 +194,9 @@ final class ProxyStore: ObservableObject {
 
     /// Moves a route to another listen port, such as the free one its problem offers. Returns what is wrong, or nil.
     func move(_ id: UUID, to listenPort: Int) -> String? {
+        if ServiceLink.isClient {
+            return ServiceMirror.change("POST", "/proxies/port", json: ["id": id.uuidString, "listenPort": listenPort], refresh: ["proxies"])
+        }
         guard let index = routes.firstIndex(where: { $0.id == id }) else { return "That proxy is gone." }
         guard (1024...65535).contains(listenPort) else { return "The port to listen on must be between 1024 and 65535." }
         guard !routes.contains(where: { $0.listenPort == listenPort && $0.id != id }) else { return "Port \(String(listenPort)) already has a proxy." }
@@ -464,3 +503,5 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
         }
     }
 }
+
+extension ProxyStore: MirroredStore {}

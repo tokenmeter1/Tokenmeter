@@ -40,6 +40,7 @@ enum Tests {
         setupChecklist()
         commandPalette()
         settingsIndex()
+        serviceMirror()
         #if os(Linux)
         feedAnswers()
         #endif

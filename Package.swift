@@ -11,6 +11,7 @@ import PackageDescription
 let sources = [
     "App/AgentElsewhere.swift",
     "App/MacService.swift",
+    "App/ServiceMirror.swift",
     "App/PortCheck.swift",
     "App/AgentHistory.swift",
     "App/AgentInstaller.swift",

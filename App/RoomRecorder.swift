@@ -177,6 +177,8 @@ final class RoomRecorder: ObservableObject {
     /// Writes what hasn't been saved yet. Called from the recorder itself every ten seconds, and when the app
     /// or the service stops.
     func flush(wait: Bool) {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         pendingSave?.cancel()
         pendingSave = nil
         let frames = unsaved

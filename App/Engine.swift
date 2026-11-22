@@ -5,8 +5,8 @@ import FoundationNetworking
 
 /// The engine-neutral picture of one inference server at one moment. Every engine fills in what it can
 /// measure and leaves the rest nil, and the dashboard shows a dash for whatever is missing.
-struct ServerSnapshot: Identifiable, Equatable {
-    enum Status: Equatable {
+struct ServerSnapshot: Identifiable, Equatable, Codable {
+    enum Status: Equatable, Codable {
         case online, loading, stopping, offline
         case failed(String)
 

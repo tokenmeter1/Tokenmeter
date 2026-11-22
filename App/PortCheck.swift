@@ -11,7 +11,7 @@ import Network
 /// Why a port can't be listened on, in words that say what happened and what to do, and a free port to use instead
 /// when the trouble is that the port is taken: "Port 9000 is used by llama-server (process 4121), so the proxy
 /// can't listen there. Port 9001 is free." with a "Use 9001 Instead" button beside it.
-struct PortProblem: Equatable, Sendable, Encodable {
+struct PortProblem: Equatable, Sendable, Codable {
     let port: Int
     let text: String
     /// A free port near it to offer instead; nil when another port wouldn't help.

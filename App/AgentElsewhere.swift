@@ -205,6 +205,10 @@ final class ElsewhereStore: ObservableObject {
     }
 
     func forget(_ id: String) {
+        if ServiceLink.isClient {
+            ServiceMirror.change("POST", "/agents", json: ["action": "forget", "id": id], refresh: ["elsewhere"])
+            return
+        }
         agents.removeAll { $0.id == id }
         save()
     }
@@ -399,5 +403,18 @@ enum AgentNetwork {
             #endif
         }
         return found
+    }
+}
+
+// MARK: Shown from the background service
+
+extension ElsewhereStore: MirroredStore {
+    struct Mirror: Codable { var agents: [ElsewhereAgent] }
+
+    func mirror(since: Double?) -> Mirror { Mirror(agents: agents) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if agents != mirror.agents { agents = mirror.agents }
+        return nil
     }
 }

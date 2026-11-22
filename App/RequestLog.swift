@@ -136,7 +136,9 @@ final class RequestLogStore: ObservableObject {
             let saved = Self.read(url)
             Task { @MainActor in
                 let store = RequestLogStore.shared
-                store.rows = saved + store.rows
+                // Rows the service sent meanwhile (see `adopt`) stand for the same stretch, so the saved copy of it goes.
+                let first = store.rows.first?.time ?? .infinity
+                store.rows = saved.filter { $0.time < first } + store.rows
             }
         }
     }
@@ -154,7 +156,8 @@ final class RequestLogStore: ObservableObject {
             rows.append(row)
         }
         if rows.count > limit { rows.removeFirst(rows.count - limit) }
-        if rows.count != lines { try? encode(rows).write(to: url, options: .atomic) }
+        // The app showing the service's figures leaves the file to the service.
+        if rows.count != lines, !ServiceLink.isClient { try? encode(rows).write(to: url, options: .atomic) }
         return rows
     }
 
@@ -252,6 +255,8 @@ final class RequestLogStore: ObservableObject {
 
     /// Appends the rows not on disk yet. With `wait`, returns once they are (when the app quits).
     func flush(wait: Bool) {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         pendingSave?.cancel()
         pendingSave = nil
         guard !unsaved.isEmpty else { return }
@@ -335,6 +340,8 @@ final class ActivityStore: ObservableObject {
     }
 
     func save(wait: Bool) {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         guard pendingSave != nil else { return }
         pendingSave?.cancel()
         pendingSave = nil
@@ -565,5 +572,16 @@ enum RequestServers {
             if !matching.isEmpty { days[day] = matching }
         }
         return (kept, days)
+    }
+}
+
+// MARK: Shown from the background service
+
+extension RequestLogStore: MirroredStore {
+    func mirror(since: Double?) -> TailMirror<LoggedRequest> { Tail.mirror(rows, since: since, time: \.time) }
+
+    func adopt(_ mirror: TailMirror<LoggedRequest>) -> Double? {
+        if let next = Tail.adopt(mirror, into: rows, time: \.time) { rows = next }
+        return Tail.next(rows, mirror, time: \.time)
     }
 }

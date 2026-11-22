@@ -61,7 +61,7 @@ final class StatusEndpoint {
             let value = String(parts[1]).removingPercentEncoding ?? String(parts[1])
             if parts[0] == "p" { paths.append(value) } else if parts[0] == "h" { have.append(value) }
         }
-        guard !paths.isEmpty, paths.count <= 16 else { return .text("Name 1 to 16 paths as p=.\n", code: 400) }
+        guard !paths.isEmpty, paths.count <= 32 else { return .text("Name 1 to 32 paths as p=.\n", code: 400) }
         let wait = min(Self.feedWait, max(0, request.value("wait").flatMap(Double.init) ?? 0))
         let watching = !request.has(query: "watch=0")
         let monitor = EngineMonitor.shared

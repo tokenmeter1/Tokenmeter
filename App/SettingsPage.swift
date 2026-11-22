@@ -170,6 +170,7 @@ struct OpenSettingsButton: View {
 /// General: opening at login, Getting set up, the menu bar's speed and how long machine history is kept.
 struct GeneralSettings: View {
     @State private var loginItem = SMAppService.mainApp.status == .enabled
+    @State private var useService = ClientMode.preferred
     @AppStorage("menuBarSpeed", store: Prefs.defaults) private var menuBarSpeed = false
     @AppStorage(MachineHistoryLength.key, store: Prefs.defaults) private var machineHistoryDays = MachineHistoryLength.standard
     @AppStorage(TextLook.sizeKey, store: Prefs.defaults) private var textSize = TextLook.Size.standard.rawValue
@@ -191,6 +192,19 @@ struct GeneralSettings: View {
                 Text("Tokenmeter keeps running in the menu bar when its window is closed.")
             }
             .id("login")
+            Section {
+                Toggle("Use the Background Service", isOn: Binding(get: { useService }, set: { on in
+                    Prefs.defaults.set(on, forKey: ClientMode.preferenceKey)
+                    useService = on
+                }))
+                LabeledContent("Now", value: ServiceLink.isClient ? "Showing the background service" : "Doing the work itself")
+                if let note = ClientMode.note { Text(note).font(.callout).foregroundStyle(.secondary) }
+            } header: {
+                Text("Background Service (Preview)")
+            } footer: {
+                Text("The proxies, agent reports, MCP and the status endpoint run in Tokenmeter's background service, as on Linux, and this window only shows them. Start the service with `tokenmeter serve`. Takes effect when Tokenmeter next opens. Insights, Gizmo and the Machine Room still show what was saved last.")
+            }
+            .id("service")
             Section {
                 Toggle("Show Getting Set Up", isOn: Binding(get: { setupShown }, set: { on in
                     SetupChecklist.show(on)

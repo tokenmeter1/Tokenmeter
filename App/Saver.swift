@@ -23,6 +23,8 @@ final class Saver {
     /// Asks for `name` to be saved within `seconds`. Asking again before then replaces what was asked, so only the
     /// newest state is written. Something the person just changed asks for a few seconds; counting asks for a minute.
     func schedule(_ name: String, within seconds: TimeInterval = Saver.interval, _ capture: @escaping () -> (() -> Void)?) {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         pending[name] = capture
         let wanted = Date().addingTimeInterval(seconds)
         if let due, due <= wanted { return }
@@ -48,6 +50,8 @@ final class Saver {
 
     /// Writes everything waiting now. With `wait`, returns once it is on disk (when the app quits).
     func flush(wait: Bool) {
+        // The app showing the background service's figures leaves its files to the service.
+        guard !ServiceLink.isClient else { return }
         timer?.cancel()
         timer = nil
         due = nil

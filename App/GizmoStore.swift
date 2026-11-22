@@ -140,6 +140,8 @@ final class GizmoStore: ObservableObject {
                 try? FileManager.default.moveItem(at: Self.url, to: backup)
             }
         }
+        // Shown from the background service, which earns and notifies: the app keeps what was saved last.
+        if ServiceLink.isClient { return }
         let usage = UsageStore.shared
         if state.backfilledAt == nil { backfill(history) } else { refresh(history, react: false) }
         // Days first, so the ledger is current when the request's own reactions are worked out.
@@ -650,7 +652,7 @@ final class GizmoStore: ObservableObject {
     }
 
     private func notify(_ awards: [GizmoAward]) {
-        guard state.notify else { return }
+        guard state.notify, !ServiceLink.isClient else { return }
         for award in awards {
             #if canImport(UserNotifications) && !TOKENMETER_SERVICE
             let content = UNMutableNotificationContent()

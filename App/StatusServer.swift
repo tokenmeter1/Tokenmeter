@@ -65,6 +65,14 @@ final class StatusEndpoint: ObservableObject {
 
     /// Starts, restarts or stops the listener to match the settings.
     func apply() {
+        if ServiceLink.isClient {
+            // The background service listens on this port; it only needs to know whether other machines may read it.
+            let open = Prefs.defaults.bool(forKey: Key.enabled) && Prefs.defaults.bool(forKey: Key.network)
+            if let problem = ServiceLink.change("POST", "/settings", json: ["shareStatus": open]) { AppStore.shared.errorMessage = problem }
+            problem = nil
+            listening = Prefs.defaults.bool(forKey: Key.enabled)
+            return
+        }
         listener?.cancel()
         listener = nil
         listening = false

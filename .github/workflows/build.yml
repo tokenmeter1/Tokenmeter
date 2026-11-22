@@ -65,6 +65,11 @@ jobs:
           curl -sf -X POST localhost:7733/v1/agent-reports -d '{"v":1,"event":"reply","agent":"test-agent","baseUrl":"http://127.0.0.1:8080/v1","model":"test-model-q4","promptTokens":100,"outputTokens":20,"durationMs":900,"ttftMs":200,"stop":"stop","time":'$now'}' | grep -q '"accepted":1'
           curl -sf -X POST localhost:7733/mcp -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -q '"tools"'
           curl -sf "localhost:7733/feed?p=%2Fstatus&h=&wait=0" | grep -q '"answers"'
+          # What the app's pages show when it watches through the service.
+          curl -sf localhost:7733/mirror/proxies | grep -q 18181
+          curl -sf localhost:7733/mirror/reports | grep -q test-agent
+          curl -sf "localhost:7733/feed?p=%2Fmirror%2Fmonitor&h=&wait=0" | grep -q '"servers"'
+          if .build/release/tokenmeter serve --port 7734; then echo "A second service started"; exit 1; fi
 
   linux:
     # Builds the Linux `tokenmeter` service (Package.swift): the engine, usage and status code shared with the

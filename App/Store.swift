@@ -98,6 +98,13 @@ final class AppStore: ObservableObject {
                 }
             }
         }
+        if ServiceLink.isClient {
+            // The background service does the work; the app shows what it has and asks for more while seen.
+            // Other machines are still read by the app itself, for the pages that list them.
+            ClientMode.start { EngineMonitor.shared.isWatched() }
+            FleetStore.shared.start()
+            return
+        }
         EngineMonitor.shared.start()
         AlertCenter.shared.start()
         SharedHistory.register()
