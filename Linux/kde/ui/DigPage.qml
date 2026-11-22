@@ -192,10 +192,14 @@ Flickable {
                 }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
-                    visible: page.list !== null && (page.list.requests || []).length === 0
-                    text: page.search
-                          ? "No request in this time matches \u201C" + page.search + "\u201D. Search by model, server or date, such as 16 Nov, 2026-11-16, Monday or 21:50."
-                          : "No request with its own timings finished in this time. Engines that report totals only (oMLX, vLLM, llama.cpp) get one when you send your apps through Tokenmeter's proxy."
+                    visible: page.list !== null && (page.list.requests || []).length === 0 && page.search !== ""
+                    text: "No request in this time matches \u201C" + page.search + "\u201D. Search by model, server or date, such as 16 Nov, 2026-11-16, Monday or 21:50."
+                }
+                EmptyState {
+                    Layout.fillWidth: true; big: false
+                    visible: page.list !== null && (page.list.requests || []).length === 0 && page.search === ""
+                    backend: page.backend; name: "dig"
+                    fallbackText: "No request with its own timings finished in this time. Engines that report totals only (oMLX, vLLM, llama.cpp) get one when you send your apps through Tokenmeter's proxy."
                 }
                 RowLayout {
                     Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8; spacing: 12

@@ -122,8 +122,16 @@ Flickable {
         Card {
             Layout.fillWidth: true
             visible: page.empty
+            EmptyState {
+                width: parent.width
+                visible: !engine
+                backend: page.backend; name: "usage"
+                fallbackTitle: "No Usage Yet"
+                fallbackText: "Load a model and send it requests from any client. Every request is counted here while the Tokenmeter service runs."
+            }
             Column {
                 width: parent.width; spacing: 6; topPadding: 26; bottomPadding: 26
+                visible: !!engine
                 Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No Usage Yet"; font.pixelSize: 18; font.bold: true }
                 Label {
                     width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter

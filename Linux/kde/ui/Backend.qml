@@ -147,6 +147,12 @@ QtObject {
     property var agents: ({ reporters: [], folder: "", waiting: [], replies: [] })
     function refreshAgents() { get("/agents", function (answer) { backend.agents = answer }) }
 
+    // What each page says when it is empty, and its buttons; see `GET /empty` and EmptyState.qml.
+    property var emptyPages: ({})
+    function refreshEmpty() { get("/empty", function (answer) { backend.emptyPages = answer }) }
+    // A page's button asking the window to do a command palette action ("connect-agent", "settings:proxy"…).
+    signal actionRequested(string action)
+
     // What the status report leaves out about the Monitor's servers: each one's extra figures and latest
     // requests, named requests, and the order the cards were arranged in; see `GET /monitor`.
     property var details: ({ servers: [], named: [], order: [] })

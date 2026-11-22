@@ -118,10 +118,11 @@ Flickable {
                         }
                     }
                 }
-                Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.6
+                EmptyState {
+                    Layout.fillWidth: true; big: false
                     visible: page.list !== null && (page.list.sessions || []).length === 0
-                    text: "No requests in this time."
+                    backend: page.backend; name: "sessions"
+                    fallbackText: "No requests in this time."
                 }
                 RowLayout {
                     Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8; spacing: 12

@@ -28,8 +28,7 @@ struct PerformanceView: View {
             if rows.isEmpty {
                 // The way back from a machine that has logged nothing yet.
                 if !fleet.sharers.isEmpty { HStack { Spacer(minLength: 0); MachinePicker(selection: $machine) } }
-                ContentUnavailableView("No Requests Yet", systemImage: "speedometer",
-                                       description: Text("Send a model a request from any client. Each one that finishes while Tokenmeter runs is timed here from now on."))
+                EmptyPageView(page: .performance, systemImage: "speedometer")
                     .frame(maxWidth: .infinity).padding(.vertical, 40).card()
             } else {
                 rangeBar(analysis, servers: choices, shown: shown)

@@ -52,7 +52,7 @@ struct SessionsView: View {
                 .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 280)
             }
             if list.sessions.isEmpty {
-                Text("No requests in this time.").font(.callout).foregroundStyle(.secondary)
+                EmptyPageView(page: .sessions, systemImage: "person.2.wave.2").frame(maxWidth: .infinity).padding(.vertical, 12)
             }
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
                 if !list.sessions.isEmpty {

@@ -71,6 +71,7 @@ let sources = [
     "App/Footprint.swift",
     "App/Saver.swift",
     "App/SetupChecklist.swift",
+    "App/EmptyPages.swift",
     "App/CommandPalette.swift",
     "App/SettingsIndex.swift",
     "App/AgentConnect.swift",

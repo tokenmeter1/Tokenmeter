@@ -47,8 +47,13 @@ struct UsageView: View {
             if history.all.requests == 0 {
                 // The way back from a machine that has counted nothing yet.
                 if engine == nil, !fleet.sharers.isEmpty { HStack { Spacer(minLength: 0); MachinePicker(selection: $machine) } }
-                ContentUnavailableView("No Usage Yet", systemImage: "chart.bar.xaxis", description: Text(emptyMessage))
-                    .frame(maxWidth: .infinity).padding(.vertical, 40).card()
+                if engine == nil {
+                    EmptyPageView(page: .usage, systemImage: "chart.bar.xaxis")
+                        .frame(maxWidth: .infinity).padding(.vertical, 40).card()
+                } else {
+                    ContentUnavailableView("No Usage Yet", systemImage: "chart.bar.xaxis", description: Text(emptyMessage))
+                        .frame(maxWidth: .infinity).padding(.vertical, 40).card()
+                }
             } else if all.requests == 0 {
                 rangeBar(history)
                 ContentUnavailableView("No Usage \(range.title)", systemImage: "calendar",

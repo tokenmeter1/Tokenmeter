@@ -210,6 +210,12 @@ ApplicationWindow {
         }
     }
 
+    // The empty pages' buttons (EmptyState.qml) do the same actions as the command palette.
+    Connections {
+        target: window.service
+        function onActionRequested(action) { window.perform(action) }
+    }
+
     CommandPalette {
         id: commandPalette
         parent: Overlay.overlay

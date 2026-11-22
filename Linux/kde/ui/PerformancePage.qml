@@ -64,13 +64,20 @@ Flickable {
             visible: page.empty || page.report === null
             Column {
                 width: parent.width; spacing: 6; topPadding: 26; bottomPadding: 26
-                Label { anchors.horizontalCenter: parent.horizontalCenter; text: page.report === null ? "Waiting for the Service" : "No Requests Yet"; font.pixelSize: 18; font.bold: true }
+                visible: page.report === null
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Waiting for the Service"; font.pixelSize: 18; font.bold: true }
                 Label {
                     width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
                     horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
-                    text: page.report === null ? "The Tokenmeter service hasn't answered yet."
-                        : "Send a model a request from any client. Each one that finishes while the Tokenmeter service runs is timed here from now on."
+                    text: "The Tokenmeter service hasn't answered yet."
                 }
+            }
+            EmptyState {
+                width: parent.width
+                visible: page.report !== null
+                backend: page.backend; name: "performance"
+                fallbackTitle: "No Requests Yet"
+                fallbackText: "Send a model a request from any client. Each one that finishes while the Tokenmeter service runs is timed here from now on."
             }
         }
 

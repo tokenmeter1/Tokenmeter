@@ -219,6 +219,8 @@ extension TokenmeterService {
             Prefs.defaults.synchronize()
             return json(SetupChecklist.current(platform: .linux, startsAtLogin: request.value("login").map { $0 == "1" } ?? LinuxSystem.startsAtLogin()))
         }
+        // What each page says when it has nothing, and the buttons that lead to what would fill it (see EmptyPages).
+        endpoint.route("GET", "/empty") { _ in json(EmptyPages.current(platform: .linux)) }
         // The command palette's matches for what was typed (`q`), best first in each section (see CommandPalette).
         endpoint.route("GET", "/palette") { request in
             json(PaletteAnswer(items: CommandPalette.search(request.value("q") ?? "", platform: .linux)))

@@ -341,14 +341,11 @@ Flickable {
         Card {
             Layout.fillWidth: true
             visible: backend.connected && backend.servers.length + backend.remoteCards.length === 0
-            Column {
-                width: parent.width; spacing: 6; topPadding: 20; bottomPadding: 20
-                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No Server Running"; font.pixelSize: 18; font.bold: true }
-                Label {
-                    width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
-                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.6
-                    text: "Start one with `llama-server`, `vllm serve`, `sglang serve`, `trtllm-serve`, `ollama serve`, `lemonade-server serve`, `litellm`, `ninfer-serve`, `basalt serve`, `strata serve` or LM Studio. Servers on this computer show here on their usual ports, however they were started; add servers on other ports or machines under Engines."
-                }
+            EmptyState {
+                width: parent.width
+                backend: page.backend; name: "monitor"
+                fallbackTitle: "No Server Running"
+                fallbackText: "Start one with `llama-server`, `vllm serve`, `sglang serve`, `trtllm-serve`, `ollama serve`, `lemonade-server serve`, `litellm`, `ninfer-serve`, `basalt serve`, `strata serve` or LM Studio. Servers on this computer show here on their usual ports, however they were started; add servers on other ports or machines under Engines."
             }
         }
 

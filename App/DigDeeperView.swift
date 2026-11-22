@@ -70,8 +70,7 @@ struct DigDeeperView: View {
                 Text("No request in this time matches \u{201C}\(search.trimmingCharacters(in: .whitespaces))\u{201D}. Search by model, server or date, such as 16 Nov, 2026-11-16, Monday or 21:50.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else if list.isEmpty {
-                Text("No request with its own timings finished in this time. Engines that report totals only (oMLX, vLLM, llama.cpp) get one when you send your apps through Tokenmeter's proxy.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                EmptyPageView(page: .dig, systemImage: "magnifyingglass").frame(maxWidth: .infinity).padding(.vertical, 12)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 12) {

@@ -52,8 +52,7 @@ struct HomeView: View {
             // The other machines' servers, after this Mac's: live from each machine's status report.
             let remote = fleet.remoteCards
             if monitor.servers.isEmpty && remote.isEmpty {
-                ContentUnavailableView("No Server Running", systemImage: "server.rack",
-                                       description: Text("Start one with `kapitsa serve`, `omlx serve`, `mtplx serve`, `splash serve`, `vllm serve`, `llama-server`, `lms server start`, `ollama serve`, `lemonade-server serve` or `strata serve` in Terminal. Servers on this Mac show here on their usual ports, however they were started; add servers on other ports or Macs under Engines."))
+                EmptyPageView(page: .monitor, systemImage: "server.rack")
                     .frame(maxWidth: .infinity).padding(.vertical, 30).card()
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {

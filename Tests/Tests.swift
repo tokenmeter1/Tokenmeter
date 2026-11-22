@@ -32,6 +32,7 @@ enum Tests {
         pace()
         ports()
         portProblems()
+        emptyPages()
         journal()
         saver()
         footprint()

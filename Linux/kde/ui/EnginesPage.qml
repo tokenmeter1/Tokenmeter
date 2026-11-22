@@ -47,7 +47,14 @@ Flickable {
             Label {
                 width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: 0.7
                 topPadding: 18; bottomPadding: 18
-                text: backend.connected ? "No engines added yet." : "The Tokenmeter service isn't running, so engines can't be listed."
+                visible: !backend.connected
+                text: "The Tokenmeter service isn't running, so engines can't be listed."
+            }
+            EmptyState {
+                width: parent.width
+                visible: backend.connected
+                backend: page.backend; name: "engines"
+                fallbackTitle: "No Engines Added"
             }
         }
 
