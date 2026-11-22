@@ -1,4 +1,4 @@
-#if os(Linux)
+#if os(Linux) || TOKENMETER_SERVICE
 import Foundation
 
 /// What the KDE app's Monitor and Usage pages ask beyond the status report, which stays the same on every

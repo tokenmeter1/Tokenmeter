@@ -1,5 +1,5 @@
 import Foundation
-#if canImport(SwiftUI)
+#if canImport(SwiftUI) && !TOKENMETER_SERVICE
 import AppKit
 import SwiftUI
 #endif
@@ -152,7 +152,7 @@ final class EngineConfigStore: ObservableObject {
     nonisolated static let key = "engineConfigs"
 
     @Published private(set) var engines: [EngineConfig] = []
-    #if canImport(SwiftUI)
+    #if canImport(SwiftUI) && !TOKENMETER_SERVICE
     /// The Add/Edit Engine sheet being shown, and the engine awaiting delete confirmation.
     @Published var editing: EngineEditor.Draft?
     @Published var deleting: EngineConfig?
@@ -177,7 +177,7 @@ final class EngineConfigStore: ObservableObject {
 
     func delete(_ engine: EngineConfig) {
         engines.removeAll { $0.id == engine.id }
-        #if canImport(SwiftUI)
+        #if canImport(SwiftUI) && !TOKENMETER_SERVICE
         if AppStore.shared.engine == engine.id { AppStore.shared.engine = nil }
         #endif
         persist()
@@ -192,7 +192,7 @@ final class EngineConfigStore: ObservableObject {
     }
 }
 
-#if canImport(SwiftUI)
+#if canImport(SwiftUI) && !TOKENMETER_SERVICE
 // MARK: - Sidebar
 
 /// The sidebar's Engines section: a + in the header and one row per saved engine with edit and delete on

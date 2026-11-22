@@ -218,7 +218,7 @@ final class GizmoStore: ObservableObject {
     func setNotify(_ on: Bool) {
         state.notify = on
         save()
-        #if canImport(UserNotifications)
+        #if canImport(UserNotifications) && !TOKENMETER_SERVICE
         if on { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
         #endif
     }
@@ -652,7 +652,7 @@ final class GizmoStore: ObservableObject {
     private func notify(_ awards: [GizmoAward]) {
         guard state.notify else { return }
         for award in awards {
-            #if canImport(UserNotifications)
+            #if canImport(UserNotifications) && !TOKENMETER_SERVICE
             let content = UNMutableNotificationContent()
             content.title = award.title
             content.body = award.detail

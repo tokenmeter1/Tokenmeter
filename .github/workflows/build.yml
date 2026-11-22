@@ -41,6 +41,31 @@ jobs:
       - name: Agent plugins
         run: node --experimental-strip-types --test agents/test_reporters.mjs
 
+  mac-service:
+    # Builds the background service (Package.swift) on a Mac, the way it runs without Tokenmeter.app open, then
+    # asks it what the app's pages will: the status, settings, a proxy, an agent's report, a llama.cpp server.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: swift build -c release
+      - name: Serve and ask
+        run: |
+          python3 Linux/tests/fake_llama.py 8080 &
+          .build/release/tokenmeter serve --port 7733 &
+          sleep 12
+          .build/release/tokenmeter status
+          .build/release/tokenmeter status --json | grep -q '"engine" : "llama.cpp"'
+          curl -sf localhost:7733/settings | grep -q '"statusPort":7733'
+          curl -sf localhost:7733/setup | grep -q '"steps"'
+          curl -sf -X POST localhost:7733/proxies -d '{"listenPort":18181,"target":"127.0.0.1:8080"}' | grep -q '"listenPort":18181'
+          sleep 1
+          curl -sf localhost:18181/health | grep -q '"status"'
+          now=$(python3 -c 'import time; print(int(time.time() * 1000))')
+          curl -sf -X POST localhost:7733/v1/agent-reports -d '{"v":1,"event":"reply","agent":"test-agent","baseUrl":"http://127.0.0.1:8080/v1","model":"test-model-q4","promptTokens":100,"outputTokens":20,"durationMs":900,"ttftMs":200,"stop":"stop","time":'$now'}' | grep -q '"accepted":1'
+          curl -sf -X POST localhost:7733/mcp -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -q '"tools"'
+          curl -sf "localhost:7733/feed?p=%2Fstatus&h=&wait=0" | grep -q '"answers"'
+
   linux:
     # Builds the Linux `tokenmeter` service (Package.swift): the engine, usage and status code shared with the
     # Mac app, plus the Linux pieces in Linux/. Then starts it and asks its status endpoint.

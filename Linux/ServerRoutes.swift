@@ -1,4 +1,4 @@
-#if os(Linux)
+#if os(Linux) || TOKENMETER_SERVICE
 import Foundation
 
 /// What the KDE app's Servers section asks: the list of machines (this one first, then the ones added under

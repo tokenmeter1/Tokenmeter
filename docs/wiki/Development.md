@@ -21,6 +21,17 @@ scripts/package.sh         # makes dist/Tokenmeter-<version>.dmg
 pkill -x Tokenmeter        # quit a running copy before opening a new build
 ```
 
+### The Mac background service
+
+`Package.swift` also builds on a Mac: there it is Tokenmeter's background service, the same `tokenmeter serve` as on Linux (its local server and routes in `Linux/`, built with `TOKENMETER_SERVICE`, which leaves out the views the shared files keep for the app). It answers what the KDE app's pages ask, on port 7733, while no window is open. Run it by hand to try it, with Tokenmeter.app quit (the two would count the same requests, so the service refuses to start while the app is open):
+
+```sh
+swift build -c release            # .build/release/tokenmeter
+.build/release/tokenmeter serve
+```
+
+A service started by hand only prints its alerts; the copy inside Tokenmeter.app posts them to Notification Center.
+
 ### Signing and notarizing
 
 To share the app without Gatekeeper warnings, sign and notarize it with a Developer ID Application certificate:
@@ -64,7 +75,7 @@ CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds 
 
 ## Releases
 
-The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.6.22 now). Pushing a tag such as `v0.6.22` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
+The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.6.23 now). Pushing a tag such as `v0.6.23` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
 
 ## Screenshots
 

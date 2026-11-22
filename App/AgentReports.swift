@@ -1,5 +1,5 @@
 import Foundation
-#if canImport(SwiftUI)
+#if canImport(SwiftUI) && !TOKENMETER_SERVICE
 import SwiftUI
 #endif
 
@@ -366,7 +366,7 @@ final class AgentReportStore: ObservableObject {
     }
 }
 
-#if canImport(SwiftUI)
+#if canImport(SwiftUI) && !TOKENMETER_SERVICE
 /// The Monitor page's card of what coding agents reported about the watched servers: who is waiting on a
 /// reply now, and the latest finished replies with their project and the wait for the first token as the
 /// agent saw it. Token counts are on the ledger's own card, which lists named requests from every source.

@@ -1,4 +1,4 @@
-#if os(Linux)
+#if os(Linux) || TOKENMETER_SERVICE
 import Foundation
 
 /// The routes of the service's local server. The Mac app has the same class over Network.framework
@@ -209,7 +209,7 @@ extension TokenmeterService {
         // Getting set up: the Monitor's checklist (see SetupChecklist). The window passes `login=1` or `login=0`
         // when it knows better than the files whether the service starts at login (it asks systemd itself).
         endpoint.route("GET", "/setup") { request in
-            json(SetupChecklist.current(platform: .linux, startsAtLogin: request.value("login").map { $0 == "1" } ?? LinuxSystem.startsAtLogin()))
+            json(SetupChecklist.current(platform: TokenmeterService.setupPlatform, startsAtLogin: request.value("login").map { $0 == "1" } ?? TokenmeterService.startsAtLogin()))
         }
         // {"shown": false} hides it (its Hide button), {"shown": true} brings it back (Settings, the command palette).
         endpoint.route("POST", "/setup") { request in
@@ -217,17 +217,17 @@ extension TokenmeterService {
             guard let shown = request.fields["shown"] as? Bool else { return .text("Send JSON with shown: true or false.\n", code: 400) }
             SetupChecklist.show(shown)
             Prefs.defaults.synchronize()
-            return json(SetupChecklist.current(platform: .linux, startsAtLogin: request.value("login").map { $0 == "1" } ?? LinuxSystem.startsAtLogin()))
+            return json(SetupChecklist.current(platform: TokenmeterService.setupPlatform, startsAtLogin: request.value("login").map { $0 == "1" } ?? TokenmeterService.startsAtLogin()))
         }
         // What each page says when it has nothing, and the buttons that lead to what would fill it (see EmptyPages).
-        endpoint.route("GET", "/empty") { _ in json(EmptyPages.current(platform: .linux)) }
+        endpoint.route("GET", "/empty") { _ in json(EmptyPages.current(platform: TokenmeterService.setupPlatform)) }
         // The command palette's matches for what was typed (`q`), best first in each section (see CommandPalette).
         endpoint.route("GET", "/palette") { request in
-            json(PaletteAnswer(items: CommandPalette.search(request.value("q") ?? "", platform: .linux)))
+            json(PaletteAnswer(items: CommandPalette.search(request.value("q") ?? "", platform: TokenmeterService.palettePlatform)))
         }
         // Settings' search field: the settings matching `q`, best first, each with its section (see SettingsIndex).
         endpoint.route("GET", "/settings/search") { request in
-            json(SettingsSearchAnswer(entries: SettingsIndex.search(request.value("q") ?? "", platform: .linux)))
+            json(SettingsSearchAnswer(entries: SettingsIndex.search(request.value("q") ?? "", platform: TokenmeterService.palettePlatform)))
         }
 
         endpoint.route("GET", "/proxies") { _ in json(ProxiesAnswer()) }
@@ -424,6 +424,27 @@ extension TokenmeterService {
 
     static let costModelKey = "costModel"
 
+    // MARK: Which app the answers are for
+
+    /// The pages the answers are worded for: the KDE app's on Linux, the Mac app's on a Mac.
+    #if os(Linux)
+    static let setupPlatform = SetupChecklist.Platform.linux
+    static let palettePlatform = CommandPalette.Platform.linux
+    #else
+    static let setupPlatform = SetupChecklist.Platform.mac
+    static let palettePlatform = CommandPalette.Platform.mac
+    #endif
+
+    /// Whether the service starts at login: its systemd unit or autostart entry on Linux; on a Mac, its launchd
+    /// agent (the plist Tokenmeter.app registers, or one put in ~/Library/LaunchAgents by hand).
+    static func startsAtLogin() -> Bool {
+        #if os(Linux)
+        return LinuxSystem.startsAtLogin()
+        #else
+        return MacService.registeredAtLogin
+        #endif
+    }
+
     // MARK: Settings, proxies and agents
 
     /// `GET /settings`: which alerts are on, whether this desktop can show them, and who can read the status
@@ -487,10 +508,15 @@ extension TokenmeterService {
     /// This machine's addresses on the network, as `hostname -I` lists them (IPv4 first); empty where that
     /// command isn't there. Asked once: the addresses are only shown as a hint in Settings.
     static let networkAddresses: [String] = {
+        #if canImport(Darwin)
+        // macOS's hostname has no -I: the addresses the agents' setup lists.
+        return Array(AgentNetwork.addresses().prefix(4))
+        #else
         guard let command = ["/usr/bin/hostname", "/bin/hostname"].first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
               let answer = try? Kapitsa.runSync(command, ["-I"], timeout: 2), answer.code == 0 else { return [] }
         let all = answer.output.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init)
         return Array((all.filter { !$0.contains(":") } + all.filter { $0.contains(":") }).prefix(4))
+        #endif
     }()
 
     /// `GET /proxies`: each proxy, the address clients use for it, and why it isn't listening when it isn't.

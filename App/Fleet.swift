@@ -5,7 +5,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-#if canImport(SwiftUI)
+#if canImport(SwiftUI) && !TOKENMETER_SERVICE
 import SwiftUI
 #endif
 
@@ -89,10 +89,13 @@ final class FleetStore: ObservableObject {
 
     #if os(macOS)
     static let thisMachine = "this Mac"
+    #else
+    static let thisMachine = "this computer"
+    #endif
+    #if os(macOS) && !TOKENMETER_SERVICE
     /// The port this machine's own status endpoint listens on.
     static var ownPort: Int { StatusEndpoint.port }
     #else
-    static let thisMachine = "this computer"
     /// The port this machine's own status endpoint listens on; the service sets it as it starts.
     static var ownPort = StatusReport.defaultPort
     #endif
@@ -540,7 +543,7 @@ struct HelpedModel: Identifiable {
     private var reading: Bool { helper.reading }
 }
 
-#if canImport(SwiftUI)
+#if canImport(SwiftUI) && !TOKENMETER_SERVICE
 /// The Monitor's "Machines" section: this machine first, then one card per machine added under Other Machines,
 /// each with its GPU, memory, speed, servers and network (2026-11-19).
 struct FleetSection: View {
