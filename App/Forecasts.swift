@@ -448,3 +448,24 @@ enum Forecasts {
         names.count <= 1 ? names.joined() : names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
     }
 }
+
+// MARK: Shown from the background service
+
+extension ForecastStore: MirroredStore {
+    struct Mirror: Codable {
+        var forecasts: [Forecast]
+        var trends: [Forecast]
+        var outlook: CapacityOutlook?
+        var notForecast: [String]
+    }
+
+    func mirror(since: Double?) -> Mirror { Mirror(forecasts: forecasts, trends: trends, outlook: outlook, notForecast: notForecast) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        forecasts = mirror.forecasts
+        trends = mirror.trends
+        outlook = mirror.outlook
+        notForecast = mirror.notForecast
+        return nil
+    }
+}

@@ -202,8 +202,8 @@ extension GizmoBattles {
 }
 
 /// The Machine Cup card's contents, the same on the Mac and in the KDE app.
-struct BattleCard: Encodable, Equatable {
-    struct Round: Encodable, Equatable {
+struct BattleCard: Codable, Equatable {
+    struct Round: Codable, Equatable {
         let title: String, rule: String
         /// Each machine's figure in the order of `machines`; "—" where it has none.
         let values: [String]

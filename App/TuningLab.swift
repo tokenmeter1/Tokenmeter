@@ -833,6 +833,14 @@ final class TuningLab: ObservableObject {
     /// like your traffic), and `concurrency` the most requests sent at once (0: none).
     func start(server place: String, basis: String, mode: String, note: String, setting: String? = nil, value: String? = nil,
                prompt: Int? = nil, concurrency: Int = LabMath.defaultConcurrency) -> String? {
+        if ServiceLink.isClient {
+            // The background service runs it, so the run carries on with the window closed.
+            var fields: [String: Any] = ["server": place, "basis": basis, "mode": mode, "note": note, "concurrency": concurrency]
+            if let setting { fields["setting"] = setting }
+            if let value { fields["value"] = value }
+            if let prompt { fields["prompt"] = prompt }
+            return ServiceMirror.change("POST", "/lab/run", json: fields, refresh: ["lab"])
+        }
         guard task == nil else { return "A run is already going." }
         guard let server = choices.first(where: { $0.placeKey == place }) else { return "That server isn't up." }
         let context = server.usableContext ?? server.contextTokens
@@ -862,9 +870,19 @@ final class TuningLab: ObservableObject {
         return nil
     }
 
-    func cancel() { task?.cancel() }
+    func cancel() {
+        if ServiceLink.isClient {
+            ServiceMirror.change("POST", "/lab/cancel", refresh: ["lab"])
+            return
+        }
+        task?.cancel()
+    }
 
     func remove(_ id: String) {
+        if ServiceLink.isClient {
+            ServiceMirror.change("DELETE", "/lab/run?id=" + (id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? id), refresh: ["lab"])
+            return
+        }
         runs.removeAll { $0.id == id }
         save()
     }
@@ -1122,5 +1140,24 @@ enum LabSource {
         let runs = TuningLab.shared.runs(scope)
         guard let left = runs.first(where: { $0.id == a }), let right = runs.first(where: { $0.id == b }) else { return nil }
         return LabMath.compare(left, right)
+    }
+}
+
+// MARK: Shown from the background service
+
+extension TuningLab: MirroredStore {
+    struct Mirror: Codable {
+        var runs: [LabRun]
+        var progress: Progress?
+        var problem: String?
+    }
+
+    func mirror(since: Double?) -> Mirror { Mirror(runs: runs, progress: progress, problem: problem) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if runs != mirror.runs { runs = mirror.runs }
+        if progress != mirror.progress { progress = mirror.progress }
+        if problem != mirror.problem { problem = mirror.problem }
+        return nil
     }
 }

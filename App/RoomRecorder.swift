@@ -151,6 +151,8 @@ final class RoomRecorder: ObservableObject {
     /// Records this moment if it is worth a frame. Called at every poll, from `EngineMonitor`, so the history
     /// is kept whether or not the Machine Room is open.
     func record(_ state: CampusState, now: Date = Date()) {
+        // Shown from the background service, which records the frames.
+        guard !ServiceLink.isClient else { return }
         var frame = RoomFrame(state)
         guard !frame.facilities.isEmpty || !frame.plots.isEmpty else { return }
         if let last = lastWritten {
@@ -405,6 +407,8 @@ final class CampusStore: ObservableObject {
     /// so the recorder keeps the history and the feed fills whether the page is open or not.
     @discardableResult
     func sample(now: Date = Date()) -> CampusState {
+        // Shown from the background service, which builds the campus at every poll.
+        if ServiceLink.isClient { return state }
         var here = StatusReport.current(history: false)
         here.doctor = DoctorStore.shared.findings
         let others = FleetStore.shared.peers.compactMap { peer in
@@ -433,5 +437,40 @@ final class CampusStore: ObservableObject {
             found[Facility.id(machine: machineID, host: card.host, port: card.port, engine: card.engine)] = desks
         }
         return found
+    }
+}
+
+// MARK: Shown from the background service
+
+extension CampusStore: MirroredStore {
+    struct Mirror: Codable {
+        var state: CampusState
+        var feed: [RoomEvent]
+    }
+
+    func mirror(since: Double?) -> Mirror { Mirror(state: state, feed: feed) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if state != mirror.state { state = mirror.state }
+        if feed != mirror.feed { feed = mirror.feed }
+        return nil
+    }
+}
+
+extension RoomRecorder: MirroredStore {
+    /// The last few hours of frames at first, then the ones after what the app has.
+    func mirror(since: Double?) -> TailMirror<RoomFrame> {
+        guard since != nil else { return TailMirror(cutoff: 0, rows: recent) }
+        return Tail.mirror(recent, since: since, time: { $0.at.timeIntervalSince1970 })
+    }
+
+    func adopt(_ mirror: TailMirror<RoomFrame>) -> Double? {
+        let time: (RoomFrame) -> Double = { $0.at.timeIntervalSince1970 }
+        if var next = Tail.adopt(mirror, into: recent, time: time) {
+            let earliest = Date().addingTimeInterval(-Self.memorySpan)
+            next.removeAll { $0.at < earliest }
+            recent = next
+        }
+        return Tail.next(recent, mirror, time: time)
     }
 }

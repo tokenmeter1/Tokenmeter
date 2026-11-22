@@ -50,7 +50,7 @@ enum GizmoSpecialty: String, CaseIterable, Identifiable, Codable {
 }
 
 /// How far one specialty has come.
-struct GizmoSpecialtyProgress: Equatable, Identifiable {
+struct GizmoSpecialtyProgress: Equatable, Identifiable, Codable {
     let specialty: GizmoSpecialty
     /// Finished days that counted, or slowdowns fixed.
     var count = 0
@@ -251,5 +251,18 @@ final class DoctorLog {
         let url = Self.url
         let write: @Sendable () -> Void = { _ = try? data.write(to: url, options: .atomic) }
         if wait { Self.writer.sync(execute: write) } else { Self.writer.async(execute: write) }
+    }
+}
+
+// MARK: Shown from the background service
+
+extension DoctorLog: MirroredStore {
+    struct Mirror: Codable { var days: [String: [String: Int]] }
+
+    func mirror(since: Double?) -> Mirror { Mirror(days: days) }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        days = mirror.days
+        return nil
     }
 }

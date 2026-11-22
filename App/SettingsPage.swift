@@ -202,7 +202,7 @@ struct GeneralSettings: View {
             } header: {
                 Text("Background Service (Preview)")
             } footer: {
-                Text("The proxies, agent reports, MCP and the status endpoint run in Tokenmeter's background service, as on Linux, and this window only shows them. Start the service with `tokenmeter serve`. Takes effect when Tokenmeter next opens. Insights, Gizmo and the Machine Room still show what was saved last.")
+                Text("The proxies, agent reports, MCP and the status endpoint run in Tokenmeter's background service, as on Linux, and this window only shows them. Start the service with `tokenmeter serve`. Takes effect when Tokenmeter next opens.")
             }
             .id("service")
             Section {

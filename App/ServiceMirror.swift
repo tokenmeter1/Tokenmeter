@@ -50,6 +50,7 @@ enum ServiceLink {
     }
 
     /// A change passed to the service: nil when it took it, else why not, in its own words.
+    @discardableResult
     static func change(_ method: String, _ path: String, json: [String: Any]? = nil) -> String? {
         guard let answer = request(method, path, json: json) else { return "Tokenmeter's background service didn't answer." }
         guard (200..<300).contains(answer.code) else {
@@ -178,6 +179,15 @@ enum ServiceMirror {
             part("elsewhere") { ElsewhereStore.shared },
             part("replies") { AgentHistoryStore.shared },
             part("engines") { EngineConfigStore.shared },
+            part("insights") { InsightStore.shared },
+            part("forecasts") { ForecastStore.shared },
+            part("markers") { MarkerStore.shared },
+            part("doctor") { DoctorLog.shared },
+            part("activity") { ActivityStore.shared },
+            part("lab") { TuningLab.shared },
+            part("gizmo") { GizmoStore.shared },
+            part("campus") { CampusStore.shared },
+            part("room") { RoomRecorder.shared },
         ] + extraParts
     }
 
