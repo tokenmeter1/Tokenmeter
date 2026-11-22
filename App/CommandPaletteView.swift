@@ -24,7 +24,7 @@ extension AppStore {
             openSettings(part: rest)
         case "connect-agent":
             connectAgentAsked = true
-            openSettings(part: "agents")
+            page = .agents
         case "add-engine":
             EngineConfigStore.shared.editing = .init(original: nil)
         case "lab":
@@ -49,17 +49,13 @@ extension AppStore {
         }
     }
 
-    /// Settings on the category that holds a part, scrolled to it.
+    /// Settings on the section that holds a part (SettingsIndex), scrolled to it; "agents" is the Agents page.
     private func openSettings(part: String) {
-        let category: SettingsPage.Category
-        switch part {
-        case "agents": category = .agents
-        case "gizmo": category = .gizmo
-        case "about": category = .about
-        default: category = .general
+        guard part != "agents" else { page = .agents; return }
+        if let section = SettingsIndex.section(of: part, .mac) {
+            UserDefaults.standard.set(section.rawValue, forKey: "settingsCategory")
+            settingsPart = part
         }
-        UserDefaults.standard.set(category.rawValue, forKey: "settingsCategory")
-        settingsPart = part
         page = .settings
     }
 }

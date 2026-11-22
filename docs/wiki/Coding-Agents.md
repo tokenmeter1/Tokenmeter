@@ -8,7 +8,7 @@ Reports carry the server, model, token counts and timings, never a prompt, a rep
 
 ## Installing a reporter
 
-Settings › **Agents** (on Linux, Settings › Coding Agents) lists every agent Tokenmeter can teach to report, with what it reports. **Install** puts the reporter in place, **Remove** takes it out again, and a reporter from an older Tokenmeter shows **Update**. Restart the agent after installing. Agents that aren't in their usual folder are folded under **Not Found on This Mac** (on Linux, Not Found on This Computer), each with the folder Tokenmeter looked in and a **Set Up…** button; see [Agents somewhere else](#agents-somewhere-else).
+The **Agents** page (under App in the sidebar) lists every agent Tokenmeter can teach to report, with what it reports. **Install** puts the reporter in place, **Remove** takes it out again, and a reporter from an older Tokenmeter shows **Update**. Restart the agent after installing. Agents that aren't in their usual folder are folded under **Not Found on This Mac** (on Linux, Not Found on This Computer), each with the folder Tokenmeter looked in and a **Set Up…** button; see [Agents somewhere else](#agents-somewhere-else).
 
 | Agent | How it reports | What Tokenmeter gets | Left to do |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ For an agent whose reporter can't time requests, or to see every request whateve
 
 ## Connect an Agent
 
-**Connect an Agent…** (Settings › Agents, on Linux Settings › Coding Agents) puts everything an agent needs in one place. Pick the agent and where it runs: **On This Computer** (On This Mac), **In a Docker Container**, or **On a VM or Another Computer**.
+**Connect an Agent…** (on the Agents page) puts everything an agent needs in one place. Pick the agent and where it runs: **On This Computer** (On This Mac), **In a Docker Container**, or **On a VM or Another Computer**.
 
 1. **Point the agent at the model.** It shows the model's address to use as the agent's base URL from there. Inside a container, `127.0.0.1` is the container itself: on Linux the address is Docker's bridge (`172.17.0.1`), or `host.docker.internal` when the container was started with `--add-host=host.docker.internal:host-gateway`; on a Mac, `host.docker.internal`. A VM or another computer gets this computer's network addresses. On Linux, Tokenmeter also sees when the model listens on `127.0.0.1` only, which a container or VM can't reach, and offers to open its [proxy](Proxy-Mode.md) in front of the model to them, with **Undo**.
 2. **Let it report who is calling.** On this computer, install the reporter (or choose the agent's folder). In a container or a VM, the steps below.
@@ -48,7 +48,7 @@ Connect an Agent's second step, for each place:
 1. Share Tokenmeter's folder with the container: `docker run -v ~/.tokenmeter:/tokenmeter …`, or under the service's `volumes:` in a compose file.
 2. Inside the container, run `python3 /tokenmeter/kit/setup.py install <agent>` (add `--name dev-box` to give it a name; the container's host name otherwise).
 
-Tokenmeter keeps every reporter and the setup script in `~/.tokenmeter/kit`. The script installs the reporter just as Settings does, tells the container's reporters to write to the shared reports folder and to sign their reports with the container's name, and says hello: the agent appears at once under **Elsewhere** as waiting, and turns green on its first request. Requests to `host.docker.internal`, `host.containers.internal` and the like count as the host's own servers. The container needs python3; run the command again when the container is made anew, or add it to the image. Share the folder at `/tokenmeter` rather than at the container's own `~/.tokenmeter`, or the reports can't carry the container's name.
+Tokenmeter keeps every reporter and the setup script in `~/.tokenmeter/kit`. The script installs the reporter just as the Agents page does, tells the container's reporters to write to the shared reports folder and to sign their reports with the container's name, and says hello: the agent appears at once under **Elsewhere** as waiting, and turns green on its first request. Requests to `host.docker.internal`, `host.containers.internal` and the like count as the host's own servers. The container needs python3; run the command again when the container is made anew, or add it to the image. Share the folder at `/tokenmeter` rather than at the container's own `~/.tokenmeter`, or the reports can't carry the container's name.
 
 A VM that shares a folder with the host (UTM, Parallels, virtiofs and the like) works the same way: share `~/.tokenmeter` and run `setup.py` from the shared copy of `kit`.
 

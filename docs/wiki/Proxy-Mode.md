@@ -4,7 +4,7 @@ Most servers count tokens but don't say which app sent them, and Ollama and LM S
 
 ## Setting one up
 
-1. Open Settings (Mac: Settings › General › **Proxy**; Linux: Settings › **Proxy**).
+1. Open Settings (Settings › **Proxy**).
 2. Enter a port to listen on (such as `9000`) and the server to pass requests to (such as `127.0.0.1:11434` for Ollama). Press **Add**.
 3. In your app, change the server address to `http://127.0.0.1:9000/v1`. **Copy Address** next to the proxy copies it.
 

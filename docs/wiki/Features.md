@@ -22,7 +22,7 @@ Nothing that is fine is drawn in amber or red, and a chart never gives a line gr
 
 ![Monitor](../images/mac-monitor.png)
 
-- **Getting set up:** at the top until it is done, a checklist of the five things that make Tokenmeter useful, each ticking itself off: Tokenmeter opening at login (on Linux, the service running and starting at login), servers found, an agent or a proxy telling it who is calling, other machines added, and alerts chosen. Each open step has a button that goes there (Connect an Agent opens [its guided setup](Coding-Agents.md)), and Gizmo says what to do next. **Hide** puts it away; it puts itself away once all five are done. Either way, Settings › General (Mac) or Settings › Monitor (Linux) › **Show Getting Set Up** brings it back.
+- **Getting set up:** at the top until it is done, a checklist of the five things that make Tokenmeter useful, each ticking itself off: Tokenmeter opening at login (on Linux, the service running and starting at login), servers found, an agent or a proxy telling it who is calling, other machines added, and alerts chosen. Each open step has a button that goes there (Connect an Agent opens [its guided setup](Coding-Agents.md)), and Gizmo says what to do next. **Hide** puts it away; it puts itself away once all five are done. Either way, Settings › General › **Show Getting Set Up** brings it back.
 - **Summary bar:** servers online, total throughput, tokens generated, prompt tokens, active and deferred requests, GPU load and memory, and power where it can be read.
 - **Charts:** GPU load and throughput per server over the last five minutes (refreshed every two seconds), the last hour or the last 24 hours (one point a minute, kept across launches). Hover to read the values at a moment. While no server runs and nobody looks (the window shut or minimised, the widget folded), Tokenmeter rests: it refreshes every ten seconds and is back at two the moment a window opens or a server starts.
 - **A card per server:** generation and prompt speed, active and waiting requests, tokens generated and read, uptime, requests served, a throughput sparkline, slots, Metal memory against its budget, KV cache in use and prompt-cache hit rate. Each server keeps its own colour, shared with its line in the throughput chart. Drag cards to reorder them; the order is remembered.
@@ -305,13 +305,19 @@ Press **⌘K** on the Mac or **Ctrl K** on Linux, or click the search glass besi
 
 ## Settings
 
-| Mac tab | What's there |
+Settings has six sections, the same on the Mac (buttons across the top) and on Linux (a rail on the left). The search field (top right on the Mac, top of the rail on Linux) finds any setting by a word it is about and opens its section on it: `share` finds Status Endpoint, `humor` Gizmo's humor. The command palette finds the same settings.
+
+| Section | What's there |
 |---|---|
-| General | Open at login, Show Getting Set Up, speed in the menu bar, how long to keep machine history, [alerts](Alerts.md), the [status endpoint](Status-Endpoint.md), other machines, and [proxies](Proxy-Mode.md) |
-| Agents | Install or remove [coding-agent reporters](Coding-Agents.md), and the reports folder |
+| General | Open at login (Mac), Show Getting Set Up, speed in the menu bar (Mac), how long to keep machine history |
+| Alerts | The [alerts](Alerts.md) Tokenmeter notifies about |
+| Machines and Sharing | The [status endpoint](Status-Endpoint.md), letting other machines read it and sharing usage history, and the other machines this one shows |
+| Proxy | [Proxies](Proxy-Mode.md), and opening one to Docker, VMs and other machines |
 | Gizmo | Star economy, humor, notifications, reset, and whether Gizmo is in sync with each connected machine |
 | About | Version, project link, and Tokenmeter's own footprint: its share of a processor core, memory, open files against the limit, and the slowest engine refresh of the last five minutes. If its open files or memory keep climbing, or it stays busy with nothing to do, Insights says so |
 
-On Linux these are one Settings page:
-
 ![Settings on Linux](../images/linux-settings.png)
+
+## Agents
+
+The coding agents that report to Tokenmeter have their own page, under App in the sidebar beside Engines and Settings: install or remove [coding-agent reporters](Coding-Agents.md), Connect an Agent, agents set up in Docker, a VM or on another computer, and the reports folder.

@@ -431,6 +431,7 @@ struct GizmoSettings: View {
             } footer: {
                 Text("Auto sets the prices so a typical day earns about \(GizmoEconomy.starsPerTypicalDay) blue and \(GizmoEconomy.starsPerTypicalDay) purple stars, then keeps them, so busier days earn more. After \(GizmoEconomy.dailySoftCap) stars in a day, stars come at a quarter of the rate. Changing this recounts every reward from your history.")
             }
+            .id("gizmo")
             Section {
                 Picker("Humor", selection: Binding(get: { gizmo.state.humor }, set: { gizmo.setHumor($0) })) {
                     ForEach(GizmoPersonality.HumorSetting.allCases) { Text($0.title).tag($0) }
@@ -440,11 +441,13 @@ struct GizmoSettings: View {
             } footer: {
                 Text("Rotate daily switches between Sarcastic, Wholesome, Unhinged and Corporate parody each day. Gizmo doesn’t repeat any of the last \(GizmoPersonality.memory) lines it said.")
             }
+            .id("humor")
             Section {
                 Toggle("Notify Me of Trophies, Levels and Evolutions", isOn: Binding(get: { gizmo.state.notify }, set: { gizmo.setNotify($0) }))
             } footer: {
                 Text("Off by default, so only the rare moments interrupt you. Connected machines that share their usage history show one Gizmo: rewards count all their tokens together, and the economy, humor and outfit last chosen on any of them apply to all. Notifications stay on each machine.")
             }
+            .id("gizmoNotify")
             let sync = gizmo.syncStatus
             if !sync.isEmpty {
                 Section {
@@ -458,8 +461,10 @@ struct GizmoSettings: View {
             } footer: {
                 Text("Forgets which rewards you’ve seen and recounts them from your usage history, as on first launch. Accessories you’ve unlocked stay, and your usage isn’t touched.")
             }
+            .id("gizmoReset")
         }
         .formStyle(.grouped).scrollContentBackground(.hidden)
+        .modifier(RevealsSettingsPart(.gizmo))
         .confirmationDialog("Reset Gizmo?", isPresented: $confirmingReset) {
             Button("Reset", role: .destructive) { gizmo.reset() }
         } message: {

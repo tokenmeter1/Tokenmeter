@@ -4,7 +4,7 @@ Tokenmeter can answer over HTTP with everything on its Monitor, for scripts, sta
 
 ## Switching it on
 
-- **Mac:** Settings › General › **Status Endpoint**.
+- **Mac:** Settings › Machines and Sharing › **Status Endpoint**.
 - **Linux:** always on; the service answers it.
 
 It listens on `http://127.0.0.1:7733`:
@@ -19,9 +19,10 @@ It listens on `http://127.0.0.1:7733`:
 | `GET /agents/setup.py`, `GET /agents/kit` | The agent setup script and reporters, with the agents' key, for [an agent on a VM or another computer](Coding-Agents.md#agents-somewhere-else) |
 | `GET /setup`, `POST /setup` | On Linux, the Monitor's Getting set up checklist: its five steps, how many are done, whether it shows and Gizmo's line. `POST` `{"shown": false}` hides it, `{"shown": true}` brings it back |
 | `GET /palette?q=` | On Linux, the command palette's matches for what was typed: models, machines, actions, pages and settings, best first in each section |
+| `GET /settings/search?q=` | On Linux, Settings' search field: the settings matching what was typed, best first, each with its part and section |
 | `POST /mcp` | Tokenmeter's [MCP server](MCP-Server.md) for coding agents, to programs on this machine only |
 
-It is read-only (apart from agent reports, and the MCP server's Tuning Lab runs and task reports) and has no key for reading. Agent reports and the agent setup files from another machine need the key shown in Settings → Agents → Connect an Agent (`Authorization: Bearer <key>`); reports from this machine need none.
+It is read-only (apart from agent reports, and the MCP server's Tuning Lab runs and task reports) and has no key for reading. Agent reports and the agent setup files from another machine need the key shown in the Agents page → Connect an Agent (`Authorization: Bearer <key>`); reports from this machine need none.
 
 ```sh
 curl -s http://127.0.0.1:7733/status | jq '.servers[] | {model, port}'
@@ -56,7 +57,7 @@ By default only this computer can read the endpoint.
 
 ### Mac
 
-Switch on **Let Other Machines Read It** under Settings › General, below Status Endpoint.
+Switch on **Let Other Machines Read It** under Settings › Machines and Sharing, below Status Endpoint.
 
 ### Linux: let other machines read this one
 

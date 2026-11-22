@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, insights, usage, performance, sessions, lab, room, gizmo, settings
+    case home, insights, usage, performance, sessions, lab, room, gizmo, agents, settings
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -14,6 +14,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .lab: return "Tuning Lab"
         case .gizmo: return "Gizmo"
         case .room: return "Machine Room"
+        case .agents: return "Agents"
         case .settings: return "Settings"
         }
     }
@@ -27,11 +28,14 @@ enum Page: String, CaseIterable, Identifiable {
         case .lab: return "flask"
         case .gizmo: return "star.circle"
         case .room: return "shippingbox"
+        case .agents: return "terminal"
         case .settings: return "gearshape"
         }
     }
     /// The sidebar group; nil for the pages at the top.
-    var section: String? { self == .settings ? "App" : nil }
+    var section: String? { self == .settings || self == .agents ? "App" : nil }
+    /// The pages ⌘1 to ⌘9 open, in the sidebar's order (Agents has no number).
+    static var numbered: [Page] { allCases.filter { $0 != .agents } }
     static let sections = ["App"]
 }
 
@@ -69,7 +73,7 @@ final class AppStore: ObservableObject {
     @Published var paletteOpen = false
     /// Connect an Agent was asked for from the Monitor or the palette: the Agents settings open its sheet.
     @Published var connectAgentAsked = false
-    /// The part of Settings to scroll to once it opens ("alerts", "machines"…); nil once there.
+    /// The part of Settings to scroll to once it opens ("alerts", "machines"…, see SettingsIndex); nil once there.
     @Published var settingsPart: String?
     /// Bumped when the Getting set up card is hidden or brought back, so it is read again at once.
     @Published var setupRevision = 0

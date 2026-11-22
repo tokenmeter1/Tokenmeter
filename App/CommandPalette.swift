@@ -34,11 +34,11 @@ enum CommandPalette {
         var tone = "grey"
         /// What choosing it does:
         /// - "page:<page>": a page by its id (monitor, insights, usage, performance, sessions, lab, room, gizmo,
-        ///   settings, engines on Linux);
+        ///   settings, agents, engines on Linux);
         /// - "server:<machine>": a machine's server page, with its Doctor ("here", or the address it was added by);
         /// - "engine:<id>": a saved engine's Usage;
-        /// - "settings:<part>": Settings, scrolled to login, alerts, machines, status, proxy, agents, history,
-        ///   gizmo or about;
+        /// - "settings:<part>": Settings, on the section that holds the part (see SettingsIndex) and scrolled to it;
+        ///   "settings:agents" opens the Agents page;
         /// - "copy:<text>": copies the text;
         /// - "lab:<place>": the Tuning Lab on that server (its place key);
         /// - "connect-agent", "add-engine", "login" (start at login), "setup:show" (the Getting set up card).
@@ -61,6 +61,7 @@ enum CommandPalette {
             Page(id: "settings", title: "Settings", keywords: "preferences options", key: 9),
         ]
         if platform == .linux { pages.append(Page(id: "engines", title: "Engines", keywords: "saved servers ports add", key: nil)) }
+        pages.append(Page(id: "agents", title: "Agents", keywords: "coding agents reporters claude codex hooks docker vm", key: nil))
         return pages
     }
 
@@ -149,20 +150,15 @@ enum CommandPalette {
             items.append(Item(id: "engine:\(engine.id)", group: .pages, title: "Usage of \(engine.name)",
                               detail: "saved engine · \(engine.kind) at \(engine.address)", keywords: engine.name, action: "engine:\(engine.id)"))
         }
-        let settings: [(String, String, String)] = [
-            ("login", mac ? "Open at Login" : "Start the Service at Login", "startup boot autostart"),
-            ("alerts", "Alerts", "notifications notify stopped hot memory swap disk"),
-            ("machines", "Other Machines", "add machine network fleet remote"),
-            ("status", "Status Endpoint", "share usage history metrics prometheus json"),
-            ("proxy", "Proxy", "clients docker vm port forward"),
-            ("agents", "Coding Agents", "reporters claude codex hooks"),
-            ("history", "Machine History", "days keep"),
-            ("gizmo", "Gizmo Rewards and Personality", "stars humor notify"),
-            ("about", "About Tokenmeter", "version"),
-        ]
-        for (part, title, keywords) in settings {
-            items.append(Item(id: "settings:\(part)", group: .pages, title: title, detail: "Settings", keywords: keywords,
-                              action: part == "login" ? "login" : "settings:\(part)"))
+        // Every setting, from the same list Settings' own search uses (SettingsIndex).
+        for entry in SettingsIndex.entries(sources.platform) {
+            items.append(Item(id: "settings:\(entry.part)", group: .pages, title: entry.title, detail: "Settings · \(entry.section.title)",
+                              keywords: entry.keywords, action: entry.part == "login" ? "login" : "settings:\(entry.part)"))
+        }
+        // The KDE window has no switch for it in Settings, but can start the service at login itself.
+        if !mac {
+            items.append(Item(id: "settings:login", group: .pages, title: "Start the Service at Login", detail: "Settings",
+                              keywords: "startup boot autostart systemd", action: "login"))
         }
         return items
     }

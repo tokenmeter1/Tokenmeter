@@ -31,7 +31,7 @@ Check it with `systemctl --user status tokenmeter` and `~/.local/bin/tokenmeter 
 
 ## 2. Add the Spark on your other machine
 
-In Tokenmeter on your Mac (Settings › General › **Other Machines**) or Linux desktop (Settings › **Other Machines**), add the Spark's name (such as `spark-1234.local`) or address. Its GPU, memory, power and every server it runs show up on the Monitor and its Servers page, and its tokens join Usage and Performance.
+In Tokenmeter on your Mac or Linux desktop (Settings › Machines and Sharing › **Other Machines**), add the Spark's name (such as `spark-1234.local`) or address. Its GPU, memory, power and every server it runs show up on the Monitor and its Servers page, and its tokens join Usage and Performance.
 
 For Gizmo to be shared too, the Spark has to list your machine as well. Without the app, add it from the Spark's shell:
 

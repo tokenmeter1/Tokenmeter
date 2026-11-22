@@ -15,16 +15,16 @@ report every request without checking where it went. A report never contains a p
 
 | Agent | Reporter | What it reports | Install |
 | --- | --- | --- | --- |
-| [oh-my-pi](https://github.com/can1357/oh-my-pi) | [`oh-my-pi/tokenmeter.ts`](oh-my-pi/tokenmeter.ts), an extension | Every request with the wait for the first token; tasks, tools, retries, compaction | Settings → Agents, or copy the file to `~/.omp/agent/extensions/` |
-| [Claude Code](https://code.claude.com) | [`hooks/tokenmeter_hook.py`](hooks/tokenmeter_hook.py) on its hooks | Each reply's tokens and time from the session transcript, no wait for the first token; tasks, tools, compaction | Settings → Agents, or `python3 tokenmeter_hook.py install claude-code` |
-| [Codex](https://github.com/openai/codex) | the same script on its model-request hooks | Every request's tokens and time, no wait for the first token; tasks, tools, retries, compaction | Settings → Agents, or `… install codex`, then approve the hooks when Codex asks |
-| [GitHub Copilot CLI](https://github.com/github/copilot-cli) | the same script on its hooks | Each model call's tokens and time from the session's `events.jsonl` when the agent stops; tasks, tools | Settings → Agents, or `… install copilot-cli` |
-| [Mistral Vibe](https://github.com/mistralai/mistral-vibe) | the same script on its `hooks.toml` hooks | Partial: each reply's tokens from the session journal at the end of a turn, without times; tasks, tools | Settings → Agents, or `… install mistral-vibe` |
-| [Pi](https://github.com/badlogic/pi-mono) | [`pi/tokenmeter.ts`](pi/tokenmeter.ts), an extension | Every request with the wait for the first token; tasks, tools, compaction | Settings → Agents, or copy the file to `~/.pi/agent/extensions/` |
-| [OpenCode](https://opencode.ai) 2 | [`opencode/tokenmeter.ts`](opencode/tokenmeter.ts), a plugin | Every request with the wait for the first token; tasks, tools, retries, compaction | Settings → Agents, or copy the file to `~/.config/opencode/plugins/` |
-| [OpenClaw](https://openclaw.ai) | [`openclaw/`](openclaw/), a plugin | Every request with the wait for the first byte; tokens arrive when a run ends; tasks, tools, compaction | Settings → Agents, or copy the folder to `~/.openclaw/extensions/tokenmeter/`; then `openclaw plugins enable tokenmeter` and `openclaw config set plugins.entries.tokenmeter.hooks.allowConversationAccess true` |
-| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | [`hermes/`](hermes/), a plugin | Every request with the wait for the first token; tasks, tools, retries, compaction | Settings → Agents, or copy the folder to `~/.hermes/plugins/tokenmeter/`; then `hermes plugins enable tokenmeter` |
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | [`deepseek-harness/tokenmeter.mjs`](deepseek-harness/tokenmeter.mjs), a Cordis plugin | Every request through its OpenAI-compatible (llm-pi-ai) providers with the wait for the first token; turns, tools, retries, compaction | Settings → Agents, which copies it to `~/.dsh/tokenmeter/` and adds it to each profile's `cordis.patch.yml` |
+| [oh-my-pi](https://github.com/can1357/oh-my-pi) | [`oh-my-pi/tokenmeter.ts`](oh-my-pi/tokenmeter.ts), an extension | Every request with the wait for the first token; tasks, tools, retries, compaction | the Agents page, or copy the file to `~/.omp/agent/extensions/` |
+| [Claude Code](https://code.claude.com) | [`hooks/tokenmeter_hook.py`](hooks/tokenmeter_hook.py) on its hooks | Each reply's tokens and time from the session transcript, no wait for the first token; tasks, tools, compaction | the Agents page, or `python3 tokenmeter_hook.py install claude-code` |
+| [Codex](https://github.com/openai/codex) | the same script on its model-request hooks | Every request's tokens and time, no wait for the first token; tasks, tools, retries, compaction | the Agents page, or `… install codex`, then approve the hooks when Codex asks |
+| [GitHub Copilot CLI](https://github.com/github/copilot-cli) | the same script on its hooks | Each model call's tokens and time from the session's `events.jsonl` when the agent stops; tasks, tools | the Agents page, or `… install copilot-cli` |
+| [Mistral Vibe](https://github.com/mistralai/mistral-vibe) | the same script on its `hooks.toml` hooks | Partial: each reply's tokens from the session journal at the end of a turn, without times; tasks, tools | the Agents page, or `… install mistral-vibe` |
+| [Pi](https://github.com/badlogic/pi-mono) | [`pi/tokenmeter.ts`](pi/tokenmeter.ts), an extension | Every request with the wait for the first token; tasks, tools, compaction | the Agents page, or copy the file to `~/.pi/agent/extensions/` |
+| [OpenCode](https://opencode.ai) 2 | [`opencode/tokenmeter.ts`](opencode/tokenmeter.ts), a plugin | Every request with the wait for the first token; tasks, tools, retries, compaction | the Agents page, or copy the file to `~/.config/opencode/plugins/` |
+| [OpenClaw](https://openclaw.ai) | [`openclaw/`](openclaw/), a plugin | Every request with the wait for the first byte; tokens arrive when a run ends; tasks, tools, compaction | the Agents page, or copy the folder to `~/.openclaw/extensions/tokenmeter/`; then `openclaw plugins enable tokenmeter` and `openclaw config set plugins.entries.tokenmeter.hooks.allowConversationAccess true` |
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | [`hermes/`](hermes/), a plugin | Every request with the wait for the first token; tasks, tools, retries, compaction | the Agents page, or copy the folder to `~/.hermes/plugins/tokenmeter/`; then `hermes plugins enable tokenmeter` |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | [`deepseek-harness/tokenmeter.mjs`](deepseek-harness/tokenmeter.mjs), a Cordis plugin | Every request through its OpenAI-compatible (llm-pi-ai) providers with the wait for the first token; turns, tools, retries, compaction | the Agents page, which copies it to `~/.dsh/tokenmeter/` and adds it to each profile's `cordis.patch.yml` |
 
 Requests to a server Tokenmeter doesn't watch are ignored, so each agent counts only when it talks to a local (or
 watched) server: Claude Code through `ANTHROPIC_BASE_URL`, Codex through a `model_providers` entry with a `base_url`
@@ -39,7 +39,7 @@ or newer) and `python3 agents/hermes/test_hermes_plugin.py`.
 
 Claude Code, Codex, Copilot CLI and Vibe run commands on their hooks rather than loading extensions, so they share
 one script, [`hooks/tokenmeter_hook.py`](hooks/tokenmeter_hook.py) (Python 3.8 or newer, standard library only).
-Settings copies it to `~/.tokenmeter/agents/tokenmeter_hook.py` and runs it with `install <agent>`, which adds its
+The Agents page copies it to `~/.tokenmeter/agents/tokenmeter_hook.py` and runs it with `install <agent>`, which adds its
 hooks to the agent's settings next to the hooks already there:
 
 | Agent | Settings it changes | Hooks |
@@ -58,12 +58,12 @@ transcript was read, when a request started) is kept in `~/.tokenmeter/reports/.
 
 To add an agent that has an extension or hook system, write a reporter for it under `agents/<agent>/` (or teach
 the hook script its hooks), run `scripts/embed-agents.sh` (and add the file to it) and list the agent in
-`AgentReporter.all` (`App/AgentInstaller.swift`), so Settings can install it. Nothing else in the app changes:
+`AgentReporter.all` (`App/AgentInstaller.swift`), so the Agents page can install it. Nothing else in the app changes:
 every reporter writes the same lines.
 
 ## Agents somewhere else
 
-Settings installs reporters for agents in their usual folder on Tokenmeter's own machine. For the rest, its **Set Up…**
+The Agents page installs reporters for agents in their usual folder on Tokenmeter's own machine. For the rest, its **Set Up…**
 button chooses another folder (remembered per agent) or gives the steps for a Docker container or a VM. Those use
 [`setup.py`](setup.py), which the app keeps in `~/.tokenmeter/kit` with every reporter (the same tree as this folder):
 
