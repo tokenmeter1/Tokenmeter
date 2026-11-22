@@ -33,7 +33,38 @@ function projection(scene, width, height, inset) {
     var tall = down + above + below
     var tile = Math.max(least, Math.min(most, Math.min((width - inset * 2) / across, (height - inset * 2) / tall)))
     return { tile: tile, originX: (width - across * tile) / 2 - reach.left * tile,
-             originY: Math.max(inset, (height - tall * tile) / 2) + (above - reach.top) * tile }
+             originY: Math.max(inset, (height - tall * tile) / 2) + (above - reach.top) * tile,
+             width: width, height: height }
+}
+
+// MARK: Zoom: the same arithmetic as CampusZoom.
+// { scale, x, y }: 1 is the whole campus fitted to the stage, up to zoomMost times that, moved by x and y points
+// as far as keeps the stage covered. Labels and names keep their size, so zooming in gives them room.
+
+var zoomMost = 4, zoomStep = 1.25, zoomNudge = 0.2
+
+function zoomed(view, zoom) {
+    if (!view || !zoom || (zoom.scale <= 1.0001 && zoom.x === 0 && zoom.y === 0)) return view
+    var mx = view.width / 2, my = view.height / 2
+    return { tile: view.tile * zoom.scale, originX: mx + (view.originX - mx) * zoom.scale + zoom.x,
+             originY: my + (view.originY - my) * zoom.scale + zoom.y, width: view.width, height: view.height }
+}
+
+function zoomClamped(zoom, width, height) {
+    var scale = Math.min(zoomMost, Math.max(1, zoom.scale))
+    var roomX = (scale - 1) * width / 2, roomY = (scale - 1) * height / 2
+    return { scale: scale, x: Math.min(roomX, Math.max(-roomX, zoom.x)), y: Math.min(roomY, Math.max(-roomY, zoom.y)) }
+}
+
+// Zoomed by a factor about a point of the stage, so what is under the pointer stays under it.
+function zoomAround(zoom, factor, px, py, width, height) {
+    var to = Math.min(zoomMost, Math.max(1, zoom.scale * factor))
+    var fx = px - width / 2, fy = py - height / 2, share = to / zoom.scale
+    return zoomClamped({ scale: to, x: fx - share * (fx - zoom.x), y: fy - share * (fy - zoom.y) }, width, height)
+}
+
+function zoomPanned(zoom, dx, dy, width, height) {
+    return zoomClamped({ scale: zoom.scale, x: zoom.x + dx, y: zoom.y + dy }, width, height)
 }
 
 function stageHeight(scene, width, inset) {
@@ -274,7 +305,7 @@ function drawGizmo(c, gx, gy, s, clock, walking, facing, speaking) {
 // and placing them is half the work of a frame: a page draws them on a canvas of their own that is only painted
 // when the scene changes ("writing"), and everything else ("scene") as often as it moves. Left out, the whole
 // campus is drawn. One over the other the two are the same picture.
-function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer) {
+function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, clear) {
     var U = view.tile
 
     function P(x, y, z) { return point(view, x, y, z) }
@@ -686,13 +717,16 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer) {
     // Every label after everything that stands, so a name is never hidden behind a roof.
     function labels() {
         var plates = [], i
-        var stage = 2 * view.originX + (scene.reach.left + scene.reach.right) * U
+        var stage = view.width !== undefined ? view.width : 2 * view.originX + (scene.reach.left + scene.reach.right) * U
+        var floor = view.height !== undefined ? view.height : 1e9
         // A building's label hangs on a leader from its own building: a straight line up from a dot in the middle
         // of its roof (or down from its bottom edge, when the label goes below) to the plate. The plate starts
         // right over the line, so its state dot sits on it, and runs to the right. It never covers a tower,
-        // another label or another leader, nor does its leader cross another label: where its own place is taken
-        // it slides left along the line or moves further from the building, whichever is the smaller move. The
-        // buildings furthest right are labelled first, since a plate runs to the right.
+        // another label or another leader, nor does its leader cross another label, and it stays on the stage and
+        // off what stands over it (`clear`): where its own place is taken it slides left along the line or moves
+        // further from the building, whichever is the smaller move, and where there is no such place on its own
+        // side it steps aside to the other side of its building. The buildings furthest right are labelled first,
+        // since a plate runs to the right. A building zoomed out of view has no label.
         var towers = []
         for (i = 0; i < scene.plots.length; i++) for (var k = 0, all = fanTowers(scene.plots[i]); k < all.length; k++) {
             var t = all[k].block
@@ -710,52 +744,131 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer) {
                 towers.push([tt[0] - tr, tt[1] - tr, tt[0] + tr, tf[1]])
             }
         }
-        var foot = function (f) {
+        var keepOff = clear || []
+        // A machine's name: where it stands for each edge of its plot ({ x, y, align, lines, wide }), and the
+        // rectangle it covers. Worked out before the labels, so a label keeps off where a name will be.
+        function widest(lines) {
+            var most = 0
+            c.font = "11.5px sans-serif"
+            for (var n = 0; n < lines.length; n++) most = Math.max(most, c.measureText(lines[n]).width)
+            return most
+        }
+        // A machine zoomed out of view has no name on the stage.
+        function nameShown(p) {
+            var left = P(p.x, p.y + p.depth), back = P(p.x, p.y), front = P(p.x + p.width, p.y + p.depth), right = P(p.x + p.width, p.y)
+            return !(right[0] <= 0 || left[0] >= stage || front[1] <= 0 || back[1] >= floor)
+        }
+        function nameSpot(p, label) {
+            var left = P(p.x, p.y + p.depth), back = P(p.x, p.y), front = P(p.x + p.width, p.y + p.depth), right = P(p.x + p.width, p.y)
+            c.font = "bold 15px sans-serif"
+            var titleWidth = c.measureText(p.title).width
+            var lines = [p.sub]
+            if (label === "right") {
+                var x = (right[0] + front[0]) / 2 - U * 1.1, room = stage - 10 - x
+                if (widest(lines) > room) {
+                    lines = p.sub.split(" · ")
+                    if (widest(lines) > room) {
+                        var broken = []
+                        for (var n = 0; n < lines.length; n++) {
+                            var parts = lines[n].split(", ")
+                            for (var m = 0; m < parts.length; m++) broken.push(m + 1 < parts.length ? parts[m] + "," : parts[m])
+                        }
+                        lines = broken
+                    }
+                }
+                var wide = Math.max(titleWidth, widest(lines))
+                return { x: Math.max(10, Math.min(x, stage - 10 - wide)), y: (right[1] + front[1]) / 2 + U * 1.25,
+                         align: "left", lines: lines, wide: wide }
+            }
+            if (label === "front") {
+                return { x: (left[0] + front[0]) / 2 - 10, y: (left[1] + front[1]) / 2 + 32, align: "right",
+                         lines: lines, wide: Math.max(titleWidth, widest(lines)) }
+            }
+            return { x: left[0], y: back[1] + 8, align: "left", lines: lines, wide: Math.max(titleWidth, widest(lines)) }
+        }
+        function nameBox(name) {
+            var x0 = name.align === "right" ? name.x - name.wide : name.x
+            return [x0, name.y - 13, x0 + name.wide, name.y + 4 + 16 * name.lines.length]
+        }
+        function chipBox(p) {
+            var corner = P(p.tower.x, p.tower.y, p.tower.h)
+            c.font = "600 11px sans-serif"
+            var w = c.measureText(p.chip).width + 30
+            return [corner[0] - w / 2, corner[1] - 34, corner[0] + w / 2, corner[1] - 12]
+        }
+        // The machines' names where they would stand, and the chips over hot machines: labels keep off them.
+        var grounds = []
+        for (i = 0; i < scene.plots.length; i++) {
+            if (nameShown(scene.plots[i])) grounds.push(nameBox(nameSpot(scene.plots[i], scene.plots[i].label)))
+            if (scene.plots[i].chip !== "") grounds.push(chipBox(scene.plots[i]))
+        }
+        var foot = function (f, below) {
             var b = f.block, middle = P(b.x + b.w / 2, b.y + b.d / 2, b.h)
-            if (!f.labelBelow) return middle
+            if (!below) return middle
             // Straight under the middle, on the building's bottom edge facing us.
             var corner = P(b.x + b.w, b.y + b.d), end = middle[0] <= corner[0] ? P(b.x, b.y + b.d) : P(b.x + b.w, b.y)
             var share = Math.abs(end[0] - corner[0]) < 0.01 ? 0 : (middle[0] - corner[0]) / (end[0] - corner[0])
             return [middle[0], corner[1] + (end[1] - corner[1]) * share]
         }
         var order = []
-        for (i = 0; i < scene.buildings.length; i++) order.push({ index: i, anchor: foot(scene.buildings[i]) })
+        for (i = 0; i < scene.buildings.length; i++) order.push({ index: i, anchor: foot(scene.buildings[i], scene.buildings[i].labelBelow) })
         order.sort(function (a, b) { return a.anchor[0] !== b.anchor[0] ? b.anchor[0] - a.anchor[0] : a.index - b.index })
         var overlap = function (a, o) { return a[0] < o[2] + 4 && a[2] > o[0] - 4 && a[1] < o[3] + 3 && a[3] > o[1] - 3 }
-        var anyOf = function (list, area) {
-            for (var k = 0; k < list.length; k++) if (overlap(area, list[k])) return true
-            return false
+        var countOf = function (list, area) {
+            var found = 0
+            for (var k = 0; k < list.length; k++) if (overlap(area, list[k])) found++
+            return found
         }
         var placed = [], lines = []
         for (var n = 0; n < order.length; n++) {
-            var f = scene.buildings[order[n].index], b = f.block, anchor = order[n].anchor
+            var f = scene.buildings[order[n].index], b = f.block, home = order[n].anchor
+            if (home[0] <= -40 || home[0] >= stage + 40 || home[1] <= -40 || home[1] >= floor + 40) continue
             var width = pillWidth(f.model, f.line)
-            var natural = f.labelBelow ? anchor[1] + 12 : P(b.x, b.y, b.h)[1] - (f.art === "desks" ? 20 : 10) - 37
             // The nearest place that is clear: as little further from the building as it can, and with the plate
-            // over its leader where it can; a plate slides left along its leader before it climbs.
-            var best = null
-            for (var step = 0; step <= 30; step++) {
-                if (best && best.cost <= step * 8) break
-                var top = natural + (f.labelBelow ? 1 : -1) * step * 8
-                if (top < 4) break
-                var end = f.labelBelow ? top : top + 37
-                var leader = [anchor[0] - 1, Math.min(anchor[1], end), anchor[0] + 1, Math.max(anchor[1], end)]
-                for (var slide = 0; slide <= Math.max(0, width - 26); slide += 12) {
-                    var cost = step * 8 + slide * 0.6
-                    if (best && best.cost <= cost) continue
-                    var left = anchor[0] - 13 - slide
-                    var area = [left, top, left + width, top + 37]
-                    if (left < 8 || area[2] > stage - 8 || anyOf(plates, area) || anyOf(plates, leader)
-                        || anyOf(lines, area) || anyOf(towers, area)) continue
-                    best = { cost: cost, left: left, top: top }
+            // over its leader where it can; a plate slides left along its leader before it climbs. Failing that,
+            // the place on the stage that covers least, weighed by what it covers.
+            var best = null, least = null
+            var sides = [f.labelBelow === true, f.labelBelow !== true]
+            for (var s = 0; s < 2; s++) {
+                var below = sides[s], anchor = foot(f, below)
+                // Stepping aside to the other side of the building costs more than any move on its own side.
+                var aside = s === 0 ? 0 : 1000
+                var natural = below ? anchor[1] + 12 : P(b.x, b.y, b.h)[1] - (f.art === "desks" ? 20 : 10) - 37
+                for (var step = 0; step <= 30; step++) {
+                    if (best && best.cost <= aside + step * 8) break
+                    var top = natural + (below ? 1 : -1) * step * 8
+                    if (top < 4 || top + 37 > floor - 4) break
+                    var end = below ? top : top + 37
+                    var leader = [anchor[0] - 1, Math.min(anchor[1], end), anchor[0] + 1, Math.max(anchor[1], end)]
+                    for (var slide = 0; slide <= Math.max(0, width - 26); slide += 12) {
+                        var cost = aside + step * 8 + slide * 0.6
+                        if (best && best.cost <= cost) continue
+                        var left = anchor[0] - 13 - slide
+                        var area = [left, top, left + width, top + 37]
+                        if (left < 8 || area[2] > stage - 8) continue
+                        // How much is covered: another label or what stands over the stage is the worst, a leader
+                        // passing behind a label (they are drawn first) the least.
+                        var covered = 10 * countOf(plates, area) + countOf(plates, leader) + 2 * countOf(lines, area)
+                            + countOf(towers, area) + 10 * countOf(keepOff, area) + 10 * countOf(grounds, area) + 3 * countOf(grounds, leader)
+                        var candidate = { cost: cost, below: below, anchor: anchor, left: left, top: top }
+                        if (covered === 0) best = candidate
+                        else if (!least || covered < least.covered || (covered === least.covered && cost < least.cost)) {
+                            candidate.covered = covered; least = candidate
+                        }
+                    }
                 }
+                if (best) break
             }
-            var x0 = best ? best.left : Math.max(8, Math.min(anchor[0] - 13, stage - 8 - width))
-            var y0 = best ? best.top : natural
-            var tip = f.labelBelow ? y0 : y0 + 37
+            var pick = best || least
+            var sideBelow = pick ? pick.below : f.labelBelow === true
+            var at = pick ? pick.anchor : home
+            var fallback = sideBelow ? at[1] + 12 : P(b.x, b.y, b.h)[1] - 10 - 37
+            var x0 = pick ? pick.left : Math.max(8, Math.min(at[0] - 13, stage - 8 - width))
+            var y0 = pick ? pick.top : Math.max(4, Math.min(fallback, floor - 4 - 37))
+            var tip = sideBelow ? y0 : y0 + 37
             plates.push([x0, y0, x0 + width, y0 + 37])
-            lines.push([anchor[0] - 1, Math.min(anchor[1], tip), anchor[0] + 1, Math.max(anchor[1], tip)])
-            placed.push({ index: order[n].index, f: f, anchor: anchor, end: tip, left: x0, top: y0, width: width })
+            lines.push([at[0] - 1, Math.min(at[1], tip), at[0] + 1, Math.max(at[1], tip)])
+            placed.push({ index: order[n].index, f: f, anchor: at, end: tip, left: x0, top: y0, width: width })
         }
         // Every leader first, so a line that has to pass a label goes behind it; the plates in the scene's order.
         for (n = 0; n < placed.length; n++) {
@@ -769,7 +882,7 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer) {
             var q = placed[n]
             pill(q.left, q.top, q.width, q.f.model, q.f.line, tone(q.f.tone))
         }
-        plates = plates.concat(lines)
+        plates = plates.concat(lines).concat(keepOff)
         for (i = 0; i < scene.plots.length; i++) {
             var hot = scene.plots[i]
             if (hot.chip === "") continue
@@ -798,47 +911,12 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer) {
         // under its lower right or its lower left edge. Under the lower right edge a long line is broken where
         // it would run off the stage. Where the campus was arranged so that the name would land on a label, it
         // takes the other edge, or moves down until it is clear.
-        function widest(lines) {
-            var most = 0
-            c.font = "11.5px sans-serif"
-            for (var n = 0; n < lines.length; n++) most = Math.max(most, c.measureText(lines[n]).width)
-            return most
-        }
         for (i = 0; i < scene.plots.length; i++) {
             var p = scene.plots[i]
-            var left = P(p.x, p.y + p.depth), back = P(p.x, p.y), front = P(p.x + p.width, p.y + p.depth), right = P(p.x + p.width, p.y)
-            c.font = "bold 15px sans-serif"
-            var titleWidth = c.measureText(p.title).width
-            // { x, y, align, lines, wide }
-            var spot = function (label) {
-                var lines = [p.sub]
-                if (label === "right") {
-                    var x = (right[0] + front[0]) / 2 - U * 1.1, room = stage - 10 - x
-                    if (widest(lines) > room) {
-                        lines = p.sub.split(" · ")
-                        if (widest(lines) > room) {
-                            var broken = []
-                            for (var n = 0; n < lines.length; n++) {
-                                var parts = lines[n].split(", ")
-                                for (var m = 0; m < parts.length; m++) broken.push(m + 1 < parts.length ? parts[m] + "," : parts[m])
-                            }
-                            lines = broken
-                        }
-                    }
-                    var wide = Math.max(titleWidth, widest(lines))
-                    return { x: Math.max(10, Math.min(x, stage - 10 - wide)), y: (right[1] + front[1]) / 2 + U * 1.25,
-                             align: "left", lines: lines, wide: wide }
-                }
-                if (label === "front") {
-                    return { x: (left[0] + front[0]) / 2 - 10, y: (left[1] + front[1]) / 2 + 32, align: "right",
-                             lines: lines, wide: Math.max(titleWidth, widest(lines)) }
-                }
-                return { x: left[0], y: back[1] + 8, align: "left", lines: lines, wide: Math.max(titleWidth, widest(lines)) }
-            }
-            var box = function (name) {
-                var x0 = name.align === "right" ? name.x - name.wide : name.x
-                return [x0, name.y - 13, x0 + name.wide, name.y + 4 + 16 * name.lines.length]
-            }
+            var right = P(p.x + p.width, p.y)
+            if (!nameShown(p)) continue
+            var spot = function (label) { return nameSpot(p, label) }
+            var box = nameBox
             var hitBy = function (name) {
                 var area = box(name)
                 for (var k = 0; k < plates.length; k++) {
@@ -866,11 +944,14 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer) {
                 } else if (raised(other)) {
                     chosen = raised(other)
                 } else {
+                    // Down until it is clear, while it stays on the stage.
+                    var lowered = { x: chosen.x, y: chosen.y, align: chosen.align, lines: chosen.lines, wide: chosen.wide }
                     for (var moves = 0; moves < 6; moves++) {
-                        var found = hitBy(chosen)
+                        var found = hitBy(lowered)
                         if (!found) break
-                        chosen.y = found[3] + 17
+                        lowered.y = found[3] + 17
                     }
+                    if (box(lowered)[3] <= floor - 4) chosen = lowered
                 }
             }
             plates.push(box(chosen))

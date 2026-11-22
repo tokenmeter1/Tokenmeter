@@ -59,8 +59,19 @@ struct MachineRoomView: View {
     @State private var heard: Set<String>?
     @ObservedObject private var gizmo = GizmoStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How closely the campus is looked at (`CampusZoom`): the whole campus, or closer and moved about. While
+    /// the ground is dragged or pinched, what it was when that began.
+    @State private var zoom = CampusZoom()
+    @State private var panFrom: CampusZoom?
+    @State private var pinchFrom: CampusZoom?
+    /// The size of the stage, for the zoom buttons and keys.
+    @State private var stageSize = CGSize.zero
+    @FocusState private var stageFocused: Bool
+    /// The legend under the campus is folded behind the ? button until it is opened, and stays as it was left.
+    @State private var legendShown = Prefs.defaults.bool(forKey: MachineRoomView.legendKey)
 
     static let stillKey = "machineRoomStill"
+    static let legendKey = "machineRoomLegendShown"
     /// Where the pointer is, and what it is over.
     private enum Hovered: Equatable {
         case building(CampusScene.Building, at: CGPoint)
@@ -255,14 +266,28 @@ struct MachineRoomView: View {
                     .onTapGesture(count: 2) {
                         if room == nil, case .building(let building, _) = hover { enter(building.id) }
                     }
-                    .onTapGesture { open(what: hover) }
+                    .onTapGesture {
+                        stageFocused = true
+                        open(what: hover)
+                    }
                     // Dragging a building onto another of its machine, or a connected machine onto another,
-                    // makes the two trade places.
+                    // makes the two trade places. While zoomed in, dragging the ground moves about the campus.
                     .gesture(
                         DragGesture(minimumDistance: 8)
                             .onChanged { value in carry(from: value.startLocation, to: value.location, size: size) }
                             .onEnded { _ in drop() }
                     )
+                    // Pinching on the trackpad zooms about where the fingers are.
+                    .simultaneousGesture(
+                        MagnifyGesture()
+                            .onChanged { value in pinch(value.magnification, at: value.startLocation, size: size) }
+                            .onEnded { _ in pinchFrom = nil }
+                    )
+                    .onAppear { stageSize = size }
+                    .onChange(of: size) { _, new in
+                        stageSize = new
+                        zoom = zoom.clamped(width: Double(new.width), height: Double(new.height))
+                    }
                 }
                 if scene.buildings.isEmpty, room == nil {
                     Text(replayAt == nil ? "No engine is running yet. Add one under Engines and a building goes up for it."
@@ -274,6 +299,7 @@ struct MachineRoomView: View {
                         .allowsHitTesting(false)
                 }
                 bubble
+                if room == nil { controls }
                 if let room { roomNote(room) }
                 if opened.isEmpty, lifted == nil { hoverCard(stageWidth: width) }
                 if let lifted { carried(lifted, stageWidth: width, stageHeight: height) }
@@ -281,8 +307,15 @@ struct MachineRoomView: View {
                 if room != nil { back }
             }
             .frame(width: width, height: height)
-            // Inside a building the note says what the room shows, so the legend steps aside.
-            if room == nil { legend }
+            .focusable()
+            .focusEffectDisabled()
+            .focused($stageFocused)
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, "+", "=", "-", "0"]) { press in
+                key(press.key) ? .handled : .ignored
+            }
+            // Inside a building the note says what the room shows, so the legend steps aside. On the campus it is
+            // folded behind the ? button until it is opened.
+            if room == nil, legendShown { legend }
         }
         .frame(width: width)
         .background(RoomColors.background)
@@ -298,7 +331,7 @@ struct MachineRoomView: View {
                 for ink in painter.paint(inside: room, now: now, pinned: pinned) { carry(ink, &context) }
                 return
             }
-            let view = CampusProjection(scene: scene, width: size.width, height: size.height)
+            let view = campusView(size)
             // While something is dragged, the outlines are for it and for what it would trade places with.
             var marked = opened, pointed = hoveredID
             if let lifted {
@@ -316,10 +349,28 @@ struct MachineRoomView: View {
     /// The campus's names and labels, over everything else (see `CampusPainter.Layer`).
     private func writing(size: CGSize) -> some View {
         Canvas { context, _ in
-            let view = CampusProjection(scene: scene, width: size.width, height: size.height)
-            var painter = CampusPainter(scene: scene, view: view, clock: 0)
+            var painter = CampusPainter(scene: scene, view: campusView(size), clock: 0)
+            painter.clear = keptClear(size)
             for ink in painter.paint(.writing) { carry(ink, &context) }
         }
+    }
+
+    /// Tiles of the campus to points of a stage this size, looked at through the zoom.
+    private func campusView(_ size: CGSize) -> CampusProjection {
+        CampusProjection(scene: scene, width: Double(size.width), height: Double(size.height)).zoomed(zoom)
+    }
+
+    /// What the labels and the machines' names keep off: Gizmo's bubble in the top left corner (it comes and
+    /// goes, so its corner is always kept) and the zoom buttons in the bottom right one.
+    private func keptClear(_ size: CGSize) -> [(x0: Double, y0: Double, x1: Double, y1: Double)] {
+        let right = Double(size.width) - (opened.isEmpty || drawers.first(where: { $0.id == opened }) == nil ? 0 : 360) - 6
+        let bottom = Double(size.height) - 6
+        return [(14, 12, 314, 80), (right - controlsWidth, bottom - 36, right, bottom)]
+    }
+
+    /// About how wide the zoom buttons are, as laid out in `controls`.
+    private var controlsWidth: Double {
+        (zoom.fitted ? 0 : 4 * 32 + 8 + 48) + 3 * 32 + 22 + 8 + 32 + (arranged ? 100 : 0)
     }
 
     /// What the pointer is over inside a building: the painter says where everything is at this moment.
@@ -342,7 +393,7 @@ struct MachineRoomView: View {
             follow(point, size: size, in: room)
             return
         }
-        let view = CampusProjection(scene: scene, width: size.width, height: size.height)
+        let view = campusView(size)
         let at = (x: Double(point.x), y: Double(point.y))
         // Gizmo stands in front of whatever is behind it.
         if guideUnder(point, stage: size, clock: Date().timeIntervalSince(began)) {
@@ -387,7 +438,7 @@ struct MachineRoomView: View {
     /// stood is no longer over it.
     private func guideUnder(_ point: CGPoint, stage: CGSize, clock: Double) -> Bool {
         guard room == nil, let place = scene.guide.place(guideClock(clock)) else { return false }
-        let box = CampusGuide.bounds(place, view: CampusProjection(scene: scene, width: stage.width, height: stage.height))
+        let box = CampusGuide.bounds(place, view: campusView(stage))
         return Double(point.x) >= box.x0 && Double(point.x) <= box.x1 && Double(point.y) >= box.y0 && Double(point.y) <= box.y1
     }
 
@@ -492,6 +543,99 @@ struct MachineRoomView: View {
         inside = id
     }
 
+    // MARK: Zoom
+
+    /// The campus's own buttons, bottom right: while zoomed in the arrows look around, − and + zoom about the
+    /// middle, Fit shows the whole campus again, ? opens the legend, and Reset layout (once something was moved)
+    /// puts the campus back as the Monitor lists it. The labels keep off them (`keptClear`).
+    private var controls: some View {
+        HStack(spacing: 4) {
+            if !zoom.fitted {
+                stageButton("←", help: "Look further left") { nudge(1, 0) }
+                stageButton("↑", help: "Look further up") { nudge(0, 1) }
+                stageButton("↓", help: "Look further down") { nudge(0, -1) }
+                stageButton("→", help: "Look further right") { nudge(-1, 0) }
+                Spacer().frame(width: 4)
+            }
+            stageButton("−", help: "Zoom out", enabled: !zoom.fitted) { zoomBy(1 / CampusZoom.step) }
+            if !zoom.fitted {
+                Text(zoom.words).font(.system(size: 12)).foregroundStyle(RoomColors.muted).frame(width: 44)
+            }
+            stageButton("+", help: "Zoom in (or pinch on the trackpad)", enabled: zoom.scale < CampusZoom.most - 0.001) {
+                zoomBy(CampusZoom.step)
+            }
+            stageButton("Fit", help: "Show the whole campus", enabled: !zoom.fitted) { zoom = CampusZoom() }
+            Spacer().frame(width: 4)
+            stageButton("?", help: legendShown ? "Fold the legend away" : "What is exact on the campus, and how to move around it",
+                        on: legendShown) {
+                legendShown.toggle()
+                Prefs.defaults.set(legendShown, forKey: Self.legendKey)
+            }
+            if arranged {
+                stageButton("Reset layout", help: "Put the campus back as the Monitor lists it") {
+                    RoomLayoutStore.shared.reset()
+                    look()
+                }
+            }
+        }
+        .padding(.trailing, (drawers.first(where: { $0.id == opened }) == nil ? 0 : 360) + 10)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+    }
+
+    private func stageButton(_ words: String, help: String, enabled: Bool = true, on: Bool = false,
+                             action: @escaping () -> Void) -> some View {
+        let fill: Color = on ? RoomColors.blue.opacity(0.22) : RoomColors.plate.opacity(0.9)
+        let edge: Color = on ? RoomColors.blue.opacity(0.6) : RoomColors.ink.opacity(0.16)
+        return Button(action: action) {
+            Text(words)
+                .font(.system(size: 13))
+                .foregroundStyle(RoomColors.ink.opacity(0.88))
+                .padding(.horizontal, 8)
+                .frame(minWidth: 28, minHeight: 28)
+                .background(fill, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(edge))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+        .help(help)
+    }
+
+    private func zoomBy(_ factor: Double) {
+        zoom = zoom.zoomed(by: factor, width: Double(stageSize.width), height: Double(stageSize.height))
+    }
+
+    /// The arrows: a fifth of the stage each press. (1, 0) looks further left: the campus moves right.
+    private func nudge(_ across: Double, _ down: Double) {
+        let width = Double(stageSize.width), height = Double(stageSize.height)
+        zoom = zoom.panned(across * width * CampusZoom.nudge, down * height * CampusZoom.nudge, width: width, height: height)
+    }
+
+    private func pinch(_ magnification: Double, at point: CGPoint, size: CGSize) {
+        guard room == nil else { return }
+        if pinchFrom == nil { pinchFrom = zoom }
+        guard let from = pinchFrom else { return }
+        zoom = from.zoomed(by: magnification, around: (Double(point.x), Double(point.y)),
+                           width: Double(size.width), height: Double(size.height))
+    }
+
+    /// After a click on the campus: + and − zoom, 0 fits the whole campus, and the arrows look around.
+    private func key(_ key: KeyEquivalent) -> Bool {
+        guard room == nil else { return false }
+        switch key {
+        case "+", "=": zoomBy(CampusZoom.step)
+        case "-": zoomBy(1 / CampusZoom.step)
+        case "0": zoom = CampusZoom()
+        case .leftArrow where !zoom.fitted: nudge(1, 0)
+        case .rightArrow where !zoom.fitted: nudge(-1, 0)
+        case .upArrow where !zoom.fitted: nudge(0, 1)
+        case .downArrow where !zoom.fitted: nudge(0, -1)
+        default: return false
+        }
+        return true
+    }
+
     /// What is exact on the campus, along the bottom of the stage.
     private var legend: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -504,24 +648,10 @@ struct MachineRoomView: View {
                     }
                 }
             }
-            HStack(alignment: .top, spacing: 14) {
-                Text("Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Drag a building onto another of its machine, or a connected machine onto another, and they trade places. Click Gizmo for the Doctor's latest finding.")
-                    .font(.system(size: 12)).foregroundStyle(RoomColors.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                // Back to the campus as the Monitor lists it, once something was moved.
-                if arranged {
-                    Button("Reset layout") {
-                        RoomLayoutStore.shared.reset()
-                        look()
-                    }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12))
-                    .padding(.horizontal, 11).padding(.vertical, 5)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(RoomColors.ink.opacity(0.16)))
-                    .foregroundStyle(RoomColors.ink.opacity(0.85))
-                }
-            }
+            Text("Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Drag a building onto another of its machine, or a connected machine onto another, and they trade places. Click Gizmo for the Doctor's latest finding. Zoom with + and − (or pinch on the trackpad); while zoomed in, drag the ground or use the arrows to look around, and Fit shows the whole campus again.")
+                .font(.system(size: 12)).foregroundStyle(RoomColors.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 14).padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -533,7 +663,7 @@ struct MachineRoomView: View {
     /// What could be picked up at a point of the stage: a building with another on its machine to trade places
     /// with, or a connected machine with another connected machine. This machine stays in front.
     private func liftable(at point: CGPoint, size: CGSize) -> Lifted? {
-        let view = CampusProjection(scene: scene, width: size.width, height: size.height)
+        let view = campusView(size)
         let at = (x: Double(point.x), y: Double(point.y))
         if let building = view.building(at: at, in: scene) {
             // A prefill helper stands where its machine has room; it isn't one of the owner's buildings to move.
@@ -549,7 +679,7 @@ struct MachineRoomView: View {
 
     /// What the thing picked up would trade places with at a point, if anything.
     private func target(of lifted: Lifted, at point: CGPoint, size: CGSize) -> Lifted? {
-        let view = CampusProjection(scene: scene, width: size.width, height: size.height)
+        let view = campusView(size)
         let at = (x: Double(point.x), y: Double(point.y))
         let building = view.building(at: at, in: scene)
         if lifted.building {
@@ -564,9 +694,21 @@ struct MachineRoomView: View {
     /// A drag across the campus: what was under the pointer when it started is picked up, if it can be.
     private func carry(from start: CGPoint, to point: CGPoint, size: CGSize) {
         guard room == nil else { return }
+        if let panFrom {
+            zoom = panFrom.panned(Double(point.x - start.x), Double(point.y - start.y),
+                                  width: Double(size.width), height: Double(size.height))
+            return
+        }
         if lifted == nil {
-            guard !guideUnder(start, stage: size, clock: Date().timeIntervalSince(began)),
-                  let found = liftable(at: start, size: size) else { return }
+            guard !guideUnder(start, stage: size, clock: Date().timeIntervalSince(began)) else { return }
+            guard let found = liftable(at: start, size: size) else {
+                // Nothing to pick up: while zoomed in, the ground is dragged to look around.
+                if !zoom.fitted {
+                    panFrom = zoom
+                    hover = nil
+                }
+                return
+            }
             lifted = found
             hover = nil
         }
@@ -578,6 +720,7 @@ struct MachineRoomView: View {
 
     /// Letting go: the two trade places, and the arrangement is kept.
     private func drop() {
+        panFrom = nil
         if let lifted, let dropOn, RoomLayoutStore.shared.move(lifted.id, onto: dropOn.id, in: plain) { look() }
         lifted = nil
         dropOn = nil

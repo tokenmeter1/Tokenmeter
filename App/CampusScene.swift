@@ -1566,11 +1566,58 @@ extension CampusScene {
 
 /// The isometric view: tiles of the campus to points in the view. Both painters use the same arithmetic, so a
 /// building stands in the same place on the Mac and on Linux.
+/// How closely the campus is looked at: 1 is the whole campus fitted to the stage, and up to `most` times
+/// that. While zoomed in, the campus can be moved (`x`, `y`, in points) as far as keeps the stage covered, so
+/// the view never wanders off the edge of the ground. Mac and KDE work it out the same way (CampusPainter.js).
+struct CampusZoom: Equatable {
+    var scale = 1.0
+    var x = 0.0
+    var y = 0.0
+    static let most = 4.0
+    /// One press of a zoom button, and one step of the arrows as a share of the stage.
+    static let step = 1.25
+    static let nudge = 0.2
+
+    var fitted: Bool { scale <= 1.0001 }
+
+    /// Kept between 1 and `most`, and moved no further than keeps the stage covered by the zoomed campus.
+    func clamped(width: Double, height: Double) -> CampusZoom {
+        let scale = min(Self.most, max(1, scale))
+        let roomX = (scale - 1) * width / 2, roomY = (scale - 1) * height / 2
+        return CampusZoom(scale: scale, x: min(roomX, max(-roomX, x)), y: min(roomY, max(-roomY, y)))
+    }
+
+    /// Zoomed by a factor about a point of the stage, so what is under the pointer stays under it.
+    func zoomed(by factor: Double, around point: (x: Double, y: Double), width: Double, height: Double) -> CampusZoom {
+        let to = min(Self.most, max(1, scale * factor))
+        let from = (x: point.x - width / 2, y: point.y - height / 2)
+        let share = to / scale
+        return CampusZoom(scale: to, x: from.x - share * (from.x - x), y: from.y - share * (from.y - y))
+            .clamped(width: width, height: height)
+    }
+
+    /// Zoomed by a factor about the middle of the stage: the + and − buttons.
+    func zoomed(by factor: Double, width: Double, height: Double) -> CampusZoom {
+        zoomed(by: factor, around: (width / 2, height / 2), width: width, height: height)
+    }
+
+    /// Moved by some points: dragging the ground, or the arrows (a share of the stage each press).
+    func panned(_ dx: Double, _ dy: Double, width: Double, height: Double) -> CampusZoom {
+        CampusZoom(scale: scale, x: x + dx, y: y + dy).clamped(width: width, height: height)
+    }
+
+    /// How far it is zoomed, as the control writes it.
+    var words: String { "\(Int((scale * 100).rounded()))%" }
+}
+
 struct CampusProjection: Equatable {
     /// How wide one tile is, in points.
     var tile: Double
     var originX: Double
     var originY: Double
+    /// The stage the view is drawn on, in points. Labels keep inside it, and keep off `CampusPainter.clear`.
+    var width = 0.0
+    var height = 0.0
     /// How much of a tile one tile of height is drawn as.
     static let lift = 0.82
     /// A tile is never drawn larger or smaller than this.
@@ -1590,6 +1637,20 @@ struct CampusProjection: Equatable {
         tile = max(Self.least, min(Self.most, min(byWidth, byHeight)))
         originX = (width - across * tile) / 2 - reach.left * tile
         originY = max(inset, (height - tall * tile) / 2) + (Self.above - reach.top) * tile
+        self.width = width
+        self.height = height
+    }
+
+    /// The same view looked at through a zoom: everything is `zoom.scale` times larger about the middle of the
+    /// stage, then moved by the zoom's pan. The labels and names stay their own size, so zooming in gives them
+    /// room. A zoom of 1 with no pan is the view itself.
+    func zoomed(_ zoom: CampusZoom) -> CampusProjection {
+        var view = self
+        let middle = (x: width / 2, y: height / 2)
+        view.tile = tile * zoom.scale
+        view.originX = middle.x + (originX - middle.x) * zoom.scale + zoom.x
+        view.originY = middle.y + (originY - middle.y) * zoom.scale + zoom.y
+        return view
     }
 
     /// How tall the stage should be for a campus this shape at this width, so the view fits the ground
@@ -1608,6 +1669,8 @@ struct CampusProjection: Equatable {
         tile = max(Self.least, min((width - inset * 2) / across, (height - inset * 2) / down))
         originX = (width - across * tile) / 2 - reach.left * tile
         originY = (height - down * tile) / 2 - reach.top * tile
+        self.width = width
+        self.height = height
     }
 
     func point(_ x: Double, _ y: Double, _ z: Double = 0) -> (x: Double, y: Double) {

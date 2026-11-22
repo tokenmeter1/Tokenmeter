@@ -90,6 +90,7 @@ enum Tests {
         roomReplay()
         roomBackfill()
         roomLayout()
+        campusZoom()
         traces()
         digDeeper()
         phaseHistory()

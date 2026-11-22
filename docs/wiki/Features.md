@@ -191,6 +191,10 @@ An isometric campus of everything you run, drawn to the design rendering stroke 
 
 Every building has a label: the model, then one line with only what the engine reports ("llama.cpp · 4/4 busy · 6 waiting · 64 tok/s", "Kapitsa · 40 tok/s · requests not reported", "LM Studio · Loaded · activity not visible"). The strip above the campus adds it up: machines online, models, requests being answered, requests waiting and tokens a second, counting only what engines counted.
 
+Labels never cover each other. Each hangs on a line from its own building and takes the nearest free place; where there is none on its side of the building it steps to the other side. Labels stay on the campus and keep off Gizmo's line in the corner, the machines' names, the "slowing down" chips and the buttons.
+
+**Zoom and look around.** The buttons in the bottom right corner of the campus zoom in and out (up to 400%), and Fit shows the whole campus again. You can also use Ctrl and the scroll wheel on Linux, a pinch on a Mac trackpad, or the + and − keys after clicking the campus (0 fits it). While zoomed in, arrow buttons appear: they, the arrow keys and dragging the ground move left, right, up and down. On Linux the scroll wheel or two fingers on the touchpad move about too. Labels keep their size as you zoom in, so a crowded campus gets room, and the power yard's names for its panels and turbines appear once they fit. The **?** button opens the legend of what is exact on the campus; it stays folded or open as you leave it. Reset layout is beside it once you have moved something.
+
 Colours are states, never engine kinds: violet while a request is being answered, green for healthy and quiet, blue for a model loading and for data moving, amber for something that wants attention, red for something serious and grey for an engine that isn't running or whose activity can't be seen.
 
 Point at a building or a tower for its figures, each with where it came from. A figure the engine doesn't report is a dash with the reason, not a zero. What each engine can report is in [Engines](Engines.md).
@@ -281,7 +285,7 @@ The campus keeps its plan (this machine in front, a road across each plot, a doo
 
 A server that holds several models moves whole, so its models stay together on their pad; dropped on one of its own models, a model only trades places with that one. This machine stays in front, and a building stays on its own machine. A building or a machine that turns up later stands after the ones you arranged, and one that goes away has its place back when it returns.
 
-The arrangement is kept on the machine it was made on (the Mac app's preferences, or the Linux service's), and the Activity and Performance lenses and the replay follow the same order. **Reset layout**, under the campus once something was moved, puts everything back as the Monitor lists it.
+The arrangement is kept on the machine it was made on (the Mac app's preferences, or the Linux service's), and the Activity and Performance lenses and the replay follow the same order. **Reset layout**, among the buttons in the corner of the campus once something was moved, puts everything back as the Monitor lists it.
 
 ## Menu bar (Mac) and widget (Linux)
 
