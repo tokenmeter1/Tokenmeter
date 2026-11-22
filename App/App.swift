@@ -69,6 +69,7 @@ struct MainWindow: View {
                         case .lab: LabView()
                         case .gizmo: GizmoView()
                         case .room: MachineRoomView()
+                        case .agents: AgentsPage()
                         case .settings: SettingsPage()
                         }
                     }
@@ -344,10 +345,11 @@ struct TokenmeterApp: App {
                 Button("Search…") { AppStore.shared.paletteOpen.toggle() }
                     .keyboardShortcut("k", modifiers: .command)
                 Divider()
-                ForEach(Array(Page.allCases.enumerated()), id: \.element) { index, page in
+                ForEach(Array(Page.numbered.enumerated()), id: \.element) { index, page in
                     Button(page.title) { AppStore.shared.paletteOpen = false; AppStore.shared.page = page }
                         .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
                 }
+                Button(Page.agents.title) { AppStore.shared.paletteOpen = false; AppStore.shared.page = .agents }
             }
         }
         MenuBarExtra {

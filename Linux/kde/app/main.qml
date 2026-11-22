@@ -39,7 +39,7 @@ ApplicationWindow {
     palette.dark: "#0a0f1a"
     palette.shadow: "#05080f"
 
-    // "monitor", "usage", "performance", "gizmo", "room", "engines", "settings", a saved engine's id for that engine's
+    // "monitor", "usage", "performance", "gizmo", "room", "engines", "agents", "settings", a saved engine's id for that engine's
     // own Usage page, the key of an engine saved on another machine ("remote:<machine>/<id>"), or a machine of
     // the Servers section ("server:here", or "server:" and the address it was added by), or that machine's Dig Deeper
     // page ("dig:here", "dig:<address>").
@@ -168,12 +168,13 @@ ApplicationWindow {
         case "server": current = "server:" + rest; break
         case "engine": current = rest; break
         case "settings":
+            if (rest === "agents") { current = "agents"; break }
             current = "settings"; settingsSlot.active = true
             Qt.callLater(function () { settingsSlot.item.reveal(rest) })
             break
         case "connect-agent":
-            current = "settings"; settingsSlot.active = true
-            Qt.callLater(function () { settingsSlot.item.connectAgent() })
+            current = "agents"; agentsSlot.active = true
+            Qt.callLater(function () { agentsSlot.item.connectAgent() })
             break
         case "add-engine":
             current = "engines"; enginesSlot.active = true
@@ -344,12 +345,13 @@ ApplicationWindow {
                         }
                     }
                 }
-                // Last, like the Mac's App section: managing engines, then Settings.
+                // Last, like the Mac's App section: managing engines, the coding agents, then Settings.
                 Label {
                     text: "APP"; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
                     Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
                 }
                 SidebarRow { Layout.fillWidth: true; page: "engines"; glyph: "engines"; text: "Engines" }
+                SidebarRow { Layout.fillWidth: true; page: "agents"; glyph: "agents"; text: "Agents" }
                 SidebarRow { Layout.fillWidth: true; page: "settings"; glyph: "settings"; text: "Settings" }
                 Item { Layout.fillHeight: true }
 
@@ -421,7 +423,7 @@ ApplicationWindow {
             anchors.fill: parent
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
-            currentIndex: window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            currentIndex: window.current === "agents" ? 13 : window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             // Each page is built the first time it is opened (LazyPage), so the window opens with one page, not thirteen.
             LazyPage {
                 id: monitorSlot
@@ -498,6 +500,7 @@ ApplicationWindow {
             LazyPage { id: sessionsSlot; sourceComponent: SessionsPage { backend: window.service; active: sessionsSlot.current && window.shown } }
             LazyPage { id: labSlot; sourceComponent: LabPage { backend: window.service; active: labSlot.current && window.shown } }
             LazyPage { sourceComponent: InsightsPage { backend: window.service; onDoctorRequested: window.current = "server:here" } }
+            LazyPage { id: agentsSlot; sourceComponent: AgentsPage { backend: window.service; active: agentsSlot.current && window.shown } }
         }
 
         // In place of the pages while the service isn't running: they would all be empty. Shown once the service

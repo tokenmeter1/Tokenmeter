@@ -2,49 +2,30 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-/// Settings, as a page of the main window: categories on the left, the chosen one's form on the right.
+/// Settings, as a page of the main window: the title, a search field that finds any setting, and a row of buttons
+/// for its six sections (SettingsIndex, the same sections the KDE window lists in its rail), then the chosen
+/// section's form. Coding agents have their own page (AgentsPage).
 struct SettingsPage: View {
-    enum Category: String, CaseIterable, Identifiable {
-        case general, agents, gizmo, about
-        var id: String { rawValue }
-        var title: String {
-            switch self {
-            case .general: return "General"
-            case .agents: return "Agents"
-            case .gizmo: return "Gizmo"
-            case .about: return "About"
-            }
-        }
-        var symbol: String {
-            switch self {
-            case .general: return "gearshape"
-            case .agents: return "terminal"
-            case .gizmo: return "star.circle"
-            case .about: return "info.circle"
-            }
-        }
-    }
+    @AppStorage("settingsCategory") private var category = SettingsIndex.Section.general.rawValue
+    @ObservedObject private var store = AppStore.shared
+    @State private var query = ""
+    @FocusState private var searching: Bool
 
-    @AppStorage("settingsCategory") private var category = Category.general.rawValue
+    private var chosen: SettingsIndex.Section { SettingsIndex.Section(rawValue: category) ?? .general }
+    private var matches: [SettingsIndex.Entry] { SettingsIndex.search(query, platform: .mac) }
 
     var body: some View {
-        // One title and a row of tabs: the app's sidebar is the only sidebar.
+        // One title and a row of buttons: the app's sidebar is the only sidebar.
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Settings").font(.system(size: 28, weight: .bold))
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Settings").font(.system(size: 28, weight: .bold))
+                    Spacer()
+                    searchField
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        ForEach(Category.allCases) { item in
-                            let selected = category == item.rawValue
-                            Button { category = item.rawValue } label: {
-                                Label(item.title, systemImage: item.symbol)
-                                    .font(.callout.weight(selected ? .semibold : .regular))
-                                    .padding(.horizontal, 10).padding(.vertical, 6)
-                                    .background(Capsule().fill(selected ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.05)))
-                                    .foregroundStyle(selected ? Color.primary : Color.secondary)
-                                    .contentShape(Capsule())
-                            }.buttonStyle(.plain)
-                        }
+                        ForEach(SettingsIndex.Section.allCases, id: \.self) { item in sectionButton(item) }
                     }
                 }
             }
@@ -54,11 +35,17 @@ struct SettingsPage: View {
             .padding(.top, 28).padding(.bottom, 4)
             .frame(maxWidth: .infinity)
             Group {
-                switch Category(rawValue: category) ?? .general {
-                case .general: GeneralSettings()
-                case .agents: AgentSettings()
-                case .gizmo: GizmoSettings()
-                case .about: AboutSettings()
+                if !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    results
+                } else {
+                    switch chosen {
+                    case .general: GeneralSettings()
+                    case .alerts: AlertSettings()
+                    case .machines: MachineSettings()
+                    case .proxy: ProxySettings()
+                    case .gizmo: GizmoSettings()
+                    case .about: AboutSettings()
+                    }
                 }
             }
             // The forms blend into the page instead of drawing their own background under the title bar.
@@ -67,6 +54,70 @@ struct SettingsPage: View {
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+        // The command palette or Getting set up asked for a part: its section, then the form scrolls to it.
+        .onAppear(perform: followPart)
+        .onChange(of: store.settingsPart) { followPart() }
+    }
+
+    private func followPart() {
+        guard let part = store.settingsPart, let section = SettingsIndex.section(of: part, .mac) else { return }
+        query = ""
+        category = section.rawValue
+    }
+
+    private func sectionButton(_ item: SettingsIndex.Section) -> some View {
+        let selected = query.isEmpty && chosen == item
+        return Button { query = ""; category = item.rawValue } label: {
+            Label(item.title, systemImage: item.symbol)
+                .font(.callout.weight(selected ? .semibold : .regular))
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Capsule().fill(selected ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.05)))
+                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                .contentShape(Capsule())
+        }.buttonStyle(.plain)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Find a Setting", text: $query)
+                .textFieldStyle(.plain).focused($searching)
+                .onSubmit { if let first = matches.first { open(first) } }
+                .onExitCommand { query = "" }
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
+        .frame(width: 240)
+    }
+
+    /// While something is typed: the settings that match, each with its section; one opens its section on it.
+    private var results: some View {
+        let found = matches
+        return Form {
+            if found.isEmpty {
+                Text("No setting matches “\(query)”.").foregroundStyle(.secondary)
+            }
+            ForEach(found, id: \.part) { entry in
+                Button { open(entry) } label: {
+                    HStack {
+                        Text(entry.title)
+                        Spacer()
+                        Text(entry.section.title).font(.caption).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+        }.formStyle(.grouped)
+    }
+
+    private func open(_ entry: SettingsIndex.Entry) {
+        query = ""
+        category = entry.section.rawValue
+        store.settingsPart = entry.part
     }
 }
 
@@ -74,6 +125,32 @@ struct SettingsPage: View {
 private struct NoTopScrollEdge: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) { content.scrollEdgeEffectHidden(true, for: .top) } else { content }
+    }
+}
+
+/// A section's form scrolls to the part the command palette, Getting set up or the search field asked for
+/// (`.id(part)` on its rows), once it is showing.
+struct RevealsSettingsPart: ViewModifier {
+    /// The section this form shows: a part of another section is left for that section's form.
+    let section: SettingsIndex.Section
+    @ObservedObject private var store = AppStore.shared
+
+    init(_ section: SettingsIndex.Section) { self.section = section }
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { reader in
+            content
+                .onAppear { reveal(reader) }
+                .onChange(of: store.settingsPart) { reveal(reader) }
+        }
+    }
+
+    private func reveal(_ reader: ScrollViewProxy) {
+        guard let part = store.settingsPart, SettingsIndex.section(of: part, .mac) == section else { return }
+        DispatchQueue.main.async {
+            withAnimation { reader.scrollTo(part, anchor: .top) }
+            store.settingsPart = nil
+        }
     }
 }
 
@@ -90,53 +167,16 @@ struct OpenSettingsButton: View {
     }
 }
 
+/// General: opening at login, Getting set up, the menu bar's speed and how long machine history is kept.
 struct GeneralSettings: View {
     @State private var loginItem = SMAppService.mainApp.status == .enabled
     @AppStorage("menuBarSpeed", store: Prefs.defaults) private var menuBarSpeed = false
-    @AppStorage(AlertCenter.Key.serverDown.rawValue, store: Prefs.defaults) private var alertServerDown = false
-    @AppStorage(AlertCenter.Key.memoryPressure.rawValue, store: Prefs.defaults) private var alertMemoryPressure = false
-    @AppStorage(AlertCenter.Key.swapGrowth.rawValue, store: Prefs.defaults) private var alertSwapGrowth = false
-    @AppStorage(AlertCenter.Key.tooHot.rawValue, store: Prefs.defaults) private var alertTooHot = false
-    @AppStorage(AlertCenter.Key.diskFull.rawValue, store: Prefs.defaults) private var alertDiskFull = false
-    @AppStorage(AlertCenter.Key.machineOffline.rawValue, store: Prefs.defaults) private var alertMachineOffline = false
-    @AppStorage(AlertCenter.Key.insights.rawValue, store: Prefs.defaults) private var alertInsights = false
-    @AppStorage(AlertCenter.Key.forecasts.rawValue, store: Prefs.defaults) private var alertForecasts = false
-    @AppStorage(StatusEndpoint.Key.enabled, store: Prefs.defaults) private var statusEndpoint = false
-    @AppStorage(StatusEndpoint.Key.network, store: Prefs.defaults) private var statusNetwork = false
-    @AppStorage(SharedHistory.key, store: Prefs.defaults) private var shareHistory = false
     @AppStorage(MachineHistoryLength.key, store: Prefs.defaults) private var machineHistoryDays = MachineHistoryLength.standard
-    @ObservedObject private var endpoint = StatusEndpoint.shared
-    @ObservedObject private var fleet = FleetStore.shared
-    @State private var newMachine = ""
-    /// Why the last machine typed wasn't added, shown under the field until the address is edited.
-    @State private var machineProblem: String?
-    @ObservedObject private var proxy = ProxyStore.shared
-    @State private var proxyPort = ""
-    @State private var proxyTarget = ""
-    /// This Mac's addresses, for the URLs of proxies open to Docker, VMs and the network.
-    @State private var proxyAddresses: [String] = []
     /// The Monitor's Getting set up card is shown (see SetupChecklist).
     @State private var setupShown = false
     @ObservedObject private var store = AppStore.shared
 
     var body: some View {
-        // Scrolled to a part when the command palette or Getting set up opened Settings on it.
-        ScrollViewReader { reader in
-            form
-                .onAppear { reveal(reader) }
-                .onChange(of: store.settingsPart) { reveal(reader) }
-        }
-    }
-
-    private func reveal(_ reader: ScrollViewProxy) {
-        guard let part = store.settingsPart else { return }
-        DispatchQueue.main.async {
-            withAnimation { reader.scrollTo(part, anchor: .top) }
-            store.settingsPart = nil
-        }
-    }
-
-    private var form: some View {
         Form {
             Section {
                 Toggle("Open at Login", isOn: Binding(get: { loginItem }, set: { on in
@@ -167,6 +207,7 @@ struct GeneralSettings: View {
             } footer: {
                 Text("Shows the tokens per second of every server together next to the gauge while a model is writing.")
             }
+            .id("menubar")
             Section {
                 Stepper(value: $machineHistoryDays, in: MachineHistoryLength.range) {
                     LabeledContent("Keep Machine History", value: machineHistoryDays == 1 ? "1 day" : "\(machineHistoryDays) days")
@@ -175,6 +216,24 @@ struct GeneralSettings: View {
                 Text("A point a minute of memory pressure, swap, heat, power and processor use, so a slow request can be set against what the machine was doing at the time. 14 days take a few megabytes. Finished requests are kept for \(RequestLogStore.keepDays) days.")
             }
             .id("history")
+        }.formStyle(.grouped).scrollContentBackground(.hidden)
+        .modifier(RevealsSettingsPart(.general))
+    }
+}
+
+/// Alerts: the notifications Tokenmeter sends.
+struct AlertSettings: View {
+    @AppStorage(AlertCenter.Key.serverDown.rawValue, store: Prefs.defaults) private var alertServerDown = false
+    @AppStorage(AlertCenter.Key.memoryPressure.rawValue, store: Prefs.defaults) private var alertMemoryPressure = false
+    @AppStorage(AlertCenter.Key.swapGrowth.rawValue, store: Prefs.defaults) private var alertSwapGrowth = false
+    @AppStorage(AlertCenter.Key.tooHot.rawValue, store: Prefs.defaults) private var alertTooHot = false
+    @AppStorage(AlertCenter.Key.diskFull.rawValue, store: Prefs.defaults) private var alertDiskFull = false
+    @AppStorage(AlertCenter.Key.machineOffline.rawValue, store: Prefs.defaults) private var alertMachineOffline = false
+    @AppStorage(AlertCenter.Key.insights.rawValue, store: Prefs.defaults) private var alertInsights = false
+    @AppStorage(AlertCenter.Key.forecasts.rawValue, store: Prefs.defaults) private var alertForecasts = false
+
+    var body: some View {
+        Form {
             Section {
                 Toggle("A Server Stops", isOn: alert($alertServerDown))
                 Toggle("Memory Pressure Turns Critical", isOn: alert($alertMemoryPressure))
@@ -184,12 +243,36 @@ struct GeneralSettings: View {
                 Toggle("Another Machine Stops Answering", isOn: alert($alertMachineOffline))
                 Toggle("Insights Finds Something High Priority", isOn: alert($alertInsights))
                 Toggle("A Trusted Forecast Is Made", isOn: alert($alertForecasts))
-            } header: {
-                Text("Alerts")
             } footer: {
                 Text("Tokenmeter sends a notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held. macOS asks for permission the first time.")
             }
             .id("alerts")
+        }.formStyle(.grouped).scrollContentBackground(.hidden)
+        .modifier(RevealsSettingsPart(.alerts))
+    }
+
+    /// An alert's switch, which asks macOS for permission to notify when it is turned on.
+    fileprivate func alert(_ value: Binding<Bool>) -> Binding<Bool> {
+        Binding(get: { value.wrappedValue }, set: { on in
+            value.wrappedValue = on
+            if on { AlertCenter.requestPermission() }
+        })
+    }
+}
+
+/// Machines and Sharing: the status endpoint, what it shares, and the other machines this Mac watches.
+struct MachineSettings: View {
+    @AppStorage(StatusEndpoint.Key.enabled, store: Prefs.defaults) private var statusEndpoint = false
+    @AppStorage(StatusEndpoint.Key.network, store: Prefs.defaults) private var statusNetwork = false
+    @AppStorage(SharedHistory.key, store: Prefs.defaults) private var shareHistory = false
+    @ObservedObject private var endpoint = StatusEndpoint.shared
+    @ObservedObject private var fleet = FleetStore.shared
+    @State private var newMachine = ""
+    /// Why the last machine typed wasn't added, shown under the field until the address is edited.
+    @State private var machineProblem: String?
+
+    var body: some View {
+        Form {
             Section {
                 Toggle("Status Endpoint", isOn: $statusEndpoint)
                 Toggle("Let Other Machines Read It", isOn: $statusNetwork).disabled(!statusEndpoint)
@@ -239,6 +322,30 @@ struct GeneralSettings: View {
                 Text("Machines running Tokenmeter with their status endpoint open to other machines. Each shows on the Monitor with its GPU, memory, speed and servers, and one that shares its usage history joins Usage and Performance. Add a port after a colon if it isn't \(String(StatusReport.defaultPort)).")
             }
             .id("machines")
+        }.formStyle(.grouped).scrollContentBackground(.hidden)
+        .modifier(RevealsSettingsPart(.machines))
+    }
+
+    fileprivate func addMachine() {
+        if let problem = fleet.add(newMachine) {
+            machineProblem = problem
+        } else {
+            newMachine = ""
+            machineProblem = nil
+        }
+    }
+}
+
+/// Proxy: ports that pass an app's requests on to a server and note who sent them.
+struct ProxySettings: View {
+    @ObservedObject private var proxy = ProxyStore.shared
+    @State private var proxyPort = ""
+    @State private var proxyTarget = ""
+    /// This Mac's addresses, for the URLs of proxies open to Docker, VMs and the network.
+    @State private var proxyAddresses: [String] = []
+
+    var body: some View {
+        Form {
             Section {
                 ForEach(proxy.routes) { route in
                     VStack(alignment: .leading, spacing: 2) {
@@ -275,17 +382,14 @@ struct GeneralSettings: View {
                         .onSubmit(addProxy)
                     Button("Add", action: addProxy).disabled(proxyPort.isEmpty || proxyTarget.isEmpty)
                 }
-            } header: {
-                Text("Proxy")
             } footer: {
                 Text("Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. A proxy answers this Mac only until you open it to Docker, VMs and other machines; then it also answers on the Mac's network addresses, to local and private addresses only.")
             }
             .id("proxy")
         }.formStyle(.grouped).scrollContentBackground(.hidden)
+        .modifier(RevealsSettingsPart(.proxy))
     }
-}
 
-extension GeneralSettings {
     fileprivate func addProxy() {
         guard let port = Int(proxyPort.trimmingCharacters(in: .whitespaces)) else {
             AppStore.shared.errorMessage = "The port to listen on is a number, such as 9000."
@@ -297,23 +401,6 @@ extension GeneralSettings {
             proxyPort = ""
             proxyTarget = ""
         }
-    }
-
-    fileprivate func addMachine() {
-        if let problem = fleet.add(newMachine) {
-            machineProblem = problem
-        } else {
-            newMachine = ""
-            machineProblem = nil
-        }
-    }
-
-    /// An alert's switch, which asks macOS for permission to notify when it is turned on.
-    fileprivate func alert(_ value: Binding<Bool>) -> Binding<Bool> {
-        Binding(get: { value.wrappedValue }, set: { on in
-            value.wrappedValue = on
-            if on { AlertCenter.requestPermission() }
-        })
     }
 }
 
@@ -329,8 +416,8 @@ struct AboutSettings: View {
 
     var body: some View {
         Form {
-            LabeledContent("Tokenmeter", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
-            LabeledContent("Its Own Footprint", value: footprintText)
+            LabeledContent("Tokenmeter", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))").id("about")
+            LabeledContent("Its Own Footprint", value: footprintText).id("footprint")
             if let footprint, let slowest = footprint.slowestRefreshMs {
                 LabeledContent("Slowest Refresh, Last 5 Minutes",
                                value: String(format: "%.0f ms", slowest) + (footprint.slowestEngine.map { " · \($0)" } ?? ""))
@@ -347,6 +434,7 @@ struct AboutSettings: View {
             }.font(.callout)
         }
         .formStyle(.grouped).scrollContentBackground(.hidden)
+        .modifier(RevealsSettingsPart(.about))
         .task {
             while !Task.isCancelled {
                 footprint = SelfWatch.shared.footprint()

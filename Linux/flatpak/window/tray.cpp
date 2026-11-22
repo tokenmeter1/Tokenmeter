@@ -45,6 +45,7 @@ const QList<QPair<QString, QString>> pages = {
     {QStringLiteral("room"), QStringLiteral("Machine Room")},
     {QStringLiteral("gizmo"), QStringLiteral("Gizmo")},
     {QStringLiteral("engines"), QStringLiteral("Engines")},
+    {QStringLiteral("agents"), QStringLiteral("Agents")},
     {QStringLiteral("settings"), QStringLiteral("Settings")},
 };
 

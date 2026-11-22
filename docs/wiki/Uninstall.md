@@ -8,7 +8,7 @@ Your usage history is kept unless you delete it yourself (paths below).
 2. If it opens at login, switch off **Open at Login** in Settings › General first.
 3. Drag `/Applications/Tokenmeter.app` to the Trash.
 4. If you linked the command: `sudo rm /usr/local/bin/tokenmeter`.
-5. If you installed a coding-agent reporter, remove it in Settings › Agents before step 3 (or delete `~/.omp/agent/extensions/tokenmeter.ts`).
+5. If you installed a coding-agent reporter, remove it on the Agents page before step 3 (or delete `~/.omp/agent/extensions/tokenmeter.ts`).
 
 To delete your history and settings too:
 

@@ -223,6 +223,10 @@ extension TokenmeterService {
         endpoint.route("GET", "/palette") { request in
             json(PaletteAnswer(items: CommandPalette.search(request.value("q") ?? "", platform: .linux)))
         }
+        // Settings' search field: the settings matching `q`, best first, each with its section (see SettingsIndex).
+        endpoint.route("GET", "/settings/search") { request in
+            json(SettingsSearchAnswer(entries: SettingsIndex.search(request.value("q") ?? "", platform: .linux)))
+        }
 
         endpoint.route("GET", "/proxies") { _ in json(ProxiesAnswer()) }
         endpoint.route("POST", "/proxies") { request in
@@ -414,6 +418,10 @@ extension TokenmeterService {
     /// endpoint.
     private struct PaletteAnswer: Encodable {
         let items: [CommandPalette.Item]
+    }
+
+    private struct SettingsSearchAnswer: Encodable {
+        let entries: [SettingsIndex.Entry]
     }
 
     private struct SettingsAnswer: Encodable {

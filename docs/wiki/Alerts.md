@@ -2,7 +2,7 @@
 
 Tokenmeter can send a notification when something goes wrong. Alerts are off until you switch them on.
 
-- **Mac:** Settings › General › Alerts.
+- **Mac:** Settings › Alerts.
 - **Linux:** Settings › Alerts. Notifications are sent with `notify-send` (package `libnotify`, or `libnotify-bin` on Debian and Ubuntu).
 
 | Alert | When |

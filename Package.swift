@@ -71,6 +71,7 @@ let sources = [
     "App/Saver.swift",
     "App/SetupChecklist.swift",
     "App/CommandPalette.swift",
+    "App/SettingsIndex.swift",
     "App/AgentConnect.swift",
     "App/PowerMeter.swift",
     "App/Proxy.swift",

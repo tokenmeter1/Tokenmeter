@@ -37,6 +37,7 @@ enum Tests {
         agentConnect()
         setupChecklist()
         commandPalette()
+        settingsIndex()
         #if os(Linux)
         feedAnswers()
         #endif

@@ -81,6 +81,27 @@ Canvas {
             c.beginPath(); c.arc(6.8, 6.8, 4.6, 0, 2 * Math.PI); c.stroke()
             line([10.3, 10.3, 14.2, 14.2])
             break
+        case "agents":           // a terminal window and its prompt
+            box(1.5, 2.5, 13, 11, 2)
+            line([4.5, 6, 6.8, 8, 4.5, 10]); line([8.5, 10.5, 11.5, 10.5])
+            break
+        case "alerts":           // a bell
+            c.beginPath(); c.moveTo(3.5, 11.5); c.lineTo(3.5, 7.5); c.arc(8, 7.5, 4.5, Math.PI, 0); c.lineTo(12.5, 11.5); c.closePath(); c.stroke()
+            line([2.5, 11.5, 13.5, 11.5]); line([8, 1.5, 8, 3])
+            dot(8, 13.8, 1.1)
+            break
+        case "machines":         // two screens joined by a line
+            box(1, 2.5, 6, 5, 1); box(9, 8.5, 6, 5, 1)
+            line([4, 7.5, 4, 11, 9, 11])
+            break
+        case "proxy":            // arrows passing both ways
+            line([2, 5.5, 13, 5.5]); line([10.5, 3, 13, 5.5, 10.5, 8])
+            line([14, 10.5, 3, 10.5]); line([5.5, 8, 3, 10.5, 5.5, 13])
+            break
+        case "about":            // an i in a circle
+            c.beginPath(); c.arc(8, 8, 6.5, 0, 2 * Math.PI); c.stroke()
+            dot(8, 5, 1); line([8, 7.5, 8, 11.5])
+            break
         case "settings":         // a cog
             c.beginPath(); c.arc(8, 8, 2.3, 0, 2 * Math.PI); c.stroke()
             for (var i = 0; i < 8; i++) {
