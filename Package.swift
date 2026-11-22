@@ -2,12 +2,15 @@
 import Foundation
 import PackageDescription
 
-// The Linux build: the `tokenmeter` service, made of the Mac app's engine, usage and status code (the files in
-// App/ that need no AppKit or SwiftUI) plus the Linux pieces in Linux/. The Mac app is not built from this
-// package; it is built by build-library-app.sh, which compiles every file in App/.
+// The service: `tokenmeter serve`, made of the Mac app's engine, usage and status code (the files in App/ that
+// need no AppKit or SwiftUI) plus the pieces in Linux/ (its local server and routes). On Linux it is the
+// `tokenmeter` command; on a Mac it is Tokenmeter's background service, built the same way (`swift build`).
+// TOKENMETER_SERVICE leaves out the views those shared files keep for the Mac app. The Mac app itself is not
+// built from this package; it is built by build-library-app.sh, which compiles every file in App/.
 /// The service's sources. When a file in App/ joins the service, list it here.
 let sources = [
     "App/AgentElsewhere.swift",
+    "App/MacService.swift",
     "App/PortCheck.swift",
     "App/AgentHistory.swift",
     "App/AgentInstaller.swift",
@@ -126,12 +129,15 @@ let exclude: [String] = {
 
 let package = Package(
     name: "Tokenmeter",
+    // The Mac app's own minimum (build-library-app.sh).
+    platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
             name: "tokenmeter",
             path: ".",
             exclude: exclude,
-            sources: sources
+            sources: sources,
+            swiftSettings: [.define("TOKENMETER_SERVICE")]
         )
     ],
     swiftLanguageVersions: [.v5]

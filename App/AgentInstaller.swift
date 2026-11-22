@@ -1,5 +1,5 @@
 import Foundation
-#if canImport(SwiftUI)
+#if canImport(SwiftUI) && !TOKENMETER_SERVICE
 import AppKit
 import SwiftUI
 #endif
@@ -315,7 +315,7 @@ struct AgentReporter: Identifiable {
     }
 }
 
-#if canImport(SwiftUI)
+#if canImport(SwiftUI) && !TOKENMETER_SERVICE
 /// Settings for coding agents: install or remove each agent's reporter, set up an agent this Mac can't find (in
 /// another folder, a Docker container, a VM or on another computer), and where reports are written.
 struct AgentSettings: View {

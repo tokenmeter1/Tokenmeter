@@ -87,7 +87,7 @@ final class AlertCenter {
         if notified.count > 500 { notified = Set(insights.map(\.id) + forecasts.map(\.id)) }
     }
 
-    #if canImport(UserNotifications)
+    #if canImport(UserNotifications) && !TOKENMETER_SERVICE
     /// Asks macOS for permission to notify, the first time an alert is switched on.
     static func requestPermission() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
@@ -103,7 +103,8 @@ final class AlertCenter {
         AppStore.shared.notice = "\(alert.title). \(alert.body)"
     }
     #else
-    /// On Linux the alert goes to the desktop's notification service (see `DesktopNotification`).
+    /// From the service the alert goes to the desktop's notification service: `notify-send` on Linux, Notification
+    /// Center on a Mac (see `DesktopNotification`).
     private func post(_ alert: MonitorAlert) { DesktopNotification.post(title: alert.title, body: alert.body, id: alert.id) }
     #endif
 }

@@ -1,4 +1,4 @@
-#if os(Linux)
+#if os(Linux) || TOKENMETER_SERVICE
 import Foundation
 
 /// The Performance page's history: change markers, the phase-by-phase chart over days, and two spans compared.

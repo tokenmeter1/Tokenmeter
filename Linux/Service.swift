@@ -1,8 +1,13 @@
-#if os(Linux)
+#if os(Linux) || TOKENMETER_SERVICE
 import Foundation
+#if canImport(Glibc)
 import Glibc
+#else
+import Darwin
+#endif
 
-/// The `tokenmeter` command on Linux. `tokenmeter serve` watches the inference servers on this machine with the
+/// The `tokenmeter` command on Linux, and Tokenmeter's background service on a Mac (built from the same package,
+/// see Package.swift). `tokenmeter serve` watches the inference servers on this machine with the
 /// same engine code as the Mac app and answers the status endpoint (`GET /status`, `GET /metrics`), which the
 /// KDE app and tray widget read. Every other command asks a running service and prints the answer, as on the Mac.
 @main
@@ -25,7 +30,21 @@ enum TokenmeterService {
     Tokenmeter as an MCP server at /mcp.
     """
 
+    #if canImport(Darwin)
+    /// On a Mac the work is scheduled on the main run loop (timers, `receive(on: RunLoop.main)`), which an async
+    /// main would never run, so the service starts and then runs it.
+    static func main() {
+        MainActor.assumeIsolated { start() }
+        RunLoop.main.run()
+    }
+    #else
     @MainActor static func main() async {
+        start()
+        while true { try? await Task.sleep(nanoseconds: 3_600_000_000_000) }
+    }
+    #endif
+
+    @MainActor static func start() {
         let arguments = CommandLine.arguments
         guard arguments.count > 1, arguments[1] == "serve" else {
             if arguments.count > 1, !["help", "--help", "-h"].contains(arguments[1]), CommandLineTool.handles(arguments) {
@@ -78,6 +97,11 @@ enum TokenmeterService {
             signalSources.append(source)
         }
 
+        #if canImport(Darwin)
+        if let app = MacService.appDoingTheWork() {
+            fail("Tokenmeter.app is open (process \(app)) and watches this Mac itself. Quit it first: the app and the service mustn't count the same requests or open the same ports.")
+        }
+        #endif
         registerRoutes()
         networkFlag = network
         statusPort = port
@@ -103,7 +127,6 @@ enum TokenmeterService {
         InsightStore.shared.start()
         // Gizmo listens from the start, so it can react to requests while its page is closed.
         _ = GizmoStore.shared
-        while true { try? await Task.sleep(nanoseconds: 3_600_000_000_000) }
     }
 
     @MainActor private static var signalSources: [DispatchSourceSignal] = []
@@ -310,11 +333,16 @@ enum TokenmeterService {
 /// the proxies, the status port and the engines they talk to share; the hard limit is usually far higher.
 func raiseOpenFileLimit() {
     var limit = rlimit()
-    guard getrlimit(Int32(RLIMIT_NOFILE.rawValue), &limit) == 0, limit.rlim_cur < limit.rlim_max else { return }
+    #if canImport(Glibc)
+    let resource = Int32(RLIMIT_NOFILE.rawValue)
+    #else
+    let resource = RLIMIT_NOFILE
+    #endif
+    guard getrlimit(resource, &limit) == 0, limit.rlim_cur < limit.rlim_max else { return }
     // Capped: a child process started by Foundation closes every descriptor up to the limit before it runs.
     limit.rlim_cur = min(limit.rlim_max, 65_536)
     guard limit.rlim_cur > 1024 else { return }
-    setrlimit(Int32(RLIMIT_NOFILE.rawValue), &limit)
+    setrlimit(resource, &limit)
 }
 
 /// Just enough HTTP for the status endpoint, on plain sockets (the Mac app uses Network.framework): reads one
@@ -406,7 +434,7 @@ final class LocalServer: @unchecked Sendable {
         data.withUnsafeBytes { bytes in
             var sent = 0
             while sent < bytes.count {
-                let count = Glibc.send(client, bytes.baseAddress! + sent, bytes.count - sent, Int32(MSG_NOSIGNAL))
+                let count = SocketCalls.send(client, bytes.baseAddress! + sent, bytes.count - sent)
                 if count <= 0 { break }
                 sent += count
             }
