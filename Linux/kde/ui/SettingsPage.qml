@@ -468,7 +468,21 @@ Item {
                             visible: modelData.network === true
                             text: "A Docker container usually reaches this computer at 172.17.0.1, a libvirt VM at 192.168.122.1. Anyone on your local network can send requests through it to " + modelData.target + ". Your firewall may need port " + modelData.listenPort + " opened."
                         }
-                        Label { text: modelData.problem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: 11 }
+                        // What is wrong and, when the port is taken, a free one to move to.
+                        RowLayout {
+                            width: parent.width
+                            visible: (modelData.problem || "") !== ""
+                            spacing: 8
+                            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: modelData.problem || ""; color: page.tones.red; font.pixelSize: 11 }
+                            Button {
+                                visible: !!modelData.freePort
+                                text: modelData.freeAction || ""
+                                onClicked: backend.send("POST", "/proxies/port", { id: modelData.id, listenPort: modelData.freePort }, function (error, answer) {
+                                    page.proxyProblem = error
+                                    if (answer) page.proxies = answer.proxies || []
+                                })
+                            }
+                        }
                     }
                     Button {
                         text: "Copy Address"; flat: true

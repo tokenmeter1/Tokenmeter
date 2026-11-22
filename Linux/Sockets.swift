@@ -25,9 +25,10 @@ final class SocketListener: @unchecked Sendable {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
         guard bound == 0, listen(fd, 64) == 0 else {
-            let reason = String(cString: strerror(errno))
+            // Kept as the errno, so the message can name the program holding the port (`PortCheck`).
+            let code = errno
             close(fd)
-            throw Failure(errorDescription: reason + ".")
+            throw PortFailure(code: code)
         }
         return fd
     }

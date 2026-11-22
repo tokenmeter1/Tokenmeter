@@ -31,6 +31,7 @@ enum Tests {
         backoff()
         pace()
         ports()
+        portProblems()
         journal()
         saver()
         footprint()

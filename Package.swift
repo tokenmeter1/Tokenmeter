@@ -8,6 +8,7 @@ import PackageDescription
 /// The service's sources. When a file in App/ joins the service, list it here.
 let sources = [
     "App/AgentElsewhere.swift",
+    "App/PortCheck.swift",
     "App/AgentHistory.swift",
     "App/AgentInstaller.swift",
     "App/AgentReporterSources.swift",

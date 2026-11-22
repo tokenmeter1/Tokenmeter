@@ -105,10 +105,26 @@ QtObject {
             var ok = request.status === 200 || request.status === 204
             var answer = null
             if (ok && request.responseText) { try { answer = JSON.parse(request.responseText) } catch (e) {} }
-            if (done) done(ok ? "" : (request.responseText.trim() || "The Tokenmeter service isn't running."), answer)
+            if (done) done(ok ? "" : backend.refusal(request.status, request.responseText, method, path), answer)
         }
         request.open(method, base + path)
         request.send(typeof body === "string" ? body : JSON.stringify(body))
+    }
+
+    // Why a change didn't go through, in words that say what to do: the service's own reason when it gave one,
+    // otherwise what the answer (or its absence) means. An empty answer is not "the service isn't running"
+    // when the window is talking to it.
+    function refusal(status, text, method, path) {
+        var said = (text || "").trim()
+        if (said !== "") return said
+        if (status === 0) return backend.connected
+            ? "The Tokenmeter service didn't answer this time. Try again in a moment; if it keeps happening, its log says why (journalctl --user -u tokenmeter)."
+            : "The Tokenmeter service isn't running, so this can't be changed. Start it, and try again."
+        if (status === 404 || status === 405) return "This Tokenmeter service is older than the window and can't do this yet. Update the service (run Linux/install.sh again, or update the Flatpak), then restart it."
+        if (status === 403) return "The Tokenmeter service only takes changes from this computer."
+        if (status === 413) return "That was too large for the Tokenmeter service to take."
+        if (status >= 500) return "The Tokenmeter service failed while doing this (error " + status + "). Its log says why: journalctl --user -u tokenmeter."
+        return "The Tokenmeter service refused this (" + method + " " + path.split("?")[0] + " answered " + status + ")."
     }
 
     // What Tokenmeter noticed: open findings, the last day's resolved ones, the models still learning their

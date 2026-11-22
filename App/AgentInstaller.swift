@@ -936,7 +936,7 @@ struct AgentSetupSheet: View {
             Text("Opens the status endpoint (port \(String(StatusEndpoint.port))) to your network. Other machines can then read its figures, and post reports only with the key in the command below.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let problem = endpoint.problem {
-                Text(problem).font(.caption).foregroundStyle(Tone.red)
+                PortProblemRow(problem: problem) { endpoint.use(port: $0) }
             }
         }
         SetupStep(number: 2) {

@@ -37,7 +37,8 @@ Rectangle {
         for (var i = log.length - 1; i >= 0; i--) if (log[i].slice(10).trim() !== "") return log[i].slice(0, 5).trim()
         return ""
     }
-    // "Port 7733 can't be opened: …" is the service's own words when another program holds its port.
+    // "Port 7733 can't be opened: …" is the service's own words when another program holds its port (it names
+    // the program itself since 0.6.22, and this asks again for one it couldn't see).
     readonly property int busyPort: {
         var match = /Port (\d+) can't be opened/.exec(log.join("\n"))
         return match ? parseInt(match[1]) : 0

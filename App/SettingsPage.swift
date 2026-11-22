@@ -290,7 +290,7 @@ struct MachineSettings: View {
                         }
                     }
                 }
-                if let problem = endpoint.problem { Text(problem).font(.caption).foregroundStyle(Tone.red) }
+                if let problem = endpoint.problem { PortProblemRow(problem: problem) { endpoint.use(port: $0) } }
             } header: {
                 Text("Status Endpoint")
             } footer: {
@@ -372,7 +372,7 @@ struct ProxySettings: View {
                             Text("Docker Desktop also reaches it at http://host.docker.internal:\(String(route.listenPort))/v1. A VM uses its bridge address, such as 192.168.64.1. Anyone on your local network can send requests through it to \(route.target).")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
-                        if let problem = proxy.problems[route.id] { Text(problem).font(.caption).foregroundStyle(Tone.red) }
+                        if let problem = proxy.problems[route.id] { PortProblemRow(problem: problem) { move(route.id, to: $0) } }
                     }
                 }
                 .onAppear { proxyAddresses = AgentNetwork.addresses() }
@@ -390,6 +390,10 @@ struct ProxySettings: View {
         .modifier(RevealsSettingsPart(.proxy))
     }
 
+    fileprivate func move(_ id: UUID, to port: Int) {
+        if let problem = proxy.move(id, to: port) { AppStore.shared.errorMessage = problem }
+    }
+
     fileprivate func addProxy() {
         guard let port = Int(proxyPort.trimmingCharacters(in: .whitespaces)) else {
             AppStore.shared.errorMessage = "The port to listen on is a number, such as 9000."
@@ -400,6 +404,21 @@ struct ProxySettings: View {
         } else {
             proxyPort = ""
             proxyTarget = ""
+        }
+    }
+}
+
+/// Why a port couldn't be listened on, in red, with a button that moves to the free port it names.
+struct PortProblemRow: View {
+    let problem: PortProblem
+    let use: (Int) -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(problem.text).font(.caption).foregroundStyle(Tone.red).fixedSize(horizontal: false, vertical: true)
+            if let port = problem.suggestion, let action = problem.action {
+                Button(action) { use(port) }.controlSize(.small)
+            }
         }
     }
 }

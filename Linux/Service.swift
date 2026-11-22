@@ -90,7 +90,7 @@ enum TokenmeterService {
         do {
             try server.start(port: port, network: sharing)
         } catch {
-            fail("Port \(port) can't be opened: \(error.localizedDescription) Is another tokenmeter already serving?")
+            fail(Self.portMessage(port, error))
         }
         statusServer = server
         print("Tokenmeter is watching this machine. Status: http://\(sharing ? StatusReport.machineName : "127.0.0.1"):\(port)/status")
@@ -285,6 +285,19 @@ enum TokenmeterService {
         }
         EngineConfigStore.shared.delete(engine)
         return LocalResponse(code: 204, type: "text/plain; charset=utf-8")
+    }
+
+    /// Why the status port couldn't be opened, naming the program on it. No other port is offered: the window and
+    /// the tray read the service on its usual one.
+    static func portMessage(_ port: Int, _ error: Error, holder: String?? = nil) -> String {
+        let who = holder ?? PortCheck.holder(port)
+        if PortCheck.code(of: error) == EADDRINUSE {
+            if let who, who.hasPrefix("tokenmeter") {
+                return "Port \(port) can't be opened: another Tokenmeter service, \(who), already serves it, so this one isn't needed. Stop that one first to start this one."
+            }
+            return "Port \(port) can't be opened: it is used by " + (who ?? "another program") + ". Stop that program, or start Tokenmeter on another port with `tokenmeter serve --port <n>` (the window and the tray read port \(StatusReport.defaultPort) only)."
+        }
+        return PortCheck.problem(port: port, error: error, what: "the Tokenmeter service", network: false).text
     }
 
     private static func fail(_ message: String) -> Never {
