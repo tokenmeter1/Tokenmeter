@@ -89,7 +89,51 @@ Flickable {
         }
         page.guideUntil = page.clock + Painter.guideHold
     }
+    // A small button on the stage, dark like the stage itself.
+    component StageButton: Rectangle {
+        id: button
+        property string text
+        property string tip
+        property bool on: false
+        signal clicked()
+        width: Math.max(28, words.implicitWidth + 16); height: 28; radius: 8
+        opacity: enabled ? 1 : 0.4
+        color: on ? page.alpha(page.colors.blue, 0.22) : area.containsMouse ? Qt.rgba(32 / 255, 42 / 255, 62 / 255, 0.95)
+                                                     : Qt.rgba(12 / 255, 17 / 255, 29 / 255, 0.9)
+        border.color: on ? page.alpha(page.colors.blue, 0.6) : page.alpha(page.colors.ink, 0.16)
+        Label {
+            id: words
+            anchors.centerIn: parent
+            text: button.text; color: page.alpha(page.colors.ink, 0.88); font.pixelSize: Look.px(13)
+        }
+        MouseArea {
+            id: area
+            anchors.fill: parent; hoverEnabled: true
+            cursorShape: button.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: if (button.enabled) button.clicked()
+        }
+        ToolTip.visible: area.containsMouse && button.tip !== ""
+        ToolTip.delay: 600
+        ToolTip.text: button.tip
+    }
+
     property bool motion: true
+    // How closely the campus is looked at (CampusPainter.js `zoomed`): scale 1 is the whole campus fitted to the
+    // stage, and while zoomed in, x and y move it about. It stays as it was left while the app is open.
+    property var zoom: ({ scale: 1, x: 0, y: 0 })
+    readonly property bool zoomedIn: zoom.scale > 1.0001
+    function zoomBy(factor, px, py) {
+        var w = canvas.width, h = canvas.height
+        page.zoom = Painter.zoomAround(page.zoom, factor, px === undefined ? w / 2 : px, py === undefined ? h / 2 : py, w, h)
+    }
+    function panBy(dx, dy) { page.zoom = Painter.zoomPanned(page.zoom, dx, dy, canvas.width, canvas.height) }
+    function fit() { page.zoom = { scale: 1, x: 0, y: 0 } }
+    // The legend under the campus is folded behind the ? button until it is opened, and stays as it was left.
+    readonly property bool legendShown: backend !== null && backend.isFolded("roomLegendShown")
+    // What the labels and the machines' names keep off: Gizmo's bubble in the top left corner (it comes and goes,
+    // so its corner is always kept) and the zoom buttons. In the stage's points, as [x0, y0, x1, y1].
+    readonly property var keepClear: [[14, 12, 314, 80],
+                                      [zoomBar.x - 4, zoomBar.y - 4, zoomBar.x + zoomBar.width + 4, zoomBar.y + zoomBar.height + 4]]
     readonly property bool moving: page.active && page.motion && page.scene !== null && page.lens === "campus"
                                    && (page.scene.moving || page.room !== null)
     // When a finished request left each building, on the page's clock: a parcel rides out along its stream.
@@ -369,6 +413,21 @@ Flickable {
             color: page.colors.background
             border.color: page.alpha(page.colors.ink, 0.08)
             clip: true
+            // After a click on the campus: + and − zoom, 0 fits the whole campus, and the arrows look around.
+            Keys.onPressed: function (event) {
+                if (page.room || !page.scene) return
+                var w = canvas.width, h = canvas.height
+                if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) page.zoomBy(Painter.zoomStep)
+                else if (event.key === Qt.Key_Minus || event.key === Qt.Key_Underscore) page.zoomBy(1 / Painter.zoomStep)
+                else if (event.key === Qt.Key_0) page.fit()
+                else if (!page.zoomedIn) return
+                else if (event.key === Qt.Key_Left) page.panBy(w * Painter.zoomNudge, 0)
+                else if (event.key === Qt.Key_Right) page.panBy(-w * Painter.zoomNudge, 0)
+                else if (event.key === Qt.Key_Up) page.panBy(0, h * Painter.zoomNudge)
+                else if (event.key === Qt.Key_Down) page.panBy(0, -h * Painter.zoomNudge)
+                else return
+                event.accepted = true
+            }
 
             Canvas {
                 id: canvas
@@ -381,8 +440,9 @@ Flickable {
                 height: Math.max(fitted, spare)
                 readonly property real tick: page.moving ? page.clock : 0
                 onTickChanged: if (page.active) requestPaint()
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
+                onWidthChanged: { page.zoom = Painter.zoomClamped(page.zoom, width, height); requestPaint() }
+                onHeightChanged: { page.zoom = Painter.zoomClamped(page.zoom, width, height); requestPaint() }
+                onViewChanged: requestPaint()
                 Connections {
                     target: page
                     function onSceneChanged() { canvas.requestPaint() }
@@ -395,8 +455,10 @@ Flickable {
                 // What can be hovered inside a building, as the painter last drew it, and the view it drew it in.
                 property var hits: []
                 readonly property var roomView: Inside.projection(width, height, 12)
-                // Tiles of the campus to points in the view: the same arithmetic as CampusProjection on the Mac.
-                readonly property var view: page.scene ? Painter.projection(page.scene, width, height, 24) : null
+                // Tiles of the campus to points in the view: the same arithmetic as CampusProjection on the Mac,
+                // looked at through the zoom.
+                readonly property var fittedView: page.scene ? Painter.projection(page.scene, width, height, 24) : null
+                readonly property var view: Painter.zoomed(fittedView, page.zoom)
 
                 onPaint: {
                     var began = Date.now()
@@ -440,12 +502,17 @@ Flickable {
                     target: page
                     function onSceneChanged() { writing.requestPaint() }
                     function onInsideChanged() { writing.requestPaint() }
+                    function onKeepClearChanged() { writing.requestPaint() }
+                }
+                Connections {
+                    target: canvas
+                    function onViewChanged() { writing.requestPaint() }
                 }
                 onPaint: {
                     var c = getContext("2d")
                     c.reset()
                     if (page.room || !page.scene || !canvas.view) return
-                    Painter.paint(c, page.scene, canvas.view, 0, "", "", {}, undefined, "writing")
+                    Painter.paint(c, page.scene, canvas.view, 0, "", "", {}, undefined, "writing", page.keepClear)
                 }
             }
 
@@ -521,7 +588,7 @@ Flickable {
                 readonly property var over: pointer.onGuide ? pointer.guideCard
                     : page.room ? pointer.overHit : pointer.overBuilding ? pointer.overBuilding
                     : pointer.overTiles ? pointer.overTiles : pointer.overPlot
-                visible: over !== null && over !== undefined && page.opened === "" && !pointer.dragging
+                visible: over !== null && over !== undefined && page.opened === "" && !pointer.dragging && !pointer.panning
                 width: 290
                 height: cardColumn.implicitHeight + 24
                 radius: 12
@@ -612,8 +679,11 @@ Flickable {
                 // The owner's own layout: what was picked up ({ id, name, building, plot }), whether it has been
                 // moved far enough to be a drag and not a click, and what it is over that it could trade places with.
                 property var grabbed: null
-                // The page scrolls when it is dragged; something picked up is dragged across the campus instead.
-                preventStealing: grabbed !== null
+                // The page scrolls when it is dragged; something picked up is dragged across the campus instead, and
+                // so is the campus itself while it is zoomed in (`panFrom` is the zoom when the ground was pressed).
+                preventStealing: grabbed !== null || panFrom !== null
+                property var panFrom: null
+                property bool panning: false
                 property bool dragging: false
                 property var dropOn: null
                 property real pressedX: 0
@@ -655,14 +725,17 @@ Flickable {
                     }
                     return ground && ground.remote && ground.id !== grabbed.id ? ground : null
                 }
-                function letGo() { grabbed = null; dragging = false; dropOn = null; canvas.requestPaint() }
+                function letGo() { grabbed = null; dragging = false; dropOn = null; panFrom = null; panning = false; canvas.requestPaint() }
                 onPressed: function (mouse) {
                     dropped = false
+                    stage.forceActiveFocus()
                     if (page.room || !page.scene || !canvas.view || onGuide) return
                     grabbed = liftable(mouse.x, mouse.y)
+                    panFrom = !grabbed && page.zoomedIn ? page.zoom : null
                     pressedX = mouse.x; pressedY = mouse.y
                 }
                 onReleased: {
+                    if (panning) dropped = true
                     if (dragging) {
                         dropped = true
                         if (dropOn) page.arrange({ move: grabbed.id, onto: dropOn.id })
@@ -670,7 +743,23 @@ Flickable {
                     letGo()
                 }
                 onCanceled: letGo()
-                cursorShape: dragging ? Qt.ClosedHandCursor : onGuide || overBuilding || overTiles || overPlot || (overHit && overHit.desk >= 0) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                cursorShape: dragging || panning ? Qt.ClosedHandCursor
+                    : onGuide || overBuilding || overTiles || overPlot || (overHit && overHit.desk >= 0) ? Qt.PointingHandCursor
+                    : page.zoomedIn && !page.room ? Qt.OpenHandCursor : Qt.ArrowCursor
+                // Ctrl and the wheel zoom about the pointer. While zoomed in the wheel (or two fingers on a touchpad)
+                // moves about the campus; otherwise it scrolls the page as anywhere else.
+                onWheel: function (wheel) {
+                    if (page.room || !page.scene) { wheel.accepted = false; return }
+                    if (wheel.modifiers & Qt.ControlModifier) {
+                        if (wheel.angleDelta.y !== 0) page.zoomBy(Math.pow(1.0015, wheel.angleDelta.y), wheel.x, wheel.y)
+                        return
+                    }
+                    if (!page.zoomedIn) { wheel.accepted = false; return }
+                    var dx = wheel.pixelDelta.x !== 0 || wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.x : wheel.angleDelta.x / 2
+                    var dy = wheel.pixelDelta.x !== 0 || wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y : wheel.angleDelta.y / 2
+                    if ((wheel.modifiers & Qt.ShiftModifier) && dx === 0) { dx = dy; dy = 0 }
+                    page.panBy(dx, dy)
+                }
                 function place(mouse) {
                     // The card stands beside the pointer, never under it: on the left when there is no room on
                     // the right. A card under the pointer would cover what is being pointed at.
@@ -696,6 +785,16 @@ Flickable {
                     }
                     if (!page.scene || !canvas.view) return
                     overHit = null
+                    if (panFrom && pressed) {
+                        if (!panning && Math.abs(mouse.x - pressedX) + Math.abs(mouse.y - pressedY) > 4) {
+                            panning = true
+                            overBuilding = null; overPlot = null; overTiles = null
+                        }
+                        if (panning) {
+                            page.zoom = Painter.zoomPanned(panFrom, mouse.x - pressedX, mouse.y - pressedY, canvas.width, canvas.height)
+                            return
+                        }
+                    }
                     if (grabbed && pressed && !dragging && Math.abs(mouse.x - pressedX) + Math.abs(mouse.y - pressedY) > 8) {
                         dragging = true
                         overBuilding = null; overPlot = null; overTiles = null
@@ -985,11 +1084,44 @@ Flickable {
                 }
             }
 
+            // The campus's own buttons, bottom right: while zoomed in the arrows look around, − and + zoom about
+            // the middle, Fit shows the whole campus again, ? opens the legend, and Reset layout (once something
+            // was moved) puts the campus back as the Monitor lists it. The labels keep off them (`keepClear`).
+            Row {
+                id: zoomBar
+                visible: page.room === null && page.scene !== null
+                anchors { right: drawer.visible ? drawer.left : parent.right; bottom: legendBar.top; margins: 10 }
+                spacing: 4
+                StageButton { visible: page.zoomedIn; text: "←"; tip: "Look further left"; onClicked: page.panBy(canvas.width * Painter.zoomNudge, 0) }
+                StageButton { visible: page.zoomedIn; text: "↑"; tip: "Look further up"; onClicked: page.panBy(0, canvas.height * Painter.zoomNudge) }
+                StageButton { visible: page.zoomedIn; text: "↓"; tip: "Look further down"; onClicked: page.panBy(0, -canvas.height * Painter.zoomNudge) }
+                StageButton { visible: page.zoomedIn; text: "→"; tip: "Look further right"; onClicked: page.panBy(-canvas.width * Painter.zoomNudge, 0) }
+                Item { visible: page.zoomedIn; width: 4; height: 1 }
+                StageButton { text: "−"; tip: "Zoom out"; enabled: page.zoomedIn; onClicked: page.zoomBy(1 / Painter.zoomStep) }
+                Label {
+                    visible: page.zoomedIn
+                    width: 44; height: 28
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                    text: Math.round(page.zoom.scale * 100) + "%"
+                    color: page.colors.muted; font.pixelSize: Look.px(12)
+                }
+                StageButton { text: "+"; tip: "Zoom in (or Ctrl and the scroll wheel)"; enabled: page.zoom.scale < Painter.zoomMost - 0.001; onClicked: page.zoomBy(Painter.zoomStep) }
+                StageButton { text: "Fit"; tip: "Show the whole campus"; enabled: page.zoomedIn; onClicked: page.fit() }
+                Item { width: 4; height: 1 }
+                StageButton {
+                    text: "?"; on: page.legendShown
+                    tip: page.legendShown ? "Fold the legend away" : "What is exact on the campus, and how to move around it"
+                    onClicked: backend.toggleFold("roomLegendShown")
+                }
+                StageButton { visible: page.arranged; text: "Reset layout"; tip: "Put the campus back as the Monitor lists it"; onClicked: page.arrange({ reset: true }) }
+            }
+
             // What is exact on the campus, along the bottom of the stage.
             Rectangle {
                 id: legendBar
-                // Inside a building the note says what the room shows, so the legend steps aside.
-                visible: page.room === null
+                // Inside a building the note says what the room shows, so the legend steps aside. On the campus it is
+                // folded behind the ? button until it is opened.
+                visible: page.room === null && page.legendShown
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: visible ? legend.height + 22 : 0
                 color: page.colors.background
@@ -1014,29 +1146,11 @@ Flickable {
                             }
                         }
                     }
-                    RowLayout {
+                    Label {
                         width: parent.width
-                        spacing: 14
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            text: "Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Drag a building onto another of its machine, or a connected machine onto another, and they trade places. Click Gizmo for the Doctor's latest finding."
-                            color: page.colors.muted; font.pixelSize: Look.px(12)
-                        }
-                        // Back to the campus as the Monitor lists it, once something was moved.
-                        Rectangle {
-                            visible: page.arranged
-                            Layout.alignment: Qt.AlignTop
-                            implicitWidth: resetLabel.implicitWidth + 22; implicitHeight: 26; radius: 8
-                            color: resetArea.containsMouse ? page.alpha(page.colors.ink, 0.08) : "transparent"
-                            border.color: page.alpha(page.colors.ink, 0.16)
-                            Label { id: resetLabel; anchors.centerIn: parent; text: "Reset layout"; color: page.alpha(page.colors.ink, 0.85); font.pixelSize: Look.px(12) }
-                            MouseArea {
-                                id: resetArea
-                                anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: page.arrange({ reset: true })
-                            }
-                        }
+                        wrapMode: Text.Wrap
+                        text: "Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Drag a building onto another of its machine, or a connected machine onto another, and they trade places. Click Gizmo for the Doctor's latest finding. Zoom with + and − (or Ctrl and the scroll wheel); while zoomed in, drag the ground, scroll or use the arrows to look around, and Fit shows the whole campus again."
+                        color: page.colors.muted; font.pixelSize: Look.px(12)
                     }
                 }
             }

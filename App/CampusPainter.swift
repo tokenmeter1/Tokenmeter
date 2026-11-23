@@ -102,6 +102,9 @@ struct CampusPainter {
     /// Where Gizmo is on its rounds, and whether it is saying something; nil draws no Gizmo.
     var guide: CampusGuide.Place?
     var speaking = false
+    /// Parts of the stage that something stands over, such as Gizmo's bubble and the zoom buttons: the labels
+    /// and the machines' names keep off them.
+    var clear: [(x0: Double, y0: Double, x1: Double, y1: Double)] = []
 
     var inks: [RoomInk] = []
     /// What can be hovered inside a building, in the order it was drawn: the last one a point is in is on top.
@@ -739,63 +742,133 @@ struct CampusPainter {
 
     /// Every label after everything that stands, so a name is never hidden behind a roof.
     private mutating func labels() {
-        let stage = 2 * view.originX + (scene.reach.left + scene.reach.right) * unit
+        let stage = view.width > 0 ? view.width : 2 * view.originX + (scene.reach.left + scene.reach.right) * unit
+        let floor = view.height > 0 ? view.height : Double.infinity
         var plates: [(x0: Double, y0: Double, x1: Double, y1: Double)] = []
         // A building's label hangs on a leader from its own building: a straight line up from a dot in the middle
         // of its roof (or down from its bottom edge, when the label goes below) to the plate. The plate starts
         // right over the line, so its state dot sits on it, and runs to the right. It never covers a tower,
-        // another label or another leader, nor does its leader cross another label: where its own place is taken
-        // it slides left along the line or moves further from the building, whichever is the smaller move. The
-        // buildings furthest right are labelled first, since a plate runs to the right.
+        // another label or another leader, nor does its leader cross another label, and it stays on the stage and
+        // off what stands over it (`clear`): where its own place is taken it slides left along the line or moves
+        // further from the building, whichever is the smaller move, and where there is no such place on its own
+        // side it steps aside to the other side of its building. The buildings furthest right are labelled first,
+        // since a plate runs to the right. A building zoomed out of view has no label.
         let towers = scene.plots.flatMap(\.fanTowers).map { tower -> (x0: Double, y0: Double, x1: Double, y1: Double) in
             let t = tower.block
             return (at(t.x, t.y + t.d).x, at(t.x, t.y, t.h).y - 6, at(t.x + t.w, t.y).x, at(t.x + t.w, t.y + t.d).y)
         } + yardAreas()
-        func foot(_ building: CampusScene.Building) -> RoomPoint {
+        func foot(_ building: CampusScene.Building, below: Bool) -> RoomPoint {
             let b = building.block
             let middle = at(b.x + b.w / 2, b.y + b.d / 2, b.h)
-            guard building.labelBelow else { return middle }
+            guard below else { return middle }
             // Straight under the middle, on the building's bottom edge facing us.
             let corner = at(b.x + b.w, b.y + b.d), end = middle.x <= corner.x ? at(b.x, b.y + b.d) : at(b.x + b.w, b.y)
             let share = abs(end.x - corner.x) < 0.01 ? 0 : (middle.x - corner.x) / (end.x - corner.x)
             return RoomPoint(x: middle.x, y: corner.y + (end.y - corner.y) * share)
         }
         let order = scene.buildings.indices.sorted {
-            let a = foot(scene.buildings[$0]).x, b = foot(scene.buildings[$1]).x
+            let a = foot(scene.buildings[$0], below: scene.buildings[$0].labelBelow).x
+            let b = foot(scene.buildings[$1], below: scene.buildings[$1].labelBelow).x
             return a != b ? a > b : $0 < $1
         }
         typealias Area = (x0: Double, y0: Double, x1: Double, y1: Double)
         func overlap(_ a: Area, _ o: Area) -> Bool { a.x0 < o.x1 + 4 && a.x1 > o.x0 - 4 && a.y0 < o.y1 + 3 && a.y1 > o.y0 - 3 }
+        func count(_ list: [Area], _ area: Area) -> Int { list.reduce(0) { overlap(area, $1) ? $0 + 1 : $0 } }
+        // A machine's name: where it stands for each edge of its plot, and the rectangle it covers. Worked out before
+        // the labels, so a label keeps off where a name will be.
+        typealias Name = (x: Double, y: Double, align: String, lines: [String], wide: Double)
+        func width(_ lines: [String]) -> Double { lines.map { Double($0.count) * 5.6 }.max() ?? 0 }
+        // A machine zoomed out of view has no name on the stage.
+        func nameShown(_ plot: CampusScene.Plot) -> Bool {
+            let left = at(plot.x, plot.y + plot.depth), top = at(plot.x, plot.y)
+            let front = at(plot.x + plot.width, plot.y + plot.depth), right = at(plot.x + plot.width, plot.y)
+            return right.x > 0 && left.x < stage && front.y > 0 && top.y < floor
+        }
+        func nameSpot(_ plot: CampusScene.Plot, _ label: String) -> Name {
+            let left = at(plot.x, plot.y + plot.depth), top = at(plot.x, plot.y)
+            let front = at(plot.x + plot.width, plot.y + plot.depth), right = at(plot.x + plot.width, plot.y)
+            let title = Double(plot.title.count) * 9.6
+            var lines = [plot.sub]
+            switch label {
+            case "right":
+                let x = (right.x + front.x) / 2 - unit * 1.1, room = stage - 10 - x
+                if width(lines) > room {
+                    lines = plot.sub.components(separatedBy: " · ")
+                    if width(lines) > room {
+                        lines = lines.flatMap { line -> [String] in
+                            let parts = line.components(separatedBy: ", ")
+                            return parts.enumerated().map { $0.offset + 1 < parts.count ? $0.element + "," : $0.element }
+                        }
+                    }
+                }
+                let wide = max(title, width(lines))
+                return (max(10, min(x, stage - 10 - wide)), (right.y + front.y) / 2 + unit * 1.25, "left", lines, wide)
+            case "front":
+                return ((left.x + front.x) / 2 - 10, (left.y + front.y) / 2 + 32, "right", lines, max(title, width(lines)))
+            default:
+                return (left.x, top.y + 8, "left", lines, max(title, width(lines)))
+            }
+        }
+        func nameBox(_ name: Name) -> Area {
+            let x = name.align == "right" ? name.x - name.wide : name.x
+            return (x, name.y - 13, x + name.wide, name.y + 4 + 16 * Double(name.lines.count))
+        }
+        func chipBox(_ plot: CampusScene.Plot) -> Area {
+            let top = at(plot.tower.x, plot.tower.y, plot.tower.h), half = (Double(plot.chip.count) * 6.2 + 30) / 2
+            return (top.x - half, top.y - 34, top.x + half, top.y - 12)
+        }
+        // The machines' names where they would stand, and the chips over hot machines: labels keep off them.
+        let grounds = scene.plots.filter(nameShown).map { nameBox(nameSpot($0, $0.label)) }
+            + scene.plots.filter { !$0.chip.isEmpty }.map(chipBox)
         var leaders: [RoomInk] = [], pills: [(Int, RoomInk)] = [], lines: [Area] = []
         for index in order {
             let building = scene.buildings[index], b = building.block
             let tone = RoomColor(RoomPalette.color(building.tone))
-            let below = building.labelBelow, anchor = foot(building)
             let width = Self.plateWidth(building.model, building.line)
-            let natural = below ? anchor.y + 12
-                : at(b.x, b.y, b.h).y - (building.art == "desks" ? 20 : 10) - Self.plateHeight
+            let home = foot(building, below: building.labelBelow)
+            guard home.x > -40, home.x < stage + 40, home.y > -40, home.y < floor + 40 else { continue }
             // The nearest place that is clear: as little further from the building as it can, and with the plate
-            // over its leader where it can; a plate slides left along its leader before it climbs.
-            var best: (cost: Double, left: Double, top: Double)?
-            for step in 0...30 {
-                if let best, best.cost <= Double(step) * 8 { break }
-                let top = natural + (below ? 1 : -1) * Double(step) * 8
-                guard top >= 4 else { break }
-                let end = below ? top : top + Self.plateHeight
-                let leader: Area = (anchor.x - 1, min(anchor.y, end), anchor.x + 1, max(anchor.y, end))
-                for slide in stride(from: 0.0, through: max(0, width - 2 * Self.plateDot), by: 12) {
-                    let cost = Double(step) * 8 + slide * 0.6
-                    if let best, best.cost <= cost { continue }
-                    let left = anchor.x - Self.plateDot - slide
-                    let plate: Area = (left, top, left + width, top + Self.plateHeight)
-                    guard left >= 8, plate.x1 <= stage - 8,
-                          !plates.contains(where: { overlap(plate, $0) || overlap(leader, $0) }),
-                          !lines.contains(where: { overlap(plate, $0) }),
-                          !towers.contains(where: { overlap(plate, $0) }) else { continue }
-                    best = (cost, left, top)
+            // over its leader where it can; a plate slides left along its leader before it climbs. Failing that,
+            // the place on the stage that covers least, weighed by what it covers.
+            var best: (cost: Double, below: Bool, anchor: RoomPoint, left: Double, top: Double)?
+            var least: (covered: Int, cost: Double, below: Bool, anchor: RoomPoint, left: Double, top: Double)?
+            for below in [building.labelBelow, !building.labelBelow] {
+                let anchor = foot(building, below: below)
+                // Stepping aside to the other side of the building costs more than any move on its own side.
+                let aside = below == building.labelBelow ? 0.0 : 1000
+                let natural = below ? anchor.y + 12
+                    : at(b.x, b.y, b.h).y - (building.art == "desks" ? 20 : 10) - Self.plateHeight
+                for step in 0...30 {
+                    if let best, best.cost <= aside + Double(step) * 8 { break }
+                    let top = natural + (below ? 1 : -1) * Double(step) * 8
+                    guard top >= 4, top + Self.plateHeight <= floor - 4 else { break }
+                    let end = below ? top : top + Self.plateHeight
+                    let leader: Area = (anchor.x - 1, min(anchor.y, end), anchor.x + 1, max(anchor.y, end))
+                    for slide in stride(from: 0.0, through: max(0, width - 2 * Self.plateDot), by: 12) {
+                        let cost = aside + Double(step) * 8 + slide * 0.6
+                        if let best, best.cost <= cost { continue }
+                        let left = anchor.x - Self.plateDot - slide
+                        let plate: Area = (left, top, left + width, top + Self.plateHeight)
+                        guard left >= 8, plate.x1 <= stage - 8 else { continue }
+                        // How much is covered: another label or what stands over the stage is the worst, a leader
+                        // passing behind a label (they are drawn first) the least.
+                        var covered: Int = 10 * count(plates, plate)
+                        covered += count(plates, leader) + 2 * count(lines, plate) + count(towers, plate)
+                        covered += 10 * count(clear, plate) + 10 * count(grounds, plate) + 3 * count(grounds, leader)
+                        if covered == 0 {
+                            best = (cost, below, anchor, left, top)
+                        } else if least.map({ covered < $0.covered || (covered == $0.covered && cost < $0.cost) }) ?? true {
+                            least = (covered, cost, below, anchor, left, top)
+                        }
+                    }
                 }
+                if best != nil { break }
             }
-            let left = best?.left ?? max(8, min(anchor.x - Self.plateDot, stage - 8 - width)), top = best?.top ?? natural
+            let below = best?.below ?? least?.below ?? building.labelBelow
+            let anchor = best?.anchor ?? least?.anchor ?? home
+            let natural = below ? anchor.y + 12 : at(b.x, b.y, b.h).y - 10 - Self.plateHeight
+            let left = best?.left ?? least?.left ?? max(8, min(anchor.x - Self.plateDot, stage - 8 - width))
+            let top = best?.top ?? least?.top ?? max(4, min(natural, floor - 4 - Self.plateHeight))
             let end = below ? top : top + Self.plateHeight
             plates.append((left, top, left + width, top + Self.plateHeight))
             lines.append((anchor.x - 1, min(anchor.y, end), anchor.x + 1, max(anchor.y, end)))
@@ -809,6 +882,7 @@ struct CampusPainter {
         inks += leaders
         inks += pills.sorted { $0.0 < $1.0 }.map(\.1)
         plates += lines
+        plates += clear
         // A machine's chip stands over its tower, and above a label that is already there.
         for plot in scene.plots where !plot.chip.isEmpty {
             let top = at(plot.tower.x, plot.tower.y, plot.tower.h)
@@ -826,38 +900,11 @@ struct CampusPainter {
         // under its lower right or its lower left edge. Under the lower right edge a long line is broken where
         // it would run off the stage. Where the campus was arranged so that the name would land on a label, it
         // takes the other edge, or moves down until it is clear.
-        typealias Name = (x: Double, y: Double, align: String, lines: [String], wide: Double)
-        func width(_ lines: [String]) -> Double { lines.map { Double($0.count) * 5.6 }.max() ?? 0 }
         for plot in scene.plots {
-            let left = at(plot.x, plot.y + plot.depth), top = at(plot.x, plot.y)
-            let front = at(plot.x + plot.width, plot.y + plot.depth), right = at(plot.x + plot.width, plot.y)
-            let title = Double(plot.title.count) * 9.6
-            func spot(_ label: String) -> Name {
-                var lines = [plot.sub]
-                switch label {
-                case "right":
-                    let x = (right.x + front.x) / 2 - unit * 1.1, room = stage - 10 - x
-                    if width(lines) > room {
-                        lines = plot.sub.components(separatedBy: " · ")
-                        if width(lines) > room {
-                            lines = lines.flatMap { line -> [String] in
-                                let parts = line.components(separatedBy: ", ")
-                                return parts.enumerated().map { $0.offset + 1 < parts.count ? $0.element + "," : $0.element }
-                            }
-                        }
-                    }
-                    let wide = max(title, width(lines))
-                    return (max(10, min(x, stage - 10 - wide)), (right.y + front.y) / 2 + unit * 1.25, "left", lines, wide)
-                case "front":
-                    return ((left.x + front.x) / 2 - 10, (left.y + front.y) / 2 + 32, "right", lines, max(title, width(lines)))
-                default:
-                    return (left.x, top.y + 8, "left", lines, max(title, width(lines)))
-                }
-            }
-            func box(_ name: Name) -> (x0: Double, y0: Double, x1: Double, y1: Double) {
-                let x = name.align == "right" ? name.x - name.wide : name.x
-                return (x, name.y - 13, x + name.wide, name.y + 4 + 16 * Double(name.lines.count))
-            }
+            let right = at(plot.x + plot.width, plot.y)
+            guard nameShown(plot) else { continue }
+            func spot(_ label: String) -> Name { nameSpot(plot, label) }
+            func box(_ name: Name) -> Area { nameBox(name) }
             func hit(_ name: Name) -> (x0: Double, y0: Double, x1: Double, y1: Double)? {
                 let area = box(name)
                 return plates.first { area.x0 < $0.x1 + 4 && area.x1 > $0.x0 - 4 && area.y0 < $0.y1 + 3 && area.y1 > $0.y0 - 3 }
@@ -880,10 +927,13 @@ struct CampusPainter {
                 } else if let moved = raised(other) {
                     chosen = moved
                 } else {
+                    // Down until it is clear, while it stays on the stage.
+                    var lowered = chosen
                     for _ in 0..<6 {
-                        guard let found = hit(chosen) else { break }
-                        chosen.y = found.y1 + 17
+                        guard let found = hit(lowered) else { break }
+                        lowered.y = found.y1 + 17
                     }
+                    if box(lowered).y1 <= floor - 4 { chosen = lowered }
                 }
             }
             plates.append(box(chosen))
