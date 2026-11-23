@@ -81,6 +81,13 @@ extension Tests {
         equal(hot.map(\.kind), ["disk"], "past its limit the Doctor says so")
         equal(hot.first?.evidence, "Samsung SSD 990 PRO 2TB is at 84 °C (its maker calls 82 °C too hot).", "with both temperatures")
 
+        // A Mac's whole draw.
+        var drawn = stats
+        drawn.power = MachineStats.Power(watts: 38, cpu: 20, gpu: 18)
+        equal(drawn.detailFacts, [], "no group without the machine's own sensor")
+        drawn.power?.system = 61.42
+        equal(drawn.detailFacts.first?.figures.first?.value, "61.4 W", "the whole machine's draw")
+
         // Fans.
         var fans = stats
         fans.thermals.fans = [.init(name: "nct6798 fan 2", rpm: 1180), .init(name: "CPU Fan", rpm: 640)]

@@ -66,7 +66,8 @@ struct MachineStats: Codable, Equatable {
         var load: [Double]?
         /// The cores' average clock now, in MHz; left out where the system doesn't say (the Mac).
         var mhz: Double?
-        /// Each core's clock now, in MHz, in the order of `cores`, and the fastest any core may run.
+        /// Each core's clock now, in MHz, and the fastest any core may run. On Linux in the order of `cores`; on a
+        /// Mac efficiency cores first, averaged over the time since the last reading.
         var coreMHz: [Double]? = nil
         var maxMHz: Double? = nil
         /// How the system picks the clock (Linux): the frequency driver ("amd-pstate-epp", "intel_pstate",
@@ -227,6 +228,9 @@ struct MachineStats: Codable, Equatable {
         var cpu: Double?
         var gpu: Double?
         var neuralEngine: Double?
+        /// What the whole machine draws, where it has a sensor for that (a Mac's own power controller): the chip,
+        /// memory, disks, fans and a built-in screen. `watts` stays the parts that are metered one by one.
+        var system: Double? = nil
         /// Watt-hours drawn each day ("yyyy-MM-dd", the machine's time zone), the last 30 days.
         var days: [String: Double] = [:]
     }
@@ -683,6 +687,9 @@ final class MachineMonitor: ObservableObject {
             }
             stats.power = MachineStats.Power(watts: power.watts, cpu: power.cpu, gpu: power.gpu,
                                              neuralEngine: power.neuralEngine > 0 ? power.neuralEngine : nil, days: energyDays)
+            #if os(macOS)
+            stats.power?.system = MacSMC.shared.systemWatts()
+            #endif
         }
         current = stats
         let up = servers.filter(\.isUp)

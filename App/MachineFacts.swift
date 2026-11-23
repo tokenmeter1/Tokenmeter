@@ -146,6 +146,10 @@ extension MachineStats {
         func add(_ id: String, _ title: String, _ figures: [MachineFact]) {
             if !figures.isEmpty { groups.append(MachineFactGroup(id: id, title: title, figures: figures)) }
         }
+        if let system = power?.system {
+            add("power", "Power", [MachineFact(title: "Whole Machine", value: String(format: system >= 100 ? "%.0f W" : "%.1f W", system),
+                                               help: "What the whole machine draws, from its own power sensor: the chip, memory, disks, fans and a built-in screen. The Power card counts the chip alone.")])
+        }
         add("cpu", "Processor Clock", cpu.clockFacts)
         add("paging", "Paging and Waiting", memory.pagingFacts)
         add("disks", "Disks", (disk?.drives ?? []).map(\.fact))

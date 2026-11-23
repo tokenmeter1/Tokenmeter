@@ -61,6 +61,16 @@ final class MachineReader: @unchecked Sendable {
         stats.health = extras.health(now: now)
         #else
         paging(into: &stats.memory, now: now)
+        // The clocks the cores and the graphics chip ran at, and the fans.
+        if let clocks = MacClocks.shared.read() {
+            if !clocks.cores.isEmpty {
+                stats.cpu.coreMHz = clocks.cores
+                stats.cpu.mhz = clocks.cores.reduce(0, +) / Double(clocks.cores.count)
+                stats.cpu.maxMHz = clocks.top
+            }
+            if let mhz = clocks.gpu, stats.gpu != nil { stats.gpu?.mhz = mhz }
+        }
+        stats.thermals.fans = MacSMC.shared.fans()
         #endif
         stats.headroom = Self.headroom(memory: stats.memory, gpu: gpu)
         let processes = self.processes(servers, now: now)
@@ -117,6 +127,8 @@ final class MachineReader: @unchecked Sendable {
                 if row.gpuPercent == nil { row.gpuPercent = clients.busy }
             }
             extras.process(pid, into: &row, now: now)
+            #else
+            MacProcessIO.shared.fill(pid, into: &row, now: now)
             #endif
             rows.append(row)
         }
