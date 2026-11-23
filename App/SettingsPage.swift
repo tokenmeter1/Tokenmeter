@@ -340,10 +340,14 @@ struct MachineSettings: View {
             Section {
                 ForEach(fleet.peers) { peer in
                     HStack {
-                        Text(peer.address)
-                        Spacer()
-                        Text(peer.isOnline ? (peer.report?.host ?? "Online") + (fleet.histories[peer.address] != nil ? " · shares usage history" : "") : "No answer")
+                        // The address always shows whole; the status gives way and truncates, whole on hover.
+                        Text(peer.address).fixedSize().layoutPriority(1)
+                        Spacer(minLength: 8)
+                        let status = peer.isOnline ? (peer.report?.host ?? "Online") + (fleet.histories[peer.address] != nil ? " · shares usage history" : "")
+                                                   : "No answer" + (peer.problem.map { ": " + $0 } ?? "")
+                        Text(status)
                             .font(.sized(.caption)).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.tail).help(status)
                         Button { fleet.remove(peer.address) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
                     }
                 }

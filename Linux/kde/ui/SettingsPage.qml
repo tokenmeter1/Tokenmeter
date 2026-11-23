@@ -419,16 +419,27 @@ Item {
             note: "Machines running Tokenmeter, on a Mac or on Linux, with their status endpoint open to other machines. Each shows on the Monitor with its GPU, memory, speed and servers, and one that shares its usage history joins Usage and Performance. Add a port after a colon if it isn't 7733."
             Repeater {
                 model: backend.machines
+                // The address always shows whole; the status beside it takes what is left and elides, with the
+                // whole status (a long "No answer" reason) on hover.
                 RowLayout {
                     width: parent.width
                     spacing: 10
-                    Label { text: modelData.address; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                    Label { text: modelData.address; Layout.minimumWidth: implicitWidth }
                     Label {
+                        id: machineStatus
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
                         font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                        Layout.maximumWidth: parent.width * 0.6; elide: Text.ElideRight
+                        elide: Text.ElideRight
                         text: !modelData.online ? "No answer" + (modelData.problem ? ": " + modelData.problem : "")
                               : (modelData.report ? modelData.report.host : "Online")
                               + (modelData.sharesHistory === true ? "  ·  shares usage history" : "")
+                        HoverHandler { id: statusHover }
+                        ToolTip {
+                            visible: statusHover.hovered && machineStatus.truncated
+                            text: machineStatus.text
+                            width: Math.min(implicitWidth, 420)
+                        }
                     }
                     Button {
                         text: "Remove"; flat: true
