@@ -307,6 +307,8 @@ struct MachineSettings: View {
     @ObservedObject private var fleet = FleetStore.shared
     @ObservedObject private var mesh = MeshStore.shared
     @State private var newMachine = ""
+    /// Tokenmeter services the background service heard on the local network (`GET /mesh`).
+    @State private var foundMachines: [FoundMachine] = []
     /// Why the last machine typed wasn't added, shown under the field until the address is edited.
     @State private var machineProblem: String?
 
@@ -373,9 +375,28 @@ struct MachineSettings: View {
                     TextField("Add a Machine", text: $newMachine, prompt: Text("studio.local"))
                         .onSubmit(addMachine)
                     Button("Add", action: addMachine).disabled(newMachine.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Join Its Mesh") {
+                        decide("join", newMachine.trimmingCharacters(in: .whitespaces))
+                        if machineProblem == nil { newMachine = "" }
+                    }
+                    .disabled(newMachine.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .help("Asks the mesh that machine is in to let this Mac in. Someone allows it there, once.")
                 }
                 .onChange(of: newMachine) { machineProblem = nil }
                 if let machineProblem { Text(machineProblem).font(.sized(.caption)).foregroundStyle(Tone.red) }
+                // Tokenmeter services heard on the local network that aren't in this mesh.
+                ForEach(foundMachines) { machine in
+                    HStack {
+                        Text(machine.name)
+                        Spacer(minLength: 8)
+                        Text("Found on this network · \(machine.address) · \(machine.members > 1 ? "in a mesh of \(machine.members)" : "in no mesh")")
+                            .font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                        Button(machine.suggest == "join" ? "Join Its Mesh" : "Add") {
+                            decide(machine.suggest == "join" ? "join" : "add", machine.address)
+                            foundMachines.removeAll { $0.id == machine.id }
+                        }
+                    }
+                }
                 // Put away with Not Now or Ignore: either can be allowed after all, here or on any machine of the mesh.
                 ForEach(putAway) { request in
                     HStack {
@@ -388,13 +409,14 @@ struct MachineSettings: View {
             } header: {
                 Text("Other Machines")
             } footer: {
-                Text("Machines running Tokenmeter. Adding one puts it in this Mac's mesh: every machine of a mesh shows all the others, with their usage history and Machine Room recordings, and a machine added on one is added on all. A machine can also ask to join from its side (`tokenmeter join` and this Mac's address); it then waits here until you allow it, once, on any machine of the mesh. Add a port after a colon if it isn't \(String(StatusReport.defaultPort)).")
+                Text("Machines running Tokenmeter. Adding one puts it in this Mac's mesh: every machine of a mesh shows all the others, with their usage history and Machine Room recordings, and a machine added on one is added on all. Machines on the same local network find each other and are listed here to add; one on another network is added by its address. A machine can also ask from its side (Join Its Mesh there, or `tokenmeter join`); it then waits here until you allow it, once, on any machine of the mesh. Add a port after a colon if it isn't \(String(StatusReport.defaultPort)).")
             }
             .id("machines")
             // The service keeps the mesh; the window reads what it saved.
             .task {
                 while !Task.isCancelled {
                     mesh.reloadIfStale()
+                    foundMachines = await Self.found()
                     try? await Task.sleep(nanoseconds: 5_000_000_000)
                 }
             }
@@ -425,6 +447,25 @@ struct MachineSettings: View {
         case .asking: return " · being asked"
         case .old: return " · an earlier Tokenmeter, read only"
         }
+    }
+
+    /// One machine of `GET /mesh`'s `found`.
+    struct FoundMachine: Decodable, Identifiable {
+        let id: String
+        let name: String
+        let address: String
+        let members: Int
+        let suggest: String
+    }
+    private struct FoundAnswer: Decodable { let found: [FoundMachine] }
+
+    /// What the service heard on the local network, asked off the main thread.
+    private static func found() async -> [FoundMachine] {
+        guard ServiceLink.isClient else { return [] }
+        return await Task.detached {
+            guard let answer = ServiceLink.request("GET", "/mesh"), answer.code == 200 else { return [] }
+            return (try? JSONDecoder().decode(FoundAnswer.self, from: answer.body))?.found ?? []
+        }.value
     }
 
     /// A decision about a machine asking to join, made by the service.

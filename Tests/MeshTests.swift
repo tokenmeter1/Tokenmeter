@@ -114,3 +114,84 @@ extension Tests {
         #endif
     }
 }
+
+/// Finding other services on the local network: the multicast DNS messages Tokenmeter writes and reads.
+extension Tests {
+    static func meshDNS() {
+        let id = "5b1f0c7ad2e94c1e8f3a6b9d0c2e4f6a8b1d3f5a7c9e0b2d4f6a8c0e2b4d6f80"
+        let spark = MeshDNS.Announcement(name: "Spark.2 – atelier", id: id, port: 7744, version: "0.7.9", members: 3, addresses: ["192.168.1.61", "10.0.0.2", "nonsense"])
+
+        // MARK: What is written reads back.
+        let question = MeshDNS.parse(MeshDNS.query())
+        expect(question?.response == false && question?.questions == [MeshDNS.Message.Question(name: "_tokenmeter._tcp.local", type: MeshDNS.typePTR)], "the question asks who offers Tokenmeter")
+        expect(question.map { MeshDNS.asks($0) == (true, false) } ?? false, "and a service knows it is asked")
+        let message = MeshDNS.parse(MeshDNS.response(spark, listing: true))
+        equal(message?.records.map(\.type) ?? [], [MeshDNS.typePTR, MeshDNS.typePTR, MeshDNS.typeSRV, MeshDNS.typeTXT, MeshDNS.typeA, MeshDNS.typeA], "an announcement's records, without the address that isn't one")
+        equal(message?.records.first?.target ?? "", "_tokenmeter._tcp.local", "the list of services names Tokenmeter's")
+        equal(message?.records.filter { $0.type == MeshDNS.typeA }.map(\.address) ?? [], ["192.168.1.61", "10.0.0.2"], "its addresses")
+        expect(message.map { MeshDNS.asks($0) == (false, false) } ?? false, "an announcement isn't a question")
+        let heard = message.map { MeshDNS.found(in: $0, from: "192.168.1.61", now: 500) }
+        equal(heard?.found ?? [], [MeshFound(id: id, name: "Spark.2 – atelier", address: "192.168.1.61:7744", version: "0.7.9", members: 3, seen: 500)],
+              "a service is found with its name, where the announcement came from, its port, its version and its mesh's size")
+        expect(spark.instance.hasSuffix(" 5b1f0c") && !spark.instance.contains("."), "the service's label is one label, and two machines with one name differ")
+        let goodbye = MeshDNS.parse(MeshDNS.response(spark, ttl: 0)).map { MeshDNS.found(in: $0, from: "192.168.1.61", now: 500) }
+        expect(goodbye?.found == [] && goodbye?.gone == [id], "a goodbye takes the service off the list")
+        let long = MeshDNS.Announcement(name: String(repeating: "é", count: 80), id: id, port: 1, version: "", members: 1, addresses: [])
+        expect(long.instance.utf8.count <= 63 && MeshDNS.parse(MeshDNS.response(long)) != nil, "a long name still fits a label")
+
+        // MARK: What other programs write: compressed names, other services, nonsense.
+        func word(_ value: Int) -> [UInt8] { [UInt8(value >> 8), UInt8(value & 0xff)] }
+        // PTR _tokenmeter._tcp.local -> Studio._tokenmeter._tcp.local, then SRV and TXT naming it by pointer, as Avahi and Bonjour do.
+        var packet: [UInt8] = [0, 0, 0x84, 0, 0, 0, 0, 3, 0, 0, 0, 0]
+        let serviceAt = packet.count
+        packet += MeshDNS.encoded("_tokenmeter._tcp.local")
+        packet += [0, 12, 0, 1, 0, 0, 0, 120]
+        var instance: [UInt8] = [6]
+        instance += Array("Studio".utf8)
+        instance += [0xC0, UInt8(serviceAt)]
+        packet += word(instance.count)
+        let instanceAt = packet.count
+        packet += instance
+        var target: [UInt8] = [6]
+        target += Array("studio".utf8)
+        target += [0xC0, UInt8(serviceAt + 17)]   // "local", inside the first name
+        packet += [0xC0, UInt8(instanceAt), 0, 33, 0x80, 1, 0, 0, 0, 120]
+        packet += word(6 + target.count)
+        packet += [0, 0, 0, 0]
+        packet += word(7733)
+        packet += target
+        var entries: [UInt8] = []
+        for entry in ["id=\(id)", "V=0.7.9", "novalue", "m=x"] {
+            entries.append(UInt8(entry.utf8.count))
+            entries += Array(entry.utf8)
+        }
+        packet += [0xC0, UInt8(instanceAt), 0, 16, 0x80, 1, 0, 0, 0, 120]
+        packet += word(entries.count)
+        packet += entries
+        let compressed = MeshDNS.parse(packet)
+        equal(compressed?.records.map(\.name) ?? [], ["_tokenmeter._tcp.local", "studio._tokenmeter._tcp.local", "studio._tokenmeter._tcp.local"], "names written with pointers are read whole")
+        equal(compressed?.records[1].target ?? "", "studio.local", "a target that points into another name")
+        equal(compressed.map { MeshDNS.found(in: $0, from: "10.0.0.9", now: 1).found } ?? [],
+              [MeshFound(id: id, name: "studio", address: "10.0.0.9:7733", version: "0.7.9", members: 1, seen: 1)],
+              "a service another program announced is found, by its label when it gives no name")
+        var loop = packet
+        loop[instanceAt + 7] = 0xC0
+        loop[instanceAt + 8] = UInt8(instanceAt)
+        expect(MeshDNS.parse(loop) == nil, "a name that points at itself ends the reading")
+        expect(MeshDNS.parse(Array(packet.prefix(40))) == nil && MeshDNS.parse([]) == nil, "a message cut short isn't read")
+        var noID = MeshDNS.Announcement(name: "Printer", id: "", port: 631, version: "", members: 1, addresses: [])
+        expect(MeshDNS.parse(MeshDNS.response(noID)).map { MeshDNS.found(in: $0, from: "10.0.0.3", now: 1).found.isEmpty } ?? false, "a service without an id isn't Tokenmeter's")
+        noID.id = "not hex at all, though long enough"
+        expect(MeshDNS.parse(MeshDNS.response(noID)).map { MeshDNS.found(in: $0, from: "10.0.0.3", now: 1).found.isEmpty } ?? false, "nor one whose id isn't an id")
+        func asking(_ name: String) -> [UInt8] {
+            var bytes: [UInt8] = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]
+            bytes += MeshDNS.encoded(name)
+            bytes += [0, 12, 0, 1]
+            return bytes
+        }
+        let other = MeshDNS.parse(asking("_ipp._tcp.local"))
+        expect(other.map { MeshDNS.asks($0) == (false, false) } ?? false, "a question about another service isn't answered")
+        let all = MeshDNS.parse(asking("_services._dns-sd._udp.local"))
+        expect(all.map { MeshDNS.asks($0) == (false, true) } ?? false, "a question about every service is")
+    }
+}
