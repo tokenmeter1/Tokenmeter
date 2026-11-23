@@ -463,55 +463,66 @@ Item {
             note: "Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. A proxy answers this computer only until you open it to Docker, VMs and other machines; then it also answers on this computer's network addresses, to local and private addresses only."
             Repeater {
                 model: page.proxies
-                RowLayout {
+                // One proxy: its whole address on a line of its own, then the switch with Copy Address and Remove,
+                // then the network addresses and notes. The switch's label wraps before it reaches the buttons, so
+                // nothing overlaps at any width.
+                ColumnLayout {
                     width: parent.width
-                    spacing: 10
-                    Column {
+                    spacing: 4
+                    Label {
                         Layout.fillWidth: true
-                        spacing: 2
-                        Label { text: modelData.clientURL + "  →  " + modelData.target; font.family: "monospace"; font.pixelSize: Look.px(12) }
-                        RowLayout {
-                            spacing: 6
-                            Switch {
-                                checked: modelData.network === true
-                                onToggled: backend.send("POST", "/proxies/network", { id: modelData.id, network: checked }, function (error, answer) {
-                                    page.proxyProblem = error
-                                    if (answer) page.proxies = answer.proxies || []
-                                })
-                            }
-                            Label { text: "Open to Docker, VMs and other machines"; font.pixelSize: Look.px(12) }
-                        }
-                        Repeater {
-                            model: modelData.networkURLs || []
-                            RowLayout {
-                                spacing: 6
-                                Label { text: modelData; font.family: "monospace"; font.pixelSize: Look.px(11) }
-                                Button { text: "Copy"; flat: true; onClicked: page.copy(modelData) }
-                            }
-                        }
-                        Label {
-                            width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                            visible: modelData.network === true
-                            text: "A Docker container usually reaches this computer at 172.17.0.1, a libvirt VM at 192.168.122.1. Anyone on your local network can send requests through it to " + modelData.target + ". Your firewall may need port " + modelData.listenPort + " opened."
-                        }
-                        // What is wrong and, when the port is taken, a free one to move to.
-                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.problem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(11) }
-                        Button {
-                            visible: !!modelData.freePort
-                            text: modelData.freeAction || ""
-                            onClicked: backend.send("POST", "/proxies/port", { id: modelData.id, listenPort: modelData.freePort }, function (error, answer) {
+                        text: modelData.clientURL + "  →  " + modelData.target
+                        wrapMode: Text.WrapAnywhere
+                        font.family: "monospace"; font.pixelSize: Look.px(12)
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Switch {
+                            checked: modelData.network === true
+                            onToggled: backend.send("POST", "/proxies/network", { id: modelData.id, network: checked }, function (error, answer) {
                                 page.proxyProblem = error
                                 if (answer) page.proxies = answer.proxies || []
                             })
                         }
+                        Label {
+                            Layout.fillWidth: true
+                            text: "Open to Docker, VMs and other machines"
+                            wrapMode: Text.Wrap
+                            font.pixelSize: Look.px(12)
+                        }
+                        Button {
+                            text: "Copy Address"; flat: true
+                            onClicked: page.copy(modelData.clientURL)
+                        }
+                        Button {
+                            text: "Remove"; flat: true
+                            onClicked: backend.send("DELETE", "/proxies?id=" + modelData.id, "", function (error, answer) {
+                                if (answer) page.proxies = answer.proxies || []
+                            })
+                        }
                     }
-                    Button {
-                        text: "Copy Address"; flat: true
-                        onClicked: page.copy(modelData.clientURL)
+                    Repeater {
+                        model: modelData.networkURLs || []
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Label { Layout.fillWidth: true; text: modelData; elide: Text.ElideRight; font.family: "monospace"; font.pixelSize: Look.px(11) }
+                            Button { text: "Copy"; flat: true; onClicked: page.copy(modelData) }
+                        }
                     }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                        visible: modelData.network === true
+                        text: "A Docker container usually reaches this computer at 172.17.0.1, a libvirt VM at 192.168.122.1. Anyone on your local network can send requests through it to " + modelData.target + ". Your firewall may need port " + modelData.listenPort + " opened."
+                    }
+                    // What is wrong and, when the port is taken, a free one to move to.
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: modelData.problem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(11) }
                     Button {
-                        text: "Remove"; flat: true
-                        onClicked: backend.send("DELETE", "/proxies?id=" + modelData.id, "", function (error, answer) {
+                        visible: !!modelData.freePort
+                        text: modelData.freeAction || ""
+                        onClicked: backend.send("POST", "/proxies/port", { id: modelData.id, listenPort: modelData.freePort }, function (error, answer) {
+                            page.proxyProblem = error
                             if (answer) page.proxies = answer.proxies || []
                         })
                     }
