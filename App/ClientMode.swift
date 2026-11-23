@@ -29,7 +29,7 @@ enum ClientMode {
             }
         }
         if WorkLock.take() {
-            if BackgroundAgent.enabled {
+            if BackgroundAgent.enabled, note == nil {
                 note = "The background service didn't answer on port \(String(ServiceLink.port)), so this window is doing the work itself until Tokenmeter restarts."
             }
             return
@@ -53,7 +53,13 @@ enum ClientMode {
             usleep(200_000)
             if serviceVersion() == StatusReport.appVersion { return true }
         }
-        return serviceVersion() != nil
+        // Only the service that came with this app is shown: another copy (an older build started by hand,
+        // which keeps other settings and lacks the pages' answers) would leave every page empty.
+        if let other = serviceVersion() {
+            let who = PortCheck.holder(ServiceLink.port) ?? "another Tokenmeter service"
+            note = "Port \(String(ServiceLink.port)) is held by \(who), version \(other.isEmpty ? "unknown" : other), not the service that came with this Tokenmeter (\(StatusReport.appVersion)). Stop it, and Tokenmeter's own service takes over within a few seconds."
+        }
+        return false
     }
 
     /// The version of the Tokenmeter service answering on this Mac, or nil when none does.
