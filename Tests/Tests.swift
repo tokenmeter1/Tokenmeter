@@ -25,6 +25,7 @@ enum Tests {
     @MainActor static func main() {
         prometheus()
         intelGPU()
+        mesh()
         systemFacts()
         kapitsaLog()
         sniffer()

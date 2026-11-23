@@ -16,14 +16,19 @@ enum TokenmeterService {
     usage: tokenmeter serve [--port <n>] [--network]
            tokenmeter <status|tps|metrics> [--host <name>] [--port <n>]
            tokenmeter mcp [--port <n>]
+           tokenmeter mesh [allow|not-now|ignore|remove <name>] [add <address>] [--port <n>]
+           tokenmeter join <address> [--port <n>]
 
       serve             watch this machine's inference servers and answer the status endpoint
-                        (port \(StatusReport.defaultPort) on this machine only; --network lets other machines read it,
-                        as "Let Other Machines Read It" in the app's Settings does)
+                        (port \(StatusReport.defaultPort); other machines can reach it unless "Let Other Machines
+                        Read It" was switched off in the app's Settings; --network opens it whatever that says)
       status [--json]   the machine, then a line per server (or the status JSON)
       tps               tokens per second now, as a bare number
       metrics           the figures in the Prometheus text format
       mcp               an MCP server on standard input and output, for coding agents (it asks the service)
+      mesh              the machines this one shares with and the ones asking to join; `mesh allow <name>` lets
+                        one in, `mesh add <address>` adds the machine at an address
+      join <address>    ask the mesh of the machine at an address ("spark-2" or "spark-2:7744") to let this one in
 
     The service also answers what the KDE app's pages ask: /usage, /engines, /settings, /proxies, /agents,
     /performance, /costs, /gizmo, /monitor, /history, /reading, /machines, /servers and /server. Coding agents can post their reports to /v1/agent-reports and use
@@ -113,6 +118,8 @@ enum TokenmeterService {
         let server = LocalServer { request in
             // The feed may hold its answer until there is news; everything else answers at once.
             if request.path == "/feed", request.method.uppercased() == "GET" { return await StatusEndpoint.shared.feed(request) }
+            // Passing a member's question on to another member waits for that one's answer.
+            if request.path == MeshRoutes.relayPath, request.method.uppercased() == "GET" { return await MeshRoutes.relay(request) }
             return await StatusEndpoint.shared.respond(to: request)
         }
         do {
@@ -127,6 +134,8 @@ enum TokenmeterService {
         ProxyStore.shared.start()
         AgentReportStore.shared.start()
         FleetStore.shared.start()
+        // The mesh: this service's place among the other Tokenmeter services, kept from here on.
+        MeshRoutes.start(port: port)
         // Insights watch from the start, so changes and findings are kept while no app is open.
         InsightStore.shared.start()
         // Gizmo listens from the start, so it can react to requests while its page is closed.
@@ -147,7 +156,9 @@ enum TokenmeterService {
     @MainActor private(set) static var sharingProblem: String?
 
     /// Whether other machines can read the status endpoint.
-    @MainActor static var sharing: Bool { networkFlag || Prefs.defaults.bool(forKey: sharingKey) }
+    /// A service answers the other machines unless it was told to keep to itself: the mesh is made of services
+    /// that can ask each other. A machine whose setting was switched off before the mesh stays closed.
+    @MainActor static var sharing: Bool { networkFlag || Prefs.defaults.object(forKey: sharingKey) as? Bool != false }
 
     /// Saves the setting and opens the port again the new way: on every address, or on this machine only.
     /// The answer to the request that asked for this still goes out; only the listening socket changes.
@@ -382,8 +393,8 @@ final class LocalServer: @unchecked Sendable {
         let fd = try SocketListener.open(port: port, network: network)
         let ended = DispatchSemaphore(value: 0)
         let thread = Thread { [self] in
-            while let (client, local, _) = SocketListener.accept(fd) {
-                Task.detached { await self.serve(client, local: local) }
+            while let (client, local, peer) = SocketListener.accept(fd) {
+                Task.detached { await self.serve(client, local: local, peer: peer) }
             }
             close(fd)
             ended.signal()
@@ -404,7 +415,7 @@ final class LocalServer: @unchecked Sendable {
         stopListening = nil
     }
 
-    private func serve(_ client: Int32, local: Bool) async {
+    private func serve(_ client: Int32, local: Bool, peer: String) async {
         defer { close(client) }
         var wait = timeval(tv_sec: 5, tv_usec: 0)
         setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
@@ -424,6 +435,7 @@ final class LocalServer: @unchecked Sendable {
                     headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
                 }
                 headers[Self.peerHeader] = local ? "local" : "remote"
+                headers[MeshLogic.peerAddressHeader] = peer
                 let length = Int(headers["content-length"] ?? "") ?? 0
                 guard length <= Self.bodyLimit else { return send(client, .text("Too large.\n", code: 413)) }
                 let body = buffer[end.upperBound...]

@@ -1,0 +1,56 @@
+# The mesh
+
+Tokenmeter's service runs on every machine you want to see: the workstations, the inference servers and wherever agents run. The services that belong together form a **mesh**. Every machine of a mesh knows all the others, so the window you open on any of them shows them all, with their usage history, findings and Machine Room recordings. A machine that joins one member has joined them all.
+
+This is the first part of the mesh (0.7.8): membership and letting machines in. Finding machines by themselves, a page of its own and installing over SSH follow.
+
+## Putting machines in a mesh
+
+There are two ways, and both start with one address.
+
+**Add a machine from one that is in the mesh.** Under Settings › Machines and Sharing › **Other Machines**, type the other machine's name or address (with `:port` if its port isn't 7733) and press Add. On the command line: `tokenmeter mesh add studio.local`.
+
+- A machine that is in no mesh yet joins at once. You added it yourself, so nobody has to allow it there.
+- A machine that is already in a mesh with others shows your machine as wanting to join; allow it there.
+- A machine with a Tokenmeter from before 0.7.8 is read as before (its figures, and its history if it shares it) and joins by itself once it is updated.
+
+**Ask from the new machine.** On the machine that should join, run `tokenmeter join <address of any member>`. It then shows as **wants to join** on every machine of the mesh, with a notification. Press **Allow** on any one of them, once, or run `tokenmeter mesh allow <name>`.
+
+## Allow, Not Now, Ignore
+
+A machine that asks waits until someone decides:
+
+- **Allow** lets it in everywhere.
+- **Not Now** puts the request away for an hour. It comes back if the machine is still asking.
+- **Ignore** puts it in the **Not let in** list and stops the notifications. It stays there, on every machine of the mesh, with **Allow After All**, so a wrong click can always be undone.
+
+`tokenmeter mesh` lists the members, who is asking and who was put away. `tokenmeter mesh not-now <name>`, `ignore <name>`, `reconsider <name>` and `allow <name>` decide from the command line. A name can also be the machine's id or the first six characters of it, for two machines with one name.
+
+## Removing a machine
+
+Remove it under Other Machines (or `tokenmeter mesh remove <name>`) and it is out on every machine: the others stop reading it and stop answering it as a member. The removed machine notices and is alone again. What it sent before stays in the Machine Room's recordings. It can ask again, or be added again, later.
+
+## Machines that can't reach each other
+
+Not every machine reaches every other: another VLAN, a firewall, a laptop on Wi-Fi. When a member can't reach another directly, it reads it through a member that reaches both, up to three machines in between, and its row says **through** and that member's name. One machine that both sides reach is enough to join two parts of a network. Tuning Lab runs can't go through another member.
+
+Members keep each other's addresses and try the one that last worked first, so a machine whose address changed is found again through the others.
+
+## What members share, and what everyone else can read
+
+- **Members** read each other's live figures, usage history, findings and Machine Room recordings, whatever **Share Usage History** says.
+- **Any other machine** that can reach the port can read the live figures (`/status`, `/metrics`, `/machine/history`) and nothing more, unless you switch **Share Usage History** on. Switch **Let Other Machines Read It** off to keep a machine to itself; it is then out of reach of its mesh too.
+
+Each member has a key of its own, handed over when it is let in, and signs what it asks the others with it. Removing a member makes the others refuse its key. Nothing is encrypted: on a network you don't trust, anyone who can listen could read the figures and the keys as they pass, so keep the port (7733) inside your own network or a VPN.
+
+A machine that is in no mesh takes the first invitation it gets, so that adding a new server needs nothing done on the server. To have it ask you instead, switch that off on it before adding it:
+
+```sh
+curl -X POST http://127.0.0.1:7733/settings -d '{"meshInvitations": false}'
+```
+
+## Coming from an earlier version
+
+The machines you had under Other Machines are asked to join when the service starts on 0.7.8. A machine that is in no mesh yet joins by itself, as any machine you add does; one that is already in a mesh with others shows a request to allow there. A machine still on an earlier version is read as before and is asked again every two minutes, so it joins soon after it is updated.
+
+Since 0.7.8 the service answers other machines from the start. A machine where you had switched **Let Other Machines Read It** off keeps to itself as before.

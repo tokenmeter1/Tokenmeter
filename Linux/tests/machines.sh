@@ -34,8 +34,12 @@ service=$!
 trap 'kill $service 2>/dev/null; wait $service 2>/dev/null; rm -rf "$other" || true' EXIT
 sleep 4
 
-# Until it is shared it answers this machine only; sharing opens /status and /metrics to others and nothing else.
-if curl -sf -m 3 http://$address:7744/status >/dev/null; then fail "the endpoint answered the network before it was shared"; fi
+# It answers other machines from the start. Kept to itself it answers this machine only; open, others read
+# /status and /metrics and nothing else. It stays out of the mesh here (see mesh.sh), so what follows is what
+# a machine that is only read gives away.
+curl -sf -m 3 http://$address:7744/status >/dev/null || fail "a new service didn't answer the network"
+curl -sf -X POST http://127.0.0.1:7744/settings -d '{"shareStatus":false,"meshInvitations":false}' | field 'd["shareStatus"], d["meshInvitations"]' | grep -q "(False, False)" || fail "the service wasn't kept to itself"
+if curl -sf -m 3 http://$address:7744/status >/dev/null; then fail "the endpoint answered the network while kept to itself"; fi
 curl -sf -X POST http://127.0.0.1:7744/settings -d '{"shareStatus":true}' | field 'd["shareStatus"], d["shareForced"], d["statusPort"]' | grep -q "(True, False, 7744)" || fail "sharing wasn't switched on"
 curl -sf -m 3 http://$address:7744/status | field 'd["app"]' | grep -q Tokenmeter || fail "the shared endpoint didn't answer the network"
 curl -sf -m 3 http://$address:7744/metrics >/dev/null || fail "/metrics wasn't shared"

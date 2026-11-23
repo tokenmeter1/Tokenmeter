@@ -16,7 +16,7 @@ import FoundationNetworking
 ///
 /// `--host <name>` asks another machine's Tokenmeter and `--port <n>` another port.
 enum CommandLineTool {
-    static let commands = ["status", "tps", "metrics", "mcp", "help", "--help", "-h"]
+    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "help", "--help", "-h"]
 
     /// Whether these arguments are a command rather than a normal launch of the app.
     static func handles(_ arguments: [String]) -> Bool {
@@ -30,6 +30,10 @@ enum CommandLineTool {
       tps               tokens per second now, as a bare number
       metrics           the figures in the Prometheus text format
       mcp               an MCP server on standard input and output, for coding agents
+      mesh              the machines this one shares with, and the ones asking to join
+      mesh allow <name>      let a machine that asks in      mesh not-now <name>   ask me later
+      mesh ignore <name>     put its request away            mesh remove <name>    take a member out
+      mesh add <address>     add the machine at an address   join <address>        ask the mesh there to let this one in
 
     Reads the status endpoint of a running Tokenmeter (Settings › General › Status Endpoint).
     """
@@ -40,8 +44,10 @@ enum CommandLineTool {
         if ["help", "--help", "-h"].contains(command) { print(usage); return 0 }
         var host = "127.0.0.1", port = StatusReport.defaultPort, json = false
         var index = 2
+        var words: [String] = []
         while index < arguments.count {
             switch arguments[index] {
+            case let word where (command == "mesh" || command == "join") && !word.hasPrefix("--"): words.append(word)
             case "--json": json = true
             case "--host" where index + 1 < arguments.count: index += 1; host = arguments[index]
             case "--port" where index + 1 < arguments.count:
@@ -53,6 +59,7 @@ enum CommandLineTool {
             index += 1
         }
         if command == "mcp" { return MCPBridge(port: port).run() }
+        if command == "mesh" || command == "join" { return mesh(command == "join" ? ["join"] + words : words, host: host, port: port, json: json) }
         let path = command == "metrics" ? "/metrics" : "/status"
         guard let data = fetch(host: host, port: port, path: path) else {
             return fail("No answer from Tokenmeter at \(host):\(port). Is it running, with the status endpoint switched on in Settings › General?")
@@ -69,6 +76,97 @@ enum CommandLineTool {
         default: print(json ? String(decoding: report.json(pretty: true), as: UTF8.self) : report.text(), terminator: json ? "\n" : "")
         }
         return 0
+    }
+
+    /// `tokenmeter mesh …` and `tokenmeter join <address>`: shows this machine's mesh, or decides something in it.
+    private static func mesh(_ words: [String], host: String, port: Int, json: Bool) -> Int32 {
+        let keys = ["allow": "allow", "not-now": "notNow", "ignore": "ignore", "reconsider": "reconsider", "remove": "remove",
+                    "join": "join", "add": "add", "cancel": "cancel"]
+        var body: Data?
+        if let verb = words.first, verb != "list" {
+            guard let key = keys[verb], words.count == 2 else {
+                return fail("Say what and which: tokenmeter mesh allow <name>, not-now, ignore, reconsider, remove <name>, add <address>, cancel <address>, or tokenmeter join <address>.")
+            }
+            body = try? JSONSerialization.data(withJSONObject: [key: words[1]])
+        }
+        let (code, data) = send(host: host, port: port, path: "/mesh", body: body)
+        guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
+        guard code == 200 else {
+            return fail(code == 404 ? "The Tokenmeter at \(host):\(port) is from before the mesh." : String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        if json {
+            print(String(decoding: data, as: UTF8.self))
+            return 0
+        }
+        guard let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return fail("The answer couldn't be read.") }
+        print(meshText(answer), terminator: "")
+        return 0
+    }
+
+    /// The mesh as lines of text: the members, then who asks to join, who was put away, and whom this machine asks.
+    static func meshText(_ answer: [String: Any]) -> String {
+        func rows(_ key: String) -> [[String: Any]] { answer[key] as? [[String: Any]] ?? [] }
+        func text(_ row: [String: Any], _ key: String) -> String { row[key] as? String ?? "" }
+        var lines: [String] = []
+        let members = rows("members")
+        lines.append(members.count == 1 ? "This machine is alone in its mesh." : "\(members.count) machines in the mesh:")
+        for member in members {
+            var notes: [String] = []
+            if member["me"] as? Bool == true { notes.append("this machine") } else if member["online"] as? Bool == true {
+                notes.append(text(member, "via").isEmpty ? "online" : "online through \(text(member, "via"))")
+            } else {
+                notes.append("not answering")
+            }
+            if !text(member, "address").isEmpty { notes.append(text(member, "address")) }
+            notes.append(text(member, "version"))
+            lines.append("  \(text(member, "name"))  (\(notes.joined(separator: ", ")))")
+        }
+        if answer["open"] as? Bool == false {
+            lines.append("This machine keeps to itself: other machines can't reach it until \"Let Other Machines Read It\" is on in Settings.")
+        }
+        for (key, title, hint) in [("requests", "Wants to join:", "tokenmeter mesh allow <name>, not-now or ignore"),
+                                   ("later", "Asked, put away for now:", "tokenmeter mesh allow <name>"),
+                                   ("ignored", "Ignored:", "tokenmeter mesh allow <name> lets it in after all")] where !rows(key).isEmpty {
+            lines.append("")
+            lines.append("\(title)  (\(hint))")
+            for row in rows(key) { lines.append("  \(text(row, "name"))  (\(text(row, "address")), \(text(row, "version")), id \(text(row, "id").prefix(8)))") }
+        }
+        if !rows("asking").isEmpty {
+            lines.append("")
+            lines.append("Asked from here:")
+            for row in rows("asking") {
+                let name = text(row, "name").isEmpty ? text(row, "address") : "\(text(row, "name")) at \(text(row, "address"))"
+                let state: String
+                switch text(row, "state") {
+                case "waiting": state = "waiting for someone there to allow it"
+                case "old": state = "runs a Tokenmeter from before the mesh"
+                default: state = text(row, "problem").isEmpty ? "no answer yet" : text(row, "problem").lowercased()
+                }
+                lines.append("  \(name)  (\(state))")
+            }
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// One blocking request to the service; the answer's code (0 for none) and body.
+    private static func send(host: String, port: Int, path: String, body: Data?) -> (Int, Data?) {
+        let name = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
+        guard let url = URL(string: "http://\(name):\(port)\(path)") else { return (0, nil) }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 5
+        if let body {
+            request.httpMethod = "POST"
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let done = DispatchSemaphore(value: 0)
+        let result = SendableBox<(Int, Data?)>((0, nil))
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            if let http = response as? HTTPURLResponse { result.value = (http.statusCode, data) }
+            done.signal()
+        }.resume()
+        done.wait()
+        return result.value
     }
 
     private static func fail(_ message: String) -> Int32 {

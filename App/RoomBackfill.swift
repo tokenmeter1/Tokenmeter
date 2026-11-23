@@ -171,7 +171,7 @@ struct SharedRoom: Codable {
 
     @MainActor static func register() {
         StatusEndpoint.shared.route("GET", path) { request in
-            guard SharedHistory.isShared else {
+            guard SharedHistory.isShared || MeshStore.shared.member(signing: request) != nil else {
                 return .text("This machine doesn't share its usage history, and so not its Machine Room either.\n", code: 403)
             }
             var from = 0.0, to = Date().timeIntervalSince1970
@@ -242,7 +242,7 @@ final class RoomBackfillStore {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.setValue(StatusReport.machineName, forHTTPHeaderField: SharedHistory.readerHeader)
-        guard let (data, response) = try? await HTTPFetch.data(for: request),
+        guard let (data, response) = try? await MeshFetch.data(for: request, peer: address),
               (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? StatusReport.decoder.decode(SharedRoom.self, from: data)
     }

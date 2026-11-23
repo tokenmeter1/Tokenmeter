@@ -90,7 +90,7 @@ On a machine you watch from another computer, such as an [NVIDIA DGX Spark](DGX-
 Linux/install.sh --service-only
 ```
 
-It keeps running after you log out, and other machines can read it right away (it switches on **Let Other Machines Read It** and **Share Usage History**; `--local-only` leaves them off). Then add the machine under **Other Machines** on your Mac or desktop. Release downloads come for `x86_64` and `aarch64`.
+It keeps running after you log out, and other machines can read it right away (it switches on **Let Other Machines Read It** and **Share Usage History**; `--local-only` leaves them off). Then add the machine under **Other Machines** on your Mac or desktop, or run `tokenmeter join <address of one of your machines>` on it and allow it there (see [The mesh](Mesh.md)). Release downloads come for `x86_64` and `aarch64`.
 
 ## After installing
 

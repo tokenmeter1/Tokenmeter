@@ -72,7 +72,8 @@ struct SharedHistory: Codable {
     /// Adds the route to the status endpoint. It refuses everyone until the setting is on.
     @MainActor static func register() {
         StatusEndpoint.shared.route("GET", path) { request in
-            guard isShared else {
+            // Members of the mesh share their history with each other; anyone else only while the setting is on.
+            guard isShared || MeshStore.shared.member(signing: request) != nil else {
                 return .text("This machine doesn't share its usage history. Switch on Share Usage History in its Tokenmeter settings.\n", code: 403)
             }
             if let reader = request.headers[readerHeader.lowercased()]?.trimmingCharacters(in: .whitespaces), !reader.isEmpty {
@@ -88,8 +89,8 @@ struct SharedHistory: Codable {
             return LocalResponse(body: data)
         }
         // The findings and forecasts, under the same setting: a machine that shares its history shares these.
-        StatusEndpoint.shared.route("GET", SharedInsights.path) { _ in
-            guard isShared else {
+        StatusEndpoint.shared.route("GET", SharedInsights.path) { request in
+            guard isShared || MeshStore.shared.member(signing: request) != nil else {
                 return .text("This machine doesn't share its usage history, and so not its findings either.\n", code: 403)
             }
             let report = InsightsReport.local()

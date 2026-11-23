@@ -220,6 +220,17 @@ QtObject {
     // Other machines running Tokenmeter, added in Settings, each with its last status report; see `GET /machines`.
     property var machines: []
     function refreshMachines() { get("/machines", function (answer) { backend.machines = answer.machines || [] }) }
+    // The mesh this machine is in: its members, the machines asking to join it (now, put away with Not Now, and
+    // ignored) and the ones this machine asks; see `GET /mesh`. Decisions go to `POST /mesh`.
+    property var mesh: ({ members: [], requests: [], later: [], ignored: [], asking: [] })
+    function refreshMesh() { get("/mesh", function (answer) { backend.mesh = answer }) }
+    function decideMesh(decision, done) {
+        send("POST", "/mesh", decision, function (error, answer) {
+            if (answer) backend.mesh = answer
+            refreshMachines()
+            if (done) done(error)
+        })
+    }
 
     // The engines saved on those machines, which each lists in its status report (without any API key): shown
     // beside this machine's own, marked as remote, and never edited or removed from here. Each is { key,
@@ -481,6 +492,7 @@ QtObject {
             feedSlots["agents"] = { path: "/agents", hash: "", done: function (answer) { backend.agents = answer } }
             feedSlots["details"] = { path: "/monitor", hash: "", done: function (answer) { backend.details = answer } }
             feedSlots["machines"] = { path: "/machines", hash: "", done: function (answer) { backend.machines = answer.machines || [] } }
+            feedSlots["mesh"] = { path: "/mesh", hash: "", done: function (answer) { backend.mesh = answer } }
             feedSlots["servers"] = { path: "/servers", hash: "", done: function (answer) { backend.serverList = answer.servers || [] } }
             feedSlots["insights"] = { path: "/insights", hash: "", done: function (answer) { backend.insights = answer } }
         }

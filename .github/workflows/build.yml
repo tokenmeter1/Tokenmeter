@@ -221,6 +221,10 @@ jobs:
       - name: Other machines, sharing the endpoint, and the Monitor's details
         # A second service stands in for another machine: shared from its settings, then watched from the first.
         run: sh Linux/tests/machines.sh .build/release/tokenmeter
+      - name: The mesh
+        # Four services stand in for four machines: asking to join and being allowed, being added, the list
+        # passed on, a member read through another, Ignore and allowing after all, and being removed.
+        run: sh Linux/tests/mesh.sh .build/release/tokenmeter
       - name: The idle service stays within its budget
         # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
         # The stand-in engines of the steps above are stopped first: with them it has work to do.

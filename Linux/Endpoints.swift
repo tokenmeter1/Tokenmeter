@@ -23,6 +23,8 @@ final class StatusEndpoint {
     /// engines' keys, settings, agents' projects) stays on this machine.
     static let sharedPaths: Set<String> = ["/", "/status", "/metrics", SharedHistory.path, MachineHistory.path,
                                            SharedInsights.path, SharedRoom.path,
+                                           // A member's question for another member; its handler checks the signature.
+                                           MeshRoutes.relayPath,
                                            // Asked for with the agents' key, which their handlers check.
                                            "/agents/setup.py", "/agents/kit"]
 
@@ -32,7 +34,12 @@ final class StatusEndpoint {
         if request.method.uppercased() == "GET", request.headers[LocalServer.peerHeader] != "local", !Self.sharedPaths.contains(request.path) {
             return .text("Other machines can read /status and /metrics only.\n", code: 403)
         }
-        if let handler = routes["\(request.method.uppercased()) \(request.path)"] { return handler(request) }
+        if let handler = routes["\(request.method.uppercased()) \(request.path)"] {
+            // Every answer says which machine gave it, so a member knows whom an address reached.
+            var response = handler(request)
+            if response.headers[MeshLogic.idHeader] == nil { response.headers[MeshLogic.idHeader] = MeshStore.shared.state.machineID }
+            return response
+        }
         let known = routes.keys.contains { $0.hasSuffix(" " + request.path) }
         return known ? .text("That method isn't answered here.\n", code: 405) : .text("Not found. Try /status or /metrics.\n", code: 404)
     }
@@ -201,6 +208,10 @@ extension TokenmeterService {
             if let days = JSONValue.int(fields["machineHistoryDays"]) { MachineHistoryLength.set(days) }
             if let on = fields["shareHistory"] as? Bool {
                 Prefs.defaults.set(on, forKey: SharedHistory.key)
+                Prefs.defaults.synchronize()
+            }
+            if let on = fields["meshInvitations"] as? Bool {
+                Prefs.defaults.set(on, forKey: MeshStore.invitationsKey)
                 Prefs.defaults.synchronize()
             }
             return json(SettingsAnswer())
@@ -468,6 +479,8 @@ extension TokenmeterService {
         let shareStatus: Bool, shareForced: Bool
         /// Whether other machines may also read the usage history (`GET /shared/history`).
         let shareHistory: Bool
+        /// Whether this machine, while it is in no mesh, joins the mesh of a machine that adds it without asking here.
+        let meshInvitations: Bool
         /// Days of one-a-minute machine history kept, and the request log's own length.
         let machineHistoryDays: Int
         let requestDays: Int
@@ -493,6 +506,7 @@ extension TokenmeterService {
             notifications = DesktopNotification.available
             shareStatus = TokenmeterService.sharing
             shareHistory = SharedHistory.isShared
+            meshInvitations = Prefs.defaults.object(forKey: MeshStore.invitationsKey) as? Bool != false
             machineHistoryDays = MachineHistoryLength.days
             requestDays = RequestLogStore.keepDays
             shareForced = TokenmeterService.networkFlag

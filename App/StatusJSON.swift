@@ -382,6 +382,10 @@ extension StatusReport {
 
     /// "studio", from the host name without its domain.
     static let machineName: String = {
+        // TOKENMETER_NAME names the machine something else than its host name (several services on one host, in checks).
+        if let name = ProcessInfo.processInfo.environment["TOKENMETER_NAME"]?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
+            return String(name.prefix(100))
+        }
         var buffer = [CChar](repeating: 0, count: 256)
         let name = gethostname(&buffer, buffer.count) == 0 ? String(cString: buffer) : ""
         return name.split(separator: ".").first.map(String.init) ?? "This computer"
@@ -425,7 +429,7 @@ struct LocalResponse {
 extension StatusReport {
     /// Tokenmeter's version. The Mac app reads it from its Info.plist, which build-library-app.sh writes; the
     /// Linux service has no Info.plist, so it uses `releaseVersion`. Keep that in step with the build scripts.
-    static let releaseVersion = "0.7.7"
+    static let releaseVersion = "0.7.8"
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? releaseVersion
     }

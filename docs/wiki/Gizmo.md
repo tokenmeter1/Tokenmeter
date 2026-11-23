@@ -27,7 +27,7 @@ Rewards are worked out from your usage history, so they include the days before 
 
 With other machines connected, there is one Gizmo rather than one per machine. Its rewards count the tokens of every machine that shares its usage history, and a server two machines both watch is counted once. Its star economy, humor and outfit (the latest change wins), the rewards you've seen, missions and weekly goals are kept the same everywhere. Notifications stay per machine.
 
-For it to work both ways, each machine must list the other under Other Machines and both must have **Share Usage History** switched on (see [Engines](Engines.md#one-usage-and-performance-for-all-your-machines)). Settings › Gizmo lists each connected machine and whether Gizmo is in sync with it.
+For it to work both ways, the machines must be in one [mesh](Mesh.md); with a Tokenmeter from before 0.7.8, each machine must list the other under Other Machines and both must have **Share Usage History** switched on (see [Engines](Engines.md#one-usage-and-performance-for-all-your-machines)). Settings › Gizmo lists each connected machine and whether Gizmo is in sync with it.
 
 ## Settings
 

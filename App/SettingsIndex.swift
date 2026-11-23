@@ -66,7 +66,7 @@ enum SettingsIndex {
         add("history", .general, "Keep Machine History", "days memory swap heat power processor requests")
         add("alerts", .alerts, "Alerts", "notifications notify server stops memory pressure swap hot throttles disk full machine offline insights forecasts")
         add("status", .machines, "Status Endpoint", "share usage history metrics prometheus json let other machines read address port")
-        add("machines", .machines, "Other Machines", "add machine network fleet remote computer")
+        add("machines", .machines, "Other Machines", "add machine network fleet remote computer mesh join allow wants to join ignore not now")
         add("proxy", .proxy, "Proxy", "clients docker vm port forward listen open to network")
         add("gizmo", .gizmo, "Gizmo Rewards", "star economy stars blue purple gold level recalibrate")
         add("humor", .gizmo, "Gizmo's Humor", "personality sarcastic wholesome unhinged corporate rotate")

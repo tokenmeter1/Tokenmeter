@@ -89,6 +89,8 @@ Item {
         backend.get("/setup", function (answer) { page.setup = answer })
         backend.get("/proxies", function (answer) { page.proxies = answer.proxies || [] })
         backend.get("/gizmo", function (answer) { page.gizmo = answer })
+        backend.refreshMesh()
+        backend.refreshMachines()
     }
     onActiveChanged: if (active) load()
     Component.onCompleted: {
@@ -101,6 +103,17 @@ Item {
     }
 
     property string machineProblem: ""
+    // What a machine of the list is to this machine's mesh, after its status.
+    function meshNote(state) {
+        if (state === "member") return "  ·  in the mesh"
+        if (state === "waiting") return "  ·  waiting to be allowed there"
+        if (state === "asking") return "  ·  being asked"
+        if (state === "old") return "  ·  an earlier Tokenmeter, read only"
+        return ""
+    }
+    // Machines put away with Not Now, then the ignored ones.
+    readonly property var putAway: (backend.mesh.later || []).map(function (r) { return { id: r.id, name: r.name, address: r.address, ignored: false } })
+                                   .concat((backend.mesh.ignored || []).map(function (r) { return { id: r.id, name: r.name, address: r.address, ignored: true } }))
     // The address another machine is given: this one's first address on the network, else its name.
     readonly property string sharedAddress: "http://" + ((settings.addresses || []).length > 0 ? settings.addresses[0] : (settings.host || "this-computer"))
                                             + ":" + (settings.statusPort || 7733) + "/status"
@@ -366,7 +379,7 @@ Item {
             title: "Status Endpoint"
             area: "machines"
             part: "status"
-            note: "Lets other programs read Tokenmeter's figures: `/status` (JSON) and `/metrics` (Prometheus), and the `tokenmeter` command (`tokenmeter status`, `tokenmeter tps`). It is always on for this computer, read-only and has no key. Other machines can read those two only once you let them, which another machine's Tokenmeter needs to show this one; anyone who can reach the port can then read the model names, speeds and token counts."
+            note: "Lets other programs read Tokenmeter's figures: `/status` (JSON) and `/metrics` (Prometheus), and the `tokenmeter` command (`tokenmeter status`, `tokenmeter tps`). It is read-only and has no key. Other machines can read those two unless you switch that off, which also takes this machine out of reach of its mesh; anyone who can reach the port can read the model names, speeds and token counts."
                   + (page.settings.shareForced === true ? " The service was started with --network, so this stays on until it is started without it." : "")
             RowLayout {
                 width: parent.width
@@ -388,7 +401,7 @@ Item {
             }
             Label {
                 width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                text: "Also lets those machines read this computer's Usage and Performance history (tokens by day, model and client, and the log of finished requests), so a Tokenmeter that has added this computer can show it with its own. Off unless you switch it on."
+                text: "Also lets machines outside this machine's mesh read its Usage and Performance history (tokens by day, model and client, and the log of finished requests). The machines of its mesh read it either way. Off unless you switch it on."
             }
             RowLayout {
                 width: parent.width
@@ -416,7 +429,28 @@ Item {
             title: "Other Machines"
             area: "machines"
             part: "machines"
-            note: "Machines running Tokenmeter, on a Mac or on Linux, with their status endpoint open to other machines. Each shows on the Monitor with its GPU, memory, speed and servers, and one that shares its usage history joins Usage and Performance. Add a port after a colon if it isn't 7733."
+            note: "Machines running Tokenmeter, on a Mac or on Linux. Adding one puts it in this machine's mesh: every machine of a mesh shows all the others, with their usage history and Machine Room recordings, and a machine added on one is added on all. A machine can also ask to join from its side (`tokenmeter join` and this machine's address); it then waits here until you allow it, once, on any machine of the mesh. Add a port after a colon if it isn't 7733."
+            // Machines asking to join: allowed here once, they are in on every machine of the mesh.
+            Repeater {
+                model: backend.mesh.requests || []
+                RowLayout {
+                    width: parent.width
+                    spacing: 6
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Label { text: modelData.name + " wants to join"; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Label {
+                            Layout.fillWidth: true; elide: Text.ElideRight
+                            font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                            text: [modelData.address, "id " + modelData.id.substring(0, 8)].filter(function (t) { return t !== "" }).join("  ·  ")
+                        }
+                    }
+                    Button { text: "Allow"; highlighted: true; onClicked: backend.decideMesh({ allow: modelData.id }, function (error) { page.machineProblem = error }) }
+                    Button { text: "Not Now"; flat: true; onClicked: backend.decideMesh({ notNow: modelData.id }, function (error) { page.machineProblem = error }) }
+                    Button { text: "Ignore"; flat: true; onClicked: backend.decideMesh({ ignore: modelData.id }, function (error) { page.machineProblem = error }) }
+                }
+            }
             Repeater {
                 model: backend.machines
                 // The address always shows whole; the status beside it takes what is left and elides, with the
@@ -431,9 +465,11 @@ Item {
                         horizontalAlignment: Text.AlignRight
                         font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         elide: Text.ElideRight
-                        text: !modelData.online ? "No answer" + (modelData.problem ? ": " + modelData.problem : "")
+                        text: (!modelData.online ? "No answer" + (modelData.problem ? ": " + modelData.problem : "")
                               : (modelData.report ? modelData.report.host : "Online")
-                              + (modelData.sharesHistory === true ? "  ·  shares usage history" : "")
+                              + (modelData.via ? "  ·  through " + modelData.via : "")
+                              + (modelData.mesh !== "member" && modelData.sharesHistory === true ? "  ·  shares usage history" : ""))
+                              + page.meshNote(modelData.mesh)
                         HoverHandler { id: statusHover }
                         ToolTip {
                             visible: statusHover.hovered && machineStatus.truncated
@@ -465,6 +501,26 @@ Item {
                 Button { text: "Add"; enabled: machine.text.trim() !== ""; onClicked: parent.add() }
             }
             Label { width: parent.width; wrapMode: Text.Wrap; text: page.machineProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(12) }
+            // Put away with Not Now or Ignore: either can be allowed after all, here or on any machine of the mesh.
+            Label {
+                width: parent.width; topPadding: 6
+                visible: page.putAway.length > 0
+                text: "Not let in"; font.pixelSize: Look.px(12); font.bold: true; opacity: Look.dim(0.75)
+            }
+            Repeater {
+                model: page.putAway
+                RowLayout {
+                    width: parent.width
+                    spacing: 6
+                    Label { text: modelData.name; Layout.minimumWidth: implicitWidth }
+                    Label {
+                        Layout.fillWidth: true; elide: Text.ElideRight; horizontalAlignment: Text.AlignRight
+                        font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                        text: (modelData.ignored ? "Ignored" : "Not now") + (modelData.address ? "  ·  " + modelData.address : "")
+                    }
+                    Button { text: "Allow After All"; flat: true; onClicked: backend.decideMesh({ allow: modelData.id }, function (error) { page.machineProblem = error }) }
+                }
+            }
         }
 
         Section {
