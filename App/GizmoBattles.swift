@@ -224,7 +224,7 @@ struct BattleCard: Codable, Equatable {
     static let about = "Rounds are about how well a machine worked, never how much, and each needs a real day's work first. The week is the one in this machine's calendar."
 
     /// Shown while no connected machine shares its history.
-    static let waiting = BattleCard(waiting: "No connected machine shares its history yet. Switch on Share Usage History in Tokenmeter's settings on the other machine to start a cup.",
+    static let waiting = BattleCard(waiting: "No connected machine shares its history yet. Put the machines in one mesh on the Mesh page to start a cup.",
                                     machines: [], headline: "", rounds: [], lastWeek: "", cups: "", note: about)
 
     static func make(_ battle: Battle, machines: [BattleMachine], past: (cups: [String: Int], last: Battle?)) -> BattleCard {

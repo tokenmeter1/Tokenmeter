@@ -2,11 +2,11 @@
 
 Tokenmeter's service runs on every machine you want to see: the workstations, the inference servers and wherever agents run. The services that belong together form a **mesh**. Every machine of a mesh knows all the others, so the window you open on any of them shows them all, with their usage history, findings and Machine Room recordings. A machine that joins one member has joined them all.
 
-Membership and letting machines in came with 0.7.8, finding machines on the local network with 0.7.9. A page of its own and installing over SSH follow.
+Everything about it is on the **Mesh** page, in the sidebar under App (since 0.7.10; before that it was part of Settings). A number on its sidebar row says how many machines are waiting to be let in.
 
 ## Machines find each other
 
-Services on the same local network find each other by themselves. Each one announces itself the way printers and AirPlay speakers do (multicast DNS, as the service `_tokenmeter._tcp`), with its name, its port, its version and how many machines its mesh has, and listens for the others' announcements. What it hears shows under Settings › Machines and Sharing › Other Machines as **Found on this network**, and in `tokenmeter mesh`.
+Services on the same local network find each other by themselves. Each one announces itself the way printers and AirPlay speakers do (multicast DNS, as the service `_tokenmeter._tcp`), with its name, its port, its version and how many machines its mesh has, and listens for the others' announcements. What it hears shows on the Mesh page as **Found on This Network**, and in `tokenmeter mesh`.
 
 Finding is not joining: a found machine is only listed, with a button.
 
@@ -15,17 +15,13 @@ Finding is not joining: a found machine is only listed, with a button.
 
 Tokenmeter only announces and listens. It never tries addresses to see what answers, and it scans no ports. It shares the mDNS port (5353) with Avahi, systemd-resolved or the Mac's own, without changing them, and tools such as `avahi-browse -rt _tokenmeter._tcp` see the services too.
 
-Announcements stay inside one network segment. Machines on another VLAN or subnet, over a VPN such as Tailscale, or behind a firewall that drops multicast (UDP 5353) aren't found: add those by address, once. A machine that keeps to itself (Let Other Machines Read It off) neither announces nor listens. To switch only the finding off:
-
-```sh
-curl -X POST http://127.0.0.1:7733/settings -d '{"meshDiscovery": false}'
-```
+Announcements stay inside one network segment. Machines on another VLAN or subnet, over a VPN such as Tailscale, or behind a firewall that drops multicast (UDP 5353) aren't found: add those by address, once. A machine that keeps to itself neither announces nor listens. To switch only the finding off, use **Find Machines on This Network** on the Mesh page, under This Machine.
 
 ## Putting machines in a mesh
 
 There are two ways. Both work with a machine from the found list or with one address you type.
 
-**Add a machine from one that is in the mesh.** Under Settings › Machines and Sharing › **Other Machines**, press Add beside a found machine, or type the other machine's name or address (with `:port` if its port isn't 7733) and press Add. On the command line: `tokenmeter mesh add studio.local`, or `tokenmeter mesh add <name>` with the name it was found under.
+**Add a machine from one that is in the mesh.** On the **Mesh** page, press Add beside a found machine, or type the other machine's name or address (with `:port` if its port isn't 7733) and press Add. On the command line: `tokenmeter mesh add studio.local`, or `tokenmeter mesh add <name>` with the name it was found under.
 
 - A machine that is in no mesh yet joins at once. You added it yourself, so nobody has to allow it there.
 - A machine that is already in a mesh with others shows your machine as wanting to join; allow it there.
@@ -45,7 +41,7 @@ A machine that asks waits until someone decides:
 
 ## Removing a machine
 
-Remove it under Other Machines (or `tokenmeter mesh remove <name>`) and it is out on every machine: the others stop reading it and stop answering it as a member. The removed machine notices and is alone again. What it sent before stays in the Machine Room's recordings. It can ask again, or be added again, later.
+Press Remove beside it on the Mesh page (or `tokenmeter mesh remove <name>`) and it is out on every machine: the others stop reading it and stop answering it as a member. The removed machine notices and is alone again. What it sent before stays in the Machine Room's recordings. It can ask again, or be added again, later.
 
 ## Machines that can't reach each other
 
@@ -55,12 +51,12 @@ Members keep each other's addresses and try the one that last worked first, so a
 
 ## What members share, and what everyone else can read
 
-- **Members** read each other's live figures, usage history, findings and Machine Room recordings, whatever **Share Usage History** says.
-- **Any other machine** that can reach the port can read the live figures (`/status`, `/metrics`, `/machine/history`) and nothing more, unless you switch **Share Usage History** on. Switch **Let Other Machines Read It** off to keep a machine to itself; it is then out of reach of its mesh too.
+- **Members** read each other's live figures, usage history, findings and Machine Room recordings, whatever **Share Usage History Outside the Mesh** says.
+- **Any other machine** that can reach the port can read the live figures (`/status`, `/metrics`, `/machine/history`) and nothing more, unless you switch **Share Usage History Outside the Mesh** on (Mesh page, under This Machine). Switch **Keep This Machine to Itself** on in Settings › Network to close it to every other machine; it is then out of reach of its mesh too.
 
 Each member has a key of its own, handed over when it is let in, and signs what it asks the others with it. Removing a member makes the others refuse its key. Nothing is encrypted: on a network you don't trust, anyone who can listen could read the figures and the keys as they pass, so keep the port (7733) inside your own network or a VPN.
 
-A machine that is in no mesh takes the first invitation it gets, so that adding a new server needs nothing done on the server. To have it ask you instead, switch that off on it before adding it:
+A machine that is in no mesh takes the first invitation it gets, so that adding a new server needs nothing done on the server. To have it ask you instead, switch **Join When Another Machine Adds This One** off on its Mesh page before adding it. On a machine without a window:
 
 ```sh
 curl -X POST http://127.0.0.1:7733/settings -d '{"meshInvitations": false}'
@@ -68,6 +64,6 @@ curl -X POST http://127.0.0.1:7733/settings -d '{"meshInvitations": false}'
 
 ## Coming from an earlier version
 
-The machines you had under Other Machines are asked to join when the service starts on 0.7.8. A machine that is in no mesh yet joins by itself, as any machine you add does; one that is already in a mesh with others shows a request to allow there. A machine still on an earlier version is read as before and is asked again every two minutes, so it joins soon after it is updated.
+The machines you had under Other Machines in Settings are asked to join when the service starts on 0.7.8. A machine that is in no mesh yet joins by itself, as any machine you add does; one that is already in a mesh with others shows a request to allow there. A machine still on an earlier version is read as before and is asked again every two minutes, so it joins soon after it is updated.
 
-Since 0.7.8 the service answers other machines from the start. A machine where you had switched **Let Other Machines Read It** off keeps to itself as before.
+Since 0.7.8 the service answers other machines from the start. A machine where you had switched Let Other Machines Read It off keeps to itself as before; the switch is now called **Keep This Machine to Itself**.

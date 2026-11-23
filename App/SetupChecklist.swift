@@ -16,7 +16,7 @@ enum SetupChecklist {
         let title: String
         let detail: String
         let done: Bool
-        /// The button's title and what it does: "login", "add-engine", "connect-agent", "settings:machines",
+        /// The button's title and what it does: "login", "add-engine", "connect-agent", "page:mesh",
         /// "settings:alerts" (the same actions as the command palette's, see `CommandPalette.Item.action`).
         /// An empty button means none.
         let button: String
@@ -129,7 +129,7 @@ enum SetupChecklist {
         } else {
             steps.append(Step(id: "machines", title: "Add your other machines",
                               detail: "Their servers show beside \(here)'s", done: false,
-                              button: "Add a Machine", action: "settings:machines", primary: false))
+                              button: "Add a Machine", action: "page:mesh", primary: false))
         }
 
         // 5. Alerts.

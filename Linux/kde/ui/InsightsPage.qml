@@ -192,7 +192,7 @@ Flickable {
                 Label {
                     visible: (page.report.notSharing || []).length > 0
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                    text: (page.report.notSharing || []).join(", ") + ((page.report.notSharing || []).length === 1 ? " doesn't share its usage history, so its findings stay there. Switch on Share Usage History in its" : " don't share their usage history, so their findings stay there. Switch on Share Usage History in their") + " Tokenmeter settings to see them here."
+                    text: (page.report.notSharing || []).join(", ") + ((page.report.notSharing || []).length === 1 ? " doesn't share its usage history, so its findings stay there. Put it in this machine's mesh" : " don't share their usage history, so their findings stay there. Put them in this machine's mesh") + " on the Mesh page to see them here."
                 }
             }
         }

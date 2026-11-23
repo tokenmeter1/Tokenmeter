@@ -15,7 +15,7 @@ extension TokenmeterService {
         endpoint.route("GET", "/server") { request in
             let id = request.value("id") ?? "here"
             guard let answer = ServerAnswer(id: id, span: request.value("span") ?? "minutes") else {
-                return .text("No machine has that id. Use \"here\" or an address listed under Other Machines.\n", code: 404)
+                return .text("No machine has that id. Use \"here\" or an address listed on the Mesh page.\n", code: 404)
             }
             return encoded(answer)
         }

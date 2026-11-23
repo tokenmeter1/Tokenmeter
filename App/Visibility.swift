@@ -179,7 +179,7 @@ enum Visibility {
         // The most first; rows that show as much either way keep the table's order.
         var steps = unlocks.sorted { ($0.unlock.weight, -$0.order) > ($1.unlock.weight, -$1.order) }.map(\.unlock)
         steps += refused.sorted().map { name in
-            VisibilityUnlock(step: "Switch on Share Usage History on \(name)",
+            VisibilityUnlock(step: "Put \(name) in this machine's mesh",
                              gain: "Lets this machine show \(name)'s findings and forecasts beside its own.",
                              enables: "Enables fleet findings", weight: 0)
         }

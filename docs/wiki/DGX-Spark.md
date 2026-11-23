@@ -25,13 +25,13 @@ Linux/install.sh --service-only
 `--service-only` installs the `tokenmeter` service and nothing else (no app, menu entry or Plasma widget, which need KDE). It also:
 
 - keeps the service running after you log out and starts it when the Spark boots (`loginctl enable-linger`; if your account may not do that, the installer says to run `sudo loginctl enable-linger $USER`);
-- switches on **Let Other Machines Read It** and **Share Usage History**, so your other machines can read its status on port 7733. Add `--local-only` to keep it to the Spark.
+- leaves the service open to your other machines on port 7733, so they can add it to the mesh. Add `--local-only` to keep it to the Spark.
 
 Check it with `systemctl --user status tokenmeter` and `~/.local/bin/tokenmeter status`.
 
 ## 2. Add the Spark on your other machine
 
-In Tokenmeter on your Mac or Linux desktop (Settings › Machines and Sharing › **Other Machines**), add the Spark's name (such as `spark-1234.local`) or address. That puts the Spark in your [mesh](Mesh.md): its GPU, memory, power and every server it runs show up on the Monitor and its Servers page, and its tokens join Usage and Performance.
+In Tokenmeter on your Mac or Linux desktop (the **Mesh** page), press Add beside the Spark under Found on This Network, or type its name (such as `spark-1234.local`) or address. That puts the Spark in your [mesh](Mesh.md): its GPU, memory, power and every server it runs show up on the Monitor and its Servers page, and its tokens join Usage and Performance.
 
 For Gizmo to be shared too, the Spark has to list your machine as well. Without the app, add it from the Spark's shell:
 

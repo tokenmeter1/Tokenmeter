@@ -5,7 +5,7 @@ extension Tests {
     static func emptyPages() {
         var fresh = SetupChecklist.Inputs(platform: .linux, startsAtLogin: false)
         let monitor = EmptyPages.state(.monitor, fresh)
-        equal(monitor.actions.map(\.action), ["add-engine", "settings:machines"], "an empty Monitor leads to Add an Engine and Other Machines")
+        equal(monitor.actions.map(\.action), ["add-engine", "page:mesh"], "an empty Monitor leads to Add an Engine and the Mesh page")
         expect(monitor.text.contains("`sglang serve`") && !monitor.text.contains("`omlx serve`"), "with the Linux servers' commands")
         expect(EmptyPages.state(.monitor, SetupChecklist.Inputs(platform: .mac, startsAtLogin: false)).text.contains("`omlx serve`"), "and the Mac's on a Mac")
 
@@ -25,7 +25,7 @@ extension Tests {
         equal(Set(EmptyPages.all(set).keys), Set(EmptyPages.Page.allCases.map(\.rawValue)), "GET /empty answers every page")
 
         // Every action is one the command palette knows, so both windows can do it.
-        let known: Set<String> = ["add-engine", "connect-agent", "settings:proxy", "settings:machines"]
+        let known: Set<String> = ["add-engine", "connect-agent", "settings:proxy", "page:mesh"]
         for page in EmptyPages.Page.allCases {
             for action in EmptyPages.state(page, fresh).actions + EmptyPages.state(page, SetupChecklist.Inputs(platform: .mac, startsAtLogin: false)).actions {
                 expect(known.contains(action.action), "\(page.rawValue): \(action.action) is a palette action")

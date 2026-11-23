@@ -134,8 +134,8 @@ struct InsightsView: View {
                 }
                 if !silent.isEmpty {
                     Text(silent.count == 1
-                         ? "\(silent[0]) doesn't share its usage history, so its findings stay there. Switch on Share Usage History in its Tokenmeter settings to see them here."
-                         : "\(ForecastStore.list(silent)) don't share their usage history, so their findings stay there. Switch on Share Usage History in their Tokenmeter settings to see them here.")
+                         ? "\(silent[0]) doesn't share its usage history, so its findings stay there. Add it to the mesh, or switch on Share Usage History Outside the Mesh on its Mesh page, to see them here."
+                         : "\(ForecastStore.list(silent)) don't share their usage history, so their findings stay there. Add them to the mesh, or switch on Share Usage History Outside the Mesh on their Mesh pages, to see them here.")
                         .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).card()

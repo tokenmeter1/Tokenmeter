@@ -53,7 +53,7 @@ check() {
 }
 
 # Pages that stand still between two reads of the service.
-for page in usage settings engines performance sessions insights lab; do check "$page" 1; done
+for page in usage settings engines performance sessions insights lab mesh; do check "$page" 1; done
 # The Monitor's sample data has a request an agent waits on, whose mark steps three times a second.
 check monitor 5
 echo "The app rests when nothing changes."

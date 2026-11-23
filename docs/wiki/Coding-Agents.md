@@ -54,7 +54,7 @@ A VM that shares a folder with the host (UTM, Parallels, virtiofs and the like) 
 
 **On a VM or another computer.** Over the network, when no folder is shared:
 
-1. Switch on **Accept Agent Reports From Other Machines**. This opens the [status endpoint](Status-Endpoint.md) to your network (as Let Other Machines Read It does); reports and the setup files then need Tokenmeter's key.
+1. Switch on **Accept Agent Reports From Other Machines**. This opens the [status endpoint](Status-Endpoint.md) to your network (as it is unless Keep This Machine to Itself is on); reports and the setup files then need Tokenmeter's key.
 2. Pick the address the other machine reaches this one at (a VM usually reaches its host at its bridge address, such as 192.168.64.1 in UTM or 192.168.122.1 with libvirt), and run the command Connect an Agent shows there:
    `curl -fsS 'http://192.168.1.30:7733/agents/setup.py?key=…' | python3 - install claude-code`
 

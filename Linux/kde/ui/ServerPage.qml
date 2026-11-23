@@ -209,7 +209,7 @@ Flickable {
                     horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                     text: page.report === null ? "The Tokenmeter service hasn't answered yet."
                         : !page.report.online ? (page.report.seen ? "No answer from " + page.serverId + " since " + Format.clock(Date.parse(page.report.seen) / 1000) + "."
-                                                                   : "Nothing from " + page.serverId + " yet. On that machine, switch on \"Let Other Machines Read It\" in Tokenmeter's settings.")
+                                                                   : "Nothing from " + page.serverId + " yet. On that machine, switch off \"Keep This Machine to Itself\" in Tokenmeter's settings.")
                                               + (page.report.problem ? "\n" + page.report.problem + "." : "")
                         : page.serverId === "here" ? "The first reading comes a couple of seconds after the service starts."
                         : page.report.name + "'s Tokenmeter doesn't report its machine figures yet. Update it there to see them here."

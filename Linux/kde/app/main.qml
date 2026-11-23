@@ -172,6 +172,8 @@ ApplicationWindow {
         case "engine": current = rest; break
         case "settings":
             if (rest === "agents") { current = "agents"; break }
+            // Other Machines moved from Settings to the Mesh page.
+            if (rest === "machines") { current = "mesh"; break }
             current = "settings"; settingsSlot.active = true
             Qt.callLater(function () { settingsSlot.item.reveal(rest) })
             break
@@ -361,6 +363,19 @@ ApplicationWindow {
                 }
                 SidebarRow { Layout.fillWidth: true; page: "engines"; glyph: "engines"; text: "Engines" }
                 SidebarRow { Layout.fillWidth: true; page: "agents"; glyph: "agents"; text: "Agents" }
+                SidebarRow {
+                    Layout.fillWidth: true; page: "mesh"; glyph: "mesh"; text: "Mesh"
+                    rightPadding: 34
+                    // How many machines are waiting to be let in.
+                    Rectangle {
+                        readonly property int count: (backend.mesh.requests || []).length
+                        visible: count > 0
+                        anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                        radius: height / 2; height: 16; width: Math.max(16, meshBadge.implicitWidth + 10)
+                        color: Format.tones(palette.window).amber
+                        Label { id: meshBadge; anchors.centerIn: parent; text: parent.count; font.pixelSize: Look.px(10); font.weight: Font.DemiBold; color: Format.tones(palette.window).onTone }
+                    }
+                }
                 SidebarRow { Layout.fillWidth: true; page: "settings"; glyph: "settings"; text: "Settings" }
                 Item { Layout.fillHeight: true }
 
@@ -432,7 +447,7 @@ ApplicationWindow {
             anchors.fill: parent
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
-            currentIndex: window.current === "agents" ? 13 : window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            currentIndex: window.current === "mesh" ? 14 : window.current === "agents" ? 13 : window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             // Each page is built the first time it is opened (LazyPage), so the window opens with one page, not thirteen.
             LazyPage {
                 id: monitorSlot
@@ -478,7 +493,7 @@ ApplicationWindow {
             }
             LazyPage { id: performanceSlot; sourceComponent: PerformancePage { backend: window.service; active: performanceSlot.current && window.shown } }
             LazyPage { id: gizmoSlot; sourceComponent: GizmoPage { backend: window.service; active: gizmoSlot.current && window.shown } }
-            LazyPage { id: settingsSlot; sourceComponent: SettingsPage { backend: window.service; active: settingsSlot.current && window.shown } }
+            LazyPage { id: settingsSlot; sourceComponent: SettingsPage { backend: window.service; active: settingsSlot.current && window.shown; onMeshRequested: window.current = "mesh" } }
             LazyPage { sourceComponent: RemoteEnginePage { backend: window.service; shared: window.shared } }
             LazyPage {
                 id: serverSlot
@@ -510,6 +525,13 @@ ApplicationWindow {
             LazyPage { id: labSlot; sourceComponent: LabPage { backend: window.service; active: labSlot.current && window.shown } }
             LazyPage { sourceComponent: InsightsPage { backend: window.service; onDoctorRequested: window.current = "server:here" } }
             LazyPage { id: agentsSlot; sourceComponent: AgentsPage { backend: window.service; active: agentsSlot.current && window.shown } }
+            LazyPage {
+                id: meshSlot
+                sourceComponent: MeshPage {
+                    backend: window.service; active: meshSlot.current && window.shown
+                    onSettingsRequested: function (part) { window.perform("settings:" + part) }
+                }
+            }
         }
 
         // In place of the pages while the service isn't running: they would all be empty. Shown once the service

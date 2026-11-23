@@ -52,6 +52,8 @@ extension AppStore {
     /// Settings on the section that holds a part (SettingsIndex), scrolled to it; "agents" is the Agents page.
     private func openSettings(part: String) {
         guard part != "agents" else { page = .agents; return }
+        // Other Machines moved from Settings to the Mesh page.
+        guard part != "machines" else { page = .mesh; return }
         if let section = SettingsIndex.section(of: part, .mac) {
             UserDefaults.standard.set(section.rawValue, forKey: "settingsCategory")
             settingsPart = part

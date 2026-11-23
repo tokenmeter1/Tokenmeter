@@ -43,7 +43,7 @@ final class KapitsaRemoteEngine: HTTPEngine {
         reading.usableContext = JSONValue.int(first["max_model_len"]) ?? JSONValue.int(first["context_length"])
 
         guard let server = await Self.tokenmeterFigures(host: target.host, port: target.port) else {
-            reading.warning = "Only the model and whether it is up can be read over the network. For live figures, run Tokenmeter on \(target.host) with its status endpoint on and Let Other Machines Read It switched on."
+            reading.warning = "Only the model and whether it is up can be read over the network. For live figures, run Tokenmeter on \(target.host) (it answers other machines unless it is kept to itself)."
             return reading
         }
         reading.detailed = true

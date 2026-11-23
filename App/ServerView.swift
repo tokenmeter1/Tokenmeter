@@ -124,7 +124,7 @@ struct ServerView: View {
             } else if let peer, !peer.isOnline {
                 Text("No Answer").font(.sized(.headline))
                 Text(peer.seen.map { "No answer from \(machine) since \($0.formatted(date: .omitted, time: .shortened))." }
-                     ?? "Nothing from \(machine) yet. On that machine, switch on the status endpoint and \"Let Other Machines Read It\" in Tokenmeter's settings.")
+                     ?? "Nothing from \(machine) yet. On that machine, switch off \"Keep This Machine to Itself\" in Tokenmeter's settings.")
                     .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else if peer != nil {
                 Text("No Machine Figures").font(.sized(.headline))
@@ -132,7 +132,7 @@ struct ServerView: View {
                     .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("Not Listed").font(.sized(.headline))
-                Text("\(machine) is no longer under Other Machines.").font(.sized(.callout)).foregroundStyle(.secondary)
+                Text("\(machine) is no longer in the list of machines.").font(.sized(.callout)).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

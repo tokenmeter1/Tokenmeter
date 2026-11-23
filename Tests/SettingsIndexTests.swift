@@ -3,7 +3,7 @@ import Foundation
 /// U5: Settings in six sections, the same on both windows, with a search that finds any setting.
 extension Tests {
     static func settingsIndex() {
-        equal(SettingsIndex.Section.allCases.map(\.title), ["General", "Alerts", "Machines and Sharing", "Proxy", "Gizmo", "About"],
+        equal(SettingsIndex.Section.allCases.map(\.title), ["General", "Alerts", "Network", "Proxy", "Gizmo", "About"],
               "six sections, in the rail's and the buttons' order")
         for platform in [CommandPalette.Platform.mac, .linux] {
             let parts = SettingsIndex.entries(platform).map(\.part)
@@ -13,11 +13,11 @@ extension Tests {
                 expect(SettingsIndex.entries(platform).contains { $0.section == section }, "\(section.title) holds a setting")
             }
         }
-        equal(SettingsIndex.section(of: "status", .linux), .machines, "the status endpoint is under Machines and Sharing")
+        equal(SettingsIndex.section(of: "status", .linux), .machines, "the status endpoint is under Network")
         equal(SettingsIndex.section(of: "monitor", .mac), .general, "Show Getting Set Up is under General")
         equal(SettingsIndex.section(of: "menubar", .linux), nil, "the menu bar speed is the Mac's only")
 
-        equal(SettingsIndex.search("share", platform: .linux).first?.part, "status", "a word it is about finds a setting")
+        equal(SettingsIndex.search("prometheus", platform: .linux).first?.part, "status", "a word it is about finds a setting")
         equal(SettingsIndex.search("humor", platform: .mac).first?.part, "humor", "Gizmo's humor by its name")
         equal(SettingsIndex.search("proxy", platform: .linux).first?.part, "proxy", "the title first")
         expect(SettingsIndex.search("", platform: .linux).isEmpty, "nothing typed finds nothing")

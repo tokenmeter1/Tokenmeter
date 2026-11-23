@@ -5,7 +5,7 @@ import "Format.js" as Format
 import "Look"
 
 // Settings the service keeps, in six sections picked from a rail on the left (the same sections, names and order
-// as the Mac's buttons, from App/SettingsIndex.swift): General, Alerts, Machines and Sharing, Proxy, Gizmo, About.
+// as the Mac's buttons, from App/SettingsIndex.swift): General, Alerts, Network, Proxy, Gizmo, About.
 // The search field at the top of the rail finds any setting (`GET /settings/search`) and jumps to it. Each change
 // is sent to the service at once, which answers with the settings as they now stand. Coding agents have their own
 // page (AgentsPage).
@@ -31,7 +31,7 @@ Item {
     readonly property var areas: [
         { id: "general", title: "General", glyph: "settings" },
         { id: "alerts", title: "Alerts", glyph: "alerts" },
-        { id: "machines", title: "Machines and Sharing", glyph: "machines" },
+        { id: "machines", title: "Network", glyph: "machines" },
         { id: "proxy", title: "Proxy", glyph: "proxy" },
         { id: "gizmo", title: "Gizmo", glyph: "gizmo" },
         { id: "about", title: "About", glyph: "about" }
@@ -89,8 +89,6 @@ Item {
         backend.get("/setup", function (answer) { page.setup = answer })
         backend.get("/proxies", function (answer) { page.proxies = answer.proxies || [] })
         backend.get("/gizmo", function (answer) { page.gizmo = answer })
-        backend.refreshMesh()
-        backend.refreshMachines()
     }
     onActiveChanged: if (active) load()
     Component.onCompleted: {
@@ -102,18 +100,8 @@ Item {
         if (at >= 0 && at + 1 < Qt.application.arguments.length) search.text = Qt.application.arguments[at + 1]
     }
 
-    property string machineProblem: ""
-    // What a machine of the list is to this machine's mesh, after its status.
-    function meshNote(state) {
-        if (state === "member") return "  ·  in the mesh"
-        if (state === "waiting") return "  ·  waiting to be allowed there"
-        if (state === "asking") return "  ·  being asked"
-        if (state === "old") return "  ·  an earlier Tokenmeter, read only"
-        return ""
-    }
-    // Machines put away with Not Now, then the ignored ones.
-    readonly property var putAway: (backend.mesh.later || []).map(function (r) { return { id: r.id, name: r.name, address: r.address, ignored: false } })
-                                   .concat((backend.mesh.ignored || []).map(function (r) { return { id: r.id, name: r.name, address: r.address, ignored: true } }))
+    // Asks the window for the Mesh page.
+    signal meshRequested()
     // The address another machine is given: this one's first address on the network, else its name.
     readonly property string sharedAddress: "http://" + ((settings.addresses || []).length > 0 ? settings.addresses[0] : (settings.host || "this-computer"))
                                             + ":" + (settings.statusPort || 7733) + "/status"
@@ -379,29 +367,16 @@ Item {
             title: "Status Endpoint"
             area: "machines"
             part: "status"
-            note: "Lets other programs read Tokenmeter's figures: `/status` (JSON) and `/metrics` (Prometheus), and the `tokenmeter` command (`tokenmeter status`, `tokenmeter tps`). It is read-only and has no key. Other machines can read those two unless you switch that off, which also takes this machine out of reach of its mesh; anyone who can reach the port can read the model names, speeds and token counts."
-                  + (page.settings.shareForced === true ? " The service was started with --network, so this stays on until it is started without it." : "")
+            note: "Tokenmeter's figures can be read by other programs: `/status` (JSON) and `/metrics` (Prometheus), and by the `tokenmeter` command (`tokenmeter status`, `tokenmeter tps`). It is read-only and has no key, so anyone who can reach the port can read the model names, speeds and token counts. The machines of this machine's mesh reach it the same way. Kept to itself, only this computer can read it, and it is in no mesh."
+                  + (page.settings.shareForced === true ? " The service was started with --network, so it can't be kept to itself until it is started without it." : "")
             RowLayout {
                 width: parent.width
-                Label { text: "Let Other Machines Read It"; Layout.fillWidth: true }
+                Label { text: "Keep This Machine to Itself"; Layout.fillWidth: true }
                 Switch {
-                    checked: page.settings.shareStatus === true
+                    checked: page.settings.shareStatus === false
                     enabled: page.settings.shareForced !== true
-                    onToggled: page.setSharing(checked)
+                    onToggled: page.setSharing(!checked)
                 }
-            }
-            RowLayout {
-                width: parent.width
-                Label { text: "Share Usage History"; Layout.fillWidth: true; opacity: page.settings.shareStatus === true ? 1 : 0.5 }
-                Switch {
-                    checked: page.settings.shareHistory === true
-                    enabled: page.settings.shareStatus === true
-                    onToggled: page.setHistorySharing(checked)
-                }
-            }
-            Label {
-                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                text: "Also lets machines outside this machine's mesh read its Usage and Performance history (tokens by day, model and client, and the log of finished requests). The machines of its mesh read it either way. Off unless you switch it on."
             }
             RowLayout {
                 width: parent.width
@@ -419,149 +394,25 @@ Item {
             Label {
                 width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                 visible: page.settings.shareStatus === true
-                text: "On the other machine, add this computer as " + ((page.settings.addresses || []).concat(page.settings.host ? [page.settings.host + ".local"] : [])).join(" or ")
+                text: "Other machines reach this computer as " + ((page.settings.addresses || []).concat(page.settings.host ? [page.settings.host + ".local"] : [])).join(" or ")
                       + ((page.settings.statusPort || 7733) !== 7733 ? ", with :" + page.settings.statusPort + " after it" : "") + ". A firewall on this computer has to allow port " + (page.settings.statusPort || 7733) + "."
             }
             Label { width: parent.width; wrapMode: Text.Wrap; text: page.settings.statusProblem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(12) }
         }
 
+        // Other Machines and sharing moved to the Mesh page.
         Section {
             title: "Other Machines"
             area: "machines"
             part: "machines"
-            note: "Machines running Tokenmeter, on a Mac or on Linux. Adding one puts it in this machine's mesh: every machine of a mesh shows all the others, with their usage history and Machine Room recordings, and a machine added on one is added on all. Machines on the same local network find each other and are listed below to add; one on another network is added by its address. A machine can also ask from its side (Join Its Mesh there, or `tokenmeter join`); it then waits here until you allow it, once, on any machine of the mesh. Add a port after a colon if it isn't 7733."
-            // Machines asking to join: allowed here once, they are in on every machine of the mesh.
-            Repeater {
-                model: backend.mesh.requests || []
-                RowLayout {
-                    width: parent.width
-                    spacing: 6
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Label { text: modelData.name + " wants to join"; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Label {
-                            Layout.fillWidth: true; elide: Text.ElideRight
-                            font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                            text: [modelData.address, "id " + modelData.id.substring(0, 8)].filter(function (t) { return t !== "" }).join("  ·  ")
-                        }
-                    }
-                    Button { text: "Allow"; highlighted: true; onClicked: backend.decideMesh({ allow: modelData.id }, function (error) { page.machineProblem = error }) }
-                    Button { text: "Not Now"; flat: true; onClicked: backend.decideMesh({ notNow: modelData.id }, function (error) { page.machineProblem = error }) }
-                    Button { text: "Ignore"; flat: true; onClicked: backend.decideMesh({ ignore: modelData.id }, function (error) { page.machineProblem = error }) }
-                }
-            }
-            Repeater {
-                model: backend.machines
-                // The address always shows whole; the status beside it takes what is left and elides, with the
-                // whole status (a long "No answer" reason) on hover.
-                RowLayout {
-                    width: parent.width
-                    spacing: 10
-                    Label { text: modelData.address; Layout.minimumWidth: implicitWidth }
-                    Label {
-                        id: machineStatus
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignRight
-                        font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                        elide: Text.ElideRight
-                        text: (!modelData.online ? "No answer" + (modelData.problem ? ": " + modelData.problem : "")
-                              : (modelData.report ? modelData.report.host : "Online")
-                              + (modelData.via ? "  ·  through " + modelData.via : "")
-                              + (modelData.mesh !== "member" && modelData.sharesHistory === true ? "  ·  shares usage history" : ""))
-                              + page.meshNote(modelData.mesh)
-                        HoverHandler { id: statusHover }
-                        ToolTip {
-                            visible: statusHover.hovered && machineStatus.truncated
-                            text: machineStatus.text
-                            width: Math.min(implicitWidth, 420)
-                        }
-                    }
-                    Button {
-                        text: "Remove"; flat: true
-                        onClicked: backend.send("DELETE", "/machines?address=" + encodeURIComponent(modelData.address), "", function (error, answer) {
-                            if (answer) backend.machines = answer.machines || []
-                        })
-                    }
-                }
-            }
             RowLayout {
                 width: parent.width
                 spacing: 10
-                function add() {
-                    if (machine.text.trim() === "") return
-                    backend.send("POST", "/machines", { address: machine.text.trim() }, function (error, answer) {
-                        page.machineProblem = error
-                        if (!answer) return
-                        backend.machines = answer.machines || []
-                        machine.text = ""
-                    })
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap
+                    text: "Adding machines, letting one in and what they may read are on the Mesh page now."
                 }
-                // Asks the mesh of the machine at that address to let this one in, instead of adding it to this one's.
-                function join() {
-                    if (machine.text.trim() === "") return
-                    backend.decideMesh({ join: machine.text.trim() }, function (error) {
-                        page.machineProblem = error
-                        if (error === "") machine.text = ""
-                    })
-                }
-                TextField { id: machine; placeholderText: "studio.local or 192.168.1.20:7733"; Layout.fillWidth: true; onAccepted: parent.add(); onTextEdited: page.machineProblem = "" }
-                Button { text: "Add"; enabled: machine.text.trim() !== ""; onClicked: parent.add() }
-                Button {
-                    text: "Join Its Mesh"; flat: true; enabled: machine.text.trim() !== ""; onClicked: parent.join()
-                    ToolTip.visible: hovered; ToolTip.delay: 600
-                    ToolTip.text: "Asks the mesh that machine is in to let this one in. Someone allows it there, once."
-                }
-            }
-            Label { width: parent.width; wrapMode: Text.Wrap; text: page.machineProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(12) }
-            // Tokenmeter services heard on the local network that aren't in this mesh.
-            Label {
-                width: parent.width; topPadding: 6
-                visible: (backend.mesh.found || []).length > 0
-                text: "Found on this network"; font.pixelSize: Look.px(12); font.bold: true; opacity: Look.dim(0.75)
-            }
-            Repeater {
-                model: backend.mesh.found || []
-                RowLayout {
-                    width: parent.width
-                    spacing: 6
-                    Label { text: modelData.name; Layout.minimumWidth: implicitWidth }
-                    Label {
-                        Layout.fillWidth: true; elide: Text.ElideRight; horizontalAlignment: Text.AlignRight
-                        font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                        text: modelData.address + "  ·  " + (modelData.members > 1 ? "in a mesh of " + modelData.members : "in no mesh")
-                    }
-                    Button {
-                        text: modelData.suggest === "join" ? "Join Its Mesh" : "Add"
-                        onClicked: backend.decideMesh(modelData.suggest === "join" ? { join: modelData.address } : { add: modelData.address },
-                                                      function (error) { page.machineProblem = error })
-                    }
-                }
-            }
-            Label {
-                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                visible: text !== ""
-                text: backend.mesh.discoveryProblem || ""
-            }
-            // Put away with Not Now or Ignore: either can be allowed after all, here or on any machine of the mesh.
-            Label {
-                width: parent.width; topPadding: 6
-                visible: page.putAway.length > 0
-                text: "Not let in"; font.pixelSize: Look.px(12); font.bold: true; opacity: Look.dim(0.75)
-            }
-            Repeater {
-                model: page.putAway
-                RowLayout {
-                    width: parent.width
-                    spacing: 6
-                    Label { text: modelData.name; Layout.minimumWidth: implicitWidth }
-                    Label {
-                        Layout.fillWidth: true; elide: Text.ElideRight; horizontalAlignment: Text.AlignRight
-                        font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                        text: (modelData.ignored ? "Ignored" : "Not now") + (modelData.address ? "  ·  " + modelData.address : "")
-                    }
-                    Button { text: "Allow After All"; flat: true; onClicked: backend.decideMesh({ allow: modelData.id }, function (error) { page.machineProblem = error }) }
-                }
+                Button { text: "Open Mesh"; onClicked: page.meshRequested() }
             }
         }
 

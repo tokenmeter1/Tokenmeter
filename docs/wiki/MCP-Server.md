@@ -26,7 +26,7 @@ Each tool's name, short description and arguments are sent with every prompt: ab
 The agent starts `tokenmeter mcp`, which passes each message to the running Tokenmeter.
 
 - **Linux**: the installer puts `tokenmeter` in `~/.local/bin`, and the service is always running. With the Flatpak, the command is `flatpak run --command=tokenmeter io.github.tokenmeter1.tokenmeter mcp`.
-- **macOS**: link the command first (see [Install on macOS](Install-macOS.md#the-tokenmeter-command)), and switch on Settings › Machines and Sharing › **Status Endpoint**. The MCP server is part of the status endpoint and answers this Mac only, even when other machines may read the endpoint.
+- **macOS**: link the command first (see [Install on macOS](Install-macOS.md#the-tokenmeter-command)), and switch on Settings › Network › **Status Endpoint**. The MCP server is part of the status endpoint and answers this Mac only, even when other machines may read the endpoint.
 
 If the agent can't find `tokenmeter` on its path, use the full path: `~/.local/bin/tokenmeter` on Linux, `/Applications/Tokenmeter.app/Contents/MacOS/Tokenmeter` on a Mac.
 
