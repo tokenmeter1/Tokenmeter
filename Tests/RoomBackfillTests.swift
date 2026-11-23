@@ -150,5 +150,48 @@ extension Tests {
         let without = FleetStore.combined(own: [day: usage(9_000)], ownServers: ownServers,
                                           others: [FleetStore.Shared(history: studio, twice: ["localhost:8000": [day]], names: names)])
         equal(without[day]?.prompt, 10_000, "without it Studio's fuller count stands, as before")
+
+        // MARK: The recording file, read without decoding all of it.
+        func lines(_ frames: [RoomFrame]) -> Data {
+            var data = Data()
+            for frame in frames {
+                data.append(try! StatusReport.encoder.encode(frame))
+                data.append(UInt8(ascii: "\n"))
+            }
+            return data
+        }
+        let saved = [frame(0, start: true), frame(5), frame(10), frame(15, start: true), frame(20)]
+        let file = lines(saved)
+        let parser = ISO8601DateFormatter()
+        equal(file.split(separator: UInt8(ascii: "\n")).map { RoomRecorder.time(of: $0, parser) }, saved.map(\.at),
+              "each line's time is read from its start")
+        equal(RoomRecorder.stamps(in: file), saved.map { RoomStamp(at: $0.at, start: $0.start == true) },
+              "the stamps carry the starts without decoding the frames")
+        equal(RoomBackfill.downtime(RoomRecorder.stamps(in: file)), RoomBackfill.downtime(saved), "downtime from the stamps alone")
+        equal(RoomRecorder.frames(in: file, from: at(12)).map(\.at), [at(10), at(15), at(20)],
+              "from a moment on: the frames after it and the one standing at it")
+        equal(RoomRecorder.frames(in: file, from: at(10)).map(\.at), [at(5), at(10), at(15), at(20)],
+              "a frame exactly at the moment, with the one before it")
+        equal(RoomRecorder.frames(in: file, from: nil), saved, "every frame without a moment")
+        equal(RoomRecorder.frames(in: file, from: at(-60)), saved, "a moment before them all")
+        // Cutting back: the old ones at the front go, then enough more to keep the limit.
+        let keepAll = RoomRecorder.keptStart(file, earliest: at(-1), limit: 10)
+        equal(keepAll, file.startIndex, "nothing to drop")
+        let byAge = RoomRecorder.keptStart(file, earliest: at(8), limit: 10)!
+        equal(StatusReport.decoder.decode2(Data(file[byAge...])), Array(saved.suffix(3)), "frames older than the earliest go")
+        let byCount = RoomRecorder.keptStart(file, earliest: at(-1), limit: 2)!
+        equal(StatusReport.decoder.decode2(Data(file[byCount...])), Array(saved.suffix(2)), "over the limit, the oldest go")
+        var broken = Data("not a frame\n".utf8)
+        broken.append(file)
+        equal(RoomRecorder.keptStart(broken, earliest: at(-1), limit: 10), broken.index(broken.startIndex, offsetBy: 12),
+              "an unreadable line at the front goes too")
+        equal(RoomRecorder.keptStart(Data(), earliest: at(0), limit: 10), nil, "an empty file")
+    }
+}
+
+private extension JSONDecoder {
+    /// The frames of saved lines, for the checks.
+    func decode2(_ data: Data) -> [RoomFrame] {
+        data.split(separator: UInt8(ascii: "\n")).compactMap { try? decode(RoomFrame.self, from: Data($0)) }
     }
 }
