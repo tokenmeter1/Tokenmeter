@@ -7,8 +7,9 @@ import Glibc
 /// A computer with an NVIDIA card is read only through NVIDIA's own tools: its management library (NVML, which
 /// the driver installs as libnvidia-ml.so.1) and, without it, `nvidia-smi`. The processor's integrated graphics
 /// are then left out, even when NVIDIA's tools fail to answer for a moment: what was last read stands in, and
-/// failing that only the card's name is shown. Without an NVIDIA card, AMD and other drivers are read from sysfs,
-/// and integrated graphics (an AMD APU's or Intel's) are left out whenever a discrete card reports too.
+/// failing that only the card's name is shown. AMD's cards are read from sysfs and Intel's from their drivers'
+/// own files (LinuxIntelGPU.swift), next to any NVIDIA card, and integrated graphics (an AMD APU's or Intel's)
+/// are left out whenever a discrete card reports too.
 ///
 /// For tests, `TOKENMETER_HW_ROOT` puts a folder in front of /sys and /proc, `TOKENMETER_NVIDIA_SMI` names the
 /// nvidia-smi to run and `TOKENMETER_NVML` the library to load ("none" for neither).
@@ -47,6 +48,14 @@ extension LinuxSystem {
         return reading
     }
 
+    /// The share of an NVIDIA card's time each process took lately, 0 to 100, from NVIDIA's library at the last
+    /// `gpu()` reading; empty without it.
+    static var gpuBusyByProcess: [Int32: Double] {
+        GPUReader.lock.lock()
+        defer { GPUReader.lock.unlock() }
+        return GPUReader.lastProcessBusy
+    }
+
     /// Graphics card memory each process holds, in GB, from `nvidia-smi`; empty without an NVIDIA card.
     static func gpuMemoryByProcess() -> [Int32: Double] {
         guard let smi = GPUReader.nvidiaSMI,
@@ -63,7 +72,7 @@ extension LinuxSystem {
 }
 
 /// One card's figures, before they're put together.
-private struct CardReading {
+struct CardReading {
     var utilization: Double?
     var usedGB: Double?
     var totalGB: Double?
@@ -76,11 +85,26 @@ private struct CardReading {
     var coreKind: String?
     /// "NVIDIA", "AMD", "Intel", or nil.
     var vendor: String?
+    /// The memory controller's load, the power limit in force and the card's own, where it slows down for heat,
+    /// why it is held back now, its slot, what crosses the slot, its memory errors and its fan's turns a minute
+    /// (`MachineStats.GPUCard`).
+    var memoryBusy: Double?
+    var powerLimit: Double?
+    var powerDefault: Double?
+    var slowdown: Double?
+    var held: [String]?
+    var link: MachineStats.GPUCard.Link?
+    var busReceivedMBs: Double?
+    var busSentMBs: Double?
+    var errorsCorrected: Int?
+    var errorsUncorrected: Int?
+    var fanRPM: Double?
 }
 
 enum GPUReader {
     static let lock = NSLock()
     static var lastWatts: Double?
+    static var lastProcessBusy: [Int32: Double] = [:]
 
     private static let environment = ProcessInfo.processInfo.environment
     private static let root = environment["TOKENMETER_HW_ROOT"] ?? ""
@@ -98,12 +122,16 @@ enum GPUReader {
 
         // AMD and other drivers that publish their load or memory in sysfs, read next to any NVIDIA card so a
         // machine with both shows both. Integrated graphics are left out next to a discrete card, NVIDIA's too.
+        // What each program does on AMD's and Intel's cards, read once for all of them. Not for integrated
+        // graphics that are about to be left out next to an NVIDIA card.
+        if cards.contains(where: { $0.vendor != nvidiaVendor && !($0.integrated && hasNVIDIA) }) { DRMClients.shared.sample() }
         var reporting = cards.filter { $0.vendor != nvidiaVendor }.compactMap { card in sysfsReading(card).map { (card, $0) } }
         if hasNVIDIA || reporting.contains(where: { !$0.0.integrated }) { reporting.removeAll { $0.0.integrated } }
         let others = reporting.map(\.1)
 
         if hasNVIDIA || nvidiaSMI != nil || NVML.shared != nil {
             let fromLibrary = NVML.shared?.read().flatMap { $0.isEmpty ? nil : $0 }
+            lastProcessBusy = fromLibrary == nil ? [:] : NVML.shared?.processBusy ?? [:]
             if let readings = fromLibrary ?? smiReadings(), !readings.isEmpty {
                 lastNVIDIA = (readings, Date())
                 return nvidia(readings, with: others)
@@ -206,7 +234,16 @@ enum GPUReader {
                 name: card.name, vendor: card.vendor, percent: card.utilization, memoryUsedGB: card.usedGB, memoryTotalGB: card.totalGB,
                 temperature: card.temperature.flatMap { $0 > 0 && $0 < 150 ? $0 : nil },
                 fanPercent: card.fan.flatMap { $0 >= 0 && $0 <= 100 ? $0 : nil },
-                cores: card.cores.flatMap { $0 > 0 ? $0 : nil }, coreKind: card.cores.flatMap { $0 > 0 ? card.coreKind : nil }))
+                cores: card.cores.flatMap { $0 > 0 ? $0 : nil }, coreKind: card.cores.flatMap { $0 > 0 ? card.coreKind : nil },
+                watts: card.watts.flatMap { $0 >= 0 && $0 < 5000 ? $0 : nil },
+                powerLimitWatts: card.powerLimit.flatMap { $0 > 0 && $0 < 5000 ? $0 : nil },
+                powerDefaultWatts: card.powerDefault.flatMap { $0 > 0 && $0 < 5000 ? $0 : nil },
+                mhz: card.mhz.flatMap { $0 > 0 ? $0 : nil },
+                memoryBusyPercent: card.memoryBusy.flatMap { $0 >= 0 && $0 <= 100 ? $0 : nil },
+                slowdownTemperature: card.slowdown.flatMap { $0 > 0 && $0 < 150 ? $0 : nil },
+                held: card.held, link: card.link, busReceivedMBs: card.busReceivedMBs, busSentMBs: card.busSentMBs,
+                memoryErrorsCorrected: card.errorsCorrected, memoryErrorsUncorrected: card.errorsUncorrected,
+                fanRPM: card.fanRPM.flatMap { $0 >= 0 && $0 < 30_000 ? $0 : nil }))
         }
         reading.name = joinedName(cards.compactMap(\.name))
         return reading
@@ -234,28 +271,75 @@ enum GPUReader {
         return (usual + onPath).first { FileManager.default.isExecutableFile(atPath: $0) }
     }()
 
+    /// What nvidia-smi is asked beyond the first seven figures, most first: a driver that doesn't know a name
+    /// refuses the whole question, so the next shorter one is asked, and the one that worked is remembered.
+    /// (The reasons a card is held back were renamed from "throttle" to "event" reasons.)
+    private static let smiBase = "utilization.gpu,memory.used,memory.total,power.draw,temperature.gpu,clocks.gr,fan.speed"
+    private static let smiMore = "utilization.memory,power.limit,power.default_limit,pcie.link.gen.current,pcie.link.gen.max,"
+        + "pcie.link.width.current,pcie.link.width.max"
+    private static let smiQuestions: [(fields: String, count: Int)] = [
+        ("\(smiBase),\(smiMore),clocks_event_reasons.active,name", 16),
+        ("\(smiBase),\(smiMore),clocks_throttle_reasons.active,name", 16),
+        ("\(smiBase),name", 8)
+    ]
+    private static var smiQuestion = 0
+
     private static func smiReadings() -> [CardReading]? {
-        guard let smi = nvidiaSMI,
-              let result = try? Kapitsa.runSync(smi, ["--query-gpu=utilization.gpu,memory.used,memory.total,power.draw,temperature.gpu,clocks.gr,fan.speed,name",
-                                                      "--format=csv,noheader,nounits"], timeout: 6),
-              result.code == 0 else { return nil }
+        guard let smi = nvidiaSMI else { return nil }
+        while smiQuestion < smiQuestions.count {
+            let question = smiQuestions[smiQuestion]
+            let result = try? Kapitsa.runSync(smi, ["--query-gpu=\(question.fields)", "--format=csv,noheader,nounits"], timeout: 6)
+            if let result, result.code == 0, let cards = smiCards(result.output, count: question.count) { return cards }
+            // The shortest question failing means nvidia-smi itself doesn't answer, which may pass.
+            if smiQuestion == smiQuestions.count - 1 { return nil }
+            smiQuestion += 1
+        }
+        return nil
+    }
+
+    /// nvidia-smi's lines as cards; nil when a line hasn't the `count` figures asked for.
+    private static func smiCards(_ output: String, count: Int) -> [CardReading]? {
         var cards: [CardReading] = []
-        for line in result.output.split(separator: "\n") {
-            let fields = line.split(separator: ",", maxSplits: 7).map { $0.trimmingCharacters(in: .whitespaces) }
-            guard fields.count == 8 else { continue }
+        for line in output.split(separator: "\n") {
+            let fields = line.split(separator: ",", maxSplits: count - 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard fields.count == count else { return nil }
             // Memory is in MiB, power in watts, the clock in MHz, the fan in percent ("[N/A]" where the card
             // doesn't say).
-            let card = CardReading(utilization: Double(fields[0]), usedGB: Double(fields[1]).map { $0 / 1024 },
-                                   totalGB: Double(fields[2]).map { $0 / 1024 }, name: fields[7], watts: Double(fields[3]),
+            var card = CardReading(utilization: Double(fields[0]), usedGB: Double(fields[1]).map { $0 / 1024 },
+                                   totalGB: Double(fields[2]).map { $0 / 1024 }, name: fields[count - 1], watts: Double(fields[3]),
                                    temperature: Double(fields[4]), mhz: Double(fields[5]), fan: Double(fields[6]), vendor: "NVIDIA")
+            if count >= 16 {
+                card.memoryBusy = Double(fields[7])
+                card.powerLimit = Double(fields[8])
+                card.powerDefault = Double(fields[9])
+                if let generation = Int(fields[10]), let width = Int(fields[12]), generation > 0, width > 0 {
+                    card.link = MachineStats.GPUCard.Link(generation: generation, width: width, maxGeneration: Int(fields[11]), maxWidth: Int(fields[13]))
+                }
+                // "0x0000000000000004": the reasons as bits.
+                if fields[14].hasPrefix("0x"), let bits = UInt64(fields[14].dropFirst(2), radix: 16) { card.held = nvidiaHeld(bits) }
+            }
             if card.utilization != nil || card.usedGB != nil { cards.append(card) }
         }
         return cards
     }
 
+    /// NVIDIA's reasons for running under the full clock, from the bits its library and nvidia-smi give
+    /// (nvmlClocksThrottleReasons). An idle card and a clock the display asked for hold nothing back.
+    static func nvidiaHeld(_ bits: UInt64) -> [String] {
+        var reasons: [String] = []
+        if bits & 0x60 != 0 { reasons.append("heat") }          // software or hardware thermal slowdown
+        if bits & 0x04 != 0 { reasons.append("power") }         // the power limit
+        if bits & 0x80 != 0 { reasons.append("brake") }         // the power supply's brake signal
+        if bits & 0x08 != 0 { reasons.append("hardware") }      // the card's own slowdown
+        if bits & 0x12 != 0 { reasons.append("setting") }       // a clock an application set, or sync boost
+        return reasons
+    }
+
     // MARK: sysfs
 
     private struct DRMCard {
+        /// The card's folder under /sys/class/drm, and its PCI device.
+        let node: String
         let device: String
         let vendor: String
         /// The processor's own graphics: Intel's at PCI 00:02.0, or an AMD APU's, whose memory is a share of the
@@ -281,13 +365,15 @@ enum GPUReader {
                 && !FileManager.default.fileExists(atPath: "\(device)/mem_info_vram_vendor")
             default: integrated = false
             }
-            cards.append(DRMCard(device: device, vendor: vendor, integrated: integrated))
+            cards.append(DRMCard(node: "\(drm)/\(card)", device: device, vendor: vendor, integrated: integrated))
         }
         return cards
     }
 
     private static func sysfsReading(_ card: DRMCard) -> CardReading? {
         let device = card.device
+        // Intel's drivers keep their figures in files of their own (LinuxIntelGPU.swift).
+        if card.vendor == "0x8086" { return IntelGPU.reading(node: card.node, device: device, integrated: card.integrated, root: root) }
         func number(_ file: String) -> Double? { trimmed(text("\(device)/\(file)")).flatMap(Double.init) }
         let busy = number("gpu_busy_percent")
         let used = number("mem_info_vram_used").map { $0 / 1_073_741_824 }
@@ -295,17 +381,39 @@ enum GPUReader {
         // The card's power sensor, in microwatts: the average where the driver keeps one, else the reading now.
         // Its sensors: temperature in millidegrees, the graphics clock in Hz, the fan as 0 to 255.
         var watts: Double?, temperature: Double?, mhz: Double?, fan: Double?
+        // Its power limit and the one it shipped with, in microwatts; the hottest of its sensors (edge, junction,
+        // memory) against the temperature the driver starts slowing it at; the fan's turns a minute.
+        var limit: Double?, shipped: Double?, hottest: Double?, critical: Double?, rpm: Double?
         for sensor in folder("\(device)/hwmon") {
             if watts == nil { watts = (number("hwmon/\(sensor)/power1_average") ?? number("hwmon/\(sensor)/power1_input")).map { $0 / 1_000_000 } }
             if temperature == nil { temperature = number("hwmon/\(sensor)/temp1_input").map { $0 / 1000 } }
             if mhz == nil { mhz = number("hwmon/\(sensor)/freq1_input").map { $0 / 1_000_000 } }
             if fan == nil, let pwm = number("hwmon/\(sensor)/pwm1") { fan = pwm / 255 * 100 }
+            if limit == nil { limit = number("hwmon/\(sensor)/power1_cap").flatMap { $0 > 0 ? $0 / 1_000_000 : nil } }
+            if shipped == nil { shipped = number("hwmon/\(sensor)/power1_cap_default").flatMap { $0 > 0 ? $0 / 1_000_000 : nil } }
+            if rpm == nil { rpm = number("hwmon/\(sensor)/fan1_input") }
+            for index in 1...3 {
+                guard let now = number("hwmon/\(sensor)/temp\(index)_input").map({ $0 / 1000 }), now > 0, now < 150 else { continue }
+                // How close this sensor is to its own limit decides which one counts.
+                guard let most = number("hwmon/\(sensor)/temp\(index)_crit").map({ $0 / 1000 }), most > 0, most < 150 else { continue }
+                if critical == nil || most - now < critical! - hottest! { hottest = now; critical = most }
+            }
+        }
+        // amdgpu doesn't say why a card is held back, so it is read off the figures: at its power limit, or within
+        // two degrees of where it slows down. Said only where the card gives the limit or the temperature.
+        var held: [String]?
+        if limit != nil || critical != nil {
+            held = []
+            if let hottest, let critical, hottest >= critical - 2 { held?.append("heat") }
+            if let watts, let limit, watts >= limit * 0.97 { held?.append("power") }
         }
         let cores = computeUnits(device)
         return CardReading(utilization: busy, usedGB: used, totalGB: number("mem_info_vram_total").map { $0 / 1_073_741_824 },
                            name: trimmed(text("\(device)/product_name")), watts: watts,
                            temperature: temperature, mhz: mhz, fan: fan, cores: cores, coreKind: cores == nil ? nil : "CU",
-                           vendor: card.vendor == "0x1002" ? "AMD" : card.vendor == "0x8086" ? "Intel" : nil)
+                           vendor: card.vendor == "0x1002" ? "AMD" : card.vendor == "0x8086" ? "Intel" : nil,
+                           memoryBusy: number("mem_busy_percent"), powerLimit: limit, powerDefault: shipped, slowdown: critical,
+                           held: held, link: PCISlot.link(of: device), fanRPM: rpm)
     }
 
     /// An AMD card's compute units, from the ROCm (KFD) topology: the node whose render minor is the card's
@@ -408,8 +516,28 @@ private final class NVML {
     private typealias Value = @convention(c) (OpaquePointer?, UnsafeMutablePointer<UInt32>) -> Int32
     private typealias Kind = @convention(c) (OpaquePointer?, UInt32, UnsafeMutablePointer<UInt32>) -> Int32
 
+    private typealias Errors = @convention(c) (OpaquePointer?, UInt32, UInt32, UnsafeMutablePointer<UInt64>) -> Int32
+
     private let count: Count, handle: Handle, memory: Memory, utilization: Utilization, name: Name
     private let temperature: Kind?, clock: Kind?, power: Value?, fan: Value?
+    /// Why the clock is held (bits), the power limit in force and the card's own (milliwatts), the temperature
+    /// limits, the energy drawn since the driver loaded (millijoules), the slot, what crosses it (KB a second)
+    /// and the memory errors counted.
+    private let reasons: Memory?, powerLimit: Value?, powerDefault: Value?, threshold: Kind?, energy: Memory?
+    private let linkGeneration: Value?, linkWidth: Value?, linkMaxGeneration: Value?, linkMaxWidth: Value?
+    private let throughput: Kind?, errors: Errors?
+    /// Each card's energy counter at the last reading, to work the watts out from.
+    private var drawn: [UInt32: (millijoules: UInt64, at: Date)] = [:]
+    /// What crossed each card's slot when last asked. Asking takes NVIDIA's library 20 ms a direction (it counts
+    /// for that long), so it is asked every `busEvery` seconds.
+    private var bus: [UInt32: (received: Double?, sent: Double?, at: Date)] = [:]
+    private static let busEvery: TimeInterval = 10
+    /// nvmlProcessUtilizationSample_t is 32 bytes: the process at 0, the sample's time in microseconds at 8, then
+    /// the share of the card's time it took (at 16), of its memory controller's, its encoder's and its decoder's.
+    private typealias Samples = @convention(c) (OpaquePointer?, UnsafeMutableRawPointer?, UnsafeMutablePointer<UInt32>, UInt64) -> Int32
+    private let samples: Samples?
+    /// The share of the cards' time each process took, as of the last `read()`.
+    private(set) var processBusy: [Int32: Double] = [:]
 
     private init?() {
         let override = ProcessInfo.processInfo.environment["TOKENMETER_NVML"]
@@ -431,6 +559,43 @@ private final class NVML {
         clock = symbol("nvmlDeviceGetClockInfo", Kind.self)
         power = symbol("nvmlDeviceGetPowerUsage", Value.self)
         fan = symbol("nvmlDeviceGetFanSpeed", Value.self)
+        // Renamed from "throttle" to "event" reasons; newer libraries keep both.
+        reasons = symbol("nvmlDeviceGetCurrentClocksEventReasons", Memory.self) ?? symbol("nvmlDeviceGetCurrentClocksThrottleReasons", Memory.self)
+        powerLimit = symbol("nvmlDeviceGetEnforcedPowerLimit", Value.self)
+        powerDefault = symbol("nvmlDeviceGetPowerManagementDefaultLimit", Value.self)
+        threshold = symbol("nvmlDeviceGetTemperatureThreshold", Kind.self)
+        energy = symbol("nvmlDeviceGetTotalEnergyConsumption", Memory.self)
+        linkGeneration = symbol("nvmlDeviceGetCurrPcieLinkGeneration", Value.self)
+        linkWidth = symbol("nvmlDeviceGetCurrPcieLinkWidth", Value.self)
+        linkMaxGeneration = symbol("nvmlDeviceGetMaxPcieLinkGeneration", Value.self)
+        linkMaxWidth = symbol("nvmlDeviceGetMaxPcieLinkWidth", Value.self)
+        throughput = symbol("nvmlDeviceGetPcieThroughput", Kind.self)
+        errors = symbol("nvmlDeviceGetTotalEccErrors", Errors.self)
+        samples = symbol("nvmlDeviceGetProcessUtilization", Samples.self)
+    }
+
+    /// Adds what each process took of one card's time lately. The library keeps a short list of samples a
+    /// process; the newest of each counts, and only if it is from the last ten seconds of the list.
+    private func addProcesses(_ device: OpaquePointer?, to table: inout [Int32: Double]) {
+        guard let samples else { return }
+        var count: UInt32 = 0
+        // Asked with no room first: the answer is how many samples there are (NVML_ERROR_INSUFFICIENT_SIZE is 7).
+        guard samples(device, nil, &count, 0) == 7, count > 0, count < 4096 else { return }
+        count += 8
+        let buffer = UnsafeMutableRawPointer.allocate(byteCount: Int(count) * 32, alignment: 8)
+        defer { buffer.deallocate() }
+        guard samples(device, buffer, &count, 0) == 0 else { return }
+        var newest: [Int32: (at: UInt64, share: Double)] = [:]
+        for index in 0..<Int(count) {
+            let pid = Int32(truncatingIfNeeded: buffer.load(fromByteOffset: index * 32, as: UInt32.self))
+            let at = buffer.load(fromByteOffset: index * 32 + 8, as: UInt64.self)
+            let share = Double(buffer.load(fromByteOffset: index * 32 + 16, as: UInt32.self))
+            if pid > 0, share <= 100, at >= (newest[pid]?.at ?? 0) { newest[pid] = (at, share) }
+        }
+        let latest = newest.values.map(\.at).max() ?? 0
+        for (pid, sample) in newest where latest - sample.at <= 10_000_000 {
+            table[pid] = min(100, (table[pid] ?? 0) + sample.share)
+        }
     }
 
     /// Each card's figures; nil when the library stops answering (as after a driver update without a restart).
@@ -438,9 +603,12 @@ private final class NVML {
         var devices: UInt32 = 0
         guard count(&devices) == 0 else { return nil }
         var cards: [CardReading] = []
+        var busy: [Int32: Double] = [:]
+        defer { processBusy = busy }
         for index in 0..<devices {
             var device: OpaquePointer?
             guard handle(index, &device) == 0 else { continue }
+            addProcesses(device, to: &busy)
             var card = CardReading(vendor: "NVIDIA")
             // nvmlMemory_t: total, free, used, in bytes.
             var bytes = [UInt64](repeating: 0, count: 3)
@@ -461,9 +629,108 @@ private final class NVML {
             if let clock, clock(device, 0, &value) == 0 { card.mhz = Double(value) }
             if let power, power(device, &value) == 0 { card.watts = Double(value) / 1000 }
             if let fan, fan(device, &value) == 0 { card.fan = Double(value) }
+            if rates[1] <= 100, card.utilization != nil { card.memoryBusy = Double(rates[1]) }
+            more(&card, index: index, device: device)
             if card.utilization != nil || card.usedGB != nil { cards.append(card) }
         }
         return cards
+    }
+
+    /// What a card says beyond its load and memory. Each call a card or an older library doesn't know is skipped.
+    private func more(_ card: inout CardReading, index: UInt32, device: OpaquePointer?) {
+        let now = Date()
+        var value: UInt32 = 0, wide: UInt64 = 0
+        if let reasons, reasons(device, &wide) == 0 { card.held = GPUReader.nvidiaHeld(wide) }
+        if let powerLimit, powerLimit(device, &value) == 0, value > 0 { card.powerLimit = Double(value) / 1000 }
+        if let powerDefault, powerDefault(device, &value) == 0, value > 0 { card.powerDefault = Double(value) / 1000 }
+        // NVML_TEMPERATURE_THRESHOLD_SLOWDOWN is 1.
+        if let threshold, threshold(device, 1, &value) == 0, value > 0 { card.slowdown = Double(value) }
+        // The energy counter gives the watts drawn since the last reading exactly, where the power reading is one
+        // moment's. Kept only when the two readings are far enough apart and the answer is one a card could draw.
+        if let energy, energy(device, &wide) == 0, wide > 0 {
+            if let before = drawn[index], wide >= before.millijoules, now.timeIntervalSince(before.at) >= 0.5,
+               now.timeIntervalSince(before.at) < 120 {
+                let watts = Double(wide - before.millijoules) / 1000 / now.timeIntervalSince(before.at)
+                if watts < 2000 { card.watts = watts }
+            }
+            drawn[index] = (wide, now)
+        }
+        var generation: UInt32 = 0, width: UInt32 = 0
+        if let linkGeneration, let linkWidth, linkGeneration(device, &generation) == 0, linkWidth(device, &width) == 0, generation > 0, width > 0 {
+            var link = MachineStats.GPUCard.Link(generation: Int(generation), width: Int(width))
+            if let linkMaxGeneration, linkMaxGeneration(device, &value) == 0, value > 0 { link.maxGeneration = Int(value) }
+            if let linkMaxWidth, linkMaxWidth(device, &value) == 0, value > 0 { link.maxWidth = Int(value) }
+            card.link = link
+        }
+        if let throughput {
+            if bus[index] == nil || now.timeIntervalSince(bus[index]!.at) >= Self.busEvery {
+                // NVML_PCIE_UTIL_TX_BYTES is 0 (what the card sends), RX_BYTES is 1 (what it receives).
+                var sample: (received: Double?, sent: Double?, at: Date) = (nil, nil, now)
+                if throughput(device, 1, &value) == 0 { sample.received = Double(value) / 1000 }
+                if throughput(device, 0, &value) == 0 { sample.sent = Double(value) / 1000 }
+                bus[index] = sample
+            }
+            card.busReceivedMBs = bus[index]?.received
+            card.busSentMBs = bus[index]?.sent
+        }
+        // NVML_MEMORY_ERROR_TYPE_CORRECTED is 0, UNCORRECTED 1; NVML_VOLATILE_ECC (since the driver loaded) is 0.
+        if let errors {
+            if errors(device, 0, 0, &wide) == 0 { card.errorsCorrected = Int(clamping: wide) }
+            if errors(device, 1, 0, &wide) == 0 { card.errorsUncorrected = Int(clamping: wide) }
+        }
+    }
+}
+
+/// A card's PCIe slot, from sysfs: the generation and lanes in use and the most the card and the slot could do.
+enum PCISlot {
+    /// `device` is the card's folder (a link under /sys/class/drm/cardN/device, or the PCI device itself).
+    ///
+    /// AMD's and Intel's cards sit behind a small switch of their own, and the card's own entry then reports the
+    /// link inside the card (always full, or on Intel's a placeholder), so the link that counts is the one at the
+    /// top of the card: the outermost bridge of the same maker that isn't the computer's own port.
+    static func link(of device: String) -> MachineStats.GPUCard.Link? {
+        guard var path = realpath(device, nil).map({ pointer -> String in defer { free(pointer) }; return String(cString: pointer) }) else { return nil }
+        let vendor = value("\(path)/vendor")
+        while true {
+            let parent = (path as NSString).deletingLastPathComponent, above = (parent as NSString).deletingLastPathComponent
+            guard isAddress((parent as NSString).lastPathComponent), isAddress((above as NSString).lastPathComponent),
+                  vendor != nil, value("\(parent)/vendor") == vendor else { break }
+            path = parent
+        }
+        guard let generation = step(value("\(path)/current_link_speed")), let width = value("\(path)/current_link_width").flatMap({ Int($0) }),
+              width > 0 else { return nil }
+        var link = MachineStats.GPUCard.Link(generation: generation, width: width)
+        // The most it could do: what this end can, and no more than the port it is plugged into can.
+        let port = (path as NSString).deletingLastPathComponent
+        let generations = [step(value("\(path)/max_link_speed")), step(value("\(port)/max_link_speed"))].compactMap { $0 }
+        let widths = [value("\(path)/max_link_width"), value("\(port)/max_link_width")].compactMap { $0.flatMap { Int($0) } }.filter { $0 > 0 }
+        link.maxGeneration = generations.min().map { max($0, generation) }
+        link.maxWidth = widths.min().map { max($0, width) }
+        return link
+    }
+
+    /// "16.0 GT/s PCIe" is generation 4: each generation doubles the one before, from 2.5.
+    static func step(_ speed: String?) -> Int? {
+        guard let speed, let rate = Double(speed.split(separator: " ").first ?? "") else { return nil }
+        switch rate {
+        case 2..<3: return 1
+        case 5..<6: return 2
+        case 8..<9: return 3
+        case 16..<17: return 4
+        case 32..<33: return 5
+        case 64..<65: return 6
+        default: return nil
+        }
+    }
+
+    /// "0000:03:00.0".
+    private static func isAddress(_ name: String) -> Bool {
+        name.range(of: #"^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-9a-f]$"#, options: .regularExpression) != nil
+    }
+
+    private static func value(_ path: String) -> String? {
+        guard let text = SystemFile.text(path)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
     }
 }
 #endif

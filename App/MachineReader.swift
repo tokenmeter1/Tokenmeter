@@ -20,6 +20,13 @@ final class MachineReader: @unchecked Sendable {
     private var network: (received: Double, sent: Double, at: Date)?
     /// What doesn't change while the machine runs, read once.
     private var fixed: MachineStats.Info?
+    #if os(Linux)
+    /// Paging, clocks, disks, fans and error counts (LinuxExtras.swift).
+    private let extras = LinuxExtras()
+    #else
+    /// The pages swapped in and out and read back from disk as of the last read.
+    private var pages: (swappedIn: Double, swappedOut: Double, readBack: Double, at: Date)?
+    #endif
 
     /// `servers` are the inference servers on this machine, by port, for the process table.
     func read(gpu: GPUStats.Reading, servers: [(port: Int, server: String)] = []) -> MachineStats {
@@ -46,6 +53,25 @@ final class MachineReader: @unchecked Sendable {
         if stats.thermals.gpu == nil { stats.thermals.gpu = gpu.temperature }
         stats.disk = diskStats(now)
         stats.network = networkStats(now)
+        #if os(Linux)
+        extras.paging(into: &stats.memory, now: now)
+        extras.clocks(into: &stats.cpu, count: stats.cpu.cores.count, now: now)
+        stats.thermals.fans = extras.fans(now: now)
+        stats.disk?.drives = extras.drives(home: Self.home, now: now)
+        stats.health = extras.health(now: now)
+        #else
+        paging(into: &stats.memory, now: now)
+        // The clocks the cores and the graphics chip ran at, and the fans.
+        if let clocks = MacClocks.shared.read() {
+            if !clocks.cores.isEmpty {
+                stats.cpu.coreMHz = clocks.cores
+                stats.cpu.mhz = clocks.cores.reduce(0, +) / Double(clocks.cores.count)
+                stats.cpu.maxMHz = clocks.top
+            }
+            if let mhz = clocks.gpu, stats.gpu != nil { stats.gpu?.mhz = mhz }
+        }
+        stats.thermals.fans = MacSMC.shared.fans()
+        #endif
         stats.headroom = Self.headroom(memory: stats.memory, gpu: gpu)
         let processes = self.processes(servers, now: now)
         if !processes.isEmpty { stats.processes = processes }
@@ -89,9 +115,22 @@ final class MachineReader: @unchecked Sendable {
             guard let pid = listening[entry.port], pid > 0, !seen.contains(pid), let usage = SystemProcess.stats(pid) else { continue }
             seen.insert(pid)
             let name = SystemProcess.name(of: pid)
-            rows.append(MachineStats.Process(pid: Int(pid), name: name.isEmpty ? "process" : name, port: entry.port, server: entry.server,
-                                             cpu: usage.cpu.isFinite ? usage.cpu : 0, memoryGB: usage.memoryGB,
-                                             gpuMemoryGB: gpuByProcess?.table[pid]))
+            var row = MachineStats.Process(pid: Int(pid), name: name.isEmpty ? "process" : name, port: entry.port, server: entry.server,
+                                           cpu: usage.cpu.isFinite ? usage.cpu : 0, memoryGB: usage.memoryGB,
+                                           gpuMemoryGB: gpuByProcess?.table[pid])
+            #if os(Linux)
+            // NVIDIA's own figures first; AMD's and Intel's cards from the kernel's accounting, which also counts
+            // the programs the server started (a runner of its own).
+            row.gpuPercent = LinuxSystem.gpuBusyByProcess[pid]
+            if let clients = DRMClients.shared.process(pid) {
+                if row.gpuMemoryGB == nil, let memory = clients.memoryGB, memory > 0 { row.gpuMemoryGB = memory }
+                if row.gpuPercent == nil { row.gpuPercent = clients.busy }
+            }
+            extras.process(pid, into: &row, now: now)
+            #else
+            MacProcessIO.shared.fill(pid, into: &row, now: now)
+            #endif
+            rows.append(row)
         }
         return rows
     }
@@ -242,6 +281,27 @@ final class MachineReader: @unchecked Sendable {
 
     /// macOS doesn't publish the cores' clock without administrator rights.
     private static func clockMHz() -> Double? { nil }
+
+    /// Fills in the swap traffic and how often a second pages are read back from disk, from the kernel's counts
+    /// of pages swapped in and out and paged in since it started.
+    private func paging(into memory: inout MachineStats.Memory, now: Date) {
+        var stats = vm_statistics64()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size)
+        let status = withUnsafeMutablePointer(to: &stats) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count) }
+        }
+        guard status == KERN_SUCCESS else { return }
+        let swappedIn = Double(stats.swapins), swappedOut = Double(stats.swapouts), readBack = Double(stats.pageins)
+        if let before = pages, now.timeIntervalSince(before.at) > 0.2, swappedIn >= before.swappedIn, swappedOut >= before.swappedOut,
+           readBack >= before.readBack {
+            let seconds = now.timeIntervalSince(before.at)
+            let megabytes = Double(vm_kernel_page_size) / 1_000_000
+            memory.swapInMBs = (swappedIn - before.swappedIn) * megabytes / seconds
+            memory.swapOutMBs = (swappedOut - before.swappedOut) * megabytes / seconds
+            memory.majorFaults = (readBack - before.readBack) / seconds
+        }
+        pages = (swappedIn, swappedOut, readBack, now)
+    }
 
     private static func memory() -> MachineStats.Memory {
         var result = MachineStats.Memory()

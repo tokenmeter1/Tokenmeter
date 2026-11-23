@@ -90,7 +90,7 @@ extension Tests {
         equal(list.sessions.first?.source, "quiet", "the latest burst first")
         equal(list.hint, nil, "no hint when an agent reports")
         let quietOnly = XRay.list(replies: [], rows: rows, days: 1, now: t0.addingTimeInterval(7300))
-        expect(quietOnly.hint?.contains("Coding Agents") == true, "suggests an agent reporter")
+        expect(quietOnly.hint?.contains("Agents page") == true, "suggests an agent reporter")
         equal(XRay.quietBreak([]), 300, "at least five minutes of quiet")
 
         // Format 2: the agent reports its tasks, tools, retries and compactions.

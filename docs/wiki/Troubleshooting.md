@@ -52,13 +52,21 @@ Log out and back in so Plasma loads the new version.
 
 ## Linux: no GPU load
 
-Only NVIDIA (through its driver's `libnvidia-ml` library or `nvidia-smi`) and AMD (through `/sys/class/drm`) are read. On NVIDIA, check that `nvidia-smi` runs in your terminal. If the Servers page names your NVIDIA card but shows no load or memory, NVIDIA's tools are missing: on Fedora with RPM Fusion's driver, `sudo dnf install xorg-x11-drv-nvidia-cuda`; on Ubuntu, the `nvidia-utils` package that matches your driver.
+NVIDIA (through its driver's `libnvidia-ml` library or `nvidia-smi`), AMD (through `/sys/class/drm`) and Intel (through its drivers' files, see [Intel Arc](Intel-Arc.md)) are read. On NVIDIA, check that `nvidia-smi` runs in your terminal. If the Servers page names your NVIDIA card but shows no load or memory, NVIDIA's tools are missing: on Fedora with RPM Fusion's driver, `sudo dnf install xorg-x11-drv-nvidia-cuda`; on Ubuntu, the `nvidia-utils` package that matches your driver.
 
-Integrated graphics are never shown next to an NVIDIA card or a discrete AMD card.
+Integrated graphics are never shown next to an NVIDIA card or a discrete AMD or Intel card.
+
+On an Intel card the load is added up from your own programs on the card, so it reads low or 0% when the inference server runs as another user or in a container under one. The card's clock, power and reasons are still right.
+
+If a figure looks wrong on any card, `scripts/gpu-report.sh` writes what Tokenmeter reads into one file to attach to an issue.
 
 ## Linux: a server has no CPU and RAM line
 
 The service sees only your own processes. A server run by another user, or in a container, shows without it.
+
+## Linux: no fans, disk temperature or memory errors under More From This Machine
+
+Each group shows only what the kernel has a file for. Fans need the motherboard's sensor module (run `sudo sensors-detect` from lm_sensors once and load what it finds). A SATA disk's temperature needs `sudo modprobe drivetemp`; NVMe disks need nothing. Memory errors show only with ECC memory and an EDAC driver. The processor clock is missing inside most virtual machines. The waits need a kernel with pressure stall information (`ls /proc/pressure`).
 
 ## Linux: no Power figure, or GPU only
 
