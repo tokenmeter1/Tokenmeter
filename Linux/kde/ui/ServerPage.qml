@@ -47,6 +47,8 @@ Flickable {
     readonly property var gpu: stats && stats.gpu ? stats.gpu : null
     // Each graphics card's own figures in words (power limit, slot, what holds it back), as the service worded them.
     readonly property var cardFacts: report && report.cards ? report.cards : []
+    // The rest of what the machine says, by group: clock policy, paging, each disk, fans, error counts.
+    readonly property var detailFacts: report && report.details ? report.details : []
     function toneColor(tone) { return tone === "bad" ? tones.red : tone === "warn" ? tones.amber : tone === "good" ? tones.green : palette.text }
     readonly property var memory: stats ? stats.memory : ({})
     readonly property var thermals: stats ? stats.thermals : ({})
@@ -970,6 +972,46 @@ Flickable {
             }
         }
 
+        // Clock policy, paging, each disk, the fans and the error counts, as the service worded them.
+        Card {
+            Layout.fillWidth: true
+            visible: page.live && page.detailFacts.length > 0
+            ColumnLayout {
+                width: parent.width; spacing: 10
+                Label { text: "More From This Machine"; font.bold: true; font.pixelSize: Look.px(14) }
+                Repeater {
+                    model: page.detailFacts
+                    ColumnLayout {
+                        id: detailGroup
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true; spacing: 8
+                        Rectangle {
+                            Layout.fillWidth: true; implicitHeight: 1; visible: detailGroup.index > 0
+                            color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.08)
+                        }
+                        Label { text: detailGroup.modelData.title; font.pixelSize: Look.px(12); font.weight: Font.DemiBold }
+                        Flow {
+                            Layout.fillWidth: true; spacing: 18
+                            Repeater {
+                                model: detailGroup.modelData.figures
+                                Stat {
+                                    id: detailFigure
+                                    required property var modelData
+                                    title: modelData.title; value: modelData.value; valueSize: 13
+                                    tint: page.toneColor(modelData.tone)
+                                    HoverHandler { id: detailFigureHover }
+                                    ToolTip.visible: detailFigureHover.hovered && !!detailFigure.modelData.help
+                                    ToolTip.delay: 400
+                                    ToolTip.text: detailFigure.modelData.help || ""
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // The inference servers on this machine, with their part of it.
         Card {
             Layout.fillWidth: true
@@ -1017,10 +1059,12 @@ Flickable {
                     visible: page.processes.length > 0
                     columns: [{ title: "Process", weight: 3 }, { title: "PID", weight: 1, right: true }, { title: "Port", weight: 1, right: true },
                               { title: "CPU", weight: 1, right: true }, { title: "Memory", weight: 1.3, right: true }, { title: "GPU", weight: 1, right: true },
-                              { title: "GPU Memory", weight: 1.3, right: true }]
+                              { title: "GPU Memory", weight: 1.3, right: true }, { title: "In Swap", weight: 1.2, right: true },
+                              { title: "Disk Read", weight: 1.3, right: true }]
                     rows: page.processes.map(function (p) {
                         return [p.name, String(p.pid), String(p.port), p.cpu.toFixed(0) + "%", page.gb(p.memoryGB),
-                                Format.has(p.gpuPercent) ? Math.round(p.gpuPercent) + "%" : "—", Format.has(p.gpuMemoryGB) ? page.gb(p.gpuMemoryGB) : "—"]
+                                Format.has(p.gpuPercent) ? Math.round(p.gpuPercent) + "%" : "—", Format.has(p.gpuMemoryGB) ? page.gb(p.gpuMemoryGB) : "—",
+                                Format.has(p.swapGB) ? page.gb(p.swapGB) : "—", Format.has(p.readMBs) ? page.rate(p.readMBs) : "—"]
                     })
                 }
             }

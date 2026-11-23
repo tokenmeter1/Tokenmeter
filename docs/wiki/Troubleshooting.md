@@ -64,6 +64,10 @@ If a figure looks wrong on any card, `scripts/gpu-report.sh` writes what Tokenme
 
 The service sees only your own processes. A server run by another user, or in a container, shows without it.
 
+## Linux: no fans, disk temperature or memory errors under More From This Machine
+
+Each group shows only what the kernel has a file for. Fans need the motherboard's sensor module (run `sudo sensors-detect` from lm_sensors once and load what it finds). A SATA disk's temperature needs `sudo modprobe drivetemp`; NVMe disks need nothing. Memory errors show only with ECC memory and an EDAC driver. The processor clock is missing inside most virtual machines. The waits need a kernel with pressure stall information (`ls /proc/pressure`).
+
 ## Linux: no Power figure, or GPU only
 
 See [Power readings](Power.md#opening-the-processors-counters).

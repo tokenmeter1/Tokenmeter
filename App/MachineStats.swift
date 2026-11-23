@@ -66,6 +66,25 @@ struct MachineStats: Codable, Equatable {
         var load: [Double]?
         /// The cores' average clock now, in MHz; left out where the system doesn't say (the Mac).
         var mhz: Double?
+        /// Each core's clock now, in MHz, in the order of `cores`, and the fastest any core may run.
+        var coreMHz: [Double]? = nil
+        var maxMHz: Double? = nil
+        /// How the system picks the clock (Linux): the frequency driver ("amd-pstate-epp", "intel_pstate",
+        /// "acpi-cpufreq"), its governor ("performance", "powersave", "schedutil") and, where the processor
+        /// takes a hint, the preference given to it ("performance", "balance_performance", "power").
+        var driver: String? = nil
+        var governor: String? = nil
+        var preference: String? = nil
+
+        /// Whether the clock is being held down to save power: a governor that pins the lowest clock, or a
+        /// power-saving hint to a processor that picks its own.
+        var savesPower: Bool {
+            guard let governor else { return false }
+            if preference == "power" { return true }
+            // With intel_pstate and amd-pstate in their own modes "powersave" still scales with the load.
+            let selfRun = driver.map { $0 == "intel_pstate" || $0.hasPrefix("amd-pstate") || $0 == "intel_cpufreq" } ?? false
+            return governor == "powersave" && !selfRun
+        }
     }
 
     struct GPU: Codable, Equatable {
@@ -172,6 +191,17 @@ struct MachineStats: Codable, Equatable {
         var swapTotalGB: Double?
         /// 1 normal, 2 elevated, 4 critical; 0 when unknown.
         var pressure = 0
+        /// Megabytes a second being read back from swap and written out to it now.
+        var swapInMBs: Double? = nil
+        var swapOutMBs: Double? = nil
+        /// Times a second a program had to wait for the disk to get a piece of its memory back (a model whose
+        /// file is no longer in memory, or was swapped out).
+        var majorFaults: Double? = nil
+        /// Share of the last ten seconds in which some program stood still waiting for memory, for a free
+        /// processor, and for the disk, 0 to 100 (Linux's pressure stall information).
+        var stallMemory: Double? = nil
+        var stallCPU: Double? = nil
+        var stallDisk: Double? = nil
     }
 
     struct Thermals: Codable, Equatable {
@@ -182,6 +212,13 @@ struct MachineStats: Codable, Equatable {
         var state: String?
         /// Whether the processor is being slowed down to cool it.
         var throttling: Bool?
+        /// The fans the machine reports, in turns a minute (graphics cards' own fans are with their cards).
+        var fans: [Fan]? = nil
+
+        struct Fan: Codable, Equatable {
+            var name: String
+            var rpm: Double
+        }
     }
 
     struct Power: Codable, Equatable {
@@ -202,6 +239,24 @@ struct MachineStats: Codable, Equatable {
         /// Every disk together, in megabytes per second.
         var readMBs: Double?
         var writeMBs: Double?
+        /// Each disk on its own.
+        var drives: [Drive]? = nil
+
+        struct Drive: Codable, Equatable {
+            /// "nvme0n1", and the model it says it is.
+            var name: String
+            var model: String? = nil
+            var sizeGB: Double? = nil
+            var readMBs: Double? = nil
+            var writeMBs: Double? = nil
+            /// Share of the time it was working on a request, 0 to 100.
+            var busyPercent: Double? = nil
+            /// Its temperature, and the temperature its maker says is too hot, in °C.
+            var temperature: Double? = nil
+            var hotAt: Double? = nil
+            /// Whether it holds the home folder, where models are usually kept.
+            var home = false
+        }
     }
 
     struct Network: Codable, Equatable {
@@ -232,10 +287,36 @@ struct MachineStats: Codable, Equatable {
         var cpu: Double
         /// Its memory: the footprint Activity Monitor shows on a Mac (GPU memory included), resident memory on Linux.
         var memoryGB: Double
+        /// Memory of its own that sits in swap, megabytes a second it reads from disk (a model loading), and how
+        /// often a second it waits for the disk to get a piece of its memory back.
+        var swapGB: Double? = nil
+        var readMBs: Double? = nil
+        var majorFaults: Double? = nil
         /// Graphics card memory it holds, and the share of the card's time it took lately, 0 to 100, where the
         /// driver tells programs apart (Linux: NVIDIA's tools, and the kernel's own accounting for AMD and Intel).
         var gpuMemoryGB: Double?
         var gpuPercent: Double? = nil
+    }
+
+    /// Counts of things going wrong quietly: memory and bus errors the hardware put right or could not, and
+    /// network trouble. Each is a total since the machine started unless it says otherwise, and left out where
+    /// the machine doesn't count it.
+    struct Health: Codable, Equatable {
+        /// The computer's memory (with ECC): errors corrected, and not.
+        var memoryCorrected: Int? = nil
+        var memoryUncorrected: Int? = nil
+        /// The graphics cards' PCIe links: errors corrected, and not.
+        var busCorrected: Int? = nil
+        var busUncorrected: Int? = nil
+        /// The network cards: packets that arrived or left damaged, and packets dropped.
+        var networkErrors: Int? = nil
+        var networkDropped: Int? = nil
+        /// Share of what this machine sent over TCP lately that it had to send again, 0 to 100.
+        var retransmitPercent: Double? = nil
+        /// Fast links (InfiniBand and RoCE cards): symbol errors, receive errors and times the link went down.
+        var linkErrors: Int? = nil
+
+        var isEmpty: Bool { self == Health() }
     }
 
     var time: Date
@@ -250,6 +331,7 @@ struct MachineStats: Codable, Equatable {
     var power: Power?
     var disk: Disk?
     var network: Network?
+    var health: Health? = nil
     var headroom: Headroom?
     /// The processes of the inference servers on this machine; left out when none was found.
     var processes: [Process]?

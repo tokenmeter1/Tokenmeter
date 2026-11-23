@@ -100,6 +100,7 @@ struct ServerView: View {
                     HeadroomCard(headroom: stats.headroom, gpu: stats.gpu)
                 }
                 TimelineCard(samples: samples, span: span)
+                DetailsCard(groups: stats.detailFacts)
                 EnginesCard(shares: EngineShare.shares(servers, memoryTotalGB: stats.memory.totalGB, watts: stats.power?.watts),
                             processes: stats.processes ?? [])
                 InfoCard(info: stats.info, name: isLocal ? StatusReport.machineName : name, address: isLocal ? nil : machine)
@@ -467,6 +468,38 @@ private struct CardFactsBlock: View {
     }
 }
 
+/// The rest of what the machine says, a group at a time: clock policy, paging, each disk, fans, error counts.
+/// Nothing is drawn for a machine that reports none of it.
+private struct DetailsCard: View {
+    let groups: [MachineFactGroup]
+
+    var body: some View {
+        if !groups.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                CardTitle(title: "More From This Machine")
+                ForEach(groups) { group in
+                    DetailsGroup(group: group, first: group.id == groups.first?.id)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        }
+    }
+}
+
+private struct DetailsGroup: View {
+    let group: MachineFactGroup
+    let first: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !first { Divider() }
+            Text(group.title).font(.sized(.callout).weight(.semibold))
+            FactGrid(facts: group.figures, minimum: group.id == "disks" ? 220 : 110)
+        }
+    }
+}
+
 /// A fact's colour: red, amber, green, or the text's own.
 func factColor(_ tone: String) -> Color {
     switch tone {
@@ -495,9 +528,11 @@ struct FactPill: View {
 /// Facts in columns, as many as fit: a caption over each value.
 struct FactGrid: View {
     let facts: [MachineFact]
+    /// The narrowest a column gets.
+    var minimum: CGFloat = 110
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 16, alignment: .topLeading)], alignment: .leading, spacing: 10) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 16, alignment: .topLeading)], alignment: .leading, spacing: 10) {
             ForEach(facts) { fact in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(fact.title).font(.sized(.caption)).foregroundStyle(.secondary)
@@ -808,7 +843,7 @@ private struct EnginesCard: View {
                 Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 5) {
                     GridRow {
                         Text("Process").gridColumnAlignment(.leading)
-                        Text("PID"); Text("Port"); Text("CPU"); Text("Memory"); Text("GPU"); Text("GPU Memory")
+                        Text("PID"); Text("Port"); Text("CPU"); Text("Memory"); Text("GPU"); Text("GPU Memory"); Text("In Swap"); Text("Disk Read")
                     }
                     .font(.sized(.caption)).foregroundStyle(.secondary)
                     ForEach(processes, id: \.pid) { process in
@@ -817,6 +852,7 @@ private struct EnginesCard: View {
                             Text(String(process.pid)); Text(String(process.port)); Text(percentText(process.cpu))
                             Text(gbText(process.memoryGB)); Text(process.gpuPercent.map(percentText) ?? "—")
                             Text(process.gpuMemoryGB.map(gbText) ?? "—")
+                            Text(process.swapGB.map(gbText) ?? "—"); Text(process.readMBs.map(MachineFact.rate) ?? "—")
                         }
                         .font(.sized(.caption).monospacedDigit())
                     }
