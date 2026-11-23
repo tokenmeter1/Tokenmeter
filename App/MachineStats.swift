@@ -232,8 +232,10 @@ struct MachineStats: Codable, Equatable {
         var cpu: Double
         /// Its memory: the footprint Activity Monitor shows on a Mac (GPU memory included), resident memory on Linux.
         var memoryGB: Double
-        /// Graphics card memory it holds (NVIDIA only).
+        /// Graphics card memory it holds, and the share of the card's time it took lately, 0 to 100, where the
+        /// driver tells programs apart (Linux: NVIDIA's tools, and the kernel's own accounting for AMD and Intel).
         var gpuMemoryGB: Double?
+        var gpuPercent: Double? = nil
     }
 
     var time: Date

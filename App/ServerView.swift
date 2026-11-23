@@ -808,14 +808,15 @@ private struct EnginesCard: View {
                 Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 5) {
                     GridRow {
                         Text("Process").gridColumnAlignment(.leading)
-                        Text("PID"); Text("Port"); Text("CPU"); Text("Memory"); Text("GPU Memory")
+                        Text("PID"); Text("Port"); Text("CPU"); Text("Memory"); Text("GPU"); Text("GPU Memory")
                     }
                     .font(.sized(.caption)).foregroundStyle(.secondary)
                     ForEach(processes, id: \.pid) { process in
                         GridRow {
                             Text(process.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                             Text(String(process.pid)); Text(String(process.port)); Text(percentText(process.cpu))
-                            Text(gbText(process.memoryGB)); Text(process.gpuMemoryGB.map(gbText) ?? "—")
+                            Text(gbText(process.memoryGB)); Text(process.gpuPercent.map(percentText) ?? "—")
+                            Text(process.gpuMemoryGB.map(gbText) ?? "—")
                         }
                         .font(.sized(.caption).monospacedDigit())
                     }

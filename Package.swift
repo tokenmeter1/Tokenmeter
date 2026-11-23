@@ -104,6 +104,7 @@ let sources = [
     "Linux/CombineShim.swift",
     "Linux/Endpoints.swift",
     "Linux/LinuxGPU.swift",
+    "Linux/LinuxIntelGPU.swift",
     "Linux/LinuxSystem.swift",
     "Linux/HistoryRoutes.swift",
     "Linux/MonitorRoutes.swift",

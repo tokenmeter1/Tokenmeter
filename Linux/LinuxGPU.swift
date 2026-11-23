@@ -7,8 +7,9 @@ import Glibc
 /// A computer with an NVIDIA card is read only through NVIDIA's own tools: its management library (NVML, which
 /// the driver installs as libnvidia-ml.so.1) and, without it, `nvidia-smi`. The processor's integrated graphics
 /// are then left out, even when NVIDIA's tools fail to answer for a moment: what was last read stands in, and
-/// failing that only the card's name is shown. Without an NVIDIA card, AMD and other drivers are read from sysfs,
-/// and integrated graphics (an AMD APU's or Intel's) are left out whenever a discrete card reports too.
+/// failing that only the card's name is shown. AMD's cards are read from sysfs and Intel's from their drivers'
+/// own files (LinuxIntelGPU.swift), next to any NVIDIA card, and integrated graphics (an AMD APU's or Intel's)
+/// are left out whenever a discrete card reports too.
 ///
 /// For tests, `TOKENMETER_HW_ROOT` puts a folder in front of /sys and /proc, `TOKENMETER_NVIDIA_SMI` names the
 /// nvidia-smi to run and `TOKENMETER_NVML` the library to load ("none" for neither).
@@ -47,6 +48,14 @@ extension LinuxSystem {
         return reading
     }
 
+    /// The share of an NVIDIA card's time each process took lately, 0 to 100, from NVIDIA's library at the last
+    /// `gpu()` reading; empty without it.
+    static var gpuBusyByProcess: [Int32: Double] {
+        GPUReader.lock.lock()
+        defer { GPUReader.lock.unlock() }
+        return GPUReader.lastProcessBusy
+    }
+
     /// Graphics card memory each process holds, in GB, from `nvidia-smi`; empty without an NVIDIA card.
     static func gpuMemoryByProcess() -> [Int32: Double] {
         guard let smi = GPUReader.nvidiaSMI,
@@ -63,7 +72,7 @@ extension LinuxSystem {
 }
 
 /// One card's figures, before they're put together.
-private struct CardReading {
+struct CardReading {
     var utilization: Double?
     var usedGB: Double?
     var totalGB: Double?
@@ -95,6 +104,7 @@ private struct CardReading {
 enum GPUReader {
     static let lock = NSLock()
     static var lastWatts: Double?
+    static var lastProcessBusy: [Int32: Double] = [:]
 
     private static let environment = ProcessInfo.processInfo.environment
     private static let root = environment["TOKENMETER_HW_ROOT"] ?? ""
@@ -112,12 +122,16 @@ enum GPUReader {
 
         // AMD and other drivers that publish their load or memory in sysfs, read next to any NVIDIA card so a
         // machine with both shows both. Integrated graphics are left out next to a discrete card, NVIDIA's too.
+        // What each program does on AMD's and Intel's cards, read once for all of them. Not for integrated
+        // graphics that are about to be left out next to an NVIDIA card.
+        if cards.contains(where: { $0.vendor != nvidiaVendor && !($0.integrated && hasNVIDIA) }) { DRMClients.shared.sample() }
         var reporting = cards.filter { $0.vendor != nvidiaVendor }.compactMap { card in sysfsReading(card).map { (card, $0) } }
         if hasNVIDIA || reporting.contains(where: { !$0.0.integrated }) { reporting.removeAll { $0.0.integrated } }
         let others = reporting.map(\.1)
 
         if hasNVIDIA || nvidiaSMI != nil || NVML.shared != nil {
             let fromLibrary = NVML.shared?.read().flatMap { $0.isEmpty ? nil : $0 }
+            lastProcessBusy = fromLibrary == nil ? [:] : NVML.shared?.processBusy ?? [:]
             if let readings = fromLibrary ?? smiReadings(), !readings.isEmpty {
                 lastNVIDIA = (readings, Date())
                 return nvidia(readings, with: others)
@@ -324,6 +338,8 @@ enum GPUReader {
     // MARK: sysfs
 
     private struct DRMCard {
+        /// The card's folder under /sys/class/drm, and its PCI device.
+        let node: String
         let device: String
         let vendor: String
         /// The processor's own graphics: Intel's at PCI 00:02.0, or an AMD APU's, whose memory is a share of the
@@ -349,13 +365,15 @@ enum GPUReader {
                 && !FileManager.default.fileExists(atPath: "\(device)/mem_info_vram_vendor")
             default: integrated = false
             }
-            cards.append(DRMCard(device: device, vendor: vendor, integrated: integrated))
+            cards.append(DRMCard(node: "\(drm)/\(card)", device: device, vendor: vendor, integrated: integrated))
         }
         return cards
     }
 
     private static func sysfsReading(_ card: DRMCard) -> CardReading? {
         let device = card.device
+        // Intel's drivers keep their figures in files of their own (LinuxIntelGPU.swift).
+        if card.vendor == "0x8086" { return IntelGPU.reading(node: card.node, device: device, integrated: card.integrated, root: root) }
         func number(_ file: String) -> Double? { trimmed(text("\(device)/\(file)")).flatMap(Double.init) }
         let busy = number("gpu_busy_percent")
         let used = number("mem_info_vram_used").map { $0 / 1_073_741_824 }
@@ -514,6 +532,12 @@ private final class NVML {
     /// for that long), so it is asked every `busEvery` seconds.
     private var bus: [UInt32: (received: Double?, sent: Double?, at: Date)] = [:]
     private static let busEvery: TimeInterval = 10
+    /// nvmlProcessUtilizationSample_t is 32 bytes: the process at 0, the sample's time in microseconds at 8, then
+    /// the share of the card's time it took (at 16), of its memory controller's, its encoder's and its decoder's.
+    private typealias Samples = @convention(c) (OpaquePointer?, UnsafeMutableRawPointer?, UnsafeMutablePointer<UInt32>, UInt64) -> Int32
+    private let samples: Samples?
+    /// The share of the cards' time each process took, as of the last `read()`.
+    private(set) var processBusy: [Int32: Double] = [:]
 
     private init?() {
         let override = ProcessInfo.processInfo.environment["TOKENMETER_NVML"]
@@ -547,6 +571,31 @@ private final class NVML {
         linkMaxWidth = symbol("nvmlDeviceGetMaxPcieLinkWidth", Value.self)
         throughput = symbol("nvmlDeviceGetPcieThroughput", Kind.self)
         errors = symbol("nvmlDeviceGetTotalEccErrors", Errors.self)
+        samples = symbol("nvmlDeviceGetProcessUtilization", Samples.self)
+    }
+
+    /// Adds what each process took of one card's time lately. The library keeps a short list of samples a
+    /// process; the newest of each counts, and only if it is from the last ten seconds of the list.
+    private func addProcesses(_ device: OpaquePointer?, to table: inout [Int32: Double]) {
+        guard let samples else { return }
+        var count: UInt32 = 0
+        // Asked with no room first: the answer is how many samples there are (NVML_ERROR_INSUFFICIENT_SIZE is 7).
+        guard samples(device, nil, &count, 0) == 7, count > 0, count < 4096 else { return }
+        count += 8
+        let buffer = UnsafeMutableRawPointer.allocate(byteCount: Int(count) * 32, alignment: 8)
+        defer { buffer.deallocate() }
+        guard samples(device, buffer, &count, 0) == 0 else { return }
+        var newest: [Int32: (at: UInt64, share: Double)] = [:]
+        for index in 0..<Int(count) {
+            let pid = Int32(truncatingIfNeeded: buffer.load(fromByteOffset: index * 32, as: UInt32.self))
+            let at = buffer.load(fromByteOffset: index * 32 + 8, as: UInt64.self)
+            let share = Double(buffer.load(fromByteOffset: index * 32 + 16, as: UInt32.self))
+            if pid > 0, share <= 100, at >= (newest[pid]?.at ?? 0) { newest[pid] = (at, share) }
+        }
+        let latest = newest.values.map(\.at).max() ?? 0
+        for (pid, sample) in newest where latest - sample.at <= 10_000_000 {
+            table[pid] = min(100, (table[pid] ?? 0) + sample.share)
+        }
     }
 
     /// Each card's figures; nil when the library stops answering (as after a driver update without a restart).
@@ -554,9 +603,12 @@ private final class NVML {
         var devices: UInt32 = 0
         guard count(&devices) == 0 else { return nil }
         var cards: [CardReading] = []
+        var busy: [Int32: Double] = [:]
+        defer { processBusy = busy }
         for index in 0..<devices {
             var device: OpaquePointer?
             guard handle(index, &device) == 0 else { continue }
+            addProcesses(device, to: &busy)
             var card = CardReading(vendor: "NVIDIA")
             // nvmlMemory_t: total, free, used, in bytes.
             var bytes = [UInt64](repeating: 0, count: 3)

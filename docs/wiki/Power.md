@@ -8,7 +8,7 @@ The chip's energy counters (CPU, GPU and neural engine), read through macOS's IO
 
 ## Linux
 
-- **Graphics cards:** NVIDIA's library (`libnvidia-ml`) or `nvidia-smi` for NVIDIA; the card's `hwmon` power sensor for AMD. Where NVIDIA's library keeps an energy counter, the watts are worked out from it (energy over the time between two readings), which is exact where a power reading is one moment's.
+- **Graphics cards:** NVIDIA's library (`libnvidia-ml`) or `nvidia-smi` for NVIDIA; the card's `hwmon` power sensor for AMD; the card's `hwmon` energy counter for Intel's Arc cards. Where NVIDIA's library keeps an energy counter, the watts are worked out from it (energy over the time between two readings), which is exact where a power reading is one moment's.
 - **Processor:** the kernel's energy counters in `/sys/class/powercap` (AMD processors use the same `intel-rapl` names).
 
 Power shows when at least one of the two can be read.

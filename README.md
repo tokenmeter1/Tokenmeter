@@ -158,6 +158,8 @@ Linux/install.sh
 
 **NVIDIA DGX Spark** and other machines without a desktop: `install.sh --service-only` runs the service alone, and your Mac or PC shows it as another machine. [More →](docs/wiki/DGX-Spark.md)
 
+**Intel Arc** cards and the Arc graphics in Core Ultra processors are read on Linux, next to NVIDIA and AMD: clock, power, what holds the card back, and each server's share of it. It is untested on real cards, so reports are welcome. [More →](docs/wiki/Intel-Arc.md)
+
 ## Get started
 
 1. Start your model server as usual (`llama-server`, `ollama serve`, `kapitsa serve`, LM Studio…).

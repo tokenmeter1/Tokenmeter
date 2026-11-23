@@ -89,9 +89,19 @@ final class MachineReader: @unchecked Sendable {
             guard let pid = listening[entry.port], pid > 0, !seen.contains(pid), let usage = SystemProcess.stats(pid) else { continue }
             seen.insert(pid)
             let name = SystemProcess.name(of: pid)
-            rows.append(MachineStats.Process(pid: Int(pid), name: name.isEmpty ? "process" : name, port: entry.port, server: entry.server,
-                                             cpu: usage.cpu.isFinite ? usage.cpu : 0, memoryGB: usage.memoryGB,
-                                             gpuMemoryGB: gpuByProcess?.table[pid]))
+            var row = MachineStats.Process(pid: Int(pid), name: name.isEmpty ? "process" : name, port: entry.port, server: entry.server,
+                                           cpu: usage.cpu.isFinite ? usage.cpu : 0, memoryGB: usage.memoryGB,
+                                           gpuMemoryGB: gpuByProcess?.table[pid])
+            #if os(Linux)
+            // NVIDIA's own figures first; AMD's and Intel's cards from the kernel's accounting, which also counts
+            // the programs the server started (a runner of its own).
+            row.gpuPercent = LinuxSystem.gpuBusyByProcess[pid]
+            if let clients = DRMClients.shared.process(pid) {
+                if row.gpuMemoryGB == nil, let memory = clients.memoryGB, memory > 0 { row.gpuMemoryGB = memory }
+                if row.gpuPercent == nil { row.gpuPercent = clients.busy }
+            }
+            #endif
+            rows.append(row)
         }
         return rows
     }

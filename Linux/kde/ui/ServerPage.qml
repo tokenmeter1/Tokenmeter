@@ -1016,9 +1016,11 @@ Flickable {
                     Layout.fillWidth: true
                     visible: page.processes.length > 0
                     columns: [{ title: "Process", weight: 3 }, { title: "PID", weight: 1, right: true }, { title: "Port", weight: 1, right: true },
-                              { title: "CPU", weight: 1, right: true }, { title: "Memory", weight: 1.3, right: true }, { title: "GPU Memory", weight: 1.3, right: true }]
+                              { title: "CPU", weight: 1, right: true }, { title: "Memory", weight: 1.3, right: true }, { title: "GPU", weight: 1, right: true },
+                              { title: "GPU Memory", weight: 1.3, right: true }]
                     rows: page.processes.map(function (p) {
-                        return [p.name, String(p.pid), String(p.port), p.cpu.toFixed(0) + "%", page.gb(p.memoryGB), Format.has(p.gpuMemoryGB) ? page.gb(p.gpuMemoryGB) : "—"]
+                        return [p.name, String(p.pid), String(p.port), p.cpu.toFixed(0) + "%", page.gb(p.memoryGB),
+                                Format.has(p.gpuPercent) ? Math.round(p.gpuPercent) + "%" : "—", Format.has(p.gpuMemoryGB) ? page.gb(p.gpuMemoryGB) : "—"]
                     })
                 }
             }
