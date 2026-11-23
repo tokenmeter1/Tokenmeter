@@ -16,10 +16,6 @@ Flickable {
     property bool active: true
     signal usageRequested()
     signal insightsRequested()
-    // The window's service control (start at login), and a Getting set up button pressed: its action.
-    property var control: null
-    signal setupAction(string action)
-    function reloadSetup() { setupCard.load() }
 
     contentWidth: width
     contentHeight: column.height + 48
@@ -182,16 +178,6 @@ Flickable {
                       + (page.cards.length === 1 ? "1 server" : page.cards.length + " servers")
                       + "  ·  auto-refresh " + Math.round(backend.interval / 1000) + "s"
             }
-        }
-
-        // Getting set up, until it is hidden or all five steps are done.
-        SetupCard {
-            id: setupCard
-            Layout.fillWidth: true
-            backend: page.backend
-            active: page.active
-            control: page.control
-            onActionRequested: function (action) { page.setupAction(action) }
         }
 
         Card {

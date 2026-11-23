@@ -14,7 +14,7 @@ extension Tests {
             }
         }
         equal(SettingsIndex.section(of: "status", .linux), .machines, "the status endpoint is under Network")
-        equal(SettingsIndex.section(of: "monitor", .mac), .general, "Show Getting Set Up is under General")
+        equal(SettingsIndex.section(of: "monitor", .mac), .general, "Show Welcome is under General")
         equal(SettingsIndex.section(of: "menubar", .linux), nil, "the menu bar speed is the Mac's only")
 
         equal(SettingsIndex.search("prometheus", platform: .linux).first?.part, "status", "a word it is about finds a setting")
@@ -34,7 +34,7 @@ extension Tests {
         equal(CommandPalette.search("agents", in: items).first(where: { $0.group == .pages })?.action, "page:agents",
               "typing agents finds the Agents page first")
 
-        // Every setting the Getting set up card or the palette opens is one Settings can scroll to.
+        // Every setting Welcome or the palette opens is one Settings can scroll to.
         for step in SetupChecklist.steps(.init(platform: .linux, startsAtLogin: false)) where step.action.hasPrefix("settings:") {
             expect(SettingsIndex.section(of: String(step.action.dropFirst("settings:".count)), .linux) != nil, "\(step.action) is in Settings")
         }

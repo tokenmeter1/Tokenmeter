@@ -85,6 +85,10 @@ Canvas {
             box(1.5, 2.5, 13, 11, 2)
             line([4.5, 6, 6.8, 8, 4.5, 10]); line([8.5, 10.5, 11.5, 10.5])
             break
+        case "welcome":          // a flag on its pole
+            line([3.5, 14.5, 3.5, 1.8])
+            c.beginPath(); c.moveTo(3.5, 2.5); c.lineTo(12.5, 2.5); c.lineTo(10.3, 5.8); c.lineTo(12.5, 9); c.lineTo(3.5, 9); c.stroke()
+            break
         case "mesh":             // three machines, each joined to the others
             c.beginPath(); c.arc(8, 3.2, 2, 0, 2 * Math.PI); c.stroke()
             c.beginPath(); c.arc(3.2, 12, 2, 0, 2 * Math.PI); c.stroke()

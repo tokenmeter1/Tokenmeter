@@ -35,7 +35,8 @@ struct MainWindow: View {
     var body: some View {
         NavigationSplitView {
             List(selection: selection) {
-                ForEach(Page.allCases.filter { $0.section == nil }, id: \.self) { row($0) }
+                // Welcome has its row until it is closed or done, and while it is being looked at.
+                ForEach(Page.allCases.filter { $0.section == nil && ($0 != .welcome || store.welcomeShown || store.page == .welcome) }, id: \.self) { row($0) }
                 EnginesSection()
                 ServersSection()
                 ForEach(Page.sections, id: \.self) { section in
@@ -61,6 +62,7 @@ struct MainWindow: View {
                         EngineView(engine: engine).id(engine.id)
                     } else {
                         switch store.page {
+                        case .welcome: WelcomePage()
                         case .home: HomeView()
                         case .insights: InsightsView()
                         case .usage: UsageView()

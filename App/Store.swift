@@ -2,10 +2,11 @@ import AppKit
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, insights, usage, performance, sessions, lab, room, gizmo, agents, mesh, settings
+    case welcome, home, insights, usage, performance, sessions, lab, room, gizmo, agents, mesh, settings
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .welcome: return "Welcome"
         case .home: return "Monitor"
         case .insights: return "Insights"
         case .usage: return "Usage"
@@ -21,6 +22,7 @@ enum Page: String, CaseIterable, Identifiable {
     }
     var symbol: String {
         switch self {
+        case .welcome: return "flag"
         case .home: return "waveform.path.ecg"
         case .insights: return "lightbulb"
         case .usage: return "chart.bar.xaxis"
@@ -36,8 +38,8 @@ enum Page: String, CaseIterable, Identifiable {
     }
     /// The sidebar group; nil for the pages at the top.
     var section: String? { self == .settings || self == .agents || self == .mesh ? "App" : nil }
-    /// The pages ⌘1 to ⌘9 open, in the sidebar's order (Agents and Mesh have no number).
-    static var numbered: [Page] { allCases.filter { $0 != .agents && $0 != .mesh } }
+    /// The pages ⌘1 to ⌘9 open, in the sidebar's order (Welcome, Agents and Mesh have no number).
+    static var numbered: [Page] { allCases.filter { $0 != .welcome && $0 != .agents && $0 != .mesh } }
     static let sections = ["App"]
 }
 
@@ -77,8 +79,10 @@ final class AppStore: ObservableObject {
     @Published var connectAgentAsked = false
     /// The part of Settings to scroll to once it opens ("alerts", "machines"…, see SettingsIndex); nil once there.
     @Published var settingsPart: String?
-    /// Bumped when the Getting set up card is hidden or brought back, so it is read again at once.
+    /// Bumped when Welcome is closed or brought back, so it is read again at once.
     @Published var setupRevision = 0
+    /// Whether Welcome's row is in the sidebar: until it is closed or all its steps are done.
+    @Published var welcomeShown = false
     @Published var notice = ""
     @Published var errorMessage: String?
     private var booted = false
@@ -99,6 +103,12 @@ final class AppStore: ObservableObject {
                     if EngineMonitor.shared.isWatched() { EngineMonitor.shared.hurry() }
                 }
             }
+        }
+        // A new install opens on Welcome; once it is closed or done, the window opens on the Monitor.
+        Task { @MainActor in
+            let welcome = await WelcomePage.read()
+            self.welcomeShown = welcome.shown
+            if welcome.shown, self.page == .home, self.engine == nil, self.remoteEngine == nil, self.server == nil { self.page = .welcome }
         }
         if ServiceLink.isClient {
             // The background service does the work; the app shows what it has and asks for more while seen.

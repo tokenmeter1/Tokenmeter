@@ -1,16 +1,19 @@
 import Foundation
 
-/// U3 and U4: the Getting set up checklist and the command palette.
+/// Welcome's checklist and the command palette.
 extension Tests {
     static func setupChecklist() {
         typealias Inputs = SetupChecklist.Inputs
         var fresh = Inputs(platform: .linux, startsAtLogin: false)
         var steps = SetupChecklist.steps(fresh)
-        equal(steps.map(\.id), ["login", "servers", "agent", "machines", "alerts"], "five steps, in the card's order")
+        equal(steps.map(\.id), ["login", "servers", "machines", "agent", "alerts"], "five steps, in Welcome's order")
+        equal(steps.map(\.section), ["This computer", "This computer", "Your other machines", "Who is calling", "Alerts"], "each under its part of Welcome")
         expect(steps.allSatisfy { !$0.done }, "nothing is done on a fresh install")
         equal(steps.filter(\.primary).map(\.id), ["login"], "only the first open step's button is lit")
         equal(steps[0].action, "login", "the first step's button starts the service at login")
-        equal(steps[2].action, "connect-agent", "the agent step opens Connect an Agent")
+        equal(steps[3].action, "connect-agent", "the agent step opens Connect an Agent")
+        equal(steps[2].action, "page:mesh", "the machines step opens the Mesh page")
+        equal(steps[2].title, "Put Tokenmeter on your other machines", "with no other machine known, it says what Tokenmeter is for")
 
         fresh.startsAtLogin = true
         fresh.servers = [(engine: "llama.cpp", port: 8080, machine: ""), (engine: "vLLM", port: 8000, machine: "")]
@@ -19,8 +22,8 @@ extension Tests {
         equal(steps[1].title, "2 servers found", "servers are counted")
         equal(steps[1].detail, "llama.cpp on port 8080, vLLM on port 8000", "and named with their ports")
         expect(steps[1].done && steps[1].button == "Add One on Another Port", "a done servers step still offers to add one")
-        equal(steps.filter(\.primary).map(\.id), ["agent"], "Connect an Agent is the next thing to press")
-        equal(SetupChecklist.gizmoLine(steps, servers: 2), "Two servers found. Tell me who is calling them and I can show you their sessions.",
+        equal(steps.filter(\.primary).map(\.id), ["machines"], "the other machines are the next thing")
+        equal(SetupChecklist.gizmoLine(steps, servers: 2), "Two servers found. Got more machines? Put me on each and I'll watch them all from here.",
               "Gizmo says what was found and what to do next")
 
         var mac = Inputs(platform: .mac, startsAtLogin: false)
@@ -29,20 +32,36 @@ extension Tests {
         let saved = SetupChecklist.steps(mac)[1]
         expect(saved.done && saved.title == "1 server saved", "a saved engine counts while it isn't running")
 
+        var heard = fresh
+        heard.found = ["studio", "spark"]
+        var step = SetupChecklist.steps(heard)[2]
+        expect(!step.done && step.title == "2 machines running Tokenmeter found on this network" && step.button == "Add Them", "machines heard on the network are offered")
+        equal(step.detail, "studio, spark. Add them and their servers show beside this computer's", "and named")
+        heard.found = ["studio"]
+        equal(SetupChecklist.steps(heard)[2].button, "Add It", "one machine is it")
+        heard.asking = ["rack"]
+        step = SetupChecklist.steps(heard)[2]
+        expect(!step.done && step.title == "rack wants to join" && step.button == "Open Mesh", "a machine wanting in comes before the ones heard")
+        heard.machines = [(name: "studio", online: true)]
+        step = SetupChecklist.steps(heard)[2]
+        expect(step.done && step.title == "1 other machine in the mesh" && step.detail == "studio. rack wants to join", "a member makes the step done, and who waits is still said")
+        equal(SetupChecklist.steps(Inputs(platform: .mac, startsAtLogin: true))[0].section, "This Mac", "the Mac's own part")
+        expect(SetupChecklist.intro(.linux).hasSuffix("starting with this computer."), "the intro says where to start")
+
         var all = fresh
         all.proxies = [9000]
         all.machines = [(name: "studio", online: true), (name: "rack", online: false)]
         all.alerts = ["A server stopping"]
         steps = SetupChecklist.steps(all)
-        equal(steps[2].detail, "The proxy on port 9000 names its clients", "a proxy counts as seeing who calls")
-        equal(steps[3].detail, "studio, rack (not answering)", "machines are named, the silent ones marked")
+        equal(steps[3].detail, "The proxy on port 9000 names its clients", "a proxy counts as seeing who calls")
+        equal(steps[2].detail, "studio, rack (not answering)", "machines are named, the silent ones marked")
         let complete = SetupChecklist.answer(all, hidden: false, finished: false, kept: false)
         expect(complete.complete && complete.done == 5, "all five done")
-        expect(!complete.shown && complete.finished, "the card goes away by itself once complete")
+        expect(!complete.shown && complete.finished, "Welcome goes away by itself once complete")
         expect(SetupChecklist.answer(all, hidden: false, finished: false, kept: true).shown, "unless it was brought back by hand")
         let open = SetupChecklist.answer(fresh, hidden: false, finished: true, kept: false)
         expect(!open.shown, "once finished it stays gone when a step comes undone (a server stopping)")
-        expect(!SetupChecklist.answer(fresh, hidden: true, finished: false, kept: false).shown, "Hide hides it")
+        expect(!SetupChecklist.answer(fresh, hidden: true, finished: false, kept: false).shown, "Close closes it")
         equal(SetupChecklist.sentence(["claude Code reports", "pi reports", "the proxy"]), "Claude Code reports, pi reports and the proxy", "a list as a sentence")
     }
 

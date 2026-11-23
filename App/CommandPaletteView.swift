@@ -2,12 +2,11 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-// The Mac's command palette (⌘K, or the search glass at the bottom of the sidebar) and the Getting set up card
-// on the Monitor. What they find and list is shared with the KDE window: App/CommandPalette.swift and
-// App/SetupChecklist.swift.
+// The Mac's command palette (⌘K, or the search glass at the bottom of the sidebar). What it finds and lists is
+// shared with the KDE window: App/CommandPalette.swift.
 
 extension AppStore {
-    /// Does an action of the command palette or the Getting set up card (see `CommandPalette.Item.action`).
+    /// Does an action of the command palette or of Welcome (see `CommandPalette.Item.action`).
     func perform(_ action: String) {
         let parts = action.split(separator: ":", maxSplits: 1).map(String.init)
         let kind = parts.first ?? "", rest = parts.count > 1 ? parts[1] : ""
@@ -42,8 +41,9 @@ extension AppStore {
             setupRevision += 1
         case "setup":
             SetupChecklist.show(true)
+            welcomeShown = true
             setupRevision += 1
-            page = .home
+            page = .welcome
         default:
             break
         }
@@ -232,97 +232,5 @@ struct PaletteButton: View {
         .onHover { hovered = $0 }
         .help("Search models, machines, pages, settings and actions (⌘K)")
         .accessibilityLabel("Search")
-    }
-}
-
-// MARK: - Getting set up
-
-/// The checklist at the top of the Monitor, with Gizmo's line under it. Read again every few seconds, since its
-/// steps are about files and settings that change elsewhere (a reporter installed, a machine added).
-struct SetupCard: View {
-    @ObservedObject private var store = AppStore.shared
-    @ObservedObject private var gizmo = GizmoStore.shared
-    @State private var answer: SetupChecklist.Answer?
-
-    var body: some View {
-        Group {
-            if let answer, answer.shown {
-                VStack(alignment: .leading, spacing: 12) {
-                    checklist(answer).card()
-                    if !answer.gizmo.isEmpty { voice(answer.gizmo) }
-                }
-            }
-        }
-        .task(id: store.setupRevision) {
-            while !Task.isCancelled {
-                answer = SetupChecklist.current(platform: .mac, startsAtLogin: SMAppService.mainApp.status == .enabled)
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-            }
-        }
-    }
-
-    private func checklist(_ answer: SetupChecklist.Answer) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Getting set up · \(answer.done) of \(answer.total)").font(.sized(.headline))
-                Spacer()
-                Button("Hide") {
-                    SetupChecklist.show(false)
-                    store.setupRevision += 1
-                }
-                .buttonStyle(.borderless).font(.sized(.caption))
-                .help("It comes back under Settings, General.")
-            }
-            ProgressView(value: Double(answer.done), total: Double(max(answer.total, 1))).tint(RoomColors.blue)
-            ForEach(answer.steps) { step in stepRow(step) }
-        }
-    }
-
-    private func stepRow(_ step: SetupChecklist.Step) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            mark(step).frame(width: 16, height: 16).padding(.top, 2)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(step.title)
-                if !step.detail.isEmpty {
-                    Text(step.detail).font(.sized(.caption)).foregroundStyle(RoomColors.muted)
-                }
-            }
-            Spacer(minLength: 12)
-            if !step.button.isEmpty { stepButton(step) }
-        }
-    }
-
-    @ViewBuilder private func mark(_ step: SetupChecklist.Step) -> some View {
-        if step.done {
-            Image(systemName: "checkmark").font(.sized(.caption).weight(.bold)).foregroundStyle(RoomColors.green)
-        } else {
-            Circle().strokeBorder(step.primary ? RoomColors.amber : RoomColors.grey, lineWidth: 1.6)
-        }
-    }
-
-    @ViewBuilder private func stepButton(_ step: SetupChecklist.Step) -> some View {
-        let button = Button(step.button) { store.perform(step.action) }.frame(minWidth: 180)
-        if step.primary {
-            button.buttonStyle(.borderedProminent)
-        } else {
-            button.buttonStyle(.bordered)
-        }
-    }
-
-    private func voice(_ line: String) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            GizmoAvatar(stage: gizmo.ledger.stage, mood: GizmoMood(today: gizmo.today.total, typical: gizmo.typicalDay),
-                        accessories: gizmo.outfit)
-                .frame(width: 34, height: 34)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("GIZMO").font(.system(size: TextLook.pt(10), weight: .bold)).kerning(0.8).foregroundStyle(RoomColors.green)
-                Text(line).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(10)
-        .frame(maxWidth: 640, alignment: .leading)
-        .background(RoomColors.surface, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(RoomColors.line))
     }
 }

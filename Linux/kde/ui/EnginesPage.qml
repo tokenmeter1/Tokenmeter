@@ -19,7 +19,7 @@ Flickable {
     readonly property real columnWidth: Math.min(1100, width - 48)
 
     EngineDialog { id: dialog; backend: page.backend; parent: Overlay.overlay }
-    // Add Engine… from elsewhere (Getting set up, the command palette).
+    // Add Engine… from elsewhere (Welcome, the command palette).
     function addEngine() { if (backend.kinds.length > 0) dialog.show(null) }
 
     ColumnLayout {

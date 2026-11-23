@@ -54,7 +54,7 @@ struct SettingsPage: View {
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        // The command palette or Getting set up asked for a part: its section, then the form scrolls to it.
+        // The command palette or Welcome asked for a part: its section, then the form scrolls to it.
         .onAppear(perform: followPart)
         .onChange(of: store.settingsPart) { followPart() }
     }
@@ -128,7 +128,7 @@ private struct NoTopScrollEdge: ViewModifier {
     }
 }
 
-/// A section's form scrolls to the part the command palette, Getting set up or the search field asked for
+/// A section's form scrolls to the part the command palette, Welcome or the search field asked for
 /// (`.id(part)` on its rows), once it is showing.
 struct RevealsSettingsPart: ViewModifier {
     /// The section this form shows: a part of another section is left for that section's form.
@@ -167,7 +167,7 @@ struct OpenSettingsButton: View {
     }
 }
 
-/// General: opening at login, Getting set up, the menu bar's speed and how long machine history is kept.
+/// General: opening at login, Welcome, the menu bar's speed and how long machine history is kept.
 struct GeneralSettings: View {
     @State private var loginItem = SMAppService.mainApp.status == .enabled
     @State private var serviceOn = BackgroundAgent.enabled
@@ -175,7 +175,7 @@ struct GeneralSettings: View {
     @AppStorage(MachineHistoryLength.key, store: Prefs.defaults) private var machineHistoryDays = MachineHistoryLength.standard
     @AppStorage(TextLook.sizeKey, store: Prefs.defaults) private var textSize = TextLook.Size.standard.rawValue
     @AppStorage(TextLook.contrastKey, store: Prefs.defaults) private var highContrast = false
-    /// The Monitor's Getting set up card is shown (see SetupChecklist).
+    /// Welcome is in the sidebar (see SetupChecklist).
     @State private var setupShown = false
     @ObservedObject private var store = AppStore.shared
 
@@ -216,13 +216,14 @@ struct GeneralSettings: View {
             }
             .id("service")
             Section {
-                Toggle("Show Getting Set Up", isOn: Binding(get: { setupShown }, set: { on in
+                Toggle("Show Welcome", isOn: Binding(get: { setupShown }, set: { on in
                     SetupChecklist.show(on)
                     setupShown = on
+                    store.welcomeShown = on
                     store.setupRevision += 1
                 }))
             } footer: {
-                Text("The checklist at the top of the Monitor: opening at login, servers, an agent, other machines and alerts, each ticking itself off. It puts itself away once all five are done.")
+                Text("The page a new install opens on: what Tokenmeter is for, and opening at login, servers, other machines, an agent and alerts, each ticking itself off. It leaves the sidebar once all five are done.")
             }
             .id("monitor")
             .onAppear {

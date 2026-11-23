@@ -18,7 +18,7 @@ Item {
     property bool active: false
 
     property var settings: ({})
-    // The Monitor's Getting set up card (`GET /setup`), for its switch.
+    // Welcome (`GET /setup`), for its switch.
     property var setup: null
     property var proxies: []
     property var gizmo: null
@@ -102,6 +102,8 @@ Item {
 
     // Asks the window for the Mesh page.
     signal meshRequested()
+    // Welcome was switched on or off, for the sidebar.
+    signal welcomeShown(bool shown)
     // The address another machine is given: this one's first address on the network, else its name.
     readonly property string sharedAddress: "http://" + ((settings.addresses || []).length > 0 ? settings.addresses[0] : (settings.host || "this-computer"))
                                             + ":" + (settings.statusPort || 7733) + "/status"
@@ -126,7 +128,7 @@ Item {
         property string title
         // Its section of the rail: "general", "alerts", "machines", "proxy", "gizmo" or "about".
         property string area
-        // Its name for `reveal` (Getting set up, the command palette, the search field): "alerts", "machines"…,
+        // Its name for `reveal` (Welcome, the command palette, the search field): "alerts", "machines"…,
         // and the other settings it holds that search can find ("gizmoReset").
         property string part
         property var also: []
@@ -274,19 +276,19 @@ Item {
         }
 
         Section {
-            title: "Getting Set Up"
+            title: "Welcome"
             area: "general"
             part: "monitor"
             note: page.setup && page.setup.finished && !page.setup.hidden
-                  ? "All five steps were done, so the card put itself away. Switch it on to keep it on the Monitor anyway."
-                  : "The checklist at the top of the Monitor: the service starting at login, servers, an agent, other machines and alerts, each ticking itself off. It puts itself away once all five are done."
+                  ? "All five steps were done, so Welcome left the sidebar. Switch it on to keep it there anyway."
+                  : "The page a new install opens on: what Tokenmeter is for, and the service starting at login, servers, other machines, an agent and alerts, each ticking itself off. It leaves the sidebar once all five are done."
             RowLayout {
                 width: parent.width
-                Label { text: "Show Getting Set Up"; Layout.fillWidth: true }
+                Label { text: "Show Welcome"; Layout.fillWidth: true }
                 Switch {
                     checked: page.setup !== null && page.setup.shown === true
                     enabled: backend.connected
-                    onToggled: backend.send("POST", "/setup", { shown: checked }, function (error, answer) { if (answer) page.setup = answer })
+                    onToggled: backend.send("POST", "/setup", { shown: checked }, function (error, answer) { if (answer) { page.setup = answer; page.welcomeShown(answer.shown === true) } })
                 }
             }
         }
