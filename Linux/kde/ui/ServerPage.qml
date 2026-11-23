@@ -45,6 +45,9 @@ Flickable {
     readonly property int gpuCores: info.gpuCores || 0
     readonly property int gpuBars: Math.min(80, gpuCores)
     readonly property var gpu: stats && stats.gpu ? stats.gpu : null
+    // Each graphics card's own figures in words (power limit, slot, what holds it back), as the service worded them.
+    readonly property var cardFacts: report && report.cards ? report.cards : []
+    function toneColor(tone) { return tone === "bad" ? tones.red : tone === "warn" ? tones.amber : tone === "good" ? tones.green : palette.text }
     readonly property var memory: stats ? stats.memory : ({})
     readonly property var thermals: stats ? stats.thermals : ({})
     readonly property var power: stats && stats.power ? stats.power : null
@@ -525,6 +528,57 @@ Flickable {
                         Layout.fillWidth: true; implicitHeight: 140; coarse: page.coarse; maximum: 100; suffix: "%"; visible: page.gpu !== null
                         series: [page.series("GPU", page.tones.violet, "gpu")]
                         placeholder: "Collecting…"
+                    }
+                    // Each card's own figures: what holds it back, its power limit, its slot, its memory errors.
+                    Repeater {
+                        model: page.cardFacts
+                        ColumnLayout {
+                            id: cardBlock
+                            required property var modelData
+                            Layout.fillWidth: true; spacing: 8
+                            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.08) }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Label {
+                                    text: page.cardFacts.length > 1 ? cardBlock.modelData.name : "This Card"
+                                    font.pixelSize: Look.px(12); font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true
+                                }
+                                Rectangle {
+                                    id: cardState
+                                    readonly property var status: cardBlock.modelData.status || null
+                                    visible: status !== null
+                                    radius: height / 2
+                                    color: status && status.tone !== "" ? page.toneColor(status.tone) : Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12)
+                                    implicitWidth: cardStateLabel.implicitWidth + 16; implicitHeight: cardStateLabel.implicitHeight + 4
+                                    Label {
+                                        id: cardStateLabel; anchors.centerIn: parent
+                                        color: cardState.status && cardState.status.tone !== "" ? page.tones.onTone : palette.text
+                                        font.pixelSize: Look.px(10); font.weight: Font.DemiBold
+                                        text: cardState.status ? cardState.status.value : ""
+                                    }
+                                    HoverHandler { id: cardStateHover }
+                                    ToolTip.visible: cardStateHover.hovered && cardState.status !== null && !!cardState.status.help
+                                    ToolTip.delay: 400
+                                    ToolTip.text: cardState.status && cardState.status.help ? cardState.status.help : ""
+                                }
+                            }
+                            Flow {
+                                Layout.fillWidth: true; spacing: 18
+                                Repeater {
+                                    model: cardBlock.modelData.figures
+                                    Stat {
+                                        id: cardFigure
+                                        required property var modelData
+                                        title: modelData.title; value: modelData.value; valueSize: 13
+                                        tint: page.toneColor(modelData.tone)
+                                        HoverHandler { id: cardFigureHover }
+                                        ToolTip.visible: cardFigureHover.hovered && !!cardFigure.modelData.help
+                                        ToolTip.delay: 400
+                                        ToolTip.text: cardFigure.modelData.help || ""
+                                    }
+                                }
+                            }
+                        }
                     }
                     Label {
                         visible: page.gpuCores > 0

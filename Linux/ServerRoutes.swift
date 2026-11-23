@@ -162,6 +162,8 @@ extension TokenmeterService {
         /// Why that machine isn't answering, from its last ask.
         let problem: String?
         let stats: MachineStats?
+        /// Each graphics card's own figures in words (`MachineStats.cardFacts`).
+        let cards: [GPUCardFacts]
         let points: [Point]
         let engines: [Engine]
         let rate: Double
@@ -228,6 +230,7 @@ extension TokenmeterService {
             explanation = written
             explanationStale = written.map { $0.status == "done" && $0.findings != found } ?? false
             supported = stats != nil
+            cards = stats?.cardFacts ?? []
             points = (history?.samples(span) ?? []).map(Point.init)
             engines = EngineShare.shares(servers, memoryTotalGB: stats?.memory.totalGB ?? 0, watts: online ? stats?.power?.watts : nil)
                 .map { Engine(server: $0.server, memory: $0.memory, watts: $0.watts) }

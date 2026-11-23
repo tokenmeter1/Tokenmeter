@@ -56,6 +56,69 @@ extension Tests {
         card.stats?.gpu = MachineStats.GPU(percent: 90, memoryUsedGB: 18, memoryTotalGB: 24)
         equal(kinds(card), [], "a card with room is fine")
 
+        // Each graphics card: what its driver says holds it back, its slot and its memory errors.
+        var cards = healthy
+        let quiet = MachineStats.GPUCard(name: "NVIDIA GeForce RTX 4090", vendor: "NVIDIA", percent: 95, temperature: 70, watts: 440,
+                                         powerLimitWatts: 450, powerDefaultWatts: 450, slowdownTemperature: 84, held: ["power"],
+                                         link: .init(generation: 1, width: 16, maxGeneration: 4, maxWidth: 16),
+                                         memoryErrorsCorrected: 0, memoryErrorsUncorrected: 0)
+        cards.stats?.gpus = [quiet]
+        equal(kinds(cards), [], "a card at the power limit it shipped with, on an idle link generation, is fine")
+        var lowered = quiet
+        lowered.powerLimitWatts = 300
+        cards.stats?.gpus = [lowered]
+        let capped = Doctor.diagnose(cards)
+        equal(capped.map(\.kind), ["gpuPower"], "a lowered power limit that holds the card is found")
+        equal(capped.first?.severity, 1, "and is only worth knowing")
+        expect(capped.first?.advice.contains("nvidia-smi -pl 450") == true, "the advice names the card's own limit: \(capped.first?.advice ?? "")")
+        lowered.held = []
+        cards.stats?.gpus = [lowered]
+        equal(kinds(cards), [], "a lowered limit the card isn't reaching says nothing")
+        var warm = quiet
+        warm.held = ["heat"]; warm.temperature = 85
+        cards.stats?.gpus = [warm]
+        let slowed = Doctor.diagnose(cards)
+        equal(slowed.map(\.kind), ["thermal"], "a card that says it is slowed for heat is found below the hot mark")
+        expect(slowed.first?.evidence.contains("85 °C (it slows down at 84 °C)") == true, "with its temperature and its limit: \(slowed.first?.evidence ?? "")")
+        cards.stats?.thermals.gpu = 95
+        equal(kinds(cards), ["thermal"], "heat is said once when the temperatures say it too")
+        cards.stats?.thermals.gpu = 55
+        var braked = quiet
+        braked.held = ["brake"]
+        var narrow = quiet
+        narrow.name = "NVIDIA GeForce RTX 3090"; narrow.held = []
+        narrow.link = .init(generation: 3, width: 4, maxGeneration: 3, maxWidth: 16)
+        narrow.memoryErrorsUncorrected = 2; narrow.memoryErrorsCorrected = 5
+        cards.stats?.gpus = [braked, narrow]
+        let pair = Doctor.diagnose(cards)
+        equal(pair.map(\.kind), ["gpuPower", "gpuErrors", "gpuSlot"], "the power brake, memory errors and a narrow slot, most serious first")
+        equal(pair.map(\.id), ["gpuPower-brake:0", "gpuErrors:1", "gpuSlot:1"], "each finding says which card")
+        equal(pair.last?.evidence, "NVIDIA GeForce RTX 3090 is connected at PCIe 3.0 x4 where x16 fits.", "the slot in words")
+        equal(pair.last?.subject, "NVIDIA GeForce RTX 3090", "and the card it is about")
+        equal(narrow.link?.share, 0.25, "four lanes of sixteen carry a quarter")
+        equal(quiet.link?.isReduced, true, "an idle generation shows as reduced on the page")
+        equal(MachineStats.GPUCard.heldWords("power"), "its power limit", "reasons in words")
+
+        // The same figures in words, for the Servers page.
+        var worded = healthy
+        worded.stats?.gpus = [lowered, narrow]
+        let facts = worded.stats?.cardFacts ?? []
+        equal(facts.map(\.name), ["NVIDIA GeForce RTX 4090", "NVIDIA GeForce RTX 3090"], "a block for each card")
+        equal(facts.first?.status?.value, "Nothing holds it back", "a card its driver says is free")
+        equal(facts.first?.figures.first { $0.title == "Power Limit" }?.value, "300 W of 450 W", "a lowered limit against the card's own")
+        equal(facts.first?.figures.first { $0.title == "Slot" }?.value, "PCIe 1.0 x16 of 4.0 x16", "an idle generation against the full one")
+        equal(facts.first?.figures.first { $0.title == "Slot" }?.tone, "", "which is no warning")
+        equal(facts.last?.figures.first { $0.title == "Slot" }?.value, "PCIe 3.0 x4 of x16", "fewer lanes than fit")
+        equal(facts.last?.figures.first { $0.title == "Slot" }?.tone, "warn", "which is one")
+        equal(facts.last?.figures.first { $0.title == "Memory Errors" }?.value, "2 not corrected, 5 corrected", "memory errors in words")
+        expect(facts.first?.figures.contains { $0.title == "Clock" } == false, "no clock where the card gives none")
+        lowered.held = ["power"]
+        equal(lowered.status?.value, "At a lowered power limit", "held at a limit someone lowered")
+        equal(quiet.status?.tone, "", "at the limit it shipped with is no warning")
+        equal(MachineFact.rate(1500), "1.5 GB/s", "rates in words")
+        equal(MachineFact.rate(0.4), "400 KB/s", "small rates in words")
+        equal(MachineStats(time: now).cardFacts, [], "a machine with no cards has none")
+
         // Something else on the processor.
         var busy = healthy
         busy.stats?.cpu.percent = 95

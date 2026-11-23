@@ -6,7 +6,9 @@ import Foundation
 struct DoctorFinding: Codable, Equatable, Identifiable {
     /// Stable while the problem lasts: the kind, and the server and model it is about, if any.
     var id: String
-    /// "thermal", "memory", "gpuMemory", "queue", "cache", "prompts", "slower", "draft", "context", "busy" or "helper".
+    /// "thermal", "memory", "gpuMemory", "queue", "cache", "prompts", "slower", "draft", "context", "busy", "helper",
+    /// "gpuPower" (a card held at a power limit someone lowered, or by the power supply), "gpuSlot" (a card on
+    /// fewer lanes than fit) or "gpuErrors" (a card's memory errors).
     var kind: String
     /// 1 worth knowing, 2 slowing things down now, 3 serious.
     var severity: Int
@@ -48,7 +50,8 @@ enum Doctor {
     static let slowShare = 0.75
     /// What the Doctor looks at, for the card when it finds nothing.
     static let checks = "heat and throttling, memory and swap, graphics memory, other programs, waiting requests, "
-        + "the prompt cache, prompt sizes, each model's speed against its last week, draft models, full contexts and prefill helpers"
+        + "the prompt cache, prompt sizes, each model's speed against its last week, draft models, full contexts, prefill helpers, "
+        + "and each graphics card's power limit, slot and memory errors"
 
     static func diagnose(_ input: Input) -> [DoctorFinding] {
         var findings: [DoctorFinding] = []
@@ -58,7 +61,7 @@ enum Doctor {
             findings += machine(stats, input: input, working: working, serving: !up.isEmpty)
         }
         for server in up { findings += live(server) }
-        findings += history(input, pressed: findings.contains { $0.kind == "thermal" || $0.kind == "memory" || $0.kind == "gpuMemory" })
+        findings += history(input, pressed: findings.contains { $0.kind == "thermal" || $0.kind == "memory" || $0.kind == "gpuMemory" || $0.kind == "gpuPower" })
         // Most serious first; the order found otherwise.
         return findings.enumerated().sorted { ($1.element.severity, $0.offset) < ($0.element.severity, $1.offset) }.map { item in
             var finding = item.element
@@ -119,6 +122,8 @@ enum Doctor {
             }
         }
 
+        findings += cards(stats, heatFound: findings.contains { $0.kind == "thermal" })
+
         // The processor busy with something that isn't an inference server.
         if let processes = stats.processes, stats.info.cores > 0, stats.cpu.percent >= 85 {
             let engines = processes.map(\.cpu).reduce(0, +) / Double(stats.info.cores)
@@ -127,6 +132,73 @@ enum Doctor {
                     id: "busy", kind: "busy", severity: working ? 2 : 1, title: "Something else is using the processor",
                     evidence: String(format: "The processor is %.0f%% busy, and the inference servers account for %.0f points of that.", stats.cpu.percent, engines),
                     advice: "Look for a build, an indexer or a browser tab running alongside, and pause it while the model works."))
+            }
+        }
+        return findings
+    }
+
+    /// Each graphics card on its own: what its driver says holds it back, the slot it sits in and its memory errors.
+    private static func cards(_ stats: MachineStats, heatFound: Bool) -> [DoctorFinding] {
+        var findings: [DoctorFinding] = []
+        let cards = stats.gpus ?? []
+        for (index, card) in cards.enumerated() {
+            let name = card.name ?? (cards.count > 1 ? "Graphics card \(index + 1)" : "The graphics card")
+            let key = cards.count > 1 ? ":\(index)" : ""
+            let held = card.held ?? []
+
+            // Slowed for heat, where the temperatures alone didn't already say so.
+            if !heatFound, held.contains("heat") || held.contains("hardware") {
+                var evidence = "\(name) says it is running under its full clock because of \(held.contains("heat") ? "heat" : "its own protection")"
+                if let now = card.temperature {
+                    evidence += String(format: ", at %.0f °C", now)
+                    if let limit = card.slowdownTemperature { evidence += String(format: " (it slows down at %.0f °C)", limit) }
+                }
+                findings.append(DoctorFinding(
+                    id: "thermal\(key)", kind: "thermal", severity: 2, title: "A graphics card is slowing down to cool off",
+                    evidence: evidence + ".",
+                    advice: "Give it air: clear the dust from its fans, leave a free slot under it or raise the case fans. A card held back for heat writes slower until it cools.",
+                    subject: cards.count > 1 ? name : nil))
+            }
+
+            // The power supply asked it to back off.
+            if held.contains("brake") {
+                findings.append(DoctorFinding(
+                    id: "gpuPower-brake\(key)", kind: "gpuPower", severity: 2, title: "The power supply is holding a graphics card back",
+                    evidence: "\(name) says the power supply signalled it to draw less (power brake).",
+                    advice: "Check the card's power cables and the power supply's rating against what the cards draw together. The card slows itself sharply while the signal lasts.",
+                    subject: cards.count > 1 ? name : nil))
+            }
+
+            // At a power limit someone turned down. A card at the limit it shipped with is working as designed.
+            if held.contains("power"), let limit = card.powerLimitWatts, let shipped = card.powerDefaultWatts, limit < shipped * 0.95 {
+                let nvidia = card.vendor == "NVIDIA"
+                findings.append(DoctorFinding(
+                    id: "gpuPower\(key)", kind: "gpuPower", severity: 1, title: "A graphics card is held at a lowered power limit",
+                    evidence: String(format: "%@ is at its power limit of %.0f W. The card shipped with %.0f W.", name, limit, shipped),
+                    advice: (nvidia ? String(format: "Raise it with nvidia-smi -pl %.0f if the power supply and cooling allow. ", shipped)
+                                    : "Raise the limit if the power supply and cooling allow. ")
+                        + "A lower limit saves power and heat and costs some speed, so this may be what you want.",
+                    subject: cards.count > 1 ? name : nil))
+            }
+
+            // Fewer lanes than the card and the slot could use. The generation is left alone: cards drop to an
+            // older one by themselves while idle.
+            if let link = card.link, let most = link.maxWidth, link.width < most {
+                findings.append(DoctorFinding(
+                    id: "gpuSlot\(key)", kind: "gpuSlot", severity: 1, title: "A graphics card runs on fewer lanes than fit",
+                    evidence: "\(name) is connected at \(link.words) where x\(most) fits.",
+                    advice: "Move it to the slot wired for \(most) lanes, or reseat it and check the riser cable. Fewer lanes slow loading a model and splitting one across cards; a model already loaded on one card writes at nearly the same speed.",
+                    subject: cards.count > 1 ? name : nil))
+            }
+
+            // Memory errors the card could not put right.
+            if let errors = card.memoryErrorsUncorrected, errors > 0 {
+                findings.append(DoctorFinding(
+                    id: "gpuErrors\(key)", kind: "gpuErrors", severity: 2, title: "A graphics card reports memory errors",
+                    evidence: "\(name) counted \(errors) memory \(errors == 1 ? "error" : "errors") it could not correct since its driver loaded"
+                        + ((card.memoryErrorsCorrected ?? 0) > 0 ? ", and \(card.memoryErrorsCorrected!) it corrected." : "."),
+                    advice: "Restart the machine and watch whether the count comes back. Errors that return point at failing memory on the card, and can show up as garbled output or crashes.",
+                    subject: cards.count > 1 ? name : nil))
             }
         }
         return findings

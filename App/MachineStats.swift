@@ -92,6 +92,70 @@ struct MachineStats: Codable, Equatable {
         /// Its cores: NVIDIA's streaming multiprocessors ("SM"), AMD's compute units ("CU"), where it says.
         var cores: Int? = nil
         var coreKind: String? = nil
+        /// Watts it draws now, and the most it is allowed to draw (its power limit) with what that limit is when
+        /// nobody lowered it.
+        var watts: Double? = nil
+        var powerLimitWatts: Double? = nil
+        var powerDefaultWatts: Double? = nil
+        /// Its clock now, in MHz.
+        var mhz: Double? = nil
+        /// How busy its memory is being read and written, 0 to 100 (NVIDIA's memory controller, AMD's the same).
+        var memoryBusyPercent: Double? = nil
+        /// The temperature at which the card slows itself down, in °C.
+        var slowdownTemperature: Double? = nil
+        /// Why the card runs under its full clock right now, where the driver says: "heat", "power" (at its power
+        /// limit), "brake" (the power supply asked it to back off), "hardware" (the card's own protection),
+        /// "setting" (a clock someone set) or "limits" (the driver says it is held, not why). Empty when it says
+        /// nothing holds it; left out where the driver doesn't say at all.
+        var held: [String]? = nil
+        /// The slot it sits in: the PCIe generation and lanes in use, and the most the card and the slot could do.
+        var link: Link? = nil
+        /// Megabytes a second crossing the slot now: what the card receives (as when a model loads) and sends.
+        var busReceivedMBs: Double? = nil
+        var busSentMBs: Double? = nil
+        /// Memory errors counted since the driver loaded: put right on the fly, and not. Cards with ECC only.
+        var memoryErrorsCorrected: Int? = nil
+        var memoryErrorsUncorrected: Int? = nil
+        /// The fan's turns a minute.
+        var fanRPM: Double? = nil
+
+        struct Link: Codable, Equatable, Sendable {
+            var generation: Int
+            var width: Int
+            var maxGeneration: Int? = nil
+            var maxWidth: Int? = nil
+
+            /// "PCIe 4.0 x16".
+            var words: String { "PCIe \(generation).0 x\(width)" }
+            /// "PCIe 5.0 x16" for what the card and the slot could do; nil where that isn't known.
+            var maxWords: String? {
+                guard maxGeneration != nil || maxWidth != nil else { return nil }
+                return "PCIe \(maxGeneration ?? generation).0 x\(maxWidth ?? width)"
+            }
+            /// Whether the card runs on fewer lanes or an older generation than it and the slot could.
+            var isReduced: Bool {
+                (maxWidth.map { width < $0 } ?? false) || (maxGeneration.map { generation < $0 } ?? false)
+            }
+            /// What the slot carries against what it could: 0.25 for x4 where x16 fits. Each generation doubles
+            /// the one before.
+            var share: Double {
+                func rate(_ generation: Int, _ width: Int) -> Double { pow(2, Double(generation - 1)) * Double(width) }
+                let most = rate(maxGeneration ?? generation, maxWidth ?? width)
+                return most > 0 ? min(1, rate(generation, width) / most) : 1
+            }
+        }
+
+        /// What `held` says in words: "heat", "its power limit".
+        static func heldWords(_ reason: String) -> String {
+            switch reason {
+            case "heat": return "heat"
+            case "power": return "its power limit"
+            case "brake": return "the power supply"
+            case "hardware": return "its own protection"
+            case "setting": return "a clock setting"
+            default: return "its limits"
+            }
+        }
     }
 
     struct Memory: Codable, Equatable {

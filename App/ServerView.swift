@@ -87,7 +87,7 @@ struct ServerView: View {
                     PowerCard(power: stats.power, samples: samples, span: span, rate: $rate, currency: $currency)
                     CPUCard(cpu: stats.cpu, info: stats.info, samples: samples, span: span)
                     GPUCard(gpu: stats.gpu, info: stats.info, memoryTotalGB: stats.memory.totalGB, thermalsGPU: stats.thermals.gpu,
-                            samples: samples, span: span)
+                            cards: stats.cardFacts, samples: samples, span: span)
                     MemoryCard(memory: stats.memory, samples: samples, span: span)
                     ThermalsCard(thermals: stats.thermals, samples: samples, span: span)
                     DiskCard(disk: stats.disk, samples: samples, span: span)
@@ -404,6 +404,8 @@ private struct GPUCard: View {
     let info: MachineStats.Info
     let memoryTotalGB: Double
     let thermalsGPU: Double?
+    /// Each card's own figures in words (`MachineStats.cardFacts`).
+    let cards: [GPUCardFacts]
     let samples: [MachineSample]
     let span: ChartSpan
 
@@ -428,6 +430,9 @@ private struct GPUCard: View {
                     }
                 }
                 MachineChart(samples: samples, lines: [.init(name: "GPU", color: Tone.violet) { $0.gpu }], span: span, maximum: 100, unit: "%")
+                ForEach(cards) { card in
+                    CardFactsBlock(card: card, named: cards.count > 1)
+                }
                 if let cores = info.gpuCores, cores > 0 {
                     Text("\(cores) cores" + (info.gpuCoreKind.map { " (\($0)s)" } ?? "") + " · the GPU doesn't report each core's load, simulated")
                         .font(.sized(.caption)).foregroundStyle(.secondary)
@@ -440,6 +445,67 @@ private struct GPUCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+}
+
+/// One graphics card's own figures: what holds it back, its power limit, its slot, its memory errors.
+private struct CardFactsBlock: View {
+    let card: GPUCardFacts
+    /// Whether to say which card, on a machine with several.
+    let named: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            HStack(spacing: 8) {
+                Text(named ? card.name : "This Card").font(.sized(.callout).weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 0)
+                if let status = card.status { FactPill(fact: status) }
+            }
+            FactGrid(facts: card.figures)
+        }
+    }
+}
+
+/// A fact's colour: red, amber, green, or the text's own.
+func factColor(_ tone: String) -> Color {
+    switch tone {
+    case "bad": return Tone.red
+    case "warn": return Tone.amber
+    case "good": return Tone.green
+    default: return .primary
+    }
+}
+
+/// A fact as a small rounded label, coloured by how it reads.
+struct FactPill: View {
+    let fact: MachineFact
+
+    var body: some View {
+        let plain = fact.tone.isEmpty
+        Text(fact.value)
+            .font(.sized(.caption2).weight(.semibold))
+            .foregroundStyle(plain ? Color.primary : Color.white)
+            .padding(.horizontal, 8).padding(.vertical, 2)
+            .background(Capsule().fill(plain ? Color.secondary.opacity(0.18) : factColor(fact.tone)))
+            .help(fact.help ?? "")
+    }
+}
+
+/// Facts in columns, as many as fit: a caption over each value.
+struct FactGrid: View {
+    let facts: [MachineFact]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 16, alignment: .topLeading)], alignment: .leading, spacing: 10) {
+            ForEach(facts) { fact in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(fact.title).font(.sized(.caption)).foregroundStyle(.secondary)
+                    Text(fact.value).font(.sized(.callout, design: .monospaced).weight(.semibold)).foregroundStyle(factColor(fact.tone))
+                }
+                .help(fact.help ?? "")
+            }
+        }
     }
 }
 

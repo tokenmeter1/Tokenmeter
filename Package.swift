@@ -64,6 +64,7 @@ let sources = [
     "App/LiteLLMEngine.swift",
     "App/LlamaCppEngine.swift",
     "App/MachineReader.swift",
+    "App/MachineFacts.swift",
     "App/MachineStats.swift",
     "App/MTPLXEngine.swift",
     "App/MCPServer.swift",
