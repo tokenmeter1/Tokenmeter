@@ -1,0 +1,17 @@
+{
+ "id": "5b1f0c7ad2e94c1e8f3a6b9d0c2e4f6a8b1d3f5a7c9e0b2d4f6a8c0e2b4d6f80",
+ "name": "forge",
+ "open": true,
+ "members": [
+  {"id": "5b1f0c7ad2e94c1e8f3a6b9d0c2e4f6a8b1d3f5a7c9e0b2d4f6a8c0e2b4d6f80", "name": "forge", "address": "", "version": "0.7.8", "me": true, "online": true},
+  {"id": "9a2c4e6f81b3d5f7092b4d6f8a1c3e5072941b3d5f7a9c1e3052749b6d8f0a2c", "name": "Studio", "address": "studio.local", "version": "0.7.8", "me": false, "online": true}
+ ],
+ "requests": [
+  {"id": "c3e5a7092b4d6f81a3c5e7f9b1d3052749b6d8f0a2c4e6f81b3d5f7092b4d6f8", "name": "spark-2", "address": "192.168.1.61:7733", "version": "0.7.8", "asked": 1763900000}
+ ],
+ "later": [],
+ "ignored": [
+  {"id": "e7f9b1d3052749b6d8f0a2c4e6f81b3d5f7092b4d6f8c3e5a7092b4d6f81a3c5", "name": "old-laptop", "address": "192.168.1.77:7733", "version": "0.7.8", "asked": 1763800000}
+ ],
+ "asking": []
+}

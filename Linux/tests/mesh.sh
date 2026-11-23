@@ -1,0 +1,99 @@
+#!/bin/sh
+# Checks the mesh with four services side by side, each with its own settings and name, on ports 7761 to 7764:
+# asking to join and being allowed, being added, members passing the list on, reading a member's history,
+# "Not Now", "Ignore" and allowing after all, reading a member through another, and being removed.
+#
+#   Linux/tests/mesh.sh [path to the tokenmeter binary]
+set -eu
+
+tokenmeter=$(realpath "${1:-.build/release/tokenmeter}")
+work=$(mktemp -d)
+pids=
+trap 'for pid in $pids; do kill $pid 2>/dev/null || true; done; wait 2>/dev/null; rm -rf "$work" || true' EXIT
+fail() {
+    echo "FAILED: $1" >&2
+    for name in ada bo cy di; do [ -f "$work/$name.log" ] && { echo "--- $name" >&2; tail -5 "$work/$name.log" >&2; }; done
+    exit 1
+}
+field() { python3 -c 'import json, sys; d = json.load(sys.stdin); print(('"$1"'))'; }
+address=$(python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(("10.255.255.255", 1)); print(s.getsockname()[0])')
+
+serve() { # name port [env...]
+    name=$1; port=$2; shift; shift
+    mkdir -p "$work/$name"
+    env HOME="$work/$name" XDG_DATA_HOME="$work/$name/share" XDG_CONFIG_HOME="$work/$name/config" TOKENMETER_NAME="$name" "$@" \
+        "$tokenmeter" serve --port "$port" >"$work/$name.log" 2>&1 &
+    pids="$pids $!"
+}
+ada=http://127.0.0.1:7761; bo=http://127.0.0.1:7762; cy=http://127.0.0.1:7763; di=http://127.0.0.1:7764
+# Waits up to a minute for a figure read from a service to be what is expected.
+until_is() { # url expression expected what
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+        got=$(curl -sf -m 5 "$1" | field "$2" 2>/dev/null || true)
+        [ "$got" = "$3" ] && return 0
+        sleep 2
+    done
+    fail "$4 (got: $got)"
+}
+names='sorted(m["name"] for m in d["members"])'
+online='sorted(m["name"] for m in d["members"] if m["online"])'
+
+# cy can't reach ada itself, as on another part of the network: it reads ada through bo, further down.
+serve ada 7761
+serve bo 7762
+serve cy 7763 TOKENMETER_MESH_BLOCK="$address:7761,127.0.0.1:7761"
+serve di 7764
+for url in $ada $bo $cy $di; do until_is $url/mesh 'len(d["members"])' 1 "a service didn't start"; done
+curl -sf $ada/mesh | field 'd["name"], d["open"], len(d["id"])' | grep -q "('ada', True, 64)" || fail "ada's own mesh"
+
+# bo asks to join ada's mesh: it waits there until someone allows it. Nothing of ada's is bo's to read yet.
+HOME="$work/bo" "$tokenmeter" join "$address:7761" --port 7762 >/dev/null || fail "tokenmeter join"
+until_is $ada/mesh '[r["name"] for r in d["requests"]]' "['bo']" "bo's request didn't reach ada"
+until_is $bo/mesh '[(a["state"], a["invite"]) for a in d["asking"]]' "[('waiting', False)]" "bo doesn't show it is waiting"
+curl -sf $bo/mesh | field "$names" | grep -q "\['bo'\]" || fail "bo counted itself in before it was allowed"
+if curl -sf -m 3 "http://$address:7761/shared/history" >/dev/null; then fail "the usage history was readable from outside the mesh"; fi
+if curl -sf -m 3 -X POST "http://$address:7761/mesh" -d '{"allow":"bo"}' >/dev/null; then fail "a request was allowed from the network"; fi
+if curl -sf -m 3 "http://$address:7761/mesh" >/dev/null; then fail "the mesh was readable from the network"; fi
+if curl -sf -m 3 -X POST "http://$address:7761/mesh/sync" -d '{"members":[],"requests":[],"reach":[]}' >/dev/null; then fail "a stranger exchanged lists"; fi
+
+# "Not Now" puts it away and it can be taken back; allowed, both count each other in and read each other.
+curl -sf -X POST $ada/mesh -d '{"notNow":"bo"}' | field '[r["name"] for r in d["requests"]], [r["name"] for r in d["later"]]' | grep -q "(\[\], \['bo'\])" || fail "Not Now"
+curl -sf -X POST $ada/mesh -d '{"reconsider":"bo"}' | field '[r["name"] for r in d["requests"]]' | grep -q "\['bo'\]" || fail "taking Not Now back"
+if curl -sf -X POST $ada/mesh -d '{"allow":"nobody"}' >/dev/null; then fail "a machine that never asked was allowed"; fi
+HOME="$work/ada" "$tokenmeter" mesh allow bo --port 7761 >/dev/null || fail "tokenmeter mesh allow"
+until_is $bo/mesh "$online" "['ada', 'bo']" "bo didn't join after it was allowed"
+until_is $ada/mesh "$online" "['ada', 'bo']" "ada doesn't see bo online"
+curl -sf $bo/mesh | field 'd["asking"]' | grep -q "\[\]" || fail "bo still shows it is asking"
+HOME="$work/ada" "$tokenmeter" mesh --port 7761 | grep -q "bo" || fail "tokenmeter mesh doesn't list bo"
+# Members read each other's history whatever the sharing switch says; everyone else still can't.
+until_is $ada/machines '[(m["mesh"], m["sharesHistory"]) for m in d["machines"]]' "[('member', True)]" "ada doesn't read bo's history as a member"
+until_is $bo/machines '[(m["mesh"], m["sharesHistory"]) for m in d["machines"]]' "[('member', True)]" "bo doesn't read ada's history as a member"
+if curl -sf -m 3 "http://$address:7762/shared/history" >/dev/null; then fail "a member's history was readable from outside the mesh"; fi
+
+# ada adds cy, which is in no mesh: it joins without anyone there allowing it, and bo hears of it from ada.
+curl -sf -X POST $ada/mesh -d '{"add":"'"$address"':7763"}' >/dev/null || fail "adding cy"
+until_is $cy/mesh "$names" "['ada', 'bo', 'cy']" "cy didn't join when it was added"
+until_is $bo/mesh "$online" "['ada', 'bo', 'cy']" "bo didn't hear of cy"
+until_is $ada/mesh "$online" "['ada', 'bo', 'cy']" "ada doesn't see cy online"
+# cy can't reach ada, so it reads it through bo and says so.
+until_is $cy/mesh '[(m["online"], m["via"]) for m in d["members"] if m["name"] == "ada"]' "[(True, 'bo')]" "cy doesn't read ada through bo"
+until_is $cy/machines 'sorted((m["report"]["host"], m.get("via")) for m in d["machines"] if m["online"])' "[('ada', 'bo'), ('bo', None)]" "cy's list of machines"
+
+# di asks cy. Ignored there, it is in everyone's Ignored list, and bo can allow it after all.
+curl -sf -X POST $di/mesh -d '{"join":"'"$address"':7763"}' >/dev/null || fail "di asking cy"
+until_is $cy/mesh '[r["name"] for r in d["requests"]]' "['di']" "di's request didn't reach cy"
+until_is $bo/mesh '[r["name"] for r in d["requests"]]' "['di']" "di's request wasn't passed on to bo"
+curl -sf -X POST $cy/mesh -d '{"ignore":"di"}' | field '[r["name"] for r in d["ignored"]]' | grep -q "\['di'\]" || fail "Ignore"
+until_is $bo/mesh '[r["name"] for r in d["requests"]], [r["name"] for r in d["ignored"]]' "([], ['di'])" "Ignore wasn't passed on to bo"
+curl -sf $di/mesh | field "$names" | grep -q "\['di'\]" || fail "an ignored machine counted itself in"
+curl -sf -X POST $bo/mesh -d '{"allow":"di"}' >/dev/null || fail "allowing an ignored machine after all"
+until_is $di/mesh "$names" "['ada', 'bo', 'cy', 'di']" "di didn't join after it was allowed after all"
+until_is $ada/mesh "$online" "['ada', 'bo', 'cy', 'di']" "ada doesn't see all four"
+
+# Removed on ada, di is out everywhere, learns it and counts itself out; the others stay.
+curl -sf -X POST $ada/mesh -d '{"remove":"di"}' | field "$names" | grep -q "\['ada', 'bo', 'cy'\]" || fail "removing di"
+until_is $cy/mesh "$names" "['ada', 'bo', 'cy']" "cy didn't hear di was removed"
+until_is $di/mesh "$names" "['di']" "di didn't learn it was removed"
+until_is $ada/machines 'sorted(m["report"]["host"] for m in d["machines"] if m["online"])' "['bo', 'cy']" "ada's list of machines after removing di"
+if curl -sf -X POST $ada/mesh -d '{}' >/dev/null; then fail "an empty decision was taken"; fi
+echo "The mesh: asking, Not Now, allowing, being added, passing the list on, members' history, Ignore and allowing after all, reading through another member, removing: all as expected."

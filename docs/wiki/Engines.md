@@ -62,7 +62,7 @@ Strata runs on Macs with Apple silicon as well, so a Mac finds its own Strata by
 
 ### Showing a whole other machine
 
-Instead of single servers, you can show another computer's Tokenmeter (its GPU, memory, speed and all its servers): add its address under Settings › Machines and Sharing › **Other Machines**. A Mac can show a Linux machine and the other way round. That machine needs its [status endpoint open to other machines](Status-Endpoint.md#let-other-machines-read-it).
+Instead of single servers, you can show another computer's Tokenmeter (its GPU, memory, speed and all its servers): add its address under Settings › Machines and Sharing › **Other Machines**. A Mac can show a Linux machine and the other way round. Adding it also puts it in this machine's [mesh](Mesh.md), so every machine of the mesh shows it. That machine needs its [status endpoint open to other machines](Status-Endpoint.md#let-other-machines-read-it), which it is unless someone switched it off.
 
 The engines saved on that machine come along too. They appear in your **Engines** list with a small network mark, and opening one shows what that machine reports for it. They belong to the other machine, so they can't be edited or removed from here: change them in the Tokenmeter they are saved on. Only each engine's name, kind, address and port are shared, never its API key.
 
@@ -70,7 +70,7 @@ Its servers also get cards on your Monitor, after your own, each with a badge na
 
 ### One Usage and Performance for all your machines
 
-A machine can also hand over its history, so your Usage and Performance pages cover every machine at once:
+The machines of a [mesh](Mesh.md) read each other's history, so your Usage and Performance pages cover every machine at once, with a menu for **All Machines** or any one of them. A machine that isn't in your mesh (one running an earlier Tokenmeter, say) can hand over its history too:
 
 1. On the other machine, switch on **Share Usage History** (Settings › Machines and Sharing). It is off by default and needs **Let Other Machines Read It** on.
 2. On your machine, a menu appears on Usage and Performance within half a minute: **All Machines**, this machine alone, or any one machine that shares.

@@ -339,11 +339,13 @@
       "cards": [
         "kapitsa:a:8000",
         "omlx:local:8001"
-      ]
+      ],
+      "mesh": "member"
     },
     {
       "address": "192.168.1.44:7733",
-      "online": false
+      "online": false,
+      "mesh": "asking"
     }
   ]
 }

@@ -87,7 +87,31 @@ final class FleetStore: ObservableObject {
         // The app watches the machines it lists itself; the service, which shares their history with Gizmo and
         // the Machine Room, is told too.
         if ServiceLink.isClient { _ = ServiceLink.change("POST", "/machines", json: ["address": address]) }
+        // A machine added by address is asked into the mesh: adding it here is the approval on this side.
+        if MeshStore.shared.isOwner { MeshStore.shared.ask(address, invite: true) }
         return nil
+    }
+
+    /// Lists a member of the mesh, so it is read like any machine added by hand. Nothing is asked or told.
+    func adopt(_ address: String) {
+        guard !peers.contains(where: { MeshLogic.same($0.address, address) }) else { return }
+        peers.append(Peer(address: address))
+        save()
+    }
+
+    /// Takes a machine off the list when it leaves the mesh. What it sent so far is kept.
+    func drop(_ address: String) {
+        guard peers.contains(where: { $0.address == address }) else { return }
+        peers.removeAll { $0.address == address }
+        save()
+    }
+
+    /// The window's list follows the one the service keeps: members join it and leave it there.
+    private func followSaved() {
+        guard ServiceLink.isClient else { return }
+        let saved = Prefs.defaults.stringArray(forKey: Self.key) ?? []
+        guard saved != peers.map(\.address) else { return }
+        peers = saved.map { address in peers.first { $0.address == address } ?? Peer(address: address) }
     }
 
     #if os(macOS)
@@ -149,12 +173,14 @@ final class FleetStore: ObservableObject {
     }
 
     func remove(_ address: String) {
+        // A member is removed for every member; a machine still being asked is no longer asked.
+        if MeshStore.shared.isOwner { MeshStore.shared.removeMember(at: address) }
         peers.removeAll { $0.address == address }
         historyRefused.remove(address)
         insights[address] = nil
         if histories.removeValue(forKey: address) != nil { historyVersion += 1 }
         machineHistories.removeValue(forKey: address)
-        RoomBackfillStore.shared.forget(address)
+        // Its Machine Room recordings stay: a machine that is removed keeps its place in the past.
         save()
         if ServiceLink.isClient {
             _ = ServiceLink.change("DELETE", "/machines?address=" + (address.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? address))
@@ -229,6 +255,7 @@ final class FleetStore: ObservableObject {
 
     /// Asks every machine at once. One that keeps not answering is asked less often.
     private func poll() async {
+        followSaved()
         let addresses = peers.map(\.address)
         backoff.keep(Set(addresses))
         let due = addresses.filter { backoff.isDue($0) }
@@ -337,7 +364,7 @@ final class FleetStore: ObservableObject {
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 10
-        guard let (data, response) = try? await HTTPFetch.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let (data, response) = try? await MeshFetch.data(for: request, peer: address), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? StatusReport.decoder.decode(SharedInsights.self, from: data)
     }
 
@@ -387,7 +414,7 @@ final class FleetStore: ObservableObject {
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 5
-        guard let (data, response) = try? await HTTPFetch.data(for: request),
+        guard let (data, response) = try? await MeshFetch.data(for: request, peer: address),
               (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? StatusReport.decoder.decode(MachineHistory.self, from: data)
     }
@@ -408,7 +435,7 @@ final class FleetStore: ObservableObject {
         request.timeoutInterval = 10
         // Says who is reading, so that machine can tell when it doesn't read this one back (see `SharedHistory.readers`).
         request.setValue(StatusReport.machineName, forHTTPHeaderField: SharedHistory.readerHeader)
-        guard let (data, response) = try? await HTTPFetch.data(for: request), let http = response as? HTTPURLResponse else { return .silent }
+        guard let (data, response) = try? await MeshFetch.data(for: request, peer: address), let http = response as? HTTPURLResponse else { return .silent }
         if http.statusCode == 200, let history = try? SharedHistory.decoder.decode(SharedHistory.self, from: data) { return .shared(history) }
         return http.statusCode == 403 || http.statusCode == 404 ? .refused : .silent
     }
@@ -431,7 +458,7 @@ final class FleetStore: ObservableObject {
         let data: Data, response: URLResponse
         do {
             let asked = request
-            (data, response) = try await withDeadline(timeout + 2) { try await HTTPFetch.data(for: asked) }
+            (data, response) = try await withDeadline(timeout + 6) { try await MeshFetch.data(for: asked, peer: address) }
         } catch {
             return .failed(describe(error))
         }

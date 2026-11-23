@@ -234,19 +234,28 @@ extension TokenmeterService {
             /// The ids of the servers in `report` to show as cards on the Monitor: all but the ones this
             /// machine watches itself.
             let cards: [String]
+            /// Its place in the mesh: "member", "asking" (asked from here, no answer yet), "waiting" (someone
+            /// there must allow it), "old" (a Tokenmeter from before the mesh), or nil for a machine only read.
+            let mesh: String?
+            /// The member it is read through, when it can't be reached directly.
+            let via: String?
         }
         let machines: [Machine]
     }
 
     @MainActor private static func machines() -> LocalResponse {
         let fleet = FleetStore.shared
+        let mesh = MeshStore.shared
         let cards = fleet.remoteCards
         var list: [MachinesAnswer.Machine] = []
         for peer in fleet.peers {
             list.append(MachinesAnswer.Machine(address: peer.address, online: peer.isOnline, seen: peer.seen, problem: peer.problem,
                                                report: peer.report,
                                                sharesHistory: fleet.histories[peer.address] != nil,
-                                               cards: cards.filter { $0.machine == peer.address }.map(\.server.id)))
+                                               cards: cards.filter { $0.machine == peer.address }.map(\.server.id),
+                                               mesh: mesh.member(at: peer.address) != nil ? "member"
+                                                   : mesh.state.outgoing.first { MeshLogic.same($0.address, peer.address) }?.state.rawValue,
+                                               via: mesh.via(at: peer.address)))
         }
         // The status report's own encoder, so its times read the same as in `GET /status`.
         let data = try? StatusReport.encode(MachinesAnswer(machines: list))

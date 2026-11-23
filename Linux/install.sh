@@ -114,21 +114,27 @@ if [ -n "$service_only" ]; then
   else
     lingering="It stops when you log out. To keep it running, run: sudo loginctl enable-linger $(id -un)"
   fi
-  shared="Only this machine can read it (--local-only)."
+  # The service answers other machines unless it is told to keep to itself, so both ways are said to it.
+  post_settings() {
+    have curl || return 1
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      if curl -sf -X POST http://127.0.0.1:7733/settings -H 'Content-Type: application/json' -d "$1" >/dev/null 2>&1; then return 0; fi
+      sleep 1
+    done
+    return 1
+  }
   if [ -n "$let_others_read" ]; then
-    # Switches on Settings › Let Other Machines Read It and Share Usage History, as the app would.
-    shared="Other machines can't read it yet: switch it on with
-    curl -X POST http://127.0.0.1:7733/settings -d '{\"shareStatus\": true, \"shareHistory\": true}'"
-    if have curl; then
-      for _ in 1 2 3 4 5 6 7 8 9 10; do
-        if curl -sf -X POST http://127.0.0.1:7733/settings -H 'Content-Type: application/json' \
-             -d '{"shareStatus": true, "shareHistory": true}' >/dev/null 2>&1; then
-          shared="Other machines can read it: in Tokenmeter on your Mac (Settings › General) or Linux desktop (Settings), add $(hostname) or its address under Other Machines."
-          break
-        fi
-        sleep 1
-      done
+    if post_settings '{"shareStatus": true, "shareHistory": true}'; then
+      shared="Other machines can read it. To put it in a mesh with your others, run on this machine: tokenmeter join <address of one of them>
+    or add $(hostname) under Other Machines in Tokenmeter on one of them."
+    else
+      shared="Other machines can read it once it runs. To put it in a mesh with your others: tokenmeter join <address of one of them>"
     fi
+  elif post_settings '{"shareStatus": false}'; then
+    shared="Only this machine can read it (--local-only)."
+  else
+    shared="It couldn't be told to keep to this machine (--local-only). Do it with
+    curl -X POST http://127.0.0.1:7733/settings -d '{\"shareStatus\": false}'"
   fi
   echo
   echo "Tokenmeter's service is installed and running (systemctl --user status tokenmeter)."

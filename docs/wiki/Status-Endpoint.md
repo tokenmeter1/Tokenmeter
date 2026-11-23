@@ -17,6 +17,7 @@ It listens on `http://127.0.0.1:7733`:
 | `GET /machine/history` | The Servers page's charts: five minutes of every refresh (`recent`) and a day of one point a minute (`minutes`). `?since=` and `?minutesSince=` (seconds since 1970) send only newer points |
 | `POST /v1/agent-reports` | Takes [coding-agent reports](Coding-Agents.md); from another machine only with the agents' key, while Accept Agent Reports From Other Machines is on |
 | `GET /agents/setup.py`, `GET /agents/kit` | The agent setup script and reporters, with the agents' key, for [an agent on a VM or another computer](Coding-Agents.md#agents-somewhere-else) |
+| `GET /mesh`, `POST /mesh` | On Linux, for programs on this machine: the [mesh](Mesh.md) (members, machines asking to join, the ones put away, and whom this machine asks) and one decision, such as `{"allow": "spark-2"}`, `{"notNow": …}`, `{"ignore": …}`, `{"reconsider": …}`, `{"remove": …}`, `{"add": "host:port"}` or `{"join": "host:port"}`. `POST /mesh/hello`, `POST /mesh/sync` and `GET /mesh/relay` are what the services say to each other |
 | `GET /setup`, `POST /setup` | On Linux, the Monitor's Getting set up checklist: its five steps, how many are done, whether it shows and Gizmo's line. `POST` `{"shown": false}` hides it, `{"shown": true}` brings it back |
 | `GET /palette?q=` | On Linux, the command palette's matches for what was typed: models, machines, actions, pages and settings, best first in each section |
 | `GET /empty` | On Linux, what each page says when it is empty (`monitor`, `usage`, `performance`, `sessions`, `dig`, `engines`): a title, a text and the buttons, as command palette actions |
@@ -55,19 +56,19 @@ sketchybar --add item tps right --set tps update_freq=2 script='sketchybar --set
 
 ## Let other machines read it
 
-By default only this computer can read the endpoint.
+The Linux service (and the Mac's background service) answers other machines from the start, so the machines of your [mesh](Mesh.md) can read each other. Switch **Let Other Machines Read It** off to keep a machine to itself.
 
 ### Mac
 
-Switch on **Let Other Machines Read It** under Settings › Machines and Sharing, below Status Endpoint.
+**Let Other Machines Read It** is under Settings › Machines and Sharing, below Status Endpoint.
 
 ### Linux: let other machines read this one
 
-Switch on **Let Other Machines Read It** under Settings › Status Endpoint. It takes effect at once, and the section shows the address to give the other machine. Starting the service with `tokenmeter serve --network` does the same whatever the setting says.
+**Let Other Machines Read It** is under Settings › Status Endpoint. It is on unless you switch it off, takes effect at once, and the section shows the address to give the other machine. Starting the service with `tokenmeter serve --network` does the same whatever the setting says.
 
 Other machines can read `/status`, `/metrics` and `/machine/history` only. The status report lists your saved engines by name, kind, address and port, so a machine watching this one can [show them](Engines.md#showing-a-whole-other-machine). API keys, your usage history and settings stay on this computer.
 
-**Share Usage History**, the switch below it, is separate and off by default. Switched on, other machines can also read `/shared/history`: your tokens by day, model and client, the log of finished requests and how long each server was busy; `/shared/insights`, your findings and forecasts; and `/shared/room`, the Machine Room's recording of this machine, which another machine uses to fill in a stretch it wasn't running. A Tokenmeter that has added this machine uses it to [show your Usage and Performance with its own](Engines.md#one-usage-and-performance-for-all-your-machines).
+**Share Usage History**, the switch below it, is separate and off by default. The machines of this machine's [mesh](Mesh.md) read its history either way; switched on, every other machine can also read `/shared/history`: your tokens by day, model and client, the log of finished requests and how long each server was busy; `/shared/insights`, your findings and forecasts; and `/shared/room`, the Machine Room's recording of this machine, which another machine uses to fill in a stretch it wasn't running. A Tokenmeter that has added this machine uses it to [show your Usage and Performance with its own](Engines.md#one-usage-and-performance-for-all-your-machines).
 
 If this computer has a firewall, allow port 7733. On Fedora:
 
