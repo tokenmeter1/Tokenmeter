@@ -50,6 +50,7 @@ enum MeshRoutes {
                                      id: "mesh-" + request.id)
         }
         mesh.start(port: port)
+        MeshDiscovery.shared.start(port: port)
     }
 
     /// One decision from the window or the command: `{"allow": name}`, `{"notNow": name}`, `{"ignore": name}`,
@@ -84,8 +85,14 @@ enum MeshRoutes {
             case .failure(let problem): return problem.text
             }
         }
-        if let address = text("join") { return mesh.ask(address, invite: false) }
-        if let address = text("add") { return FleetStore.shared.add(address) }
+        // A machine found on the network can be named instead of its address.
+        func place(_ typed: String) -> String {
+            if case .success(let id) = pick(typed, from: MeshDiscovery.shared.others.map { ($0.id, $0.name) }, what: "machine"),
+               let found = MeshDiscovery.shared.found[id] { return found.address }
+            return typed
+        }
+        if let address = text("join") { return mesh.ask(place(address), invite: false) }
+        if let address = text("add") { return FleetStore.shared.add(place(address)) }
         if let address = text("cancel") {
             mesh.cancel(address)
             return nil
@@ -147,6 +154,21 @@ enum MeshRoutes {
         let ignored: [Asking]
         /// The machines this one is asking, or added and waits for.
         let asking: [Outgoing]
+        /// Tokenmeter services heard on the local network that aren't in this mesh and aren't being asked.
+        let found: [Found]
+        /// Whether this machine announces itself and listens for others, and why not when it can't.
+        let discovery: Bool
+        let discoveryProblem: String?
+        struct Found: Encodable {
+            let id: String
+            let name: String
+            let address: String
+            let version: String
+            /// How many machines its mesh has; 1 when it is alone.
+            let members: Int
+            /// "add" (it joins this mesh) or "join" (this machine, alone, would join its mesh): what fits best.
+            let suggest: String
+        }
 
         @MainActor init() {
             let mesh = MeshStore.shared
@@ -173,6 +195,15 @@ enum MeshRoutes {
             self.asking = mesh.state.outgoing.map {
                 Outgoing(address: $0.address, name: $0.name, state: $0.state.rawValue, invite: $0.invite, problem: $0.problem)
             }
+            let alone = mesh.others.isEmpty
+            let busy = Set(mesh.state.outgoing.map { MeshLogic.normal($0.address).lowercased() })
+            let asked = Set(mesh.state.requests.map(\.id))
+            found = MeshDiscovery.shared.others
+                .filter { !busy.contains(MeshLogic.normal($0.address).lowercased()) && !asked.contains($0.id) }
+                .map { Found(id: $0.id, name: $0.name, address: $0.address, version: $0.version, members: $0.members,
+                             suggest: alone && $0.members > 1 ? "join" : "add") }
+            discovery = MeshDiscovery.isOn
+            discoveryProblem = MeshDiscovery.shared.problem
         }
     }
 

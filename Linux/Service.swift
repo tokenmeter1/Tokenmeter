@@ -91,6 +91,7 @@ enum TokenmeterService {
             let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
             source.setEventHandler {
                 MainActor.assumeIsolated {
+                    MeshDiscovery.shared.stop()
                     UsageStore.shared.save(wait: true)
                     Saver.shared.flush(wait: true)
                     EngineMonitor.shared.saveMinutes(wait: true)

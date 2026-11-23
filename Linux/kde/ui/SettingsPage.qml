@@ -429,7 +429,7 @@ Item {
             title: "Other Machines"
             area: "machines"
             part: "machines"
-            note: "Machines running Tokenmeter, on a Mac or on Linux. Adding one puts it in this machine's mesh: every machine of a mesh shows all the others, with their usage history and Machine Room recordings, and a machine added on one is added on all. A machine can also ask to join from its side (`tokenmeter join` and this machine's address); it then waits here until you allow it, once, on any machine of the mesh. Add a port after a colon if it isn't 7733."
+            note: "Machines running Tokenmeter, on a Mac or on Linux. Adding one puts it in this machine's mesh: every machine of a mesh shows all the others, with their usage history and Machine Room recordings, and a machine added on one is added on all. Machines on the same local network find each other and are listed below to add; one on another network is added by its address. A machine can also ask from its side (Join Its Mesh there, or `tokenmeter join`); it then waits here until you allow it, once, on any machine of the mesh. Add a port after a colon if it isn't 7733."
             // Machines asking to join: allowed here once, they are in on every machine of the mesh.
             Repeater {
                 model: backend.mesh.requests || []
@@ -497,10 +497,52 @@ Item {
                         machine.text = ""
                     })
                 }
-                TextField { id: machine; placeholderText: "Add a machine, such as studio.local or 192.168.1.20"; Layout.fillWidth: true; onAccepted: parent.add(); onTextEdited: page.machineProblem = "" }
+                // Asks the mesh of the machine at that address to let this one in, instead of adding it to this one's.
+                function join() {
+                    if (machine.text.trim() === "") return
+                    backend.decideMesh({ join: machine.text.trim() }, function (error) {
+                        page.machineProblem = error
+                        if (error === "") machine.text = ""
+                    })
+                }
+                TextField { id: machine; placeholderText: "studio.local or 192.168.1.20:7733"; Layout.fillWidth: true; onAccepted: parent.add(); onTextEdited: page.machineProblem = "" }
                 Button { text: "Add"; enabled: machine.text.trim() !== ""; onClicked: parent.add() }
+                Button {
+                    text: "Join Its Mesh"; flat: true; enabled: machine.text.trim() !== ""; onClicked: parent.join()
+                    ToolTip.visible: hovered; ToolTip.delay: 600
+                    ToolTip.text: "Asks the mesh that machine is in to let this one in. Someone allows it there, once."
+                }
             }
             Label { width: parent.width; wrapMode: Text.Wrap; text: page.machineProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(12) }
+            // Tokenmeter services heard on the local network that aren't in this mesh.
+            Label {
+                width: parent.width; topPadding: 6
+                visible: (backend.mesh.found || []).length > 0
+                text: "Found on this network"; font.pixelSize: Look.px(12); font.bold: true; opacity: Look.dim(0.75)
+            }
+            Repeater {
+                model: backend.mesh.found || []
+                RowLayout {
+                    width: parent.width
+                    spacing: 6
+                    Label { text: modelData.name; Layout.minimumWidth: implicitWidth }
+                    Label {
+                        Layout.fillWidth: true; elide: Text.ElideRight; horizontalAlignment: Text.AlignRight
+                        font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                        text: modelData.address + "  ·  " + (modelData.members > 1 ? "in a mesh of " + modelData.members : "in no mesh")
+                    }
+                    Button {
+                        text: modelData.suggest === "join" ? "Join Its Mesh" : "Add"
+                        onClicked: backend.decideMesh(modelData.suggest === "join" ? { join: modelData.address } : { add: modelData.address },
+                                                      function (error) { page.machineProblem = error })
+                    }
+                }
+            }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                visible: text !== ""
+                text: backend.mesh.discoveryProblem || ""
+            }
             // Put away with Not Now or Ignore: either can be allowed after all, here or on any machine of the mesh.
             Label {
                 width: parent.width; topPadding: 6

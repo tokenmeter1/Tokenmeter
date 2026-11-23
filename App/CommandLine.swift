@@ -145,6 +145,18 @@ enum CommandLineTool {
                 lines.append("  \(name)  (\(state))")
             }
         }
+        if !rows("found").isEmpty {
+            lines.append("")
+            lines.append("Found on this network:  (tokenmeter mesh add <name>, or tokenmeter join <name> to ask to join its mesh)")
+            for row in rows("found") {
+                let size = row["members"] as? Int ?? 1
+                lines.append("  \(text(row, "name"))  (\(text(row, "address")), \(text(row, "version")), \(size > 1 ? "in a mesh of \(size)" : "in no mesh"))")
+            }
+        }
+        if let problem = answer["discoveryProblem"] as? String, !problem.isEmpty {
+            lines.append("")
+            lines.append(problem)
+        }
         return lines.joined(separator: "\n") + "\n"
     }
 

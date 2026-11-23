@@ -210,6 +210,10 @@ extension TokenmeterService {
                 Prefs.defaults.set(on, forKey: SharedHistory.key)
                 Prefs.defaults.synchronize()
             }
+            if let on = fields["meshDiscovery"] as? Bool {
+                Prefs.defaults.set(on, forKey: MeshDiscovery.key)
+                Prefs.defaults.synchronize()
+            }
             if let on = fields["meshInvitations"] as? Bool {
                 Prefs.defaults.set(on, forKey: MeshStore.invitationsKey)
                 Prefs.defaults.synchronize()
@@ -481,6 +485,8 @@ extension TokenmeterService {
         let shareHistory: Bool
         /// Whether this machine, while it is in no mesh, joins the mesh of a machine that adds it without asking here.
         let meshInvitations: Bool
+        /// Whether this machine announces itself on the local network and lists the Tokenmeter services it hears.
+        let meshDiscovery: Bool
         /// Days of one-a-minute machine history kept, and the request log's own length.
         let machineHistoryDays: Int
         let requestDays: Int
@@ -507,6 +513,7 @@ extension TokenmeterService {
             shareStatus = TokenmeterService.sharing
             shareHistory = SharedHistory.isShared
             meshInvitations = Prefs.defaults.object(forKey: MeshStore.invitationsKey) as? Bool != false
+            meshDiscovery = Prefs.defaults.object(forKey: MeshDiscovery.key) as? Bool != false
             machineHistoryDays = MachineHistoryLength.days
             requestDays = RequestLogStore.keepDays
             shareForced = TokenmeterService.networkFlag

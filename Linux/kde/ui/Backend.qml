@@ -222,7 +222,7 @@ QtObject {
     function refreshMachines() { get("/machines", function (answer) { backend.machines = answer.machines || [] }) }
     // The mesh this machine is in: its members, the machines asking to join it (now, put away with Not Now, and
     // ignored) and the ones this machine asks; see `GET /mesh`. Decisions go to `POST /mesh`.
-    property var mesh: ({ members: [], requests: [], later: [], ignored: [], asking: [] })
+    property var mesh: ({ members: [], requests: [], later: [], ignored: [], asking: [], found: [] })
     function refreshMesh() { get("/mesh", function (answer) { backend.mesh = answer }) }
     function decideMesh(decision, done) {
         send("POST", "/mesh", decision, function (error, answer) {

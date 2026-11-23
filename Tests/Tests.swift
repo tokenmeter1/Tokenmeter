@@ -26,6 +26,7 @@ enum Tests {
         prometheus()
         intelGPU()
         mesh()
+        meshDNS()
         systemFacts()
         kapitsaLog()
         sniffer()

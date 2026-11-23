@@ -2,19 +2,36 @@
 
 Tokenmeter's service runs on every machine you want to see: the workstations, the inference servers and wherever agents run. The services that belong together form a **mesh**. Every machine of a mesh knows all the others, so the window you open on any of them shows them all, with their usage history, findings and Machine Room recordings. A machine that joins one member has joined them all.
 
-This is the first part of the mesh (0.7.8): membership and letting machines in. Finding machines by themselves, a page of its own and installing over SSH follow.
+Membership and letting machines in came with 0.7.8, finding machines on the local network with 0.7.9. A page of its own and installing over SSH follow.
+
+## Machines find each other
+
+Services on the same local network find each other by themselves. Each one announces itself the way printers and AirPlay speakers do (multicast DNS, as the service `_tokenmeter._tcp`), with its name, its port, its version and how many machines its mesh has, and listens for the others' announcements. What it hears shows under Settings › Machines and Sharing › Other Machines as **Found on this network**, and in `tokenmeter mesh`.
+
+Finding is not joining: a found machine is only listed, with a button.
+
+- **Add** puts it in this machine's mesh (see below for when someone has to allow it).
+- **Join Its Mesh** shows instead when this machine is alone and the found one is in a mesh already: this machine then asks to be let in there.
+
+Tokenmeter only announces and listens. It never tries addresses to see what answers, and it scans no ports. It shares the mDNS port (5353) with Avahi, systemd-resolved or the Mac's own, without changing them, and tools such as `avahi-browse -rt _tokenmeter._tcp` see the services too.
+
+Announcements stay inside one network segment. Machines on another VLAN or subnet, over a VPN such as Tailscale, or behind a firewall that drops multicast (UDP 5353) aren't found: add those by address, once. A machine that keeps to itself (Let Other Machines Read It off) neither announces nor listens. To switch only the finding off:
+
+```sh
+curl -X POST http://127.0.0.1:7733/settings -d '{"meshDiscovery": false}'
+```
 
 ## Putting machines in a mesh
 
-There are two ways, and both start with one address.
+There are two ways. Both work with a machine from the found list or with one address you type.
 
-**Add a machine from one that is in the mesh.** Under Settings › Machines and Sharing › **Other Machines**, type the other machine's name or address (with `:port` if its port isn't 7733) and press Add. On the command line: `tokenmeter mesh add studio.local`.
+**Add a machine from one that is in the mesh.** Under Settings › Machines and Sharing › **Other Machines**, press Add beside a found machine, or type the other machine's name or address (with `:port` if its port isn't 7733) and press Add. On the command line: `tokenmeter mesh add studio.local`, or `tokenmeter mesh add <name>` with the name it was found under.
 
 - A machine that is in no mesh yet joins at once. You added it yourself, so nobody has to allow it there.
 - A machine that is already in a mesh with others shows your machine as wanting to join; allow it there.
 - A machine with a Tokenmeter from before 0.7.8 is read as before (its figures, and its history if it shares it) and joins by itself once it is updated.
 
-**Ask from the new machine.** On the machine that should join, run `tokenmeter join <address of any member>`. It then shows as **wants to join** on every machine of the mesh, with a notification. Press **Allow** on any one of them, once, or run `tokenmeter mesh allow <name>`.
+**Ask from the new machine.** On the machine that should join, type the address of any member and press **Join Its Mesh**, or run `tokenmeter join <address or found name of any member>`. It then shows as **wants to join** on every machine of the mesh, with a notification. Press **Allow** on any one of them, once, or run `tokenmeter mesh allow <name>`.
 
 ## Allow, Not Now, Ignore
 
@@ -32,7 +49,7 @@ Remove it under Other Machines (or `tokenmeter mesh remove <name>`) and it is ou
 
 ## Machines that can't reach each other
 
-Not every machine reaches every other: another VLAN, a firewall, a laptop on Wi-Fi. When a member can't reach another directly, it reads it through a member that reaches both, up to three machines in between, and its row says **through** and that member's name. One machine that both sides reach is enough to join two parts of a network. Tuning Lab runs can't go through another member.
+Not every machine reaches every other: another VLAN, a firewall, a laptop on Wi-Fi. When a member can't reach another directly, it reads it through a member that reaches both, up to three machines in between, and its row says **through** and that member's name. One machine that both sides reach is enough to join two parts of a network: add it by address from one side, and the machines behind it come along. Tuning Lab runs can't go through another member.
 
 Members keep each other's addresses and try the one that last worked first, so a machine whose address changed is found again through the others.
 
