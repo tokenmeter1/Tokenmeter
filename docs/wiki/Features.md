@@ -54,7 +54,7 @@ A saved engine's page has a **Telemetry** tab: every figure Tokenmeter could rea
 
 ![Servers](../images/linux-servers.png)
 
-Under Engines in the sidebar: this computer first ("This Mac" or "This PC"), then each machine added under Other Machines, with a green dot while it answers. Click one for its page:
+Under Engines in the sidebar: this computer first ("This Mac" or "This PC"), then each machine of the mesh (and any other added on the Mesh page), with a green dot while it answers. Click one for its page:
 
 - **At a glance:** power, CPU, GPU, memory, temperature and free disk.
 - **Power:** watts now, split into CPU, GPU and (on Apple silicon) Neural Engine, a chart, energy today and on each of the last seven days, and its cost once you enter what a kilowatt-hour costs you.
@@ -316,7 +316,7 @@ Settings has six sections, the same on the Mac (buttons across the top) and on L
 |---|---|
 | General | Open at login (Mac), Show Getting Set Up, speed in the menu bar (Mac), text size and contrast, how long to keep machine history |
 | Alerts | The [alerts](Alerts.md) Tokenmeter notifies about |
-| Machines and Sharing | The [status endpoint](Status-Endpoint.md), letting other machines read it and sharing usage history, and the other machines this one shows |
+| Network | The [status endpoint](Status-Endpoint.md) and keeping this machine to itself. Other machines and what they may read are on the [Mesh page](Mesh.md) |
 | Proxy | [Proxies](Proxy-Mode.md), and opening one to Docker, VMs and other machines |
 | Gizmo | Star economy, humor, notifications, reset, and whether Gizmo is in sync with each connected machine |
 | About | Version, project link, and Tokenmeter's own footprint: its share of a processor core, memory, open files against the limit, and the slowest engine refresh of the last five minutes. If its open files or memory keep climbing, or it stays busy with nothing to do, Insights says so |
@@ -328,6 +328,19 @@ An empty page says what would fill it and has a button that goes there: Performa
 When a port can't be opened, the message names the program holding it and offers a free one: "Port 9000 is used by llama-server (process 4121), so the proxy can't listen there. Port 9001 is free." with **Use 9001 Instead**. The same for the Mac's status endpoint; the Linux service names the program in its log when its own port is taken.
 
 ![Settings on Linux](../images/linux-settings.png)
+
+## Mesh
+
+Under App in the sidebar: the machines running Tokenmeter that belong together, and everything about letting one in. A number on the row says how many machines are waiting.
+
+- **Wants to Join:** machines that asked, with Allow, Not Now and Ignore.
+- **In the Mesh:** every member with whether it answers, the address it is read at, the member it is read through when it can't be reached directly, and its version. Remove takes one out on every machine.
+- **Found on This Network:** Tokenmeter services heard on the local network, with Add, or Join Its Mesh when this machine is alone and the found one isn't.
+- **Add by Address:** for machines on another network, with any port, and what this machine asked and still waits for.
+- **Not Let In:** machines put away with Not Now or Ignore, each with Allow After All.
+- **This Machine:** whether it finds machines on the network, whether it joins when another machine adds it, and whether machines outside the mesh may read its usage history.
+
+See [The mesh](Mesh.md) for how machines join and what they share.
 
 ## Agents
 

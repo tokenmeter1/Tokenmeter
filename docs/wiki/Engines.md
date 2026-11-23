@@ -48,7 +48,7 @@ A remote server shows its speed, tokens and models, but not its process's CPU an
 These run on Apple silicon only, so on Linux you watch them on a Mac: add one on the Engines page with the Mac's address and port.
 
 - **oMLX, MTPLX, Splash** give the same figures as on the Mac.
-- **Kapitsa** keeps its live figures in a control socket only its own Mac can read, so over the network it shows only which model it serves. For the rest, also run Tokenmeter on that Mac with **Status Endpoint** and **Let Other Machines Read It** on (Settings › Machines and Sharing). The Linux service then takes that server's figures from the Mac's Tokenmeter on port 7733.
+- **Kapitsa** keeps its live figures in a control socket only its own Mac can read, so over the network it shows only which model it serves. For the rest, also run Tokenmeter on that Mac with **Status Endpoint** on and **Keep This Mac to Itself** off (Settings › Network). The Linux service then takes that server's figures from the Mac's Tokenmeter on port 7733.
 
 ### Lemonade, NInfer, SGLang, TensorRT-LLM, Basalt and Adamant from a Mac
 
@@ -62,7 +62,7 @@ Strata runs on Macs with Apple silicon as well, so a Mac finds its own Strata by
 
 ### Showing a whole other machine
 
-Instead of single servers, you can show another computer's Tokenmeter (its GPU, memory, speed and all its servers): add its address under Settings › Machines and Sharing › **Other Machines**. A Mac can show a Linux machine and the other way round. Adding it also puts it in this machine's [mesh](Mesh.md), so every machine of the mesh shows it. That machine needs its [status endpoint open to other machines](Status-Endpoint.md#let-other-machines-read-it), which it is unless someone switched it off.
+Instead of single servers, you can show another computer's Tokenmeter (its GPU, memory, speed and all its servers): add it on the **Mesh** page. A Mac can show a Linux machine and the other way round. Adding it also puts it in this machine's [mesh](Mesh.md), so every machine of the mesh shows it. That machine needs its [status endpoint open to other machines](Status-Endpoint.md#let-other-machines-read-it), which it is unless someone switched it off.
 
 The engines saved on that machine come along too. They appear in your **Engines** list with a small network mark, and opening one shows what that machine reports for it. They belong to the other machine, so they can't be edited or removed from here: change them in the Tokenmeter they are saved on. Only each engine's name, kind, address and port are shared, never its API key.
 
@@ -72,7 +72,7 @@ Its servers also get cards on your Monitor, after your own, each with a badge na
 
 The machines of a [mesh](Mesh.md) read each other's history, so your Usage and Performance pages cover every machine at once, with a menu for **All Machines** or any one of them. A machine that isn't in your mesh (one running an earlier Tokenmeter, say) can hand over its history too:
 
-1. On the other machine, switch on **Share Usage History** (Settings › Machines and Sharing). It is off by default and needs **Let Other Machines Read It** on.
+1. On the other machine, switch on **Share Usage History Outside the Mesh** (Mesh page, under This Machine). It is off by default.
 2. On your machine, a menu appears on Usage and Performance within half a minute: **All Machines**, this machine alone, or any one machine that shares.
 
 All Machines adds everything up. A server that two machines both watch is counted once: from this machine's own count, or else from the machine added first. The other machine's history is kept in memory while Tokenmeter runs and is never written to your files; when that machine stops sharing, it goes from your pages.

@@ -46,7 +46,7 @@ enum MeshRoutes {
 
         mesh.onRequest = { request in
             DesktopNotification.post(title: "\(request.name) wants to join",
-                                     body: "Allow it in Tokenmeter's Settings under Other Machines, or run: tokenmeter mesh allow \(request.name)",
+                                     body: "Allow it on Tokenmeter's Mesh page, or run: tokenmeter mesh allow \(request.name)",
                                      id: "mesh-" + request.id)
         }
         mesh.start(port: port)

@@ -4,7 +4,7 @@ Tokenmeter can answer over HTTP with everything on its Monitor, for scripts, sta
 
 ## Switching it on
 
-- **Mac:** Settings › Machines and Sharing › **Status Endpoint**.
+- **Mac:** Settings › Network › **Status Endpoint**.
 - **Linux:** always on; the service answers it.
 
 It listens on `http://127.0.0.1:7733`:
@@ -56,19 +56,19 @@ sketchybar --add item tps right --set tps update_freq=2 script='sketchybar --set
 
 ## Let other machines read it
 
-The Linux service (and the Mac's background service) answers other machines from the start, so the machines of your [mesh](Mesh.md) can read each other. Switch **Let Other Machines Read It** off to keep a machine to itself.
+The Linux service (and the Mac's background service) answers other machines from the start, so the machines of your [mesh](Mesh.md) can read each other. Switch **Keep This Machine to Itself** on to close it.
 
 ### Mac
 
-**Let Other Machines Read It** is under Settings › Machines and Sharing, below Status Endpoint.
+**Keep This Mac to Itself** is under Settings › Network, below Status Endpoint.
 
 ### Linux: let other machines read this one
 
-**Let Other Machines Read It** is under Settings › Status Endpoint. It is on unless you switch it off, takes effect at once, and the section shows the address to give the other machine. Starting the service with `tokenmeter serve --network` does the same whatever the setting says.
+**Keep This Machine to Itself** is under Settings › Network. It is off unless you switch it on, takes effect at once, and the section shows the address to give the other machine. Starting the service with `tokenmeter serve --network` does the same whatever the setting says.
 
 Other machines can read `/status`, `/metrics` and `/machine/history` only. The status report lists your saved engines by name, kind, address and port, so a machine watching this one can [show them](Engines.md#showing-a-whole-other-machine). API keys, your usage history and settings stay on this computer.
 
-**Share Usage History**, the switch below it, is separate and off by default. The machines of this machine's [mesh](Mesh.md) read its history either way; switched on, every other machine can also read `/shared/history`: your tokens by day, model and client, the log of finished requests and how long each server was busy; `/shared/insights`, your findings and forecasts; and `/shared/room`, the Machine Room's recording of this machine, which another machine uses to fill in a stretch it wasn't running. A Tokenmeter that has added this machine uses it to [show your Usage and Performance with its own](Engines.md#one-usage-and-performance-for-all-your-machines).
+**Share Usage History Outside the Mesh**, on the Mesh page under This Machine, is separate and off by default. The machines of this machine's [mesh](Mesh.md) read its history either way; switched on, every other machine can also read `/shared/history`: your tokens by day, model and client, the log of finished requests and how long each server was busy; `/shared/insights`, your findings and forecasts; and `/shared/room`, the Machine Room's recording of this machine, which another machine uses to fill in a stretch it wasn't running. A Tokenmeter that has added this machine uses it to [show your Usage and Performance with its own](Engines.md#one-usage-and-performance-for-all-your-machines).
 
 If this computer has a firewall, allow port 7733. On Fedora:
 
@@ -76,7 +76,7 @@ If this computer has a firewall, allow port 7733. On Fedora:
 sudo firewall-cmd --add-port=7733/tcp --permanent && sudo firewall-cmd --reload
 ```
 
-Then, from another machine: `tokenmeter status --host <this machine>`, or add it under **Other Machines** in that machine's Settings.
+Then, from another machine: `tokenmeter status --host <this machine>`, or add it on that machine's **Mesh** page.
 
 ## Grafana
 

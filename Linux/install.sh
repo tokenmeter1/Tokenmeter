@@ -126,7 +126,7 @@ if [ -n "$service_only" ]; then
   if [ -n "$let_others_read" ]; then
     if post_settings '{"shareStatus": true, "shareHistory": true}'; then
       shared="Other machines can read it. To put it in a mesh with your others, run on this machine: tokenmeter join <address of one of them>
-    or add $(hostname) under Other Machines in Tokenmeter on one of them."
+    or add $(hostname) on the Mesh page of Tokenmeter on one of them."
     else
       shared="Other machines can read it once it runs. To put it in a mesh with your others: tokenmeter join <address of one of them>"
     fi

@@ -298,27 +298,18 @@ struct AlertSettings: View {
     }
 }
 
-/// Machines and Sharing: the status endpoint, what it shares, and the other machines this Mac watches.
+/// Network: the status endpoint and whether this Mac keeps to itself. Other machines and what they may read
+/// are on the Mesh page.
 struct MachineSettings: View {
     @AppStorage(StatusEndpoint.Key.enabled, store: Prefs.defaults) private var statusEndpoint = false
     @AppStorage(StatusEndpoint.Key.network, store: Prefs.defaults) private var statusNetwork = false
-    @AppStorage(SharedHistory.key, store: Prefs.defaults) private var shareHistory = false
     @ObservedObject private var endpoint = StatusEndpoint.shared
-    @ObservedObject private var fleet = FleetStore.shared
-    @ObservedObject private var mesh = MeshStore.shared
-    @State private var newMachine = ""
-    /// Tokenmeter services the background service heard on the local network (`GET /mesh`).
-    @State private var foundMachines: [FoundMachine] = []
-    /// Why the last machine typed wasn't added, shown under the field until the address is edited.
-    @State private var machineProblem: String?
 
     var body: some View {
         Form {
             Section {
                 Toggle("Status Endpoint", isOn: $statusEndpoint)
-                Toggle("Let Other Machines Read It", isOn: $statusNetwork).disabled(!statusEndpoint)
-                Toggle("Share Usage History", isOn: $shareHistory).disabled(!statusEndpoint || !statusNetwork)
-                    .help("Also lets those machines read this Mac's Usage and Performance history, so a Tokenmeter that has added this Mac can show it with its own.")
+                Toggle("Keep This Mac to Itself", isOn: Binding(get: { !statusNetwork }, set: { statusNetwork = !$0 })).disabled(!statusEndpoint)
                 if statusEndpoint {
                     LabeledContent("Address") {
                         Text("http://\(statusNetwork ? StatusEndpoint.machineName + ".local" : "127.0.0.1"):\(String(StatusEndpoint.port))/status")
@@ -335,152 +326,27 @@ struct MachineSettings: View {
             } header: {
                 Text("Status Endpoint")
             } footer: {
-                Text("Lets other programs read Tokenmeter's figures: `/status` (JSON) and `/metrics` (Prometheus), and the `tokenmeter` command (`tokenmeter status`, `tokenmeter tps`). It is read-only and has no key. Other machines can read those two unless you switch that off, which also takes this Mac out of reach of its mesh. Share Usage History also hands machines outside its mesh this Mac's Usage and Performance history (tokens by day, model and client, and the log of finished requests); the machines of its mesh read it either way, and it is off unless you switch it on.")
+                Text("Tokenmeter's figures can be read by other programs: `/status` (JSON) and `/metrics` (Prometheus), and by the `tokenmeter` command (`tokenmeter status`, `tokenmeter tps`). It is read-only and has no key, so anyone who can reach the port can read the model names, speeds and token counts. The machines of this Mac's mesh reach it the same way. Kept to itself, only this Mac can read it, and it is in no mesh.")
             }
             .id("status")
             .onChange(of: statusEndpoint) { endpoint.apply() }
             .onChange(of: statusNetwork) { endpoint.apply() }
+            .onAppear {
+                // The background service answers other machines unless it was told not to; the switch shows that.
+                if ServiceLink.isClient, Prefs.defaults.object(forKey: StatusEndpoint.Key.network) == nil { statusNetwork = true }
+            }
             Section {
-                // Machines asking to join: allowed here once, they are in on every machine of the mesh.
-                ForEach(waiting) { request in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("\(request.name) wants to join").fontWeight(.semibold)
-                            Text(([request.addresses.first ?? "", "id \(String(request.id.prefix(8)))"] as [String])
-                                .filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 8)
-                        Button("Allow") { decide("allow", request.id) }.buttonStyle(.borderedProminent)
-                        Button("Not Now") { decide("notNow", request.id) }
-                        Button("Ignore") { decide("ignore", request.id) }
-                    }
-                }
-                ForEach(fleet.peers) { peer in
-                    HStack {
-                        // The address always shows whole; the status gives way and truncates, whole on hover.
-                        Text(peer.address).fixedSize().layoutPriority(1)
-                        Spacer(minLength: 8)
-                        let member = mesh.member(at: peer.address) != nil
-                        let reached = peer.isOnline ? (peer.report?.host ?? "Online") + (!member && fleet.histories[peer.address] != nil ? " · shares usage history" : "")
-                                                    : "No answer" + (peer.problem.map { ": " + $0 } ?? "")
-                        let status = reached + meshNote(peer.address, member: member)
-                        Text(status)
-                            .font(.sized(.caption)).foregroundStyle(.secondary)
-                            .lineLimit(1).truncationMode(.tail).help(status)
-                        Button { fleet.remove(peer.address) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
-                    }
-                }
                 HStack {
-                    TextField("Add a Machine", text: $newMachine, prompt: Text("studio.local"))
-                        .onSubmit(addMachine)
-                    Button("Add", action: addMachine).disabled(newMachine.trimmingCharacters(in: .whitespaces).isEmpty)
-                    Button("Join Its Mesh") {
-                        decide("join", newMachine.trimmingCharacters(in: .whitespaces))
-                        if machineProblem == nil { newMachine = "" }
-                    }
-                    .disabled(newMachine.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .help("Asks the mesh that machine is in to let this Mac in. Someone allows it there, once.")
-                }
-                .onChange(of: newMachine) { machineProblem = nil }
-                if let machineProblem { Text(machineProblem).font(.sized(.caption)).foregroundStyle(Tone.red) }
-                // Tokenmeter services heard on the local network that aren't in this mesh.
-                ForEach(foundMachines) { machine in
-                    HStack {
-                        Text(machine.name)
-                        Spacer(minLength: 8)
-                        Text("Found on this network · \(machine.address) · \(machine.members > 1 ? "in a mesh of \(machine.members)" : "in no mesh")")
-                            .font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
-                        Button(machine.suggest == "join" ? "Join Its Mesh" : "Add") {
-                            decide(machine.suggest == "join" ? "join" : "add", machine.address)
-                            foundMachines.removeAll { $0.id == machine.id }
-                        }
-                    }
-                }
-                // Put away with Not Now or Ignore: either can be allowed after all, here or on any machine of the mesh.
-                ForEach(putAway) { request in
-                    HStack {
-                        Text(request.name)
-                        Spacer(minLength: 8)
-                        Text(request.state == .ignored ? "Ignored" : "Not now").font(.sized(.caption)).foregroundStyle(.secondary)
-                        Button("Allow After All") { decide("allow", request.id) }.buttonStyle(.borderless)
-                    }
+                    Text("Adding machines, letting one in and what they may read are on the Mesh page now.")
+                    Spacer(minLength: 8)
+                    Button("Open Mesh") { AppStore.shared.page = .mesh }
                 }
             } header: {
                 Text("Other Machines")
-            } footer: {
-                Text("Machines running Tokenmeter. Adding one puts it in this Mac's mesh: every machine of a mesh shows all the others, with their usage history and Machine Room recordings, and a machine added on one is added on all. Machines on the same local network find each other and are listed here to add; one on another network is added by its address. A machine can also ask from its side (Join Its Mesh there, or `tokenmeter join`); it then waits here until you allow it, once, on any machine of the mesh. Add a port after a colon if it isn't \(String(StatusReport.defaultPort)).")
             }
             .id("machines")
-            // The service keeps the mesh; the window reads what it saved.
-            .task {
-                while !Task.isCancelled {
-                    mesh.reloadIfStale()
-                    foundMachines = await Self.found()
-                    try? await Task.sleep(nanoseconds: 5_000_000_000)
-                }
-            }
-            .onAppear {
-                // The service answers other machines unless it was told not to; the switch shows that.
-                if ServiceLink.isClient, Prefs.defaults.object(forKey: StatusEndpoint.Key.network) == nil { statusNetwork = true }
-            }
         }.formStyle(.grouped).scrollContentBackground(.hidden)
         .modifier(RevealsSettingsPart(.machines))
-    }
-
-    /// The machines asking to join now, and the ones put away with Not Now or Ignore.
-    private var waiting: [MeshRequest] {
-        let now = Date().timeIntervalSince1970
-        return mesh.state.requests.filter { $0.isOpen(at: now) }.sorted { $0.asked > $1.asked }
-    }
-    private var putAway: [MeshRequest] {
-        let now = Date().timeIntervalSince1970
-        return mesh.state.requests.filter { $0.state == .ignored || ($0.state == .later && !$0.isOpen(at: now)) }.sorted { $0.asked > $1.asked }
-    }
-
-    /// What a machine of the list is to this Mac's mesh, after its status.
-    private func meshNote(_ address: String, member: Bool) -> String {
-        if member { return " · in the mesh" }
-        guard let asked = mesh.state.outgoing.first(where: { MeshLogic.same($0.address, address) }) else { return "" }
-        switch asked.state {
-        case .waiting: return " · waiting to be allowed there"
-        case .asking: return " · being asked"
-        case .old: return " · an earlier Tokenmeter, read only"
-        }
-    }
-
-    /// One machine of `GET /mesh`'s `found`.
-    struct FoundMachine: Decodable, Identifiable {
-        let id: String
-        let name: String
-        let address: String
-        let members: Int
-        let suggest: String
-    }
-    private struct FoundAnswer: Decodable { let found: [FoundMachine] }
-
-    /// What the service heard on the local network, asked off the main thread.
-    private static func found() async -> [FoundMachine] {
-        guard ServiceLink.isClient else { return [] }
-        return await Task.detached {
-            guard let answer = ServiceLink.request("GET", "/mesh"), answer.code == 200 else { return [] }
-            return (try? JSONDecoder().decode(FoundAnswer.self, from: answer.body))?.found ?? []
-        }.value
-    }
-
-    /// A decision about a machine asking to join, made by the service.
-    private func decide(_ what: String, _ id: String) {
-        machineProblem = ServiceLink.isClient ? ServiceLink.change("POST", "/mesh", json: [what: id])
-                                              : "Tokenmeter's background service keeps the mesh, and it isn't running."
-    }
-
-    fileprivate func addMachine() {
-        if let problem = fleet.add(newMachine) {
-            machineProblem = problem
-        } else {
-            newMachine = ""
-            machineProblem = nil
-        }
     }
 }
 

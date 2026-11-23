@@ -663,7 +663,7 @@ private struct PeerCard: View {
                 network(report)
             } else {
                 Text((peer.seen == nil
-                     ? "Nothing from \(peer.address) yet. On that machine, switch on the status endpoint and \"Let Other Machines Read It\" in Tokenmeter's settings."
+                     ? "Nothing from \(peer.address) yet. On that machine, switch off \"Keep This Machine to Itself\" in Tokenmeter's settings."
                      : "No answer from \(peer.address) since \(peer.seen!.formatted(date: .omitted, time: .shortened)).")
                      + (peer.problem.map { "\n\($0)." } ?? ""))
                     .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

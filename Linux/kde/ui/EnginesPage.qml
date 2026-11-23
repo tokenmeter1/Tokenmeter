@@ -103,7 +103,7 @@ Flickable {
         Label {
             visible: backend.sharedEngines.length > 0
             Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6); font.pixelSize: Look.px(12)
-            text: "Engines saved on the machines added under Other Machines in Settings. They are edited and removed on the machine they are saved on."
+            text: "Engines saved on the machines of the mesh and the others added on the Mesh page. They are edited and removed on the machine they are saved on."
         }
         Repeater {
             model: backend.sharedEngines

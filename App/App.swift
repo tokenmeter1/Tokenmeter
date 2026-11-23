@@ -70,6 +70,7 @@ struct MainWindow: View {
                         case .gizmo: GizmoView()
                         case .room: MachineRoomView()
                         case .agents: AgentsPage()
+                        case .mesh: MeshPage()
                         case .settings: SettingsPage()
                         }
                     }
@@ -353,6 +354,7 @@ struct TokenmeterApp: App {
                         .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
                 }
                 Button(Page.agents.title) { AppStore.shared.paletteOpen = false; AppStore.shared.page = .agents }
+                Button(Page.mesh.title) { AppStore.shared.paletteOpen = false; AppStore.shared.page = .mesh }
             }
         }
         MenuBarExtra {

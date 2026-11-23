@@ -40,9 +40,9 @@ extension Tests {
         equal(report.rows.first?.cells.count, 7, "seven groups")
         equal(report.rows.first?.cells.last?.label, "Good", "graphics use, power and temperature read: hardware Good")
         expect(report.rows.allSatisfy { $0.visible <= $0.applicable }, "never more visible than applicable")
-        expect(report.unlocks.contains { $0.step == "Switch on Share Usage History on spark" && $0.enables == "Enables fleet findings" },
+        expect(report.unlocks.contains { $0.step == "Put spark in this machine's mesh" && $0.enables == "Enables fleet findings" },
                "a machine that doesn't share is a step")
-        equal(report.unlocks.last?.step, "Switch on Share Usage History on spark", "fleet steps come last")
+        equal(report.unlocks.last?.step, "Put spark in this machine's mesh", "fleet steps come last")
         let weights = report.unlocks.dropLast().map { $0.weight }
         equal(weights, weights.sorted(by: >), "the rest ordered by how much each shows")
         let row = report.rows.first { $0.engine == "LM Studio" }

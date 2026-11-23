@@ -63,7 +63,7 @@ Card {
             wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.7)
             text: (card.machine.seen
                 ? "No answer from " + card.machine.address + " since " + Format.clock(Date.parse(card.machine.seen) / 1000) + "."
-                : "Nothing from " + card.machine.address + " yet. On that machine, switch on \"Let Other Machines Read It\" in Tokenmeter's settings (on a Mac, the status endpoint too).")
+                : "Nothing from " + card.machine.address + " yet. On that machine, switch off \"Keep This Machine to Itself\" in Tokenmeter's settings.")
               + (card.machine.problem ? "\n" + card.machine.problem + "." : "")
         }
 

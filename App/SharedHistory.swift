@@ -74,7 +74,7 @@ struct SharedHistory: Codable {
         StatusEndpoint.shared.route("GET", path) { request in
             // Members of the mesh share their history with each other; anyone else only while the setting is on.
             guard isShared || MeshStore.shared.member(signing: request) != nil else {
-                return .text("This machine doesn't share its usage history. Switch on Share Usage History in its Tokenmeter settings.\n", code: 403)
+                return .text("This machine doesn't share its usage history. Add it to the mesh, or switch on Share Usage History Outside the Mesh on its Mesh page,.\n", code: 403)
             }
             if let reader = request.headers[readerHeader.lowercased()]?.trimmingCharacters(in: .whitespaces), !reader.isEmpty {
                 readers[String(reader.prefix(100))] = Date()

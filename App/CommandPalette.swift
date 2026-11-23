@@ -62,6 +62,7 @@ enum CommandPalette {
         ]
         if platform == .linux { pages.append(Page(id: "engines", title: "Engines", keywords: "saved servers ports add", key: nil)) }
         pages.append(Page(id: "agents", title: "Agents", keywords: "coding agents reporters claude codex hooks docker vm", key: nil))
+        pages.append(Page(id: "mesh", title: "Mesh", keywords: "other machines add machine join allow wants to join found network fleet share usage history ignore", key: nil))
         return pages
     }
 
@@ -110,8 +111,8 @@ enum CommandPalette {
         items += [
             Item(id: "connect-agent", group: .actions, title: "Connect an Agent", detail: "see who is calling your servers",
                  keywords: "claude codex reporter docker vm sessions clients", tone: "violet", action: "connect-agent"),
-            Item(id: "add-machine", group: .actions, title: "Add a Machine", detail: "Settings", keywords: "other machines computer network fleet",
-                 tone: "violet", action: "settings:machines"),
+            Item(id: "add-machine", group: .actions, title: "Add a Machine", detail: "Mesh", keywords: "other machines computer network fleet join",
+                 tone: "violet", action: "page:mesh"),
             Item(id: "add-engine", group: .actions, title: "Add a Server on Another Port", detail: mac ? "saved engine" : "Engines",
                  keywords: "engine port address", tone: "violet", action: "add-engine"),
             Item(id: "setup", group: .actions, title: "Show Getting Set Up", detail: "the checklist on the Monitor",

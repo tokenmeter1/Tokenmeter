@@ -33,7 +33,7 @@ extension GizmoStore {
             let name = peer.report?.host ?? history?.host ?? peer.address
             known.insert(name)
             if fleet.historyRefused.contains(peer.address) {
-                lines.append("\(name) doesn’t share its usage history, so its Gizmo isn’t synced. Switch on Share Usage History there.")
+                lines.append("\(name) doesn’t share its usage history, so its Gizmo isn’t synced. Put both machines in one mesh on the Mesh page.")
             } else if !peer.isOnline {
                 lines.append("\(name) isn’t answering.")
             } else if let history {
@@ -42,14 +42,14 @@ extension GizmoStore {
                 } else if readers.contains(name) {
                     lines.append("\(name): in sync both ways.")
                 } else {
-                    lines.append("\(name): its Gizmo comes here, but it doesn’t read this machine, so what you choose here and the tokens counted here don’t reach it. On \(name), add this machine under Other Machines, and switch on Share Usage History here.")
+                    lines.append("\(name): its Gizmo comes here, but it doesn’t read this machine, so what you choose here and the tokens counted here don’t reach it. Put both machines in one mesh on the Mesh page.")
                 }
             } else {
                 lines.append("\(name): waiting for its usage history.")
             }
         }
         for reader in readers.subtracting(known).sorted() {
-            lines.append("\(reader) reads this machine’s Gizmo, but this machine doesn’t read \(reader)’s, so what you choose there doesn’t reach here. Add \(reader) under Other Machines.")
+            lines.append("\(reader) reads this machine’s Gizmo, but this machine doesn’t read \(reader)’s, so what you choose there doesn’t reach here. Add \(reader) on the Mesh page.")
         }
         return lines
     }

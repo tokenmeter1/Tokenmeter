@@ -122,7 +122,7 @@ enum CommandLineTool {
             lines.append("  \(text(member, "name"))  (\(notes.joined(separator: ", ")))")
         }
         if answer["open"] as? Bool == false {
-            lines.append("This machine keeps to itself: other machines can't reach it until \"Let Other Machines Read It\" is on in Settings.")
+            lines.append("This machine keeps to itself: other machines can't reach it until \"Keep This Machine to Itself\" is off in Settings.")
         }
         for (key, title, hint) in [("requests", "Wants to join:", "tokenmeter mesh allow <name>, not-now or ignore"),
                                    ("later", "Asked, put away for now:", "tokenmeter mesh allow <name>"),

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, insights, usage, performance, sessions, lab, room, gizmo, agents, settings
+    case home, insights, usage, performance, sessions, lab, room, gizmo, agents, mesh, settings
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -15,6 +15,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .gizmo: return "Gizmo"
         case .room: return "Machine Room"
         case .agents: return "Agents"
+        case .mesh: return "Mesh"
         case .settings: return "Settings"
         }
     }
@@ -29,13 +30,14 @@ enum Page: String, CaseIterable, Identifiable {
         case .gizmo: return "star.circle"
         case .room: return "shippingbox"
         case .agents: return "terminal"
+        case .mesh: return "point.3.connected.trianglepath.dotted"
         case .settings: return "gearshape"
         }
     }
     /// The sidebar group; nil for the pages at the top.
-    var section: String? { self == .settings || self == .agents ? "App" : nil }
-    /// The pages ⌘1 to ⌘9 open, in the sidebar's order (Agents has no number).
-    static var numbered: [Page] { allCases.filter { $0 != .agents } }
+    var section: String? { self == .settings || self == .agents || self == .mesh ? "App" : nil }
+    /// The pages ⌘1 to ⌘9 open, in the sidebar's order (Agents and Mesh have no number).
+    static var numbered: [Page] { allCases.filter { $0 != .agents && $0 != .mesh } }
     static let sections = ["App"]
 }
 

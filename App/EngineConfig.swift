@@ -72,7 +72,7 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
             #if os(macOS)
             return nil
             #else
-            return "Over the network Kapitsa says only which model it serves. For live speed, requests and totals, also run Tokenmeter on that Mac with its status endpoint on and Let Other Machines Read It switched on (port 7733)."
+            return "Over the network Kapitsa says only which model it serves. For live speed, requests and totals, also run Tokenmeter on that Mac (it answers other machines on port 7733 unless it is kept to itself)."
             #endif
         case .omlx:
             return "Live speed comes from oMLX's admin API, which needs the server's main API key. Without it the card shows totals, requests and memory."

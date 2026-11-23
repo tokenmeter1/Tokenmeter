@@ -484,7 +484,7 @@ enum DigDeeper {
         // What nothing reports.
         if input.history == nil {
             cantTell.append(Note(kind: "machine", title: "What the machine was doing",
-                                 detail: "Tokenmeter has no history for the machine \(host(of: row.server)) runs on. Add it under Settings → Other Machines to see its memory, heat and load."))
+                                 detail: "Tokenmeter has no history for the machine \(host(of: row.server)) runs on. Add it on the Mesh page to see its memory, heat and load."))
         } else if report.lanes.isEmpty {
             cantTell.append(Note(kind: "machine", title: "What the machine was doing",
                                  detail: "The machine's history doesn't reach back to \(clock(row.date)). It is kept for \(MachineHistoryLength.days) days (Settings)."))

@@ -25,7 +25,7 @@ enum EmptyPages {
     static let connectAgent = Action(title: "Connect an Agent", action: "connect-agent")
     static let setUpProxy = Action(title: "Set Up a Proxy", action: "settings:proxy")
     static let addEngine = Action(title: "Add an Engine", action: "add-engine")
-    static let addMachine = Action(title: "Add Another Machine", action: "settings:machines")
+    static let addMachine = Action(title: "Add Another Machine", action: "page:mesh")
 
     /// The commands that start a server Tokenmeter finds by itself on its usual port.
     static func startCommands(_ platform: SetupChecklist.Platform) -> String {
@@ -45,7 +45,7 @@ enum EmptyPages {
         switch page {
         case .monitor:
             return State(title: "No Server Running",
-                         text: "Start a model server with \(startCommands(inputs.platform)). Servers on \(here) show here on their usual ports, however they were started. Add a server on another port or machine under Engines, or another machine running Tokenmeter under Other Machines.",
+                         text: "Start a model server with \(startCommands(inputs.platform)). Servers on \(here) show here on their usual ports, however they were started. Add a server on another port or machine under Engines, or another machine running Tokenmeter on the Mesh page.",
                          actions: [addEngine, addMachine])
         case .usage:
             if noServers { return State(title: "No Usage Yet", text: "Usage counts the tokens your servers report. " + startOne, actions: [addEngine]) }

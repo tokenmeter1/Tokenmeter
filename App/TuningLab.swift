@@ -780,7 +780,7 @@ final class TuningLab: ObservableObject {
                    "\(name) counts the lab's requests in its own Usage, since only a run started there is kept out of it."]
         }
         return LabMath.checks(nil, server: server)
-            + ["Tokenmeter can't read the machine this server runs on, so the run won't measure energy. Add it under Other Machines."]
+            + ["Tokenmeter can't read the machine this server runs on, so the run won't measure energy. Add it on the Mesh page."]
     }
 
     /// The server's logged requests over the last 14 days, for test sizes shaped like them.

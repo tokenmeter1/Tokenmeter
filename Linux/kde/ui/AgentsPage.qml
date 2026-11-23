@@ -425,7 +425,7 @@ Flickable {
                                 }
                                 Label {
                                     width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: 0.6
-                                    text: "Lets other machines read this computer's status endpoint (port " + setupDialog.network.port + "), as Let Other Machines Read It does, and post reports only with the key in the command below."
+                                    text: "Lets other machines read this computer's status endpoint (port " + setupDialog.network.port + "), as it does unless Keep This Machine to Itself is on, and post reports only with the key in the command below."
                                 }
                                 Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: page.tones.red; text: setupDialog.network.problem || ""; visible: text !== "" }
                                 Column {
