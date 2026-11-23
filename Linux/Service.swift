@@ -59,6 +59,10 @@ enum TokenmeterService {
             exit(arguments.count > 1 && ["help", "--help", "-h"].contains(arguments[1]) ? 0 : 2)
         }
 
+        #if os(macOS)
+        // Started by launchd, what it prints would go nowhere: it goes to a log file instead.
+        if isatty(STDOUT_FILENO) == 0 { logToFile() }
+        #endif
         // Lines reach the journal as they are printed, not when a buffer fills.
         setlinebuf(stdout)
         raiseOpenFileLimit()
@@ -344,13 +348,35 @@ enum TokenmeterService {
 
     /// Why the status port couldn't be opened, naming the program on it. No other port is offered: the window and
     /// the tray read the service on its usual one.
+    #if os(macOS)
+    /// ~/Library/Logs/Tokenmeter/service.log, begun again when it passes a megabyte.
+    static let logURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Logs/Tokenmeter/service.log")
+
+    private static func logToFile() {
+        let url = logURL
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+        let mode = size > 1_000_000 ? "w" : "a"
+        guard freopen(url.path, mode, stdout) != nil else { return }
+        _ = freopen(url.path, "a", stderr)
+        setlinebuf(stderr)
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        print("\n\(stamp) Tokenmeter service \(StatusReport.appVersion) starting (process \(getpid())).")
+    }
+    #endif
+
     static func portMessage(_ port: Int, _ error: Error, holder: String?? = nil) -> String {
         let who = holder ?? PortCheck.holder(port)
         if PortCheck.code(of: error) == EADDRINUSE {
             if let who, who.hasPrefix("tokenmeter") {
                 return "Port \(port) can't be opened: another Tokenmeter service, \(who), already serves it, so this one isn't needed. Stop that one first to start this one."
             }
+            #if os(macOS)
+            return "Port \(port) can't be opened: it is used by " + (who ?? "another program") + ". Stop that program (`lsof -nP -iTCP:\(port) -sTCP:LISTEN` names it), or move Tokenmeter's status endpoint to another port in Settings."
+            #else
             return "Port \(port) can't be opened: it is used by " + (who ?? "another program") + ". Stop that program, or start Tokenmeter on another port with `tokenmeter serve --port <n>` (the window and the tray read port \(StatusReport.defaultPort) only)."
+            #endif
         }
         return PortCheck.problem(port: port, error: error, what: "the Tokenmeter service", network: false).text
     }

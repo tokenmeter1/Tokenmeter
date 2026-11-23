@@ -18,6 +18,12 @@ The watching is done by Tokenmeter's background service, as on Linux: the proxie
 
 To switch it off, turn off **Run in the Background** in Settings › General and restart Tokenmeter: the window then does the work itself while it is open, as before. When Tokenmeter is updated, the next launch restarts the service with the new version.
 
+If the window stays empty or `curl localhost:7733/status` doesn't answer with Tokenmeter quit:
+
+- The service writes what it does, and why it stopped, to `~/Library/Logs/Tokenmeter/service.log`.
+- Something else may hold the port: `lsof -nP -iTCP:7733 -sTCP:LISTEN` names it. An older `tokenmeter serve` started by hand is the usual one; stop it and the service takes over within a few seconds. Settings › General › Background Service says so too.
+- The first time the service opens the port to other machines, macOS's firewall asks whether to allow it. Allow it (again after each build you make yourself, which is signed for this Mac only).
+
 ## Building it yourself
 
 You need **Xcode 26 or later** (the Command Line Tools alone are not enough: they lack SwiftUI's macro plugin).

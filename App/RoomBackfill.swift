@@ -24,10 +24,15 @@ enum RoomBackfill {
     /// `RoomRecorder.heartbeat`. Older frames were only written on a change, so a quiet stretch between two of
     /// them is not taken for one Tokenmeter wasn't running.
     static func downtime(_ own: [RoomFrame]) -> [DateInterval] {
+        downtime(own.map { RoomStamp(at: $0.at, start: $0.start == true) })
+    }
+
+    /// The same from the frames' times and starts alone, as read from the file without decoding the frames.
+    static func downtime(_ own: [RoomStamp]) -> [DateInterval] {
         var spans: [DateInterval] = []
         var steady = false
         for (was, frame) in zip(own, own.dropFirst()) {
-            let started = frame.start == true
+            let started = frame.start
             if (started || steady), frame.at.timeIntervalSince(was.at) > RoomReplay.silence {
                 spans.append(DateInterval(start: was.at, end: frame.at))
             }
@@ -154,8 +159,9 @@ struct SharedRoom: Codable {
     var frames: [RoomFrame]
 
     @MainActor static func current(from: Date, to: Date) -> SharedRoom {
-        // A day before, so the frame standing at `from` is among them.
-        var frames = RoomRecorder.shared.ownFrames(from: from.addingTimeInterval(-RoomReplay.span), to: to)
+        // With the frame standing at `from`. Asked every half minute by each machine that reads this one, so
+        // only the frames since `from` are read, not a day more.
+        var frames = RoomRecorder.shared.ownFrames(from: from, to: to, standing: true)
         if let standing = frames.lastIndex(where: { $0.at < from }), standing > 0 { frames.removeFirst(standing) }
         frames = frames.compactMap { frame in
             var frame = frame
