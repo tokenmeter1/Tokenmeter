@@ -292,8 +292,8 @@ final class RoomReplayStore {
             let latest = day.last?.at ?? .distantPast
             day += RoomRecorder.shared.recent.filter { $0.at > latest }
         } else {
-            // A day more than the span, so the frame standing at its start is among them.
-            day = RoomRecorder.shared.ownFrames(from: from.addingTimeInterval(-RoomReplay.span), to: now)
+            // With the frame standing at its start.
+            day = RoomRecorder.shared.ownFrames(from: from, to: now, standing: true)
             loaded = true
         }
         let standing = (day.lastIndex { $0.at < from } ?? 0)

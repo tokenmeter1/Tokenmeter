@@ -119,6 +119,12 @@ struct RoomFrame: Codable, Equatable {
     }
 }
 
+/// A frame's time and whether it was a run's first, which is all `RoomBackfill.downtime` reads.
+struct RoomStamp: Equatable {
+    var at: Date
+    var start: Bool
+}
+
 // MARK: - The recorder
 
 /// Keeps the campus's history: a frame whenever the room changed. The live room never reads it; the replay
@@ -208,12 +214,16 @@ final class RoomRecorder: ObservableObject {
     }
 
     /// The frames this machine wrote itself between two times, oldest first: from memory when the span is
-    /// recent, else from the file.
-    func ownFrames(from: Date, to: Date = Date()) -> [RoomFrame] {
+    /// recent, else from the end of the file back to `from`. With `standing`, the last frame before `from` comes
+    /// first too, since it still stood when the span began.
+    func ownFrames(from: Date, to: Date = Date(), standing: Bool = false) -> [RoomFrame] {
         let inMemory = recent.filter { $0.at >= from && $0.at <= to }
-        if let earliest = recent.first?.at, from >= earliest { return inMemory }
+        if let earliest = recent.first?.at, standing ? from > earliest : from >= earliest {
+            guard standing, let before = recent.last(where: { $0.at < from }) else { return inMemory }
+            return [before] + inMemory
+        }
         flush(wait: true)
-        let saved = Self.read(Self.url).filter { $0.at >= from && $0.at <= to }
+        let saved = Self.read(Self.url, from: from).filter { (standing || $0.at >= from) && $0.at <= to }
         let latest = saved.last?.at ?? .distantPast
         return saved + inMemory.filter { $0.at > latest }
     }
@@ -221,7 +231,7 @@ final class RoomRecorder: ObservableObject {
     /// The oldest frame's time, so a replay knows how far back it can go; nil when nothing is recorded.
     func earliest() -> Date? {
         flush(wait: true)
-        return Self.read(Self.url).first?.at ?? recent.first?.at
+        return Self.firstTime(Self.url) ?? recent.first?.at
     }
 
     // MARK: The stretches it wasn't running
@@ -233,7 +243,14 @@ final class RoomRecorder: ObservableObject {
     func downtime(now: Date = Date()) -> [DateInterval] {
         if let downtimeFound { return downtimeFound }
         guard lastWritten != nil else { return [] }
-        let found = RoomBackfill.downtime(ownFrames(from: now.addingTimeInterval(-Double(Self.keepDays) * 86_400), to: now))
+        // Only the times and the starts count, read without decoding the frames: two weeks of them can be
+        // a hundred thousand lines.
+        flush(wait: true)
+        let from = now.addingTimeInterval(-Double(Self.keepDays) * 86_400)
+        let saved = Self.stamps(Self.url).filter { $0.at >= from && $0.at <= now }
+        let latest = saved.last?.at ?? .distantPast
+        let stamps = saved + recent.filter { $0.at > latest && $0.at <= now }.map { RoomStamp(at: $0.at, start: $0.start == true) }
+        let found = RoomBackfill.downtime(stamps)
         downtimeFound = found
         return found
     }
@@ -298,6 +315,12 @@ final class RoomRecorder: ObservableObject {
 
     // MARK: The file
 
+    /// How often the file is cut back to `keepDays` and `limit` at most. Cutting reads the whole file, which
+    /// holds up to `limit` frames: done after every save (every ten seconds), it kept a core busy.
+    nonisolated static let pruneEvery: TimeInterval = 3600
+    /// When the file was last cut back; only touched on `writer`.
+    nonisolated(unsafe) private static var lastPrune = Date.distantPast
+
     private nonisolated static func append(_ frames: [RoomFrame], to url: URL) {
         let encoder = StatusReport.encoder
         var data = Data()
@@ -314,37 +337,97 @@ final class RoomRecorder: ObservableObject {
         } else {
             try? data.write(to: url, options: .atomic)
         }
-        prune(url)
+        let now = Date()
+        guard now.timeIntervalSince(lastPrune) >= pruneEvery else { return }
+        lastPrune = now
+        prune(url, now: now)
     }
 
-    /// Drops frames past `keepDays` or over the limit, rewriting the file when it did.
-    private nonisolated static func prune(_ url: URL) {
-        guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? Int, size > 2_000_000 else { return }
-        let frames = read(url)
-        let earliest = Date().addingTimeInterval(-Double(keepDays) * 86_400)
-        var kept = frames.filter { $0.at >= earliest }
-        if kept.count > limit { kept.removeFirst(kept.count - limit) }
-        guard kept.count != frames.count else { return }
-        let encoder = StatusReport.encoder
-        var data = Data()
-        for frame in kept {
-            guard let line = try? encoder.encode(frame) else { continue }
-            data.append(line)
-            data.append(UInt8(ascii: "\n"))
+    /// Drops frames past `keepDays` or over the limit, rewriting the file when it did. The frames are in the
+    /// order they were written, so only the front goes, found by the lines' times; nothing is decoded again.
+    private nonisolated static func prune(_ url: URL, now: Date) {
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? Int, size > 2_000_000,
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+              let keep = keptStart(data, earliest: now.addingTimeInterval(-Double(keepDays) * 86_400), limit: limit),
+              keep > data.startIndex else { return }
+        try? Data(data[keep...]).write(to: url, options: .atomic)
+    }
+
+    /// Where the lines to keep begin in a saved file: after the ones older than `earliest` at its front and
+    /// after enough more to leave `limit`; nil when the file is empty.
+    nonisolated static func keptStart(_ data: Data, earliest: Date, limit: Int) -> Data.Index? {
+        let lines = data.split(separator: UInt8(ascii: "\n"))
+        guard !lines.isEmpty else { return nil }
+        var first = max(0, lines.count - limit)
+        let parser = ISO8601DateFormatter()
+        while first < lines.count {
+            // A line that can't be read goes too, as it would have when every frame was decoded.
+            guard let time = time(of: lines[first], parser) ?? (try? StatusReport.decoder.decode(RoomFrame.self, from: Data(lines[first])))?.at,
+                  time >= earliest else { first += 1; continue }
+            break
         }
-        try? data.write(to: url, options: .atomic)
+        return first < lines.count ? lines[first].startIndex : data.endIndex
     }
 
-    /// Every saved frame, oldest first.
-    private nonisolated static func read(_ url: URL) -> [RoomFrame] {
-        guard let data = try? Data(contentsOf: url) else { return [] }
+    /// A saved line's time without decoding the frame: the encoder sorts the keys, so every line begins
+    /// `{"at":"2026-11-23T18:01:45Z",`. Nil for a line that doesn't.
+    nonisolated static func time(of line: Data.SubSequence, _ parser: ISO8601DateFormatter) -> Date? {
+        let head = Array("{\"at\":\"".utf8)
+        guard line.count > head.count + 10, line.starts(with: head) else { return nil }
+        let start = line.index(line.startIndex, offsetBy: head.count)
+        guard let end = line[start...].prefix(40).firstIndex(of: UInt8(ascii: "\"")) else { return nil }
+        return parser.date(from: String(decoding: line[start..<end], as: UTF8.self))
+    }
+
+    /// The saved frames from `from` on (all of them without it), oldest first, with the last one before `from`.
+    /// Read from the end back, decoding only the frames asked for.
+    nonisolated static func frames(in data: Data, from: Date?) -> [RoomFrame] {
         let decoder = StatusReport.decoder
+        let parser = ISO8601DateFormatter()
         var frames: [RoomFrame] = []
-        for line in data.split(separator: UInt8(ascii: "\n")) {
+        for line in data.split(separator: UInt8(ascii: "\n")).reversed() {
+            if let from, let time = time(of: line, parser), time < from {
+                // The frame standing at `from`; everything before it is older still.
+                if let frame = try? decoder.decode(RoomFrame.self, from: Data(line)) { frames.append(frame) }
+                break
+            }
             guard let frame = try? decoder.decode(RoomFrame.self, from: Data(line)) else { continue }
             frames.append(frame)
+            if let from, frame.at < from { break }
         }
         return frames.sorted { $0.at < $1.at }
+    }
+
+    private nonisolated static func read(_ url: URL, from: Date? = nil) -> [RoomFrame] {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return [] }
+        return frames(in: data, from: from)
+    }
+
+    /// Every saved frame's stamp, oldest first, read from the lines without decoding the frames: `start`
+    /// sorts last of the keys written, so a run's first frame ends `"start":true}`.
+    nonisolated static func stamps(in data: Data) -> [RoomStamp] {
+        let parser = ISO8601DateFormatter()
+        let tail = Array("\"start\":true}".utf8)
+        var stamps: [RoomStamp] = []
+        for line in data.split(separator: UInt8(ascii: "\n")) {
+            if let time = time(of: line, parser) {
+                stamps.append(RoomStamp(at: time, start: line.count >= tail.count && line.suffix(tail.count).elementsEqual(tail)))
+            } else if let frame = try? StatusReport.decoder.decode(RoomFrame.self, from: Data(line)) {
+                stamps.append(RoomStamp(at: frame.at, start: frame.start == true))
+            }
+        }
+        return stamps.sorted { $0.at < $1.at }
+    }
+
+    private nonisolated static func stamps(_ url: URL) -> [RoomStamp] {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return [] }
+        return stamps(in: data)
+    }
+
+    /// The first saved frame's time, from the file's first line.
+    private nonisolated static func firstTime(_ url: URL) -> Date? {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        return stamps(in: Data(data.prefix(while: { $0 != UInt8(ascii: "\n") }))).first?.at
     }
 }
 
