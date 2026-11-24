@@ -14,9 +14,28 @@ To have the gauge at login, switch on **Open at Login** in Settings › General.
 
 ## The background service
 
-The watching is done by Tokenmeter's background service, as on Linux: the proxies, agent reports, MCP, the status endpoint, alerts and the history keep going while the window is closed or Tokenmeter has quit, and it starts when you log in. The window only shows it. It comes inside Tokenmeter.app and is switched on the first time Tokenmeter opens; macOS lists it as **Tokenmeter** under System Settings › General › Login Items and says so in a notification.
+The watching is done by Tokenmeter's service, as on Linux: counting, the proxies, agent reports, MCP, the status endpoint, alerts and the history keep going while the window is closed or Tokenmeter has quit, and it starts when you log in. The window only shows it and never does the work itself.
 
-To switch it off, turn off **Run in the Background** in Settings › General and restart Tokenmeter: the window then does the work itself while it is open, as before. When Tokenmeter is updated, the next launch restarts the service with the new version.
+The service lives outside the app, in `~/Library/Application Support/Tokenmeter/service`, and macOS starts it from a launch agent in `~/Library/LaunchAgents` (`io.github.tokenmeter1.tokenmeter.service.plist`). Tokenmeter.app carries a copy and puts it there the first time it opens, and again whenever its own copy is later than the installed one; a later one that an update put there is kept. macOS says in a notification that a background item was added. (Before 0.7.13 the service ran from inside the app and was listed as Tokenmeter under Login Items; the first launch of a later version moves it.)
+
+Settings › General › **Background Service** shows whether it answers and which version is installed, restarts it, and has **Start the Service at Login**. With that off, the service starts when Tokenmeter is opened and runs until you log out. Its alerts appear in Notification Center with Tokenmeter as their title, under Script Editor's name, since a program outside an app has no name of its own there.
+
+### A Mac without the app, or without a screen
+
+A Mac that only serves models needs no Tokenmeter.app. Take the service package, `tokenmeter-service-<version>-macos-arm64.tar.gz`, from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases) (or build it with `scripts/package-service.sh`), unpack it and run its installer:
+
+```sh
+tar -xzf tokenmeter-service-*-macos-arm64.tar.gz
+cd tokenmeter-service-*-macos-arm64
+./install.sh
+```
+
+It asks whether someone logs in to the Mac:
+
+- **Yes** (`--login`): the service starts when you log in, as with the app. A Mac set to log in automatically counts.
+- **No** (`--system`): the service starts when the Mac does, whether or not anyone is logged in, from a launch daemon in `/Library/LaunchDaemons` that runs as you. It asks for an administrator password. Such a service shows no alerts, as there is no screen session to show them in.
+
+`--local-only` keeps other machines from reading it, and `--uninstall` removes it and keeps your history. Then put the Mac in your [mesh](Mesh.md): `~/Library/Application\ Support/Tokenmeter/service/tokenmeter join <address>`, or add it on the Mesh page of another machine. The system-wide way hasn't been tried on a real Mac yet.
 
 If the window stays empty or `curl localhost:7733/status` doesn't answer with Tokenmeter quit:
 

@@ -27,6 +27,7 @@ enum Tests {
         intelGPU()
         mesh()
         meshDNS()
+        servicePackage()
         systemFacts()
         kapitsaLog()
         sniffer()

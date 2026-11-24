@@ -110,26 +110,10 @@ final class AppStore: ObservableObject {
             self.welcomeShown = welcome.shown
             if welcome.shown, self.page == .home, self.engine == nil, self.remoteEngine == nil, self.server == nil { self.page = .welcome }
         }
-        if ServiceLink.isClient {
-            // The background service does the work; the app shows what it has and asks for more while seen.
-            // Other machines are still read by the app itself, for the pages that list them.
-            ClientMode.start { EngineMonitor.shared.isWatched() }
-            FleetStore.shared.start()
-            return
-        }
-        EngineMonitor.shared.start()
-        AlertCenter.shared.start()
-        SharedHistory.register()
-        SharedRoom.register()
-        MachineMonitor.register()
-        MCP.register()
-        StatusEndpoint.shared.apply()
+        // The background service does the work; the app shows what it has and asks for more while seen.
+        // Other machines are still read by the app itself, for the pages that list them.
+        ClientMode.start { EngineMonitor.shared.isWatched() }
         FleetStore.shared.start()
-        ProxyStore.shared.start()
-        AgentReportStore.shared.start()
-        InsightStore.shared.start()
-        // Gizmo listens from launch, so it can react to requests while its page is closed.
-        _ = GizmoStore.shared
     }
 
     func copy(_ text: String, _ message: String) {

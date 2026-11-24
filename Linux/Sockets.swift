@@ -192,14 +192,32 @@ final class SocketConnection: ProxyClient, @unchecked Sendable {
 }
 
 #if canImport(UserNotifications)
-/// Alerts from the service on a Mac go to Notification Center as Tokenmeter's own, which needs the app's bundle:
-/// the service inside Tokenmeter.app has it, one built and started by hand doesn't and only prints them.
+/// Alerts from the service on a Mac go to Notification Center. The service runs outside Tokenmeter.app, so it
+/// has no bundle to notify as: it asks AppleScript's `display notification`, which shows the alert under
+/// Script Editor's name with Tokenmeter as its title. A service that does have a bundle notifies as itself.
+/// One that runs outside a login session (a launch daemon) only prints them.
 enum DesktopNotification {
-    static var available: Bool { Bundle.main.bundleIdentifier != nil }
+    private static let script = "/usr/bin/osascript"
+    static var available: Bool { Bundle.main.bundleIdentifier != nil || FileManager.default.isExecutableFile(atPath: script) }
+
+    /// The text as an AppleScript string.
+    static func quoted(_ text: String) -> String {
+        "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+            .replacingOccurrences(of: "\n", with: " ") + "\""
+    }
 
     static func post(title: String, body: String, id: String) {
         print("Alert: \(title). \(body)")
-        guard available else { return }
+        guard Bundle.main.bundleIdentifier != nil else {
+            guard FileManager.default.isExecutableFile(atPath: script) else { return }
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: script)
+            task.arguments = ["-e", "display notification \(quoted(body)) with title \"Tokenmeter\" subtitle \(quoted(title))"]
+            task.standardOutput = FileHandle.nullDevice
+            task.standardError = FileHandle.nullDevice
+            try? task.run()
+            return
+        }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body

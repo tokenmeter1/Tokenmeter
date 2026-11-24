@@ -7,6 +7,7 @@ struct MainWindow: View {
     @ObservedObject var monitor = EngineMonitor.shared
     @ObservedObject var engines = EngineConfigStore.shared
     @ObservedObject var fleet = FleetStore.shared
+    @ObservedObject var client = ServiceClient.shared
 
     /// The sidebar's selection: a page, a saved engine, whose row opens that engine's Usage, or an engine saved
     /// on another machine, whose row opens what that machine says about it.
@@ -53,6 +54,19 @@ struct MainWindow: View {
             .navigationSplitViewColumnWidth(min: 200, ideal: 215, max: 260)
         } detail: {
             VStack(spacing: 0) {
+                // The service does the watching; while it doesn't answer, the pages show what it last said.
+                if client.failing {
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(RoomColors.amber)
+                        Text(ClientMode.note ?? "Tokenmeter's service isn't answering, so nothing is being counted and these pages show what it last said.")
+                            .font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 12)
+                        Button("Start the Service") { Task.detached { _ = ClientMode.ensureRunning() } }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(RoomColors.surface)
+                    Divider()
+                }
                 Group {
                     if let server = store.server {
                         ServerView(machine: server).id(server)
@@ -303,6 +317,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             // Shown from the background service, which keeps the files: nothing of the app's own to save.
             guard !ServiceLink.isClient else { return }
+            // What follows is from when the app could do the work itself; it no longer runs.
             UsageStore.shared.save(wait: true)
             Saver.shared.flush(wait: true)
             EngineMonitor.shared.saveMinutes(wait: true)

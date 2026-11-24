@@ -4,16 +4,19 @@
 # and install.sh. Needs the Swift toolchain; run it on Linux.
 set -eu
 project_dir=$(cd "$(dirname "$0")/.." && pwd)
-version=${APP_VERSION:-0.7.12}
+version=${APP_VERSION:-0.7.13}
 arch=$(uname -m)
 name="Tokenmeter-$version-linux-$arch"
 
 cd "$project_dir"
 swift build -c release --static-swift-stdlib
+# The service package, from the same build: the file this download carries inside, on its own.
+TOKENMETER_BINARY=.build/release/tokenmeter APP_VERSION="$version" scripts/package-service.sh
 stage="$project_dir/dist/$name"
 rm -rf "$stage"
 mkdir -p "$stage"
 cp .build/release/tokenmeter Linux/install.sh Linux/tokenmeter.service LICENSE "$stage/"
+printf '%s\n' "$version" > "$stage/version"
 cp -R Linux/kde "$stage/kde"
 rm -rf "$stage/kde/mock"
 # The window's source: install.sh compiles it when it can, so the task bar shows Tokenmeter's icon.

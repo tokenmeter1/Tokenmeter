@@ -27,7 +27,7 @@ extension Tests {
               "Gizmo says what was found and what to do next")
 
         var mac = Inputs(platform: .mac, startsAtLogin: false)
-        equal(SetupChecklist.steps(mac)[0].button, "Open at Login", "the Mac app opens at login rather than a service")
+        equal(SetupChecklist.steps(mac)[0].button, "Start at Login", "the Mac has the service start at login too")
         mac.savedEngines = ["Coder"]
         let saved = SetupChecklist.steps(mac)[1]
         expect(saved.done && saved.title == "1 server saved", "a saved engine counts while it isn't running")

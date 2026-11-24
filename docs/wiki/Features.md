@@ -26,7 +26,7 @@ A new install opens on **Welcome**. It says what Tokenmeter is for: its service 
 
 Under that are the five things that make it useful, each ticking itself off once it is true:
 
-- **This computer** (or **This Mac**): the service running and starting at login (on the Mac, Tokenmeter opening at login), and servers found.
+- **This computer** (or **This Mac**): the service running and starting at login, and servers found.
 - **Your other machines**: the machines in the mesh. While there are none it names the machines running Tokenmeter it heard on your network, or a machine waiting to be let in, and its button opens the Mesh page.
 - **Who is calling**: an agent or a proxy telling it who the requests come from (Connect an Agent opens [its guided setup](Coding-Agents.md)).
 - **Alerts**: what to be told about.
