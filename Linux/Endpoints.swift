@@ -33,6 +33,8 @@ final class StatusEndpoint {
     func respond(to request: LocalRequest) -> LocalResponse {
         // The service has no window: it keeps its quick pace while the app, or another machine being looked at, asks.
         EngineMonitor.shared.noteAsked(request)
+        // A change (a proxy added, a setting, an agent's report) shows in the feed at once, not after the pause.
+        if request.method.uppercased() != "GET" { feedCache.removeAll() }
         if request.method.uppercased() == "GET", request.headers[LocalServer.peerHeader] != "local", !Self.sharedPaths.contains(request.path) {
             return .text("Other machines can read /status and /metrics only.\n", code: 403)
         }
@@ -93,15 +95,45 @@ final class StatusEndpoint {
         }
     }
 
-    /// Each path's answer as its own route gives it now; nil for one that isn't a GET answered with JSON.
-    private func answers(_ paths: [String], request: LocalRequest) -> [Data?] {
+    /// The answers of the slower pages, by full path, kept for `feedSlowEvery`. Emptied by any change.
+    private var feedCache: [String: (body: Data?, at: Date)] = [:]
+    /// How long the answer of a page that changes slowly stands in the feed.
+    nonisolated static let feedSlowEvery: TimeInterval = 10
+    /// The paths answered anew at every sample: what the Monitor, the Machine Room and the charts show live.
+    nonisolated static let feedLivePaths: Set<String> = [
+        "/status", "/monitor", "/servers", "/gpu", "/room/campus", "/agents",
+        ServiceMirror.path + "monitor", ServiceMirror.path + "machine", ServiceMirror.path + "campus",
+        ServiceMirror.path + "activity", ServiceMirror.path + "reports", ServiceMirror.path + "requests",
+        ServiceMirror.path + "ledger",
+    ]
+
+    /// How long a path's answer may stand in the feed before it is worked out again: 0 for the live ones. The
+    /// others (usage, insights, forecasts, Gizmo, the Lab, the Mesh…) were worked out and encoded at every
+    /// sample, every two seconds while a window watched, for answers that change every few minutes.
+    nonisolated static func feedKeep(_ path: String) -> TimeInterval {
+        let bare = String(path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+        return feedLivePaths.contains(bare) ? 0 : feedSlowEvery
+    }
+
+    /// Each path's answer as its own route gives it now (or, for a slower one, as it gave it within the last few
+    /// seconds); nil for one that isn't a GET answered with JSON.
+    private func answers(_ paths: [String], request: LocalRequest, now: Date = Date()) -> [Data?] {
         paths.map { full in
+            let keep = Self.feedKeep(full)
+            if keep > 0, let kept = feedCache[full], now.timeIntervalSince(kept.at) >= 0, now.timeIntervalSince(kept.at) < keep {
+                return kept.body
+            }
             let parts = full.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
             let path = String(parts.first ?? "")
             guard path != "/feed", let handler = routes["GET \(path)"] else { return nil }
             let answer = handler(LocalRequest(method: "GET", path: path, query: parts.count > 1 ? String(parts[1]) : "",
                                               headers: request.headers, body: Data()))
-            return answer.code == 200 && answer.type.hasPrefix("application/json") && !answer.body.isEmpty ? answer.body : nil
+            let body = answer.code == 200 && answer.type.hasPrefix("application/json") && !answer.body.isEmpty ? answer.body : nil
+            if keep > 0 {
+                if feedCache.count > 64 { feedCache.removeAll() }
+                feedCache[full] = (body, now)
+            }
+            return body
         }
     }
 

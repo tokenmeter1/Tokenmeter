@@ -50,6 +50,7 @@ enum Tests {
         #if os(Linux)
         feedAnswers()
         listenRows()
+        feedKeep()
         #endif
         alerts()
         statusReport()
