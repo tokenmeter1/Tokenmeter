@@ -1,0 +1,9 @@
+{
+  "nextPort": 9102,
+  "proxies": [
+    {"id": "A1", "name": "search", "listenPort": 9100, "target": "http://rack-2:8931/mcp", "clientURL": "http://127.0.0.1:9100/mcp", "network": false, "networkURLs": [],
+     "calls": 17, "failed": 0, "seconds": 312, "client": "claude-code", "detail": "17 calls · 5 min 12 s · claude-code", "problem": null, "freePort": null, "freeAction": null},
+    {"id": "A2", "name": "github", "listenPort": 9101, "target": "https://api.githubcopilot.com/mcp/", "clientURL": "http://127.0.0.1:9101/mcp/", "network": false, "networkURLs": [],
+     "calls": 0, "failed": 0, "seconds": 0, "client": "", "detail": "No tool call has gone through it since Tokenmeter started.", "problem": null, "freePort": null, "freeAction": null}
+  ]
+}
