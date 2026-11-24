@@ -22,6 +22,10 @@ final class ToolHosts {
         /// Its share of one core, in percent, and its memory in GiB.
         var cpu: Double?
         var memoryGB: Double?
+        /// When the port is an MCP Proxy of that machine: the tool calls that went through it since its
+        /// service started, and the seconds they took there.
+        var passedCalls: Int?
+        var passedSeconds: Double?
     }
 
     /// A server another machine's agents use on this one, as that machine asked about it.
@@ -47,6 +51,9 @@ final class ToolHosts {
             let process: Process?
             /// One line for a person: where it runs and what its process is doing.
             let detail: String
+            /// When an MCP Proxy here and one on the server's machine both timed its calls: how a call's
+            /// time splits between the server and the way there and back. Empty otherwise.
+            let split: String
         }
         struct HostedRow: Codable {
             let name: String
@@ -167,6 +174,7 @@ final class ToolHosts {
         for key in order.sorted(by: { ($0.name.lowercased(), $0.machine) < ($1.name.lowercased(), $1.machine) }) {
             var process: Process?
             var detail: String
+            var split = ""
             let program = key.command.isEmpty ? "a program" : key.command
             switch key.kind {
             case "here":
@@ -186,6 +194,12 @@ final class ToolHosts {
                     if let known = asked["\(member):\(key.port)"] {
                         process = known.process
                         detail = "on \(key.machine) · " + (known.process.map { Self.detail($0, port: key.port) } ?? "\(key.machine) didn't answer")
+                        let proxies = MCPProxyStore.shared
+                        if let there = known.process, let calls = there.passedCalls, let seconds = there.passedSeconds,
+                           let route = proxies.routes.first(where: { $0.host.lowercased() == key.host.lowercased() && $0.port == key.port }),
+                           let own = proxies.seen[route.id] {
+                            split = MCPTools.split(own: (own.calls, own.seconds), there: (calls, seconds), machine: key.machine) ?? ""
+                        }
                     } else {
                         detail = "on \(key.machine)"
                     }
@@ -197,7 +211,7 @@ final class ToolHosts {
                 detail = "\(key.host)\(key.port > 0 ? ":\(key.port)" : "") · outside the mesh"
             }
             rows.append(Answer.Row(name: key.name, agents: agents[key] ?? [], host: key.host, port: key.port, command: key.command,
-                                   kind: key.kind, machine: key.machine, process: process, detail: detail))
+                                   kind: key.kind, machine: key.machine, process: process, detail: detail, split: split))
         }
         refresh(wanted)
         let now = Date().timeIntervalSince1970
@@ -220,7 +234,13 @@ final class ToolHosts {
             guard let port = request.value("port").flatMap({ Int($0) }), (1...65_535).contains(port) else { return .text("Which port?\n", code: 400) }
             let name = String((request.value("name") ?? "").prefix(80))
             shared.remember(name: name.isEmpty ? "port \(port)" : name, port: port, by: member.name)
-            return TokenmeterService.json(process(port: port))
+            var answer = process(port: port)
+            let proxies = MCPProxyStore.shared
+            if let route = proxies.routes.first(where: { $0.listenPort == port }), let seen = proxies.seen[route.id], seen.calls > 0 {
+                answer.passedCalls = seen.calls
+                answer.passedSeconds = seen.seconds
+            }
+            return TokenmeterService.json(answer)
         }
     }
 }

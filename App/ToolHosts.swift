@@ -124,6 +124,19 @@ enum MCPTools {
         var hosts: [String]
     }
 
+    /// How a call's time splits when two MCP Proxies timed the same server: one on the agent's machine (`own`)
+    /// and one on the server's (`there`). Both count since their own service started, so the averages are
+    /// compared, not the sums. Nil until both saw a call.
+    static func split(own: (calls: Int, seconds: Double), there: (calls: Int, seconds: Double), machine: String) -> String? {
+        guard own.calls > 0, there.calls > 0, own.seconds > 0 else { return nil }
+        let whole = own.seconds / Double(own.calls)
+        let inside = min(whole, there.seconds / Double(there.calls))
+        func short(_ seconds: Double) -> String {
+            seconds < 1 ? String(format: "%.0f ms", seconds * 1000) : seconds < 10 ? String(format: "%.1f s", seconds) : String(format: "%.0f s", seconds)
+        }
+        return "A call takes \(short(whole)) on average: \(short(inside)) in the server on \(machine), \(short(whole - inside)) on the way there and back."
+    }
+
     static func loopback(_ host: String) -> Bool {
         let host = host.lowercased()
         return host.isEmpty || host == "localhost" || host == "::1" || host == "0.0.0.0" || host.hasPrefix("127.") || host == "host.docker.internal"

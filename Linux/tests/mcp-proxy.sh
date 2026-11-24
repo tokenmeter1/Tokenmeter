@@ -78,8 +78,20 @@ PY
 python3 "$work/server.py" >/dev/null 2>&1 &
 pids="$pids $!"
 
-mkdir -p "$work/home"
-env HOME="$work/home" XDG_DATA_HOME="$work/home/share" XDG_CONFIG_HOME="$work/home/config" TOKENMETER_NAME=ada \
+mkdir -p "$work/home" "$work/agents/.copilot"
+# An agent's settings file, with a comment-free server by URL (with a query and a header) and one by command.
+cat > "$work/agents/.copilot/mcp-config.json" <<'JSON'
+{
+  "mcpServers": {
+    "docs":  { "type": "http", "url": "http://127.0.0.1:18941/mcp?key=QUERY-KEY", "headers": { "Authorization": "Bearer TOKEN-2" } },
+    "notes": { "command": "python3", "args": ["SERVER", "stdio"] }
+  },
+  "theme": "dark"
+}
+JSON
+sed -i "s|SERVER|$work/server.py|" "$work/agents/.copilot/mcp-config.json"
+cp "$work/agents/.copilot/mcp-config.json" "$work/before.json"
+env HOME="$work/home" TOKENMETER_AGENT_HOME="$work/agents" XDG_DATA_HOME="$work/home/share" XDG_CONFIG_HOME="$work/home/config" TOKENMETER_NAME=ada \
     "$tokenmeter" serve --port 7793 >"$work/service.log" 2>&1 &
 pids="$pids $!"
 until_is $tm/mcp-proxies 'len(d["proxies"])' 0 "the service didn't start"
@@ -127,10 +139,48 @@ env HOME="$work/home" "$tokenmeter" mcp-wrap --name files -- sh -c 'exit 7' </de
 curl -sf -m 10 $tm/v1/agent-reports --data-binary @"$work/home/.tokenmeter/reports/mcp-wrap.jsonl" >/dev/null || fail "the service didn't take the wrapper's report"
 until_is $tm/tools 'sorted((s["name"], s["kind"], s["agents"]) for s in d["servers"])' "[('files', 'here', ['pipe-agent']), ('search', 'here', ['test-agent'])]" "the wrapped server isn't listed with its agent"
 
+# Putting a server of an agent's settings behind the MCP Proxy: only that server's address changes, the file as
+# it was is kept, and the agent's calls then go through.
+settings="$work/agents/.copilot/mcp-config.json"
+curl -sf $tm/mcp-proxies/settings | field 'sorted((s["title"], s["name"], s["kind"], s["shown"], s["proxied"]) for s in d["servers"])' \
+    | grep -q "\[('Copilot CLI', 'docs', 'url', 'http://127.0.0.1:18941/mcp', False), ('Copilot CLI', 'notes', 'command', 'python3', False)\]" || fail "the agent's settings weren't read"
+post /mcp-proxies/rewire '{"file":"~/.copilot/mcp-config.json","server":"docs","on":true}' | field '[(s["name"], s["shown"], s["proxied"], s["action"]) for s in d["servers"] if s["name"] == "docs"]' \
+    | grep -q "\[('docs', 'http://127.0.0.1:9101/mcp', True, 'Undo')\]" || fail "the server wasn't put behind the MCP Proxy"
+python3 - "$settings" "$work/before.json" <<'PY' || fail "more than the server's address changed in the settings file"
+import json, sys
+now, before = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
+assert now["mcpServers"]["docs"]["url"] == "http://127.0.0.1:9101/mcp?key=QUERY-KEY", now
+before["mcpServers"]["docs"]["url"] = now["mcpServers"]["docs"]["url"]
+assert now == before
+PY
+cmp -s "$settings.tokenmeter-backup" "$work/before.json" || fail "the settings file as it was wasn't kept"
+curl -sf $tm/mcp-proxies | field '[(p["name"], p["target"]) for p in d["proxies"]]' | grep -q "('docs', 'http://127.0.0.1:18941/mcp')" || fail "no MCP Proxy was made for the server, or its query was kept"
+# The agent's own address, query and header go on to the server.
+curl -sf -m 5 "http://127.0.0.1:9101/mcp?key=QUERY-KEY" -H 'Authorization: Bearer TOKEN-2' | grep -q '"seen-path": "/mcp?key=QUERY-KEY", "auth": "Bearer TOKEN-2"' || fail "the agent's query or header didn't reach the server"
+# A command is wrapped, and still answers.
+post /mcp-proxies/rewire '{"file":"~/.copilot/mcp-config.json","server":"notes","on":true}' | field '[(s["name"], s["kind"], s["shown"], s["proxied"]) for s in d["servers"] if s["name"] == "notes"]' \
+    | grep -q "\[('notes', 'command', 'python3', True)\]" || fail "the command wasn't wrapped"
+out=$(python3 - "$settings" <<'PY'
+import json, subprocess, sys
+spec = json.load(open(sys.argv[1]))["mcpServers"]["notes"]
+assert "mcp-wrap" in spec["args"] and "notes" in spec["args"], spec
+run = subprocess.run([spec["command"]] + spec["args"], input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n', capture_output=True, text=True, timeout=20)
+print(run.stdout.strip())
+PY
+) || fail "the wrapped command of the settings file didn't run"
+echo "$out" | grep -q '"id": 1' || fail "the wrapped command of the settings file didn't answer: $out"
+# Undo puts both back exactly, and the proxy made for the server goes.
+post /mcp-proxies/rewire '{"file":"~/.copilot/mcp-config.json","server":"docs","on":false}' >/dev/null
+post /mcp-proxies/rewire '{"file":"~/.copilot/mcp-config.json","server":"notes","on":false}' | field '[s["proxied"] for s in d["servers"]]' | grep -q "\[False, False\]" || fail "Undo didn't take the servers out again"
+cmp -s "$settings" "$work/before.json" || fail "Undo didn't leave the settings file as it was"
+curl -sf $tm/mcp-proxies | field '[p["name"] for p in d["proxies"]]' | grep -q "\['search'\]" || fail "the server's MCP Proxy stayed after Undo"
+post /mcp-proxies/rewire '{"file":"~/.ssh/config","server":"docs","on":true}' | grep -q "doesn't change that file" || fail "a file that isn't an agent's settings was taken"
+! grep -rqs "QUERY-KEY\|TOKEN-2" "$work/home" || fail "a key of the settings file was written down"
+
 # Taking the proxy away closes its port.
 id=$(curl -sf $tm/mcp-proxies | field 'd["proxies"][0]["id"]')
 curl -sf -m 5 -X DELETE "$tm/mcp-proxies?id=$id" | field 'len(d["proxies"])' | grep -q "^0$" || fail "the proxy wasn't removed"
 sleep 1
 curl -s -m 3 "$via/mcp" >/dev/null 2>&1 && fail "a removed proxy still answers" || true
 
-echo "The MCP Proxy: passing an MCP server's conversation on untouched, timing calls answered as JSON and as a stream, the client's name, the server's place, the Machine Room, a wrapped local command, and nothing of a call kept: all as expected."
+echo "The MCP Proxy: passing an MCP server's conversation on untouched, timing calls answered as JSON and as a stream, the client's name, the server's place, the Machine Room, a wrapped local command, an agent's settings rewritten and put back, and nothing of a call kept: all as expected."

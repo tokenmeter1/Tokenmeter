@@ -131,7 +131,11 @@ enum MCPRewire {
         String((command.split(separator: " ").first ?? "").split(whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? "")
     }
 
-    private static func isTokenmeter(_ command: String) -> Bool { program(command).lowercased().hasPrefix("tokenmeter") }
+    /// Whether a command and its arguments are Tokenmeter's wrapper around another command, whatever the
+    /// program is called where it is installed.
+    private static func isWrapped(_ texts: [String]) -> Bool {
+        texts.count > 5 && texts[1] == "mcp-wrap" && texts[2] == "--name" && texts[4] == "--"
+    }
 
     /// The command of a server and its arguments as one list, whichever way the file writes them.
     private static func words(_ spec: JSONSpan) -> (list: [JSONSpan], inCommand: Bool)? {
@@ -158,7 +162,7 @@ enum MCPRewire {
             }
             guard let words = words(spec), let first = words.list.first?.string else { return nil }
             let texts = words.list.map { $0.string ?? "" }
-            if isTokenmeter(first), texts.count > 5, texts[1] == "mcp-wrap", let dashes = texts.firstIndex(of: "--"), dashes + 1 < texts.count {
+            if isWrapped(texts), let dashes = texts.firstIndex(of: "--") {
                 return Entry(name: name, kind: "command", shown: program(texts[dashes + 1]), proxied: true)
             }
             return Entry(name: name, kind: "command", shown: program(first), proxied: false)
@@ -201,7 +205,7 @@ enum MCPRewire {
     static func wrap(_ text: Data, keys: [String], server: String, tokenmeter: String) -> Data? {
         var bytes = [UInt8](text)
         guard let spec = spec(bytes, keys: keys, server: server), let words = words(spec), let first = words.list.first,
-              let command = first.string, !isTokenmeter(command) else { return nil }
+              let command = first.string, !isWrapped(words.list.map({ $0.string ?? "" })) else { return nil }
         let lead = ["mcp-wrap", "--name", server, "--", command].map { String(decoding: quoted($0), as: UTF8.self) }.joined(separator: ", ")
         if words.inCommand {
             // One list holds the command and its arguments: the wrapper goes in front, the command stays.
@@ -229,8 +233,7 @@ enum MCPRewire {
         var bytes = [UInt8](text)
         guard let spec = spec(bytes, keys: keys, server: server), let words = words(spec) else { return nil }
         let texts = words.list.map { $0.string ?? "" }
-        guard let first = texts.first, isTokenmeter(first), texts.count > 2, texts[1] == "mcp-wrap",
-              let dashes = texts.firstIndex(of: "--"), dashes + 1 < texts.count else { return nil }
+        guard isWrapped(texts), let dashes = texts.firstIndex(of: "--") else { return nil }
         if words.inCommand {
             bytes.removeSubrange(words.list[0].range.lowerBound..<words.list[dashes + 1].range.lowerBound)
             return Data(bytes)

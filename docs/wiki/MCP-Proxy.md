@@ -1,0 +1,65 @@
+# MCP Proxy
+
+A coding agent spends much of its time waiting on tools, and the tools of an MCP server answer from another program, often on another machine. The MCP Proxy stands between the agent and one MCP server: the agent talks to Tokenmeter, which passes everything on unchanged and times each tool call. It works for any agent, with or without a reporter, and it is the only way Tokenmeter sees how many bytes a call sent and brought back. Since 0.8.7.
+
+It is a different thing from the [Engine Proxy](Proxy-Mode.md), which stands in front of an inference server.
+
+## Putting a server behind it
+
+**From the Agents page.** Under **MCP Servers**, **In your agents' settings on this machine** lists the servers Tokenmeter finds in the agents' own settings files. **Time Through the MCP Proxy** next to one changes that one server in the file:
+
+- A server reached by URL gets the MCP Proxy's address in place of its host and port. The path, the query, the headers and everything else in the file stay as they are, comments included.
+- A server the agent starts as a command gets `tokenmeter mcp-wrap --name <server> --` in front of its command.
+
+The file as it was before Tokenmeter's first change is kept beside it, with `.tokenmeter-backup` added to its name. **Undo** puts the server's own address or command back. An agent reads its settings when it starts, so start a new session after either.
+
+Tokenmeter changes these files, in your home folder:
+
+| Agent | File |
+| --- | --- |
+| Claude Code | `~/.claude.json` (the servers for every project) |
+| GitHub Copilot CLI | `~/.copilot/mcp-config.json` |
+| oh-my-pi | `~/.omp/agent/mcp.json` |
+| Pi | `~/.pi/agent/mcp.json` |
+| OpenCode | `~/.config/opencode/opencode.json` or `opencode.jsonc` |
+| OpenClaw | `~/.openclaw/openclaw.json` |
+
+Codex and Vibe (`config.toml`), Hermes (`config.yaml`) and a project's own `.mcp.json` are not changed by Tokenmeter. For those, and for any other agent, do it by hand:
+
+**By hand.** Open Settings › Proxies › **MCP Proxy**, enter the server's name and its URL (such as `http://rack-2:8931/mcp`) and press **Add**. Tokenmeter picks a free port from 9100 on. **Copy Address** gives the address to put in the agent's settings in place of the server's, such as `http://127.0.0.1:9100/mcp`. One MCP Proxy stands in front of one server; several agents can use it.
+
+For a server the agent starts as a command, put the wrapper in front of the command yourself:
+
+```json
+"files": { "command": "tokenmeter", "args": ["mcp-wrap", "--name", "files", "--", "npx", "-y", "@modelcontextprotocol/server-filesystem", "/home/me"] }
+```
+
+`tokenmeter mcp-wrap` starts the command, passes its input and output through untouched and ends with its exit code. `--client <agent>` names the agent when its handshake doesn't.
+
+## From Docker, a VM or another machine
+
+As with the Engine Proxy, a new MCP Proxy answers this computer only. **Open to Docker, VMs and other machines** makes it listen on every IPv4 address of this computer, for private and local addresses only, and lists the addresses a guest can use.
+
+## What it records
+
+For each tool call (`tools/call`): the tool's name, when it started and ended, whether it failed, and how many bytes the call and its answer were. The agent is named by its own handshake (`clientInfo`), so no setup is needed on the agent's side.
+
+It keeps nothing else. No arguments, no results, no headers, no sign-in tokens and no query strings are written down or shown; a server's address is kept without its query. Sign-in (OAuth), sessions and streamed answers pass through as they are.
+
+Where you see it:
+
+- **Settings › Proxies › MCP Proxy:** the calls that went through each one since Tokenmeter started, the seconds they took and the agent that made the last.
+- **Agents**, **MCP Servers:** the server under its own address, with the agent that used it.
+- **Machine Room:** the calls in the workshop of the machine the server runs on, and a tile on its way while an agent waits.
+- **Sessions** and the **Doctor** keep working from what the agent's reporter sends. In the Machine Room, a call that both the reporter and the MCP Proxy saw is counted once.
+
+## Two proxies, one server
+
+When the server is on another machine of the mesh, put an MCP Proxy in front of it there too (opened to other machines), and point this machine's MCP Proxy at that one. Both then time the same calls, and the Agents page and `tokenmeter tools` say how a call's time splits: so much in the server, the rest on the way there and back. Each side counts since its own service started, so the averages per call are compared.
+
+## Limits
+
+- An agent's request with a chunked body is refused (411); the MCP clients we know send a length.
+- A wrapped command shows as started by `mcp-wrap` on the Agents page; its own process isn't looked up.
+- Sessions and the Doctor need the agent's model requests as well. An agent seen only through the MCP Proxy shows on the Agents page, in the Machine Room and in `tokenmeter tools`.
+- Don't press **Time Through the MCP Proxy** while the agent itself is writing its settings file (Claude Code rewrites `~/.claude.json` often): the later write wins. The backup is there if a change is lost.

@@ -16,6 +16,7 @@ struct ToolServersCard: View {
             let machine: String
             let process: Process?
             let detail: String
+            let split: String?
             var id: String { name + "|" + machine + "|" + host }
         }
         struct Hosted: Decodable, Identifiable {
@@ -31,26 +32,32 @@ struct ToolServersCard: View {
     }
 
     @State private var tools: Answer?
+    /// The servers in the agents' settings files on this Mac, and what went wrong changing one.
+    @State private var wired: [MCPProxyStore.Wired] = []
+    @State private var problem = ""
 
     var body: some View {
         Group {
-            if let tools, !(tools.servers.isEmpty && tools.hosted.isEmpty) {
+            if !wired.isEmpty || !(tools?.servers.isEmpty ?? true) || !(tools?.hosted.isEmpty ?? true) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("MCP Servers").font(.sized(.headline))
-                    ForEach(tools.servers) { server in
+                    ForEach(tools?.servers ?? []) { server in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(server.name)
                                 Text(server.detail + "  ·  used by " + server.agents.joined(separator: ", "))
                                     .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                if let split = server.split, !split.isEmpty {
+                                    Text(split).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
                             }
                             Spacer(minLength: 8)
                             Text(Self.label(server)).font(.sized(.caption)).foregroundStyle(Self.tone(server))
                         }
                     }
-                    if !tools.hosted.isEmpty {
+                    if let hosted = tools?.hosted, !hosted.isEmpty {
                         Text("On this Mac, for agents on other machines").font(.sized(.subheadline)).foregroundStyle(.secondary)
-                        ForEach(tools.hosted) { server in
+                        ForEach(hosted) { server in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(server.name)
@@ -63,6 +70,29 @@ struct ToolServersCard: View {
                             }
                         }
                     }
+                    if !wired.isEmpty {
+                        Text("In your agents' settings on this Mac").font(.sized(.subheadline)).foregroundStyle(.secondary)
+                        ForEach(Array(wired.enumerated()), id: \.offset) { _, server in
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(server.name)
+                                    Text("\(server.title)  ·  \(server.shown)  ·  \(server.file)")
+                                        .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 8)
+                                if server.proxied { Text("Through the MCP Proxy").font(.sized(.caption)).foregroundStyle(Tone.green) }
+                                Button(server.action) {
+                                    problem = MCPProxyStore.shared.rewire(path: server.file, server: server.name, on: !server.proxied) ?? ""
+                                    wired = MCPProxyStore.shared.wired()
+                                }
+                            }
+                        }
+                        if !problem.isEmpty {
+                            Text(problem).font(.sized(.caption)).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Text("Time Through the MCP Proxy changes that one server's address (or command) in the agent's settings file, so the MCP Proxy times each of its tool calls; the file as it was is kept beside it as a .tokenmeter-backup, and Undo puts the address back. The agent reads its settings when it starts. " + MCPRewire.unsupported)
+                            .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                     Text("The servers your agents are set up with, as their reporters sent them: a name and where it runs, never arguments, headers or keys. Sessions splits tool time by these servers. A server on a machine of the mesh shows the process behind its port.")
                         .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
@@ -74,6 +104,7 @@ struct ToolServersCard: View {
             // Read again every ten seconds while the page shows; the task ends with it.
             while !Task.isCancelled {
                 tools = await Self.fetch() ?? tools
+                wired = MCPProxyStore.shared.wired()
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
             }
         }

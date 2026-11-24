@@ -1,0 +1,45 @@
+{
+ "servers": [
+  {
+   "agent": "claude-code",
+   "title": "Claude Code",
+   "file": "~/.claude.json",
+   "name": "search",
+   "kind": "url",
+   "shown": "http://127.0.0.1:9100/mcp",
+   "proxied": true,
+   "action": "Undo"
+  },
+  {
+   "agent": "claude-code",
+   "title": "Claude Code",
+   "file": "~/.claude.json",
+   "name": "github",
+   "kind": "url",
+   "shown": "https://api.githubcopilot.com/mcp/",
+   "proxied": false,
+   "action": "Time Through the MCP Proxy"
+  },
+  {
+   "agent": "claude-code",
+   "title": "Claude Code",
+   "file": "~/.claude.json",
+   "name": "files",
+   "kind": "command",
+   "shown": "npx",
+   "proxied": false,
+   "action": "Time Through the MCP Proxy"
+  },
+  {
+   "agent": "oh-my-pi",
+   "title": "oh-my-pi",
+   "file": "~/.omp/agent/mcp.json",
+   "name": "files",
+   "kind": "command",
+   "shown": "npx",
+   "proxied": false,
+   "action": "Time Through the MCP Proxy"
+  }
+ ],
+ "note": "Codex and Vibe (config.toml), Hermes (config.yaml) and a project's own .mcp.json aren't changed by Tokenmeter: copy the MCP Proxy's address into them by hand."
+}

@@ -248,6 +248,10 @@ jobs:
         # Two services in one mesh: an agent's server list, each server on its machine, the process behind a
         # port on the other machine, and a session's tool time by server.
         run: sh Linux/tests/tools.sh .build/release/tokenmeter
+      - name: MCP Proxy
+        # A stand-in MCP server behind the proxy: calls pass through untouched and are timed, a local command
+        # is wrapped, an agent's settings file is rewritten and put back, and nothing of a call is kept.
+        run: sh Linux/tests/mcp-proxy.sh .build/release/tokenmeter
       - name: The idle service stays within its budget
         # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
         # The stand-in engines of the steps above are stopped first: with them it has work to do.

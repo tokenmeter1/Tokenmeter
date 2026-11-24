@@ -225,6 +225,7 @@ enum CommandLineTool {
             for server in servers {
                 let agents = (server["agents"] as? [String] ?? []).joined(separator: ", ")
                 lines.append("  \(server["name"] as? String ?? "")  \(server["detail"] as? String ?? "")\(agents.isEmpty ? "" : "  (\(agents))")")
+                if let split = server["split"] as? String, !split.isEmpty { lines.append("      \(split)") }
             }
         }
         if !hosted.isEmpty {

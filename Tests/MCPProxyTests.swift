@@ -121,6 +121,11 @@ extension Tests {
 /// Changing one server in an agent's settings text and nothing else, and changing it back.
 extension Tests {
     static func mcpRewire() {
+        // Two proxies on one server: the averages are compared, whatever each one's count.
+        equal(MCPTools.split(own: (4, 24.4), there: (10, 57), machine: "rack-2"), "A call takes 6.1 s on average: 5.7 s in the server on rack-2, 400 ms on the way there and back.", "a call's time split between two MCP Proxies")
+        equal(MCPTools.split(own: (2, 1), there: (2, 3), machine: "rack-2")?.hasSuffix(", 0 ms on the way there and back."), true, "the server's share is never more than the whole")
+        equal(MCPTools.split(own: (0, 0), there: (2, 3), machine: "rack-2"), nil, "no split before both proxies saw a call")
+
         let settings = """
         {
           // my servers
