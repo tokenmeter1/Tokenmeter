@@ -360,6 +360,7 @@ Under App in the sidebar: the machines running Tokenmeter that belong together, 
 - **Add by Address:** for machines on another network, with any port, and what this machine asked and still waits for.
 - **Not Let In:** machines put away with Not Now or Ignore, each with Allow After All.
 - **This Machine:** whether it finds machines on the network, whether it joins when another machine adds it, and whether machines outside the mesh may read its usage history.
+- **Viewers:** phones, tablets and browsers that may read the mesh and change nothing, with Add a Viewer (a code and QR code for ten minutes) and Remove. A viewer reads the [web dashboard](Mesh.md#the-web-dashboard) at `/view/` on any member.
 
 See [The mesh](Mesh.md) for how machines join and what they share.
 

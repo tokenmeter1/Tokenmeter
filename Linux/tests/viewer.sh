@@ -90,6 +90,30 @@ curl -s -o /dev/null -w '%{http_code}' $net_ada/monitor | grep -q 403 || fail "t
 [ "$(code_of --cookie "$cookie" GET $net_ada/settings)" = 403 ] || fail "the cookie read the settings"
 [ "$(code_of --cookie "${cookie}0" GET $net_ada/monitor)" = 403 ] || fail "a changed cookie read the Monitor"
 
+# The web dashboard: its files answer anyone (the sign-in form), and its pages read with the cookie.
+curl -s -o /dev/null -w '%{http_code} %{redirect_url}' $net_ada/view | grep -q "302 .*/view/$" || fail "/view doesn't lead to /view/"
+curl -s -D "$work/web" -o "$work/index.html" $net_ada/view/ || fail "GET /view/"
+grep -qi '^content-type: text/html' "$work/web" && grep -qi "^content-security-policy: default-src 'self'" "$work/web" || fail "/view/ type or policy"
+grep -q 'src="app.js"' "$work/index.html" || fail "/view/ isn't the dashboard"
+curl -s -o /dev/null -w '%{http_code} %{content_type}' $net_ada/view/app.js | grep -q "200 text/javascript" || fail "/view/app.js"
+curl -s -o /dev/null -w '%{http_code} %{content_type}' $net_ada/view/style.css | grep -q "200 text/css" || fail "/view/style.css"
+[ "$(code_of --cookie "$cookie" GET $net_ada/view/app.js)" = 200 ] || fail "the cookie was refused the dashboard's files"
+curl -s -o /dev/null -w '%{http_code}' $net_ada/viewer | grep -q 403 || fail "GET /viewer answered a browser that isn't paired"
+code=$(curl -sf -X POST $ada/mesh -d '{"viewerCode":true}' | field 'd["pairing"]["code"]')
+curl -sf -D "$work/headers" -X POST $net_ada/viewer/pair -d "{\"code\":\"$code\",\"name\":\"Test browser\",\"browser\":true}" \
+    | field '"token" in d' | grep -q False || fail "a browser was given the viewer's key"
+browser=$(sed -n 's/^[Ss]et-[Cc]ookie: tm_viewer=\([^;]*\);.*/\1/p' "$work/headers" | tr -d '\r')
+bo_id=$(curl -sf $ada/servers | field '[r["id"] for r in d["servers"] if not r.get("local")][0]')
+for page in /mesh /servers /status /machines "/server?id=$bo_id&span=minutes"; do
+    p=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$page")
+    got=$(code_of --cookie "$browser" GET "$net_ada/feed?p=$p&h=&wait=0")
+    [ "$got" = 200 ] || fail "the dashboard's feed of $page ($got)"
+done
+viewer --cookie "$browser" GET "$net_ada/feed?p=%2Fservers&h=&wait=0" | tail -n +2 | field 'sorted(r["name"] for r in d["answers"][0]["body"]["servers"])' \
+    | grep -q "\['ada', 'bo'\]" || fail "the dashboard's Mesh page doesn't list both machines"
+viewer --cookie "$browser" GET "$net_ada/feed?p=%2Fserver%3Fid%3D$bo_id%26span%3Dminutes&h=&wait=0" | tail -n +2 | field 'd["answers"][0]["body"]["name"]' \
+    | grep -q "^bo$" || fail "the dashboard couldn't read bo's page through ada"
+
 # The viewer is known on bo too, through the mesh's lists.
 for _ in $(seq 30); do [ "$(code_of GET $net_bo/monitor "$id" "$token")" = 200 ] && break; sleep 2; done
 [ "$(code_of GET $net_bo/monitor "$id" "$token")" = 200 ] || fail "bo didn't let the viewer in"
@@ -110,6 +134,6 @@ HOME="$work/bo" "$tokenmeter" mesh remove-viewer "Test phone" --port 7772 >/dev/
 for _ in $(seq 30); do [ "$(code_of GET $net_ada/monitor "$id" "$token")" = 403 ] && break; sleep 2; done
 [ "$(code_of GET $net_ada/monitor "$id" "$token")" = 403 ] || fail "ada still let the removed viewer in"
 [ "$(code_of --cookie "$cookie" GET $net_ada/monitor)" = 403 ] || fail "the removed viewer's cookie still worked"
-curl -sf $ada/mesh | field 'd["viewers"]' | grep -q "\[\]" || fail "ada still lists the removed viewer"
+curl -sf $ada/mesh | field '[v["name"] for v in d["viewers"]]' | grep -q "\['Test browser'\]" || fail "ada still lists the removed viewer"
 
 echo "viewers: all checks passed"

@@ -1,0 +1,89 @@
+/* Tokenmeter's web dashboard, in the Machine Room's colours like the app (Linux/kde/ui/CampusPainter.js). */
+:root {
+  --bg: #101522; --surface: #1a2334; --raised: #222d42; --line: #2c3850;
+  --ink: #e8edf7; --muted: #93a0ba; --faint: #6c7a94;
+  --violet: #9675ff; --blue: #48b8ff; --green: #42d6a4; --amber: #ffb45c; --red: #ff6378; --teal: #22d3ee;
+  --radius: 12px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Noto Sans", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+a { color: var(--blue); }
+button, input { font: inherit; }
+[hidden] { display: none !important; }
+
+#app { display: flex; min-height: 100vh; }
+main { flex: 1; min-width: 0; padding: 28px 32px 48px; max-width: 1080px; margin: 0 auto; }
+
+/* Sidebar on a wide screen, a tab bar at the bottom of a phone. */
+nav { width: 220px; flex: none; background: #0c111c; border-right: 1px solid var(--line); padding: 18px 12px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; }
+nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; padding: 4px 10px 18px; }
+nav .mark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, var(--violet), var(--blue)); }
+nav a { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+nav a svg { width: 20px; height: 20px; fill: none; stroke: var(--blue); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+nav a.on { background: var(--raised); }
+nav .nav-foot { margin-top: auto; color: var(--faint); font-size: 12px; padding: 0 10px; }
+
+@media (max-width: 720px) {
+  #app { display: block; }
+  main { padding: 20px 16px calc(88px + env(safe-area-inset-bottom)); }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; top: auto; width: auto; height: auto; flex-direction: row; justify-content: space-around;
+        border-right: 0; border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); z-index: 5; }
+  nav .brand, nav .nav-foot { display: none; }
+  nav a { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 14px; }
+  nav a.on { background: none; color: var(--blue); }
+}
+
+h1 { font-size: 28px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+.sub { color: var(--muted); margin: 0 0 20px; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; }
+a.card { display: block; color: inherit; text-decoration: none; }
+a.card:hover { border-color: #3b4a68; }
+.stack > * + * { margin-top: 14px; }
+.row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.row .grow { flex: 1; min-width: 0; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--faint); }
+.dot.on { background: var(--green); }
+.dot.warn { background: var(--amber); }
+.dot.bad { background: var(--red); }
+.name { font-weight: 650; }
+.pill { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--raised); color: var(--muted); white-space: nowrap; }
+
+/* Bars for processor, graphics and memory. */
+.meters { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; margin-top: 12px; font-size: 12.5px; }
+.meter { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.meter > i { display: block; height: 100%; border-radius: 3px; background: var(--blue); }
+.meter.gpu > i { background: var(--violet); }
+.meter.mem > i { background: var(--teal); }
+
+.figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-top: 12px; }
+.totals { display: flex; flex-wrap: wrap; gap: 12px 40px; }
+.figure .v { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.figure .t { font-size: 12px; color: var(--muted); }
+.big { white-space: nowrap; font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tone-warn { color: var(--amber); }
+.tone-bad, .tone-critical { color: var(--red); }
+.tone-good { color: var(--green); }
+.finding { border-left: 3px solid var(--amber); padding-left: 12px; }
+.finding.s3 { border-color: var(--red); }
+.finding.s1 { border-color: var(--blue); }
+.back { display: inline-block; margin-bottom: 12px; color: var(--muted); text-decoration: none; }
+.empty { color: var(--muted); padding: 24px 0; }
+
+/* Signing in. */
+.signin { max-width: 420px; margin: 10vh auto 0; }
+.signin input { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.signin input.code { font-size: 28px; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
+.signin label { display: block; font-size: 12.5px; color: var(--muted); margin: 14px 0 6px; }
+.btn { display: inline-block; margin-top: 18px; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: var(--violet); color: white; font-weight: 650; cursor: pointer; }
+.btn:disabled { opacity: .5; cursor: default; }
+.problem { color: var(--red); margin-top: 12px; }
+
+#banner { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding: 8px 16px calc(8px); padding-top: calc(8px + env(safe-area-inset-top));
+          background: #3a2a10; color: var(--amber); font-size: 13px; text-align: center; }

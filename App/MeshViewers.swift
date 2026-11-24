@@ -53,6 +53,8 @@ enum ViewerLogic {
         "/xray", "/xray/session", "/dig", "/gizmo",
         "/mesh", "/viewer", "/feed",
         "/shared/history", "/machine/history", "/shared/insights", "/shared/room",
+        // The web dashboard's own files (Linux/WebRoutes.swift), which hold no figures.
+        "/view", "/view/", "/view/app.js", "/view/style.css",
     ]
 
     /// Whether a viewer may read `path` (without its query).

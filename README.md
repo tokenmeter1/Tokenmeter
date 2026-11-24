@@ -151,6 +151,12 @@ Members carry a key each and sign what they ask each other. Nothing is encrypted
 
 ![Mesh](docs/images/linux-mesh.png)
 
+### Phones, tablets and the web
+
+Every machine of the mesh serves a read-only dashboard at `/view/` on its status port. Press **Add a Viewer** on the Mesh page, scan the QR code with a phone (or type the six-digit code in any browser) and it shows every machine's load, its servers, what the Doctor found and the Monitor's totals, live. A viewer changes nothing: the service refuses anything but reading the mesh's pages, and **Remove** shuts it out of every member. With the Tailscale app on the phone it works from anywhere; on iPhone, Add to Home Screen makes it an app. [More →](docs/wiki/Mesh.md#viewers-phones-tablets-and-browsers)
+
+![The web dashboard: the Monitor on a computer and the Mesh page on a phone](docs/images/web-mesh.png)
+
 ### Updates
 
 The service updates itself, and the mesh passes updates along. A machine takes a later version from its updates folder (`~/.tokenmeter/updates`, for service packages you built or downloaded), from another member that has one, or from the project's releases, so one machine with a way out, or one folder with the packages in it, is enough for the whole mesh. Under **Settings › General › Updates** you choose how often to look (never, every day, every two days), where, and what to do with a find: tell you, download it and tell you (the default), or install it. **Install on Every Machine** updates the whole mesh from one window, each machine's package is checked before it is installed, and **Go Back** returns to the program that ran before. Only the service is updated this way; the window keeps its own download. [More →](docs/wiki/Mesh.md#updating-the-machines)

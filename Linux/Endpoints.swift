@@ -30,7 +30,10 @@ final class StatusEndpoint {
                                            // What members ask each other about updates; the handlers check the signature.
                                            "/mesh/update", "/mesh/update/package", "/mesh/tools/process",
                                            // Asked for with the agents' key, which their handlers check.
-                                           "/agents/setup.py", "/agents/kit"]
+                                           "/agents/setup.py", "/agents/kit",
+                                           // The web dashboard's files, so a browser that isn't paired yet gets the
+                                           // sign-in page (they hold no figures; the pages behind it ask as a viewer).
+                                           "/view", "/view/", "/view/app.js", "/view/style.css"]
 
     /// A request from another machine as the routes should see it: marked as a viewer's when a paired viewer
     /// signed it (or sent its cookie) for a page it may read, refused when a viewer asks for any other page. A
