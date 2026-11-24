@@ -24,8 +24,10 @@ enum WebSources {
     <div class="brand"><span class="mark"></span>Tokenmeter</div>
     <a href="#/mesh" data-page="mesh"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M12 7.5 6.2 16M12 7.5 17.8 16M7.5 18h9"/></svg><span>Mesh</span></a>
     <a href="#/monitor" data-page="monitor"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Monitor</span></a>
-    <a href="#/insights" data-page="insights"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Insights</span></a>
-    <a href="#/room" data-page="room"><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg><span>Machine Room</span></a>
+    <a href="#/insights" data-page="insights"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Insights</span><b class="badge" id="attention" hidden></b></a>
+    <a href="#/room" data-page="room"><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg><span><span class="long">Machine Room</span><span class="short">Room</span></span></a>
+    <a href="#/sessions" data-page="sessions"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="1.6"/></svg><span>Sessions</span></a>
+    <a href="#/usage" data-page="usage"><svg viewBox="0 0 24 24"><path d="M5 20V11M10 20V5M15 20v-7M20 20V9"/></svg><span>Usage</span></a>
     <div class="nav-foot" id="nav-foot"></div>
   </nav>
   <main id="main"></main>
@@ -73,7 +75,11 @@ nav .nav-foot { margin-top: auto; color: var(--faint); font-size: 12px; padding:
   nav { position: fixed; bottom: 0; left: 0; right: 0; top: auto; width: auto; height: auto; flex-direction: row; justify-content: space-around;
         border-right: 0; border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); z-index: 5; }
   nav .brand, nav .nav-foot { display: none; }
-  nav a { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 14px; }
+  nav { justify-content: space-between; }
+  nav a { flex-direction: column; gap: 2px; font-size: 10px; padding: 6px 2px; flex: 1; min-width: 0; text-align: center; white-space: nowrap; }
+  nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .long { display: none; }
+  .badge { position: absolute; top: 2px; left: 50%; margin-left: 6px; }
   nav a.on { background: none; color: var(--blue); }
 }
 
@@ -123,6 +129,18 @@ a.card:hover { border-color: #3b4a68; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .stage canvas + canvas { pointer-events: none; }
 .rows > * + * { margin-top: 8px; }
+/* Usage: a bar a day. */
+.bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; height: 140px; margin: 18px 0 10px; }
+.bar { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+.bar-fill { background: rgba(72, 184, 255, .35); border-radius: 4px 4px 0 0; display: flex; flex-direction: column; justify-content: flex-end; min-height: 2px; }
+.bar-fill > i { display: block; background: var(--blue); border-radius: 4px 4px 0 0; }
+.bar-label { text-align: center; font-size: 11px; color: var(--faint); margin-top: 4px; }
+/* What needs attention, on the Insights tab. */
+nav a { position: relative; }
+.short { display: none; }
+@media (max-width: 720px) { .short { display: inline; } }
+.badge { margin-left: auto; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--amber); color: #101522; font-size: 11px; line-height: 18px; text-align: center; font-weight: 700; }
+.badge.urgent { background: var(--red); }
 .chip { border: 1px solid var(--line); background: var(--raised); color: var(--ink); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
 .back { display: inline-block; margin-bottom: 12px; color: var(--muted); text-decoration: none; }
 .empty { color: var(--muted); padding: 24px 0; }
@@ -428,6 +446,135 @@ pages.insights = {
     },
 };
 
+// MARK: Sessions
+
+function duration(seconds) {
+    if (!num(seconds) || seconds < 0) return "–";
+    if (seconds < 60) return Math.round(seconds) + " s";
+    if (seconds < 3600) return Math.round(seconds / 60) + " min";
+    const hours = Math.floor(seconds / 3600);
+    return `${hours} h ${Math.round((seconds - hours * 3600) / 60)} min`;
+}
+const span = (item) => (new Date(item.end) - new Date(item.start)) / 1000;
+const wh = (value) => (num(value) ? (value >= 10 ? Math.round(value) : value.toFixed(1)) + " Wh" : "–");
+function figure(value, title, tone) {
+    return `<div class="figure"><div class="v ${tone ? "tone-" + tone : ""}">${esc(value)}</div><div class="t">${esc(title)}</div></div>`;
+}
+
+// What the coding agents did over the last week, newest first.
+pages.sessions = {
+    paths: () => ["/xray?days=7"],
+    render([page]) {
+        if (!page) return loading();
+        const list = (page.sessions || []).slice().sort((a, b) => new Date(b.start) - new Date(a.start));
+        const cards = list.map((s) => `<a class="card" href="#/session/${encodeURIComponent(s.id)}">
+            <div class="row"><span class="name grow ellipsis">${esc(s.project || s.name)}</span><span class="pill">${esc(s.name)}</span></div>
+            <div class="muted small">${esc(when(s.start))} · ${esc(duration(span(s)))}${s.machine ? " · " + esc(s.machine) : ""}</div>
+            <div class="tally" style="margin-top:10px">
+              ${num(s.tasks) ? `<span><b>${s.tasks}</b>${s.tasks === 1 ? "task" : "tasks"}</span>` : ""}
+              <span><b>${s.calls}</b>${s.calls === 1 ? "call" : "calls"}</span>
+              <span><b>${esc(tokens(s.prompt))}</b>read</span>
+              <span><b>${esc(tokens(s.output))}</b>written</span>
+              ${s.errors ? `<span><b style="color:var(--red)">${s.errors}</b>${s.errors === 1 ? "error" : "errors"}</span>` : ""}
+            </div></a>`).join("");
+        return `<h1>Sessions</h1><p class="sub">What the coding agents asked the models, the last 7 days</p>
+            <div class="stack">${cards || `<p class="empty">No coding agent has reported a session this week. See Agents in the app to connect one.</p>`}</div>`;
+    },
+};
+
+// One session: its tasks, where the time went, the tools it ran and what happened along the way.
+pages.session = {
+    paths: (id) => [`/xray/session?id=${encodeURIComponent(id)}`],
+    render([page]) {
+        const back = `<a class="back" href="#/sessions">‹ Sessions</a>`;
+        if (!page) return loading();
+        const s = page.session || {};
+        const tasks = (page.tasks || []).map((t) => `<div class="row small">
+            <span class="name" style="width:64px;flex:none">Task ${esc(t.id)}</span>
+            <span class="grow muted">${esc(clock(new Date(t.start)))} · ${esc(duration(span(t)))}</span>
+            <span>${t.calls} calls · ${esc(tokens(t.output))} written${t.finished ? "" : ` · <span class="tone-warn">unfinished</span>`}</span></div>`).join("");
+        const tools = (page.toolTotals || []).map((t) => `<div class="row small">
+            <span class="grow ellipsis">${esc(t.name)}</span><span class="muted">${t.runs} ${t.runs === 1 ? "run" : "runs"} · ${esc(duration(t.seconds))}</span>
+            ${t.failed ? `<span class="tone-bad">${t.failed} failed</span>` : ""}</div>`).join("");
+        const marks = (page.marks || []).map((m) => `<div class="row small" style="align-items:flex-start">
+            <span class="muted" style="width:64px;flex:none">${esc(clock(new Date(m.time)))}</span>
+            <span class="grow ${m.kind === "error" ? "tone-bad" : ""}">${esc(m.detail)}</span></div>`).join("");
+        const notes = (page.notes || []).map((n) => `<p class="muted small" style="margin:6px 0 0">${esc(n)}</p>`).join("");
+        return `${back}<h1>${esc(s.project || s.name || "Session")}</h1>
+            <p class="sub">${esc([s.name, page.machine, when(s.start), duration(span(s))].filter(Boolean).join(" · "))}</p>
+            <div class="card"><div class="figures" style="margin-top:0">
+              ${figure(duration(s.modelSeconds), "Model time")}
+              ${figure(duration(s.toolSeconds), "Tool time")}
+              ${figure(duration(s.idleSeconds), "Waiting for you")}
+              ${figure(tokens(s.prompt), "Tokens read")}
+              ${figure(tokens(s.output), "Tokens written")}
+              ${figure(num(s.peakContext) ? tokens(s.peakContext) : "–", "Largest context")}
+              ${figure(wh(s.energyWh), "Energy")}
+            </div>
+            <div class="muted small" style="margin-top:10px">${esc((s.models || []).join(", "))}</div></div>
+            ${tasks ? `<h2 style="margin-top:22px">Tasks</h2><div class="card rows">${tasks}</div>` : ""}
+            ${tools ? `<h2 style="margin-top:22px">Tools</h2><div class="card rows">${tools}</div>` : ""}
+            ${marks ? `<h2 style="margin-top:22px">Along the way</h2><div class="card rows">${marks}</div>` : ""}
+            ${notes}`;
+    },
+};
+
+// MARK: Usage
+
+// Tokens by day and by model over the last two weeks, and what the same tokens would have cost from the cloud.
+pages.usage = {
+    paths: () => ["/usage", "/costs?range=last30Days"],
+    render([usage, costs]) {
+        if (!usage) return loading();
+        const days = usage.days || {};
+        const dates = [];
+        for (let i = 13; i >= 0; i--) {
+            const d = new Date(Date.now() - i * 86400000);
+            dates.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+        }
+        const total = (day) => (day ? (day.prompt || 0) + (day.output || 0) : 0);
+        const most = Math.max(1, ...dates.map((d) => total(days[d])));
+        const bars = dates.map((d) => {
+            const day = days[d], whole = total(day), written = day ? day.output || 0 : 0;
+            const label = new Date(d + "T12:00:00").toLocaleDateString([], { weekday: "narrow" });
+            return `<div class="bar" title="${esc(d)}: ${esc(tokens(whole))} tokens">
+                <div class="bar-fill" style="height:${(whole / most) * 100}%"><i style="height:${whole ? (written / whole) * 100 : 0}%"></i></div>
+                <div class="bar-label">${esc(label)}</div></div>`;
+        }).join("");
+        const today = days[dates[dates.length - 1]] || {};
+        const week = dates.slice(-7).map((d) => days[d]).filter(Boolean);
+        const sum = (key) => week.reduce((n, day) => n + (day[key] || 0), 0);
+        const models = {};
+        for (const day of week) for (const [name, count] of Object.entries(day.models || {})) models[name] = (models[name] || 0) + count;
+        const ranked = Object.entries(models).sort((a, b) => b[1] - a[1]);
+        const top = Math.max(1, ...ranked.map((m) => m[1]));
+        const modelRows = ranked.map(([name, count]) => `<div class="meters" style="grid-template-columns: minmax(0, 40%) 1fr auto; margin-top:0">
+            <span class="ellipsis">${esc(name)}</span><span class="meter"><i style="width:${(count / top) * 100}%"></i></span><span>${esc(tokens(count))}</span></div>`).join("");
+        let cloud = "";
+        if (costs && num(costs.cost) && costs.model) {
+            const twins = (costs.twins || []).map((t) => `<div class="row small"><span class="grow ellipsis">${esc(t.local)} <span class="muted">${t.twin ? "as " + esc(t.twin) : "no cloud twin found"}</span></span>
+                <span>$${esc(t.cost.toFixed(2))}${t.estimated ? " <span class=\"muted\">est.</span>" : ""}</span></div>`).join("");
+            cloud = `<h2 style="margin-top:26px">The same tokens from the cloud, last 30 days</h2>
+                <div class="card"><div class="figures" style="margin-top:0">
+                  ${figure("$" + costs.cost.toFixed(2), `on ${costs.model.name}`, "good")}
+                  ${num(costs.twinsCost) ? figure("$" + costs.twinsCost.toFixed(2), "on each model's cloud twin") : ""}
+                </div>${twins ? `<div class="rows" style="margin-top:12px">${twins}</div>` : ""}</div>`;
+        }
+        return `<h1>Usage</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
+            <div class="card"><div class="figures" style="margin-top:0">
+              ${figure(tokens(today.output), "Written today")}
+              ${figure(tokens(today.prompt), "Read today")}
+              ${figure(num(today.requests) ? today.requests.toLocaleString() : "–", "Requests today")}
+              ${figure(tokens(sum("output")), "Written, 7 days")}
+              ${figure(sum("prompt") ? Math.round((sum("cached") / sum("prompt")) * 100) + "%" : "–", "Read from cache, 7 days")}
+            </div>
+            <div class="bars">${bars}</div>
+            <div class="muted small">The last 14 days. The brighter part of a bar is what the models wrote; the rest is what they read.</div></div>
+            ${modelRows ? `<h2 style="margin-top:26px">By model, 7 days</h2><div class="card rows">${modelRows}</div>` : ""}
+            ${cloud}`;
+    },
+};
+
 // MARK: Machine Room
 
 // The campus as the apps draw it (Campus and Inside are the KDE app's painters, Linux/kde/ui), live: a tap on a
@@ -603,26 +750,42 @@ function route() {
     const hash = location.hash.replace(/^#\/?/, "");
     const [name, ...rest] = hash.split("/");
     if (name === "machine" && rest.length) return { page: "machine", arg: decodeURIComponent(rest.join("/")) };
+    if (name === "session" && rest.length) return { page: "session", arg: decodeURIComponent(rest.join("/")) };
     return { page: pages[name] ? name : "mesh", arg: null };
 }
 
 function show() {
     if (!who) return;
     const { page, arg } = route();
-    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === (page === "machine" ? "mesh" : page));
+    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions" }[page] || page));
     if (feed) feed.stop();
     const spec = pages[page];
     main.innerHTML = loading();
     window.scrollTo(0, 0);
+    // Every page's feed also reads /insights, for the count of what needs attention on the Insights tab. It is
+    // sent again only when it changes.
+    const paths = spec.paths(arg).concat(["/insights"]);
+    const own = (bodies) => { attention(bodies[bodies.length - 1]); return bodies.slice(0, -1); };
     if (spec.mount) {
         // A page that draws keeps its own elements and is told about each new answer.
         spec.mount(arg);
-        feed = new Feed(spec.paths(arg), (bodies) => spec.update(bodies));
+        feed = new Feed(paths, (bodies) => spec.update(own(bodies)));
         const stop = feed.stop.bind(feed);
         feed.stop = () => { stop(); spec.unmount(); };
     } else {
-        feed = new Feed(spec.paths(arg), (bodies) => { main.innerHTML = spec.render(bodies); });
+        feed = new Feed(paths, (bodies) => { main.innerHTML = spec.render(own(bodies)); });
     }
+}
+
+// What needs attention, on every machine: the count on the Insights tab, red when something is urgent.
+function attention(insights) {
+    const badge = document.getElementById("attention");
+    if (!insights) return;
+    const open = (insights.open || []).concat(...(insights.fleet || []).map((m) => m.open || []));
+    badge.textContent = open.length ? String(open.length) : "";
+    badge.hidden = open.length === 0;
+    badge.classList.toggle("urgent", open.some((item) => item.priority >= 2));
+    document.title = open.length ? `(${open.length}) Tokenmeter` : "Tokenmeter";
 }
 
 // MARK: Signing in

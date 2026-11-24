@@ -153,7 +153,7 @@ Members carry a key each and sign what they ask each other. Nothing is encrypted
 
 ### Phones, tablets and the web
 
-Every machine of the mesh serves a read-only dashboard at `/view/` on its status port. Press **Add a Viewer** on the Mesh page, scan the QR code with a phone (or type the six-digit code in any browser) and it shows every machine's load, its servers, what the Doctor found, the Monitor, Insights and the Machine Room, live. A viewer changes nothing: the service refuses anything but reading the mesh's pages, and **Remove** shuts it out of every member. With the Tailscale app on the phone it works from anywhere; on iPhone, Add to Home Screen makes it an app. [More →](docs/wiki/Mesh.md#viewers-phones-tablets-and-browsers)
+Every machine of the mesh serves a read-only dashboard at `/view/` on its status port. Press **Add a Viewer** on the Mesh page, scan the QR code with a phone (or type the six-digit code in any browser) and it shows every machine's load, its servers, what the Doctor found, the Monitor, Insights (with a count of what needs attention), the Machine Room, the coding agents' sessions and usage with its cloud cost, live. A viewer changes nothing: the service refuses anything but reading the mesh's pages, and **Remove** shuts it out of every member. With the Tailscale app on the phone it works from anywhere; on iPhone, Add to Home Screen makes it an app. [More →](docs/wiki/Mesh.md#viewers-phones-tablets-and-browsers)
 
 ![The web dashboard's Machine Room on a computer and on a phone](docs/images/web-room.png)
 
