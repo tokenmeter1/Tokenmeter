@@ -97,6 +97,9 @@ grep -qi '^content-type: text/html' "$work/web" && grep -qi "^content-security-p
 grep -q 'src="app.js"' "$work/index.html" || fail "/view/ isn't the dashboard"
 curl -s -o /dev/null -w '%{http_code} %{content_type}' $net_ada/view/app.js | grep -q "200 text/javascript" || fail "/view/app.js"
 curl -s -o /dev/null -w '%{http_code} %{content_type}' $net_ada/view/style.css | grep -q "200 text/css" || fail "/view/style.css"
+for painter in campus inside; do
+    curl -s $net_ada/view/$painter.js | grep -q "^var [A-Z][a-z]* = (function" || fail "/view/$painter.js isn't the Machine Room's painter"
+done
 [ "$(code_of --cookie "$cookie" GET $net_ada/view/app.js)" = 200 ] || fail "the cookie was refused the dashboard's files"
 curl -s -o /dev/null -w '%{http_code}' $net_ada/viewer | grep -q 403 || fail "GET /viewer answered a browser that isn't paired"
 code=$(curl -sf -X POST $ada/mesh -d '{"viewerCode":true}' | field 'd["pairing"]["code"]')
@@ -104,7 +107,7 @@ curl -sf -D "$work/headers" -X POST $net_ada/viewer/pair -d "{\"code\":\"$code\"
     | field '"token" in d' | grep -q False || fail "a browser was given the viewer's key"
 browser=$(sed -n 's/^[Ss]et-[Cc]ookie: tm_viewer=\([^;]*\);.*/\1/p' "$work/headers" | tr -d '\r')
 bo_id=$(curl -sf $ada/servers | field '[r["id"] for r in d["servers"] if not r.get("local")][0]')
-for page in /mesh /servers /status /machines "/server?id=$bo_id&span=minutes"; do
+for page in /mesh /servers /status /machines "/server?id=$bo_id&span=minutes" /room/campus /insights; do
     p=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$page")
     got=$(code_of --cookie "$browser" GET "$net_ada/feed?p=$p&h=&wait=0")
     [ "$got" = 200 ] || fail "the dashboard's feed of $page ($got)"

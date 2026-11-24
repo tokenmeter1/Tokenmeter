@@ -25,6 +25,9 @@ enum WebRoutes {
         endpoint.route("GET", "/view/") { _ in file(WebSources.index, type: "text/html; charset=utf-8") }
         endpoint.route("GET", "/view/style.css") { _ in file(WebSources.style, type: "text/css; charset=utf-8") }
         endpoint.route("GET", "/view/app.js") { _ in file(WebSources.app, type: "text/javascript; charset=utf-8") }
+        // The Machine Room's painters, the same files the KDE app draws with.
+        endpoint.route("GET", "/view/campus.js") { _ in file(WebSources.campus, type: "text/javascript; charset=utf-8") }
+        endpoint.route("GET", "/view/inside.js") { _ in file(WebSources.inside, type: "text/javascript; charset=utf-8") }
     }
 
     static func file(_ text: String, type: String) -> LocalResponse {
