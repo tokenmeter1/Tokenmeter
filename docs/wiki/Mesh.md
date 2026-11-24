@@ -162,6 +162,11 @@ It has six pages. **Mesh** shows every machine with its processor, graphics and 
 
 The dashboard's files hold no figures, so the service hands them to anyone who reaches it; the pages behind them read as a viewer, and a browser that isn't paired only gets the sign-in form.
 
+### On Android and iPhone
+
+**Android:** the Tokenmeter app (`Android/`, since 0.8.15) shows the same dashboard full screen. It is installed from the `.apk` (there is no store listing): build it with `Android/build.sh` or take it from a CI run, copy it to the phone and open it. Scan the QR code from **Add a Viewer** with the camera and Android offers to open the link in Tokenmeter, which pairs with it; or type the machine and the code in the app. The app keeps the viewer's key and signs with it, so each time it opens it gets a fresh cookie from whichever machine of the mesh answers: the one that answered last, then every member's other addresses (its Tailscale name and address, its address at home). It asks nothing else of the network. [More →](../../Android/README.md)
+
+
 ## Coming from an earlier version
 
 The machines you had under Other Machines in Settings are asked to join when the service starts on 0.7.8. A machine that is in no mesh yet joins by itself, as any machine you add does; one that is already in a mesh with others shows a request to allow there. A machine still on an earlier version is read as before and is asked again every two minutes, so it joins soon after it is updated.

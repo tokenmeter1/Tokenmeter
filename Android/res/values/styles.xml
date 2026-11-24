@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Machine Room's colours, as on every Tokenmeter page. -->
+    <color name="background">#101522</color>
+    <color name="surface">#1A2334</color>
+    <color name="ink">#E8EDF7</color>
+    <color name="muted">#93A0BA</color>
+    <color name="violet">#9675FF</color>
+    <color name="blue">#48B8FF</color>
+    <style name="Room" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:colorAccent">@color/violet</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:textColorSecondary">@color/muted</item>
+    </style>
+</resources>

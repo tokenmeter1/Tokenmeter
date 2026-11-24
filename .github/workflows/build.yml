@@ -335,3 +335,34 @@ jobs:
           sh "$files/share/tokenmeter/host-setup.sh" --remove "$files" 0.6.19
           sleep 2
           if "$files/bin/tokenmeter" status; then echo "The service still runs after --remove"; exit 1; fi
+
+  android:
+    # Builds the Android app with the runner's Android SDK (Android/build.sh: no Gradle, nothing fetched), then
+    # checks its pairing, signing and address code against two real services on a plain JVM.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build the app
+        run: Android/build.sh
+      - name: Pairing and signing against the service
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src swift:6.2-noble swift build -c release --product tokenmeter
+          sudo chown -R "$(id -u):$(id -g)" .
+          docker run -d --network host -v "$PWD:/src" -w /src -e HOME=/tmp/h swift:6.2-noble \
+            sh -c 'mkdir -p /tmp/h && TOKENMETER_NAME=ada .build/release/tokenmeter serve --port 7781'
+          docker run -d --network host -v "$PWD:/src" -w /src -e HOME=/tmp/h swift:6.2-noble \
+            sh -c 'mkdir -p /tmp/h && TOKENMETER_NAME=bo .build/release/tokenmeter serve --port 7782'
+          address=$(python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(("10.255.255.255", 1)); print(s.getsockname()[0])')
+          for _ in $(seq 60); do curl -sf http://127.0.0.1:7781/mesh >/dev/null && curl -sf http://127.0.0.1:7782/mesh >/dev/null && break; sleep 1; done
+          curl -sf -X POST http://127.0.0.1:7781/mesh -d "{\"add\":\"$address:7782\"}" >/dev/null || true
+          sleep 10
+          code=$(curl -sf -X POST http://127.0.0.1:7781/mesh -d '{"viewerCode":true}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["pairing"]["code"])')
+          sh Android/tests/app.sh "http://$address:7781" "$code"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tokenmeter-android
+          path: Android/Tokenmeter.apk
