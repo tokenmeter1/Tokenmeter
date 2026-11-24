@@ -213,7 +213,7 @@ final class EngineConfigStore: ObservableObject, MirroredStore {
 
     private func persist() {
         if let data = try? JSONEncoder().encode(engines) { Prefs.defaults.set(data, forKey: Self.key) }
-        #if os(Linux)
+        #if os(Linux) || os(Windows)
         // The Linux service can be stopped at any moment, and its Foundation writes settings out only when asked.
         Prefs.defaults.synchronize()
         #endif

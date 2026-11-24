@@ -18,6 +18,11 @@ enum SystemFile {
 
     /// The file's bytes, or nil when it can't be opened or read.
     static func data(_ path: String) -> Data? {
+        #if os(Windows)
+        // Windows has no files of this kind: an ordinary file is read whole.
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else { return nil }
+        return data.count > limit ? data.prefix(limit) : data
+        #else
         let fd = open(path, O_RDONLY | O_CLOEXEC)
         guard fd >= 0 else { return nil }
         defer { close(fd) }
@@ -34,6 +39,7 @@ enum SystemFile {
             }
         }
         return result
+        #endif
     }
 
     /// The file's text; bytes that aren't UTF-8 become U+FFFD instead of failing the read.

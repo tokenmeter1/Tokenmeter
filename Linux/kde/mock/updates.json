@@ -1,7 +1,7 @@
 {
   "version": "0.8.12", "platform": "linux-x86_64",
   "check": "daily", "source": "both", "action": "download", "lastCheck": 1795480000,
-  "state": "downloaded", "available": "0.8.8", "from": "the releases", "problem": "", "managed": "", "previous": "",
+  "state": "downloaded", "available": "0.8.12", "from": "the releases", "problem": "", "managed": "", "previous": "",
   "folder": "~/.tokenmeter/updates",
   "members": [
     {"name": "forge", "version": "0.8.12", "me": true, "standing": "older", "phase": "idle", "problem": ""},

@@ -17,7 +17,7 @@ version=${APP_VERSION:-0.8.12}
 case "$(uname -s)" in
   Darwin) os=macos ;;
   Linux) os=linux ;;
-  *) echo "Tokenmeter's service is built for Linux and macOS, not $(uname -s)." >&2; exit 1 ;;
+  *) echo "This script packs Tokenmeter's service for Linux and macOS, not $(uname -s). On Windows, Windows/build.ps1 builds it." >&2; exit 1 ;;
 esac
 arch=$(uname -m)
 name="tokenmeter-service-$version-$os-$arch"

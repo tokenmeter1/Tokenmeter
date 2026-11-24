@@ -10,6 +10,7 @@ import PackageDescription
 /// The service's sources. When a file in App/ joins the service, list it here.
 let sources = [
     "App/AgentElsewhere.swift",
+    "App/HostCalls.swift",
     "App/MacService.swift",
     "App/ServiceMirror.swift",
     "App/PortCheck.swift",
@@ -127,6 +128,7 @@ let sources = [
     "Linux/ServerRoutes.swift",
     "Linux/Service.swift",
     "Linux/Sockets.swift",
+    "Linux/WindowsSystem.swift", "Linux/WindowsCalls.swift",
 ]
 
 /// Everything else in the folder, so SwiftPM doesn't warn about each file it doesn't use (the Mac app's views, the

@@ -386,8 +386,7 @@ extension StatusReport {
         if let name = ProcessInfo.processInfo.environment["TOKENMETER_NAME"]?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
             return String(name.prefix(100))
         }
-        var buffer = [CChar](repeating: 0, count: 256)
-        let name = gethostname(&buffer, buffer.count) == 0 ? String(cString: buffer) : ""
+        let name = HostCalls.hostName()
         return name.split(separator: ".").first.map(String.init) ?? "This computer"
     }()
 }

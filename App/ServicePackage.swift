@@ -6,10 +6,12 @@ import Foundation
 /// `tokenmeter-service-<version>-<os>-<arch>.tar.gz`, holding the `tokenmeter` program, `install.sh`, a
 /// `version` file and `manifest.json` (`Manifest`).
 enum ServicePackage {
-    /// "linux" or "macos": the kind of system this service was built for.
+    /// "linux", "macos" or "windows": the kind of system this service was built for.
     static var os: String {
         #if os(Linux)
         return "linux"
+        #elseif os(Windows)
+        return "windows"
         #else
         return "macos"
         #endif
