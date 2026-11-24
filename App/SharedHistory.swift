@@ -40,6 +40,9 @@ struct SharedHistory: Codable {
     var agents: [SavedReply]?
     /// The latest Tuning Lab runs made on that machine. Missing from older versions.
     var lab: [LabRun]?
+    /// The MCP server lists that machine's agents sent, which give its sessions' tool calls a server and a
+    /// machine. Missing from versions before 0.8.3.
+    var tools: [MCPTools.List]?
     /// That machine's proxies, so an agent's reply sent to one of its proxy ports is matched to the server the
     /// proxy passes it on to. Missing from older versions.
     var proxies: [ProxyRoute]?
@@ -69,7 +72,7 @@ struct SharedHistory: Codable {
         return SharedHistory(host: StatusReport.machineName, days: UsageStore.shared.days, servers: UsageStore.shared.servers,
                              activity: ActivityStore.shared.days, rows: rows,
                              gizmo: GizmoStore.shared.share, markers: MarkerStore.shared.markers, agents: agents,
-                             lab: TuningLab.shared.shared, proxies: ProxyStore.shared.routes)
+                             lab: TuningLab.shared.shared, tools: ToolServerStore.shared.lists, proxies: ProxyStore.shared.routes)
     }
 
     /// Adds the route to the status endpoint. It refuses everyone until the setting is on.

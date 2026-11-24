@@ -160,6 +160,8 @@ Each run of requests told as a story, on Mac and Linux. A session is found from 
 
 With the oh-my-pi reporter (or any agent sending [format 2 reports](../../agents/README.md#events-around-requests)), tool time is each tool's reported run, tasks start and end where the agent said, and a **Tools Used** table shows which tools took the time and which failed. Without them, tool time and tasks are inferred from why each reply stopped, and the page says so.
 
+When the agent's reporter also sent its [MCP servers](Coding-Agents.md#mcp-servers-and-tool-hosts), **Tool Time by Server** splits the tool time by MCP server and the machine it runs on, with the agent's own tools as one row (since 0.8.3).
+
 Agent replies and events are kept for 30 days, and shared with connected machines along with the usage history.
 
 ## Tuning Lab

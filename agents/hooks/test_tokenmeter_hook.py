@@ -278,6 +278,47 @@ class Hooks(unittest.TestCase):
 
     # Odds and ends
 
+    # MCP servers
+
+    def write(self, path, text):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as file:
+            file.write(text)
+
+    def test_mcp_servers(self):
+        project = os.path.join(self.folder, "work")
+        self.write(os.path.join(self.folder, ".claude", ".claude.json"), json.dumps({
+            "mcpServers": {"search": {"type": "http", "url": "https://mcp-box.local:8931/mcp?key=SECRET", "headers": {"Authorization": "Bearer SECRET"}}},
+            "projects": {project: {"mcpServers": {"files": {"command": "/usr/local/bin/npx", "args": ["-y", "server", "--token", "SECRET"], "env": {"KEY": "SECRET"}}}}}}))
+        self.write(os.path.join(project, ".mcp.json"), json.dumps({"mcpServers": {"github": {"url": "https://api.githubcopilot.com/mcp/"}, "off": {"command": "x", "disabled": True}}}))
+        common = {"session_id": "m1", "cwd": project}
+        self.hook("claude-code", None, dict(common, hook_event_name="UserPromptSubmit"))
+        self.hook("claude-code", "Stop", common)
+        self.hook("claude-code", None, dict(common, hook_event_name="UserPromptSubmit"))  # the same list isn't sent twice
+        lines = [line for line in self.lines("claude-code") if line["event"] == "mcp_servers"]
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0]["servers"], [{"name": "files", "command": "npx"},
+                                               {"name": "github", "host": "api.githubcopilot.com", "port": 443},
+                                               {"name": "search", "host": "mcp-box.local", "port": 8931}])
+        self.assertNotIn("SECRET", json.dumps(self.lines("claude-code")), "no argument, header, key or path is sent")
+
+        self.write(os.path.join(self.folder, ".codex", "config.toml"),
+                   'model = "x"\n\n[mcp_servers.docs]\ncommand = "uvx"\nargs = ["docs-mcp", "--key", "SECRET"]\n\n[mcp_servers.search]\nurl = "http://10.0.0.7:8931/mcp"\n')
+        self.hook("codex", "UserPromptSubmit", {"session_id": "c1", "cwd": project})
+        sent = [line for line in self.lines("codex") if line["event"] == "mcp_servers"]
+        self.assertEqual(sent[0]["servers"], [{"name": "docs", "command": "uvx"}, {"name": "search", "host": "10.0.0.7", "port": 8931}])
+
+        self.write(os.path.join(self.folder, ".copilot", "mcp-config.json"), json.dumps({"mcpServers": {"notes": {"type": "local", "command": "node", "args": ["notes.js"]}}}))
+        self.hook("copilot-cli", "userPromptSubmitted", {"sessionId": "p1", "cwd": project})
+        sent = [line for line in self.lines("copilot-cli") if line["event"] == "mcp_servers"]
+        self.assertEqual([server["name"] for server in sent[0]["servers"]], ["github", "notes"], "with the project's .mcp.json")
+
+        self.write(os.path.join(self.folder, ".vibe", "config.toml"),
+                   'active_model = "m"\n\n[[mcp_servers]]\nname = "fetch"\ntransport = "stdio"\ncommand = "uvx"\n\n[[mcp_servers]]\nname = "wiki"\ntransport = "http"\nurl = "http://wiki-box:9000/mcp"\n')
+        self.hook("mistral-vibe", "pre_agent", {"session_id": "v1", "cwd": project})
+        sent = [line for line in self.lines("mistral-vibe") if line["event"] == "mcp_servers"]
+        self.assertEqual(sent[0]["servers"], [{"name": "fetch", "command": "uvx"}, {"name": "wiki", "host": "wiki-box", "port": 9000}])
+
     def test_bad_input_is_ignored(self):
         result = subprocess.run([sys.executable, SCRIPT, "claude-code"], input="not json", capture_output=True,
                                 text=True, env=self.env)

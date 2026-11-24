@@ -200,7 +200,8 @@ Flickable {
                         text: (modelData.me ? ["this machine"] : [modelData.online ? (modelData.via ? "through " + modelData.via : "online")
                                                                                    : "not answering" + (read && read.problem ? ": " + read.problem : ""),
                                                                   modelData.address])
-                              .concat(modelData.version ? ["Tokenmeter " + modelData.version] : []).join("  ·  ")
+                              .concat(modelData.version ? ["Tokenmeter " + modelData.version] : [])
+                              .concat(modelData.tools && modelData.tools.length > 0 ? ["hosts tools: " + modelData.tools.join(", ")] : []).join("  ·  ")
                     }
                     Button {
                         text: "Remove"; flat: true

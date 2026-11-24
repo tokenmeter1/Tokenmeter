@@ -33,11 +33,15 @@ struct SavedReply: Codable, Equatable {
     var attempt: Int?
     var tokensBefore: Int?
     var tokensAfter: Int?
+    /// For an event of an agent that runs somewhere else (a container, a VM, another computer): that machine's
+    /// name, which says where the agent's own tools and the MCP servers it starts run.
+    var machine: String?
 
     enum CodingKeys: String, CodingKey {
         case time = "t", agent = "a", session = "ss", project = "pj", server = "s", model = "m", prompt = "p",
              cached = "k", output = "o", durationMs = "d", ttftMs = "ft", stop = "st", error = "er", kind = "ev",
-             tool = "tl", callId = "ci", ok, attempt = "at", tokensBefore = "tb", tokensAfter = "ta"
+             tool = "tl", callId = "ci", ok, attempt = "at", tokensBefore = "tb", tokensAfter = "ta",
+             machine = "mc"
     }
 
     var isReply: Bool { kind == nil }
@@ -77,6 +81,7 @@ struct SavedReply: Codable, Equatable {
             attempt = report.attempt
             tokensBefore = report.tokensBefore
             tokensAfter = report.tokensAfter
+            machine = report.machine.isEmpty ? nil : report.machine
         }
     }
 

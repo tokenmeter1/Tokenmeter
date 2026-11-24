@@ -149,3 +149,33 @@ test("Pi: a request, a streamed reply and a task end up in the report file", asy
   assert.ok(reply.ttftMs >= 0 && reply.ttftMs < 1000);
   assert.equal(lines.find((line) => line.event === "task_end").ok, true);
 });
+
+test("MCP servers: only a name and a host and port, or a program's name, leave the settings", async () => {
+  const { writeFileSync } = await import("node:fs");
+  const folder = mkdtempSync(join(tmpdir(), "tokenmeter-mcp-"));
+  try {
+    const file = join(folder, "opencode.jsonc");
+    writeFileSync(file, `{
+      // comments are allowed here
+      "mcp": {
+        "search": { "type": "remote", "url": "https://mcp-box.local:8931/mcp?key=SECRET", "headers": { "Authorization": "Bearer SECRET" } },
+        "files": { "type": "local", "command": ["/usr/bin/npx", "-y", "server", "--token", "SECRET"], "environment": { "KEY": "SECRET" } },
+        "off": { "type": "local", "command": ["x"], "enabled": false },
+      }
+    }`);
+    const servers = opencode.mcpServers([join(folder, "missing.json"), file], ["mcp", "mcp.servers"]);
+    assert.deepEqual(servers, [
+      { name: "files", command: "npx" },
+      { name: "search", host: "mcp-box.local", port: 8931 },
+    ]);
+    assert.ok(!JSON.stringify(servers).includes("SECRET"));
+    const plain = join(folder, "mcp.json");
+    writeFileSync(plain, JSON.stringify({ mcpServers: { wiki: { url: "http://[::1]:9000/sse" }, docs: { command: "uvx docs-mcp --key SECRET" } } }));
+    assert.deepEqual(openclaw.mcpServers([plain], ["mcp.servers", "mcpServers"]), [
+      { name: "docs", command: "uvx" },
+      { name: "wiki", host: "::1", port: 9000 },
+    ]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});

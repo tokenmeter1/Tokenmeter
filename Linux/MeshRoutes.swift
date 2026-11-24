@@ -15,7 +15,7 @@ enum MeshRoutes {
     /// What a member may read of another through this one: what members read of each other.
     @MainActor static var relayed: Set<String> {
         ["/status", "/metrics", SharedHistory.path, MachineHistory.path, SharedInsights.path, SharedRoom.path,
-         "/mesh/update", "/mesh/update/package"]
+         "/mesh/update", "/mesh/update/package", "/mesh/tools/process"]
     }
 
     @MainActor static func start(port: Int) {
@@ -54,6 +54,7 @@ enum MeshRoutes {
         MeshDiscovery.shared.start(port: port)
         MeshInstall.start(port: port)
         UpdateStore.start(port: port)
+        ToolHosts.start()
     }
 
     /// One decision from the window or the command: `{"allow": name}`, `{"notNow": name}`, `{"ignore": name}`,
@@ -128,6 +129,8 @@ enum MeshRoutes {
             let online: Bool
             /// The member it is read through, when it can't be reached directly.
             let via: String?
+            /// The MCP servers the agents use on it, by name: it hosts tools. Left out when there are none.
+            var tools: [String]? = nil
         }
         struct Asking: Encodable {
             let id: String
@@ -187,7 +190,12 @@ enum MeshRoutes {
                 list.append(Member(id: member.id, name: member.name, address: key, version: member.version, me: false,
                                    online: fleet.peers.first { $0.address == key }?.isOnline ?? false, via: mesh.via(at: key)))
             }
-            members = list
+            let tools = ToolHosts.shared.hostedNames()
+            members = list.map { member in
+                var member = member
+                member.tools = tools[member.id].flatMap { $0.isEmpty ? nil : $0 }
+                return member
+            }
             func asking(_ request: MeshRequest) -> Asking {
                 Asking(id: request.id, name: request.name, address: request.addresses.first ?? "", version: request.version, asked: request.asked)
             }

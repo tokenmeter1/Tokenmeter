@@ -27,6 +27,7 @@ struct SessionsView: View {
                 tiles(story.session)
                 SessionTimeline(story: story).card()
                 if !story.tasks.isEmpty { tasksCard(story).card() }
+                if !story.toolServers.isEmpty { toolServersCard(story).card() }
                 if !story.toolTotals.isEmpty { toolsCard(story).card() }
                 VStack(alignment: .leading, spacing: 6) {
                     Text("How This Is Known").font(.sized(.headline))
@@ -141,6 +142,46 @@ struct SessionsView: View {
                 .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Tool time by MCP server and the machine each runs on.
+    private func toolServersCard(_ story: XRay.Story) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Tool Time by Server").font(.sized(.headline))
+            Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 5) {
+                GridRow {
+                    Text("MCP Server").gridColumnAlignment(.leading); Text("Runs On").gridColumnAlignment(.leading)
+                    Text("Tools").gridColumnAlignment(.leading); Text("Runs"); Text("Time"); Text("Share of Tool Time"); Text("Failed")
+                }
+                .font(.sized(.caption)).foregroundStyle(.secondary)
+                ForEach(story.toolServers, id: \.server) { row in
+                    GridRow {
+                        Text(row.server.isEmpty ? "The agent's own tools" : row.server)
+                        Text(Self.runsOn(row.place))
+                        Text(row.tools.joined(separator: ", ")).lineLimit(1).truncationMode(.tail)
+                        Text("\(row.runs)")
+                        Text(shortDuration(row.seconds))
+                        Text(String(format: "%.0f%%", row.seconds / max(0.001, story.session.toolSeconds) * 100))
+                        Text(row.failed > 0 ? "\(row.failed)" : "—").foregroundStyle(row.failed > 0 ? Tone.red : Color.secondary)
+                    }
+                    .monospacedDigit()
+                }
+            }
+            Text("Each tool call is given its MCP server by its name, and the server its machine from the list of servers the agent sent. A program the agent starts runs on the agent's own machine.")
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Where an MCP server runs, for a person.
+    static func runsOn(_ place: MCPTools.Place) -> String {
+        switch place.kind {
+        case "here": return "\(place.machine) (this machine)"
+        case "member": return place.machine
+        case "elsewhere": return "\(place.machine) (in no mesh)"
+        case "outside": return "\(place.machine) (outside the mesh)"
+        default: return "not in the agent's list"
+        }
     }
 
     private func toolsCard(_ story: XRay.Story) -> some View {
