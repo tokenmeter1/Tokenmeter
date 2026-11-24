@@ -201,5 +201,15 @@ extension Tests {
         equal(LinuxSystem.listenRows(Data()).count, 0, "an empty table")
         equal(LinuxSystem.listenRows(Data("header only".utf8)).count, 0, "a header alone")
     }
+
+    /// The feed works out the live pages at every sample and the slower ones every few seconds.
+    static func feedKeep() {
+        equal(StatusEndpoint.feedKeep("/status?history=1&since=12"), 0, "the status is live, whatever its query")
+        equal(StatusEndpoint.feedKeep(ServiceMirror.path + "monitor"), 0, "the app's monitor part is live")
+        equal(StatusEndpoint.feedKeep("/gpu?span=minutes"), 0, "the GPU chart is live")
+        equal(StatusEndpoint.feedKeep(ServiceMirror.path + "insights"), StatusEndpoint.feedSlowEvery, "insights change slowly")
+        equal(StatusEndpoint.feedKeep("/usage?machine="), StatusEndpoint.feedSlowEvery, "so does the usage")
+        equal(StatusEndpoint.feedKeep("/mesh"), StatusEndpoint.feedSlowEvery, "and the mesh")
+    }
     #endif
 }
