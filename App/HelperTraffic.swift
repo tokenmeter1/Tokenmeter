@@ -111,18 +111,11 @@ final class HelperTraffic: @unchecked Sendable {
     }
 
     #if os(Linux)
-    /// Whether anything listens on the helper's data port, from the kernel's table, which anyone may read.
+    /// Whether anything listens on the helper's data port, from the kernel's table, which anyone may read. The
+    /// table is read once a second for every caller (`LinuxSystem.listeningPorts`): split up line by line here at
+    /// every sample, it took a seventh of the service's time.
     static func listening() -> Bool {
-        let wanted = String(format: ":%04X ", 8852)
-        for table in ["/proc/net/tcp", "/proc/net/tcp6"] {
-            guard let text = SystemFile.text(table) else { continue }
-            for line in text.split(separator: "\n") where line.contains(wanted) {
-                let fields = line.split(separator: " ")
-                // Field 1 is the local address, field 3 the state: 0A is listening.
-                if fields.count > 3, fields[1].hasSuffix(wanted.trimmingCharacters(in: .whitespaces)), fields[3] == "0A" { return true }
-            }
-        }
-        return false
+        LinuxSystem.listeningPorts().contains(8852)
     }
 
     static func ss() -> String {
