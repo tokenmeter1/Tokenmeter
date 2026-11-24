@@ -56,6 +56,9 @@ for argument in "$@"; do
   esac
 done
 
+# The service package (scripts/package-service.sh) carries no app, so from there only the service is installed.
+if [ -x "$here/tokenmeter" ] && [ ! -d "$here/kde" ]; then service_only=yes; fi
+
 if [ -n "$uninstall" ]; then
   if have systemctl; then systemctl --user disable --now tokenmeter.service 2>/dev/null || true; fi
   pkill -f "tokenmeter-window --tray" 2>/dev/null || true

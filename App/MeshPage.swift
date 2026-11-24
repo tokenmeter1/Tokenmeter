@@ -75,7 +75,7 @@ struct MeshPage: View {
                     Form {
                         Section {
                             Text(ServiceLink.isClient ? "Asking Tokenmeter's background service…"
-                                                      : "Tokenmeter's background service keeps the mesh, and it isn't running. Switch on Run in the Background in Settings.")
+                                                      : "Tokenmeter's service keeps the mesh, and it isn't answering. Settings › General › Background Service says why.")
                                 .foregroundStyle(.secondary)
                         }
                     }

@@ -16,7 +16,7 @@ import FoundationNetworking
 ///
 /// `--host <name>` asks another machine's Tokenmeter and `--port <n>` another port.
 enum CommandLineTool {
-    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "help", "--help", "-h"]
+    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "version", "--version", "help", "--help", "-h"]
 
     /// Whether these arguments are a command rather than a normal launch of the app.
     static func handles(_ arguments: [String]) -> Bool {
@@ -30,6 +30,7 @@ enum CommandLineTool {
       tps               tokens per second now, as a bare number
       metrics           the figures in the Prometheus text format
       mcp               an MCP server on standard input and output, for coding agents
+      version           this Tokenmeter's version and what kind of machine it was built for
       mesh              the machines this one shares with, and the ones asking to join
       mesh allow <name>      let a machine that asks in      mesh not-now <name>   ask me later
       mesh ignore <name>     put its request away            mesh remove <name>    take a member out
@@ -42,6 +43,7 @@ enum CommandLineTool {
     static func run(_ arguments: [String]) -> Int32 {
         let command = arguments[1]
         if ["help", "--help", "-h"].contains(command) { print(usage); return 0 }
+        if ["version", "--version"].contains(command) { print(ServicePackage.line); return 0 }
         var host = "127.0.0.1", port = StatusReport.defaultPort, json = false
         var index = 2
         var words: [String] = []

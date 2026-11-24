@@ -5,7 +5,7 @@
 set -euo pipefail
 project_dir=${0:A:h}
 app="$project_dir/Tokenmeter.app"
-version=${APP_VERSION:-0.7.12}
+version=${APP_VERSION:-0.7.13}
 build=${APP_BUILD:-1}
 
 # SwiftUI's @State is a compiler macro in the macOS 26 SDK. The Command Line Tools ship that SDK without
@@ -28,24 +28,11 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
   -target arm64-apple-macosx14.0 \
   -framework SwiftUI -framework AppKit -framework Charts -framework IOKit -framework Network \
   "$project_dir"/App/*.swift -o "$app/Contents/MacOS/Tokenmeter"
-# The background service (Package.swift's `tokenmeter serve`, as on Linux), which launchd runs from inside the
-# app: the proxies, agent reports, MCP and the status endpoint keep going while the window is closed.
+# The background service (Package.swift's `tokenmeter serve`, as on Linux). The app carries a copy and installs
+# it outside itself, in ~/Library/Application Support/Tokenmeter/service, where launchd runs it from (see
+# App/MacService.swift): counting, the proxies, agent reports and MCP keep going while the window is closed.
 (cd "$project_dir" && /usr/bin/xcrun swift build -c release --product tokenmeter)
 cp "$project_dir/.build/release/tokenmeter" "$app/Contents/MacOS/tokenmeter-service"
-mkdir -p "$app/Contents/Library/LaunchAgents"
-cat > "$app/Contents/Library/LaunchAgents/io.github.tokenmeter1.tokenmeter.service.plist" <<AGENT
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>Label</key><string>io.github.tokenmeter1.tokenmeter.service</string>
-<key>BundleProgram</key><string>Contents/MacOS/tokenmeter-service</string>
-<key>ProgramArguments</key><array><string>tokenmeter-service</string><string>serve</string></array>
-<key>AssociatedBundleIdentifiers</key><array><string>${BUNDLE_ID:-io.github.tokenmeter1.tokenmeter}</string></array>
-<key>RunAtLoad</key><true/>
-<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
-<key>ProcessType</key><string>Interactive</string>
-</dict></plist>
-AGENT
 # Icon source: icon/make-icon.swift renders the PNGs that iconutil packs into AppIcon.icns.
 cp "$project_dir/icon/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 

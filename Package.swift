@@ -80,6 +80,7 @@ let sources = [
     "App/Footprint.swift",
     "App/Saver.swift",
     "App/SetupChecklist.swift",
+    "App/ServicePackage.swift",
     "App/EmptyPages.swift",
     "App/CommandPalette.swift",
     "App/SettingsIndex.swift",

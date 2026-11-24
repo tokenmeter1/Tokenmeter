@@ -1,0 +1,66 @@
+#!/bin/sh
+# Builds the service package for this kind of machine:
+#
+#   dist/tokenmeter-service-<version>-<os>-<arch>.tar.gz    (and its .sha256)
+#
+# It holds Tokenmeter's service alone: the `tokenmeter` program, install.sh, a `version` file and manifest.json.
+# It is what a machine without a desktop installs, the same file the app packages carry inside, and what one
+# machine hands another to install or update it. <os>-<arch> is linux-x86_64, linux-aarch64 or macos-arm64.
+#
+#   scripts/package-service.sh                run on the kind of machine the package is for (needs Swift)
+#   TOKENMETER_BINARY=path scripts/package-service.sh    pack a service that is already built
+#
+# On a Mac, SIGN_IDENTITY signs the program with a Developer ID; without it the program is ad-hoc signed.
+set -eu
+project_dir=$(cd "$(dirname "$0")/.." && pwd)
+version=${APP_VERSION:-0.7.13}
+case "$(uname -s)" in
+  Darwin) os=macos ;;
+  Linux) os=linux ;;
+  *) echo "Tokenmeter's service is built for Linux and macOS, not $(uname -s)." >&2; exit 1 ;;
+esac
+arch=$(uname -m)
+name="tokenmeter-service-$version-$os-$arch"
+
+cd "$project_dir"
+binary=${TOKENMETER_BINARY:-}
+if [ -z "$binary" ]; then
+  if [ "$os" = linux ]; then
+    # Swift's runtime is linked in, so the machine it runs on needs no Swift.
+    swift build -c release --static-swift-stdlib
+  else
+    swift build -c release --product tokenmeter
+  fi
+  binary=.build/release/tokenmeter
+fi
+[ -x "$binary" ] || { echo "There is no service at $binary." >&2; exit 1; }
+
+stage="$project_dir/dist/$name"
+rm -rf "${stage:?}"
+mkdir -p "$stage"
+cp "$binary" "$stage/tokenmeter"
+chmod 755 "$stage/tokenmeter"
+cp LICENSE "$stage/"
+printf '%s\n' "$version" > "$stage/version"
+if [ "$os" = linux ]; then
+  # Linux/install.sh installs only the service when there is no app next to it.
+  cp Linux/install.sh Linux/tokenmeter.service "$stage/"
+else
+  cp Mac/install-service.sh "$stage/install.sh"
+  if [ -n "${SIGN_IDENTITY:-}" ]; then
+    /usr/bin/codesign --force --timestamp --options runtime --sign "$SIGN_IDENTITY" "$stage/tokenmeter"
+  else
+    /usr/bin/codesign --force --sign - "$stage/tokenmeter"
+  fi
+fi
+chmod 755 "$stage/install.sh"
+
+sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
+cat > "$stage/manifest.json" <<MANIFEST
+{"name": "tokenmeter-service", "version": "$version", "os": "$os", "arch": "$arch", "sha256": "$(sum "$stage/tokenmeter")"}
+MANIFEST
+
+tar -C "$project_dir/dist" -czf "dist/$name.tar.gz" "$name"
+rm -rf "${stage:?}"
+(cd dist && printf '%s  %s\n' "$(sum "$name.tar.gz")" "$name.tar.gz" > "$name.tar.gz.sha256")
+echo "dist/$name.tar.gz"

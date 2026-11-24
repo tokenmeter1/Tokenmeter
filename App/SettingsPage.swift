@@ -167,10 +167,11 @@ struct OpenSettingsButton: View {
     }
 }
 
-/// General: opening at login, Welcome, the menu bar's speed and how long machine history is kept.
+/// General: opening at login, the background service, Welcome, the menu bar's speed and how long machine history is kept.
 struct GeneralSettings: View {
     @State private var loginItem = SMAppService.mainApp.status == .enabled
-    @State private var serviceOn = BackgroundAgent.enabled
+    @State private var serviceAtLogin = BackgroundService.startsAtLogin
+    @ObservedObject private var client = ServiceClient.shared
     @AppStorage("menuBarSpeed", store: Prefs.defaults) private var menuBarSpeed = false
     @AppStorage(MachineHistoryLength.key, store: Prefs.defaults) private var machineHistoryDays = MachineHistoryLength.standard
     @AppStorage(TextLook.sizeKey, store: Prefs.defaults) private var textSize = TextLook.Size.standard.rawValue
@@ -193,26 +194,26 @@ struct GeneralSettings: View {
             }
             .id("login")
             Section {
-                Toggle("Run in the Background", isOn: Binding(get: { serviceOn }, set: { on in
-                    do { try BackgroundAgent.set(on) } catch { AppStore.shared.errorMessage = error.localizedDescription }
-                    serviceOn = BackgroundAgent.enabled
+                Toggle("Start the Service at Login", isOn: Binding(get: { serviceAtLogin }, set: { on in
+                    do { try BackgroundService.setStartsAtLogin(on) } catch { AppStore.shared.errorMessage = error.localizedDescription }
+                    serviceAtLogin = BackgroundService.startsAtLogin
+                    store.setupRevision += 1
                 }))
-                .disabled(!BackgroundAgent.bundled)
-                LabeledContent("Now", value: ServiceLink.isClient ? "The background service does the work" : "This window does the work")
-                if serviceOn != ServiceLink.isClient {
-                    Button("Restart Tokenmeter") { ClientMode.relaunch() }
+                .disabled(MacService.installedVersion == nil || FileManager.default.fileExists(atPath: MacService.systemPlist))
+                LabeledContent("Now", value: client.connected ? "Running" : "Not answering")
+                LabeledContent("Installed", value: MacService.installedVersion.map { $0.isEmpty ? "version unknown" : "version " + $0 } ?? "not installed")
+                Button("Restart the Service") {
+                    Task.detached {
+                        BackgroundService.restart()
+                        _ = ClientMode.ensureRunning()
+                    }
                 }
-                if BackgroundAgent.needsApproval {
-                    Text("macOS asks you to allow it first, under Login Items.").font(.callout).foregroundStyle(.secondary)
-                    Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
-                }
+                .disabled(MacService.installedVersion == nil)
                 if let note = ClientMode.note { Text(note).font(.callout).foregroundStyle(.secondary) }
             } header: {
                 Text("Background Service")
             } footer: {
-                Text(BackgroundAgent.bundled
-                     ? "Tokenmeter's background service keeps the proxies, agent reports, MCP, the status endpoint, alerts and the history going while the window is closed or Tokenmeter has quit, and starts when you log in. This window only shows it, as on Linux. It is listed as Tokenmeter under Login Items."
-                     : "This copy of Tokenmeter was built without its background service. Build it with build-library-app.sh to have it.")
+                Text("Tokenmeter's service does the watching: counting, the proxies, agent reports, MCP, the status endpoint, alerts and the history, whether this window is open or not. This window only shows it, as on Linux. It is installed in ~/Library/Application Support/Tokenmeter/service, outside the app, so an update can replace it. With Start at Login off, it starts when Tokenmeter is opened and runs until you log out.")
             }
             .id("service")
             Section {
@@ -223,11 +224,11 @@ struct GeneralSettings: View {
                     store.setupRevision += 1
                 }))
             } footer: {
-                Text("The page a new install opens on: what Tokenmeter is for, and opening at login, servers, other machines, an agent and alerts, each ticking itself off. It leaves the sidebar once all five are done.")
+                Text("The page a new install opens on: what Tokenmeter is for, and the service starting at login, servers, other machines, an agent and alerts, each ticking itself off. It leaves the sidebar once all five are done.")
             }
             .id("monitor")
             .onAppear {
-                setupShown = SetupChecklist.current(platform: .mac, startsAtLogin: SMAppService.mainApp.status == .enabled).shown
+                setupShown = SetupChecklist.current(platform: .mac, startsAtLogin: BackgroundService.startsAtLogin).shown
             }
             Section {
                 Toggle("Show Speed in the Menu Bar", isOn: $menuBarSpeed)

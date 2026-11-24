@@ -33,8 +33,8 @@ extension AppStore {
             copy(rest, "Copied \(rest)")
         case "login":
             do {
-                try SMAppService.mainApp.register()
-                notice = "Tokenmeter now opens when you log in."
+                try BackgroundService.setStartsAtLogin(true)
+                notice = "Tokenmeter's service now starts when you log in."
             } catch {
                 errorMessage = error.localizedDescription
             }

@@ -223,6 +223,8 @@ final class ServiceClient: ObservableObject {
 
     /// Whether the last request got an answer; the window says so when it didn't.
     @Published private(set) var connected = false
+    /// The service hasn't answered several times in a row: the window says so and offers to start it.
+    @Published private(set) var failing = false
     /// When the service last answered.
     @Published private(set) var lastAnswer: Date?
     /// How many times each part was taken, for the footprint and the checks.
@@ -245,8 +247,10 @@ final class ServiceClient: ObservableObject {
                 guard let self else { return }
                 if await self.round() {
                     failures = 0
+                    if self.failing { self.failing = false }
                 } else {
                     failures += 1
+                    if failures >= 3, !self.failing { self.failing = true }
                     // Not answering: the service may be starting or restarting. Ask again soon, then less often.
                     try? await Task.sleep(nanoseconds: UInt64(min(10, Double(failures)) * 1_000_000_000))
                 }

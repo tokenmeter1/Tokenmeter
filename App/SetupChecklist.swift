@@ -49,7 +49,7 @@ enum SetupChecklist {
     /// What the steps are worked out from.
     struct Inputs {
         var platform: Platform
-        /// Whether the service (Linux) or the app (Mac) starts at login.
+        /// Whether the service starts at login.
         var startsAtLogin: Bool
         /// Servers up now: the engine, where it listens, and the machine for another machine's ("" for this one).
         var servers: [(engine: String, port: Int, machine: String)] = []
@@ -92,14 +92,7 @@ enum SetupChecklist {
 
         // 1. The watcher keeps watching after a restart.
         let machine = mac ? "This Mac" : "This computer"
-        if mac {
-            if inputs.startsAtLogin {
-                add("login", machine, "Tokenmeter opens at login", "It keeps watching from the menu bar when its window is closed", done: true)
-            } else {
-                add("login", machine, "Open Tokenmeter at login", "It only watches while it is open, so after a restart nothing is counted until you open it",
-                    done: false, button: "Open at Login", action: "login")
-            }
-        } else if inputs.startsAtLogin {
+        if inputs.startsAtLogin {
             add("login", machine, "The service is running and starts at login", "It keeps counting when this window is closed", done: true)
         } else {
             add("login", machine, "The service is running, but not at login", "After a restart nothing is counted until it is started again",

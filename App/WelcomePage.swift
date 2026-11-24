@@ -1,4 +1,3 @@
-import ServiceManagement
 import SwiftUI
 
 /// Welcome: the page a new install opens on. What Tokenmeter is for (a service on every machine that runs models
@@ -7,24 +6,19 @@ import SwiftUI
 /// puts it away until Settings brings it back; its row also leaves the sidebar once all five are done. It took
 /// over the Getting set up card of the Monitor. The steps are shared with the KDE window: App/SetupChecklist.swift.
 ///
-/// While the background service does the work, it is asked (`GET /setup`), since only it knows the mesh and
-/// what was heard on the network; otherwise the app works the steps out itself.
+/// The background service is asked (`GET /setup`), since only it knows the mesh and what was heard on the network.
 struct WelcomePage: View {
     @ObservedObject private var store = AppStore.shared
     @ObservedObject private var gizmo = GizmoStore.shared
     @State private var answer: SetupChecklist.Answer?
 
-    /// Welcome as it stands now.
+    /// Welcome as it stands now: the service's answer, or the app's own working out while it doesn't answer.
     @MainActor static func read() async -> SetupChecklist.Answer {
-        let login = SMAppService.mainApp.status == .enabled
-        if ServiceLink.isClient {
-            let asked = await Task.detached { () -> SetupChecklist.Answer? in
-                guard let reply = ServiceLink.request("GET", "/setup?login=\(login ? 1 : 0)"), reply.code == 200 else { return nil }
-                return try? JSONDecoder().decode(SetupChecklist.Answer.self, from: reply.body)
-            }.value
-            if let asked { return asked }
-        }
-        return SetupChecklist.current(platform: .mac, startsAtLogin: login)
+        let asked = await Task.detached { () -> SetupChecklist.Answer? in
+            guard let reply = ServiceLink.request("GET", "/setup"), reply.code == 200 else { return nil }
+            return try? JSONDecoder().decode(SetupChecklist.Answer.self, from: reply.body)
+        }.value
+        return asked ?? SetupChecklist.current(platform: .mac, startsAtLogin: BackgroundService.startsAtLogin)
     }
 
     var body: some View {

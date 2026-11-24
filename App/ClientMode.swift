@@ -2,62 +2,48 @@ import AppKit
 import Foundation
 import ServiceManagement
 
-/// Whether this app does the work itself or shows Tokenmeter's background service (see ServiceMirror), decided
-/// once at launch before any store starts.
-///
-/// The work has one owner, whoever holds `WorkLock`. With the background service on (Settings › General, on by
-/// default), the app makes sure it runs, the version that came with this app, and shows it. Whatever the
-/// setting, an app that finds the work already taken (a service started by hand) shows that one rather than
-/// count every request twice. Only when the service can't be had does the window do the work itself.
+/// The app shows Tokenmeter's background service (see ServiceMirror) and never does the work itself: counting,
+/// the proxies, agent reports, alerts and the history are the service's, on a Mac as on Linux. At launch, before
+/// any store starts, the app makes sure the service is installed (its own copy, unless a later one is there),
+/// loaded and answering. When it isn't, the window says so and offers to start it.
 enum ClientMode {
-    /// Set once, when the background service was first switched on for this Mac, so turning it off sticks.
-    static let offeredKey = "backgroundServiceOffered"
-
-    /// What Settings says about how this launch went, when it isn't what the setting asks.
+    /// Why the service isn't answering, for the window and Settings; nil while it is.
     nonisolated(unsafe) private(set) static var note: String?
 
     @MainActor static func decide() {
         ServiceLink.port = StatusEndpoint.port
-        if BackgroundAgent.bundled {
-            if !Prefs.defaults.bool(forKey: offeredKey) {
-                Prefs.defaults.set(true, forKey: offeredKey)
-                try? BackgroundAgent.agent.register()
-            }
-            if BackgroundAgent.enabled, ensureRunning() {
-                ServiceLink.isClient = true
-                return
-            }
-        }
-        if WorkLock.take() {
-            if BackgroundAgent.enabled, note == nil {
-                note = "The background service didn't answer on port \(String(ServiceLink.port)), so this window is doing the work itself until Tokenmeter restarts."
-            }
-            return
-        }
         ServiceLink.isClient = true
-        if !BackgroundAgent.enabled {
-            note = "A Tokenmeter service (\(WorkLock.holder ?? "another process")) already watches this Mac, so this window shows its figures."
-        }
+        _ = ensureRunning()
     }
 
-    /// The service that came with this app, answering: restarted when an older one still runs (Tokenmeter was
-    /// updated), started when none does. Waits a few seconds at most.
-    private static func ensureRunning() -> Bool {
-        if let running = serviceVersion() {
-            if running == StatusReport.appVersion { return true }
-            BackgroundAgent.kickstart(restart: true)
-        } else {
-            BackgroundAgent.kickstart(restart: false)
-        }
+    /// Whether a service this app can show is running: the app's own version, or a later one (an update that
+    /// reached the service first).
+    static func fits(_ version: String?) -> Bool {
+        guard let version else { return false }
+        return version == StatusReport.appVersion || MacService.newer(version, than: StatusReport.appVersion)
+    }
+
+    /// The service installed, loaded and answering: put in place or replaced when the app's copy is later,
+    /// started when it isn't running, restarted when it was replaced. Waits a few seconds at most.
+    @discardableResult static func ensureRunning() -> Bool {
+        note = nil
+        let replaced = BackgroundService.install()
+        if replaced || !fits(serviceVersion()) { BackgroundService.load(restart: replaced || serviceVersion() != nil) }
         for _ in 0..<25 {
+            if fits(serviceVersion()) { return true }
             usleep(200_000)
-            if serviceVersion() == StatusReport.appVersion { return true }
         }
-        // Only the service that came with this app is shown: another copy (an older build started by hand,
-        // which keeps other settings and lacks the pages' answers) would leave every page empty.
+        // Only a service of this version or later is shown: an older copy (a build started by hand, which
+        // keeps other settings and lacks the pages' answers) would leave every page empty.
         if let other = serviceVersion() {
             let who = PortCheck.holder(ServiceLink.port) ?? "another Tokenmeter service"
-            note = "Port \(String(ServiceLink.port)) is held by \(who), version \(other.isEmpty ? "unknown" : other), not the service that came with this Tokenmeter (\(StatusReport.appVersion)). Stop it, and Tokenmeter's own service takes over within a few seconds."
+            note = "Port \(String(ServiceLink.port)) is held by \(who), version \(other.isEmpty ? "unknown" : other), an earlier one than this Tokenmeter (\(StatusReport.appVersion)). Stop it, and Tokenmeter's own service takes over within a few seconds."
+        } else if MacService.installedVersion == nil {
+            note = "This copy of Tokenmeter was built without its service, and none is installed. Build it with build-library-app.sh, or install the service package."
+        } else if FileManager.default.fileExists(atPath: MacService.systemPlist) {
+            note = "Tokenmeter's service is set up for the whole Mac and isn't answering on port \(String(ServiceLink.port)). Start it again with: sudo launchctl kickstart -k system/\(MacService.label)"
+        } else {
+            note = "Tokenmeter's service isn't answering on port \(String(ServiceLink.port)). Its log is in ~/Library/Logs/Tokenmeter/service.log."
         }
         return false
     }
@@ -75,48 +61,107 @@ enum ClientMode {
         ServiceClient.shared.isWatched = watched
         ServiceClient.shared.start()
     }
-
-    /// Opens Tokenmeter again, so a change of the setting takes effect.
-    @MainActor static func relaunch() {
-        let url = Bundle.main.bundleURL
-        // The new copy waits for this one to have quit, so the two never hold the work at once.
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/bin/sh")
-        task.arguments = ["-c", "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$0\"", url.path]
-        try? task.run()
-        NSApp.terminate(nil)
-    }
 }
 
-/// The background service as macOS keeps it: a launch agent inside Tokenmeter.app (Contents/Library/LaunchAgents),
-/// registered with `SMAppService`, which starts it at login and again if it stops by accident. It is listed
-/// under System Settings › General › Login Items as Tokenmeter.
-enum BackgroundAgent {
-    static var agent: SMAppService { SMAppService.agent(plistName: MacService.plistName) }
-
-    /// Whether this copy of Tokenmeter carries the service (one built by hand from App/ alone doesn't).
-    static var bundled: Bool {
-        let contents = Bundle.main.bundleURL.appendingPathComponent("Contents")
-        return FileManager.default.isExecutableFile(atPath: contents.appendingPathComponent("MacOS/" + MacService.executable).path)
-            && FileManager.default.fileExists(atPath: contents.appendingPathComponent("Library/LaunchAgents/" + MacService.plistName).path)
+/// The background service as this app keeps it: installed outside the app (see `MacService`) from the copy the
+/// app carries, and loaded into launchd from a plain launch agent. Before 0.7.13 it ran from inside
+/// Tokenmeter.app, registered with `SMAppService`; that registration is taken back the first time this runs.
+enum BackgroundService {
+    /// The service this copy of Tokenmeter carries (one built by hand from App/ alone carries none).
+    static var bundled: URL? {
+        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/" + MacService.executable)
+        return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
     }
 
-    static var enabled: Bool { bundled && agent.status == .enabled }
-    /// Switched on, but macOS waits for the person to allow it under Login Items.
-    static var needsApproval: Bool { agent.status == .requiresApproval }
-
-    static func set(_ on: Bool) throws {
-        if on {
-            try agent.register()
-            kickstart(restart: false)
-        } else {
-            try agent.unregister()
+    /// Puts the app's copy in place when no service is installed, the installed one is older, or it is another
+    /// build of the same version (a rebuilt app). A later one, which an update put there, is kept. True when
+    /// the installed file changed.
+    @discardableResult static func install() -> Bool {
+        guard let source = bundled else { return false }
+        let files = FileManager.default
+        let target = MacService.program
+        if let installed = MacService.installedVersion {
+            if MacService.newer(installed, than: StatusReport.appVersion) { return false }
+            if installed == StatusReport.appVersion, files.contentsEqual(atPath: source.path, andPath: target.path) { return false }
+        }
+        do {
+            try files.createDirectory(at: MacService.folder, withIntermediateDirectories: true)
+            // Copied beside it and moved over it, so a running service never sees half a file.
+            let fresh = MacService.folder.appendingPathComponent("tokenmeter.new")
+            try? files.removeItem(at: fresh)
+            try files.copyItem(at: source, to: fresh)
+            try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fresh.path)
+            // A downloaded app's files carry the quarantine mark, which would keep launchd from running the copy.
+            removexattr(fresh.path, "com.apple.quarantine", 0)
+            if files.fileExists(atPath: target.path) {
+                _ = try files.replaceItemAt(target, withItemAt: fresh)
+            } else {
+                try files.moveItem(at: fresh, to: target)
+            }
+            try StatusReport.appVersion.write(to: MacService.versionFile, atomically: true, encoding: .utf8)
+            return true
+        } catch {
+            return false
         }
     }
 
-    /// Starts the agent now, or with `restart` stops the running one first (to run the version just installed).
-    static func kickstart(restart: Bool) {
-        let target = "gui/\(getuid())/\(MacService.label)"
-        _ = try? Kapitsa.runSync("/bin/launchctl", restart ? ["kickstart", "-k", target] : ["kickstart", target], timeout: 5)
+    /// Whether the service starts at login (or with the Mac), without Tokenmeter being opened.
+    static var startsAtLogin: Bool { MacService.registeredAtLogin }
+
+    /// Has the service start at login, or only when Tokenmeter opens. The running service is left running.
+    static func setStartsAtLogin(_ on: Bool) throws {
+        let files = FileManager.default
+        let text = MacService.plist(program: MacService.program.path)
+        if on {
+            try files.createDirectory(at: MacService.loginPlist.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try text.write(to: MacService.loginPlist, atomically: true, encoding: .utf8)
+            try? files.removeItem(at: MacService.heldPlist)
+        } else {
+            try files.createDirectory(at: MacService.folder, withIntermediateDirectories: true)
+            try text.write(to: MacService.heldPlist, atomically: true, encoding: .utf8)
+            try? files.removeItem(at: MacService.loginPlist)
+        }
+    }
+
+    /// Loads the service into launchd and starts it; with `restart`, the running one is stopped first (to run
+    /// the file just installed). A Mac whose service is system-wide (a launch daemon) is left to launchd.
+    static func load(restart: Bool) {
+        let files = FileManager.default
+        guard MacService.installedVersion != nil else { return }
+        if files.fileExists(atPath: MacService.systemPlist) { return }
+        retireOldRegistration()
+        // The first time, it is set to start at login; after that the choice made in Settings stands.
+        if !files.fileExists(atPath: MacService.loginPlist.path), !files.fileExists(atPath: MacService.heldPlist.path) {
+            try? setStartsAtLogin(true)
+        }
+        let plist = files.fileExists(atPath: MacService.loginPlist.path) ? MacService.loginPlist : MacService.heldPlist
+        // Written again if the program moved (another user folder) or the job's shape changed with a version.
+        let wanted = MacService.plist(program: MacService.program.path)
+        if (try? String(contentsOf: plist, encoding: .utf8)) != wanted { try? wanted.write(to: plist, atomically: true, encoding: .utf8) }
+        let domain = "gui/\(getuid())"
+        let target = domain + "/" + MacService.label
+        if restart {
+            _ = try? Kapitsa.runSync("/bin/launchctl", ["bootout", target], timeout: 5)
+        }
+        // bootout returns before the job is gone, so loading is tried a few times.
+        for _ in 0..<10 {
+            if let answer = try? Kapitsa.runSync("/bin/launchctl", ["bootstrap", domain, plist.path], timeout: 5), answer.code == 0 { break }
+            if !restart, MacService.loaded { break }
+            usleep(300_000)
+        }
+        _ = try? Kapitsa.runSync("/bin/launchctl", ["kickstart", target], timeout: 5)
+    }
+
+    /// Stops the service and starts it again.
+    static func restart() { load(restart: true) }
+
+    /// Takes back the launch agent an earlier Tokenmeter registered from inside the app (it has the same
+    /// label, and its program is gone from the app).
+    private static func retireOldRegistration() {
+        let key = "serviceMovedOutOfApp"
+        guard !Prefs.defaults.bool(forKey: key) else { return }
+        Prefs.defaults.set(true, forKey: key)
+        try? SMAppService.agent(plistName: MacService.plistName).unregister()
+        _ = try? Kapitsa.runSync("/bin/launchctl", ["bootout", "gui/\(getuid())/\(MacService.label)"], timeout: 5)
     }
 }
