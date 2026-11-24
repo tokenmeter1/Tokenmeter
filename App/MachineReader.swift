@@ -161,9 +161,22 @@ final class MachineReader: @unchecked Sendable {
     /// The home folder, found once: asking for it reads the user table each time.
     private static let home = NSHomeDirectory()
 
+    /// The home volume's space as last read, and when. On a Mac the free space that counts what macOS would
+    /// clear when asked (as Finder shows it) has the system work out its purgeable files each time: read at
+    /// every sample it cost the service over a percent of a core, so it is read once a minute.
+    private var spaceRead: (free: Double, total: Double, at: Date)?
+    static let spaceEvery: TimeInterval = 60
+
     private func diskStats(_ now: Date) -> MachineStats.Disk? {
         let home = Self.home
-        guard let space = Self.space(home) else { return nil }
+        let space: (free: Double, total: Double)
+        if let read = spaceRead, now.timeIntervalSince(read.at) >= 0, now.timeIntervalSince(read.at) < Self.spaceEvery {
+            space = (read.free, read.total)
+        } else {
+            guard let fresh = Self.space(home) else { return nil }
+            spaceRead = (fresh.free, fresh.total, now)
+            space = fresh
+        }
         var result = MachineStats.Disk(path: home, freeGB: space.free / 1_073_741_824, totalGB: space.total / 1_073_741_824)
         if let bytes = Self.diskBytes() {
             if let before = disk, now.timeIntervalSince(before.at) > 0.2, bytes.read >= before.read, bytes.written >= before.written {
@@ -586,32 +599,55 @@ final class TemperatureSensors: @unchecked Sendable {
         return Source(client: client, copyServices: copyServices, copyProperty: copyProperty, copyEvent: copyEvent, floatValue: floatValue)
     }
 
-    /// The hottest processor sensor (the performance and efficiency clusters, or the die) and the hottest graphics sensor.
-    func read() -> (cpu: Double?, gpu: Double?) {
+    /// The sensors worth reading, kept between reads: listing every service and asking each for its name took
+    /// most of the time of a read. Listed again every few minutes, in case one comes or goes.
+    private var sensors: [(service: AnyObject, gpu: Bool)] = []
+    private var listed = Date.distantPast
+    /// The last answer and when: the temperature moves slowly, and asking every sensor at every two-second
+    /// sample cost the service several percent of a core.
+    private var last: (cpu: Double?, gpu: Double?, at: Date)?
+    static let readEvery: TimeInterval = 10
+    static let listEvery: TimeInterval = 300
+
+    /// The hottest processor sensor (the performance and efficiency clusters, or the die) and the hottest graphics
+    /// sensor, read at most every `readEvery` seconds.
+    func read(now: Date = Date()) -> (cpu: Double?, gpu: Double?) {
         lock.lock()
         defer { lock.unlock() }
+        if let last, now.timeIntervalSince(last.at) >= 0, now.timeIntervalSince(last.at) < Self.readEvery { return (last.cpu, last.gpu) }
         if !tried {
             tried = true
             source = Self.makeSource()
         }
-        guard let source, let listed = source.copyServices(source.client) else { return (nil, nil) }
-        let services = Unmanaged<NSArray>.fromOpaque(listed).takeRetainedValue()
+        guard let source else { return (nil, nil) }
+        if sensors.isEmpty || now.timeIntervalSince(listed) >= Self.listEvery || now < listed {
+            listed = now
+            sensors = []
+            if let list = source.copyServices(source.client) {
+                let services = Unmanaged<NSArray>.fromOpaque(list).takeRetainedValue()
+                let productKey = "Product" as NSString
+                for service in services {
+                    let item = UnsafeRawPointer(Unmanaged.passUnretained(service as AnyObject).toOpaque())
+                    guard let named = withExtendedLifetime(productKey, { source.copyProperty(item, UnsafeRawPointer(Unmanaged.passUnretained(productKey).toOpaque())) }) else { continue }
+                    let name = (Unmanaged<AnyObject>.fromOpaque(named).takeRetainedValue() as? String) ?? ""
+                    if name.contains("GPU") {
+                        sensors.append((service as AnyObject, true))
+                    } else if name.contains("ACC") || name.contains("tdie") || name.contains("CPU") {
+                        sensors.append((service as AnyObject, false))
+                    }
+                }
+            }
+        }
         var cpu: Double?, gpu: Double?
-        let productKey = "Product" as NSString
-        for service in services {
-            let item = UnsafeRawPointer(Unmanaged.passUnretained(service as AnyObject).toOpaque())
-            guard let named = withExtendedLifetime(productKey, { source.copyProperty(item, UnsafeRawPointer(Unmanaged.passUnretained(productKey).toOpaque())) }) else { continue }
-            let name = (Unmanaged<AnyObject>.fromOpaque(named).takeRetainedValue() as? String) ?? ""
+        for sensor in sensors {
+            let item = UnsafeRawPointer(Unmanaged.passUnretained(sensor.service).toOpaque())
             guard let made = source.copyEvent(item, Self.temperatureType, 0, 0) else { continue }
             let event = Unmanaged<AnyObject>.fromOpaque(made).takeRetainedValue()
             let value = withExtendedLifetime(event) { source.floatValue(made, Self.temperatureField) }
             guard value > 0, value < 150 else { continue }
-            if name.contains("GPU") {
-                gpu = max(gpu ?? 0, value)
-            } else if name.contains("ACC") || name.contains("tdie") || name.contains("CPU") {
-                cpu = max(cpu ?? 0, value)
-            }
+            if sensor.gpu { gpu = max(gpu ?? 0, value) } else { cpu = max(cpu ?? 0, value) }
         }
+        last = (cpu, gpu, now)
         return (cpu, gpu)
     }
 }
