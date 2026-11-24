@@ -99,6 +99,65 @@ interface Run {
 }
 
 /** Turns OpenClaw's hooks into report lines; separate from the plugin so it can be tested on its own. */
+/** Tokenmeter gives each tool call its MCP server and the machine that server runs on. For that it needs the
+ * servers the agent is set up with: each one's name and either its host and port or the name of the program the
+ * agent starts. Nothing else of the settings is sent: no arguments, headers, environment or tokens, and of a URL
+ * only the host and port. */
+function mcpEntry(name: string, spec: any): Record<string, unknown> | undefined {
+  if (!name || !spec || typeof spec !== "object" || spec.disabled === true || spec.enabled === false) return undefined;
+  const url = [spec.url, spec.serverUrl, spec.httpUrl, spec.endpoint].find((value) => typeof value === "string" && value);
+  if (url) {
+    try {
+      const parts = new URL(url);
+      const usual: Record<string, number> = { "https:": 443, "wss:": 443, "http:": 80, "ws:": 80 };
+      const host = parts.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+      return host ? { name: name.slice(0, 80), host, port: Number(parts.port) || usual[parts.protocol] || 0 } : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  const command = Array.isArray(spec.command) ? spec.command[0] : spec.command;
+  if (typeof command === "string" && command.trim()) {
+    const program = command.trim().split(/\s+/)[0].split(/[\\/]/).pop() || "";
+    return { name: name.slice(0, 80), command: program.slice(0, 60) };
+  }
+  return undefined;
+}
+
+/** The servers under `keys` ("mcpServers", "mcp.servers") of the settings files that exist, later files winning. */
+export function mcpServers(files: string[], keys: string[]): Record<string, unknown>[] {
+  const found = new Map<string, Record<string, unknown>>();
+  for (const file of files) {
+    let settings: any;
+    try {
+      // Settings files may carry comments.
+      const text = readFileSync(file, "utf8").replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_all, quoted) => quoted ?? "");
+      settings = JSON.parse(text.replace(/,(\s*[}\]])/g, "$1"));
+    } catch {
+      continue;
+    }
+    for (const key of keys) {
+      const table = key.split(".").reduce((node: any, part) => node?.[part], settings);
+      if (!table || typeof table !== "object") continue;
+      for (const [name, spec] of Object.entries(table)) {
+        const entry = mcpEntry(name, spec);
+        if (entry) found.set(name, entry);
+      }
+    }
+  }
+  return [...found.values()].sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 40);
+}
+
+/** The list last sent, so it goes out once and again only when it changed. None set up, none sent. */
+let sentServers = "[]";
+function serversToSend(files: string[], keys: string[]): Record<string, unknown>[] | undefined {
+  const servers = mcpServers(files, keys);
+  const text = JSON.stringify(servers);
+  if (text === sentServers) return undefined;
+  sentServers = text;
+  return servers;
+}
+
 export function reporter(config: any, send: (event: Record<string, unknown>) => unknown = report) {
   const runs = new Map<string, Run>();
   const calls = new Map<string, Call>();
@@ -121,6 +180,9 @@ export function reporter(config: any, send: (event: Record<string, unknown>) => 
       runs.set(runId, run);
       while (runs.size > 100) runs.delete(runs.keys().next().value as string);
       send({ event: "task_start", time: run.started, ...common(ctx, event) });
+      const home = process.env.OPENCLAW_STATE_DIR || join(homedir(), ".openclaw");
+      const servers = serversToSend([join(home, "openclaw.json")], ["mcp.servers", "mcpServers"]);
+      if (servers) send({ event: "mcp_servers", time: run.started, session: run.session, servers });
     }
     return run;
   }

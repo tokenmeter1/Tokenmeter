@@ -168,6 +168,19 @@ tasks start and end where the agent says.
 | `retry` | `attempt`, `error` | The agent is retrying a failed request by itself. |
 | `compaction` | `tokensBefore`, `tokensAfter`, `stop` | The context was compacted; `stop` may say how. |
 
+A seventh event, `mcp_servers`, tells Tokenmeter which MCP servers the agent is set up with, so each tool call can
+be given its server and the machine that server runs on (Sessions, Tool Time by Server). It needs `agent` and
+`servers`, a list of at most 40 entries, each with a `name` and either `host` and `port` (a server reached over the
+network) or `command` (the name of the program the agent starts). Send nothing else of the agent's settings: no
+arguments, headers, environment or tokens. Tokenmeter drops whatever else is there, and of a `url` keeps only the
+host and port. Send it when a task starts if the list changed since it was last sent; `machine` says where the agent
+runs, as on every event. A tool's name is split into server and tool as `mcp__<server>__<tool>`,
+`mcp__<server>_<tool>` or, with the list, `<server>_<tool>`.
+
+```json
+{"v":2,"event":"mcp_servers","agent":"my-agent","time":1794887060000,"servers":[{"name":"search","host":"mcp-box.local","port":8931},{"name":"files","command":"npx"}]}
+```
+
 ```json
 {"v":2,"event":"tool_start","agent":"oh-my-pi","session":"7f3a","time":1794887065123,"tool":"bash","callId":"call_12"}
 {"v":2,"event":"tool_end","agent":"oh-my-pi","session":"7f3a","time":1794887069020,"tool":"bash","callId":"call_12","ok":true}

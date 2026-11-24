@@ -40,6 +40,9 @@ struct SharedHistory: Codable {
     var agents: [SavedReply]?
     /// The latest Tuning Lab runs made on that machine. Missing from older versions.
     var lab: [LabRun]?
+    /// The MCP server lists that machine's agents sent, which give its sessions' tool calls a server and a
+    /// machine. Missing from versions before 0.8.1.
+    var tools: [MCPTools.List]?
 
     static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -66,7 +69,7 @@ struct SharedHistory: Codable {
         return SharedHistory(host: StatusReport.machineName, days: UsageStore.shared.days, servers: UsageStore.shared.servers,
                              activity: ActivityStore.shared.days, rows: rows,
                              gizmo: GizmoStore.shared.share, markers: MarkerStore.shared.markers, agents: agents,
-                             lab: TuningLab.shared.shared)
+                             lab: TuningLab.shared.shared, tools: ToolServerStore.shared.lists)
     }
 
     /// Adds the route to the status endpoint. It refuses everyone until the setting is on.

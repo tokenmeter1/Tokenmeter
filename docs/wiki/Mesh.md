@@ -104,6 +104,10 @@ With **Install It**, every machine installs a later version when it finds one. W
 
 Members are trusted with this: a member can make the others install a package it hands them. That is what letting a machine into the mesh means, and it is why joining needs someone to allow it.
 
+## Machines that host tools
+
+A machine that runs only an MCP server belongs in the mesh like any other: install the service there (`install.sh --service-only`, or **Install on Another Machine**) and it reports its processor, memory, disk and network. Once a coding agent's reporter has sent its [MCP servers](Coding-Agents.md#mcp-servers-and-tool-hosts), a member one of them runs on says **hosts tools** on the Mesh page, with the servers' names, and the Agents page shows the process behind each server's port (since 0.8.1).
+
 ## Machines that can't reach each other
 
 Not every machine reaches every other: another VLAN, a firewall, a laptop on Wi-Fi. When a member can't reach another directly, it reads it through a member that reaches both, up to three machines in between, and its row says **through** and that member's name. One machine that both sides reach is enough to join two parts of a network: add it by address from one side, and the machines behind it come along. Tuning Lab runs can't go through another member.

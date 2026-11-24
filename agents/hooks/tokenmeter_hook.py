@@ -23,6 +23,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from urllib.parse import urlparse
 from datetime import datetime, timezone
 
 try:
@@ -311,6 +312,72 @@ def simple_toml(text):
     return root
 
 
+# -- MCP servers ----------------------------------------------------------------------------------------------------
+#
+# Tokenmeter gives each tool call its MCP server and the machine that server runs on. For that it needs the list of
+# servers the agent is set up with: each one's name and either its host and port or the name of the program the agent
+# starts. Nothing else of the agent's settings is sent: no arguments, headers, environment or tokens, and of a URL
+# only the host and port.
+
+def mcp_entry(name, spec):
+    """One server of an agent's settings, cut down to what is sent; None when it says neither where nor what."""
+    if not isinstance(name, str) or not name or not isinstance(spec, dict):
+        return None
+    if spec.get("disabled") is True or spec.get("enabled") is False:
+        return None
+    url = next((spec.get(key) for key in ("url", "serverUrl", "httpUrl", "endpoint") if isinstance(spec.get(key), str)), None)
+    if url:
+        try:
+            parts = urlparse(url)
+            port = parts.port or {"https": 443, "wss": 443, "http": 80, "ws": 80}.get(parts.scheme or "", 0)
+            if parts.hostname:
+                return {"name": name[:80], "host": parts.hostname.lower(), "port": port}
+        except ValueError:
+            pass
+        return None
+    command = spec.get("command")
+    if isinstance(command, list):
+        command = command[0] if command else None
+    if isinstance(command, str) and command.strip():
+        program = re.split(r"[\\/]", command.strip().split()[0])[-1]
+        return {"name": name[:80], "command": program[:60]}
+    return None
+
+
+def soft_json(path):
+    """A JSON object from a file, or {} when it is missing or isn't one."""
+    try:
+        with open(path, encoding="utf-8") as file:
+            value = json.load(file)
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def mcp_from(servers, found):
+    """Adds the servers of a `{name: spec}` table, or of a list of specs with a `name`, to `found` by name."""
+    if isinstance(servers, dict):
+        servers = [dict(spec, name=name) for name, spec in servers.items() if isinstance(spec, dict)]
+    for spec in servers if isinstance(servers, list) else []:
+        entry = mcp_entry(spec.get("name"), spec) if isinstance(spec, dict) else None
+        if entry:
+            found[entry["name"]] = entry
+
+
+def send_mcp_servers(agent, state, common):
+    """Reports the agent's MCP servers once a session, and again when the list changed."""
+    try:
+        found = {}
+        agent.mcp_servers(common.get("project") or os.getcwd(), found)
+        servers = [found[name] for name in sorted(found)][:40]
+    except Exception:  # an agent's settings in a shape nobody expected never stop a hook
+        return
+    if state.get("mcp", []) == servers:  # none set up, none sent
+        return
+    state["mcp"] = servers
+    report(agent.agent, {"event": "mcp_servers", "session": common.get("session"), "servers": servers})
+
+
 # -- Claude Code ------------------------------------------------------------------------------------------------------
 #
 # Claude Code's hooks say when your prompt arrives, when each tool runs and when Claude stops, but there is no hook
@@ -332,6 +399,22 @@ class ClaudeCode:
     def base_url():
         return os.environ.get("ANTHROPIC_BASE_URL") or "https://api.anthropic.com"
 
+    @staticmethod
+    def mcp_servers(project, found):
+        """`mcpServers` of ~/.claude.json, of this project's entry in it, and of the project's .mcp.json."""
+        folder = os.environ.get("CLAUDE_CONFIG_DIR")
+        for path in ([os.path.join(folder, ".claude.json")] if folder else []) + [os.path.join(HOME, ".claude.json")]:
+            settings = soft_json(path)
+            if isinstance(settings, dict) and settings:
+                mcp_from(settings.get("mcpServers"), found)
+                projects = settings.get("projects")
+                if isinstance(projects, dict) and isinstance(projects.get(project), dict):
+                    mcp_from(projects[project].get("mcpServers"), found)
+                break
+        local = soft_json(os.path.join(project, ".mcp.json"))
+        if isinstance(local, dict):
+            mcp_from(local.get("mcpServers"), found)
+
     def handle(self, event, data):
         session = short(data.get("session_id"), 120) or "default"
         common = {"session": session, "project": data.get("cwd"), "subagent": True if data.get("agent_id") else None}
@@ -340,6 +423,7 @@ class ClaudeCode:
                 if not state.get("task"):
                     state["task"] = True
                     report(self.agent, dict(common, event="task_start"))
+                    send_mcp_servers(self, state, common)
                 self.start(state, common)
             elif event == "PreToolUse":
                 report(self.agent, dict(common, event="tool_start", tool=data.get("tool_name"),
@@ -455,6 +539,11 @@ class Codex:
     def home():
         return os.environ.get("CODEX_HOME") or os.path.join(HOME, ".codex")
 
+    @classmethod
+    def mcp_servers(cls, project, found):
+        """The `[mcp_servers.<name>]` tables of Codex's config.toml."""
+        mcp_from(read_toml(os.path.join(cls.home(), "config.toml")).get("mcp_servers"), found)
+
     def base_url(self, state, data):
         if "baseUrl" in state:
             return state["baseUrl"]
@@ -520,6 +609,7 @@ class Codex:
                 if not state.get("task"):
                     state["task"] = True
                     report(self.agent, dict(common, event="task_start"))
+                    send_mcp_servers(self, state, common)
             elif event == "Stop":
                 if state.get("task"):
                     state["task"] = False
@@ -572,6 +662,15 @@ class CopilotCLI:
     def base_url():
         return os.environ.get("COPILOT_PROVIDER_BASE_URL") or "https://api.githubcopilot.com"
 
+    @staticmethod
+    def mcp_servers(project, found):
+        """`mcpServers` of Copilot's mcp-config.json and of the project's .mcp.json."""
+        home = os.environ.get("COPILOT_HOME") or os.path.join(HOME, ".copilot")
+        for path in (os.path.join(home, "mcp-config.json"), os.path.join(project, ".mcp.json")):
+            settings = soft_json(path)
+            if isinstance(settings, dict):
+                mcp_from(settings.get("mcpServers") or settings.get("servers"), found)
+
     def handle(self, event, data):
         session = short(data.get("sessionId") or data.get("session_id"), 120) or "default"
         common = {"session": session, "project": data.get("cwd"),
@@ -583,6 +682,7 @@ class CopilotCLI:
                 if not state.get("task"):
                     state["task"] = True
                     report(self.agent, dict(common, event="task_start"))
+                    send_mcp_servers(self, state, common)
             elif event in ("preToolUse", "postToolUse", "postToolUseFailure"):
                 ended = event != "preToolUse"
                 report(self.agent, dict(common, event="tool_end" if ended else "tool_start", tool=data.get("toolName"),
@@ -669,6 +769,10 @@ class MistralVibe:
                          if isinstance(p, dict) and p.get("name") == chosen.get("provider")), {})
         return chosen.get("name") or active, provider.get("api_base")
 
+    def mcp_servers(self, project, found):
+        """The `[[mcp_servers]]` tables of Vibe's config.toml."""
+        mcp_from(read_toml(os.path.join(self.home(), "config.toml")).get("mcp_servers"), found)
+
     def handle(self, event, data):
         session = short(data.get("session_id"), 120) or "default"
         common = {"session": session, "project": data.get("cwd"),
@@ -678,6 +782,7 @@ class MistralVibe:
                 if not state.get("task"):
                     state["task"] = True
                     report(self.agent, dict(common, event="task_start"))
+                    send_mcp_servers(self, state, common)
             elif event in ("pre_tool", "post_tool"):
                 ended = event == "post_tool"
                 report(self.agent, dict(common, event="tool_end" if ended else "tool_start", tool=data.get("tool_name"),

@@ -28,7 +28,7 @@ final class StatusEndpoint {
                                            // What a machine being installed fetches; answered only while offered (MeshInstall).
                                            "/mesh/install.sh", "/mesh/package",
                                            // What members ask each other about updates; the handlers check the signature.
-                                           "/mesh/update", "/mesh/update/package",
+                                           "/mesh/update", "/mesh/update/package", "/mesh/tools/process",
                                            // Asked for with the agents' key, which their handlers check.
                                            "/agents/setup.py", "/agents/kit"]
 

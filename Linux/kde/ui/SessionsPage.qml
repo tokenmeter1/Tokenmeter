@@ -40,6 +40,17 @@ Flickable {
     Component.onCompleted: load()
     Timer { interval: 30000; running: page.active; repeat: true; onTriggered: page.load() }
 
+    // Where an MCP server runs, for a person.
+    function runsOn(place) {
+        if (!place) return "—"
+        switch (place.kind) {
+        case "here": return place.machine + " (this machine)"
+        case "member": return place.machine
+        case "elsewhere": return place.machine + " (in no mesh)"
+        case "outside": return place.machine + " (outside the mesh)"
+        default: return "not in the agent's list"
+        }
+    }
     function seconds(value) {
         if (!Format.has(value)) return "—"
         if (value < 1) return Math.round(value * 1000) + " ms"
@@ -440,6 +451,30 @@ Flickable {
                 Label {
                     width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: "A task is one prompt from you to the agent's final answer. Prompt is every request's prompt tokens added up, so it grows with each tool call."
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: page.story !== null && (page.story.toolServers || []).length > 0
+            Column {
+                width: parent.width; spacing: 10
+                Label { text: "Tool Time by Server"; font.bold: true }
+                Table {
+                    width: parent.width
+                    columns: [{ title: "MCP Server", weight: 1.6 }, { title: "Runs On", weight: 1.8 }, { title: "Tools", weight: 2 }, { title: "Runs", right: true },
+                              { title: "Time", right: true }, { title: "Share", right: true }, { title: "Failed", right: true }]
+                    rows: (page.story ? page.story.toolServers || [] : []).map(function (t) {
+                        var whole = Math.max(0.001, page.story.session.toolSeconds)
+                        return [t.server !== "" ? t.server : "Agent's own tools", page.runsOn(t.place), (t.tools || []).join(", "), String(t.runs),
+                                page.seconds(t.seconds), Math.round(t.seconds / whole * 100) + "%",
+                                t.failed > 0 ? { text: String(t.failed), color: page.tones.red } : "—"]
+                    })
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                    text: "Each tool call is given its MCP server by its name, and the server its machine from the list of servers the agent sent. A program the agent starts runs on the agent's own machine."
                 }
             }
         }

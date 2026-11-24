@@ -167,7 +167,7 @@ Always one click away, in the Mac menu bar or the Linux notification area (an ic
 
 ### Agents
 
-The **Agents** page lists the coding agents on this computer, connects one with a button, and shows the ones reporting from a Docker container, a VM or another computer.
+The **Agents** page lists the coding agents on this computer, connects one with a button, and shows the ones reporting from a Docker container, a VM or another computer. It also lists the MCP servers your agents use and the machine each runs on, and Sessions splits a session's tool time by server.
 
 ![Agents](docs/images/linux-agents.png)
 
