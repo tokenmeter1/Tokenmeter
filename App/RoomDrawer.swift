@@ -83,7 +83,41 @@ enum RoomDrawers {
                                                          machine: site.flatMap { plots[$0.plot]?.name }),
                                            at: min(2, drawers[index].sections.count))
         }
+        // So has the workshop of MCP servers on a machine.
+        drawers += (campus.tools ?? []).filter { site in !site.servers.isEmpty && plots[site.plot] != nil }.map { tools($0, on: plots[$0.plot]) }
         return drawers
+    }
+
+    // MARK: MCP servers
+
+    /// The drawer of a machine's workshop: each MCP server coding agents use there, who uses it, and its calls.
+    static func tools(_ site: MCPTools.Site, on plot: PlotState?) -> RoomDrawer {
+        let running = site.running, name = plot?.name ?? "this machine"
+        let seconds = site.servers.map(\.seconds).reduce(0, +), runs = site.servers.map(\.runs).reduce(0, +)
+        var drawer = RoomDrawer(id: CampusScene.toolID(site.plot), kind: "tools", title: "MCP servers · \(name)",
+                                subtitle: site.servers.count == 1 ? "1 server coding agents use here" : "\(site.servers.count) servers coding agents use here",
+                                state: plot?.online == false ? "\(name) doesn't answer"
+                                    : running > 0 ? "\(running) \(running == 1 ? "call" : "calls") running now"
+                                    : runs > 0 ? "\(runs) \(runs == 1 ? "call" : "calls") · \(CampusScene.toolTime(seconds)) in the last hour" : "No calls in the last hour",
+                                tone: plot?.online == false ? "grey" : "teal")
+        var servers = DrawerSection(id: "servers", title: "Servers")
+        servers.note = "From the list each agent sends of the MCP servers it is set up with: a name and a place, never arguments, headers or keys."
+        servers.rows = site.servers.map { server in
+            DrawerRow(name: server.name, text: server.running > 0 ? "\(server.running) running" : server.detail.isEmpty ? "listed" : server.detail,
+                      tone: server.running > 0 ? "teal" : "ink",
+                      detail: "Used by \(server.agents.joined(separator: ", "))." + (server.running > 0 && !server.detail.isEmpty ? " \(server.detail.prefix(1).uppercased() + server.detail.dropFirst())." : ""))
+        }
+        drawer.sections.append(servers)
+        var time = DrawerSection(id: "time", title: "Tool time, last hour")
+        time.note = "As the agents reporting to this machine timed each call. Agents that report to another machine are counted there."
+        time.rows = site.servers.filter { $0.runs > 0 }.map { server in
+            DrawerRow(name: server.name, text: "\(server.runs) \(server.runs == 1 ? "call" : "calls") · \(CampusScene.toolTime(server.seconds))",
+                      tone: server.failed > 0 ? "amber" : "ink",
+                      detail: server.failed > 0 ? "\(server.failed) failed." : "")
+        }
+        time.empty = "No agent reporting to this machine called these servers in the last hour."
+        drawer.sections.append(time)
+        return drawer
     }
 
     // MARK: A prefill helper

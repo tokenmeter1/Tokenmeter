@@ -241,6 +241,9 @@ struct CampusGuide: Encodable, Equatable {
             return "\(model) is loaded. \(engine) doesn't say what it is working on."
         case "gauge":
             return "\(model) is still being loaded into memory."
+        case "tools":
+            return building.state == "working" ? "An agent is waiting on a tool here. \(building.caption)."
+                : "The tools coding agents use on this machine: \(model). Nobody is waiting on one."
         default:
             return ""
         }

@@ -7,7 +7,7 @@
    "id": "5b1f0c7ad2e94c1e8f3a6b9d0c2e4f6a8b1d3f5a7c9e0b2d4f6a8c0e2b4d6f80",
    "name": "forge",
    "address": "",
-   "version": "0.8.3",
+   "version": "0.8.5",
    "me": true,
    "online": true
   },
@@ -15,7 +15,7 @@
    "id": "9a2c4e6f81b3d5f7092b4d6f8a1c3e5072941b3d5f7a9c1e3052749b6d8f0a2c",
    "name": "Studio",
    "address": "studio.local",
-   "version": "0.8.3",
+   "version": "0.8.5",
    "me": false,
    "online": true,
    "via": null
@@ -24,7 +24,7 @@
    "id": "7d1f3a5c7e9b0d2f4a6c8e0b2d4f6a8c1e3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e",
    "name": "rack-2",
    "address": "10.20.0.14:7733",
-   "version": "0.8.3",
+   "version": "0.8.5",
    "me": false,
    "online": true,
    "via": "Studio",
@@ -66,7 +66,7 @@
    "id": "a1c3e5072941b3d5f7a9c1e3052749b6d8f0a2c9a2c4e6f81b3d5f7092b4d6f8",
    "name": "rack-box",
    "address": "192.168.1.52:7733",
-   "version": "0.8.3",
+   "version": "0.8.5",
    "members": 1,
    "suggest": "add"
   }

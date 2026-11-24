@@ -85,6 +85,7 @@ enum RoomReplay {
             }
             return state
         }
+        campus.tools = frame.tools
         return campus
     }
 

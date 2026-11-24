@@ -540,6 +540,7 @@ struct CampusPainter {
             case "windows": loaded(building)
             case "gauge": loading(building)
             case "helper": helper(building)
+            case "tools": workshop(building)
             default: break
             }
         }
@@ -643,6 +644,34 @@ struct CampusPainter {
         glow(mast, unit * 1.1, RoomPalette.lime, 0.28 + 0.1 * sin(clock * 2.2))
     }
 
+    /// A workshop of MCP servers: teal windows, lit while an agent waits on a call, and a cog on the roof that
+    /// turns while one runs.
+    private mutating func workshop(_ building: CampusScene.Building) {
+        let b = building.block
+        let busy = building.state == "working"
+        windows(b, lit: busy, RoomPalette.teal, seed: 5)
+        if building.entryFront {
+            let u = (building.entry.x - b.x) / b.w
+            poly(wallLeft(b, u - 0.08, u + 0.08, 0, 0.7), RoomColor(RoomPalette.teal, busy ? 0.7 : 0.25))
+        }
+        let cx = b.x + b.w * 0.5, cy = b.y + b.d * 0.5, z = b.h + 0.03
+        let turn = busy ? clock * 0.9 : 0.3
+        let ink = RoomColor(RoomPalette.teal, busy ? 0.95 : 0.45)
+        var rim: [RoomPoint] = []
+        for step in 0..<16 {
+            let angle = turn + Double(step) * .pi / 8
+            rim.append(at(cx + cos(angle) * 0.42, cy + sin(angle) * 0.42, z))
+        }
+        poly(rim, RoomColor(RoomPalette.teal, busy ? 0.3 : 0.1), ink, width: 1.2)
+        for tooth in 0..<8 {
+            let angle = turn + Double(tooth) * .pi / 4
+            line([at(cx + cos(angle) * 0.42, cy + sin(angle) * 0.42, z), at(cx + cos(angle) * 0.6, cy + sin(angle) * 0.6, z)], ink, width: 2.2)
+        }
+        dot(at(cx, cy, z), 2.2, ink)
+        guard busy else { return }
+        glow(at(cx, cy, z), unit * 1.1, RoomPalette.teal, 0.26 + 0.1 * sin(clock * 2.2))
+    }
+
     /// A model being loaded: a gauge that fills, with no figure, because engines don't report how far along.
     private mutating func loading(_ building: CampusScene.Building) {
         let b = building.block
@@ -680,14 +709,15 @@ struct CampusPainter {
     }
 
     /// A prefill helper at work: lime tiles along the roads from the helper to the model's door, as many and as
-    /// fast as the prompt tokens being read a second.
+    /// fast as the prompt tokens being read a second. An agent's calls to an MCP server travel the same way, teal.
     private mutating func draw(_ courier: CampusScene.Courier) {
         let path = courier.path, whole = Self.length(path)
         guard path.count > 1, whole > 0, courier.dots > 0 else { return }
+        let tint = RoomPalette.color(courier.tone)
         for (from, to) in zip(path, path.dropFirst()) {
             let middle = CampusScene.Spot(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2)
             let z = onGround(middle) ? 0.02 : -0.38
-            line([at(from.x, from.y, z), at(to.x, to.y, z)], RoomColor(RoomPalette.lime, 0.12), width: unit * 0.1)
+            line([at(from.x, from.y, z), at(to.x, to.y, z)], RoomColor(tint, 0.12), width: unit * 0.1)
         }
         for index in 0..<courier.dots {
             let travelled = (clock * courier.speed + Double(index) * whole / Double(courier.dots))
@@ -695,10 +725,10 @@ struct CampusPainter {
             let spot = Self.along(path, travelled), size = 0.13
             let z = onGround(spot) ? 0.07 : -0.33
             let fade = min(1, travelled * 2.5, (whole - travelled) * 1.2)
-            glow(at(spot.x, spot.y, z), unit * 0.3, RoomPalette.lime, 0.4 * fade)
+            glow(at(spot.x, spot.y, z), unit * 0.3, tint, 0.4 * fade)
             poly([at(spot.x - size, spot.y - size, z), at(spot.x + size, spot.y - size, z),
                   at(spot.x + size, spot.y + size, z), at(spot.x - size, spot.y + size, z)],
-                 RoomColor(RoomPalette.lime, fade), RoomColor(RoomPalette.background, 0.7 * fade), width: 0.6)
+                 RoomColor(tint, fade), RoomColor(RoomPalette.background, 0.7 * fade), width: 0.6)
         }
     }
 

@@ -696,10 +696,10 @@ Flickable {
                     var i, found = Painter.buildingAt(page.scene, canvas.view, x, y)
                     if (found) {
                         // A prefill helper stands where its machine has room; it isn't one of the owner's to move.
-                        if (found.id.indexOf("helper|") === 0) return null
+                        if (found.id.indexOf("helper|") === 0 || found.id.indexOf("tools|") === 0) return null
                         for (i = 0; i < page.scene.buildings.length; i++) {
                             var other = page.scene.buildings[i]
-                            if (other.plot === found.plot && other.id !== found.id && other.id.indexOf("helper|") !== 0)
+                            if (other.plot === found.plot && other.id !== found.id && other.id.indexOf("helper|") !== 0 && other.id.indexOf("tools|") !== 0)
                                 return { id: found.id, name: found.model, building: true, plot: found.plot }
                         }
                         return null
@@ -716,7 +716,7 @@ Flickable {
                 function target(x, y) {
                     var found = Painter.buildingAt(page.scene, canvas.view, x, y)
                     if (grabbed.building) return found && found.plot === grabbed.plot && found.id !== grabbed.id
-                                                 && found.id.indexOf("helper|") !== 0 ? found : null
+                                                 && found.id.indexOf("helper|") !== 0 && found.id.indexOf("tools|") !== 0 ? found : null
                     var ground = null
                     if (found) {
                         for (var i = 0; i < page.scene.plots.length; i++) if (page.scene.plots[i].id === found.plot) ground = page.scene.plots[i]
@@ -835,7 +835,7 @@ Flickable {
                     // The tiles open the helper's drawer, or the model's when the helper's machine isn't here.
                     if (id === "") {
                         var tiles = Painter.courierAt(page.scene, canvas.view, mouse.x, mouse.y)
-                        if (tiles) id = tiles.from !== "" ? tiles.from : tiles.id
+                        if (tiles) id = tiles.opens ? tiles.opens : tiles.from !== "" ? tiles.from : tiles.id
                     }
                     if (id === "") {
                         var ground = Painter.plotAt(page.scene, canvas.view, mouse.x, mouse.y)

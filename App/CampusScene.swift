@@ -12,6 +12,8 @@ enum RoomPalette {
     static let pink = "#F07FD2"
     /// A prefill helper on another machine and what it sends: lime, used for nothing else.
     static let lime = "#D4F24A"
+    /// A workshop of MCP servers and the tool calls on their way to it: teal, used for nothing else.
+    static let teal = "#22D3EE"
     static let green = "#42D6A4"
     static let amber = "#FFB45C"
     static let red = "#FF6378"
@@ -27,6 +29,7 @@ enum RoomPalette {
         case "blue": return blue
         case "pink": return pink
         case "lime": return lime
+        case "teal": return teal
         case "green": return green
         case "amber": return amber
         case "red": return red
@@ -290,6 +293,10 @@ struct CampusScene: Encodable, Equatable {
         var sub: String
         var rows: [[String]]
         var foot: String
+        /// "lime" for a prefill helper's tiles, "teal" for an agent's calls to an MCP server.
+        var tone = "lime"
+        /// The drawer a click on the tiles opens, when it isn't the helper's or the model's.
+        var opens = ""
     }
 
     /// One figure in the strip above the campus: "7 requests being answered".
@@ -341,6 +348,7 @@ struct CampusScene: Encodable, Equatable {
                               LegendItem(tone: "pink", label: "Pink coming in: prompts, faster while being read"),
                               LegendItem(tone: "green", label: "A tower is the machine: its bars are its load"),
                               LegendItem(tone: "lime", label: "Lime: a helper machine reading the first layers of a prompt"),
+                              LegendItem(tone: "teal", label: "Teal: a workshop of MCP servers, and tool calls on their way to it"),
                               LegendItem(tone: "blue", label: "A solar panel is a processor core, lit with its load"),
                               LegendItem(tone: "ink", label: "A turbine is a few GPU cores, turning with the card's load"),
                               LegendItem(tone: "grey", label: "Dashed and dark: not running")]
@@ -408,8 +416,11 @@ extension CampusScene {
 
         // A prefill helper whose machine is on the campus stands there as a building of its own.
         let sites = helperSites(campus)
+        // So do the MCP servers coding agents use on a machine: one workshop for all of them.
+        let workshops = campus.tools ?? []
         var planned = campus.plots.enumerated().map { index, plot in
-            plan(plot, campus.facilities(on: plot.id) + sites.filter { $0.plot == plot.id }.map { helperFacility($0, on: plot, now: campus.at) },
+            plan(plot, campus.facilities(on: plot.id) + sites.filter { $0.plot == plot.id }.map { helperFacility($0, on: plot, now: campus.at) }
+                    + workshops.filter { $0.plot == plot.id && !$0.servers.isEmpty }.map { toolFacility($0, on: plot, now: campus.at) },
                  behind: index % 2 == 1,
                  leads: index == 0 || index + 1 < campus.plots.count, now: campus.at)
         }
@@ -486,8 +497,13 @@ extension CampusScene {
             guard let site = sites.first(where: { $0.id == scene.buildings[index].id }) else { continue }
             dress(&scene.buildings[index], as: site)
         }
-        scene.couriers = couriers(sites, campus: campus, scene: scene)
+        for index in scene.buildings.indices {
+            guard let site = workshops.first(where: { toolID($0.plot) == scene.buildings[index].id }) else { continue }
+            dress(&scene.buildings[index], as: site, on: campus.plots.first { $0.id == site.plot })
+        }
+        scene.couriers = couriers(sites, campus: campus, scene: scene) + toolCouriers(workshops, campus: campus, scene: scene)
         if sites.isEmpty { scene.legend.removeAll { $0.tone == "lime" } }
+        if !scene.buildings.contains(where: { $0.art == "tools" }) { scene.legend.removeAll { $0.tone == "teal" } }
         scene.totals = totals(campus)
         scene.moving = scene.buildings.contains { $0.state == "working" || $0.state == "loading" || $0.queue > 0 || $0.inflowDots > 0 }
             || scene.plots.contains { $0.online } || !scene.couriers.isEmpty
@@ -1095,6 +1111,7 @@ extension CampusScene {
     /// are what is left when it says only that a model is loaded.
     static func art(_ facility: FacilityState) -> String {
         if facility.kind == helperKind { return facility.isUp ? "helper" : "dark" }
+        if facility.kind == toolKind { return facility.isUp ? "tools" : "dark" }
         guard facility.isUp else { return facility.connection == "loading" ? "gauge" : "dark" }
         if facility.active.known { return "desks" }
         return facility.throughput.known ? "core" : "windows"
@@ -1122,6 +1139,7 @@ extension CampusScene {
         case "core": return (3.6, 2.2, 2.0)
         case "windows": return (2.6, 2.4, 1.5)
         case "helper": return (2.4, 2.0, 1.3)
+        case "tools": return (2.4, 2.0, 1.1)
         case "gauge": return (2.7, 2.1, 1.7)
         default: return (2.4, 1.3, 1.3)
         }
@@ -1493,6 +1511,115 @@ extension CampusScene {
                                      sub: "\(away) → \(facility.machine)" + (helper.linkName.map { " · \($0)" } ?? "") + " · \(model)",
                                      rows: rows,
                                      foot: "The helper reads the first layers of each part of the prompt and sends what they made back as it goes; the Mac reads the rest and keeps the whole cache. oMLX doesn't report how long each part took."))
+            }
+        }
+        return found
+    }
+
+    // MARK: Tool hosts
+
+    /// The kind a workshop of MCP servers is laid out as.
+    static let toolKind = "mcp-tools"
+
+    /// The workshop's id on a plot, and its drawer's.
+    static func toolID(_ plot: String) -> String { "tools|\(plot)" }
+
+    /// Whether a building is one that stands where its machine has room rather than being one of the owner's
+    /// engines: a prefill helper or a workshop.
+    static func standsAlone(_ id: String) -> Bool { id.hasPrefix("helper|") || id.hasPrefix("tools|") }
+
+    /// The workshop as a facility of the machine its servers run on, so that machine's plot makes room for it.
+    static func toolFacility(_ site: MCPTools.Site, on plot: PlotState, now: Date) -> FacilityState {
+        func none<Value>() -> Reading<Value> { .missing(.notApplicable, at: now) }
+        return FacilityState(id: toolID(site.plot), group: toolID(site.plot), machineID: plot.id, machine: plot.name,
+                             engine: "MCP servers", kind: toolKind, endpoint: "",
+                             connection: plot.online ? "online" : "offline",
+                             lastSeen: nil, active: none(), desks: none(), waiting: none(), served: none(),
+                             throughput: none(), promptThroughput: none(), memoryGB: none(), contextUsed: none(),
+                             cacheShare: none())
+    }
+
+    /// "1 min 20 s", "42 s", "0.4 s".
+    static func toolTime(_ seconds: Double) -> String {
+        if seconds >= 3600 { return String(format: "%.1f h", seconds / 3600) }
+        if seconds >= 60 { return "\(Int(seconds) / 60) min \(Int(seconds) % 60) s" }
+        return seconds >= 10 ? String(format: "%.0f s", seconds) : String(format: "%.1f s", seconds)
+    }
+
+    /// What the workshop says: the servers in it, the calls agents wait on now, and the hour's tool time.
+    private static func dress(_ building: inout Building, as site: MCPTools.Site, on plot: PlotState?) {
+        let up = building.art == "tools"
+        let running = site.running, names = site.servers.map(\.name)
+        building.engine = "MCP servers"
+        building.model = names.count == 1 ? names[0] : names.count == 2 ? "\(names[0]), \(names[1])" : "\(names[0]) +\(names.count - 1)"
+        building.state = !up ? "dark" : running > 0 ? "working" : "idle"
+        building.tone = !up ? "grey" : "teal"
+        building.lit = running > 0 ? 1 : up ? 0.45 : 0.12
+        building.activityUnknown = false
+        building.queue = -1
+        building.desks = 0
+        building.busy = 0
+        building.stream = 0
+        building.streamDots = 0
+        building.inflowDots = 0
+        building.path = []
+        building.inPath = []
+        building.badges = []
+        let count = names.count == 1 ? "1 MCP server" : "\(names.count) MCP servers"
+        let seconds = site.servers.map(\.seconds).reduce(0, +), runs = site.servers.map(\.runs).reduce(0, +)
+        building.line = !up ? "MCP servers · \(plot?.name ?? "the machine") doesn't answer"
+            : running > 0 ? "MCP servers · \(running) \(running == 1 ? "call" : "calls") running"
+            : runs > 0 ? "MCP servers · \(toolTime(seconds)) in the last hour" : "MCP servers · no calls lately"
+        let busy = site.servers.filter { $0.running > 0 }.map(\.name)
+        building.caption = running > 0 ? "An agent is waiting on \(busy.joined(separator: ", "))"
+            : "\(count) coding agents use on \(plot?.name ?? "this machine")"
+        building.meters = site.servers.map { server in
+            let text = server.running > 0 ? "\(server.running) running"
+                : server.runs > 0 ? "\(server.runs) \(server.runs == 1 ? "call" : "calls") · \(toolTime(server.seconds))" : "no calls"
+            var detail = [server.detail, "used by \(server.agents.joined(separator: ", "))"].filter { !$0.isEmpty }.joined(separator: " · ")
+            if server.failed > 0 { detail += " · \(server.failed) failed" }
+            return Meter(name: server.name, text: text, fill: nil, tone: server.running > 0 ? "teal" : server.failed > 0 ? "amber" : "ink",
+                         known: true, detail: detail + ". Calls in the last hour, as the agents reporting to this machine timed them.")
+        }
+    }
+
+    /// Teal tiles for every MCP server an agent waits on now: from the door of the model on the agent's machine
+    /// (the reply that asked for the tool came from there) along the roads to the workshop. When the agent's
+    /// machine isn't on the campus, or has no building, they come in from off the workshop's plot.
+    static func toolCouriers(_ sites: [MCPTools.Site], campus: CampusState, scene: CampusScene) -> [Courier] {
+        var found: [Courier] = []
+        for site in sites where site.running > 0 {
+            guard let target = scene.buildings.first(where: { $0.id == toolID(site.plot) }), target.art == "tools",
+                  let into = scene.plots.firstIndex(where: { $0.id == target.plot }) else { continue }
+            let busy = site.servers.filter { $0.running > 0 }
+            var origins: [String] = []
+            for plot in busy.flatMap(\.from) where !origins.contains(plot) { origins.append(plot) }
+            if origins.isEmpty { origins = [""] }
+            let host = campus.plots.first { $0.id == site.plot }?.name ?? ""
+            for origin in origins {
+                let from = scene.buildings.first { $0.plot == origin && !standsAlone($0.id) && $0.state == "working" }
+                    ?? scene.buildings.first { $0.plot == origin && !standsAlone($0.id) && $0.art != "dark" }
+                let start = from.flatMap { building in scene.plots.firstIndex { $0.id == building.plot } }
+                var path: [Spot]
+                if let from, let start {
+                    path = route(from: from, at: start, to: target, at: into, in: scene)
+                } else {
+                    let plot = scene.plots[into], y = road(of: target)
+                    path = [Spot(x: plot.x - 1.4, y: y), Spot(x: door(of: target).x, y: y), door(of: target)]
+                }
+                let here = busy.filter { origin.isEmpty || $0.from.contains(origin) }
+                let calls = max(1, here.map(\.running).reduce(0, +))
+                let away = campus.plots.first { $0.id == origin }?.name ?? ""
+                let agents = here.flatMap(\.agents).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+                var rows = here.map { ["\($0.running)", "\($0.running == 1 ? "call" : "calls") of \($0.name) running" + ($0.detail.isEmpty ? "" : " · \($0.detail)")] }
+                if !agents.isEmpty { rows.append(["by", agents.joined(separator: ", ")]) }
+                found.append(Courier(id: "\(target.id)|\(origin)", from: from?.id ?? "", path: tidy(path),
+                                     dots: min(12, 3 + 2 * calls), speed: 1.4,
+                                     title: calls == 1 ? "A tool call to \(here.first?.name ?? "an MCP server")" : "\(calls) tool calls",
+                                     sub: (away.isEmpty || away == host ? "On \(host)" : "\(away) → \(host)"),
+                                     rows: rows,
+                                     foot: "An agent is waiting on an MCP server here. The tiles show that calls are running, not how much they carry: agents report when a call starts and ends, nothing else.",
+                                     tone: "teal", opens: target.id))
             }
         }
         return found
