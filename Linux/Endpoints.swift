@@ -319,6 +319,18 @@ extension TokenmeterService {
             if let problem = MCPProxyStore.shared.move(id, to: port) { return .text(problem + "\n", code: 400) }
             return json(MCPProxiesAnswer())
         }
+        // The MCP servers in the agents' settings files on this machine, and putting one behind the MCP Proxy
+        // (or taking it out again): {"file": "~/.copilot/mcp-config.json", "server": "search", "on": true}.
+        endpoint.route("GET", "/mcp-proxies/settings") { _ in json(MCPSettingsAnswer()) }
+        endpoint.route("POST", "/mcp-proxies/rewire") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            guard let file = fields["file"] as? String, let server = fields["server"] as? String, let on = fields["on"] as? Bool else {
+                return .text("Send JSON with file, server and on (true or false).\n", code: 400)
+            }
+            if let problem = MCPProxyStore.shared.rewire(path: file, server: server, on: on) { return .text(problem + "\n", code: 400) }
+            return json(MCPSettingsAnswer())
+        }
         endpoint.route("DELETE", "/mcp-proxies") { request in
             if let refusal = refusal(request) { return refusal }
             guard let id = request.value("id").flatMap(UUID.init(uuidString:)),
@@ -621,6 +633,17 @@ extension TokenmeterService {
         return Array((all.filter { !$0.contains(":") } + all.filter { $0.contains(":") }).prefix(4))
         #endif
     }()
+
+    /// `GET /mcp-proxies/settings`: the MCP servers in the agents' settings on this machine, each with whether it
+    /// goes through the MCP Proxy and the button that changes that.
+    private struct MCPSettingsAnswer: Encodable {
+        let servers: [MCPProxyStore.Wired]
+        let note: String
+        @MainActor init() {
+            servers = MCPProxyStore.shared.wired()
+            note = MCPRewire.unsupported
+        }
+    }
 
     /// `GET /mcp-proxies`: each MCP Proxy, the address an agent uses for it, what went through it since the
     /// service started, and why it isn't listening when it isn't.

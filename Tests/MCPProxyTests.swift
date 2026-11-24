@@ -95,9 +95,9 @@ extension Tests {
 
         // MARK: A route from what was typed.
         let route = MCPRoute.parse(name: "search", listenPort: 9100, url: "https://mcp.example.com/mcp?x=1").route
-        equal(route.map { [$0.scheme, $0.host, "\($0.port)", $0.path] }, ["https", "mcp.example.com", "443", "/mcp?x=1"], "a URL's parts")
-        equal(route?.clientURL, "http://127.0.0.1:9100/mcp?x=1", "the address the agent uses instead keeps the path")
-        equal(route?.target, "https://mcp.example.com/mcp?x=1", "the server's own address as given")
+        equal(route.map { [$0.scheme, $0.host, "\($0.port)", $0.path] }, ["https", "mcp.example.com", "443", "/mcp"], "a URL's parts, without its query")
+        equal(route?.clientURL, "http://127.0.0.1:9100/mcp", "the address the agent uses instead keeps the path")
+        equal(route?.target, "https://mcp.example.com/mcp", "the server's own address")
         equal(MCPRoute.parse(name: "files", listenPort: 9101, url: "127.0.0.1:8931/mcp").route?.target, "http://127.0.0.1:8931/mcp", "http when no scheme is given")
         expect(MCPRoute.parse(name: "", listenPort: 9100, url: "http://a/mcp").problem != nil, "a server needs its name")
         expect(MCPRoute.parse(name: "a__b", listenPort: 9100, url: "http://a/mcp").problem != nil, "a name can't hold the separator")
@@ -115,5 +115,83 @@ extension Tests {
         expect(MCPWrap.parse(["--name", "files", "--"]) == nil, "an empty command neither")
         let outlet = MCPWrap.Outlet.current(environment: ["TOKENMETER_REPORTS_DIR": "/tmp/r", "TOKENMETER_MACHINE": "dev-box"], home: "/nonexistent")
         equal([outlet.folder, outlet.machine, outlet.url], ["/tmp/r", "dev-box", ""], "reports go where the reporters' go")
+    }
+}
+
+/// Changing one server in an agent's settings text and nothing else, and changing it back.
+extension Tests {
+    static func mcpRewire() {
+        let settings = """
+        {
+          // my servers
+          "theme": "dark",
+          "mcpServers": {
+            "search": { "type": "http", "url": "https://mcp.example.com/mcp?key=SECRET", "headers": { "Authorization": "Bearer T" } },
+            "files": {
+              "command": "npx",
+              "args": ["-y", "files-server", "/home/me"],  /* kept */
+              "env": { "TOKEN": "T" }
+            },
+            "bare": { "command": "/usr/local/bin/bare-server" },
+            "empty": { "command": "uvx", "args": [] },
+        
+            "odd": { "command": 5 }
+          },
+          "other": [1, 2, 3,]
+        }
+        """
+        let text = Data(settings.utf8)
+        let keys = ["mcpServers"]
+        guard let root = JSONSpan.parse([UInt8](text)) else { return expect(false, "settings with comments and trailing commas are read") }
+        equal(root["theme"]?.string, "dark", "a value by its key")
+        equal(root["other"]?.elements.count, 3, "a list with a trailing comma")
+        expect(JSONSpan.parse([UInt8]("{\"a\": ".utf8)) == nil, "half a text is not read")
+
+        let entries = MCPRewire.entries(text, keys: keys, ports: [9100])
+        equal(entries.map(\.name), ["search", "files", "bare", "empty"], "the servers, in the file's order; one that says neither where nor what is left out")
+        equal(entries.first?.shown, "https://mcp.example.com/mcp", "a URL is shown without its query")
+        equal(entries.map(\.kind), ["url", "command", "command", "command"], "by URL or by command")
+        equal(entries[2].shown, "bare-server", "a command by its program's name")
+        expect(!entries.contains { $0.proxied }, "none goes through the proxy yet")
+
+        // MARK: A URL.
+        guard let proxied = MCPRewire.toProxy(text, keys: keys, server: "search", proxy: "http://127.0.0.1:9100") else { return expect(false, "a URL is pointed at the proxy") }
+        let after = String(decoding: proxied.text, as: UTF8.self)
+        equal(proxied.was, "https://mcp.example.com/mcp?key=SECRET", "the server's own address is handed back for the proxy")
+        expect(after.contains("\"url\": \"http://127.0.0.1:9100/mcp?key=SECRET\""), "the proxy's address, path and query kept: \(after)")
+        equal(after.replacingOccurrences(of: "http://127.0.0.1:9100/mcp?key=SECRET", with: "https://mcp.example.com/mcp?key=SECRET"), settings, "and nothing else in the file changed")
+        let listed = MCPRewire.entries(proxied.text, keys: keys, ports: [9100]).first
+        equal(listed.map { [$0.shown, "\($0.proxied)", "\($0.proxyPort ?? 0)"] }, ["http://127.0.0.1:9100/mcp", "true", "9100"], "it now reads as going through the proxy")
+        equal(MCPRewire.entries(proxied.text, keys: keys, ports: []).first?.proxied, false, "a local address on no proxy's port is just a local server")
+        equal(MCPRewire.fromProxy(proxied.text, keys: keys, server: "search", origin: "https://mcp.example.com").map { String(decoding: $0, as: UTF8.self) }, settings, "undoing gives the file back exactly")
+        expect(MCPRewire.toProxy(text, keys: keys, server: "files", proxy: "http://127.0.0.1:9100") == nil, "a command has no URL to change")
+
+        // MARK: A command.
+        guard let wrapped = MCPRewire.wrap(text, keys: keys, server: "files", tokenmeter: "/opt/tokenmeter") else { return expect(false, "a command is wrapped") }
+        let wrappedText = String(decoding: wrapped, as: UTF8.self)
+        expect(wrappedText.contains("\"command\": \"/opt/tokenmeter\","), "tokenmeter becomes the command")
+        expect(wrappedText.contains("\"args\": [\"mcp-wrap\", \"--name\", \"files\", \"--\", \"npx\", \"-y\", \"files-server\", \"/home/me\"],  /* kept */"), "the old command leads its old arguments: \(wrappedText)")
+        expect(wrappedText.contains("\"env\": { \"TOKEN\": \"T\" }") && wrappedText.contains("// my servers"), "the rest stays")
+        let now = MCPRewire.entries(wrapped, keys: keys, ports: []).first { $0.name == "files" }
+        equal(now.map { [$0.shown, "\($0.proxied)"] }, ["npx", "true"], "it reads as wrapped, still named after its own program")
+        expect(MCPRewire.wrap(wrapped, keys: keys, server: "files", tokenmeter: "/opt/tokenmeter") == nil, "what is wrapped isn't wrapped again")
+        equal(MCPRewire.unwrap(wrapped, keys: keys, server: "files").map { String(decoding: $0, as: UTF8.self) }, settings, "unwrapping gives the file back exactly")
+        for name in ["bare", "empty"] {
+            guard let once = MCPRewire.wrap(text, keys: keys, server: name, tokenmeter: "/opt/tokenmeter") else { expect(false, "\(name) is wrapped"); continue }
+            expect(JSONSpan.parse([UInt8](once)) != nil, "\(name): still a settings file after wrapping")
+            let entry = MCPRewire.entries(once, keys: keys, ports: []).first { $0.name == name }
+            equal(entry?.proxied, true, "\(name): reads as wrapped")
+            let back = MCPRewire.unwrap(once, keys: keys, server: name).flatMap { MCPRewire.entries($0, keys: keys, ports: []).first { $0.name == name } }
+            equal(back.map { [$0.shown, "\($0.proxied)"] }, [name == "bare" ? "bare-server" : "uvx", "false"], "\(name): and as itself again after")
+        }
+        expect(MCPRewire.wrap(text, keys: keys, server: "odd", tokenmeter: "/opt/tokenmeter") == nil, "a command that isn't text is left alone")
+        expect(MCPRewire.unwrap(text, keys: keys, server: "files") == nil, "what isn't wrapped isn't unwrapped")
+
+        // OpenCode writes the command and its arguments as one list, under another key.
+        let opencode = Data(#"{"mcp": {"files": {"type": "local", "command": ["npx", "-y", "files-server"]}, "web": {"type": "remote", "url": "http://10.0.0.2:8931/mcp"}}}"#.utf8)
+        equal(MCPRewire.entries(opencode, keys: ["mcp", "mcp.servers"], ports: []).map(\.shown), ["npx", "http://10.0.0.2:8931/mcp"], "OpenCode's table")
+        guard let list = MCPRewire.wrap(opencode, keys: ["mcp"], server: "files", tokenmeter: "/opt/tokenmeter") else { return expect(false, "a command list is wrapped") }
+        expect(String(decoding: list, as: UTF8.self).contains(#""command": ["/opt/tokenmeter", "mcp-wrap", "--name", "files", "--", "npx", "-y", "files-server"]"#), "the wrapper goes in front in the list")
+        equal(MCPRewire.unwrap(list, keys: ["mcp"], server: "files"), opencode, "and comes off again")
     }
 }

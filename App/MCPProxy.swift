@@ -17,7 +17,7 @@ struct MCPRoute: Codable, Identifiable, Equatable {
     var scheme: String
     var host: String
     var port: Int
-    /// The path of the server's MCP endpoint ("/mcp"), kept only to give the agent its whole new address.
+    /// The path of the server's MCP endpoint ("/mcp"), without any query, kept only to show the agent's new address.
     var path: String
     /// Whether the port is open to Docker, VMs and the local network, as for an Engine Proxy.
     var network = false
@@ -51,8 +51,8 @@ struct MCPRoute: Codable, Identifiable, Equatable {
             return (nil, "The server is written as its URL, such as http://127.0.0.1:8931/mcp or https://mcp.example.com/mcp.")
         }
         let port = parts.port ?? (scheme == "https" ? 443 : 80)
-        var path = parts.percentEncodedPath
-        if let query = parts.percentEncodedQuery, !query.isEmpty { path += "?" + query }
+        // The query stays in the agent's own settings: it can hold a key, and the proxy passes it on unseen.
+        let path = parts.percentEncodedPath
         return (MCPRoute(name: name, listenPort: listenPort, scheme: scheme, host: host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")),
                          port: port, path: path, network: network), nil)
     }

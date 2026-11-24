@@ -34,6 +34,7 @@ enum Tests {
         toolWaits()
         toolRoom()
         mcpProxy()
+        mcpRewire()
         systemFacts()
         kapitsaLog()
         sniffer()

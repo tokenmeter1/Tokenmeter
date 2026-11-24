@@ -89,7 +89,7 @@ let sources = [
     "App/AgentConnect.swift",
     "App/PowerMeter.swift",
     "App/Proxy.swift",
-    "App/ProxySniffer.swift", "App/MCPSniffer.swift", "App/MCPProxy.swift", "App/MCPWrap.swift",
+    "App/ProxySniffer.swift", "App/MCPSniffer.swift", "App/MCPProxy.swift", "App/MCPWrap.swift", "App/MCPRewire.swift",
     "App/RequestLedger.swift",
     "App/RequestLog.swift",
     "App/RoomDrawer.swift",
