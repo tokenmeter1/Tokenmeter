@@ -580,21 +580,21 @@ extension TokenmeterService {
     // MARK: Which app the answers are for
 
     /// The pages the answers are worded for: the KDE app's on Linux, the Mac app's on a Mac.
-    #if os(Linux)
-    static let setupPlatform = SetupChecklist.Platform.linux
-    static let palettePlatform = CommandPalette.Platform.linux
-    #else
+    #if os(macOS)
     static let setupPlatform = SetupChecklist.Platform.mac
     static let palettePlatform = CommandPalette.Platform.mac
+    #else
+    static let setupPlatform = SetupChecklist.Platform.linux
+    static let palettePlatform = CommandPalette.Platform.linux
     #endif
 
     /// Whether the service starts at login: its systemd unit or autostart entry on Linux; on a Mac, its launchd
     /// agent (the plist Tokenmeter.app registers, or one put in ~/Library/LaunchAgents by hand).
     static func startsAtLogin() -> Bool {
-        #if os(Linux)
-        return LinuxSystem.startsAtLogin()
-        #else
+        #if os(macOS)
         return MacService.registeredAtLogin
+        #else
+        return LinuxSystem.startsAtLogin()
         #endif
     }
 
@@ -667,8 +667,8 @@ extension TokenmeterService {
     /// This machine's addresses on the network, as `hostname -I` lists them (IPv4 first); empty where that
     /// command isn't there. Asked once: the addresses are only shown as a hint in Settings.
     static let networkAddresses: [String] = {
-        #if canImport(Darwin)
-        // macOS's hostname has no -I: the addresses the agents' setup lists.
+        #if canImport(Darwin) || os(Windows)
+        // macOS's hostname has no -I, and Windows' neither: the addresses the agents' setup lists.
         return Array(AgentNetwork.addresses().prefix(4))
         #else
         guard let command = ["/usr/bin/hostname", "/bin/hostname"].first(where: { FileManager.default.isExecutableFile(atPath: $0) }),

@@ -668,7 +668,12 @@ final class UpdateStore {
             try? files.removeItem(atPath: incoming)
             try files.copyItem(atPath: new, toPath: incoming)
             try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: incoming)
+            #if os(Windows)
+            // Windows doesn't let a running program be written over.
+            return "A Windows machine isn't updated from here yet: run install.ps1 from the new package on it."
+            #else
             guard rename(incoming, program) == 0 else { return "The new program couldn't be put in place." }
+            #endif
         } catch {
             return "The new program couldn't be put in place: \(error.localizedDescription)"
         }
@@ -683,11 +688,13 @@ final class UpdateStore {
     /// Starts the program at `path` in this process's place, with the arguments this one was started with.
     /// Everything this process had open is closed first, so the new one can listen on the same ports.
     private nonisolated static func restart(_ path: String) {
+        #if !os(Windows)
         fflush(stdout)
         var arguments: [UnsafeMutablePointer<CChar>?] = ([path] + CommandLine.arguments.dropFirst()).map { strdup($0) }
         arguments.append(nil)
         for descriptor in Int32(3)..<Int32(4096) { close(descriptor) }
         execv(path, &arguments)
+        #endif
     }
 
     /// Back to the program that ran before the last update. The version left isn't installed again by itself.

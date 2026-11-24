@@ -2,8 +2,11 @@
 import Foundation
 #if canImport(Glibc)
 import Glibc
-#else
+#elseif canImport(Darwin)
 import Darwin
+#endif
+#if canImport(CRT)
+import CRT
 #endif
 
 /// The `tokenmeter` command on Linux, and Tokenmeter's background service on a Mac (built from the same package,
@@ -59,6 +62,20 @@ enum TokenmeterService {
     }
     #endif
 
+    /// Saves what is counted, before the service stops.
+    @MainActor static func saveEverything() {
+        MeshDiscovery.shared.stop()
+        UsageStore.shared.save(wait: true)
+        Saver.shared.flush(wait: true)
+        EngineMonitor.shared.saveMinutes(wait: true)
+        MachineMonitor.shared.save(wait: true)
+        RequestLogStore.shared.flush(wait: true)
+        RoomRecorder.shared.flush(wait: true)
+        ActivityStore.shared.save(wait: true)
+        DoctorLog.shared.save(wait: true)
+        Prefs.defaults.synchronize()
+    }
+
     @MainActor static func start() {
         let arguments = CommandLine.arguments
         guard arguments.count > 1, arguments[1] == "serve" else {
@@ -74,8 +91,13 @@ enum TokenmeterService {
         if isatty(STDOUT_FILENO) == 0 { logToFile() }
         #endif
         // Lines reach the journal as they are printed, not when a buffer fills.
+        #if os(Windows)
+        // Windows has no line buffering: each write goes out as it is made.
+        setvbuf(stdout, nil, _IONBF, 0)
+        #else
         setlinebuf(stdout)
         raiseOpenFileLimit()
+        #endif
         var port = StatusReport.defaultPort, network = false
         #if os(macOS)
         // On a Mac the port is the app's status endpoint setting, so the app finds the service where it looks.
@@ -95,6 +117,14 @@ enum TokenmeterService {
             index += 1
         }
 
+        #if os(Windows)
+        // Ctrl+C, or the console closing. (A task that Task Scheduler ends is stopped without a word; what is
+        // counted is saved every few minutes as well.)
+        WindowsCalls.onStop {
+            DispatchQueue.main.sync { MainActor.assumeIsolated { saveEverything() } }
+            exit(0)
+        }
+        #else
         // What it prints may have nowhere to go: started from a terminal that has closed, or piped to a reader that
         // has finished. Writing there must not stop the service.
         signal(SIGPIPE, SIG_IGN)
@@ -104,23 +134,13 @@ enum TokenmeterService {
             signal(number, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
             source.setEventHandler {
-                MainActor.assumeIsolated {
-                    MeshDiscovery.shared.stop()
-                    UsageStore.shared.save(wait: true)
-                    Saver.shared.flush(wait: true)
-                    EngineMonitor.shared.saveMinutes(wait: true)
-                    MachineMonitor.shared.save(wait: true)
-                    RequestLogStore.shared.flush(wait: true)
-                    RoomRecorder.shared.flush(wait: true)
-                    ActivityStore.shared.save(wait: true)
-                    DoctorLog.shared.save(wait: true)
-                    Prefs.defaults.synchronize()
-                }
+                MainActor.assumeIsolated { saveEverything() }
                 exit(0)
             }
             source.resume()
             signalSources.append(source)
         }
+        #endif
 
         // One of them does the work: this service, or a Tokenmeter app that watches this machine itself.
         guard WorkLock.take() else {
@@ -161,7 +181,9 @@ enum TokenmeterService {
         _ = GizmoStore.shared
     }
 
+    #if !os(Windows)
     @MainActor private static var signalSources: [DispatchSourceSignal] = []
+    #endif
 
     // MARK: Letting other machines read the status endpoint
 
@@ -272,10 +294,10 @@ enum TokenmeterService {
 
     /// Whether servers of this kind can run on this machine: on Linux, not the ones for Apple silicon only.
     static func runsHere(_ kind: EngineKind) -> Bool {
-        #if os(Linux)
-        return !kind.appleSiliconOnly
-        #else
+        #if os(macOS)
         return true
+        #else
+        return !kind.appleSiliconOnly
         #endif
     }
 
@@ -401,6 +423,7 @@ enum TokenmeterService {
     }
 }
 
+#if !os(Windows)
 /// Lifts the soft limit on open files to the hard one. systemd starts services with a soft limit of 1024, which
 /// the proxies, the status port and the engines they talk to share; the hard limit is usually far higher.
 func raiseOpenFileLimit() {
@@ -416,6 +439,7 @@ func raiseOpenFileLimit() {
     guard limit.rlim_cur > 1024 else { return }
     setrlimit(resource, &limit)
 }
+#endif
 
 /// Just enough HTTP for the status endpoint, on plain sockets (the Mac app uses Network.framework): reads one
 /// request (with its body, up to 1 MB), answers, and closes.
@@ -437,7 +461,7 @@ final class LocalServer: @unchecked Sendable {
             while let (client, local, peer) = SocketListener.accept(fd) {
                 Task.detached { await self.serve(client, local: local, peer: peer) }
             }
-            close(fd)
+            SocketCalls.closeListener(fd)
             ended.signal()
         }
         thread.name = "tokenmeter.status"
@@ -445,7 +469,7 @@ final class LocalServer: @unchecked Sendable {
         stopListening = {
             // Shutting a listening socket down wakes the thread waiting in accept, which then closes it and
             // frees the port. Requests already accepted are answered on their own sockets.
-            shutdown(fd, Int32(SHUT_RDWR))
+            SocketCalls.wake(fd)
             _ = ended.wait(timeout: .now() + 2)
         }
     }
@@ -457,10 +481,8 @@ final class LocalServer: @unchecked Sendable {
     }
 
     private func serve(_ client: Int32, local: Bool, peer: String) async {
-        defer { close(client) }
-        var wait = timeval(tv_sec: 5, tv_usec: 0)
-        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
-        setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+        defer { SocketCalls.close(client) }
+        SocketCalls.timeouts(client, receive: 5, send: 5)
 
         var buffer = Data()
         var chunk = [UInt8](repeating: 0, count: 65_536)
@@ -493,7 +515,8 @@ final class LocalServer: @unchecked Sendable {
             } else if buffer.count > 65_536 {
                 return
             }
-            let count = recv(client, &chunk, chunk.count, 0)
+            let capacity = chunk.count
+            let count = chunk.withUnsafeMutableBytes { SocketCalls.receive(client, $0.baseAddress!, capacity) }
             if count <= 0 { return }
             buffer.append(chunk, count: count)
         }

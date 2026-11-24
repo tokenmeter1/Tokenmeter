@@ -6,7 +6,7 @@ import FoundationNetworking
 #endif
 #if canImport(Glibc)
 import Glibc
-#else
+#elseif canImport(Darwin)
 import Darwin
 #endif
 import Foundation
@@ -86,6 +86,10 @@ enum WorkLock {
 
     /// Takes the lock for this process; false when another process holds it.
     static func take() -> Bool {
+        #if os(Windows)
+        // Only the service runs on Windows: there is no app to share the work with.
+        return true
+        #else
         if fd >= 0 { return true }
         try? FileManager.default.createDirectory(at: AppPaths.support, withIntermediateDirectories: true)
         let opened = open(url.path, O_RDWR | O_CREAT, 0o644)
@@ -97,13 +101,17 @@ enum WorkLock {
         fd = opened
         // Who holds it, for a person looking.
         _ = ftruncate(opened, 0)
-        let line = "\(ProcessInfo.processInfo.processName) \(getpid())\n"
+        let line = "\(ProcessInfo.processInfo.processName) \(HostCalls.processID)\n"
         _ = line.withCString { write(opened, $0, strlen($0)) }
         return true
+        #endif
     }
 
     /// Whether another process holds it now (without taking it).
     static var heldElsewhere: Bool {
+        #if os(Windows)
+        return false
+        #else
         if fd >= 0 { return false }
         let opened = open(url.path, O_RDWR | O_CREAT, 0o644)
         guard opened >= 0 else { return false }
@@ -111,6 +119,7 @@ enum WorkLock {
         guard flock(opened, LOCK_EX | LOCK_NB) == 0 else { return true }
         flock(opened, LOCK_UN)
         return false
+        #endif
     }
 
     /// Who holds it, as they wrote: "tokenmeter 4121".

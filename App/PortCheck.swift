@@ -2,6 +2,8 @@
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
+#elseif canImport(CRT)
+import CRT
 #endif
 import Foundation
 #if canImport(Network)
@@ -29,13 +31,18 @@ enum PortCheck {
         let pid = SystemProcess.listener(port)
         guard pid > 0 else { return nil }
         let name = SystemProcess.name(of: pid)
-        if pid == getpid() { return "Tokenmeter itself" }
+        if pid == HostCalls.processID { return "Tokenmeter itself" }
         return name.isEmpty ? "process \(pid)" : "\(name) (process \(pid))"
     }
 
     /// Whether a port can be listened on now: on every address with `network`, or this machine only.
     static func isFree(_ port: Int, network: Bool = true) -> Bool {
         guard (1...65535).contains(port) else { return false }
+        #if os(Windows)
+        let tried = SocketCalls.listener(port: port, network: network, listening: false)
+        if tried.fd >= 0 { SocketCalls.close(tried.fd) }
+        return tried.fd >= 0
+        #else
         #if canImport(Darwin)
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         #else
@@ -56,6 +63,7 @@ enum PortCheck {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
         return bound == 0
+        #endif
     }
 
     /// The first free port after `port` (from 1024 up), skipping `avoiding` (ports Tokenmeter has promised to
@@ -118,5 +126,8 @@ enum PortCheck {
 /// A socket call that failed, with its errno, so `PortCheck` can tell a port in use from one that needs rights.
 struct PortFailure: LocalizedError {
     let code: Int32
-    var errorDescription: String? { String(cString: strerror(code)) + "." }
+    var errorDescription: String? {
+        let words: UnsafeMutablePointer<CChar>? = strerror(code)
+        return (words.map { String(cString: $0) } ?? "error \(code)") + "."
+    }
 }

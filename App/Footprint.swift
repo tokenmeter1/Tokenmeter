@@ -115,29 +115,42 @@ final class SelfWatch {
 
     /// The processor seconds this process has used: no file is read for it.
     nonisolated static func processorSeconds() -> Double {
+        #if os(Windows)
+        return WindowsCalls.ownProcessorSeconds()
+        #else
         var usage = rusage()
-        #if os(Linux)
+        #if canImport(Glibc)
         getrusage(RUSAGE_SELF.rawValue, &usage)
         #else
         getrusage(RUSAGE_SELF, &usage)
         #endif
         return Double(usage.ru_utime.tv_sec) + Double(usage.ru_utime.tv_usec) / 1e6
             + Double(usage.ru_stime.tv_sec) + Double(usage.ru_stime.tv_usec) / 1e6
+        #endif
     }
 
     /// Files, sockets and pipes open now. The listing itself holds one while it reads.
     nonisolated static func openFiles() -> Int {
-        max(0, ((try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd"))?.count ?? 1) - 1)
+        #if os(Windows)
+        return 0
+        #else
+        return max(0, ((try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd"))?.count ?? 1) - 1)
+        #endif
     }
 
     nonisolated static func fileLimit() -> Int {
+        #if os(Windows)
+        // Windows counts handles, with no limit that matters here.
+        return 0
+        #else
         var limit = rlimit()
-        #if os(Linux)
+        #if canImport(Glibc)
         guard getrlimit(Int32(RLIMIT_NOFILE.rawValue), &limit) == 0 else { return 0 }
         #else
         guard getrlimit(RLIMIT_NOFILE, &limit) == 0 else { return 0 }
         #endif
         return limit.rlim_cur > UInt64(Int32.max) ? Int(Int32.max) : Int(limit.rlim_cur)
+        #endif
     }
 
     /// An engine's refresh took this long. The slowest of the last five minutes shows in Settings.
@@ -164,7 +177,7 @@ final class SelfWatch {
         var percent = 0.0
         if let cpu, date.timeIntervalSince(cpu.at) > 0.5 { percent = max(0, seconds - cpu.seconds) / date.timeIntervalSince(cpu.at) * 100 }
         cpu = (seconds, date)
-        let memory = (SystemProcess.stats(getpid())?.memoryGB ?? 0) * 1024
+        let memory = (SystemProcess.stats(HostCalls.processID)?.memoryGB ?? 0) * 1024
         return FootprintSample(at: date, cpuPercent: percent, memoryMB: memory, openFiles: Self.openFiles(), fileLimit: Self.fileLimit(), busy: busy)
     }
 
@@ -178,7 +191,7 @@ final class SelfWatch {
         }
         let slowest = refreshes.filter { now.timeIntervalSince($0.at) <= 300 }.max { $0.seconds < $1.seconds }
         return Footprint(cpuPercent: ((percent ?? 0) * 10).rounded() / 10,
-                         memoryMB: ((SystemProcess.stats(getpid())?.memoryGB ?? 0) * 1024).rounded(),
+                         memoryMB: ((SystemProcess.stats(HostCalls.processID)?.memoryGB ?? 0) * 1024).rounded(),
                          openFiles: Self.openFiles(), fileLimit: Self.fileLimit(),
                          slowestRefreshMs: slowest.map { ($0.seconds * 1000).rounded() }, slowestEngine: slowest?.engine,
                          notes: findings.map(\.title))

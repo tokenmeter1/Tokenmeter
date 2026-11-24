@@ -1,0 +1,92 @@
+# Installs Tokenmeter's service for this user on Windows and starts it at login. No administrator rights are
+# needed, and nothing is installed system-wide.
+#
+#   powershell -ExecutionPolicy Bypass -File Windows\install.ps1               install or update
+#   powershell -ExecutionPolicy Bypass -File Windows\install.ps1 -LocalOnly    other machines can't read it
+#   powershell -ExecutionPolicy Bypass -File Windows\install.ps1 -Uninstall    remove it, keeping the usage history
+#
+# The service is taken from a tokenmeter.exe next to this script, else from .build\release (Windows\build.ps1
+# builds it there). It goes to %LOCALAPPDATA%\Tokenmeter and answers on port 7733.
+param([switch]$LocalOnly, [switch]$Uninstall)
+$ErrorActionPreference = "Stop"
+
+$project = Split-Path -Parent $PSScriptRoot
+$folder = Join-Path $env:LOCALAPPDATA "Tokenmeter"
+$program = Join-Path $folder "tokenmeter.exe"
+$task = "Tokenmeter"
+$shortcut = Join-Path ([Environment]::GetFolderPath("Startup")) "Tokenmeter.lnk"
+
+function Stop-Service-Process {
+    Get-Process -Name tokenmeter -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $program } | Stop-Process -Force
+    Start-Sleep -Milliseconds 500
+}
+
+if ($Uninstall) {
+    Stop-Service-Process
+    & schtasks.exe /Delete /TN $task /F 2>$null | Out-Null
+    Remove-Item $shortcut -ErrorAction SilentlyContinue
+    Remove-Item $program -ErrorAction SilentlyContinue
+    Write-Host "Tokenmeter's service is removed. Its usage history is kept."
+    exit 0
+}
+
+$source = @((Join-Path $PSScriptRoot "tokenmeter.exe"), (Join-Path $project ".build\release\tokenmeter.exe")) |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $source) {
+    Write-Host "There is no tokenmeter.exe to install. Build it first: powershell -ExecutionPolicy Bypass -File Windows\build.ps1"
+    exit 1
+}
+
+New-Item -ItemType Directory -Force -Path $folder | Out-Null
+Stop-Service-Process
+Copy-Item $source $program -Force
+# The libraries a build leaves beside the program (Swift's own are found through PATH on a machine with Swift).
+Get-ChildItem (Split-Path -Parent $source) -Filter *.dll -ErrorAction SilentlyContinue | Copy-Item -Destination $folder -Force
+
+$arguments = if ($LocalOnly) { "serve" } else { "serve --network" }
+
+# Started at login by a scheduled task of this user; where the system won't let this user make one, by a
+# shortcut in the Startup folder instead.
+& schtasks.exe /Delete /TN $task /F 2>$null | Out-Null
+Remove-Item $shortcut -ErrorAction SilentlyContinue
+$made = $false
+try {
+    $action = New-ScheduledTaskAction -Execute $program -Argument $arguments -WorkingDirectory $folder
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+    Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -Force -ErrorAction Stop | Out-Null
+    $made = $true
+} catch {
+    $shell = New-Object -ComObject WScript.Shell
+    $link = $shell.CreateShortcut($shortcut)
+    $link.TargetPath = $program
+    $link.Arguments = $arguments
+    $link.WorkingDirectory = $folder
+    # Minimized, so its console stays out of the way.
+    $link.WindowStyle = 7
+    $link.Save()
+}
+
+if ($made) {
+    Start-ScheduledTask -TaskName $task
+} else {
+    Start-Process -FilePath $program -ArgumentList $arguments -WorkingDirectory $folder -WindowStyle Minimized
+}
+
+# Wait for it to answer.
+$answer = $null
+for ($try = 0; $try -lt 20 -and -not $answer; $try++) {
+    Start-Sleep -Milliseconds 500
+    try { $answer = Invoke-RestMethod -Uri "http://127.0.0.1:7733/status" -TimeoutSec 2 } catch { }
+}
+if ($answer) {
+    Write-Host "Tokenmeter's service $($answer.version) is running and starts when you log in."
+    if (-not $LocalOnly) {
+        Write-Host "Other machines can read it on port 7733. Windows may ask once whether to let it through the firewall: allow it on private networks."
+    }
+    Write-Host "See it with: `"$program`" status"
+} else {
+    Write-Host "The service is installed but didn't answer on port 7733. Start it by hand to see why:"
+    Write-Host "  `"$program`" $arguments"
+    exit 1
+}

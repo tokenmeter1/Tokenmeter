@@ -23,7 +23,7 @@ final class MachineReader: @unchecked Sendable {
     #if os(Linux)
     /// Paging, clocks, disks, fans and error counts (LinuxExtras.swift).
     private let extras = LinuxExtras()
-    #else
+    #elseif os(macOS)
     /// The pages swapped in and out and read back from disk as of the last read.
     private var pages: (swappedIn: Double, swappedOut: Double, readBack: Double, at: Date)?
     #endif
@@ -59,7 +59,7 @@ final class MachineReader: @unchecked Sendable {
         stats.thermals.fans = extras.fans(now: now)
         stats.disk?.drives = extras.drives(home: Self.home, now: now)
         stats.health = extras.health(now: now)
-        #else
+        #elseif os(macOS)
         paging(into: &stats.memory, now: now)
         // The clocks the cores and the graphics chip ran at, and the fans.
         if let clocks = MacClocks.shared.read() {
@@ -127,7 +127,7 @@ final class MachineReader: @unchecked Sendable {
                 if row.gpuPercent == nil { row.gpuPercent = clients.busy }
             }
             extras.process(pid, into: &row, now: now)
-            #else
+            #elseif os(macOS)
             MacProcessIO.shared.fill(pid, into: &row, now: now)
             #endif
             rows.append(row)
@@ -149,8 +149,10 @@ final class MachineReader: @unchecked Sendable {
         }
         ticks = current
         result.percent = result.cores.isEmpty ? 0 : result.cores.reduce(0, +) / Double(result.cores.count)
+        #if !os(Windows)
         var averages = [Double](repeating: 0, count: 3)
         if getloadavg(&averages, 3) == 3 { result.load = averages }
+        #endif
         if let p = fixed?.performanceCores, let e = fixed?.efficiencyCores, p + e == result.cores.count, e > 0 {
             result.kinds = Array(repeating: "E", count: e) + Array(repeating: "P", count: p)
         }
@@ -212,9 +214,13 @@ final class MachineReader: @unchecked Sendable {
             return (Double(free), Double(total))
         }
         #endif
+        #if os(Windows)
+        return WindowsCalls.diskSpace(path)
+        #else
         var info = statvfs()
         guard statvfs(path, &info) == 0 else { return nil }
         return (Double(info.f_bavail) * Double(info.f_frsize), Double(info.f_blocks) * Double(info.f_frsize))
+        #endif
     }
 
     #if os(macOS)
@@ -394,6 +400,47 @@ final class MachineReader: @unchecked Sendable {
         }
         return (received, sent)
     }
+    #elseif os(Windows)
+    // MARK: Windows
+
+    /// What Windows says without administrator rights or a driver: the processor's name and time, memory and
+    /// the home volume's space. The cores' own loads, temperatures, clocks, and the disks' and network's traffic
+    /// aren't read yet, so those figures are left out.
+    private static func fixedInfo() -> MachineStats.Info {
+        var info = MachineStats.Info()
+        info.chip = LinuxSystem.cpuName
+        info.os = ProcessInfo.processInfo.operatingSystemVersionString
+        info.cores = ProcessInfo.processInfo.processorCount
+        info.memoryTotalGB = SystemMemory.totalGB
+        info.bootedAt = Date(timeIntervalSinceNow: -ProcessInfo.processInfo.systemUptime)
+        return info
+    }
+
+    private static func battery() -> MachineStats.Battery? { nil }
+
+    /// Windows gives the processors' time as one sum here, so every core is given the average of them all.
+    private static func coreTicks() -> [(busy: Double, total: Double)] {
+        guard let time = WindowsCalls.processorTime() else { return [] }
+        let count = max(1, ProcessInfo.processInfo.processorCount)
+        let busy = time.busy / Double(count)
+        let total = (time.busy + time.idle) / Double(count)
+        return Array(repeating: (busy, total), count: count)
+    }
+
+    private static func clockMHz() -> Double? { nil }
+
+    private static func memory() -> MachineStats.Memory {
+        var result = MachineStats.Memory()
+        result.totalGB = SystemMemory.totalGB
+        result.usedGB = max(0, result.totalGB - SystemMemory.availableGB())
+        result.pressure = SystemMemory.pressure()
+        result.swapUsedGB = SystemMemory.swapUsedGB()
+        return result
+    }
+
+    private func thermals() -> MachineStats.Thermals { MachineStats.Thermals() }
+    private static func diskBytes() -> (read: Double, written: Double)? { nil }
+    private static func networkBytes() -> (received: Double, sent: Double)? { nil }
     #else
     // MARK: Linux
 

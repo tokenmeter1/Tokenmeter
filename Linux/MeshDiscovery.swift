@@ -2,7 +2,7 @@
 import Foundation
 #if canImport(Glibc)
 import Glibc
-#else
+#elseif canImport(Darwin)
 import Darwin
 #endif
 
@@ -116,40 +116,11 @@ final class MeshDiscovery: @unchecked Sendable {
     }
 
     @MainActor private func open() -> Bool {
-        #if canImport(Glibc)
-        let datagram = Int32(SOCK_DGRAM.rawValue)
-        #else
-        let datagram = SOCK_DGRAM
-        #endif
-        let socket = socket(AF_INET, datagram, 0)
+        let made = SocketCalls.groupSocket(port: MeshDNS.port)
+        let socket = made.fd
         guard socket >= 0 else {
-            problem = "Other machines can't be found by themselves: " + String(cString: strerror(errno)) + "."
-            return false
-        }
-        var on: Int32 = 1
-        // The port is shared with the machine's own mDNS program.
-        setsockopt(socket, SOL_SOCKET, SO_REUSEADDR, &on, socklen_t(MemoryLayout<Int32>.size))
-        setsockopt(socket, SOL_SOCKET, SO_REUSEPORT, &on, socklen_t(MemoryLayout<Int32>.size))
-        var hops: UInt8 = 255
-        setsockopt(socket, Int32(IPPROTO_IP), IP_MULTICAST_TTL, &hops, socklen_t(MemoryLayout<UInt8>.size))
-        var loop: UInt8 = 1
-        setsockopt(socket, Int32(IPPROTO_IP), IP_MULTICAST_LOOP, &loop, socklen_t(MemoryLayout<UInt8>.size))
-        // The reader looks up every few seconds to see whether it should stop.
-        var wait = timeval(tv_sec: 5, tv_usec: 0)
-        setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
-        var address = sockaddr_in()
-        #if canImport(Darwin)
-        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        #endif
-        address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = in_port_t(MeshDNS.port).bigEndian
-        address.sin_addr.s_addr = INADDR_ANY
-        let bound = withUnsafePointer(to: &address) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(socket, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
-        }
-        guard bound == 0 else {
-            problem = "Other machines can't be found by themselves: port \(MeshDNS.port) can't be shared (" + String(cString: strerror(errno)) + ")."
-            _ = systemClose(socket)
+            // The port is shared with the machine's own mDNS program, where that program lets it be.
+            problem = "Other machines can't be found by themselves: port \(MeshDNS.port) can't be shared (" + SocketCalls.errorText(made.code) + ")."
             return false
         }
         problem = nil
@@ -174,15 +145,7 @@ final class MeshDiscovery: @unchecked Sendable {
         announcement = nil
         joined = []
         lock.unlock()
-        if socket >= 0 { _ = systemClose(socket) }
-    }
-
-    private func systemClose(_ socket: Int32) -> Int32 {
-        #if canImport(Glibc)
-        return Glibc.close(socket)
-        #else
-        return Darwin.close(socket)
-        #endif
+        if socket >= 0 { SocketCalls.close(socket) }
     }
 
     /// Listens to the group on each of this machine's addresses, as they come and go.
@@ -193,12 +156,7 @@ final class MeshDiscovery: @unchecked Sendable {
         joined.formUnion(fresh)
         lock.unlock()
         guard socket >= 0 else { return }
-        for address in fresh {
-            var request = ip_mreq()
-            inet_pton(AF_INET, MeshDNS.group, &request.imr_multiaddr)
-            inet_pton(AF_INET, address, &request.imr_interface)
-            setsockopt(socket, Int32(IPPROTO_IP), IP_ADD_MEMBERSHIP, &request, socklen_t(MemoryLayout<ip_mreq>.size))
-        }
+        for address in fresh { SocketCalls.join(socket, group: MeshDNS.group, on: address) }
     }
 
     /// One message to the group, out of each of this machine's addresses.
@@ -206,23 +164,7 @@ final class MeshDiscovery: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard fd >= 0 else { return }
-        var group = sockaddr_in()
-        #if canImport(Darwin)
-        group.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        #endif
-        group.sin_family = sa_family_t(AF_INET)
-        group.sin_port = in_port_t(MeshDNS.port).bigEndian
-        inet_pton(AF_INET, MeshDNS.group, &group.sin_addr)
-        for address in addresses {
-            var from = in_addr()
-            guard inet_pton(AF_INET, address, &from) == 1 else { continue }
-            setsockopt(fd, Int32(IPPROTO_IP), IP_MULTICAST_IF, &from, socklen_t(MemoryLayout<in_addr>.size))
-            _ = withUnsafePointer(to: &group) { pointer in
-                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    sendto(fd, message, message.count, SocketCalls.noSignal, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-                }
-            }
-        }
+        for address in addresses { SocketCalls.send(fd, message, group: MeshDNS.group, port: MeshDNS.port, from: address) }
     }
 
     /// The reader's thread: answers questions about this service, and passes on what other services announce.
@@ -234,24 +176,19 @@ final class MeshDiscovery: @unchecked Sendable {
             let current = opened, open = fd >= 0
             lock.unlock()
             guard open, current == number else { return }
-            var from = sockaddr_in()
-            var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-            let count = withUnsafeMutablePointer(to: &from) { pointer in
-                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(socket, &buffer, buffer.count, 0, $0, &length) }
+            let count: Int, source: String
+            switch SocketCalls.receive(socket, from: &buffer) {
+            case .message(let length, let sender): (count, source) = (length, sender)
+            case .nothing: continue
+            case .over: return
             }
-            guard count > 12 else {
-                if count < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR { return }
-                continue
-            }
+            guard count > 12 else { continue }
             let bytes = Array(buffer[0..<count])
             // Most of what passes is other programs' business: only what names a service is read at all.
             let response = bytes[2] & 0x80 != 0
             guard Self.contains(bytes, marker) || (!response && Self.contains(bytes, Array("_services".utf8))) else { continue }
             guard let message = MeshDNS.parse(bytes) else { continue }
             if message.response {
-                var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
-                inet_ntop(AF_INET, &from.sin_addr, &text, socklen_t(INET_ADDRSTRLEN))
-                let source = String(cString: text)
                 let (machines, gone) = MeshDNS.found(in: message, from: source, now: Date().timeIntervalSince1970)
                 guard !machines.isEmpty || !gone.isEmpty else { continue }
                 Task { @MainActor [weak self] in self?.heard(machines, gone: gone) }

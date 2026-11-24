@@ -372,17 +372,9 @@ enum AgentNetwork {
     /// Addresses another machine may reach this one at: its network addresses (a VM's bridge among them), then its name.
     static func addresses() -> [String] {
         var found: [String] = []
-        var list: UnsafeMutablePointer<ifaddrs>?
-        if getifaddrs(&list) == 0, let first = list {
-            defer { freeifaddrs(list) }
-            for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
-                guard let address = entry.pointee.ifa_addr, Int32(address.pointee.sa_family) == AF_INET else { continue }
-                var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                if getnameinfo(address, socklen_t(MemoryLayout<sockaddr_in>.size), &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 {
-                    let text = String(cString: buffer)
-                    if !text.hasPrefix("127.") && !text.hasPrefix("169.254.") && !found.contains(text) { found.append(text) }
-                }
-            }
+        for address in HostCalls.addresses() where !address.isV6 {
+            let text = address.text
+            if !text.hasPrefix("127.") && !text.hasPrefix("169.254.") && !found.contains(text) { found.append(text) }
         }
         // Wi-Fi and Ethernet's private ranges first; a VM bridge or Docker's network after.
         func rank(_ address: String) -> Int {
@@ -392,9 +384,8 @@ enum AgentNetwork {
             return 2
         }
         found.sort { (rank($0), $0) < (rank($1), $1) }
-        var nameBuffer = [CChar](repeating: 0, count: 256)
-        if gethostname(&nameBuffer, nameBuffer.count) == 0 {
-            let name = String(cString: nameBuffer)
+        let name = HostCalls.hostName()
+        if !name.isEmpty {
             let short = name.split(separator: ".").first.map(String.init) ?? name
             #if os(macOS)
             if !short.isEmpty { found.append(short + ".local") }

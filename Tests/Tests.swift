@@ -45,6 +45,7 @@ enum Tests {
         pace()
         ports()
         portProblems()
+        windowsReaders()
         emptyPages()
         journal()
         saver()

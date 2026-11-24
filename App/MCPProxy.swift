@@ -251,7 +251,7 @@ final class MCPProxyStore: ObservableObject {
 
     private func save() {
         if let data = try? JSONEncoder().encode(routes) { Prefs.defaults.set(data, forKey: Self.key) }
-        #if os(Linux)
+        #if os(Linux) || os(Windows)
         Prefs.defaults.synchronize()
         #endif
     }

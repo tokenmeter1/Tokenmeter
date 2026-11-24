@@ -82,8 +82,14 @@ enum MCPWrap {
             return 64
         }
         let process = Process()
+        #if os(Windows)
+        // The command is found the way a console would find it (npx is npx.cmd there).
+        process.executableURL = URL(fileURLWithPath: LinuxSystem.command("cmd.exe"))
+        process.arguments = ["/d", "/c"] + asked.command
+        #else
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = asked.command
+        #endif
         let toServer = Pipe(), fromServer = Pipe()
         process.standardInput = toServer
         process.standardOutput = fromServer
@@ -93,6 +99,7 @@ enum MCPWrap {
             return 127
         }
         // The agent stopping this stops the server too.
+        #if !os(Windows)
         signal(SIGPIPE, SIG_IGN)
         for number in [SIGTERM, SIGINT, SIGHUP] {
             signal(number, SIG_IGN)
@@ -101,6 +108,7 @@ enum MCPWrap {
             source.resume()
             sources.append(source)
         }
+        #endif
 
         let watch = Watch()
         let outlet = Outlet.current()
@@ -159,5 +167,7 @@ enum MCPWrap {
         }
     }
 
+    #if !os(Windows)
     nonisolated(unsafe) private static var sources: [DispatchSourceSignal] = []
+    #endif
 }
