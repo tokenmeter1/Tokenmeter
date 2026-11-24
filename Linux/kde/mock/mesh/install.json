@@ -13,7 +13,7 @@
   "jobs": [
     {"id": "1", "target": "spark", "state": "running", "problem": "", "log": "", "steps": [
       {"title": "Connecting to spark", "state": "done", "detail": "linux-aarch64"},
-      {"title": "Finding the service for it", "state": "done", "detail": "tokenmeter-service-0.8.5-linux-aarch64.tar.gz"},
+      {"title": "Finding the service for it", "state": "done", "detail": "tokenmeter-service-0.8.6-linux-aarch64.tar.gz"},
       {"title": "Copying the service", "state": "running", "detail": ""},
       {"title": "Installing it there", "state": "waiting", "detail": ""},
       {"title": "Adding it to the mesh", "state": "waiting", "detail": ""}
