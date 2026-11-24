@@ -112,6 +112,9 @@ struct MeshSync: Codable, Sendable {
     var members: [MeshMember]
     var requests: [MeshRequest]
     var reach: [String: Int]
+    /// The mesh's update settings as this machine has them (`Updates.Settings`); the later change wins. Missing
+    /// from a Tokenmeter of before 0.8.0.
+    var settings: Updates.Settings? = nil
 }
 
 /// Everything a machine keeps about its mesh.
@@ -357,6 +360,9 @@ final class MeshStore: ObservableObject {
 
     /// Called when a machine newly asks to join, for a notification.
     var onRequest: ((MeshRequest) -> Void)?
+    /// The mesh's update settings: what this machine has, and what a member sent (`UpdateStore`).
+    var settings: (() -> Updates.Settings?)?
+    var onSettings: ((Updates.Settings?) -> Void)?
     /// For checks only: "host:port" addresses that count as unreachable from here (TOKENMETER_MESH_BLOCK, comma separated).
     nonisolated static let blocked: Set<String> = Set((ProcessInfo.processInfo.environment["TOKENMETER_MESH_BLOCK"] ?? "")
         .split(separator: ",").map { MeshLogic.normal(String($0)).lowercased() })
@@ -671,6 +677,7 @@ final class MeshStore: ObservableObject {
     /// A member's lists arrive (it asked, or answered): they are merged into this machine's.
     func take(_ sync: MeshSync, from id: String?) {
         let now = Date().timeIntervalSince1970
+        if id != nil { onSettings?(sync.settings) }
         let merged = MeshLogic.merge(sync.members, into: state.members, me: state.machineID)
         var changed = merged.changed
         state.members = merged.members
@@ -708,7 +715,8 @@ final class MeshStore: ObservableObject {
         let now = Date()
         let direct = Set(lastDirect.filter { now.timeIntervalSince($0.value) < MeshLogic.reachedFor }.keys)
         return MeshSync(members: state.members, requests: state.requests,
-                        reach: MeshLogic.reach(direct: direct, reported: state.reported, me: state.machineID))
+                        reach: MeshLogic.reach(direct: direct, reported: state.reported, me: state.machineID),
+                        settings: settings?())
     }
 
     /// The member that signed a request, if its signature holds.

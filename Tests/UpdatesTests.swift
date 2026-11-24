@@ -1,0 +1,73 @@
+import Foundation
+
+/// Updates: when a machine looks, what it takes among what is offered, and whether a package fits.
+extension Tests {
+    static func updates() {
+        typealias Offer = Updates.Offer
+        let day = 86_400.0
+        expect(!Updates.due(last: 0, now: 1e9, check: .off), "switched off, a machine never looks by itself")
+        expect(Updates.due(last: 0, now: 1e9, check: .daily), "a machine that never looked is due")
+        expect(!Updates.due(last: 1e9 - day + 60, now: 1e9, check: .daily) && Updates.due(last: 1e9 - day, now: 1e9, check: .daily), "daily means a day apart")
+        expect(!Updates.due(last: 1e9 - day - 60, now: 1e9, check: .twoDays) && Updates.due(last: 1e9 - 2 * day, now: 1e9, check: .twoDays), "every two days")
+        expect(Updates.due(last: 2e9, now: 1e9, check: .daily), "a last look in the future (a clock set back) doesn't stop the looking")
+
+        let settings = Updates.Settings()
+        expect(settings.check == .daily && settings.source == .both && settings.action == .download, "the defaults: daily, both, download and tell")
+        var theirs = settings
+        theirs.action = .install
+        theirs.changed = 50
+        equal(Updates.later(theirs, than: settings), theirs, "a member's later change is taken")
+        var mine = settings
+        mine.check = .off
+        mine.changed = 60
+        expect(Updates.later(theirs, than: mine) == nil && Updates.later(nil, than: mine) == nil, "an earlier change, or none from an old Tokenmeter, changes nothing")
+        let old = try? JSONDecoder().decode(Updates.Settings.self, from: Data(#"{"check": "weekly", "action": "install", "changed": 7}"#.utf8))
+        expect(old?.check == .daily && old?.action == .install && old?.source == .both && old?.changed == 7, "a value this version doesn't know reads as the default")
+        expect(Updates.Source.folder.folder && !Updates.Source.folder.releases && Updates.Source.both.releases && !Updates.Source.releases.folder, "where a machine looks")
+
+        let github = #"{"tag_name": "v0.8.1", "draft": false, "prerelease": false, "assets": [{"name": "tokenmeter-service-0.8.1-linux-aarch64.tar.gz", "browser_download_url": "https://example.com/a.tar.gz"}, {"name": "tokenmeter-service-0.8.1-linux-aarch64.tar.gz.sha256", "browser_download_url": "https://example.com/a.sha256"}, {"name": "Tokenmeter-0.8.1.dmg", "browser_download_url": "https://example.com/t.dmg"}, {"name": "x", "browser_download_url": "ftp://example.com/x"}]}"#
+        let release = Updates.release(json: Data(github.utf8))
+        expect(release?.version == "0.8.1" && release?.assets.count == 3, "a release's version and its downloads")
+        expect(Updates.release(json: Data(#"{"tag_name": "v0.9.0", "prerelease": true}"#.utf8)) == nil && Updates.release(json: Data(#"{"message": "Not Found"}"#.utf8)) == nil
+               && Updates.release(json: Data(#"{"tag_name": "nightly"}"#.utf8)) == nil, "a prerelease, a missing release or a tag that is no version offers nothing")
+        if let release {
+            equal(Updates.offer(from: release, platform: "linux-aarch64"),
+                  Offer(version: "0.8.1", origin: .release(url: "https://example.com/a.tar.gz", checksumURL: "https://example.com/a.sha256")), "the release's package for a platform, with its checksum")
+            expect(Updates.offer(from: release, platform: "macos-arm64") == nil, "a release without a package for this platform offers nothing")
+        }
+
+        let folder = Offer(version: "0.8.1", origin: .file("/u/tokenmeter-service-0.8.1-linux-x86_64.tar.gz"))
+        let member = Offer(version: "0.8.1", origin: .member(address: "studio:7733", name: "studio"))
+        let download = Offer(version: "0.8.1", origin: .release(url: "https://example.com/a", checksumURL: nil))
+        let newest = Offer(version: "0.8.2", origin: .release(url: "https://example.com/b", checksumURL: nil))
+        equal(Updates.best([download, member, folder], current: "0.8.0"), folder, "of one version, the file here is taken before a member's and a download")
+        equal(Updates.best([download, member], current: "0.8.0"), member, "and a member's before a download")
+        equal(Updates.best([folder, member, newest], current: "0.8.0"), newest, "the latest version wins wherever it is")
+        expect(Updates.best([folder, member], current: "0.8.1") == nil && Updates.best([folder], current: "0.9.0") == nil && Updates.best([], current: "0.8.0") == nil,
+               "nothing is taken that isn't later than what runs")
+        equal(folder.from, "the updates folder", "where an offer is from, for a person")
+        equal(member.from, "studio", "a member by its name")
+
+        equal(Updates.checksum(file: "AB12" + String(repeating: "0", count: 60) + "  tokenmeter-service-0.8.1-linux-x86_64.tar.gz\n"), "ab12" + String(repeating: "0", count: 60), "a checksum file's sum")
+        expect(Updates.checksum(file: "<html>Not Found</html>") == nil && Updates.checksum(file: "") == nil, "anything else is no checksum")
+
+        let manifest = ServicePackage.Manifest(name: "tokenmeter-service", version: "0.8.1", os: "linux", arch: "x86_64", sha256: "AA")
+        func problem(_ m: ServicePackage.Manifest?, sum: String = "aa", expected: String = "0.8.1", platform: String = "linux-x86_64", current: String = "0.8.0", back: Bool = false) -> String? {
+            Updates.problem(manifest: m, programSum: sum, expected: expected, platform: platform, current: current, goingBack: back)
+        }
+        expect(problem(manifest) == nil, "a package that is what it says fits")
+        expect(problem(nil) != nil, "a package without a manifest doesn't")
+        expect(problem(manifest, platform: "linux-aarch64")?.contains("linux-x86_64") == true, "nor one for another platform")
+        expect(problem(manifest, expected: "0.8.2") != nil, "nor one of another version than was offered")
+        expect(problem(manifest, current: "0.8.1") != nil && problem(manifest, current: "0.9.0") != nil, "nor one that isn't later than what runs")
+        expect(problem(manifest, current: "0.9.0", back: true) == nil, "going back takes an earlier one")
+        expect(problem(manifest, sum: "bb") != nil && problem(manifest, sum: "") != nil, "nor one whose program isn't the one its manifest names")
+
+        equal(Updates.standing(of: "0.8.0", against: "0.8.1"), "older", "a member behind")
+        equal(Updates.standing(of: "0.8.1", against: "0.8.1"), "current", "a member up to date")
+        equal(Updates.standing(of: "0.9.0", against: "0.8.1"), "newer", "a member ahead")
+
+        let sync = try? JSONDecoder().decode(MeshSync.self, from: Data(#"{"members": [], "requests": [], "reach": {}}"#.utf8))
+        expect(sync != nil && sync?.settings == nil, "the lists of a Tokenmeter from before updates still read")
+    }
+}

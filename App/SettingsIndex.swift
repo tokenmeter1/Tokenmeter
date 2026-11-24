@@ -64,6 +64,7 @@ enum SettingsIndex {
         if mac { add("menubar", .general, "Show Speed in the Menu Bar", "tokens per second gauge menu bar") }
         add("text", .general, "Text Size and Contrast", "font bigger smaller larger small large readable legibility contrast accessibility")
         add("history", .general, "Keep Machine History", "days memory swap heat power processor requests")
+        add("updates", .general, "Updates", "update new version release check download install every machine mesh upgrade go back rollback updates folder")
         add("alerts", .alerts, "Alerts", "notifications notify server stops memory pressure swap hot throttles disk full machine offline insights forecasts")
         add("status", .machines, "Status Endpoint", "keep this machine to itself metrics prometheus json let other machines read address port network")
         add("machines", .machines, "Other Machines", "add machine fleet remote computer mesh page")

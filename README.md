@@ -6,11 +6,19 @@ Tokenmeter watches the LLM servers on your computer (Kapitsa, oMLX, MTPLX, Splas
 
 It also hears from your coding agents (oh-my-pi, Claude Code, Codex, GitHub Copilot CLI, Mistral Vibe, Pi, OpenCode, OpenClaw, Hermes Agent, DeepSeek Harness), so each request is counted under the agent that made it.
 
-It runs on **macOS** (menu bar app) and **Linux** (KDE app and Plasma widget).
+Tokenmeter's service runs on every machine you want to see, and the services that belong together form a **mesh**: the window you open on any one of them shows them all. Machines on the same network find each other, a new one is installed over SSH from one that has it, and updates pass from machine to machine.
+
+It runs on **macOS** (menu bar app) and **Linux** (KDE app and Plasma widget). A machine without a desktop, such as an inference server or an NVIDIA DGX Spark, runs the service alone.
 
 ![Tokenmeter's Monitor on a Mac](docs/images/mac-monitor.png)
 
 ## What you get
+
+### Welcome
+
+A new install opens on Welcome, which says what goes where and walks you through the rest: this machine, your other machines, who is calling, and alerts. Each step ticks itself off, and the page leaves the sidebar once all five are done.
+
+![Welcome](docs/images/linux-welcome.png)
 
 ### Monitor
 
@@ -22,13 +30,15 @@ Every server's speed, requests, memory and cache, with live charts.
 
 What Tokenmeter notices on its own: each model against its own normal, what the engines report, forecasts of memory and queues running out (scored afterwards, so you can see how often they hold), a history of every restart, new version and model change, and how much of each engine it can actually see, with the steps that would show more. Every figure carries a dot for how it is known: reported, timed, calculated, inferred or declared.
 
+![Insights](docs/images/linux-insights.png)
+
 ![Insights forecasts](docs/images/linux-insights-forecasts.png)
 
 ![Insights visibility](docs/images/linux-insights-visibility.png)
 
 ### Usage
 
-Every token counted by day, model and app, and what it would have cost in the cloud.
+Every token counted by day, model and app, on this computer and the machines of its mesh, and what it would have cost in the cloud.
 
 ![Usage](docs/images/linux-usage.png)
 
@@ -40,7 +50,7 @@ Each of your machines' power, CPU and GPU, memory, temperatures, disk, and the e
 
 ### Why Is It Slow?
 
-Plain findings on what is slowing your models down and one thing to try, with **Explain** to have a local model put them in plain words.
+Plain findings on what is slowing your models down and one thing to try, with **Explain** to have a local model put them in plain words, and **Test in Tuning Lab** to try a finding's fix.
 
 ![Why Is It Slow?](docs/images/linux-doctor.png)
 
@@ -64,7 +74,7 @@ A coding agent's session as a story: model time, tool time, waiting for you, and
 
 ### Tuning Lab
 
-The same batch test before and after you change a server setting, with suggestions and best profiles.
+The same batch test before and after you change a server setting, on this machine's servers or another machine's, with suggestions and best profiles.
 
 ![Tuning Lab](docs/images/linux-tuning-lab.png)
 
@@ -108,13 +118,13 @@ The bar under the room replays the last 24 hours.
 
 ![Replaying the Machine Room](docs/images/linux-machine-room-replay.png)
 
-Drag a building or a connected machine onto another and the two trade places.
+Drag a building or a machine onto another and the two trade places.
 
 ![Dragging a building onto another](docs/images/linux-machine-room-layout.png)
 
 ### Gizmo
 
-An android mascot, the same one that walks the Machine Room, that turns your token use into stars, levels, missions, streaks and a wardrobe. It is the same Gizmo on all your connected machines.
+An android mascot, the same one that walks the Machine Room, that turns your token use into stars, levels, missions, streaks and a wardrobe. It is the same Gizmo on every machine of your mesh.
 
 ![Gizmo](docs/images/linux-gizmo.png)
 
@@ -124,9 +134,28 @@ It also earns titles for working well, and your machines play each other for a w
 
 ### Engines
 
-Add servers on other ports or other machines, and see the engines your other machines run.
+Add servers on other ports or other machines, and see the engines the other machines of your mesh run.
 
 ![Engines](docs/images/linux-engines.png)
+
+### Mesh
+
+The machines that belong together, on one page. Every machine of a mesh knows all the others, so each one shows them all, with their usage history, findings and Machine Room recordings, and a machine that joins one member has joined them all.
+
+- **Found on This Network.** Services on the same local network announce themselves and are listed with an Add button. Tokenmeter only announces and listens: it never tries addresses to see what answers and scans no ports. A machine on another network or over a VPN is added by its address, once.
+- **Allow, once.** A machine that asks to join shows on every member, and one click on any of them lets it in everywhere. Not Now and Ignore can both be undone.
+- **Install on Another Machine.** Give it what you would give `ssh` (`user@machine`, or a name from your SSH configuration) and the service is copied there, installed and added to the mesh. Where SSH can't get in, one line pasted on the other machine does the same.
+- **Machines that can't reach each other** are read through a member that reaches both.
+
+Members carry a key each and sign what they ask each other. Nothing is encrypted, so keep the port (7733) inside your own network or a VPN. [More about the mesh →](docs/wiki/Mesh.md)
+
+![Mesh](docs/images/linux-mesh.png)
+
+### Updates
+
+The service updates itself, and the mesh passes updates along. A machine takes a later version from its updates folder (`~/.tokenmeter/updates`, for service packages you built or downloaded), from another member that has one, or from the project's releases, so one machine with a way out, or one folder with the packages in it, is enough for the whole mesh. Under **Settings › General › Updates** you choose how often to look (never, every day, every two days), where, and what to do with a find: tell you, download it and tell you (the default), or install it. **Install on Every Machine** updates the whole mesh from one window, each machine's package is checked before it is installed, and **Go Back** returns to the program that ran before. Only the service is updated this way; the window keeps its own download. [More →](docs/wiki/Mesh.md#updating-the-machines)
+
+![Settings, with the mesh's updates](docs/images/linux-settings.png)
 
 ### Menu bar and widget
 
@@ -136,7 +165,11 @@ Always one click away, in the Mac menu bar or the Linux notification area (an ic
 
 ![Plasma widget on Linux](docs/images/linux-widget.png)
 
-### Coding agents
+### Agents
+
+The **Agents** page lists the coding agents on this computer, connects one with a button, and shows the ones reporting from a Docker container, a VM or another computer.
+
+![Agents](docs/images/linux-agents.png)
 
 A coding agent can report every request it makes, so Tokenmeter knows which agent asked, how long the first token took, and the agent's tasks, tools, retries and compaction for the Sessions page. Reporters are included for **oh-my-pi, Claude Code, Codex, GitHub Copilot CLI, Mistral Vibe, Pi, OpenCode, OpenClaw, Hermes Agent and DeepSeek Harness**, and any other agent or script can report in the same format. [What each one sends →](docs/wiki/Coding-Agents.md)
 
@@ -156,7 +189,7 @@ Linux/install.sh
 
 [Step by step for Fedora, Arch, Ubuntu and others →](docs/wiki/Install-Linux.md)
 
-**NVIDIA DGX Spark** and other machines without a desktop: `install.sh --service-only` runs the service alone, and your Mac or PC shows it as another machine. [More →](docs/wiki/DGX-Spark.md)
+**NVIDIA DGX Spark** and other machines without a desktop: `install.sh --service-only` runs the service alone, and your Mac or PC shows it as another machine of its mesh. A machine that already runs Tokenmeter can also install it there for you over SSH, from its Mesh page or with `tokenmeter mesh install user@machine`. [More →](docs/wiki/DGX-Spark.md)
 
 **Intel Arc** cards and the Arc graphics in Core Ultra processors are read on Linux, next to NVIDIA and AMD: clock, power, what holds the card back, and each server's share of it. It is untested on real cards, so reports are welcome. [More →](docs/wiki/Intel-Arc.md)
 
@@ -164,8 +197,10 @@ Linux/install.sh
 
 1. Start your model server as usual (`llama-server`, `ollama serve`, `kapitsa serve`, LM Studio…).
 2. Open Tokenmeter. Servers on their usual ports show up by themselves.
-3. Server on another port or another machine? Add it under **Engines**. [How →](docs/wiki/Engines.md)
-4. The window opens on **Welcome**, which says what goes where and walks you through the rest: this machine, your other machines, who is calling, and alerts. Press **⌘K** (Ctrl K on Linux) to jump to any model, machine, page or setting.
+3. Server on another port? Add it under **Engines**. [How →](docs/wiki/Engines.md)
+4. More than one machine? Install Tokenmeter on each, or let the first one install the others from its **Mesh** page. Machines on the same network show there as found: press Add, and each window shows them all. [How →](docs/wiki/Mesh.md)
+5. Connect your coding agents on the **Agents** page, so each request is counted under the agent that made it.
+6. The window opens on **Welcome**, which walks you through all of this. Press **⌘K** (Ctrl K on Linux) to jump to any model, machine, page or setting.
 
 ## Learn more
 
@@ -179,7 +214,7 @@ The [wiki](docs/wiki/Home.md) has everything else:
 
 ## Privacy
 
-Everything stays on your computer, unless you switch on sharing with another of your machines. Apart from the servers it watches, Tokenmeter makes one request: once a day it downloads OpenRouter's public price list for the cloud-cost comparison. No accounts, no telemetry, and prompts and replies are never stored.
+Everything stays on your computers. The machines of a mesh read each other's figures, usage history and recordings; a machine outside it can read only the live figures, and nothing at all once you switch **Keep This Machine to Itself** on. Apart from the servers it watches and the machines of its mesh, Tokenmeter makes two requests, each once a day: it downloads OpenRouter's public price list for the cloud-cost comparison, and it asks the project's releases on GitHub whether there is a later version, which you can switch off under Settings › General › Updates. On your local network the service announces itself so your other machines can find it, and that can be switched off too. Tokenmeter only reads traffic that already flows and never sends anything to measure the network. No accounts, no telemetry, and prompts and replies are never stored.
 
 ## License
 

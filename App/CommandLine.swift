@@ -16,7 +16,7 @@ import FoundationNetworking
 ///
 /// `--host <name>` asks another machine's Tokenmeter and `--port <n>` another port.
 enum CommandLineTool {
-    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "version", "--version", "help", "--help", "-h"]
+    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "version", "--version", "help", "--help", "-h"]
 
     /// Whether these arguments are a command rather than a normal launch of the app.
     static func handles(_ arguments: [String]) -> Bool {
@@ -35,6 +35,9 @@ enum CommandLineTool {
       mesh allow <name>      let a machine that asks in      mesh not-now <name>   ask me later
       mesh ignore <name>     put its request away            mesh remove <name>    take a member out
       mesh add <address>     add the machine at an address   join <address>        ask the mesh there to let this one in
+      update                 this machine's version, a later one if there is, and the mesh's machines
+      update check           look for a later version now     update install [--all]   install it here, or on every machine
+      update back            go back to the version before    update set <check|source|action> <value>
       mesh install <user@machine>   put Tokenmeter's service on another machine over SSH and add it
       mesh install           the machines known here           mesh offer   a command to paste on the other machine
 
@@ -51,7 +54,8 @@ enum CommandLineTool {
         var words: [String] = []
         while index < arguments.count {
             switch arguments[index] {
-            case let word where (command == "mesh" || command == "join") && !word.hasPrefix("--"): words.append(word)
+            case let word where (command == "mesh" || command == "join" || command == "update") && !word.hasPrefix("--"): words.append(word)
+            case "--all" where command == "update": words.append("--all")
             case "--json": json = true
             case "--host" where index + 1 < arguments.count: index += 1; host = arguments[index]
             case "--port" where index + 1 < arguments.count:
@@ -64,6 +68,7 @@ enum CommandLineTool {
         }
         if command == "mcp" { return MCPBridge(port: port).run() }
         if command == "mesh" || command == "join" { return mesh(command == "join" ? ["join"] + words : words, host: host, port: port, json: json) }
+        if command == "update" { return update(words, host: host, port: port, json: json) }
         let path = command == "metrics" ? "/metrics" : "/status"
         guard let data = fetch(host: host, port: port, path: path) else {
             return fail("No answer from Tokenmeter at \(host):\(port). Is it running, with the status endpoint switched on in Settings › General?")
@@ -106,6 +111,131 @@ enum CommandLineTool {
         guard let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return fail("The answer couldn't be read.") }
         print(meshText(answer), terminator: "")
         return 0
+    }
+
+    /// `tokenmeter update …`: shows how this machine and its mesh stand to the latest version, looks for one,
+    /// installs it here or on every machine, goes back, or changes the mesh's update settings.
+    private static func update(_ words: [String], host: String, port: Int, json: Bool) -> Int32 {
+        func read(_ body: [String: Any]?) -> (answer: [String: Any]?, raw: Data?, problem: String?) {
+            let (code, data) = send(host: host, port: port, path: "/updates", body: body.flatMap { try? JSONSerialization.data(withJSONObject: $0) })
+            guard let data, code != 0 else { return (nil, nil, "No answer from Tokenmeter at \(host):\(port). Is its service running?") }
+            guard code == 200 else {
+                return (nil, nil, code == 404 ? "The Tokenmeter at \(host):\(port) is from before updates through the mesh."
+                                             : String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any], data, nil)
+        }
+        var body: [String: Any]?
+        let all = words.contains("--all")
+        let words = words.filter { $0 != "--all" }
+        switch words.first {
+        case nil, "status": break
+        case "check": body = ["check": true]
+        case "download": body = ["download": true]
+        case "install": body = ["install": all ? "all" : "here"]
+        case "back": body = ["back": true]
+        case "set":
+            let keys = ["check": "updateCheck", "source": "updateSource", "action": "updateAction"]
+            guard words.count == 3, let key = keys[words[1]] else {
+                return fail("Say what and how: tokenmeter update set check off|daily|twoDays, source releases|folder|both, or action tell|download|install.")
+            }
+            body = [key: words[2]]
+        default:
+            return fail("tokenmeter update takes check, download, install [--all], back or set.")
+        }
+        guard words.count <= (words.first == "set" ? 3 : 1) else { return fail("tokenmeter update \(words[0]) takes nothing more.") }
+        let installing = words.first == "install"
+        let asked = words.first == "install" || words.first == "back" ? read(nil).answer?["version"] as? String : nil
+        if installing {
+            // Looked first, so what is installed is the latest there is.
+            _ = read(["check": true])
+            for _ in 0..<240 {
+                Thread.sleep(forTimeInterval: 0.5)
+                guard let state = read(nil).answer?["state"] as? String, state == "checking" else { break }
+            }
+        }
+        var result = read(body)
+        // The service stops answering for a moment while the new program takes its place.
+        guard var answer = result.answer else {
+            if asked != nil, result.problem?.hasPrefix("No answer") == true { result = (["state": "installing"], nil, nil) } else { return fail(result.problem ?? "The answer couldn't be read.") }
+            return follow(asked: asked, installing: installing, all: all, read: { read(nil).answer })
+        }
+        // Looking, fetching and installing take a while: the answer is read again until they are through.
+        if ["check", "download"].contains(words.first ?? "") {
+            for _ in 0..<240 where ["checking", "downloading"].contains(answer["state"] as? String ?? "") {
+                Thread.sleep(forTimeInterval: 0.5)
+                guard let next = read(nil).answer else { break }
+                answer = next
+            }
+        }
+        if asked != nil { return follow(asked: asked, installing: installing, all: all, read: { read(nil).answer }) }
+        if json {
+            print(String(decoding: (try? JSONSerialization.data(withJSONObject: answer, options: [.sortedKeys])) ?? Data(), as: UTF8.self))
+            return 0
+        }
+        print(updateText(answer), terminator: "")
+        return 0
+    }
+
+    /// After `update install` or `update back`: waits for the service to come back as another version, or to say
+    /// what stopped it.
+    private static func follow(asked: String?, installing: Bool, all: Bool, read: () -> [String: Any]?) -> Int32 {
+        for _ in 0..<360 {
+            Thread.sleep(forTimeInterval: 0.5)
+            guard let answer = read() else { continue }
+            let version = answer["version"] as? String ?? "", state = answer["state"] as? String ?? ""
+            if version != asked, !version.isEmpty {
+                print(installing ? "Tokenmeter \(version) is installed and running here." : "Back on Tokenmeter \(version).")
+                if all { print("The other machines of the mesh were told to install it; tokenmeter update shows how they stand.") }
+                return 0
+            }
+            if ["installing", "downloading", "checking"].contains(state) { continue }
+            let problem = answer["problem"] as? String ?? ""
+            if !problem.isEmpty { return fail(problem) }
+            if all, installing, (answer["available"] as? String ?? "").isEmpty {
+                print("This machine is up to date; the other machines of the mesh were told to install Tokenmeter \(version).")
+                return 0
+            }
+        }
+        return fail("The service didn't come back as another version. Its log says more.")
+    }
+
+    /// `GET /updates` as lines of text.
+    static func updateText(_ answer: [String: Any]) -> String {
+        func text(_ key: String) -> String { answer[key] as? String ?? "" }
+        var lines = ["Tokenmeter \(text("version")) (\(text("platform")))"]
+        switch text("state") {
+        case "available": lines.append("Tokenmeter \(text("available")) is available from \(text("from")). Install it with: tokenmeter update install")
+        case "downloaded": lines.append("Tokenmeter \(text("available")) is here, from \(text("from")). Install it with: tokenmeter update install (--all for every machine)")
+        case "current": lines.append((answer["lastCheck"] as? Double ?? 0) > 0 ? "No later version was found." : "Not looked for a later version yet: tokenmeter update check")
+        default: lines.append("\(text("state").capitalized) Tokenmeter \(text("available"))…")
+        }
+        if !text("problem").isEmpty { lines.append(text("problem")) }
+        if !text("managed").isEmpty { lines.append(text("managed")) }
+        if !text("previous").isEmpty { lines.append("Tokenmeter \(text("previous")) ran before and is kept: tokenmeter update back") }
+        let members = answer["members"] as? [[String: Any]] ?? []
+        if members.count > 1 {
+            lines.append("")
+            lines.append("In the mesh:")
+            for member in members {
+                var notes = [member["version"] as? String ?? ""]
+                if member["me"] as? Bool == true { notes.append("this machine") }
+                switch member["standing"] as? String {
+                case "older": notes.append("behind")
+                case "newer": notes.append("ahead of this machine")
+                default: break
+                }
+                if let phase = member["phase"] as? String, phase != "idle", !phase.isEmpty { notes.append(phase) }
+                if let problem = member["problem"] as? String, !problem.isEmpty { notes.append(problem) }
+                lines.append("  \(member["name"] as? String ?? "")  (\(notes.joined(separator: ", ")))")
+            }
+        }
+        let checks = ["off": "never by itself", "daily": "every day", "twoDays": "every two days"]
+        let sources = ["releases": "the releases", "folder": "the updates folder (\(text("folder")))", "both": "the updates folder (\(text("folder"))) and the releases"]
+        let actions = ["tell": "say so", "download": "fetch it and say so", "install": "install it on every machine"]
+        lines.append("")
+        lines.append("The mesh looks \(checks[text("check")] ?? text("check")), in \(sources[text("source")] ?? text("source")) and at its other machines, and when it finds a later version: \(actions[text("action")] ?? text("action")).")
+        return lines.joined(separator: "\n") + "\n"
     }
 
     /// `tokenmeter mesh install [<machine>]` and `tokenmeter mesh offer`: puts Tokenmeter's service on another

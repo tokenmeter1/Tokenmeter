@@ -256,6 +256,7 @@ struct GeneralSettings: View {
                 Text("A point a minute of memory pressure, swap, heat, power and processor use, so a slow request can be set against what the machine was doing at the time. 14 days take a few megabytes. Finished requests are kept for \(RequestLogStore.keepDays) days.")
             }
             .id("history")
+            UpdatesSettings().id("updates")
         }.formStyle(.grouped).scrollContentBackground(.hidden)
         .modifier(RevealsSettingsPart(.general))
     }

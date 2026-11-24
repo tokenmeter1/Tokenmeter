@@ -84,7 +84,30 @@ Item {
         ColorAnimation { target: flash.target; property: "border.color"; to: Format.room.line; duration: 400 }
     }
 
+    // Updates: how this machine and its mesh stand to the latest version, and the mesh's update settings.
+    property var updates: ({})
+    readonly property string updateState: updates.state || ""
+    readonly property bool updateBusy: updateState === "checking" || updateState === "downloading" || updateState === "installing"
+    function loadUpdates() { backend.get("/updates", function (answer) { if (answer) page.updates = answer }) }
+    function update(change) {
+        backend.send("POST", "/updates", change, function (error, answer) {
+            if (answer) page.updates = answer
+            else if (error) { var said = JSON.parse(JSON.stringify(page.updates)); said.problem = error; page.updates = said }
+            updateTimer.watch()
+        })
+    }
+    // Read again while something is going on, and a while after, for the service starting again and the others.
+    property int updateWatch: 0
+    Timer {
+        id: updateTimer
+        interval: 1500; repeat: true
+        running: page.active && (page.updateBusy || page.updateWatch > 0)
+        onTriggered: { if (page.updateWatch > 0) page.updateWatch -= 1; page.loadUpdates() }
+        function watch() { page.updateWatch = 60; page.loadUpdates() }
+    }
+
     function load() {
+        loadUpdates()
         backend.get("/settings", function (answer) { page.settings = answer })
         backend.get("/setup", function (answer) { page.setup = answer })
         backend.get("/proxies", function (answer) { page.proxies = answer.proxies || [] })
@@ -333,6 +356,110 @@ Item {
                     enabled: backend.connected
                     onValueModified: backend.send("POST", "/settings", { machineHistoryDays: value },
                                                   function (error, answer) { if (answer) page.settings = answer; else page.load() })
+                }
+            }
+        }
+
+        // Updates of the service, for the whole mesh (`GET /updates`, see Linux/MeshUpdates.swift).
+        Section {
+            title: "Updates"
+            area: "general"
+            part: "updates"
+            note: "These three settings are the mesh's: changed here, they reach every machine, and with Install It each machine installs a later version when it finds one. Besides where you say, a machine always asks the others of the mesh, so one without a way out gets its update from one that has it. Your own builds and downloaded service packages go in " + (page.updates.folder || "~/.tokenmeter/updates")
+                  + ". Updating replaces the service; this window is updated with its own download."
+            RowLayout {
+                width: parent.width
+                spacing: 10
+                Column {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Label {
+                        text: page.updates.version ? "Tokenmeter " + page.updates.version + (page.updateState === "current" ? " is the latest version known" : "") : "Asking the service…"
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                        text: page.updateState === "available" ? "Tokenmeter " + page.updates.available + " is available from " + page.updates.from + "."
+                            : page.updateState === "downloaded" ? "Tokenmeter " + page.updates.available + " is here, from " + page.updates.from + ", ready to install."
+                            : page.updateState === "checking" ? "Looking for a later version…"
+                            : page.updateState === "downloading" ? "Fetching Tokenmeter " + page.updates.available + "…"
+                            : page.updateState === "installing" ? "Installing Tokenmeter " + page.updates.available + "; the service starts again in a moment…"
+                            : page.updates.lastCheck > 0 ? "Last looked " + Format.ago(page.updates.lastCheck) + "." : "Not looked yet."
+                    }
+                }
+                Button { text: "Check Now"; enabled: backend.connected && !page.updateBusy; onClicked: page.update({ check: true }) }
+            }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
+                text: page.updates.problem || page.updates.managed || ""; color: page.tones.red; font.pixelSize: Look.px(12)
+            }
+            RowLayout {
+                width: parent.width
+                spacing: 10
+                visible: (page.updateState === "available" || page.updateState === "downloaded") && !page.updates.managed
+                Item { Layout.fillWidth: true }
+                Button { text: "Install on This Machine"; onClicked: page.update({ install: "here" }) }
+                Button { text: "Install on Every Machine"; visible: (page.updates.members || []).length > 1; highlighted: true; onClicked: page.update({ install: "all" }) }
+            }
+            RowLayout {
+                width: parent.width
+                spacing: 10
+                visible: (page.updates.previous || "") !== "" && !page.updateBusy
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                    text: "Tokenmeter " + page.updates.previous + " ran here before and is kept. Going back doesn't install the later one again by itself."
+                }
+                Button { text: "Go Back to " + page.updates.previous; flat: true; onClicked: page.update({ back: true }) }
+            }
+            // How the machines of the mesh stand.
+            Repeater {
+                model: (page.updates.members || []).length > 1 ? page.updates.members : []
+                RowLayout {
+                    width: parent.width
+                    spacing: 8
+                    Rectangle {
+                        Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5; Layout.leftMargin: 2
+                        color: modelData.standing === "older" ? page.tones.amber : page.tones.green
+                    }
+                    Label { text: modelData.name + (modelData.me ? "  (this machine)" : ""); elide: Text.ElideRight; Layout.maximumWidth: 260 }
+                    Label {
+                        Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                        text: [modelData.version, modelData.phase !== "idle" ? modelData.phase : "", modelData.problem].filter(function (t) { return t }).join("  ·  ")
+                    }
+                }
+            }
+            RowLayout {
+                width: parent.width
+                visible: (page.updates.members || []).some(function (m) { return m.standing === "older" && !m.me }) && page.updateState === "current"
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                    text: "Some machines run an earlier version than this one."
+                }
+                Button { text: "Update the Others"; onClicked: page.update({ install: "all" }) }
+            }
+            Repeater {
+                model: [
+                    { label: "Look for Updates", key: "updateCheck", now: page.updates.check,
+                      choices: [{ value: "off", label: "Never" }, { value: "daily", label: "Every Day" }, { value: "twoDays", label: "Every Two Days" }] },
+                    { label: "Look In", key: "updateSource", now: page.updates.source,
+                      choices: [{ value: "releases", label: "Releases" }, { value: "folder", label: "Updates Folder" }, { value: "both", label: "Both" }] },
+                    { label: "When One Is Found", key: "updateAction", now: page.updates.action,
+                      choices: [{ value: "tell", label: "Tell Me" }, { value: "download", label: "Download and Tell Me" }, { value: "install", label: "Install It" }] }
+                ]
+                RowLayout {
+                    id: choice
+                    width: parent.width
+                    readonly property var setting: modelData
+                    Label { text: choice.setting.label; Layout.fillWidth: true }
+                    Repeater {
+                        model: choice.setting.choices
+                        Button {
+                            text: modelData.label
+                            checkable: true
+                            checked: choice.setting.now === modelData.value
+                            enabled: backend.connected
+                            onClicked: { var change = {}; change[choice.setting.key] = modelData.value; page.update(change) }
+                        }
+                    }
                 }
             }
         }
