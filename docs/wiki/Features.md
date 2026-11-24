@@ -328,7 +328,7 @@ Settings has six sections, the same on the Mac (buttons across the top) and on L
 
 | Section | What's there |
 |---|---|
-| General | Open at login (Mac), Show Welcome, speed in the menu bar (Mac), text size and contrast, how long to keep machine history |
+| General | Open at login (Mac), Show Welcome, speed in the menu bar (Mac), text size and contrast, how long to keep machine history, and [updates](Mesh.md#updating-the-machines) for the whole mesh |
 | Alerts | The [alerts](Alerts.md) Tokenmeter notifies about |
 | Network | The [status endpoint](Status-Endpoint.md) and keeping this machine to itself. Other machines and what they may read are on the [Mesh page](Mesh.md) |
 | Proxy | [Proxies](Proxy-Mode.md), and opening one to Docker, VMs and other machines |

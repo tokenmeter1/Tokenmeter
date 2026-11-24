@@ -19,6 +19,7 @@ enum TokenmeterService {
            tokenmeter mesh [allow|not-now|ignore|remove <name>] [add <address>] [--port <n>]
            tokenmeter mesh install [<user@machine>] | mesh offer
            tokenmeter join <address> [--port <n>]
+           tokenmeter update [check|install [--all]|back|set <check|source|action> <value>]
 
       serve             watch this machine's inference servers and answer the status endpoint
                         (port \(StatusReport.defaultPort); other machines can reach it unless "Let Other Machines
@@ -32,6 +33,9 @@ enum TokenmeterService {
       mesh install      put Tokenmeter's service on another machine over SSH (with a key, no password) and add it
                         to this mesh; without a machine, lists the ones known here. `mesh offer` prints a
                         command to paste on a machine SSH can't get in to
+      update            this machine's version, a later one when there is, and how the mesh's machines stand;
+                        `update check` looks now, `update install` installs it here and `--all` on every
+                        machine, `update back` returns to the version before
       join <address>    ask the mesh of the machine at an address ("spark-2" or "spark-2:7744") to let this one in
 
     The service also answers what the KDE app's pages ask: /usage, /engines, /settings, /proxies, /agents,

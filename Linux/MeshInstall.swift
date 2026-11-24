@@ -58,10 +58,19 @@ final class MeshInstall {
     private var port = StatusReport.defaultPort
 
     nonisolated static let sshPath: String? = ["/usr/bin/ssh", "/bin/ssh", "/usr/local/bin/ssh", "/opt/homebrew/bin/ssh"].first { FileManager.default.isExecutableFile(atPath: $0) }
-    private nonisolated static let tarPath: String? = ["/usr/bin/tar", "/bin/tar"].first { FileManager.default.isExecutableFile(atPath: $0) }
+    nonisolated static let tarPath: String? = ["/usr/bin/tar", "/bin/tar"].first { FileManager.default.isExecutableFile(atPath: $0) }
 
     /// Service packages a person put here, and the ones this machine made of itself.
-    nonisolated static var updatesFolder: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokenmeter/updates") }
+    /// `TOKENMETER_UPDATES_FOLDER` names another folder than `~/.tokenmeter/updates`, such as one several machines share.
+    nonisolated static var updatesFolder: URL {
+        if let named = ProcessInfo.processInfo.environment["TOKENMETER_UPDATES_FOLDER"], named.hasPrefix("/") { return URL(fileURLWithPath: named) }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tokenmeter/updates")
+    }
+    /// The folder as a person writes it.
+    nonisolated static var updatesFolderText: String {
+        let path = updatesFolder.path, home = FileManager.default.homeDirectoryForCurrentUser.path
+        return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
+    }
     nonisolated static var madeFolder: URL { AppPaths.support.appendingPathComponent("packages") }
 
     var offered: Bool { Date().timeIntervalSince1970 < offeredUntil }
@@ -126,7 +135,7 @@ final class MeshInstall {
 
     // MARK: Packages
 
-    private nonisolated static func files(in folder: URL) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted() }
+    nonisolated static func files(in folder: URL) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted() }
 
     /// The service package for a platform: the latest one in the updates folder, or for this machine's own
     /// platform, when none is there, one made of the running service.
@@ -136,7 +145,7 @@ final class MeshInstall {
     }
 
     /// The program this service runs from.
-    private nonisolated static var ownProgram: String? {
+    nonisolated static var ownProgram: String? {
         #if os(Linux)
         if let path = try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe") { return path }
         #endif
@@ -145,7 +154,7 @@ final class MeshInstall {
 
     /// A service package of this very service: its program with the installers it carries, as
     /// scripts/package-service.sh would pack them. Made once for a version and kept.
-    private nonisolated static func ownPackage() -> URL? {
+    nonisolated static func ownPackage() -> URL? {
         let files = FileManager.default
         let name = ServicePackage.name(version: StatusReport.appVersion, platform: ServicePackage.platform)
         let archive = madeFolder.appendingPathComponent(name + ".tar.gz")
@@ -180,7 +189,7 @@ final class MeshInstall {
     }
 
     /// The SHA-256 of a file in hex, by the system's own tool where there is one (the program is large).
-    private nonisolated static func checksum(_ path: String) -> String {
+    nonisolated static func checksum(_ path: String) -> String {
         for (tool, arguments) in [("/usr/bin/sha256sum", [path]), ("/usr/bin/shasum", ["-a", "256", path])] where FileManager.default.isExecutableFile(atPath: tool) {
             if let answer = try? Kapitsa.runSync(tool, arguments, timeout: 60), answer.code == 0, let sum = answer.output.split(separator: " ").first {
                 return String(sum)
