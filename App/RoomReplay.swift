@@ -109,19 +109,19 @@ enum RoomReplay {
     }
 
     /// The campus at a moment: the last frame written before it, since a frame stands until the next one.
-    static func moment(at: Date, frames: [RoomFrame]) -> Moment {
-        guard let index = frames.lastIndex(where: { $0.at <= at }) else {
+    static func moment<Frames: RoomFrameSequence>(at: Date, frames: Frames) -> Moment {
+        guard let index = frames.lastPosition(atOrBefore: at) else {
             return Moment(at: at, state: CampusState(at: at), recorded: false)
         }
         let frame = frames[index]
         // Nothing after it for a long while, with something running: the recorder had stopped by then.
         if frame.anythingOnline, at.timeIntervalSince(frame.at) > silence {
-            return Moment(at: at, state: CampusState(at: at), frames: Array(frames[...index]), recorded: false)
+            return Moment(at: at, state: CampusState(at: at), frames: recent(frames, through: index, at: at), recorded: false)
         }
         // The feed: the same event step the live room uses, run over the frames of the hour before.
         var start = index
-        while start > 0, index - start < feedFrames, at.timeIntervalSince(frames[start - 1].at) <= feedSpan,
-              frames[start].at.timeIntervalSince(frames[start - 1].at) <= silence || !frames[start - 1].anythingOnline {
+        while start > 0, index - start < feedFrames, at.timeIntervalSince(frames.at(start - 1)) <= feedSpan,
+              frames.at(start).timeIntervalSince(frames.at(start - 1)) <= silence || !frames[start - 1].anythingOnline {
             start -= 1
         }
         var feed: [RoomEvent] = []
@@ -147,7 +147,20 @@ enum RoomReplay {
             let id = campus.facilities[position].id
             campus.facilities[position].lastSeen = frames[...index].last { $0.facilities.contains { $0.id == id && $0.state == "online" } }?.at
         }
-        return Moment(at: at, state: campus, feed: feed, frames: Array(frames[...index]), filled: frame.filled)
+        return Moment(at: at, state: campus, feed: feed, frames: recent(frames, through: index, at: at), filled: frame.filled)
+    }
+
+    /// How far back a moment's frames go: the drawers' trends look back an hour (`RoomDrawers.span`), and the
+    /// frame standing an hour before still stood then.
+    static let momentFramesSpan: TimeInterval = 3600
+
+    /// The frames of the hour up to a moment, with the one standing at its start: what the drawers and the
+    /// rooms' speed lines read. The whole day put together for every moment asked for was most of the memory.
+    private static func recent<Frames: RoomFrameSequence>(_ frames: Frames, through index: Int, at: Date) -> [RoomFrame] {
+        let from = at.addingTimeInterval(-momentFramesSpan)
+        var start = index
+        while start > 0, frames.at(start) > from { start -= 1 }
+        return (start...index).map { frames[$0] }
     }
 
     // MARK: Words
@@ -215,16 +228,21 @@ enum RoomReplay {
     static let mostMarkers = 60
     static let markerRest: TimeInterval = 900
 
-    static func timeline(_ frames: [RoomFrame], now: Date) -> Timeline {
+    static func timeline<Frames: RoomFrameSequence>(_ frames: Frames, now: Date) -> Timeline {
         var timeline = Timeline(from: now.timeIntervalSince1970 - span, to: now.timeIntervalSince1970)
-        let within = frames.filter { $0.at.timeIntervalSince1970 >= timeline.from && $0.at <= now }
+        // Gone through by position, two frames at a time: the frames may be put together as they are read.
+        let within = frames.indices.filter { frames.at($0).timeIntervalSince1970 >= timeline.from && frames.at($0) <= now }
         guard let first = within.first else { return timeline }
         // A frame from before the span still stands at its start.
-        timeline.recordedShare = frames.first.map { $0.at.timeIntervalSince1970 < timeline.from } == true
-            ? 0 : timeline.share(first.at.timeIntervalSince1970)
+        timeline.recordedShare = !frames.isEmpty && frames.at(0).timeIntervalSince1970 < timeline.from
+            ? 0 : timeline.share(frames.at(first).timeIntervalSince1970)
 
         var found: [(at: Date, tone: String, text: String)] = []
-        for (was, frame) in zip(within, within.dropFirst()) {
+        var previous: RoomFrame?
+        for position in within {
+            let frame = frames[position]
+            defer { previous = frame }
+            guard let was = previous else { continue }
             // Across a stretch Tokenmeter wasn't running, a difference is not something that happened then.
             if was.anythingOnline, frame.at.timeIntervalSince(was.at) > silence { continue }
             let plotsBefore = Dictionary(was.plots.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -267,6 +285,33 @@ enum RoomReplay {
     }
 }
 
+// MARK: - Frames read by position
+
+/// Frames in time order, read by position: a plain list, or the day put together from every machine's own
+/// recording (`ComposedFrames`), whose moments are made when they are read. `at(_:)` gives a frame's time
+/// without making it.
+protocol RoomFrameSequence: RandomAccessCollection where Element == RoomFrame, Index == Int {
+    func at(_ position: Int) -> Date
+}
+
+extension RoomFrameSequence {
+    /// The last frame written at or before a time, found by its time alone.
+    func lastPosition(atOrBefore time: Date) -> Int? {
+        var low = startIndex, high = endIndex
+        while low < high {
+            let middle = (low + high) / 2
+            if at(middle) <= time { low = middle + 1 } else { high = middle }
+        }
+        return low > startIndex ? low - 1 : nil
+    }
+}
+
+extension Array: RoomFrameSequence where Element == RoomFrame {
+    func at(_ position: Int) -> Date { self[position].at }
+}
+
+extension ComposedFrames: RoomFrameSequence {}
+
 // MARK: - The last day's frames
 
 /// Holds the frames of the last day for the scrubber and the replay. The recorder keeps a few hours in memory
@@ -280,14 +325,14 @@ final class RoomReplayStore {
     /// worked out again when either changes.
     private var day: [RoomFrame] = []
     private var loaded = false
-    private var together: (count: Int, last: Date?, version: Int, frames: [RoomFrame])?
+    private var together: (count: Int, last: Date?, version: Int, frames: ComposedFrames)?
     private var marked: (at: Date, timeline: RoomReplay.Timeline)?
 
     private init() {}
 
     /// The frames of the last `RoomReplay.span` seconds, oldest first, with the one before them when there is
     /// one, since that frame still stood when the span began.
-    func frames(now: Date = Date()) -> [RoomFrame] {
+    func frames(now: Date = Date()) -> ComposedFrames {
         let from = now.addingTimeInterval(-RoomReplay.span)
         if loaded {
             let latest = day.last?.at ?? .distantPast
@@ -301,17 +346,13 @@ final class RoomReplayStore {
         if standing > 0 { day.removeFirst(standing) }
         let version = RoomRecorder.shared.borrowedVersion
         if let together, together.count == day.count, together.last == day.last?.at, together.version == version {
-            return trimmed(together.frames, from: from)
+            return together.frames.standing(at: from)
         }
+        // Dropped first, so the day before and the day after aren't both held while it is put together.
+        together = nil
         let frames = RoomRecorder.shared.combined(day)
         together = (day.count, day.last?.at, version, frames)
-        return trimmed(frames, from: from)
-    }
-
-    /// The frames from the one standing at `from` on.
-    private func trimmed(_ frames: [RoomFrame], from: Date) -> [RoomFrame] {
-        guard let standing = frames.lastIndex(where: { $0.at < from }), standing > 0 else { return frames }
-        return Array(frames[standing...])
+        return frames.standing(at: from)
     }
 
     /// The scrubber for now, worked out again at most every `timelineEvery` seconds. Frames come at nearly every

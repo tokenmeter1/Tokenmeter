@@ -427,7 +427,7 @@ struct PlotState: Codable, Equatable, Identifiable {
     var helperFlows: [HelperFlow]? = nil
 
     /// One graphics card on a machine.
-    struct GPU: Codable, Equatable {
+    struct GPU: Codable, Hashable {
         var name: String?
         /// "NVIDIA", "AMD", "Intel", or nil.
         var vendor: String?
@@ -446,7 +446,7 @@ struct PlotState: Codable, Equatable, Identifiable {
     var cpu: [CoreGroup]? = nil
 
     /// Physical cores that belong together (`MachineStats.CoreGroup`), with each one's load, 0 to 100.
-    struct CoreGroup: Codable, Equatable {
+    struct CoreGroup: Codable, Hashable {
         var name: String
         /// "P", "E", "V" (on 3D V-Cache) or empty.
         var kind: String
