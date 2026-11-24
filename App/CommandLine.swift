@@ -41,6 +41,8 @@ enum CommandLineTool {
       update back            go back to the version before    update set <check|source|action> <value>
       mesh install <user@machine>   put Tokenmeter's service on another machine over SSH and add it
       mesh install           the machines known here           mesh offer   a command to paste on the other machine
+      mesh viewer            a code and QR code to pair a phone, tablet or browser that only reads
+      mesh remove-viewer <name>   shut a viewer out of every machine of the mesh
 
     Reads the status endpoint of a running Tokenmeter (Settings › General › Status Endpoint).
     """
@@ -101,10 +103,13 @@ enum CommandLineTool {
     /// `tokenmeter mesh …` and `tokenmeter join <address>`: shows this machine's mesh, or decides something in it.
     private static func mesh(_ words: [String], host: String, port: Int, json: Bool) -> Int32 {
         let keys = ["allow": "allow", "not-now": "notNow", "ignore": "ignore", "reconsider": "reconsider", "remove": "remove",
-                    "join": "join", "add": "add", "cancel": "cancel"]
+                    "join": "join", "add": "add", "cancel": "cancel", "remove-viewer": "removeViewer"]
         if words.first == "install" || words.first == "offer" { return install(words, host: host, port: port, json: json) }
         var body: Data?
-        if let verb = words.first, verb != "list" {
+        if words.first == "viewer" {
+            guard words.count == 1 else { return fail("Say just: tokenmeter mesh viewer") }
+            body = try? JSONSerialization.data(withJSONObject: ["viewerCode": true])
+        } else if let verb = words.first, verb != "list" {
             guard let key = keys[verb], words.count == 2 else {
                 return fail("Say what and which: tokenmeter mesh allow <name>, not-now, ignore, reconsider, remove <name>, add <address>, cancel <address>, or tokenmeter join <address>.")
             }
@@ -120,7 +125,28 @@ enum CommandLineTool {
             return 0
         }
         guard let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return fail("The answer couldn't be read.") }
+        if words.first == "viewer" { return pairingText(answer) }
         print(meshText(answer), terminator: "")
+        return 0
+    }
+
+    /// `tokenmeter mesh viewer`: the code, the link and its QR code, for a phone, tablet or browser to pair.
+    private static func pairingText(_ answer: [String: Any]) -> Int32 {
+        guard let pairing = answer["pairing"] as? [String: Any], let code = pairing["code"] as? String,
+              let link = pairing["link"] as? String else { return fail("No code came back.") }
+        if answer["open"] as? Bool == false {
+            print("This machine keeps to itself, so no phone can reach it: turn \"Keep This Machine to Itself\" off in Settings first.\n")
+        }
+        print("Scan this with the phone's camera, or open the link and type the code. It works once, for 10 minutes.\n")
+        if let picture = QRCode.terminal(link) { print(picture) }
+        print("Link:  \(link)")
+        print("Code:  \(code.prefix(3)) \(code.suffix(3))")
+        let addresses = pairing["addresses"] as? [String] ?? []
+        if !addresses.isEmpty { print("This machine answers at: \(addresses.joined(separator: ", "))") }
+        if pairing["tailscale"] as? Bool != true {
+            print("Tailscale isn't running here, so the link uses the local network: the phone must be on the same network.")
+        }
+        print("The viewer can read the mesh's pages and change nothing. Remove it with: tokenmeter mesh remove-viewer <name>")
         return 0
     }
 
@@ -406,11 +432,28 @@ enum CommandLineTool {
                 lines.append("  \(text(row, "name"))  (\(text(row, "address")), \(text(row, "version")), \(size > 1 ? "in a mesh of \(size)" : "in no mesh"))")
             }
         }
+        if !rows("viewers").isEmpty {
+            lines.append("")
+            lines.append("Viewers (read only):  (tokenmeter mesh viewer pairs another, tokenmeter mesh remove-viewer <name>)")
+            for row in rows("viewers") {
+                let seen = (row["seen"] as? Double).map { "last read here \(Self.ago($0))" } ?? "not seen here since the service started"
+                lines.append("  \(text(row, "name"))  (paired on \(text(row, "pairedOn")), \(seen))")
+            }
+        }
         if let problem = answer["discoveryProblem"] as? String, !problem.isEmpty {
             lines.append("")
             lines.append(problem)
         }
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// "just now", "5 minutes ago", "3 hours ago" or "2 days ago".
+    static func ago(_ time: Double, now: Double = Date().timeIntervalSince1970) -> String {
+        let seconds = max(0, now - time)
+        if seconds < 60 { return "just now" }
+        if seconds < 3_600 { return "\(Int(seconds / 60)) minutes ago" }
+        if seconds < 86_400 { return "\(Int(seconds / 3_600)) hours ago" }
+        return "\(Int(seconds / 86_400)) days ago"
     }
 
     /// One blocking request to the service; the answer's code (0 for none) and body.

@@ -32,12 +32,30 @@ final class StatusEndpoint {
                                            // Asked for with the agents' key, which their handlers check.
                                            "/agents/setup.py", "/agents/kit"]
 
+    /// A request from another machine as the routes should see it: marked as a viewer's when a paired viewer
+    /// signed it (or sent its cookie) for a page it may read, refused when a viewer asks for any other page. A
+    /// client's own viewer mark is never kept. The server calls this before the feed, the relay or a route.
+    func admit(_ asked: LocalRequest) -> (request: LocalRequest, refusal: LocalResponse?) {
+        guard asked.headers[LocalServer.peerHeader] != "local" else { return (asked, nil) }
+        var headers = asked.headers
+        headers[ViewerLogic.viewerIDHeader] = nil
+        switch Self.viewerCheck(asked) {
+        case .refused(let response): return (asked, response)
+        case .viewer(let id):
+            headers[LocalServer.peerHeader] = "viewer"
+            headers[ViewerLogic.viewerIDHeader] = id
+        case .none: break
+        }
+        return (LocalRequest(method: asked.method, path: asked.path, query: asked.query, headers: headers, body: asked.body), nil)
+    }
+
     func respond(to request: LocalRequest) -> LocalResponse {
         // The service has no window: it keeps its quick pace while the app, or another machine being looked at, asks.
         EngineMonitor.shared.noteAsked(request)
         // A change (a proxy added, a setting, an agent's report) shows in the feed at once, not after the pause.
         if request.method.uppercased() != "GET" { feedCache.removeAll() }
-        if request.method.uppercased() == "GET", request.headers[LocalServer.peerHeader] != "local", !Self.sharedPaths.contains(request.path) {
+        if request.method.uppercased() == "GET", !["local", "viewer"].contains(request.headers[LocalServer.peerHeader] ?? ""),
+           !Self.sharedPaths.contains(request.path) {
             return .text("Other machines can read /status and /metrics only.\n", code: 403)
         }
         if let handler = routes["\(request.method.uppercased()) \(request.path)"] {
@@ -48,6 +66,31 @@ final class StatusEndpoint {
         }
         let known = routes.keys.contains { $0.hasSuffix(" " + request.path) }
         return known ? .text("That method isn't answered here.\n", code: 405) : .text("Not found. Try /status or /metrics.\n", code: 404)
+    }
+
+    enum ViewerCheck {
+        /// Not a viewer's request (or one this check leaves to the routes, such as pairing).
+        case none
+        /// A viewer's GET of a page it may read.
+        case viewer(String)
+        case refused(LocalResponse)
+    }
+
+    /// Whether a request from another machine comes from a paired viewer, and may be answered. A viewer reads the
+    /// pages in `ViewerLogic.paths` and nothing else; whatever else it sends goes on as any other machine's
+    /// would, and is refused by the routes that change things.
+    static func viewerCheck(_ request: LocalRequest) -> ViewerCheck {
+        let claims = request.headers[ViewerLogic.viewerHeader] != nil || ViewerLogic.cookieValue(request.headers["cookie"]) != nil
+        guard claims, request.method.uppercased() == "GET" else { return .none }
+        guard let viewer = MeshStore.shared.viewer(for: request) else {
+            // A signature that doesn't hold is refused; a stale cookie is left alone, so the shared pages still answer.
+            if request.headers[ViewerLogic.viewerHeader] != nil { return .refused(.text("This viewer isn't paired with the mesh (any more).\n", code: 403)) }
+            return .none
+        }
+        guard ViewerLogic.mayRead(request.path), request.path != "/feed" || ViewerLogic.mayFeed(request.query) else {
+            return .refused(.text("Viewers can read the mesh's pages only.\n", code: 403))
+        }
+        return .viewer(viewer.id)
     }
 
     // MARK: The feed
@@ -64,7 +107,8 @@ final class StatusEndpoint {
     /// `/status`. The answer is `{"revision": n, "answers": [{"index": i, "hash": "…", "body": …}]}` with the
     /// answers that changed, or 204 when nothing did in that time. For this machine's own programs only.
     func feed(_ request: LocalRequest) async -> LocalResponse {
-        guard request.headers[LocalServer.peerHeader] == "local" else {
+        // A viewer's feed got here only with pages it may read inside (`viewerCheck`).
+        guard ["local", "viewer"].contains(request.headers[LocalServer.peerHeader] ?? "") else {
             return .text("Other machines can read /status and /metrics only.\n", code: 403)
         }
         var paths: [String] = [], have: [String] = []
