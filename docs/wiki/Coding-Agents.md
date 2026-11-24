@@ -64,7 +64,7 @@ The script comes from Tokenmeter with its address and key written in. It downloa
 
 ## MCP servers and tool hosts
 
-Since 0.8.1 Tokenmeter gives every tool call its MCP server and the machine that server runs on, so a session's tool time is split by server and machine. Two things make that possible.
+Since 0.8.3 Tokenmeter gives every tool call its MCP server and the machine that server runs on, so a session's tool time is split by server and machine. Two things make that possible.
 
 **The reporter sends the agent's server list.** When a task starts, the reporter reads the agent's own MCP settings and sends, for each server, its name and either its host and port or the name of the program the agent starts. Nothing else leaves the settings: no arguments, headers, environment or tokens, and of a URL only the host and port. The list is sent once a session and again when it changes.
 

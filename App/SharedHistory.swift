@@ -41,7 +41,7 @@ struct SharedHistory: Codable {
     /// The latest Tuning Lab runs made on that machine. Missing from older versions.
     var lab: [LabRun]?
     /// The MCP server lists that machine's agents sent, which give its sessions' tool calls a server and a
-    /// machine. Missing from versions before 0.8.1.
+    /// machine. Missing from versions before 0.8.3.
     var tools: [MCPTools.List]?
 
     static let encoder: JSONEncoder = {

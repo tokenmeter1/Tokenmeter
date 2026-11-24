@@ -106,7 +106,7 @@ Members are trusted with this: a member can make the others install a package it
 
 ## Machines that host tools
 
-A machine that runs only an MCP server belongs in the mesh like any other: install the service there (`install.sh --service-only`, or **Install on Another Machine**) and it reports its processor, memory, disk and network. Once a coding agent's reporter has sent its [MCP servers](Coding-Agents.md#mcp-servers-and-tool-hosts), a member one of them runs on says **hosts tools** on the Mesh page, with the servers' names, and the Agents page shows the process behind each server's port (since 0.8.1).
+A machine that runs only an MCP server belongs in the mesh like any other: install the service there (`install.sh --service-only`, or **Install on Another Machine**) and it reports its processor, memory, disk and network. Once a coding agent's reporter has sent its [MCP servers](Coding-Agents.md#mcp-servers-and-tool-hosts), a member one of them runs on says **hosts tools** on the Mesh page, with the servers' names, and the Agents page shows the process behind each server's port (since 0.8.3).
 
 ## Machines that can't reach each other
 
