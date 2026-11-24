@@ -1,0 +1,190 @@
+import Foundation
+
+/// Updates of Tokenmeter's service, for the whole mesh: when to look for a later version, where, and what to do
+/// with one. What is worked out here needs no network; `UpdateStore` (in the service) does the looking, the
+/// fetching and the installing.
+///
+/// A later version is a service package (`ServicePackage`) for this machine's platform. It can come from the
+/// updates folder on this machine (`~/.tokenmeter/updates`, for packages a person built or downloaded), from
+/// another member of the mesh that has one, or from the project's releases. The settings are the mesh's: a
+/// change on one machine reaches the others with the lists they exchange, and the later change wins.
+enum Updates {
+    /// How often a machine looks by itself.
+    enum Check: String, Codable, CaseIterable, Sendable {
+        case off, daily, twoDays
+
+        /// Seconds between two looks, or nil for never.
+        var interval: Double? {
+            switch self {
+            case .off: return nil
+            case .daily: return 86_400
+            case .twoDays: return 172_800
+            }
+        }
+    }
+
+    /// Where a machine looks besides the other members, which are always asked.
+    enum Source: String, Codable, CaseIterable, Sendable {
+        case releases, folder, both
+
+        var folder: Bool { self != .releases }
+        var releases: Bool { self != .folder }
+    }
+
+    /// What a machine does with a later version it found by itself.
+    enum Action: String, Codable, CaseIterable, Sendable {
+        /// Says so and leaves the rest to a person.
+        case tell
+        /// Fetches the package, so installing needs no network, and says so.
+        case download
+        /// Installs it. Every member does, each when it finds it.
+        case install
+    }
+
+    struct Settings: Codable, Equatable, Sendable {
+        var check: Check = .daily
+        var source: Source = .both
+        var action: Action = .download
+        /// When a person last changed them, in seconds since 1970; 0 for the defaults nobody touched.
+        var changed: Double = 0
+
+        init(check: Check = .daily, source: Source = .both, action: Action = .download, changed: Double = 0) {
+            self.check = check
+            self.source = source
+            self.action = action
+            self.changed = changed
+        }
+
+        /// A value a later version adds reads as the default here instead of failing the whole exchange.
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            check = (try? values.decode(Check.self, forKey: .check)) ?? .daily
+            source = (try? values.decode(Source.self, forKey: .source)) ?? .both
+            action = (try? values.decode(Action.self, forKey: .action)) ?? .download
+            changed = (try? values.decode(Double.self, forKey: .changed)) ?? 0
+        }
+    }
+
+    static let settingsKey = "updateSettings"
+    static let lastCheckKey = "updateLastCheck"
+
+    /// The settings another member sent, when they are later than this machine's; nil to keep this machine's.
+    static func later(_ theirs: Settings?, than mine: Settings) -> Settings? {
+        guard let theirs, theirs.changed > mine.changed, theirs != mine else { return nil }
+        return theirs
+    }
+
+    /// Whether it is time to look again.
+    static func due(last: Double, now: Double, check: Check) -> Bool {
+        guard let interval = check.interval else { return false }
+        return now - last >= interval || last > now
+    }
+
+    // MARK: Releases
+
+    /// The project's latest release, as GitHub describes it.
+    static let releasesURL = "https://api.github.com/repos/tokenmeter1/Tokenmeter/releases/latest"
+
+    struct Release: Equatable {
+        let version: String
+        /// File name to where it is downloaded from.
+        let assets: [String: String]
+    }
+
+    /// The release in GitHub's answer (`tag_name` "v0.8.0", `assets` with `name` and `browser_download_url`), or
+    /// nil when it isn't one. A draft or a prerelease is not offered.
+    static func release(json: Data) -> Release? {
+        guard let answer = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any], var tag = answer["tag_name"] as? String,
+              answer["draft"] as? Bool != true, answer["prerelease"] as? Bool != true else { return nil }
+        if tag.hasPrefix("v") || tag.hasPrefix("V") { tag.removeFirst() }
+        guard tag.first?.isNumber == true else { return nil }
+        var assets: [String: String] = [:]
+        for asset in answer["assets"] as? [[String: Any]] ?? [] {
+            if let name = asset["name"] as? String, let url = asset["browser_download_url"] as? String, url.hasPrefix("https://") || url.hasPrefix("http://") {
+                assets[name] = url
+            }
+        }
+        return Release(version: tag, assets: assets)
+    }
+
+    // MARK: Choosing
+
+    /// A later version and where it can be had.
+    struct Offer: Equatable, Sendable {
+        enum Origin: Equatable, Sendable {
+            /// A file in the updates folder, or one fetched before.
+            case file(String)
+            /// A member of the mesh, by its address in the list of machines, and its name.
+            case member(address: String, name: String)
+            /// A release's download.
+            case release(url: String, checksumURL: String?)
+        }
+        let version: String
+        let origin: Origin
+
+        /// "the updates folder", "studio", "the releases": where it is from, for a person.
+        var from: String {
+            switch origin {
+            case .file: return "the updates folder"
+            case .member(_, let name): return name
+            case .release: return "the releases"
+            }
+        }
+
+        /// Files first, then members, then a download: the order of preference among equal versions.
+        fileprivate var rank: Int {
+            switch origin {
+            case .file: return 0
+            case .member: return 1
+            case .release: return 2
+            }
+        }
+    }
+
+    /// The offer to take among these: the latest version later than `current`, from the nearest place that has it.
+    static func best(_ offers: [Offer], current: String) -> Offer? {
+        var best: Offer?
+        for offer in offers where MacService.newer(offer.version, than: current) {
+            guard let held = best else {
+                best = offer
+                continue
+            }
+            if MacService.newer(offer.version, than: held.version) || (!MacService.newer(held.version, than: offer.version) && offer.rank < held.rank) {
+                best = offer
+            }
+        }
+        return best
+    }
+
+    /// The offer a release makes to a platform: its service package, with its checksum file when there is one.
+    static func offer(from release: Release, platform: String) -> Offer? {
+        let name = ServicePackage.name(version: release.version, platform: platform) + ".tar.gz"
+        guard let url = release.assets[name] else { return nil }
+        return Offer(version: release.version, origin: .release(url: url, checksumURL: release.assets[name + ".sha256"]))
+    }
+
+    /// The checksum a `.sha256` file names ("<hex>  <file>"), in lower case, or nil when it isn't one.
+    static func checksum(file text: String) -> String? {
+        guard let word = text.split(whereSeparator: { $0.isWhitespace }).first.map({ $0.lowercased() }),
+              word.count == 64, word.allSatisfy({ $0.isHexDigit }) else { return nil }
+        return word
+    }
+
+    /// What is wrong with an unpacked package as an update of this machine, or nil when it fits: it has to be a
+    /// service package for this platform, of the version it was offered as, later than what runs, and hold the
+    /// program its manifest names.
+    static func problem(manifest: ServicePackage.Manifest?, programSum: String, expected: String, platform: String, current: String, goingBack: Bool = false) -> String? {
+        guard let manifest, manifest.name == "tokenmeter-service" else { return "It isn't a Tokenmeter service package." }
+        if manifest.platform != platform { return "It is for \(manifest.platform), and this machine is \(platform)." }
+        if manifest.version != expected { return "It holds version \(manifest.version), not \(expected)." }
+        if !goingBack, !MacService.newer(manifest.version, than: current) { return "Version \(manifest.version) isn't later than the \(current) that runs here." }
+        if manifest.sha256.lowercased() != programSum.lowercased() || programSum.isEmpty { return "Its program isn't the one its manifest names: the package is damaged or was changed." }
+        return nil
+    }
+
+    /// How a member stands to the latest version known: "current", "older" or "newer".
+    static func standing(of version: String, against latest: String) -> String {
+        if MacService.newer(latest, than: version) { return "older" }
+        return MacService.newer(version, than: latest) ? "newer" : "current"
+    }
+}

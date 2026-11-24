@@ -68,6 +68,40 @@ A machine that asks waits until someone decides:
 
 Press Remove beside it on the Mesh page (or `tokenmeter mesh remove <name>`) and it is out on every machine: the others stop reading it and stop answering it as a member. The removed machine notices and is alone again. What it sent before stays in the Machine Room's recordings. It can ask again, or be added again, later.
 
+## Updating the machines
+
+Tokenmeter's service updates itself, and the mesh passes updates along. It is all under **Settings › General › Updates** (since 0.8.0) and in `tokenmeter update`.
+
+**Where a later version comes from.** A machine looks in three places and takes the latest version it finds, the nearest copy first:
+
+1. **The updates folder**, `~/.tokenmeter/updates` on that machine: service packages you built yourself (`scripts/package-service.sh`) or downloaded, named `tokenmeter-service-<version>-<platform>.tar.gz`. A service started with `TOKENMETER_UPDATES_FOLDER=/some/folder` looks there instead, for a folder several machines share.
+2. **The other machines of the mesh.** They are always asked. A member hands over the latest package it has for the asking machine's platform: from its own updates folder, one it fetched before, or, for a machine of its own kind, a package made of the service it runs. So one machine with a way out, or one folder with the packages in it, is enough for the whole mesh, also for machines that reach it only through another member.
+3. **The project's releases** on GitHub (once the repository is public; until then this finds nothing and says nothing).
+
+**The three settings** are the mesh's, not one machine's: change one anywhere and it reaches every machine, the later change winning.
+
+| Setting | Choices | At first |
+|---|---|---|
+| Look for Updates | Never, Every Day, Every Two Days | Every Day |
+| Look In | Releases, Updates Folder, Both | Both |
+| When One Is Found | Tell Me, Download and Tell Me, Install It | Download and Tell Me |
+
+With **Install It**, every machine installs a later version when it finds one. With the other two, a notification says there is one, and you install it with a button:
+
+- **Install on This Machine**, or `tokenmeter update install`.
+- **Install on Every Machine**, or `tokenmeter update install --all`: this machine installs it, starts again and tells the others, which each fetch the package for their own platform and install it. The list under the buttons shows each machine's version and what it is doing. Each machine that installs it tells the ones it reaches in turn, so a machine this one can't reach directly hears of it from a member that can.
+- **Update the Others** shows when this machine is ahead of some of them.
+
+**Check Now** (`tokenmeter update check`) looks at once. `tokenmeter update` prints how this machine and the mesh stand; `tokenmeter update set action install` (or `check`, `source`) changes a setting.
+
+**What installing does.** The package is unpacked and checked: it has to be a service package for this platform, of the version that was offered, later than what runs, holding the program its manifest's checksum names, and that program has to start and say its version. A download is also checked against the checksum the release or the member gave. Then the new program is put where the running one is, and it takes over in the same process, so systemd, launchd or a terminal that started the service notices nothing. It is back in a second or two; nothing of the history is touched.
+
+**Going back.** The program that ran before stays beside the new one (`tokenmeter.previous`). **Go Back** (`tokenmeter update back`) returns to it, and that machine doesn't install the version it left again by itself.
+
+**What it doesn't update.** Only the service: the window (the KDE app and widget, Tokenmeter.app) is updated with its own download, and keeps working with a later service. A Flatpak is updated by Flatpak, and a service whose program sits where it may not write says so instead of updating. A member with a Tokenmeter from before 0.8.0 has no updates through the mesh yet: update it once by hand, or [install over it](#installing-on-another-machine).
+
+Members are trusted with this: a member can make the others install a package it hands them. That is what letting a machine into the mesh means, and it is why joining needs someone to allow it.
+
 ## Machines that can't reach each other
 
 Not every machine reaches every other: another VLAN, a firewall, a laptop on Wi-Fi. When a member can't reach another directly, it reads it through a member that reaches both, up to three machines in between, and its row says **through** and that member's name. One machine that both sides reach is enough to join two parts of a network: add it by address from one side, and the machines behind it come along. Tuning Lab runs can't go through another member.

@@ -14,7 +14,8 @@ enum MeshRoutes {
     static let relayPath = "/mesh/relay"
     /// What a member may read of another through this one: what members read of each other.
     @MainActor static var relayed: Set<String> {
-        ["/status", "/metrics", SharedHistory.path, MachineHistory.path, SharedInsights.path, SharedRoom.path]
+        ["/status", "/metrics", SharedHistory.path, MachineHistory.path, SharedInsights.path, SharedRoom.path,
+         "/mesh/update", "/mesh/update/package"]
     }
 
     @MainActor static func start(port: Int) {
@@ -52,6 +53,7 @@ enum MeshRoutes {
         mesh.start(port: port)
         MeshDiscovery.shared.start(port: port)
         MeshInstall.start(port: port)
+        UpdateStore.start(port: port)
     }
 
     /// One decision from the window or the command: `{"allow": name}`, `{"notNow": name}`, `{"ignore": name}`,

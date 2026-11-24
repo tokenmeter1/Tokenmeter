@@ -29,6 +29,7 @@ enum Tests {
         meshDNS()
         servicePackage()
         remoteInstall()
+        updates()
         systemFacts()
         kapitsaLog()
         sniffer()
