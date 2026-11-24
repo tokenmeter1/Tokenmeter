@@ -129,6 +129,71 @@ struct RoomFrame: Codable, Equatable {
     }
 }
 
+/// Makes frames that repeat what earlier ones held share it: the same machine name, model list, buildings or
+/// processor loads are kept once instead of once per frame. Frames come every few seconds and mostly repeat
+/// the one before, and each decoded frame otherwise had its own copy of every name in it (800,000 strings in a
+/// Mac mini's service that kept a day of three machines).
+struct RoomFrameInterner {
+    private var strings: [String: String] = [:]
+    private var lists: [[String]: [String]] = [:]
+    private var loads: [[Double]: [Double]] = [:]
+    private var groups: [[PlotState.CoreGroup]: [PlotState.CoreGroup]] = [:]
+    private var cards: [[PlotState.GPU]: [PlotState.GPU]] = [:]
+    /// Entries kept per kind at most; past it the kind starts again, so a long run doesn't keep every value.
+    static let limit = 20_000
+
+    private static func shared<Value: Hashable>(_ value: Value, in table: inout [Value: Value]) -> Value {
+        if let kept = table[value] { return kept }
+        if table.count >= limit { table.removeAll(keepingCapacity: true) }
+        table[value] = value
+        return value
+    }
+
+    mutating func string(_ value: String) -> String {
+        // Up to 15 bytes a string is held in place, with nothing to share.
+        value.utf8.count <= 15 ? value : Self.shared(value, in: &strings)
+    }
+
+    mutating func frame(_ frame: RoomFrame) -> RoomFrame {
+        var frame = frame
+        frame.plots = frame.plots.map { plot in
+            var plot = plot
+            plot.id = string(plot.id)
+            plot.name = string(plot.name)
+            if let kind = plot.gpuCoreKind { plot.gpuCoreKind = string(kind) }
+            if let gpus = plot.gpus {
+                plot.gpus = Self.shared(gpus.map { card in
+                    var card = card
+                    card.name = card.name.map { string($0) }
+                    card.vendor = card.vendor.map { string($0) }
+                    card.coreKind = card.coreKind.map { string($0) }
+                    return card
+                }, in: &cards)
+            }
+            if let cpu = plot.cpu {
+                plot.cpu = Self.shared(cpu.map { group in
+                    var group = group
+                    group.name = string(group.name)
+                    group.kind = string(group.kind)
+                    group.loads = Self.shared(group.loads, in: &loads)
+                    return group
+                }, in: &groups)
+            }
+            return plot
+        }
+        frame.facilities = frame.facilities.map { facility in
+            var facility = facility
+            facility.id = string(facility.id)
+            facility.machine = string(facility.machine)
+            facility.engine = string(facility.engine)
+            facility.state = string(facility.state)
+            facility.models = Self.shared(facility.models.map { string($0) }, in: &lists)
+            return facility
+        }
+        return frame
+    }
+}
+
 /// A frame's time and whether it was a run's first, which is all `RoomBackfill.downtime` reads.
 struct RoomStamp: Equatable {
     var at: Date
@@ -155,6 +220,8 @@ final class RoomRecorder: ObservableObject {
 
     /// The last few hours, oldest first.
     @Published private(set) var recent: [RoomFrame] = []
+    /// Shares what the frames kept in memory repeat (`RoomFrameInterner`).
+    private var interner = RoomFrameInterner()
     private var lastWritten: RoomFrame?
     private var unsaved: [RoomFrame] = []
     private var pendingSave: Task<Void, Never>?
@@ -169,7 +236,7 @@ final class RoomRecorder: ObservableObject {
     func record(_ state: CampusState, now: Date = Date()) {
         // Shown from the background service, which records the frames.
         guard !ServiceLink.isClient else { return }
-        var frame = RoomFrame(state)
+        var frame = interner.frame(RoomFrame(state))
         guard !frame.facilities.isEmpty || !frame.plots.isEmpty else { return }
         if let last = lastWritten {
             let due = now.timeIntervalSince(last.at) >= Self.heartbeat
@@ -215,14 +282,16 @@ final class RoomRecorder: ObservableObject {
     /// The frames between two times, oldest first, with the stretches this machine wasn't running filled in
     /// from what the connected machines recorded then, where they did (`RoomBackfill.compose`).
     func frames(from: Date, to: Date = Date()) -> [RoomFrame] {
-        combined(ownFrames(from: from, to: to)).filter { $0.at >= from && $0.at <= to }
+        let all = combined(ownFrames(from: from, to: to))
+        return all.indices.filter { all.at($0) >= from && all.at($0) <= to }.map { all[$0] }
     }
 
-    /// This machine's frames put together with the connected machines' own recordings (`RoomBackfill.compose`).
-    func combined(_ own: [RoomFrame]) -> [RoomFrame] {
+    /// This machine's frames put together with the connected machines' own recordings (`RoomBackfill.compose`),
+    /// each moment put together only when it is read.
+    func combined(_ own: [RoomFrame]) -> ComposedFrames {
         loadBorrowed()
-        guard !borrowed.isEmpty else { return own }
-        return RoomBackfill.compose(own: own, borrowed: borrowed, downtime: downtime(), here: StatusReport.machineName)
+        guard !borrowed.isEmpty else { return ComposedFrames(own: own, borrowed: [:], downtime: []) }
+        return ComposedFrames(own: own, borrowed: borrowed, downtime: downtime(), here: StatusReport.machineName)
     }
 
     /// The frames this machine wrote itself between two times, oldest first: from memory when the span is
@@ -275,10 +344,23 @@ final class RoomRecorder: ObservableObject {
     /// Changes when `borrowed` does, so a replay that has read the frames reads them again.
     private(set) var borrowedVersion = 0
     private var borrowedLoaded = false
-    private static var borrowedURL: URL { AppPaths.support.appendingPathComponent("room-borrowed.json") }
+    /// One frame a line, with the machine's address: new frames are added to the end, and the whole file is
+    /// written again only now and then (`borrowedRewriteEvery`), a frame at a time. The file before this kept
+    /// everything as one JSON object, written whole every five minutes: encoding two days of two machines'
+    /// frames at once briefly took hundreds of megabytes.
+    nonisolated static var borrowedURL: URL { AppPaths.support.appendingPathComponent("room-borrowed.jsonl") }
+    /// Where versions before 0.8.8 kept them; read once and then replaced by `borrowedURL`.
+    nonisolated static var oldBorrowedURL: URL { AppPaths.support.appendingPathComponent("room-borrowed.json") }
 
-    /// How long another machine's frames are kept: the replay's day, and the frame standing at its start.
-    static let borrowedSpan: TimeInterval = 2 * RoomReplay.span
+    /// A line of the file.
+    struct BorrowedLine: Codable {
+        var address: String
+        var frame: RoomFrame
+    }
+
+    /// How long another machine's frames are kept: the replay's day, with the frame standing at its start
+    /// however old that is.
+    nonisolated static let borrowedSpan: TimeInterval = RoomReplay.span
 
     /// A connected machine's frames as kept, oldest first.
     func borrowedFrames(_ address: String) -> [RoomFrame] {
@@ -286,47 +368,98 @@ final class RoomRecorder: ObservableObject {
         return borrowed[address] ?? []
     }
 
+    /// Frames older than `borrowedSpan`, but for the one standing at its start, from a list in time order.
+    nonisolated static func trimmed(_ frames: [RoomFrame], now: Date) -> [RoomFrame] {
+        let earliest = now.addingTimeInterval(-borrowedSpan)
+        guard let standing = frames.lastIndex(where: { $0.at < earliest }), standing > 0 else { return frames }
+        return Array(frames[standing...])
+    }
+
     /// Adds a machine's newer frames to those it sent before, dropping what is older than `borrowedSpan`. A
-    /// machine is asked for what came after its latest frame every half minute, so only those are added; the
-    /// file is written at most every `borrowedSaveEvery` (and when the service stops). Comparing, sorting and
+    /// machine is asked for what came after its latest frame every half minute, so only those are added; they
+    /// are written at most every `borrowedSaveEvery` (and when the service stops). Comparing, sorting and
     /// writing a day of every machine's frames at each ask kept a third of the service busy.
     func borrow(_ frames: [RoomFrame], from address: String, now: Date = Date()) {
         loadBorrowed()
-        let earliest = now.addingTimeInterval(-Self.borrowedSpan)
         var kept = borrowed[address] ?? []
         let latest = kept.last?.at ?? .distantPast
-        var newer = frames.filter { $0.at > latest }
+        var newer = frames.filter { $0.at > latest }.map { interner.frame($0) }
         newer.sort { $0.at < $1.at }
         kept += newer
-        var dropped = false
-        if let standing = kept.lastIndex(where: { $0.at < earliest }), standing > 0 {
-            kept.removeFirst(standing)
-            dropped = true
-        }
+        let before = kept.count
+        kept = Self.trimmed(kept, now: now)
+        let dropped = kept.count < before
         guard !newer.isEmpty || dropped else { return }
         borrowed[address] = kept.isEmpty ? nil : kept
         borrowedVersion += 1
-        borrowedDirty = true
+        borrowedPending += newer.map { BorrowedLine(address: address, frame: $0) }
+        if dropped { borrowedStale = true }
         guard now.timeIntervalSince(borrowedSaved) >= Self.borrowedSaveEvery || now < borrowedSaved else { return }
         saveBorrowed(now: now)
     }
 
-    /// How often the other machines' frames are written while they keep coming.
+    /// How often the other machines' new frames are written while they keep coming.
     static let borrowedSaveEvery: TimeInterval = 300
+    /// How often the file is written again without the frames that were dropped since.
+    static let borrowedRewriteEvery: TimeInterval = 3600
     private var borrowedSaved = Date.distantPast
-    private var borrowedDirty = false
+    private var borrowedRewritten = Date.distantPast
+    /// Frames added since the last write, to go at the end of the file.
+    private var borrowedPending: [BorrowedLine] = []
+    /// Frames were dropped since the file was last written whole.
+    private var borrowedStale = false
+    /// A machine was forgotten, or the frames came from the old file: the file is written whole at the next save.
+    private var borrowedRewrite = false
 
-    /// Writes the other machines' frames if they changed since the last write.
+    /// Writes the other machines' new frames, and the whole file again when it is due.
     func saveBorrowed(now: Date = Date(), wait: Bool = false) {
-        guard borrowedDirty else { return }
-        borrowedDirty = false
+        let rewrite = borrowedRewrite || (borrowedStale && (now.timeIntervalSince(borrowedRewritten) >= Self.borrowedRewriteEvery || now < borrowedRewritten))
+        guard rewrite || !borrowedPending.isEmpty else { return }
         borrowedSaved = now
-        let all = borrowed, url = Self.borrowedURL
-        let write = {
-            guard let data = try? StatusReport.encoder.encode(all) else { return }
-            try? data.write(to: url, options: .atomic)
+        let url = Self.borrowedURL, old = Self.oldBorrowedURL
+        let write: () -> Void
+        if rewrite {
+            borrowedRewrite = false
+            borrowedStale = false
+            borrowedRewritten = now
+            borrowedPending = []
+            let all = borrowed
+            write = {
+                let lines = all.keys.sorted().flatMap { address in (all[address] ?? []).lazy.map { BorrowedLine(address: address, frame: $0) } }
+                Self.writeBorrowed(lines, to: url, whole: true)
+                try? FileManager.default.removeItem(at: old)
+            }
+        } else {
+            let lines = borrowedPending
+            borrowedPending = []
+            write = { Self.writeBorrowed(lines, to: url, whole: false) }
         }
         if wait { Self.writer.sync(execute: write) } else { Self.writer.async(execute: write) }
+    }
+
+    /// Writes lines a megabyte or so at a time: at the end of the file, or (`whole`) as the whole file, put in
+    /// place once it is all written.
+    nonisolated static func writeBorrowed(_ lines: [BorrowedLine], to url: URL, whole: Bool) {
+        let target = whole ? url.appendingPathExtension("new") : url
+        if whole || !FileManager.default.fileExists(atPath: target.path) {
+            guard FileManager.default.createFile(atPath: target.path, contents: nil) else { return }
+        }
+        guard let handle = try? FileHandle(forWritingTo: target) else { return }
+        _ = try? handle.seekToEnd()
+        let encoder = StatusReport.encoder
+        var chunk = Data()
+        for line in lines {
+            guard let data = try? encoder.encode(line) else { continue }
+            chunk.append(data)
+            chunk.append(UInt8(ascii: "\n"))
+            if chunk.count >= 1_000_000 {
+                try? handle.write(contentsOf: chunk)
+                chunk.removeAll(keepingCapacity: true)
+            }
+        }
+        if !chunk.isEmpty { try? handle.write(contentsOf: chunk) }
+        try? handle.close()
+        if whole { _ = rename(target.path, url.path) }
     }
 
     /// Forgets a machine's frames, when it is removed.
@@ -334,19 +467,39 @@ final class RoomRecorder: ObservableObject {
         loadBorrowed()
         guard borrowed.removeValue(forKey: address) != nil else { return }
         borrowedVersion += 1
-        let all = borrowed, url = Self.borrowedURL
-        Self.writer.async {
-            guard let data = try? StatusReport.encoder.encode(all) else { return }
-            try? data.write(to: url, options: .atomic)
+        borrowedRewrite = true
+        saveBorrowed()
+    }
+
+    /// The other machines' frames as written, by address, oldest first, sharing what they repeat; the file
+    /// before 0.8.5 when there is no other.
+    nonisolated static func readBorrowed(now: Date = Date(), from url: URL = borrowedURL,
+                                         old oldURL: URL = oldBorrowedURL) -> (frames: [String: [RoomFrame]], old: Bool) {
+        let decoder = StatusReport.decoder
+        var interner = RoomFrameInterner()
+        if let data = try? Data(contentsOf: url, options: .mappedIfSafe) {
+            var found: [String: [RoomFrame]] = [:]
+            for line in data.split(separator: UInt8(ascii: "\n")) {
+                guard let read = try? decoder.decode(BorrowedLine.self, from: Data(line)) else { continue }
+                found[read.address, default: []].append(interner.frame(read.frame))
+            }
+            return (found.mapValues { frames in
+                // Written in order, but a machine's frames can be there twice after a write was cut short.
+                var seen = Set<Date>()
+                return trimmed(frames.sorted { $0.at < $1.at }.filter { seen.insert($0.at).inserted }, now: now)
+            }.filter { !$0.value.isEmpty }, false)
         }
+        guard let data = try? Data(contentsOf: oldURL),
+              let saved = try? decoder.decode([String: [RoomFrame]].self, from: data) else { return ([:], false) }
+        return (saved.mapValues { trimmed($0.sorted { $0.at < $1.at }.map { interner.frame($0) }, now: now) }.filter { !$0.value.isEmpty }, true)
     }
 
     private func loadBorrowed() {
         guard !borrowedLoaded else { return }
         borrowedLoaded = true
-        guard let data = try? Data(contentsOf: Self.borrowedURL),
-              let saved = try? StatusReport.decoder.decode([String: [RoomFrame]].self, from: data) else { return }
-        borrowed = saved.mapValues { $0.sorted { $0.at < $1.at } }
+        let read = Self.readBorrowed()
+        borrowed = read.frames
+        if read.old { borrowedRewrite = true }
     }
 
     // MARK: The file
@@ -420,15 +573,16 @@ final class RoomRecorder: ObservableObject {
     nonisolated static func frames(in data: Data, from: Date?) -> [RoomFrame] {
         let decoder = StatusReport.decoder
         let parser = ISO8601DateFormatter()
+        var interner = RoomFrameInterner()
         var frames: [RoomFrame] = []
         for line in data.split(separator: UInt8(ascii: "\n")).reversed() {
             if let from, let time = time(of: line, parser), time < from {
                 // The frame standing at `from`; everything before it is older still.
-                if let frame = try? decoder.decode(RoomFrame.self, from: Data(line)) { frames.append(frame) }
+                if let frame = try? decoder.decode(RoomFrame.self, from: Data(line)) { frames.append(interner.frame(frame)) }
                 break
             }
             guard let frame = try? decoder.decode(RoomFrame.self, from: Data(line)) else { continue }
-            frames.append(frame)
+            frames.append(interner.frame(frame))
             if let from, frame.at < from { break }
         }
         return frames.sorted { $0.at < $1.at }

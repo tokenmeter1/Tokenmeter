@@ -76,54 +76,7 @@ enum RoomBackfill {
     /// keeps what this machine saw of it, and a moment nobody recorded stays a gap.
     static func compose(own: [RoomFrame], borrowed: [String: [RoomFrame]], downtime: [DateInterval],
                         here: String = "This machine") -> [RoomFrame] {
-        let sources = borrowed.keys.sorted().filter { !(borrowed[$0] ?? []).isEmpty }
-        guard !sources.isEmpty else { return own }
-        var times = Set(own.map(\.at))
-        for address in sources { for frame in borrowed[address] ?? [] { times.insert(frame.at) } }
-        let alone = RoomFrame.Plot(id: "here", name: here, online: false)
-        var mine = -1
-        var theirs = Dictionary(uniqueKeysWithValues: sources.map { ($0, -1) })
-        var gap = 0
-        var frames: [RoomFrame] = []
-        frames.reserveCapacity(times.count)
-        for at in times.sorted() {
-            // The frame each machine had last written by then.
-            while mine + 1 < own.count, own[mine + 1].at <= at { mine += 1 }
-            for address in sources {
-                let list = borrowed[address] ?? []
-                var index = theirs[address] ?? -1
-                while index + 1 < list.count, list[index + 1].at <= at { index += 1 }
-                theirs[address] = index
-            }
-            while gap < downtime.count, downtime[gap].end <= at { gap += 1 }
-            let down = gap < downtime.count && downtime[gap].start < at
-            let last = mine >= 0 ? own[mine] : nil
-            let recorded = last.map { !down && !($0.anythingOnline && at.timeIntervalSince($0.at) > RoomReplay.silence) } ?? false
-            var nobody = RoomFrame(CampusState(at: at))
-            nobody.plots = [alone]
-            var moment = recorded ? last! : stopped(last ?? nobody)
-            moment.at = at
-            moment.start = nil
-            moment.filled = nil
-            var names: [String] = []
-            for address in sources {
-                guard let index = theirs[address], index >= 0, let frame = borrowed[address]?[index] else { continue }
-                // That machine wasn't recording itself by then.
-                if frame.anythingOnline, at.timeIntervalSince(frame.at) > RoomReplay.silence { continue }
-                for plot in frame.plots {
-                    if let place = moment.plots.firstIndex(where: { $0.id == plot.id }) { moment.plots[place] = plot } else { moment.plots.append(plot) }
-                }
-                moment.facilities.removeAll { $0.id.hasPrefix(address + "|") }
-                moment.facilities += frame.facilities
-                if let name = frame.plots.first?.name, !names.contains(name) { names.append(name) }
-            }
-            if !recorded {
-                guard !names.isEmpty else { continue }
-                moment.filled = names.joined(separator: ", ")
-            }
-            frames.append(moment)
-        }
-        return frames
+        Array(ComposedFrames(own: own, borrowed: borrowed, downtime: downtime, here: here))
     }
 
     /// A frame with every machine stopped and every building shut: what is known of a moment nobody here recorded.
@@ -141,6 +94,130 @@ enum RoomBackfill {
             RoomFrame.Facility(id: $0.id, machine: $0.machine, engine: $0.engine, state: "offline", models: [])
         }
         return frame
+    }
+}
+
+// MARK: - The timeline put together, kept small
+
+/// Every machine's own recording in one timeline (`RoomBackfill.compose`), kept as which frame of each machine
+/// stood at each moment rather than as the moments themselves: a moment is put together when it is read. Kept
+/// as frames, a day of three machines was over a hundred thousand copies of every machine's plot and buildings,
+/// most of the background service's memory (it reached 1.7 GB on a Mac mini in a mesh of three).
+struct ComposedFrames: RandomAccessCollection {
+    private let own: [RoomFrame]
+    private let sources: [[RoomFrame]]
+    /// "<address>|", what each source's facilities are named under here.
+    private let prefixes: [String]
+    private let alone: RoomFrame.Plot
+    /// Per moment: its time, this machine's frame standing then (-1 for none), and whether this machine was
+    /// recording then; each source's frame standing then, -1 where it has none or had gone quiet, in
+    /// `theirs[moment * sources.count + source]`. Empty with no sources: the moments are this machine's frames.
+    private var times: [Date] = []
+    private var mine: [Int32] = []
+    private var recorded: [Bool] = []
+    private var theirs: [Int32] = []
+    /// The first moment counted, so the collection can start at the frame standing at a time.
+    private var first = 0
+
+    init(own: [RoomFrame], borrowed: [String: [RoomFrame]], downtime: [DateInterval], here: String = "This machine") {
+        self.own = own
+        let addresses = borrowed.keys.sorted().filter { !(borrowed[$0] ?? []).isEmpty }
+        sources = addresses.map { borrowed[$0] ?? [] }
+        prefixes = addresses.map { $0 + "|" }
+        alone = RoomFrame.Plot(id: "here", name: here, online: false)
+        guard !sources.isEmpty else { return }
+
+        var all = own.map(\.at)
+        for list in sources { all += list.map(\.at) }
+        all.sort()
+        var mineAt = -1, gap = 0
+        var theirsAt = [Int](repeating: -1, count: sources.count)
+        var standing = [Int32](repeating: -1, count: sources.count)
+        var previous: Date?
+        for at in all {
+            if at == previous { continue }
+            previous = at
+            // The frame each machine had last written by then.
+            while mineAt + 1 < own.count, own[mineAt + 1].at <= at { mineAt += 1 }
+            var anyone = false
+            for (place, list) in sources.enumerated() {
+                var index = theirsAt[place]
+                while index + 1 < list.count, list[index + 1].at <= at { index += 1 }
+                theirsAt[place] = index
+                // That machine wasn't recording itself by then.
+                if index >= 0, !(list[index].anythingOnline && at.timeIntervalSince(list[index].at) > RoomReplay.silence) {
+                    standing[place] = Int32(index)
+                    anyone = true
+                } else {
+                    standing[place] = -1
+                }
+            }
+            while gap < downtime.count, downtime[gap].end <= at { gap += 1 }
+            let down = gap < downtime.count && downtime[gap].start < at
+            let last = mineAt >= 0 ? own[mineAt] : nil
+            let isRecorded = last.map { !down && !($0.anythingOnline && at.timeIntervalSince($0.at) > RoomReplay.silence) } ?? false
+            // A moment nobody recorded is left out.
+            if !isRecorded, !anyone { continue }
+            times.append(at)
+            mine.append(Int32(mineAt))
+            recorded.append(isRecorded)
+            theirs += standing
+        }
+    }
+
+    var startIndex: Int { 0 }
+    var endIndex: Int { (sources.isEmpty ? own.count : times.count) - first }
+
+    /// The moments from the one standing at a time on: the last one before it, then every one after.
+    func standing(at from: Date) -> ComposedFrames {
+        // The first moment at or after `from`, found by time; the one before it stood then.
+        var low = 0, high = endIndex
+        while low < high {
+            let middle = (low + high) / 2
+            if at(middle) < from { low = middle + 1 } else { high = middle }
+        }
+        var copy = self
+        if low > 1 { copy.first += low - 1 }
+        return copy
+    }
+
+    /// A moment's time, without putting it together.
+    func at(_ position: Int) -> Date {
+        sources.isEmpty ? own[first + position].at : times[first + position]
+    }
+
+    subscript(position: Int) -> RoomFrame {
+        let index = first + position
+        guard !sources.isEmpty else { return own[index] }
+        let at = times[index]
+        let last = mine[index] >= 0 ? own[Int(mine[index])] : nil
+        var moment: RoomFrame
+        if recorded[index], let last {
+            moment = last
+        } else if let last {
+            moment = RoomBackfill.stopped(last)
+        } else {
+            moment = RoomFrame(CampusState(at: at))
+            moment.plots = [alone]
+        }
+        moment.at = at
+        moment.start = nil
+        moment.filled = nil
+        var names: [String] = []
+        for (place, list) in sources.enumerated() {
+            let standing = Int(theirs[index * sources.count + place])
+            guard standing >= 0 else { continue }
+            let frame = list[standing]
+            for plot in frame.plots {
+                if let spot = moment.plots.firstIndex(where: { $0.id == plot.id }) { moment.plots[spot] = plot } else { moment.plots.append(plot) }
+            }
+            let prefix = prefixes[place]
+            moment.facilities.removeAll { $0.id.hasPrefix(prefix) }
+            moment.facilities += frame.facilities
+            if let name = frame.plots.first?.name, !names.contains(name) { names.append(name) }
+        }
+        if !recorded[index] { moment.filled = names.joined(separator: ", ") }
+        return moment
     }
 }
 

@@ -117,6 +117,61 @@ extension Tests {
         equal(clean.first?.filled, nil, "no filled mark")
         expect(RoomBackfill.translate([RoomFrame(CampusState(at: t0))], address: "x").isEmpty, "a frame with no plot of its own is dropped")
 
+        // MARK: Kept small: the moments are put together as they are read.
+        let composed = ComposedFrames(own: own, borrowed: borrowed, downtime: [down[0]], here: "Forge")
+        equal(composed.count, filled.count, "as many moments as the frames put together")
+        equal(composed.indices.map { composed.at($0) }, filled.map(\.at), "at the same times, read without making them")
+        equal(Array(composed), filled, "and the same moments")
+        let fromNinety = composed.standing(at: at(100))
+        equal(fromNinety.first?.at, at(90), "from a time on: the moment standing then comes first")
+        equal(Array(fromNinety), Array(filled.drop { $0.at < at(90) }), "then every one after")
+        equal(composed.standing(at: at(-10)).count, composed.count, "a time before them all leaves them all")
+        equal(composed.lastPosition(atOrBefore: at(155)), filled.lastIndex { $0.at <= at(155) }, "the moment standing at a time, found by time")
+        equal(composed.lastPosition(atOrBefore: at(-1)), nil, "nothing stands before the first")
+        let alone = ComposedFrames(own: own, borrowed: [:], downtime: down)
+        equal(Array(alone), own, "nothing borrowed: this machine's frames as they are")
+        let timelineNow = at(300)
+        equal(RoomReplay.timeline(composed, now: timelineNow), RoomReplay.timeline(filled, now: timelineNow), "the scrubber reads them the same")
+        let fromComposed = RoomReplay.moment(at: at(100), frames: composed)
+        equal(fromComposed.state, replayed.state, "and so does a replayed moment")
+        equal(fromComposed.frames.first?.at, at(0), "whose frames go back an hour, from the one standing then")
+
+        // Frames that repeat each other share what they repeat.
+        var interner = RoomFrameInterner()
+        let long = "jacquess-Mac-Studio-in-the-office"
+        var one = RoomFrame(CampusState(at: t0)), two = RoomFrame(CampusState(at: at(1)))
+        one.plots = [RoomFrame.Plot(id: "here", name: String(long.prefix(20)) + String(long.dropFirst(20)), online: true,
+                                    cpu: [PlotState.CoreGroup(name: "Performance cores", kind: "P", loads: [10, 20])])]
+        two.plots = [RoomFrame.Plot(id: "here", name: String(long.prefix(10)) + String(long.dropFirst(10)), online: true,
+                                    cpu: [PlotState.CoreGroup(name: "Performance cores", kind: "P", loads: [10, 20])])]
+        let first = interner.frame(one), second = interner.frame(two)
+        equal(second, two, "a shared frame reads the same")
+        expect(first.plots[0].name.utf8.withContiguousStorageIfAvailable { $0.baseAddress }
+               == second.plots[0].name.utf8.withContiguousStorageIfAvailable { $0.baseAddress }, "one copy of a long name")
+        expect(first.plots[0].cpu!.withUnsafeBufferPointer { $0.baseAddress } == second.plots[0].cpu!.withUnsafeBufferPointer { $0.baseAddress },
+               "one copy of the same loads")
+
+        // Other machines' frames: a line each, added at the end, the whole file now and then; the old file read once.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tokenmeter-borrowed-\(getpid())")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let jsonl = folder.appendingPathComponent("room-borrowed.jsonl"), oldFile = folder.appendingPathComponent("room-borrowed.json")
+        let now = at(300)
+        try? StatusReport.encoder.encode(borrowed).write(to: oldFile)
+        let migrated = RoomRecorder.readBorrowed(now: now, from: jsonl, old: oldFile)
+        expect(migrated.old, "read from the file of earlier versions")
+        equal(migrated.frames, borrowed, "with every frame of the last day")
+        let list = borrowed["studio.local"]!
+        RoomRecorder.writeBorrowed(list.prefix(2).map { RoomRecorder.BorrowedLine(address: "studio.local", frame: $0) }, to: jsonl, whole: true)
+        RoomRecorder.writeBorrowed(list.dropFirst(1).map { RoomRecorder.BorrowedLine(address: "studio.local", frame: $0) }, to: jsonl, whole: false)
+        let read = RoomRecorder.readBorrowed(now: now, from: jsonl, old: oldFile)
+        expect(!read.old, "the new file comes first")
+        equal(read.frames, borrowed, "added lines read back in order, a frame written twice once")
+        let dayLater = RoomRecorder.readBorrowed(now: at(182).addingTimeInterval(RoomRecorder.borrowedSpan + 60), from: jsonl, old: oldFile)
+        equal(dayLater.frames["studio.local"]?.map { $0.at }, [at(182)], "a day later only the frame standing then is kept")
+        equal(RoomRecorder.trimmed(list, now: at(150).addingTimeInterval(RoomRecorder.borrowedSpan)).map(\.at), [at(90), at(150), at(182)],
+              "kept: the frame standing a day back and every one since")
+
         // MARK: The request log and day counts.
         let day = UsageStore.dayFormat.string(from: at(100))
         func row(_ minutes: Double, _ prompt: Int, client: String? = nil) -> LoggedRequest {
