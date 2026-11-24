@@ -38,7 +38,7 @@ enum Evidence: String, Codable, CaseIterable, Comparable {
     var meaning: String {
         switch self {
         case .measured: return "The engine reported it for this request."
-        case .timed: return "Clocked from outside the engine, by Tokenmeter's proxy or a coding agent."
+        case .timed: return "Clocked from outside the engine, by Tokenmeter's Engine Proxy or a coding agent."
         case .averaged: return "The engine's totals between two readings, shared over the requests that finished in between."
         case .calculated: return "Exact arithmetic by Tokenmeter on figures that are known."
         case .declared: return "Something you told Tokenmeter."
@@ -219,5 +219,5 @@ struct EvidenceCoverage: Equatable, Codable {
     var needsProxyHint: Bool { total > 0 && Double(averaged + inferred + unknown) / Double(total) > 0.5 }
 
     static let proxyHint = "Most of these requests only have averaged timings, because their engine reports totals. "
-        + "To time each request, send your apps through Tokenmeter's proxy (Settings → Proxy) or install an agent reporter."
+        + "To time each request, send your apps through Tokenmeter's Engine Proxy (Settings → Engine Proxy) or install an agent reporter."
 }

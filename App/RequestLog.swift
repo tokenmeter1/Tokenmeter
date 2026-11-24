@@ -247,7 +247,7 @@ final class RequestLogStore: ObservableObject {
                 if let unsavedIndex = unsaved.lastIndex(where: { timing.sameRequest(as: $0) }) { unsaved[unsavedIndex] = rows[index] }
                 continue
             }
-            let engine = timing.by == "proxy" ? "Proxy" : timing.by
+            let engine = timing.by == "proxy" ? "Engine Proxy" : timing.by
             outsideOnly.insert(engine)
             append(LoggedRequest(outside: timing, engine: engine))
         }

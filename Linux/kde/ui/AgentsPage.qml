@@ -309,7 +309,7 @@ Flickable {
                                 visible: setupDialog.openedProxy !== null
                                 Label {
                                     Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.tones.green
-                                    text: "✓ Tokenmeter's proxy on port " + (setupDialog.picked && setupDialog.picked.proxyPort ? setupDialog.picked.proxyPort : "")
+                                    text: "✓ Tokenmeter's Engine Proxy on port " + (setupDialog.picked && setupDialog.picked.proxyPort ? setupDialog.picked.proxyPort : "")
                                           + " now passes requests on to the model, and answers containers, VMs and this network's computers (it was this computer only)."
                                 }
                                 Button { text: "Undo"; onClicked: setupDialog.undoOpen() }

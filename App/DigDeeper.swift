@@ -439,7 +439,7 @@ enum DigDeeper {
             }
         } else {
             cantTell.append(Note(kind: "queue", title: "How long it waited in line",
-                                 detail: "\(row.engine) doesn't report a request's wait. Send your apps through Tokenmeter's proxy (Settings → Proxy) or use an agent reporter to time it."))
+                                 detail: "\(row.engine) doesn't report a request's wait. Send your apps through Tokenmeter's Engine Proxy (Settings → Engine Proxy) or use an agent reporter to time it."))
         }
 
         // Loading the model.
@@ -491,7 +491,7 @@ enum DigDeeper {
         }
         if !row.ownFigures {
             cantTell.append(Note(kind: "averaged", title: "This request's own times",
-                                 detail: "\(row.engine) reported \(row.requests) requests together, so these times are their averages. The proxy times each request on its own."))
+                                 detail: "\(row.engine) reported \(row.requests) requests together, so these times are their averages. The Engine Proxy times each request on its own."))
         }
         if trace.prefill.seconds == nil && trace.decode.seconds == nil {
             cantTell.append(Note(kind: "phases", title: "How long reading and writing took",

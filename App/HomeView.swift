@@ -702,7 +702,7 @@ private struct NamedRequestsCard: View {
     var body: some View {
         if !ledger.recent.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Named Requests", detail: "Requests that came through the proxy or were reported by an agent")
+                SectionHeader(title: "Named Requests", detail: "Requests that came through the Engine Proxy or were reported by an agent")
                 Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
                     GridRow {
                         ForEach(["Time", "Client", "Model", "Prompt", "Cache", "First", "Out", "Tok/s"], id: \.self) {

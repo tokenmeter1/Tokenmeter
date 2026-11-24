@@ -60,7 +60,7 @@ extension Tests {
         equal(Set(fleet.unlocks.map { $0.row }), Set(fleet.rows.map { $0.id }), "one for each row")
         let sparkSteps = fleet.unlocks.filter { $0.place.hasPrefix("spark") }
         equal(sparkSteps.count, 2, "the connected machine's engines have their steps")
-        expect(sparkSteps.contains { $0.engine == "Ollama" && $0.step.contains("proxy on spark") }, "a blind engine there is timed through the proxy there: \(sparkSteps)")
+        expect(sparkSteps.contains { $0.engine == "Ollama" && $0.step.contains("Engine Proxy on spark") }, "a blind engine there is timed through the Engine Proxy there: \(sparkSteps)")
         expect(fleet.never.contains { $0.hasPrefix("Ollama exposes no ") && $0.hasSuffix("for gemma3 on spark") },
                "Never Visible names the connected machine's engines and models: \(fleet.never)")
         expect(fleet.never.contains { $0.hasSuffix("for mistral on forge") }, "and this machine's: \(fleet.never)")

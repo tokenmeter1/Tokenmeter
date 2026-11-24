@@ -141,13 +141,13 @@ final class ProxyStore: ObservableObject {
             return ServiceMirror.change("POST", "/proxies", json: ["listenPort": listenPort, "target": target, "network": network], refresh: ["proxies"])
         }
         guard (1024...65535).contains(listenPort) else { return "The port to listen on must be between 1024 and 65535." }
-        guard !routes.contains(where: { $0.listenPort == listenPort }) else { return "Port \(listenPort) already has a proxy." }
+        guard !routes.contains(where: { $0.listenPort == listenPort }) else { return "Port \(listenPort) already has an Engine Proxy." }
         let target = target.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "http://", with: "")
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard let colon = target.lastIndex(of: ":"), let port = Int(target[target.index(after: colon)...]), (1...65535).contains(port),
               !target[..<colon].isEmpty else { return "The server is written as host:port, such as 127.0.0.1:8080." }
         let host = String(target[..<colon])
-        guard !(LocalHost.isThisMac(host) && port == listenPort) else { return "A proxy can't pass requests on to itself." }
+        guard !(LocalHost.isThisMac(host) && port == listenPort) else { return "An Engine Proxy can't pass requests on to itself." }
         let route = ProxyRoute(listenPort: listenPort, host: host, port: port, network: network)
         routes.append(route)
         save()
@@ -197,9 +197,9 @@ final class ProxyStore: ObservableObject {
         if ServiceLink.isClient {
             return ServiceMirror.change("POST", "/proxies/port", json: ["id": id.uuidString, "listenPort": listenPort], refresh: ["proxies"])
         }
-        guard let index = routes.firstIndex(where: { $0.id == id }) else { return "That proxy is gone." }
+        guard let index = routes.firstIndex(where: { $0.id == id }) else { return "That Engine Proxy is gone." }
         guard (1024...65535).contains(listenPort) else { return "The port to listen on must be between 1024 and 65535." }
-        guard !routes.contains(where: { $0.listenPort == listenPort && $0.id != id }) else { return "Port \(String(listenPort)) already has a proxy." }
+        guard !routes.contains(where: { $0.listenPort == listenPort && $0.id != id }) else { return "Port \(String(listenPort)) already has an Engine Proxy." }
         stop(id)
         routes[index].listenPort = listenPort
         save()
@@ -210,7 +210,7 @@ final class ProxyStore: ObservableObject {
     /// Notes why a route couldn't listen, naming the program on its port and a free one to use instead.
     private func failed(_ route: ProxyRoute, _ error: Error) {
         let others = Set(routes.map(\.listenPort))
-        problems[route.id] = PortCheck.problem(port: route.listenPort, error: error, what: "the proxy", network: route.network, avoiding: others)
+        problems[route.id] = PortCheck.problem(port: route.listenPort, error: error, what: "the Engine Proxy", network: route.network, avoiding: others)
     }
 
     private func stop(_ id: UUID) {
@@ -369,10 +369,10 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
             }
             func header(_ name: String) -> String? { headers.first { $0.name.lowercased() == name }?.value }
             if header("transfer-encoding")?.lowercased().contains("chunked") == true {
-                return fail(411, "Tokenmeter's proxy needs a Content-Length on the request.")
+                return fail(411, "Tokenmeter's Engine Proxy needs a Content-Length on the request.")
             }
             let length = Int(header("content-length") ?? "") ?? 0
-            guard length <= Self.bodyLimit else { return fail(413, "The request is larger than Tokenmeter's proxy passes on.") }
+            guard length <= Self.bodyLimit else { return fail(413, "The request is larger than Tokenmeter's Engine Proxy passes on.") }
             let body = buffer[end.upperBound...]
             if body.count < length {
                 if failed || ended { return client.cancel() }

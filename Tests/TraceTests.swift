@@ -51,8 +51,8 @@ extension Tests {
         var joined = single
         joined.join(proxy)
         let trace = joined.trace
-        equal(trace.firstToken, Graded(seconds: 2.6, evidence: .timed), "first token from the proxy is timed")
-        equal(trace.total, Graded(seconds: 6.7, evidence: .timed), "whole request from the proxy is timed")
+        equal(trace.firstToken, Graded(seconds: 2.6, evidence: .timed), "first token from the Engine Proxy is timed")
+        equal(trace.total, Graded(seconds: 6.7, evidence: .timed), "whole request from the Engine Proxy is timed")
         equal(trace.queue.evidence, .inferred, "queue is what the first token's wait leaves after the prompt")
         expect(abs((trace.queue.seconds ?? 0) - 0.6) < 0.0001, "queue is 2.6 s less 2 s of prompt")
         equal(joined.firstToken, 2.6, "the Performance page uses the outside first token")
@@ -82,7 +82,7 @@ extension Tests {
         let alone = LoggedRequest(outside: OutsideTiming(server: "localhost:11434", model: "llama3", by: "proxy", session: nil, at: end,
                                                          prompt: 900, output: 120, firstTokenMs: 1_600, totalMs: 4_700,
                                                          prefillMs: ollama.prefillMs, decodeMs: ollama.decodeMs, loadMs: ollama.loadMs),
-                                  engine: "Proxy")
+                                  engine: "Engine Proxy")
         let ollamaTrace = alone.trace
         equal(ollamaTrace.prefill.evidence, .measured, "Ollama's own prompt time is measured")
         equal(ollamaTrace.load, Graded(seconds: 0.25, evidence: .measured), "Ollama's load time is measured")
@@ -100,7 +100,7 @@ extension Tests {
         coverage.add(.measured, requests: 2)
         coverage.add(.averaged, requests: 3)
         equal(coverage.total, 5, "coverage counts requests")
-        expect(coverage.needsProxyHint, "mostly averaged suggests the proxy")
+        expect(coverage.needsProxyHint, "mostly averaged suggests the Engine Proxy")
         coverage.add(.timed, requests: 4)
         expect(!coverage.needsProxyHint, "mostly measured or timed doesn't")
 

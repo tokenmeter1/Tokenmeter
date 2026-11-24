@@ -23,7 +23,7 @@ enum EmptyPages {
     }
 
     static let connectAgent = Action(title: "Connect an Agent", action: "connect-agent")
-    static let setUpProxy = Action(title: "Set Up a Proxy", action: "settings:proxy")
+    static let setUpProxy = Action(title: "Set Up an Engine Proxy", action: "settings:proxy")
     static let addEngine = Action(title: "Add an Engine", action: "add-engine")
     static let addMachine = Action(title: "Add Another Machine", action: "page:mesh")
 
@@ -50,12 +50,12 @@ enum EmptyPages {
         case .usage:
             if noServers { return State(title: "No Usage Yet", text: "Usage counts the tokens your servers report. " + startOne, actions: [addEngine]) }
             return State(title: "No Usage Yet",
-                         text: "Send a model a request from any app and its tokens are counted here from then on. Servers that don't report their use (Ollama, LM Studio) are counted when apps reach them through Tokenmeter's proxy, and a coding agent connected to Tokenmeter names itself as the client.",
+                         text: "Send a model a request from any app and its tokens are counted here from then on. Servers that don't report their use (Ollama, LM Studio) are counted when apps reach them through Tokenmeter's Engine Proxy, and a coding agent connected to Tokenmeter names itself as the client.",
                          actions: (proxyHelps ? [setUpProxy] : []) + (agentHelps ? [connectAgent] : []))
         case .performance:
             if noServers { return State(title: "No Requests Yet", text: "Performance times the requests your servers finish. " + startOne, actions: [addEngine]) }
             return State(title: "No Requests Yet",
-                         text: "Each request that finishes while Tokenmeter runs is timed here: how long the first token took and how fast the answer came. Engines that report totals only (oMLX, vLLM, llama.cpp) are timed one request at a time when apps go through Tokenmeter's proxy, or when a coding agent reports its requests.",
+                         text: "Each request that finishes while Tokenmeter runs is timed here: how long the first token took and how fast the answer came. Engines that report totals only (oMLX, vLLM, llama.cpp) are timed one request at a time when apps go through Tokenmeter's Engine Proxy, or when a coding agent reports its requests.",
                          actions: (proxyHelps ? [setUpProxy] : []) + (agentHelps ? [connectAgent] : []))
         case .sessions:
             if agentHelps {
@@ -69,7 +69,7 @@ enum EmptyPages {
                          actions: [])
         case .dig:
             return State(title: "No Timed Requests in This Time",
-                         text: "Dig Deeper takes apart requests that have their own timings. Engines that report totals only (oMLX, vLLM, llama.cpp) get them when apps go through Tokenmeter's proxy, or when a coding agent reports its requests. Pick more days to see earlier ones.",
+                         text: "Dig Deeper takes apart requests that have their own timings. Engines that report totals only (oMLX, vLLM, llama.cpp) get them when apps go through Tokenmeter's Engine Proxy, or when a coding agent reports its requests. Pick more days to see earlier ones.",
                          actions: (proxyHelps ? [setUpProxy] : []) + (agentHelps ? [connectAgent] : []))
         case .engines:
             return State(title: "No Engines Added",

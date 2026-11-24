@@ -166,7 +166,7 @@ function grades(window) {
 // What each grade means, for a tooltip or the provenance card; the same sentences as `Evidence.meaning`.
 var gradeMeaning = {
     measured: "The engine reported it.",
-    timed: "Clocked from outside the engine, by Tokenmeter's proxy or a coding agent.",
+    timed: "Clocked from outside the engine, by Tokenmeter's Engine Proxy or a coding agent.",
     averaged: "The engine's totals between two readings.",
     calculated: "Exact arithmetic by Tokenmeter on figures that are known.",
     declared: "Something you told Tokenmeter.",

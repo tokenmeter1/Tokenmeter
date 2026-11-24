@@ -53,7 +53,7 @@ extension Tests {
         all.machines = [(name: "studio", online: true), (name: "rack", online: false)]
         all.alerts = ["A server stopping"]
         steps = SetupChecklist.steps(all)
-        equal(steps[3].detail, "The proxy on port 9000 names its clients", "a proxy counts as seeing who calls")
+        equal(steps[3].detail, "The Engine Proxy on port 9000 names its clients", "an Engine Proxy counts as seeing who calls")
         equal(steps[2].detail, "studio, rack (not answering)", "machines are named, the silent ones marked")
         let complete = SetupChecklist.answer(all, hidden: false, finished: false, kept: false)
         expect(complete.complete && complete.done == 5, "all five done")
@@ -62,7 +62,7 @@ extension Tests {
         let open = SetupChecklist.answer(fresh, hidden: false, finished: true, kept: false)
         expect(!open.shown, "once finished it stays gone when a step comes undone (a server stopping)")
         expect(!SetupChecklist.answer(fresh, hidden: true, finished: false, kept: false).shown, "Close closes it")
-        equal(SetupChecklist.sentence(["claude Code reports", "pi reports", "the proxy"]), "Claude Code reports, pi reports and the proxy", "a list as a sentence")
+        equal(SetupChecklist.sentence(["claude Code reports", "pi reports", "the Engine Proxy"]), "Claude Code reports, pi reports and the Engine Proxy", "a list as a sentence")
     }
 
     static func commandPalette() {

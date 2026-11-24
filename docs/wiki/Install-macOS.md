@@ -14,7 +14,7 @@ To have the gauge at login, switch on **Open at Login** in Settings › General.
 
 ## The background service
 
-The watching is done by Tokenmeter's service, as on Linux: counting, the proxies, agent reports, MCP, the status endpoint, alerts and the history keep going while the window is closed or Tokenmeter has quit, and it starts when you log in. The window only shows it and never does the work itself.
+The watching is done by Tokenmeter's service, as on Linux: counting, the Engine Proxies, agent reports, MCP, the status endpoint, alerts and the history keep going while the window is closed or Tokenmeter has quit, and it starts when you log in. The window only shows it and never does the work itself.
 
 The service lives outside the app, in `~/Library/Application Support/Tokenmeter/service`, and macOS starts it from a launch agent in `~/Library/LaunchAgents` (`io.github.tokenmeter1.tokenmeter.service.plist`). Tokenmeter.app carries a copy and puts it there the first time it opens, and again whenever its own copy is later than the installed one; a later one that an update put there is kept. macOS says in a notification that a background item was added. (Before 0.7.13 the service ran from inside the app and was listed as Tokenmeter under Login Items; the first launch of a later version moves it.)
 

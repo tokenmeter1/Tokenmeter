@@ -52,7 +52,7 @@ Rectangle {
         Row {
             spacing: 18; bottomPadding: 12
             Repeater {
-                model: [{ grade: "reported", text: "Measured or reported" }, { grade: "timed", text: "Timed by the proxy" },
+                model: [{ grade: "reported", text: "Measured or reported" }, { grade: "timed", text: "Timed by the Engine Proxy" },
                         { grade: "declared", text: "Declared by you" }]
                 Row {
                     spacing: 8
@@ -154,7 +154,7 @@ Rectangle {
 
             // The columns' headings.
             Repeater {
-                model: [{ text: "CLIENTS", x: 10 }, { text: "PROXY", x: 225 }, { text: "ENGINES", x: 405 }, { text: "MODELS", x: 675 }]
+                model: [{ text: "CLIENTS", x: 10 }, { text: "ENGINE PROXY", x: 225 }, { text: "ENGINES", x: 405 }, { text: "MODELS", x: 675 }]
                 Label {
                     x: modelData.x * sheet.across; y: 2
                     text: modelData.text; color: lens.colors.muted

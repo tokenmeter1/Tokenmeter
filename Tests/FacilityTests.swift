@@ -38,7 +38,7 @@ extension Tests {
         expect(!ollama.active.known, "so no desk is filled")
         equal(ollama.desks.availability, .notSupported, "and it reports no slot limit")
         equal(ollama.memoryGB.value, 7.5, "the model's memory is reported")
-        expect(EngineCapabilities.of(.ollama).active.note.contains("proxy"), "the note points at the proxy")
+        expect(EngineCapabilities.of(.ollama).active.note.contains("Engine Proxy"), "the note points at the Engine Proxy")
 
         // MARK: A figure the engine could report once something is switched on.
         let quiet = facility([card("llama.cpp", active: 1, slots: 4)])

@@ -61,7 +61,7 @@ enum AgentConnect {
         case .here:
             return Address(url: url("127.0.0.1", port), alternatives: proxyPort.map { [url("127.0.0.1", $0)] } ?? [],
                            note: proxyPort == nil ? "The model's own address on this computer."
-                                : "Or through Tokenmeter's proxy, the second address, which names the agent on each request.",
+                                : "Or through Tokenmeter's Engine Proxy, the second address, which names the agent on each request.",
                            needsProxy: false)
         case .docker, .remote:
             // A server that answers this machine only is reached through an open proxy.
@@ -71,7 +71,7 @@ enum AgentConnect {
                 return Address(url: "", alternatives: [],
                                note: "The model answers this computer only (it listens on 127.0.0.1), so a "
                                    + (place == .docker ? "container" : "VM or another computer")
-                                   + " can't reach it. Open Tokenmeter's proxy to them below, or start the model on 0.0.0.0.",
+                                   + " can't reach it. Open Tokenmeter's Engine Proxy to them below, or start the model on 0.0.0.0.",
                                needsProxy: true)
             }
             if place == .docker {

@@ -446,7 +446,7 @@ Flickable {
                     width: parent.width
                     Label { text: "Named Requests"; font.bold: true }
                     Item { Layout.fillWidth: true }
-                    Label { text: "Requests that came through the proxy or were reported by an agent"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                    Label { text: "Requests that came through the Engine Proxy or were reported by an agent"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 }
                 Table {
                     width: parent.width

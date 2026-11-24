@@ -144,12 +144,12 @@ enum SetupChecklist {
         // 4. Who is calling them.
         var callers = inputs.reporters.map { $0 + " reports from " + here }
         callers += inputs.elsewhere.map { $0 + " reports" }
-        callers += inputs.proxies.prefix(2).map { "the proxy on port \($0) names its clients" }
+        callers += inputs.proxies.prefix(2).map { "the Engine Proxy on port \($0) names its clients" }
         if !callers.isEmpty || inputs.reportsSeen {
             add("agent", "Who is calling", "You can see who is calling them",
                 callers.isEmpty ? "An agent's reports are coming in" : sentence(Array(callers.prefix(3))), done: true)
         } else {
-            add("agent", "Who is calling", "See who is calling them", "Sessions and client names stay empty until an agent reports or requests pass through a proxy",
+            add("agent", "Who is calling", "See who is calling them", "Sessions and client names stay empty until an agent reports or requests pass through an Engine Proxy",
                 done: false, button: "Connect an Agent", action: "connect-agent")
         }
 
