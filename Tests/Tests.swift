@@ -30,6 +30,7 @@ enum Tests {
         servicePackage()
         remoteInstall()
         updates()
+        toolHosts()
         systemFacts()
         kapitsaLog()
         sniffer()

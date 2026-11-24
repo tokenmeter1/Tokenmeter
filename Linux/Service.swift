@@ -20,6 +20,7 @@ enum TokenmeterService {
            tokenmeter mesh install [<user@machine>] | mesh offer
            tokenmeter join <address> [--port <n>]
            tokenmeter update [check|install [--all]|back|set <check|source|action> <value>]
+           tokenmeter tools
 
       serve             watch this machine's inference servers and answer the status endpoint
                         (port \(StatusReport.defaultPort); other machines can reach it unless "Let Other Machines
@@ -30,6 +31,7 @@ enum TokenmeterService {
       mcp               an MCP server on standard input and output, for coding agents (it asks the service)
       mesh              the machines this one shares with and the ones asking to join; `mesh allow <name>` lets
                         one in, `mesh add <address>` adds the machine at an address
+      tools             the MCP servers your coding agents use, and the machine and process each runs on
       mesh install      put Tokenmeter's service on another machine over SSH (with a key, no password) and add it
                         to this mesh; without a machine, lists the ones known here. `mesh offer` prints a
                         command to paste on a machine SSH can't get in to

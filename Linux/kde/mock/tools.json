@@ -1,0 +1,71 @@
+{
+ "servers": [
+  {
+   "name": "files",
+   "agents": [
+    "claude-code",
+    "oh-my-pi"
+   ],
+   "host": "",
+   "port": 0,
+   "command": "npx",
+   "kind": "here",
+   "machine": "forge",
+   "detail": "npx the agent starts on this machine"
+  },
+  {
+   "name": "github",
+   "agents": [
+    "claude-code"
+   ],
+   "host": "api.githubcopilot.com",
+   "port": 443,
+   "command": "",
+   "kind": "outside",
+   "machine": "api.githubcopilot.com",
+   "detail": "api.githubcopilot.com:443 \u00b7 outside the mesh"
+  },
+  {
+   "name": "search",
+   "agents": [
+    "claude-code",
+    "oh-my-pi",
+    "claude-code on dev-box"
+   ],
+   "host": "rack-2.local",
+   "port": 8931,
+   "command": "",
+   "kind": "member",
+   "machine": "rack-2",
+   "process": {
+    "listening": true,
+    "name": "node",
+    "pid": 48211,
+    "cpu": 97.0,
+    "memoryGB": 0.41
+   },
+   "detail": "on rack-2 \u00b7 node \u00b7 97% CPU \u00b7 420 MB"
+  },
+  {
+   "name": "wiki",
+   "agents": [
+    "oh-my-pi"
+   ],
+   "host": "127.0.0.1",
+   "port": 9000,
+   "command": "",
+   "kind": "here",
+   "machine": "forge",
+   "process": {
+    "listening": true,
+    "name": "python3",
+    "pid": 3310,
+    "cpu": 2.0,
+    "memoryGB": 0.09
+   },
+   "detail": "on this machine \u00b7 python3 \u00b7 2% CPU \u00b7 92 MB"
+  }
+ ],
+ "hosted": [],
+ "hosts": {}
+}

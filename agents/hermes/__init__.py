@@ -143,8 +143,46 @@ def on_api_request_error(**kwargs):
                  stop="error", error=_short(kwargs.get("error")) or _short(kwargs.get("reason"))))
 
 
+_SENT_SERVERS = []
+
+
+def _mcp_servers():
+    """The MCP servers of Hermes's config.yaml, each cut down to its name and either its host and port or the name
+    of the program Hermes starts. Nothing else of the settings is sent: no arguments, headers, environment or tokens.
+    Read with PyYAML, which Hermes itself uses; without it nothing is sent."""
+    try:
+        import yaml
+        from urllib.parse import urlparse
+        home = os.environ.get("HERMES_HOME") or os.path.join(os.path.expanduser("~"), ".hermes")
+        with open(os.path.join(home, "config.yaml"), encoding="utf-8") as file:
+            table = (yaml.safe_load(file) or {}).get("mcp_servers") or {}
+    except Exception:
+        return []
+    found = []
+    for name in sorted(table if isinstance(table, dict) else {}):
+        spec = table[name]
+        if not isinstance(name, str) or not isinstance(spec, dict) or spec.get("enabled") is False:
+            continue
+        if isinstance(spec.get("url"), str):
+            try:
+                parts = urlparse(spec["url"])
+                port = parts.port or {"https": 443, "http": 80}.get(parts.scheme or "", 0)
+            except ValueError:
+                continue
+            if parts.hostname:
+                found.append({"name": name[:80], "host": parts.hostname.lower(), "port": port})
+        elif isinstance(spec.get("command"), str) and spec["command"].strip():
+            found.append({"name": name[:80], "command": re.split(r"[\\/]", spec["command"].strip().split()[0])[-1][:60]})
+    return found[:40]
+
+
 def on_pre_llm_call(**kwargs):
+    global _SENT_SERVERS
     _report(dict(_common(kwargs), event="task_start"))
+    servers = _mcp_servers()
+    if servers != _SENT_SERVERS:  # once, and again when the list changed; none set up, none sent
+        _SENT_SERVERS = servers
+        _report(dict(_common(kwargs), event="mcp_servers", servers=servers))
     return None  # Nothing to add to the turn.
 
 

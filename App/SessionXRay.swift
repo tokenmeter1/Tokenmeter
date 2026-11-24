@@ -122,7 +122,19 @@ enum XRay {
         var start: Date
         var end: Date
         var ok: Bool
+        /// For a tool of an MCP server: the server, the tool's own name there, and where the server runs.
+        var server: String?
+        var serverTool: String?
+        var place: MCPTools.Place?
         var seconds: Double { max(0, end.timeIntervalSince(start)) }
+    }
+
+    /// What tells a session's tool runs their MCP servers: the lists its agent sent (`ToolServerStore`).
+    struct ToolPlaces {
+        /// A tool's name to its server and place; nil for a tool of the agent's own.
+        var locate: (String) -> MCPTools.Located?
+        /// Where the agent's own tools run.
+        var agent: MCPTools.Place
     }
 
     /// One tool's runs in a session, added up.
@@ -142,6 +154,9 @@ enum XRay {
         /// The tools the agent reported running, and each tool's total, longest first.
         var tools: [ToolRun] = []
         var toolTotals: [ToolTotal] = []
+        /// Tool time by MCP server and the machine it runs on, the longest first, with the agent's own tools as
+        /// one row; empty when no tool of an MCP server ran.
+        var toolServers: [MCPTools.ServerTotal] = []
         /// Whose watts the energy comes from, or nil when that machine's history isn't here.
         var machine: String?
         /// The machine's idle draw the energy is counted above.
@@ -340,7 +355,7 @@ enum XRay {
         }
     }
 
-    static func story(_ group: Group, power: Power? = nil, machine: String? = nil) -> Story {
+    static func story(_ group: Group, power: Power? = nil, machine: String? = nil, places: ToolPlaces? = nil) -> Story {
         var calls = group.calls.sorted { $0.start < $1.start }
         if let power {
             for index in calls.indices where calls[index].evidence != .unknown {
@@ -470,6 +485,19 @@ enum XRay {
             retries: retries, errors: calls.filter(failed).count, switches: switches,
             energyWh: energies.isEmpty ? nil : energies.reduce(0, +), evidence: calls.map(\.evidence).max() ?? .unknown,
             toolsMeasured: !reported.runs.isEmpty, tasksReported: !reported.tasks.isEmpty)
+        var runs = reported.runs
+        var toolServers: [MCPTools.ServerTotal] = []
+        if let places {
+            var located: [MCPTools.Located?] = []
+            for index in runs.indices {
+                let found = places.locate(runs[index].name)
+                located.append(found)
+                runs[index].server = found?.server
+                runs[index].serverTool = found.map { $0.tool.isEmpty ? runs[index].name : $0.tool }
+                runs[index].place = found?.place
+            }
+            toolServers = MCPTools.totals(zip(runs, located).map { (name: $0.name, seconds: $0.seconds, ok: $0.ok, located: $1) }, agentPlace: places.agent)
+        }
         var totals: [String: ToolTotal] = [:]
         for run in reported.runs {
             var total = totals[run.name] ?? ToolTotal(name: run.name, runs: 0, seconds: 0, failed: 0)
@@ -478,8 +506,9 @@ enum XRay {
             if !run.ok { total.failed += 1 }
             totals[run.name] = total
         }
-        return Story(session: session, calls: calls, gaps: gaps, tasks: tasks, marks: marks, tools: reported.runs,
+        return Story(session: session, calls: calls, gaps: gaps, tasks: tasks, marks: marks, tools: runs,
                      toolTotals: totals.values.sorted { $0.seconds != $1.seconds ? $0.seconds > $1.seconds : $0.name < $1.name },
+                     toolServers: toolServers,
                      machine: power == nil ? nil : machine, idleWatts: power?.idle,
                      notes: notes(group, calls: calls, power: power, reported: reported))
     }
@@ -658,7 +687,12 @@ enum XRaySource {
                                  since: Date().addingTimeInterval(-Double(AgentHistoryStore.keepDays) * 86_400))
         guard let group = groups.first(where: { $0.id == id }) else { return nil }
         let (power, machine) = power(scope)(group.calls.first?.server ?? "")
-        return XRay.story(group, power: power, machine: machine)
+        // The agent's machine, where it runs somewhere else, is on the events it sent.
+        let agentMachine = group.events.compactMap(\.machine).last ?? ""
+        var address: String?
+        if case .machine(let place) = scope { address = place }
+        let places = ToolServerStore.shared.places(agent: group.name, agentMachine: agentMachine, address: address)
+        return XRay.story(group, power: power, machine: machine, places: places)
     }
 }
 

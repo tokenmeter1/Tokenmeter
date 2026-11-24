@@ -16,7 +16,7 @@ import FoundationNetworking
 ///
 /// `--host <name>` asks another machine's Tokenmeter and `--port <n>` another port.
 enum CommandLineTool {
-    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "version", "--version", "help", "--help", "-h"]
+    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "tools", "version", "--version", "help", "--help", "-h"]
 
     /// Whether these arguments are a command rather than a normal launch of the app.
     static func handles(_ arguments: [String]) -> Bool {
@@ -69,6 +69,15 @@ enum CommandLineTool {
         if command == "mcp" { return MCPBridge(port: port).run() }
         if command == "mesh" || command == "join" { return mesh(command == "join" ? ["join"] + words : words, host: host, port: port, json: json) }
         if command == "update" { return update(words, host: host, port: port, json: json) }
+        if command == "tools" {
+            let (code, data) = send(host: host, port: port, path: "/tools", body: nil)
+            guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
+            guard code == 200, let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                return fail(code == 404 ? "The Tokenmeter at \(host):\(port) is from before MCP servers were listed." : String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            print(json ? String(decoding: data, as: UTF8.self) : toolsText(answer))
+            return 0
+        }
         let path = command == "metrics" ? "/metrics" : "/status"
         guard let data = fetch(host: host, port: port, path: path) else {
             return fail("No answer from Tokenmeter at \(host):\(port). Is it running, with the status endpoint switched on in Settings › General?")
@@ -201,6 +210,31 @@ enum CommandLineTool {
     }
 
     /// `GET /updates` as lines of text.
+    /// `tokenmeter tools`: the MCP servers the agents named, and where each runs.
+    static func toolsText(_ answer: [String: Any]) -> String {
+        let servers = answer["servers"] as? [[String: Any]] ?? []
+        let hosted = answer["hosted"] as? [[String: Any]] ?? []
+        if servers.isEmpty && hosted.isEmpty {
+            return "No coding agent has sent its MCP servers yet. A reporter sends them when the agent starts a task; see the Agents page."
+        }
+        var lines: [String] = []
+        if !servers.isEmpty {
+            lines.append("MCP servers the agents use:")
+            for server in servers {
+                let agents = (server["agents"] as? [String] ?? []).joined(separator: ", ")
+                lines.append("  \(server["name"] as? String ?? "")  \(server["detail"] as? String ?? "")\(agents.isEmpty ? "" : "  (\(agents))")")
+            }
+        }
+        if !hosted.isEmpty {
+            if !lines.isEmpty { lines.append("") }
+            lines.append("On this machine, for agents on other machines:")
+            for server in hosted {
+                lines.append("  \(server["name"] as? String ?? "")  port \(server["port"] as? Int ?? 0) · \(server["detail"] as? String ?? "")  (asked by \(server["by"] as? String ?? ""))")
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
     static func updateText(_ answer: [String: Any]) -> String {
         func text(_ key: String) -> String { answer[key] as? String ?? "" }
         var lines = ["Tokenmeter \(text("version")) (\(text("platform")))"]

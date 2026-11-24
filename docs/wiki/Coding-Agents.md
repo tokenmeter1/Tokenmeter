@@ -62,6 +62,37 @@ The script comes from Tokenmeter with its address and key written in. It downloa
 
 **Forget** takes an agent off the Elsewhere list; `setup.py remove <agent>` there stops it reporting.
 
+## MCP servers and tool hosts
+
+Since 0.8.3 Tokenmeter gives every tool call its MCP server and the machine that server runs on, so a session's tool time is split by server and machine. Two things make that possible.
+
+**The reporter sends the agent's server list.** When a task starts, the reporter reads the agent's own MCP settings and sends, for each server, its name and either its host and port or the name of the program the agent starts. Nothing else leaves the settings: no arguments, headers, environment or tokens, and of a URL only the host and port. The list is sent once a session and again when it changes.
+
+| Agent | Where its servers are read from | How its MCP tools are named |
+| --- | --- | --- |
+| Claude Code | `~/.claude.json` (also this project's entry in it), the project's `.mcp.json` | `mcp__<server>__<tool>` |
+| Codex | `[mcp_servers.<name>]` in `~/.codex/config.toml` | `mcp__<server>__<tool>` |
+| GitHub Copilot CLI | `~/.copilot/mcp-config.json`, the project's `.mcp.json` | not documented; told with the list |
+| Mistral Vibe | `[[mcp_servers]]` in `~/.vibe/config.toml` | `<server>_<tool>`, told only with the list |
+| oh-my-pi | `~/.omp/agent/mcp.json`, the project's `.mcp.json` and `.omp/mcp.json` | `mcp__<server>_<tool>`, lower case |
+| Pi | `~/.pi/agent/mcp.json`, the project's `.pi/mcp.json` | `mcp__<server>__<tool>` |
+| OpenCode | `mcp` in `opencode.json` or `opencode.jsonc`, yours and the project's | `<server>_<tool>`, told only with the list |
+| OpenClaw | `mcp.servers` in `~/.openclaw/openclaw.json` | not documented; told with the list |
+| Hermes Agent | `mcp_servers` in `~/.hermes/config.yaml` (needs PyYAML, which Hermes uses) | `mcp_<server>_<tool>` or `mcp__<server>__<tool>` |
+| DeepSeek Harness | not read yet (its `cordis.patch.yml`) | `mcp__<server>__<tool>`, so the server's name is known, its machine isn't |
+
+None of this was tried against a running agent: the file places and tool names are from each agent's documentation. Where a name doesn't split as the table says, the tool counts as one of the agent's own, and Tool Time by Server leaves it there. Reinstall a reporter from the Agents page to get the one that sends the list.
+
+**Tokenmeter places each server on a machine.** A program the agent starts runs on the agent's own machine. A server reached over the network is matched to a machine of the [mesh](Mesh.md) by the names and addresses that machine goes by; a host that is no member is "outside the mesh" (a cloud server, say).
+
+- **Agents** page, **MCP Servers:** every server the agents named, which agents use it and where it runs. For a server on this machine or on a member, the process that listens on its port, with its CPU and memory. The member is asked only while this page (or `tokenmeter tools`) is looked at.
+- **Sessions**, **Tool Time by Server:** a session's tool time by MCP server and machine, with the agent's own tools as one row.
+- **Mesh** page: a member that agents use an MCP server on says **hosts tools** and names them. A machine with only an MCP server on it is a full member: install the service there and it reports processor, memory, disk and network like any other.
+
+A process is found by the port it listens on, among the processes of the user the service runs as. A server run by another user or inside a container shows as listening, without figures. An MCP server on a machine without Tokenmeter is shown by its host only.
+
+`tokenmeter tools` prints the same list; `GET /tools` answers it as JSON.
+
 ## Any other agent, script or hook
 
 Append one JSON line per finished request to `~/.tokenmeter/reports/<agent>.jsonl`. This works whether or not Tokenmeter is running:

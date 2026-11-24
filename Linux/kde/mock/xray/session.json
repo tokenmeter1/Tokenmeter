@@ -540,6 +540,38 @@
       "toolSeconds": 24.32184648513794
     }
   ],
+  "toolServers": [
+    {
+      "failed": 4,
+      "place": {
+        "kind": "here",
+        "machine": "forge",
+        "member": ""
+      },
+      "runs": 14,
+      "seconds": 160.91016101837158,
+      "server": "",
+      "tools": [
+        "read",
+        "bash",
+        "edit"
+      ]
+    },
+    {
+      "failed": 0,
+      "place": {
+        "kind": "member",
+        "machine": "rack-2",
+        "member": "m"
+      },
+      "runs": 4,
+      "seconds": 54.34898018836975,
+      "server": "search",
+      "tools": [
+        "find"
+      ]
+    }
+  ],
   "toolTotals": [
     {
       "failed": 2,
@@ -549,7 +581,7 @@
     },
     {
       "failed": 0,
-      "name": "grep",
+      "name": "mcp__search_find",
       "runs": 4,
       "seconds": 54.34898018836975
     },
@@ -587,8 +619,15 @@
     },
     {
       "end": "2026-11-17T04:04:09Z",
-      "name": "grep",
+      "name": "mcp__search_find",
       "ok": true,
+      "place": {
+        "kind": "member",
+        "machine": "rack-2",
+        "member": "m"
+      },
+      "server": "search",
+      "serverTool": "find",
       "start": "2026-11-17T04:03:53Z"
     },
     {
@@ -605,14 +644,28 @@
     },
     {
       "end": "2026-11-17T04:07:45Z",
-      "name": "grep",
+      "name": "mcp__search_find",
       "ok": true,
+      "place": {
+        "kind": "member",
+        "machine": "rack-2",
+        "member": "m"
+      },
+      "server": "search",
+      "serverTool": "find",
       "start": "2026-11-17T04:07:24Z"
     },
     {
       "end": "2026-11-17T04:08:07Z",
-      "name": "grep",
+      "name": "mcp__search_find",
       "ok": true,
+      "place": {
+        "kind": "member",
+        "machine": "rack-2",
+        "member": "m"
+      },
+      "server": "search",
+      "serverTool": "find",
       "start": "2026-11-17T04:07:53Z"
     },
     {
@@ -635,8 +688,15 @@
     },
     {
       "end": "2026-11-17T04:09:16Z",
-      "name": "grep",
+      "name": "mcp__search_find",
       "ok": true,
+      "place": {
+        "kind": "member",
+        "machine": "rack-2",
+        "member": "m"
+      },
+      "server": "search",
+      "serverTool": "find",
       "start": "2026-11-17T04:09:12Z"
     },
     {

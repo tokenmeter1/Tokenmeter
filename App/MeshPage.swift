@@ -16,6 +16,8 @@ struct MeshPage: View {
             let me: Bool
             let online: Bool
             let via: String?
+            /// The MCP servers the agents use on it: it hosts tools. Missing when there are none.
+            let tools: [String]?
         }
         struct Asking: Decodable, Identifiable {
             let id: String
@@ -166,9 +168,10 @@ struct MeshPage: View {
                         Circle().fill(member.online ? Tone.green : Color.secondary.opacity(0.5)).frame(width: 8, height: 8)
                         Text(member.name)
                         Spacer(minLength: 8)
-                        Text(detail(member.me ? ["this Mac", "Tokenmeter " + member.version]
+                        Text(detail((member.me ? ["this Mac", "Tokenmeter " + member.version]
                                               : [member.online ? (member.via.map { "through " + $0 } ?? "online") : "not answering", member.address,
-                                                 "Tokenmeter " + member.version]))
+                                                 "Tokenmeter " + member.version]
+                                    + ((member.tools ?? []).isEmpty ? [] : ["hosts tools: " + (member.tools ?? []).joined(separator: ", ")])))
                             .font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
                         if !member.me {
                             Button { decide("remove", member.id) } label: { Image(systemName: "minus.circle") }

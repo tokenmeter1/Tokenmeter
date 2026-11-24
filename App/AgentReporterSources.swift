@@ -69,6 +69,65 @@ function count(value: unknown): number {
 	return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
 }
 
+/** Tokenmeter gives each tool call its MCP server and the machine that server runs on. For that it needs the
+ * servers the agent is set up with: each one's name and either its host and port or the name of the program the
+ * agent starts. Nothing else of the settings is sent: no arguments, headers, environment or tokens, and of a URL
+ * only the host and port. */
+function mcpEntry(name: string, spec: any): Record<string, unknown> | undefined {
+	if (!name || !spec || typeof spec !== "object" || spec.disabled === true || spec.enabled === false) return undefined;
+	const url = [spec.url, spec.serverUrl, spec.httpUrl, spec.endpoint].find((value) => typeof value === "string" && value);
+	if (url) {
+		try {
+			const parts = new URL(url);
+			const usual: Record<string, number> = { "https:": 443, "wss:": 443, "http:": 80, "ws:": 80 };
+			const host = parts.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+			return host ? { name: name.slice(0, 80), host, port: Number(parts.port) || usual[parts.protocol] || 0 } : undefined;
+		} catch {
+			return undefined;
+		}
+	}
+	const command = Array.isArray(spec.command) ? spec.command[0] : spec.command;
+	if (typeof command === "string" && command.trim()) {
+		const program = command.trim().split(/\s+/)[0].split(/[\\/]/).pop() || "";
+		return { name: name.slice(0, 80), command: program.slice(0, 60) };
+	}
+	return undefined;
+}
+
+/** The servers under `keys` ("mcpServers", "mcp.servers") of the settings files that exist, later files winning. */
+export function mcpServers(files: string[], keys: string[]): Record<string, unknown>[] {
+	const found = new Map<string, Record<string, unknown>>();
+	for (const file of files) {
+		let settings: any;
+		try {
+			// Settings files may carry comments.
+			const text = readFileSync(file, "utf8").replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_all, quoted) => quoted ?? "");
+			settings = JSON.parse(text.replace(/,(\s*[}\]])/g, "$1"));
+		} catch {
+			continue;
+		}
+		for (const key of keys) {
+			const table = key.split(".").reduce((node: any, part) => node?.[part], settings);
+			if (!table || typeof table !== "object") continue;
+			for (const [name, spec] of Object.entries(table)) {
+				const entry = mcpEntry(name, spec);
+				if (entry) found.set(name, entry);
+			}
+		}
+	}
+	return [...found.values()].sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 40);
+}
+
+/** The list last sent, so it goes out once and again only when it changed. None set up, none sent. */
+let sentServers = "[]";
+function serversToSend(files: string[], keys: string[]): Record<string, unknown>[] | undefined {
+	const servers = mcpServers(files, keys);
+	const text = JSON.stringify(servers);
+	if (text === sentServers) return undefined;
+	sentServers = text;
+	return servers;
+}
+
 export default function (pi: any) {
 	/** The server each model was last sent to, by "provider/model", for replies from a model other than the session's. */
 	const servers = new Map<string, string>();
@@ -124,6 +183,12 @@ export default function (pi: any) {
 		if (openTasks.has(session)) return;
 		openTasks.add(session);
 		void report({ event: "task_start", time: Date.now(), ...common(ctx) });
+		const cwd = ctx?.cwd || process.cwd();
+		const servers = serversToSend(
+			[join(homedir(), ".omp", "agent", "mcp.json"), join(cwd, ".mcp.json"), join(cwd, ".omp", "mcp.json")],
+			["mcpServers", "servers"],
+		);
+		if (servers) void report({ event: "mcp_servers", time: Date.now(), session, servers });
 	});
 
 	// The loop settled. It is the task's end unless it will continue by itself.
@@ -235,6 +300,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from urllib.parse import urlparse
 from datetime import datetime, timezone
 
 try:
@@ -523,6 +589,72 @@ def simple_toml(text):
     return root
 
 
+# -- MCP servers ----------------------------------------------------------------------------------------------------
+#
+# Tokenmeter gives each tool call its MCP server and the machine that server runs on. For that it needs the list of
+# servers the agent is set up with: each one's name and either its host and port or the name of the program the agent
+# starts. Nothing else of the agent's settings is sent: no arguments, headers, environment or tokens, and of a URL
+# only the host and port.
+
+def mcp_entry(name, spec):
+    """One server of an agent's settings, cut down to what is sent; None when it says neither where nor what."""
+    if not isinstance(name, str) or not name or not isinstance(spec, dict):
+        return None
+    if spec.get("disabled") is True or spec.get("enabled") is False:
+        return None
+    url = next((spec.get(key) for key in ("url", "serverUrl", "httpUrl", "endpoint") if isinstance(spec.get(key), str)), None)
+    if url:
+        try:
+            parts = urlparse(url)
+            port = parts.port or {"https": 443, "wss": 443, "http": 80, "ws": 80}.get(parts.scheme or "", 0)
+            if parts.hostname:
+                return {"name": name[:80], "host": parts.hostname.lower(), "port": port}
+        except ValueError:
+            pass
+        return None
+    command = spec.get("command")
+    if isinstance(command, list):
+        command = command[0] if command else None
+    if isinstance(command, str) and command.strip():
+        program = re.split(r"[\\/]", command.strip().split()[0])[-1]
+        return {"name": name[:80], "command": program[:60]}
+    return None
+
+
+def soft_json(path):
+    """A JSON object from a file, or {} when it is missing or isn't one."""
+    try:
+        with open(path, encoding="utf-8") as file:
+            value = json.load(file)
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def mcp_from(servers, found):
+    """Adds the servers of a `{name: spec}` table, or of a list of specs with a `name`, to `found` by name."""
+    if isinstance(servers, dict):
+        servers = [dict(spec, name=name) for name, spec in servers.items() if isinstance(spec, dict)]
+    for spec in servers if isinstance(servers, list) else []:
+        entry = mcp_entry(spec.get("name"), spec) if isinstance(spec, dict) else None
+        if entry:
+            found[entry["name"]] = entry
+
+
+def send_mcp_servers(agent, state, common):
+    """Reports the agent's MCP servers once a session, and again when the list changed."""
+    try:
+        found = {}
+        agent.mcp_servers(common.get("project") or os.getcwd(), found)
+        servers = [found[name] for name in sorted(found)][:40]
+    except Exception:  # an agent's settings in a shape nobody expected never stop a hook
+        return
+    if state.get("mcp", []) == servers:  # none set up, none sent
+        return
+    state["mcp"] = servers
+    report(agent.agent, {"event": "mcp_servers", "session": common.get("session"), "servers": servers})
+
+
 # -- Claude Code ------------------------------------------------------------------------------------------------------
 #
 # Claude Code's hooks say when your prompt arrives, when each tool runs and when Claude stops, but there is no hook
@@ -544,6 +676,22 @@ class ClaudeCode:
     def base_url():
         return os.environ.get("ANTHROPIC_BASE_URL") or "https://api.anthropic.com"
 
+    @staticmethod
+    def mcp_servers(project, found):
+        """`mcpServers` of ~/.claude.json, of this project's entry in it, and of the project's .mcp.json."""
+        folder = os.environ.get("CLAUDE_CONFIG_DIR")
+        for path in ([os.path.join(folder, ".claude.json")] if folder else []) + [os.path.join(HOME, ".claude.json")]:
+            settings = soft_json(path)
+            if isinstance(settings, dict) and settings:
+                mcp_from(settings.get("mcpServers"), found)
+                projects = settings.get("projects")
+                if isinstance(projects, dict) and isinstance(projects.get(project), dict):
+                    mcp_from(projects[project].get("mcpServers"), found)
+                break
+        local = soft_json(os.path.join(project, ".mcp.json"))
+        if isinstance(local, dict):
+            mcp_from(local.get("mcpServers"), found)
+
     def handle(self, event, data):
         session = short(data.get("session_id"), 120) or "default"
         common = {"session": session, "project": data.get("cwd"), "subagent": True if data.get("agent_id") else None}
@@ -552,6 +700,7 @@ class ClaudeCode:
                 if not state.get("task"):
                     state["task"] = True
                     report(self.agent, dict(common, event="task_start"))
+                    send_mcp_servers(self, state, common)
                 self.start(state, common)
             elif event == "PreToolUse":
                 report(self.agent, dict(common, event="tool_start", tool=data.get("tool_name"),
@@ -667,6 +816,11 @@ class Codex:
     def home():
         return os.environ.get("CODEX_HOME") or os.path.join(HOME, ".codex")
 
+    @classmethod
+    def mcp_servers(cls, project, found):
+        """The `[mcp_servers.<name>]` tables of Codex's config.toml."""
+        mcp_from(read_toml(os.path.join(cls.home(), "config.toml")).get("mcp_servers"), found)
+
     def base_url(self, state, data):
         if "baseUrl" in state:
             return state["baseUrl"]
@@ -732,6 +886,7 @@ class Codex:
                 if not state.get("task"):
                     state["task"] = True
                     report(self.agent, dict(common, event="task_start"))
+                    send_mcp_servers(self, state, common)
             elif event == "Stop":
                 if state.get("task"):
                     state["task"] = False
@@ -784,6 +939,15 @@ class CopilotCLI:
     def base_url():
         return os.environ.get("COPILOT_PROVIDER_BASE_URL") or "https://api.githubcopilot.com"
 
+    @staticmethod
+    def mcp_servers(project, found):
+        """`mcpServers` of Copilot's mcp-config.json and of the project's .mcp.json."""
+        home = os.environ.get("COPILOT_HOME") or os.path.join(HOME, ".copilot")
+        for path in (os.path.join(home, "mcp-config.json"), os.path.join(project, ".mcp.json")):
+            settings = soft_json(path)
+            if isinstance(settings, dict):
+                mcp_from(settings.get("mcpServers") or settings.get("servers"), found)
+
     def handle(self, event, data):
         session = short(data.get("sessionId") or data.get("session_id"), 120) or "default"
         common = {"session": session, "project": data.get("cwd"),
@@ -795,6 +959,7 @@ class CopilotCLI:
                 if not state.get("task"):
                     state["task"] = True
                     report(self.agent, dict(common, event="task_start"))
+                    send_mcp_servers(self, state, common)
             elif event in ("preToolUse", "postToolUse", "postToolUseFailure"):
                 ended = event != "preToolUse"
                 report(self.agent, dict(common, event="tool_end" if ended else "tool_start", tool=data.get("toolName"),
@@ -881,6 +1046,10 @@ class MistralVibe:
                          if isinstance(p, dict) and p.get("name") == chosen.get("provider")), {})
         return chosen.get("name") or active, provider.get("api_base")
 
+    def mcp_servers(self, project, found):
+        """The `[[mcp_servers]]` tables of Vibe's config.toml."""
+        mcp_from(read_toml(os.path.join(self.home(), "config.toml")).get("mcp_servers"), found)
+
     def handle(self, event, data):
         session = short(data.get("session_id"), 120) or "default"
         common = {"session": session, "project": data.get("cwd"),
@@ -890,6 +1059,7 @@ class MistralVibe:
                 if not state.get("task"):
                     state["task"] = True
                     report(self.agent, dict(common, event="task_start"))
+                    send_mcp_servers(self, state, common)
             elif event in ("pre_tool", "post_tool"):
                 ended = event == "post_tool"
                 report(self.agent, dict(common, event="tool_end" if ended else "tool_start", tool=data.get("tool_name"),
@@ -1581,6 +1751,65 @@ function count(value: unknown): number {
 	return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
 }
 
+/** Tokenmeter gives each tool call its MCP server and the machine that server runs on. For that it needs the
+ * servers the agent is set up with: each one's name and either its host and port or the name of the program the
+ * agent starts. Nothing else of the settings is sent: no arguments, headers, environment or tokens, and of a URL
+ * only the host and port. */
+function mcpEntry(name: string, spec: any): Record<string, unknown> | undefined {
+	if (!name || !spec || typeof spec !== "object" || spec.disabled === true || spec.enabled === false) return undefined;
+	const url = [spec.url, spec.serverUrl, spec.httpUrl, spec.endpoint].find((value) => typeof value === "string" && value);
+	if (url) {
+		try {
+			const parts = new URL(url);
+			const usual: Record<string, number> = { "https:": 443, "wss:": 443, "http:": 80, "ws:": 80 };
+			const host = parts.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+			return host ? { name: name.slice(0, 80), host, port: Number(parts.port) || usual[parts.protocol] || 0 } : undefined;
+		} catch {
+			return undefined;
+		}
+	}
+	const command = Array.isArray(spec.command) ? spec.command[0] : spec.command;
+	if (typeof command === "string" && command.trim()) {
+		const program = command.trim().split(/\s+/)[0].split(/[\\/]/).pop() || "";
+		return { name: name.slice(0, 80), command: program.slice(0, 60) };
+	}
+	return undefined;
+}
+
+/** The servers under `keys` ("mcpServers", "mcp.servers") of the settings files that exist, later files winning. */
+export function mcpServers(files: string[], keys: string[]): Record<string, unknown>[] {
+	const found = new Map<string, Record<string, unknown>>();
+	for (const file of files) {
+		let settings: any;
+		try {
+			// Settings files may carry comments.
+			const text = readFileSync(file, "utf8").replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_all, quoted) => quoted ?? "");
+			settings = JSON.parse(text.replace(/,(\s*[}\]])/g, "$1"));
+		} catch {
+			continue;
+		}
+		for (const key of keys) {
+			const table = key.split(".").reduce((node: any, part) => node?.[part], settings);
+			if (!table || typeof table !== "object") continue;
+			for (const [name, spec] of Object.entries(table)) {
+				const entry = mcpEntry(name, spec);
+				if (entry) found.set(name, entry);
+			}
+		}
+	}
+	return [...found.values()].sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 40);
+}
+
+/** The list last sent, so it goes out once and again only when it changed. None set up, none sent. */
+let sentServers = "[]";
+function serversToSend(files: string[], keys: string[]): Record<string, unknown>[] | undefined {
+	const servers = mcpServers(files, keys);
+	const text = JSON.stringify(servers);
+	if (text === sentServers) return undefined;
+	sentServers = text;
+	return servers;
+}
+
 export default function (pi: any) {
 	/** The server each model was last sent to, by "provider/model". */
 	const servers = new Map<string, string>();
@@ -1671,6 +1900,9 @@ export default function (pi: any) {
 		if (openTasks.has(session)) return;
 		openTasks.set(session, undefined);
 		void report({ event: "task_start", time: Date.now(), ...common(ctx) });
+		const cwd = ctx?.cwd || process.cwd();
+		const servers = serversToSend([join(homedir(), ".pi", "agent", "mcp.json"), join(cwd, ".pi", "mcp.json")], ["mcpServers", "servers"]);
+		if (servers) void report({ event: "mcp_servers", time: Date.now(), session, servers });
 	});
 
 	// Pi won't continue by itself any more: the task is over.
@@ -1810,6 +2042,65 @@ interface Step {
 }
 
 /** Turns OpenCode's session events into report lines; separate from the plugin so it can be tested on its own. */
+/** Tokenmeter gives each tool call its MCP server and the machine that server runs on. For that it needs the
+ * servers the agent is set up with: each one's name and either its host and port or the name of the program the
+ * agent starts. Nothing else of the settings is sent: no arguments, headers, environment or tokens, and of a URL
+ * only the host and port. */
+function mcpEntry(name: string, spec: any): Record<string, unknown> | undefined {
+  if (!name || !spec || typeof spec !== "object" || spec.disabled === true || spec.enabled === false) return undefined;
+  const url = [spec.url, spec.serverUrl, spec.httpUrl, spec.endpoint].find((value) => typeof value === "string" && value);
+  if (url) {
+    try {
+      const parts = new URL(url);
+      const usual: Record<string, number> = { "https:": 443, "wss:": 443, "http:": 80, "ws:": 80 };
+      const host = parts.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+      return host ? { name: name.slice(0, 80), host, port: Number(parts.port) || usual[parts.protocol] || 0 } : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  const command = Array.isArray(spec.command) ? spec.command[0] : spec.command;
+  if (typeof command === "string" && command.trim()) {
+    const program = command.trim().split(/\s+/)[0].split(/[\\/]/).pop() || "";
+    return { name: name.slice(0, 80), command: program.slice(0, 60) };
+  }
+  return undefined;
+}
+
+/** The servers under `keys` ("mcpServers", "mcp.servers") of the settings files that exist, later files winning. */
+export function mcpServers(files: string[], keys: string[]): Record<string, unknown>[] {
+  const found = new Map<string, Record<string, unknown>>();
+  for (const file of files) {
+    let settings: any;
+    try {
+      // Settings files may carry comments.
+      const text = readFileSync(file, "utf8").replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_all, quoted) => quoted ?? "");
+      settings = JSON.parse(text.replace(/,(\s*[}\]])/g, "$1"));
+    } catch {
+      continue;
+    }
+    for (const key of keys) {
+      const table = key.split(".").reduce((node: any, part) => node?.[part], settings);
+      if (!table || typeof table !== "object") continue;
+      for (const [name, spec] of Object.entries(table)) {
+        const entry = mcpEntry(name, spec);
+        if (entry) found.set(name, entry);
+      }
+    }
+  }
+  return [...found.values()].sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 40);
+}
+
+/** The list last sent, so it goes out once and again only when it changed. None set up, none sent. */
+let sentServers = "[]";
+function serversToSend(files: string[], keys: string[]): Record<string, unknown>[] | undefined {
+  const servers = mcpServers(files, keys);
+  const text = JSON.stringify(servers);
+  if (text === sentServers) return undefined;
+  sentServers = text;
+  return servers;
+}
+
 export function reporter(project: string | undefined, send: (event: Record<string, unknown>) => unknown = report) {
   /** The server each session's requests last went to. */
   const servers = new Map<string, string>()
@@ -1843,6 +2134,12 @@ export function reporter(project: string | undefined, send: (event: Record<strin
       switch (event?.type) {
         case "session.execution.started":
           send({ event: "task_start", time, ...common(sessionID) })
+          {
+            const home = process.env.OPENCODE_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "opencode")
+            const folders = [home, ...(project ? [project] : [])]
+            const servers = serversToSend(folders.flatMap((folder) => [join(folder, "opencode.json"), join(folder, "opencode.jsonc")]), ["mcp", "mcp.servers"])
+            if (servers) send({ event: "mcp_servers", time, session: sessionID || undefined, servers })
+          }
           break
         case "session.execution.succeeded":
         case "session.execution.failed":
@@ -2088,6 +2385,65 @@ interface Run {
 }
 
 /** Turns OpenClaw's hooks into report lines; separate from the plugin so it can be tested on its own. */
+/** Tokenmeter gives each tool call its MCP server and the machine that server runs on. For that it needs the
+ * servers the agent is set up with: each one's name and either its host and port or the name of the program the
+ * agent starts. Nothing else of the settings is sent: no arguments, headers, environment or tokens, and of a URL
+ * only the host and port. */
+function mcpEntry(name: string, spec: any): Record<string, unknown> | undefined {
+  if (!name || !spec || typeof spec !== "object" || spec.disabled === true || spec.enabled === false) return undefined;
+  const url = [spec.url, spec.serverUrl, spec.httpUrl, spec.endpoint].find((value) => typeof value === "string" && value);
+  if (url) {
+    try {
+      const parts = new URL(url);
+      const usual: Record<string, number> = { "https:": 443, "wss:": 443, "http:": 80, "ws:": 80 };
+      const host = parts.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+      return host ? { name: name.slice(0, 80), host, port: Number(parts.port) || usual[parts.protocol] || 0 } : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  const command = Array.isArray(spec.command) ? spec.command[0] : spec.command;
+  if (typeof command === "string" && command.trim()) {
+    const program = command.trim().split(/\s+/)[0].split(/[\\/]/).pop() || "";
+    return { name: name.slice(0, 80), command: program.slice(0, 60) };
+  }
+  return undefined;
+}
+
+/** The servers under `keys` ("mcpServers", "mcp.servers") of the settings files that exist, later files winning. */
+export function mcpServers(files: string[], keys: string[]): Record<string, unknown>[] {
+  const found = new Map<string, Record<string, unknown>>();
+  for (const file of files) {
+    let settings: any;
+    try {
+      // Settings files may carry comments.
+      const text = readFileSync(file, "utf8").replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_all, quoted) => quoted ?? "");
+      settings = JSON.parse(text.replace(/,(\s*[}\]])/g, "$1"));
+    } catch {
+      continue;
+    }
+    for (const key of keys) {
+      const table = key.split(".").reduce((node: any, part) => node?.[part], settings);
+      if (!table || typeof table !== "object") continue;
+      for (const [name, spec] of Object.entries(table)) {
+        const entry = mcpEntry(name, spec);
+        if (entry) found.set(name, entry);
+      }
+    }
+  }
+  return [...found.values()].sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 40);
+}
+
+/** The list last sent, so it goes out once and again only when it changed. None set up, none sent. */
+let sentServers = "[]";
+function serversToSend(files: string[], keys: string[]): Record<string, unknown>[] | undefined {
+  const servers = mcpServers(files, keys);
+  const text = JSON.stringify(servers);
+  if (text === sentServers) return undefined;
+  sentServers = text;
+  return servers;
+}
+
 export function reporter(config: any, send: (event: Record<string, unknown>) => unknown = report) {
   const runs = new Map<string, Run>();
   const calls = new Map<string, Call>();
@@ -2110,6 +2466,9 @@ export function reporter(config: any, send: (event: Record<string, unknown>) => 
       runs.set(runId, run);
       while (runs.size > 100) runs.delete(runs.keys().next().value as string);
       send({ event: "task_start", time: run.started, ...common(ctx, event) });
+      const home = process.env.OPENCLAW_STATE_DIR || join(homedir(), ".openclaw");
+      const servers = serversToSend([join(home, "openclaw.json")], ["mcp.servers", "mcpServers"]);
+      if (servers) send({ event: "mcp_servers", time: run.started, session: run.session, servers });
     }
     return run;
   }
@@ -2404,8 +2763,46 @@ def on_api_request_error(**kwargs):
                  stop="error", error=_short(kwargs.get("error")) or _short(kwargs.get("reason"))))
 
 
+_SENT_SERVERS = []
+
+
+def _mcp_servers():
+    """The MCP servers of Hermes's config.yaml, each cut down to its name and either its host and port or the name
+    of the program Hermes starts. Nothing else of the settings is sent: no arguments, headers, environment or tokens.
+    Read with PyYAML, which Hermes itself uses; without it nothing is sent."""
+    try:
+        import yaml
+        from urllib.parse import urlparse
+        home = os.environ.get("HERMES_HOME") or os.path.join(os.path.expanduser("~"), ".hermes")
+        with open(os.path.join(home, "config.yaml"), encoding="utf-8") as file:
+            table = (yaml.safe_load(file) or {}).get("mcp_servers") or {}
+    except Exception:
+        return []
+    found = []
+    for name in sorted(table if isinstance(table, dict) else {}):
+        spec = table[name]
+        if not isinstance(name, str) or not isinstance(spec, dict) or spec.get("enabled") is False:
+            continue
+        if isinstance(spec.get("url"), str):
+            try:
+                parts = urlparse(spec["url"])
+                port = parts.port or {"https": 443, "http": 80}.get(parts.scheme or "", 0)
+            except ValueError:
+                continue
+            if parts.hostname:
+                found.append({"name": name[:80], "host": parts.hostname.lower(), "port": port})
+        elif isinstance(spec.get("command"), str) and spec["command"].strip():
+            found.append({"name": name[:80], "command": re.split(r"[\\/]", spec["command"].strip().split()[0])[-1][:60]})
+    return found[:40]
+
+
 def on_pre_llm_call(**kwargs):
+    global _SENT_SERVERS
     _report(dict(_common(kwargs), event="task_start"))
+    servers = _mcp_servers()
+    if servers != _SENT_SERVERS:  # once, and again when the list changed; none set up, none sent
+        _SENT_SERVERS = servers
+        _report(dict(_common(kwargs), event="mcp_servers", servers=servers))
     return None  # Nothing to add to the turn.
 
 

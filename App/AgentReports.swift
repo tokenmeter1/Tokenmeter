@@ -17,6 +17,9 @@ struct AgentReport: Identifiable, Equatable, Codable {
         /// Tokenmeter's setup script installed the agent's reporter on another machine (a container, a VM or
         /// another computer) named by `machine`.
         case hello
+        /// The MCP servers the agent is set up with (`servers`: each one's name and its host and port, or the
+        /// program it starts), so a tool call can be given its server and its machine. See `MCPTools`.
+        case mcpServers = "mcp_servers"
 
         /// Whether it is about one model request, which names its server and model.
         var isRequest: Bool { self == .start || self == .reply }
@@ -58,6 +61,8 @@ struct AgentReport: Identifiable, Equatable, Codable {
     /// ("docker", "container", "vm" or "computer").
     var machine = ""
     var place = ""
+    /// `mcp_servers` only: the agent's MCP servers.
+    var servers: [MCPTools.Server] = []
 
     /// The server's key in `UsageStore`, such as "localhost:8080".
     var server: String { UsageStore.serverKey(host: host, port: port) }
@@ -118,6 +123,7 @@ struct AgentReport: Identifiable, Equatable, Codable {
         report.tokensAfter = JSONValue.int(object["tokensAfter"]).flatMap { $0 > 0 ? $0 : nil }
         report.machine = machine
         report.place = text(object["place"]).map { String($0.prefix(20)).lowercased() } ?? ""
+        if event == .mcpServers { report.servers = MCPTools.servers(object["servers"]) }
         return report
     }
 
@@ -321,6 +327,8 @@ final class AgentReportStore: ObservableObject {
             switch report.event {
             case .hello:
                 continue
+            case .mcpServers:
+                ToolServerStore.shared.note(agent: report.agent, machine: report.machine, servers: report.servers, at: report.time)
             case .taskStart, .taskEnd, .toolStart, .toolEnd, .retry, .compaction:
                 // Kept for the session X-ray only.
                 if age < Self.shownLimit { AgentHistoryStore.shared.add(SavedReply(report)) }
