@@ -110,15 +110,55 @@ enum LinuxSystem {
     private static func listeningSockets() -> [String: Int] {
         var ports: [String: Int] = [:]
         for table in ["/proc/net/tcp", "/proc/net/tcp6"] {
-            // "sl local_address rem_address st … uid timeout inode"; state 0A is LISTEN, the port is hex.
-            for line in (text(table) ?? "").split(separator: "\n").dropFirst() {
-                let fields = line.split(separator: " ", omittingEmptySubsequences: true)
-                guard fields.count > 9, fields[3] == "0A", let hex = fields[1].split(separator: ":").last,
-                      let port = Int(hex, radix: 16), port > 0 else { continue }
-                ports[String(fields[9])] = port
-            }
+            for row in listenRows(SystemFile.data(table) ?? Data()) { ports[row.inode] = row.port }
         }
         return ports
+    }
+
+    /// The listening rows of a /proc/net/tcp(6) table: the local address (hex), the port and the socket's inode.
+    /// "sl local_address rem_address st … uid timeout inode"; state 0A is LISTEN, the port is hex. Read from the
+    /// bytes, and a row only split up when it is a listening one: the table also holds every connection still
+    /// closing (the service's own polls leave hundreds), and splitting each into strings once a second took more
+    /// than a third of the service's time.
+    nonisolated static func listenRows(_ data: Data) -> [(address: String, port: Int, inode: String)] {
+        var rows: [(address: String, port: Int, inode: String)] = []
+        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            let bytes = raw.bindMemory(to: UInt8.self)
+            let count = bytes.count
+            var start = 0
+            // The header line goes first.
+            while start < count, bytes[start] != 10 { start += 1 }
+            start += 1
+            while start < count {
+                var end = start
+                while end < count, bytes[end] != 10 { end += 1 }
+                // The fields' places in this line, up to the inode (field 9).
+                var fields: [(Int, Int)] = []
+                var index = start
+                while index < end, fields.count < 10 {
+                    while index < end, bytes[index] == 32 { index += 1 }
+                    let from = index
+                    while index < end, bytes[index] != 32 { index += 1 }
+                    if index > from { fields.append((from, index)) }
+                    // The state is the fourth field: anything but LISTEN is left at once.
+                    if fields.count == 4 {
+                        let (a, b) = fields[3]
+                        if b - a != 2 || bytes[a] != 48 || bytes[a + 1] != 65 { break }
+                    }
+                }
+                if fields.count >= 10 {
+                    let (a, b) = fields[1]
+                    var colon = b - 1
+                    while colon > a, bytes[colon] != 58 { colon -= 1 }
+                    let text = { (from: Int, to: Int) in String(decoding: UnsafeBufferPointer(rebasing: bytes[from..<to]), as: UTF8.self) }
+                    if colon > a, let port = Int(text(colon + 1, b), radix: 16), port > 0 {
+                        rows.append((text(a, colon), port, text(fields[9].0, fields[9].1)))
+                    }
+                }
+                start = end + 1
+            }
+        }
+        return rows
     }
 
     /// Whether the service starts when this user logs in: its systemd user unit is enabled (Linux/install.sh and
@@ -141,12 +181,8 @@ enum LinuxSystem {
     static func loopbackOnlyPorts() -> Set<Int> {
         var loopback = Set<Int>(), open = Set<Int>()
         for table in ["/proc/net/tcp", "/proc/net/tcp6"] {
-            for line in (text(table) ?? "").split(separator: "\n").dropFirst() {
-                let fields = line.split(separator: " ", omittingEmptySubsequences: true)
-                guard fields.count > 3, fields[3] == "0A" else { continue }
-                let parts = fields[1].split(separator: ":")
-                guard parts.count == 2, let port = Int(parts[1], radix: 16) else { continue }
-                if isLoopback(String(parts[0])) { loopback.insert(port) } else { open.insert(port) }
+            for row in listenRows(SystemFile.data(table) ?? Data()) {
+                if isLoopback(row.address) { loopback.insert(row.port) } else { open.insert(row.port) }
             }
         }
         return loopback.subtracting(open)

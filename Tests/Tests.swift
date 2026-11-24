@@ -48,6 +48,7 @@ enum Tests {
         serviceMirror()
         #if os(Linux)
         feedAnswers()
+        listenRows()
         #endif
         alerts()
         statusReport()

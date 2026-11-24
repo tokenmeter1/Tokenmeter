@@ -183,5 +183,23 @@ extension Tests {
         expect(StatusEndpoint.feedBody([nil, agents], have: ["", hashes[1]], revision: 9) == nil, "a path that isn't answered is left out")
         expect(StatusEndpoint.feedHash(status) != StatusEndpoint.feedHash(changed), "different answers have different hashes")
     }
+
+    /// The kernel's TCP table: only the listening rows are read, whatever else it holds.
+    static func listenRows() {
+        let table = Data("""
+          sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+           0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 41234 1 0000000000000000 100 0 0 10 0
+           1: 0100007F:1E75 0100007F:B1C2 06 00000000:00000000 03:00000A1C 00000000     0        0 0 3 0000000000000000
+           2: 00000000:1E35 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 5678 1 0000000000000000 100 0 0 10 0
+           3: 0100007F:B1C2 0100007F:1F90 01 00000000:00000000 00:00000000 00000000  1000        0 99 1 0000000000000000 20 4 30 10 -1
+
+        """.utf8)
+        let rows = LinuxSystem.listenRows(table)
+        equal(rows.map(\.port), [8080, 7733], "the two listening rows, closing and open connections left out")
+        equal(rows.map(\.inode), ["41234", "5678"], "with their inodes")
+        equal(rows.map(\.address), ["0100007F", "00000000"], "and their addresses")
+        equal(LinuxSystem.listenRows(Data()).count, 0, "an empty table")
+        equal(LinuxSystem.listenRows(Data("header only".utf8)).count, 0, "a header alone")
+    }
     #endif
 }
