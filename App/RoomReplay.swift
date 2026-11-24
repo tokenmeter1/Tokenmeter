@@ -280,7 +280,7 @@ final class RoomReplayStore {
     private var day: [RoomFrame] = []
     private var loaded = false
     private var together: (count: Int, last: Date?, version: Int, frames: [RoomFrame])?
-    private var marked: (frames: Int, last: Date?, slot: Int, timeline: RoomReplay.Timeline)?
+    private var marked: (at: Date, timeline: RoomReplay.Timeline)?
 
     private init() {}
 
@@ -313,16 +313,20 @@ final class RoomReplayStore {
         return Array(frames[standing...])
     }
 
-    /// The scrubber for now. Worked out again only when a frame was added or half a minute has passed.
+    /// The scrubber for now, worked out again at most every `timelineEvery` seconds. Frames come at nearly every
+    /// sample, so working it out whenever one was added put together and went through a day of frames every two
+    /// seconds for each window or machine reading the room.
     func timeline(now: Date = Date()) -> RoomReplay.Timeline {
-        let frames = frames(now: now), slot = Int(now.timeIntervalSince1970 / 30)
-        if let marked, marked.frames == frames.count, marked.last == frames.last?.at, marked.slot == slot {
+        if let marked, now.timeIntervalSince(marked.at) >= 0, now.timeIntervalSince(marked.at) < Self.timelineEvery {
             return marked.timeline
         }
-        let timeline = RoomReplay.timeline(frames, now: now)
-        marked = (frames.count, frames.last?.at, slot, timeline)
+        let timeline = RoomReplay.timeline(frames(now: now), now: now)
+        marked = (now, timeline)
         return timeline
     }
+
+    /// How long a worked-out scrubber stands: the newest stretch of it shows up within this.
+    static let timelineEvery: TimeInterval = 15
 
     /// The campus at a moment of the last day.
     func moment(at: Date, now: Date = Date()) -> RoomReplay.Moment {

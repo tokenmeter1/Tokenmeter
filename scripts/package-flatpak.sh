@@ -7,7 +7,7 @@
 # Needs flatpak and flatpak-builder; the KDE runtime and SDK are fetched from Flathub.
 set -eu
 project_dir=$(cd "$(dirname "$0")/.." && pwd)
-version=${APP_VERSION:-0.7.15}
+version=${APP_VERSION:-0.7.16}
 arch=$(uname -m)
 id=io.github.tokenmeter1.tokenmeter
 name="Tokenmeter-$version-linux-$arch"
