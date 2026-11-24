@@ -4,6 +4,8 @@ Tokenmeter's service runs on every machine you want to see: the workstations, th
 
 Everything about it is on the **Mesh** page, in the sidebar under App (since 0.7.10; before that it was part of Settings). A number on its sidebar row says how many machines are waiting to be let in.
 
+![The Mesh page](../images/linux-mesh.png)
+
 ## Machines find each other
 
 Services on the same local network find each other by themselves. Each one announces itself the way printers and AirPlay speakers do (multicast DNS, as the service `_tokenmeter._tcp`), with its name, its port, its version and how many machines its mesh has, and listens for the others' announcements. What it hears shows on the Mesh page as **Found on This Network**, and in `tokenmeter mesh`.
