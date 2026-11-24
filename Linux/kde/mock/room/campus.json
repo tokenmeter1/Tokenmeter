@@ -1092,7 +1092,7 @@
     "note" : "A plot is a machine, and its tower is the machine itself: the bars are its load and the fan turns faster the harder it works. A building is one model on one engine. Workstations are the requests an engine serves at once, parcels on the road are requests waiting, and the stream is tokens being written. A part the engine doesn't report isn't drawn.",
     "plots" : [
       {
-        "chip" : "RTX 5090 \u00b7 64 GB",
+        "chip" : "RTX 5090 · 64 GB",
         "cpu" : [
           {
             "cacheMB" : 96,
@@ -1404,13 +1404,71 @@
           "source" : ""
         }
       }
+    ],
+    "tools" : [
+      {
+        "plot" : "here",
+        "servers" : [
+          {
+            "agents" : [
+              "claude-code",
+              "oh-my-pi"
+            ],
+            "detail" : "npx, started by the agent",
+            "failed" : 1,
+            "from" : [
+
+            ],
+            "name" : "files",
+            "running" : 0,
+            "runs" : 41,
+            "seconds" : 38.4
+          },
+          {
+            "agents" : [
+              "oh-my-pi"
+            ],
+            "detail" : "port 9000",
+            "failed" : 0,
+            "from" : [
+
+            ],
+            "name" : "wiki",
+            "running" : 0,
+            "runs" : 6,
+            "seconds" : 9.2
+          }
+        ]
+      },
+      {
+        "plot" : "studio.local",
+        "servers" : [
+          {
+            "agents" : [
+              "claude-code",
+              "oh-my-pi"
+            ],
+            "detail" : "port 8931",
+            "failed" : 0,
+            "from" : [
+              "here"
+            ],
+            "name" : "search",
+            "running" : 1,
+            "runs" : 17,
+            "seconds" : 312
+          }
+        ]
+      }
     ]
   },
   "clock" : 1763410936.2,
   "drawers" : [
     {
       "advice" : "Give llama.cpp more slots. The model isn't slow, there just aren't enough desks.",
-      "badges" : [],
+      "badges" : [
+
+      ],
       "id" : "here|127.0.0.1:8080|llama.cpp",
       "kind" : "facility",
       "lab" : "slots",
@@ -1550,7 +1608,7 @@
               "name" : "Qwen3-Coder-30B",
               "opens" : "",
               "pill" : "",
-              "text" : "answering \u00b7 21.4 GB \u00b7 42% of its context \u00b7 64 tok\/s",
+              "text" : "answering · 21.4 GB · 42% of its context · 64 tok\/s",
               "tone" : "violet"
             }
           ],
@@ -1665,7 +1723,7 @@
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "61\u00b0C",
+              "text" : "61°C",
               "tone" : "red"
             }
           ],
@@ -1677,57 +1735,57 @@
           "note" : "",
           "rows" : [
             {
-              "detail" : "Qwen3-Coder-30B \u00b7 timed by oh-my-pi",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:21:45",
               "opens" : "",
               "pill" : "",
-              "text" : "1.5k in, 380 out \u00b7 58 tok\/s \u00b7 2.70 s to the first token",
+              "text" : "1.5k in, 380 out · 58 tok\/s · 2.70 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Qwen3-Coder-30B \u00b7 timed by oh-my-pi",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:18:35",
               "opens" : "",
               "pill" : "",
-              "text" : "1.5k in, 420 out \u00b7 61 tok\/s \u00b7 2.90 s to the first token",
+              "text" : "1.5k in, 420 out · 61 tok\/s · 2.90 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Qwen3-Coder-30B \u00b7 timed by oh-my-pi",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:15:25",
               "opens" : "",
               "pill" : "",
-              "text" : "1.6k in, 460 out \u00b7 64 tok\/s \u00b7 3.10 s to the first token",
+              "text" : "1.6k in, 460 out · 64 tok\/s · 3.10 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Qwen3-Coder-30B \u00b7 timed by oh-my-pi",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:12:15",
               "opens" : "",
               "pill" : "",
-              "text" : "1.7k in, 500 out \u00b7 67 tok\/s \u00b7 2.70 s to the first token",
+              "text" : "1.7k in, 500 out · 67 tok\/s · 2.70 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Qwen3-Coder-30B \u00b7 timed by oh-my-pi",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:09:05",
               "opens" : "",
               "pill" : "",
-              "text" : "1.7k in, 540 out \u00b7 58 tok\/s \u00b7 2.90 s to the first token",
+              "text" : "1.7k in, 540 out · 58 tok\/s · 2.90 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Qwen3-Coder-30B \u00b7 timed by oh-my-pi",
+              "detail" : "Qwen3-Coder-30B · timed by oh-my-pi",
               "known" : true,
               "name" : "20:05:55",
               "opens" : "",
               "pill" : "",
-              "text" : "1.8k in, 580 out \u00b7 61 tok\/s \u00b7 3.10 s to the first token",
+              "text" : "1.8k in, 580 out · 61 tok\/s · 3.10 s to the first token",
               "tone" : "ink"
             }
           ],
@@ -1867,15 +1925,17 @@
           "title" : "The last hour"
         }
       ],
-      "state" : "4 of 4 desks busy \u00b7 6 waiting \u00b7 64 tok\/s",
-      "subtitle" : "llama.cpp \u00b7 127.0.0.1:8080 \u00b7 Forge",
+      "state" : "4 of 4 desks busy · 6 waiting · 64 tok\/s",
+      "subtitle" : "llama.cpp · 127.0.0.1:8080 · Forge",
       "title" : "Qwen3-Coder-30B",
       "tone" : "amber",
       "trouble" : "Requests are waiting in line"
     },
     {
       "advice" : "",
-      "badges" : [],
+      "badges" : [
+
+      ],
       "id" : "here|127.0.0.1:1234|LM Studio",
       "kind" : "facility",
       "lab" : "",
@@ -1944,7 +2004,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -1953,7 +2013,7 @@
               "name" : "Serves at once",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -1962,7 +2022,7 @@
               "name" : "Waiting",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -1971,7 +2031,7 @@
               "name" : "Writing",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -1980,7 +2040,7 @@
               "name" : "Reading the prompt",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -1989,7 +2049,7 @@
               "name" : "Context used",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -1998,7 +2058,7 @@
               "name" : "From the cache",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             }
           ],
@@ -2015,7 +2075,7 @@
               "name" : "Phi-4-mini",
               "opens" : "",
               "pill" : "",
-              "text" : "loaded \u00b7 3.1 GB \u00b7 16k context",
+              "text" : "loaded · 3.1 GB · 16k context",
               "tone" : "green"
             }
           ],
@@ -2032,7 +2092,7 @@
               "name" : "Finished since it started",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             }
           ],
@@ -2085,7 +2145,7 @@
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "61\u00b0C",
+              "text" : "61°C",
               "tone" : "red"
             }
           ],
@@ -2095,7 +2155,9 @@
           "empty" : "Nothing in the last day. An engine that lists its finished requests fills this; for one that doesn't, Tokenmeter's proxy can.",
           "id" : "requests",
           "note" : "",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "title" : "Recent requests"
         },
         {
@@ -2205,15 +2267,17 @@
           "title" : "The last hour"
         }
       ],
-      "state" : "loaded \u00b7 activity not reported",
-      "subtitle" : "LM Studio \u00b7 127.0.0.1:1234 \u00b7 Forge",
+      "state" : "loaded · activity not reported",
+      "subtitle" : "LM Studio · 127.0.0.1:1234 · Forge",
       "title" : "Phi-4-mini",
       "tone" : "green",
       "trouble" : ""
     },
     {
       "advice" : "",
-      "badges" : [],
+      "badges" : [
+
+      ],
       "id" : "here|127.0.0.1:8000|vLLM",
       "kind" : "facility",
       "lab" : "",
@@ -2318,7 +2382,7 @@
               "name" : "Reading the prompt",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -2353,7 +2417,7 @@
               "name" : "Gemma-3-12B",
               "opens" : "",
               "pill" : "",
-              "text" : "answering \u00b7 13.2 GB \u00b7 21% of its context \u00b7 143 tok\/s",
+              "text" : "answering · 13.2 GB · 21% of its context · 143 tok\/s",
               "tone" : "violet"
             }
           ],
@@ -2388,7 +2452,7 @@
               "name" : "Typical speed",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -2406,7 +2470,7 @@
               "name" : "Waited for a desk",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -2468,7 +2532,7 @@
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "61\u00b0C",
+              "text" : "61°C",
               "tone" : "red"
             }
           ],
@@ -2480,48 +2544,48 @@
           "note" : "",
           "rows" : [
             {
-              "detail" : "Gemma-3-12B \u00b7 timed by proxy",
+              "detail" : "Gemma-3-12B · timed by proxy",
               "known" : true,
               "name" : "20:21:25",
               "opens" : "",
               "pill" : "",
-              "text" : "2.4k in, 900 out \u00b7 0.38 s to the first token",
+              "text" : "2.4k in, 900 out · 0.38 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Gemma-3-12B \u00b7 timed by proxy",
+              "detail" : "Gemma-3-12B · timed by proxy",
               "known" : true,
               "name" : "20:14:35",
               "opens" : "",
               "pill" : "",
-              "text" : "2.5k in, 970 out \u00b7 0.40 s to the first token",
+              "text" : "2.5k in, 970 out · 0.40 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Gemma-3-12B \u00b7 timed by proxy",
+              "detail" : "Gemma-3-12B · timed by proxy",
               "known" : true,
               "name" : "20:07:45",
               "opens" : "",
               "pill" : "",
-              "text" : "2.6k in, 1.0k out \u00b7 0.42 s to the first token",
+              "text" : "2.6k in, 1.0k out · 0.42 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Gemma-3-12B \u00b7 timed by proxy",
+              "detail" : "Gemma-3-12B · timed by proxy",
               "known" : true,
               "name" : "20:00:55",
               "opens" : "",
               "pill" : "",
-              "text" : "2.7k in, 1.1k out \u00b7 0.38 s to the first token",
+              "text" : "2.7k in, 1.1k out · 0.38 s to the first token",
               "tone" : "ink"
             },
             {
-              "detail" : "Gemma-3-12B \u00b7 timed by proxy",
+              "detail" : "Gemma-3-12B · timed by proxy",
               "known" : true,
               "name" : "19:54:05",
               "opens" : "",
               "pill" : "",
-              "text" : "2.8k in, 1.2k out \u00b7 0.40 s to the first token",
+              "text" : "2.8k in, 1.2k out · 0.40 s to the first token",
               "tone" : "ink"
             }
           ],
@@ -2661,15 +2725,17 @@
           "title" : "The last hour"
         }
       ],
-      "state" : "3 of 8 desks busy \u00b7 143 tok\/s",
-      "subtitle" : "vLLM \u00b7 127.0.0.1:8000 \u00b7 Forge",
+      "state" : "3 of 8 desks busy · 143 tok\/s",
+      "subtitle" : "vLLM · 127.0.0.1:8000 · Forge",
       "title" : "Gemma-3-12B",
       "tone" : "violet",
       "trouble" : ""
     },
     {
       "advice" : "",
-      "badges" : [],
+      "badges" : [
+
+      ],
       "id" : "studio.local|studio.local:8000|Kapitsa",
       "kind" : "facility",
       "lab" : "",
@@ -2738,7 +2804,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -2747,7 +2813,7 @@
               "name" : "Serves at once",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -2756,7 +2822,7 @@
               "name" : "Waiting",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -2774,7 +2840,7 @@
               "name" : "Reading the prompt",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -2783,7 +2849,7 @@
               "name" : "Context used",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -2792,7 +2858,7 @@
               "name" : "From the cache",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             }
           ],
@@ -2809,7 +2875,7 @@
               "name" : "DeepSeek-R2-70B",
               "opens" : "",
               "pill" : "",
-              "text" : "answering \u00b7 44.1 GB \u00b7 64k context \u00b7 40 tok\/s",
+              "text" : "answering · 44.1 GB · 64k context · 40 tok\/s",
               "tone" : "violet"
             }
           ],
@@ -2826,7 +2892,7 @@
               "name" : "Finished since it started",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             }
           ],
@@ -2879,7 +2945,7 @@
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "97\u00b0C",
+              "text" : "97°C",
               "tone" : "red"
             }
           ],
@@ -2889,7 +2955,9 @@
           "empty" : "Requests on a connected machine are listed on that machine.",
           "id" : "requests",
           "note" : "",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "title" : "Recent requests"
         },
         {
@@ -3009,7 +3077,7 @@
         }
       ],
       "state" : "40 tok\/s",
-      "subtitle" : "Kapitsa \u00b7 studio.local:8000 \u00b7 Studio",
+      "subtitle" : "Kapitsa · studio.local:8000 · Studio",
       "title" : "DeepSeek-R2-70B",
       "tone" : "violet",
       "trouble" : ""
@@ -3087,7 +3155,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3096,7 +3164,7 @@
               "name" : "Serves at once",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3105,7 +3173,7 @@
               "name" : "Waiting",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3114,7 +3182,7 @@
               "name" : "Writing",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3123,7 +3191,7 @@
               "name" : "Reading the prompt",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3132,7 +3200,7 @@
               "name" : "Context used",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3141,7 +3209,7 @@
               "name" : "From the cache",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             }
           ],
@@ -3175,7 +3243,7 @@
               "name" : "bge-m3-mlx-8bit",
               "opens" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
               "pill" : "",
-              "text" : "loaded \u00b7 activity not reported",
+              "text" : "loaded · activity not reported",
               "tone" : "green"
             }
           ],
@@ -3192,7 +3260,7 @@
               "name" : "Finished since it started",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             }
           ],
@@ -3209,7 +3277,7 @@
               "name" : "Model memory",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3245,7 +3313,7 @@
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "97\u00b0C",
+              "text" : "97°C",
               "tone" : "red"
             }
           ],
@@ -3255,7 +3323,9 @@
           "empty" : "Requests on a connected machine are listed on that machine.",
           "id" : "requests",
           "note" : "",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "title" : "Recent requests"
         },
         {
@@ -3366,14 +3436,16 @@
         }
       ],
       "state" : "Loading the model",
-      "subtitle" : "oMLX \u00b7 studio.local:8010 \u00b7 Studio",
+      "subtitle" : "oMLX · studio.local:8010 · Studio",
       "title" : "Qwen3.8-Flash-Next",
       "tone" : "blue",
       "trouble" : ""
     },
     {
       "advice" : "",
-      "badges" : [],
+      "badges" : [
+
+      ],
       "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
       "kind" : "facility",
       "lab" : "",
@@ -3442,7 +3514,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3451,7 +3523,7 @@
               "name" : "Serves at once",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3460,7 +3532,7 @@
               "name" : "Waiting",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3469,7 +3541,7 @@
               "name" : "Writing",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3478,7 +3550,7 @@
               "name" : "Reading the prompt",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3487,7 +3559,7 @@
               "name" : "Context used",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3496,7 +3568,7 @@
               "name" : "From the cache",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             }
           ],
@@ -3513,7 +3585,7 @@
               "name" : "bge-m3-mlx-8bit",
               "opens" : "",
               "pill" : "",
-              "text" : "loaded \u00b7 1.2 GB \u00b7 8k context",
+              "text" : "loaded · 1.2 GB · 8k context",
               "tone" : "green"
             }
           ],
@@ -3600,7 +3672,7 @@
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "97\u00b0C",
+              "text" : "97°C",
               "tone" : "red"
             }
           ],
@@ -3610,7 +3682,9 @@
           "empty" : "Requests on a connected machine are listed on that machine.",
           "id" : "requests",
           "note" : "",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "title" : "Recent requests"
         },
         {
@@ -3720,15 +3794,17 @@
           "title" : "The last hour"
         }
       ],
-      "state" : "loaded \u00b7 activity not reported",
-      "subtitle" : "oMLX \u00b7 studio.local:8010 \u00b7 Studio",
+      "state" : "loaded · activity not reported",
+      "subtitle" : "oMLX · studio.local:8010 · Studio",
       "title" : "bge-m3-mlx-8bit",
       "tone" : "green",
       "trouble" : ""
     },
     {
       "advice" : "",
-      "badges" : [],
+      "badges" : [
+
+      ],
       "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
       "kind" : "facility",
       "lab" : "",
@@ -3806,7 +3882,7 @@
               "name" : "Answering",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3815,7 +3891,7 @@
               "name" : "Serves at once",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3824,7 +3900,7 @@
               "name" : "Waiting",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3833,7 +3909,7 @@
               "name" : "Writing",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3842,7 +3918,7 @@
               "name" : "Reading the prompt",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3851,7 +3927,7 @@
               "name" : "Context used",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3860,7 +3936,7 @@
               "name" : "From the cache",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             }
           ],
@@ -3894,7 +3970,7 @@
               "name" : "Finished since it started",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             }
           ],
@@ -3911,7 +3987,7 @@
               "name" : "Model memory",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3920,7 +3996,7 @@
               "name" : "Machine memory",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3929,7 +4005,7 @@
               "name" : "Graphics card",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3938,7 +4014,7 @@
               "name" : "Power",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -3947,7 +4023,7 @@
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             }
           ],
@@ -3957,7 +4033,9 @@
           "empty" : "Requests on a connected machine are listed on that machine.",
           "id" : "requests",
           "note" : "",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "title" : "Recent requests"
         },
         {
@@ -4068,14 +4146,16 @@
         }
       ],
       "state" : "Not running",
-      "subtitle" : "llama.cpp \u00b7 192.168.1.40:8080 \u00b7 Rack box",
+      "subtitle" : "llama.cpp · 192.168.1.40:8080 · Rack box",
       "title" : "Coder",
       "tone" : "grey",
       "trouble" : ""
     },
     {
       "advice" : "",
-      "badges" : [],
+      "badges" : [
+
+      ],
       "id" : "here",
       "kind" : "machine",
       "lab" : "",
@@ -4091,7 +4171,7 @@
               "name" : "llama.cpp",
               "opens" : "here|127.0.0.1:8080|llama.cpp",
               "pill" : "",
-              "text" : "4 of 4 desks busy \u00b7 6 waiting \u00b7 64 tok\/s",
+              "text" : "4 of 4 desks busy · 6 waiting · 64 tok\/s",
               "tone" : "amber"
             },
             {
@@ -4100,7 +4180,7 @@
               "name" : "LM Studio",
               "opens" : "here|127.0.0.1:1234|LM Studio",
               "pill" : "",
-              "text" : "loaded \u00b7 activity not reported",
+              "text" : "loaded · activity not reported",
               "tone" : "green"
             },
             {
@@ -4109,7 +4189,7 @@
               "name" : "vLLM",
               "opens" : "here|127.0.0.1:8000|vLLM",
               "pill" : "",
-              "text" : "3 of 8 desks busy \u00b7 143 tok\/s",
+              "text" : "3 of 8 desks busy · 143 tok\/s",
               "tone" : "violet"
             }
           ],
@@ -4153,7 +4233,7 @@
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "61\u00b0C",
+              "text" : "61°C",
               "tone" : "red"
             },
             {
@@ -4197,7 +4277,7 @@
               "name" : "Hottest",
               "opens" : "",
               "pill" : "",
-              "text" : "61\u00b0C",
+              "text" : "61°C",
               "tone" : "red"
             },
             {
@@ -4214,8 +4294,8 @@
         }
       ],
       "state" : "3 engines here",
-      "subtitle" : "RTX 5090 \u00b7 64 GB",
-      "title" : "This machine \u00b7 Forge",
+      "subtitle" : "RTX 5090 · 64 GB",
+      "title" : "This machine · Forge",
       "tone" : "green",
       "trouble" : ""
     },
@@ -4257,7 +4337,7 @@
               "name" : "oMLX",
               "opens" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
               "pill" : "",
-              "text" : "loaded \u00b7 activity not reported",
+              "text" : "loaded · activity not reported",
               "tone" : "green"
             }
           ],
@@ -4301,7 +4381,7 @@
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "97\u00b0C",
+              "text" : "97°C",
               "tone" : "red"
             },
             {
@@ -4345,7 +4425,7 @@
               "name" : "Hottest",
               "opens" : "",
               "pill" : "",
-              "text" : "97\u00b0C",
+              "text" : "97°C",
               "tone" : "red"
             },
             {
@@ -4378,7 +4458,9 @@
     },
     {
       "advice" : "",
-      "badges" : [],
+      "badges" : [
+
+      ],
       "id" : "192.168.1.40",
       "kind" : "machine",
       "lab" : "",
@@ -4411,7 +4493,7 @@
               "name" : "Graphics card",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -4420,7 +4502,7 @@
               "name" : "Memory",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -4429,7 +4511,7 @@
               "name" : "Power",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -4438,7 +4520,7 @@
               "name" : "Hottest sensor",
               "opens" : "",
               "pill" : "",
-              "text" : "\u2014",
+              "text" : "—",
               "tone" : "grey"
             },
             {
@@ -4476,6 +4558,124 @@
       "title" : "Rack box",
       "tone" : "grey",
       "trouble" : ""
+    },
+    {
+      "advice" : "",
+      "badges" : [
+
+      ],
+      "id" : "tools|here",
+      "kind" : "tools",
+      "lab" : "",
+      "sections" : [
+        {
+          "empty" : "",
+          "id" : "servers",
+          "note" : "From the list each agent sends of the MCP servers it is set up with: a name and a place, never arguments, headers or keys.",
+          "rows" : [
+            {
+              "detail" : "Used by claude-code, oh-my-pi.",
+              "known" : true,
+              "name" : "files",
+              "opens" : "",
+              "pill" : "",
+              "text" : "npx, started by the agent",
+              "tone" : "ink"
+            },
+            {
+              "detail" : "Used by oh-my-pi.",
+              "known" : true,
+              "name" : "wiki",
+              "opens" : "",
+              "pill" : "",
+              "text" : "port 9000",
+              "tone" : "ink"
+            }
+          ],
+          "title" : "Servers"
+        },
+        {
+          "empty" : "No agent reporting to this machine called these servers in the last hour.",
+          "id" : "time",
+          "note" : "As the agents reporting to this machine timed each call. Agents that report to another machine are counted there.",
+          "rows" : [
+            {
+              "detail" : "1 failed.",
+              "known" : true,
+              "name" : "files",
+              "opens" : "",
+              "pill" : "",
+              "text" : "41 calls · 38 s",
+              "tone" : "amber"
+            },
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "wiki",
+              "opens" : "",
+              "pill" : "",
+              "text" : "6 calls · 9.2 s",
+              "tone" : "ink"
+            }
+          ],
+          "title" : "Tool time, last hour"
+        }
+      ],
+      "state" : "47 calls · 48 s in the last hour",
+      "subtitle" : "2 servers coding agents use here",
+      "title" : "MCP servers · Forge",
+      "tone" : "teal",
+      "trouble" : ""
+    },
+    {
+      "advice" : "",
+      "badges" : [
+
+      ],
+      "id" : "tools|studio.local",
+      "kind" : "tools",
+      "lab" : "",
+      "sections" : [
+        {
+          "empty" : "",
+          "id" : "servers",
+          "note" : "From the list each agent sends of the MCP servers it is set up with: a name and a place, never arguments, headers or keys.",
+          "rows" : [
+            {
+              "detail" : "Used by claude-code, oh-my-pi. Port 8931.",
+              "known" : true,
+              "name" : "search",
+              "opens" : "",
+              "pill" : "",
+              "text" : "1 running",
+              "tone" : "teal"
+            }
+          ],
+          "title" : "Servers"
+        },
+        {
+          "empty" : "No agent reporting to this machine called these servers in the last hour.",
+          "id" : "time",
+          "note" : "As the agents reporting to this machine timed each call. Agents that report to another machine are counted there.",
+          "rows" : [
+            {
+              "detail" : "",
+              "known" : true,
+              "name" : "search",
+              "opens" : "",
+              "pill" : "",
+              "text" : "17 calls · 5 min 12 s",
+              "tone" : "ink"
+            }
+          ],
+          "title" : "Tool time, last hour"
+        }
+      ],
+      "state" : "1 call running now",
+      "subtitle" : "1 server coding agents use here",
+      "title" : "MCP servers · Studio",
+      "tone" : "teal",
+      "trouble" : ""
     }
   ],
   "entries" : [
@@ -4487,7 +4687,7 @@
       "kind" : "requestStarted",
       "machineID" : "here",
       "severity" : 0,
-      "text" : "2 requests started \u00b7 Gemma-3-12B \u00b7 Forge",
+      "text" : "2 requests started · Gemma-3-12B · Forge",
       "time" : "20:22:15",
       "tone" : "violet"
     },
@@ -4499,7 +4699,7 @@
       "kind" : "trouble",
       "machineID" : "here",
       "severity" : 2,
-      "text" : "Requests are waiting in line \u00b7 Qwen3-Coder-30B \u00b7 Forge",
+      "text" : "Requests are waiting in line · Qwen3-Coder-30B · Forge",
       "time" : "20:22:15",
       "tone" : "amber"
     },
@@ -4511,7 +4711,7 @@
       "kind" : "queueFormed",
       "machineID" : "here",
       "severity" : 1,
-      "text" : "6 requests are waiting for a desk \u00b7 Qwen3-Coder-30B \u00b7 Forge",
+      "text" : "6 requests are waiting for a desk · Qwen3-Coder-30B · Forge",
       "time" : "20:22:15",
       "tone" : "amber"
     },
@@ -4523,7 +4723,7 @@
       "kind" : "requestStarted",
       "machineID" : "here",
       "severity" : 0,
-      "text" : "6 requests started \u00b7 Qwen3-Coder-30B \u00b7 Forge",
+      "text" : "6 requests started · Qwen3-Coder-30B · Forge",
       "time" : "20:22:15",
       "tone" : "violet"
     },
@@ -4535,7 +4735,7 @@
       "kind" : "requestFinished",
       "machineID" : "here",
       "severity" : 0,
-      "text" : "2 requests finished \u00b7 Qwen3-Coder-30B \u00b7 Forge",
+      "text" : "2 requests finished · Qwen3-Coder-30B · Forge",
       "time" : "20:22:15",
       "tone" : "violet"
     }
@@ -4608,26 +4808,26 @@
       ],
       "board" : [
         "QWEN3-CODER-30B",
-        "llama.cpp \u00b7 64.0 tok\/s out",
-        "21.4 GB in memory \u00b7 context 32k"
+        "llama.cpp · 64.0 tok\/s out",
+        "21.4 GB in memory · context 32k"
       ],
       "boardTone" : "amber",
       "cache" : "64% of prompts reused",
       "cacheFill" : 0.64,
-      "concurrency" : "4 slots \u00b7 llama.cpp \/props",
+      "concurrency" : "4 slots · llama.cpp \/props",
       "coreActive" : true,
       "engine" : "llama.cpp",
       "feedDots" : 5,
       "feedSpeed" : 5.7,
       "hot" : false,
       "id" : "here|127.0.0.1:8080|llama.cpp",
-      "inLabel" : "In \u00b7 6 waiting",
+      "inLabel" : "In · 6 waiting",
       "machine" : "Forge",
       "mode" : "full",
       "model" : "Qwen3-Coder-30B",
       "note" : "Desks are the engine's parallel slots and stay in place when idle. A courier brings a parcel in for each request llama.cpp says it started, stops at the prompt cache while prompts are being reused from it, and carries each finished answer out. Hover a courier, a desk, a parcel or the equipment for figures. Click a desk to send Gizmo there.",
       "online" : true,
-      "outLabel" : "Out \u00b7 1,286 finished",
+      "outLabel" : "Out · 1,286 finished",
       "queue" : 6,
       "say" : "",
       "spark" : [
@@ -4715,49 +4915,63 @@
         {
           "foot" : "llama.cpp reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
           "id" : "busy",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Answering a request",
           "title" : ""
         },
         {
           "foot" : "Takes the next parcel a courier brings.",
           "id" : "idle",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Idle",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "awaiting",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "A request has started; a courier is bringing it",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "ready",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Finished, waiting for a courier",
           "title" : ""
         },
         {
           "foot" : "llama.cpp doesn't say whether a request is running here.",
           "id" : "hidden",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Configured, activity not visible",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "courier",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Standing by",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "gizmo",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Click a desk to send Gizmo there.",
           "title" : "Gizmo"
         },
@@ -4766,7 +4980,7 @@
           "id" : "parcel",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Size unknown until a slot opens it"
             ]
           ],
@@ -4818,7 +5032,7 @@
               "Load"
             ],
             [
-              "61\u00b0",
+              "61°",
               "Temperature"
             ],
             [
@@ -4826,7 +5040,7 @@
               "Power"
             ]
           ],
-          "sub" : "Forge \u00b7 shared by every model on it",
+          "sub" : "Forge · shared by every model on it",
           "title" : "GPU"
         },
         {
@@ -4834,7 +5048,7 @@
           "id" : "cool",
           "rows" : [
             [
-              "61\u00b0",
+              "61°",
               "Temperature"
             ]
           ],
@@ -5138,11 +5352,13 @@
       "visible" : true
     },
     {
-      "belt" : [],
+      "belt" : [
+
+      ],
       "board" : [
         "PHI-4-MINI",
-        "LM Studio \u00b7 Loaded \u00b7 activity not visible",
-        "3.1 GB in memory \u00b7 context 16k"
+        "LM Studio · Loaded · activity not visible",
+        "3.1 GB in memory · context 16k"
       ],
       "boardTone" : "grey",
       "cache" : "not reported",
@@ -5163,7 +5379,9 @@
       "outLabel" : "Out",
       "queue" : -1,
       "say" : "Phi-4-mini is loaded. LM Studio doesn't say whether any are running, so the desks show as not visible and the couriers stay parked.",
-      "spark" : [],
+      "spark" : [
+
+      ],
       "sparkNote" : "speed not reported by LM Studio",
       "stations" : [
         {
@@ -5190,49 +5408,63 @@
         {
           "foot" : "LM Studio reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
           "id" : "busy",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Answering a request",
           "title" : ""
         },
         {
           "foot" : "Takes the next parcel a courier brings.",
           "id" : "idle",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Idle",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "awaiting",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "A request has started; a courier is bringing it",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "ready",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Finished, waiting for a courier",
           "title" : ""
         },
         {
           "foot" : "LM Studio doesn't say how many requests it answers at once.",
           "id" : "hidden",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Not reported",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "courier",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Standing by",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "gizmo",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Explaining this room.",
           "title" : "Gizmo"
         },
@@ -5241,7 +5473,7 @@
           "id" : "parcel",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Size unknown until a slot opens it"
             ]
           ],
@@ -5273,7 +5505,7 @@
           "id" : "cache",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Not reported"
             ]
           ],
@@ -5289,7 +5521,7 @@
               "Load"
             ],
             [
-              "61\u00b0",
+              "61°",
               "Temperature"
             ],
             [
@@ -5297,7 +5529,7 @@
               "Power"
             ]
           ],
-          "sub" : "Forge \u00b7 shared by every model on it",
+          "sub" : "Forge · shared by every model on it",
           "title" : "GPU"
         },
         {
@@ -5305,7 +5537,7 @@
           "id" : "cool",
           "rows" : [
             [
-              "61\u00b0",
+              "61°",
               "Temperature"
             ]
           ],
@@ -5317,7 +5549,7 @@
           "id" : "in",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Not reported"
             ]
           ],
@@ -5329,7 +5561,7 @@
           "id" : "out",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Finished since start"
             ]
           ],
@@ -5337,34 +5569,38 @@
           "title" : "Outbound"
         }
       ],
-      "trips" : [],
+      "trips" : [
+
+      ],
       "vault" : 0.3875,
       "visible" : false
     },
     {
-      "belt" : [],
+      "belt" : [
+
+      ],
       "board" : [
         "GEMMA-3-12B",
-        "vLLM \u00b7 143.0 tok\/s out",
-        "13.2 GB in memory \u00b7 context 128k"
+        "vLLM · 143.0 tok\/s out",
+        "13.2 GB in memory · context 128k"
       ],
       "boardTone" : "violet",
       "cache" : "33% of prompts reused",
       "cacheFill" : 0.33,
-      "concurrency" : "8 slots \u00b7 the engine's slot limit",
+      "concurrency" : "8 slots · the engine's slot limit",
       "coreActive" : true,
       "engine" : "vLLM",
       "feedDots" : 6,
       "feedSpeed" : 12,
       "hot" : false,
       "id" : "here|127.0.0.1:8000|vLLM",
-      "inLabel" : "In \u00b7 0 waiting",
+      "inLabel" : "In · 0 waiting",
       "machine" : "Forge",
       "mode" : "full",
       "model" : "Gemma-3-12B",
       "note" : "Desks are the engine's parallel slots and stay in place when idle. A courier brings a parcel in for each request vLLM says it started, stops at the prompt cache while prompts are being reused from it, and carries each finished answer out. Hover a courier, a desk, a parcel or the equipment for figures. Click a desk to send Gizmo there.",
       "online" : true,
-      "outLabel" : "Out \u00b7 5,310 finished",
+      "outLabel" : "Out · 5,310 finished",
       "queue" : 0,
       "say" : "",
       "spark" : [
@@ -5484,49 +5720,63 @@
         {
           "foot" : "vLLM reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
           "id" : "busy",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Answering a request",
           "title" : ""
         },
         {
           "foot" : "Takes the next parcel a courier brings.",
           "id" : "idle",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Idle",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "awaiting",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "A request has started; a courier is bringing it",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "ready",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Finished, waiting for a courier",
           "title" : ""
         },
         {
           "foot" : "vLLM doesn't say whether a request is running here.",
           "id" : "hidden",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Configured, activity not visible",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "courier",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Standing by",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "gizmo",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Click a desk to send Gizmo there.",
           "title" : "Gizmo"
         },
@@ -5535,7 +5785,7 @@
           "id" : "parcel",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Size unknown until a slot opens it"
             ]
           ],
@@ -5587,7 +5837,7 @@
               "Load"
             ],
             [
-              "61\u00b0",
+              "61°",
               "Temperature"
             ],
             [
@@ -5595,7 +5845,7 @@
               "Power"
             ]
           ],
-          "sub" : "Forge \u00b7 shared by every model on it",
+          "sub" : "Forge · shared by every model on it",
           "title" : "GPU"
         },
         {
@@ -5603,7 +5853,7 @@
           "id" : "cool",
           "rows" : [
             [
-              "61\u00b0",
+              "61°",
               "Temperature"
             ]
           ],
@@ -5873,11 +6123,13 @@
       "visible" : true
     },
     {
-      "belt" : [],
+      "belt" : [
+
+      ],
       "board" : [
         "DEEPSEEK-R2-70B",
-        "Kapitsa \u00b7 39.5 tok\/s out",
-        "44.1 GB in memory \u00b7 context 64k"
+        "Kapitsa · 39.5 tok\/s out",
+        "44.1 GB in memory · context 64k"
       ],
       "boardTone" : "violet",
       "cache" : "not reported",
@@ -5967,49 +6219,63 @@
         {
           "foot" : "Kapitsa reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
           "id" : "busy",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Answering a request",
           "title" : ""
         },
         {
           "foot" : "Takes the next parcel a courier brings.",
           "id" : "idle",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Idle",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "awaiting",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "A request has started; a courier is bringing it",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "ready",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Finished, waiting for a courier",
           "title" : ""
         },
         {
           "foot" : "Kapitsa doesn't say how many requests it answers at once.",
           "id" : "hidden",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Not reported",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "courier",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Standing by",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "gizmo",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Explaining this room.",
           "title" : "Gizmo"
         },
@@ -6018,7 +6284,7 @@
           "id" : "parcel",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Size unknown until a slot opens it"
             ]
           ],
@@ -6050,7 +6316,7 @@
           "id" : "cache",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Not reported"
             ]
           ],
@@ -6066,7 +6332,7 @@
               "Load"
             ],
             [
-              "97\u00b0",
+              "97°",
               "Temperature"
             ],
             [
@@ -6074,7 +6340,7 @@
               "Power"
             ]
           ],
-          "sub" : "Studio \u00b7 shared by every model on it",
+          "sub" : "Studio · shared by every model on it",
           "title" : "GPU"
         },
         {
@@ -6082,7 +6348,7 @@
           "id" : "cool",
           "rows" : [
             [
-              "97\u00b0",
+              "97°",
               "Hot, the machine is slowing down"
             ]
           ],
@@ -6094,7 +6360,7 @@
           "id" : "in",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Not reported"
             ]
           ],
@@ -6106,7 +6372,7 @@
           "id" : "out",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Finished since start"
             ],
             [
@@ -6118,15 +6384,19 @@
           "title" : "Outbound"
         }
       ],
-      "trips" : [],
+      "trips" : [
+
+      ],
       "vault" : 0.7875,
       "visible" : false
     },
     {
-      "belt" : [],
+      "belt" : [
+
+      ],
       "board" : [
         "QWEN3.8-FLASH-NEXT",
-        "oMLX \u00b7 Loading the model",
+        "oMLX · Loading the model",
         "memory not reported"
       ],
       "boardTone" : "blue",
@@ -6148,7 +6418,9 @@
       "outLabel" : "Out",
       "queue" : -1,
       "say" : "Qwen3.8-Flash-Next is still being loaded into memory. The desks open once it is in.",
-      "spark" : [],
+      "spark" : [
+
+      ],
       "sparkNote" : "not running",
       "stations" : [
         {
@@ -6175,49 +6447,63 @@
         {
           "foot" : "oMLX reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
           "id" : "busy",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Answering a request",
           "title" : ""
         },
         {
           "foot" : "Takes the next parcel a courier brings.",
           "id" : "idle",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Idle",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "awaiting",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "A request has started; a courier is bringing it",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "ready",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Finished, waiting for a courier",
           "title" : ""
         },
         {
           "foot" : "oMLX doesn't say how many requests it answers at once.",
           "id" : "hidden",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Not reported",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "courier",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Standing by",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "gizmo",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Explaining this room.",
           "title" : "Gizmo"
         },
@@ -6226,7 +6512,7 @@
           "id" : "parcel",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Size unknown until a slot opens it"
             ]
           ],
@@ -6238,7 +6524,7 @@
           "id" : "vault",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "In memory"
             ]
           ],
@@ -6250,7 +6536,7 @@
           "id" : "cache",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Not reported"
             ]
           ],
@@ -6266,7 +6552,7 @@
               "Load"
             ],
             [
-              "97\u00b0",
+              "97°",
               "Temperature"
             ],
             [
@@ -6274,7 +6560,7 @@
               "Power"
             ]
           ],
-          "sub" : "Studio \u00b7 shared by every model on it",
+          "sub" : "Studio · shared by every model on it",
           "title" : "GPU"
         },
         {
@@ -6282,7 +6568,7 @@
           "id" : "cool",
           "rows" : [
             [
-              "97\u00b0",
+              "97°",
               "Hot, the machine is slowing down"
             ]
           ],
@@ -6294,7 +6580,7 @@
           "id" : "in",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Not reported"
             ]
           ],
@@ -6306,7 +6592,7 @@
           "id" : "out",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Finished since start"
             ]
           ],
@@ -6314,16 +6600,20 @@
           "title" : "Outbound"
         }
       ],
-      "trips" : [],
+      "trips" : [
+
+      ],
       "vault" : 0,
       "visible" : false
     },
     {
-      "belt" : [],
+      "belt" : [
+
+      ],
       "board" : [
         "BGE-M3-MLX-8BIT",
-        "oMLX \u00b7 Loaded \u00b7 activity not visible",
-        "1.2 GB in memory \u00b7 context 8k"
+        "oMLX · Loaded · activity not visible",
+        "1.2 GB in memory · context 8k"
       ],
       "boardTone" : "grey",
       "cache" : "not reported",
@@ -6341,10 +6631,12 @@
       "model" : "bge-m3-mlx-8bit",
       "note" : "This room shows what oMLX reports and marks the rest as not visible. Hover the equipment for figures.",
       "online" : true,
-      "outLabel" : "Out \u00b7 42 finished",
+      "outLabel" : "Out · 42 finished",
       "queue" : -1,
       "say" : "bge-m3-mlx-8bit is loaded. oMLX doesn't say whether any are running, so the desks show as not visible and the couriers stay parked.",
-      "spark" : [],
+      "spark" : [
+
+      ],
       "sparkNote" : "speed not reported by oMLX",
       "stations" : [
         {
@@ -6371,49 +6663,63 @@
         {
           "foot" : "oMLX reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
           "id" : "busy",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Answering a request",
           "title" : ""
         },
         {
           "foot" : "Takes the next parcel a courier brings.",
           "id" : "idle",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Idle",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "awaiting",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "A request has started; a courier is bringing it",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "ready",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Finished, waiting for a courier",
           "title" : ""
         },
         {
           "foot" : "oMLX doesn't say how many requests it answers at once.",
           "id" : "hidden",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Not reported",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "courier",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Standing by",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "gizmo",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Explaining this room.",
           "title" : "Gizmo"
         },
@@ -6422,7 +6728,7 @@
           "id" : "parcel",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Size unknown until a slot opens it"
             ]
           ],
@@ -6454,7 +6760,7 @@
           "id" : "cache",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Not reported"
             ]
           ],
@@ -6470,7 +6776,7 @@
               "Load"
             ],
             [
-              "97\u00b0",
+              "97°",
               "Temperature"
             ],
             [
@@ -6478,7 +6784,7 @@
               "Power"
             ]
           ],
-          "sub" : "Studio \u00b7 shared by every model on it",
+          "sub" : "Studio · shared by every model on it",
           "title" : "GPU"
         },
         {
@@ -6486,7 +6792,7 @@
           "id" : "cool",
           "rows" : [
             [
-              "97\u00b0",
+              "97°",
               "Hot, the machine is slowing down"
             ]
           ],
@@ -6498,7 +6804,7 @@
           "id" : "in",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Not reported"
             ]
           ],
@@ -6518,15 +6824,19 @@
           "title" : "Outbound"
         }
       ],
-      "trips" : [],
+      "trips" : [
+
+      ],
       "vault" : 0.15,
       "visible" : false
     },
     {
-      "belt" : [],
+      "belt" : [
+
+      ],
       "board" : [
         "CODER",
-        "llama.cpp \u00b7 Not running \u00b7 last seen 2 h ago",
+        "llama.cpp · Not running · last seen 2 h ago",
         "memory not reported"
       ],
       "boardTone" : "grey",
@@ -6548,7 +6858,9 @@
       "outLabel" : "Out",
       "queue" : -1,
       "say" : "Nobody is answering here. This is the room as it was last seen.",
-      "spark" : [],
+      "spark" : [
+
+      ],
       "sparkNote" : "not running",
       "stations" : [
         {
@@ -6575,49 +6887,63 @@
         {
           "foot" : "llama.cpp reports how many requests are running, not which slot holds which or how far along each one is, so the busy desks fill from the first.",
           "id" : "busy",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Answering a request",
           "title" : ""
         },
         {
           "foot" : "Takes the next parcel a courier brings.",
           "id" : "idle",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Idle",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "awaiting",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "A request has started; a courier is bringing it",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "ready",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Finished, waiting for a courier",
           "title" : ""
         },
         {
           "foot" : "llama.cpp doesn't say how many requests it answers at once.",
           "id" : "hidden",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Not reported",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "courier",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Standing by",
           "title" : ""
         },
         {
           "foot" : "",
           "id" : "gizmo",
-          "rows" : [],
+          "rows" : [
+
+          ],
           "sub" : "Explaining this room.",
           "title" : "Gizmo"
         },
@@ -6626,7 +6952,7 @@
           "id" : "parcel",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Size unknown until a slot opens it"
             ]
           ],
@@ -6638,7 +6964,7 @@
           "id" : "vault",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "In memory"
             ]
           ],
@@ -6650,7 +6976,7 @@
           "id" : "cache",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Not reported"
             ]
           ],
@@ -6662,19 +6988,19 @@
           "id" : "core",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Load"
             ],
             [
-              "\u2013",
+              "–",
               "Temperature"
             ],
             [
-              "\u2013",
+              "–",
               "Power"
             ]
           ],
-          "sub" : "Rack box \u00b7 shared by every model on it",
+          "sub" : "Rack box · shared by every model on it",
           "title" : "GPU"
         },
         {
@@ -6682,7 +7008,7 @@
           "id" : "cool",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Temperature"
             ]
           ],
@@ -6694,7 +7020,7 @@
           "id" : "in",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Not reported"
             ]
           ],
@@ -6706,7 +7032,7 @@
           "id" : "out",
           "rows" : [
             [
-              "\u2013",
+              "–",
               "Finished since start"
             ]
           ],
@@ -6714,7 +7040,9 @@
           "title" : "Outbound"
         }
       ],
-      "trips" : [],
+      "trips" : [
+
+      ],
       "vault" : 0,
       "visible" : false
     }
@@ -6728,10 +7056,10 @@
       "id" : "here|127.0.0.1:8080|llama.cpp",
       "model" : "Qwen3-Coder-30B",
       "output" : 0.2,
-      "outputHead" : "Output \u00b7 64.0 tok\/s",
+      "outputHead" : "Output · 64.0 tok\/s",
       "outputText" : "",
-      "status" : "4\/4 busy \u00b7 6 waiting \u00b7 64 tok\/s",
-      "sub" : "llama.cpp \u00b7 Forge",
+      "status" : "4\/4 busy · 6 waiting · 64 tok\/s",
+      "sub" : "llama.cpp · Forge",
       "tone" : "amber",
       "waiting" : 6,
       "waitingMore" : "",
@@ -6747,8 +7075,8 @@
       "output" : -1,
       "outputHead" : "Output",
       "outputText" : "not visible",
-      "status" : "Loaded \u00b7 activity not visible",
-      "sub" : "LM Studio \u00b7 Forge",
+      "status" : "Loaded · activity not visible",
+      "sub" : "LM Studio · Forge",
       "tone" : "grey",
       "waiting" : 0,
       "waitingMore" : "",
@@ -6762,10 +7090,10 @@
       "id" : "here|127.0.0.1:8000|vLLM",
       "model" : "Gemma-3-12B",
       "output" : 0.446875,
-      "outputHead" : "Output \u00b7 143.0 tok\/s",
+      "outputHead" : "Output · 143.0 tok\/s",
       "outputText" : "",
-      "status" : "3\/8 busy \u00b7 143 tok\/s",
-      "sub" : "vLLM \u00b7 Forge",
+      "status" : "3\/8 busy · 143 tok\/s",
+      "sub" : "vLLM · Forge",
       "tone" : "violet",
       "waiting" : 0,
       "waitingMore" : "",
@@ -6779,10 +7107,10 @@
       "id" : "studio.local|studio.local:8000|Kapitsa",
       "model" : "DeepSeek-R2-70B",
       "output" : 0.1234375,
-      "outputHead" : "Output \u00b7 39.5 tok\/s",
+      "outputHead" : "Output · 39.5 tok\/s",
       "outputText" : "",
-      "status" : "40 tok\/s \u00b7 requests not reported",
-      "sub" : "Kapitsa \u00b7 Studio",
+      "status" : "40 tok\/s · requests not reported",
+      "sub" : "Kapitsa · Studio",
       "tone" : "violet",
       "waiting" : 0,
       "waitingMore" : "",
@@ -6799,7 +7127,7 @@
       "outputHead" : "Output",
       "outputText" : "loading the model",
       "status" : "Loading the model",
-      "sub" : "oMLX \u00b7 Studio",
+      "sub" : "oMLX · Studio",
       "tone" : "blue",
       "waiting" : 0,
       "waitingMore" : "",
@@ -6815,8 +7143,8 @@
       "output" : -1,
       "outputHead" : "Output",
       "outputText" : "not visible",
-      "status" : "Loaded \u00b7 activity not visible",
-      "sub" : "oMLX \u00b7 Studio",
+      "status" : "Loaded · activity not visible",
+      "sub" : "oMLX · Studio",
       "tone" : "grey",
       "waiting" : 0,
       "waitingMore" : "",
@@ -6832,8 +7160,8 @@
       "output" : -1,
       "outputHead" : "Output",
       "outputText" : "unreachable",
-      "status" : "Not running \u00b7 last seen 2 h ago",
-      "sub" : "llama.cpp \u00b7 Rack box",
+      "status" : "Not running · last seen 2 h ago",
+      "sub" : "llama.cpp · Rack box",
       "tone" : "grey",
       "waiting" : 0,
       "waitingMore" : "",
@@ -7041,14 +7369,14 @@
             "name" : "Forge",
             "share" : 0.5545454545454546,
             "text" : "61",
-            "tip" : "Forge: 61\u00b0"
+            "tip" : "Forge: 61°"
           },
           {
             "id" : "studio.local",
             "name" : "Studio",
             "share" : 0.8818181818181818,
             "text" : "97",
-            "tip" : "Studio: 97\u00b0, slowing down"
+            "tip" : "Studio: 97°, slowing down"
           },
           {
             "id" : "192.168.1.40",
@@ -7059,7 +7387,7 @@
           }
         ],
         "id" : "heat",
-        "title" : "Temperature by machine, \u00b0C"
+        "title" : "Temperature by machine, °C"
       },
       {
         "bars" : [
@@ -7096,46 +7424,48 @@
       {
         "activityUnknown" : false,
         "art" : "desks",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2.9,
           "h" : 0.55,
           "w" : 4.4,
           "x" : 7.8999999999999995,
-          "y" : 17.3
+          "y" : 17.86
         },
         "busy" : 4,
-        "caption" : "4 of 4 desks busy \u00b7 6 waiting \u00b7 64 tok\/s",
+        "caption" : "4 of 4 desks busy · 6 waiting · 64 tok\/s",
         "deskColumns" : 4,
         "desks" : 4,
         "engine" : "llama.cpp",
         "entry" : {
           "x" : 10.1,
-          "y" : 20.2
+          "y" : 20.759999999999998
         },
         "entryFront" : true,
         "id" : "here|127.0.0.1:8080|llama.cpp",
-        "inPath" : [
-          {
-            "x" : -1.4,
-            "y" : 20.599999999999998
-          },
-          {
-            "x" : 9.84,
-            "y" : 20.599999999999998
-          },
-          {
-            "x" : 9.84,
-            "y" : 20.2
-          }
-        ],
         "inflow" : 420,
         "inflowDots" : 22,
         "inflowSpeed" : 2.7,
+        "inPath" : [
+          {
+            "x" : -1.4,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 9.84,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 9.84,
+            "y" : 20.759999999999998
+          }
+        ],
         "labelBelow" : false,
-        "lane" : 20.799999999999997,
+        "lane" : 21.36,
         "limitKnown" : true,
-        "line" : "llama.cpp \u00b7 4\/4 busy \u00b7 6 waiting \u00b7 64 tok\/s",
+        "line" : "llama.cpp · 4\/4 busy · 6 waiting · 64 tok\/s",
         "lit" : 1,
         "meters" : [
           {
@@ -7202,15 +7532,15 @@
         "path" : [
           {
             "x" : 10.1,
-            "y" : 20.2
+            "y" : 20.759999999999998
           },
           {
             "x" : 10.1,
-            "y" : 20.799999999999997
+            "y" : 21.36
           },
           {
-            "x" : 14.599999999999998,
-            "y" : 20.799999999999997
+            "x" : 18.099999999999998,
+            "y" : 21.36
           }
         ],
         "plot" : "here",
@@ -7222,86 +7552,88 @@
         "tone" : "amber",
         "trouble" : "Requests are waiting in line",
         "x" : 10.1,
-        "y" : 18.75
+        "y" : 19.31
       },
       {
         "activityUnknown" : true,
         "art" : "windows",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2.4,
           "h" : 1.5,
           "w" : 2.6,
-          "x" : 0.8,
-          "y" : 22
+          "x" : 13.2,
+          "y" : 18.36
         },
         "busy" : 0,
-        "caption" : "Loaded \u00b7 activity not reported",
+        "caption" : "Loaded · activity not reported",
         "deskColumns" : 1,
         "desks" : 0,
         "engine" : "LM Studio",
         "entry" : {
-          "x" : 2.1,
-          "y" : 22
+          "x" : 14.5,
+          "y" : 20.759999999999998
         },
-        "entryFront" : false,
+        "entryFront" : true,
         "id" : "here|127.0.0.1:1234|LM Studio",
-        "inPath" : [
-          {
-            "x" : -1.4,
-            "y" : 21.4
-          },
-          {
-            "x" : 1.84,
-            "y" : 21.4
-          },
-          {
-            "x" : 1.84,
-            "y" : 22
-          }
-        ],
         "inflow" : 0,
         "inflowDots" : 0,
         "inflowSpeed" : 0,
-        "labelBelow" : true,
-        "lane" : 21.2,
+        "inPath" : [
+          {
+            "x" : -1.4,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 14.24,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 14.24,
+            "y" : 20.759999999999998
+          }
+        ],
+        "labelBelow" : false,
+        "lane" : 21.36,
         "limitKnown" : false,
-        "line" : "LM Studio \u00b7 Loaded \u00b7 activity not visible",
+        "line" : "LM Studio · Loaded · activity not visible",
         "lit" : 0.45,
         "meters" : [
           {
             "detail" : "This engine never reports it.",
             "known" : false,
             "name" : "Answering",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Serves at once",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "This engine never reports it.",
             "known" : false,
             "name" : "Waiting",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "This engine never reports it.",
             "known" : false,
             "name" : "Writing",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "This engine never reports it.",
             "known" : false,
             "name" : "Finished",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
@@ -7316,16 +7648,16 @@
         "model" : "Phi-4-mini",
         "path" : [
           {
-            "x" : 2.1,
-            "y" : 22
+            "x" : 14.5,
+            "y" : 20.759999999999998
           },
           {
-            "x" : 2.1,
-            "y" : 21.2
+            "x" : 14.5,
+            "y" : 21.36
           },
           {
-            "x" : 14.599999999999998,
-            "y" : 21.2
+            "x" : 18.099999999999998,
+            "y" : 21.36
           }
         ],
         "plot" : "here",
@@ -7336,52 +7668,54 @@
         "streamSpeed" : 0,
         "tone" : "grey",
         "trouble" : "",
-        "x" : 2.1,
-        "y" : 23.2
+        "x" : 14.5,
+        "y" : 19.56
       },
       {
         "activityUnknown" : false,
         "art" : "desks",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2.7,
           "h" : 0.55,
           "w" : 4.4,
-          "x" : 5.4,
-          "y" : 22
+          "x" : 0.8,
+          "y" : 22.56
         },
         "busy" : 3,
-        "caption" : "3 of 8 desks busy \u00b7 143 tok\/s",
+        "caption" : "3 of 8 desks busy · 143 tok\/s",
         "deskColumns" : 4,
         "desks" : 8,
         "engine" : "vLLM",
         "entry" : {
-          "x" : 7.6000000000000005,
-          "y" : 22
+          "x" : 3,
+          "y" : 22.56
         },
         "entryFront" : false,
         "id" : "here|127.0.0.1:8000|vLLM",
-        "inPath" : [
-          {
-            "x" : -1.4,
-            "y" : 21.4
-          },
-          {
-            "x" : 7.340000000000001,
-            "y" : 21.4
-          },
-          {
-            "x" : 7.340000000000001,
-            "y" : 22
-          }
-        ],
         "inflow" : 0,
         "inflowDots" : 9,
         "inflowSpeed" : 0.9,
+        "inPath" : [
+          {
+            "x" : -1.4,
+            "y" : 21.959999999999997
+          },
+          {
+            "x" : 2.74,
+            "y" : 21.959999999999997
+          },
+          {
+            "x" : 2.74,
+            "y" : 22.56
+          }
+        ],
         "labelBelow" : true,
-        "lane" : 21.2,
+        "lane" : 21.759999999999998,
         "limitKnown" : true,
-        "line" : "vLLM \u00b7 3\/8 busy \u00b7 143 tok\/s",
+        "line" : "vLLM · 3\/8 busy · 143 tok\/s",
         "lit" : 1,
         "meters" : [
           {
@@ -7447,16 +7781,16 @@
         "model" : "Gemma-3-12B",
         "path" : [
           {
-            "x" : 7.6000000000000005,
-            "y" : 22
+            "x" : 3,
+            "y" : 22.56
           },
           {
-            "x" : 7.6000000000000005,
-            "y" : 21.2
+            "x" : 3,
+            "y" : 21.759999999999998
           },
           {
-            "x" : 14.599999999999998,
-            "y" : 21.2
+            "x" : 18.099999999999998,
+            "y" : 21.759999999999998
           }
         ],
         "plot" : "here",
@@ -7467,73 +7801,142 @@
         "streamSpeed" : 2.6875,
         "tone" : "violet",
         "trouble" : "",
-        "x" : 7.6000000000000005,
-        "y" : 23.35
+        "x" : 3,
+        "y" : 23.909999999999997
+      },
+      {
+        "activityUnknown" : false,
+        "art" : "tools",
+        "badges" : [
+
+        ],
+        "block" : {
+          "d" : 2,
+          "h" : 1.1,
+          "w" : 2.4,
+          "x" : 7.200000000000001,
+          "y" : 22.56
+        },
+        "busy" : 0,
+        "caption" : "2 MCP servers coding agents use on Forge",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "MCP servers",
+        "entry" : {
+          "x" : 8.4,
+          "y" : 22.56
+        },
+        "entryFront" : false,
+        "id" : "tools|here",
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
+        "inPath" : [
+
+        ],
+        "labelBelow" : true,
+        "lane" : 21.759999999999998,
+        "limitKnown" : false,
+        "line" : "MCP servers · 48 s in the last hour",
+        "lit" : 0.45,
+        "meters" : [
+          {
+            "detail" : "npx, started by the agent · used by claude-code, oh-my-pi · 1 failed. Calls in the last hour, as the agents reporting to this machine timed them.",
+            "known" : true,
+            "name" : "files",
+            "text" : "41 calls · 38 s",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "port 9000 · used by oh-my-pi. Calls in the last hour, as the agents reporting to this machine timed them.",
+            "known" : true,
+            "name" : "wiki",
+            "text" : "6 calls · 9.2 s",
+            "tone" : "ink"
+          }
+        ],
+        "mode" : "loaded",
+        "model" : "files, wiki",
+        "path" : [
+
+        ],
+        "plot" : "here",
+        "queue" : -1,
+        "state" : "idle",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "teal",
+        "trouble" : "",
+        "x" : 8.4,
+        "y" : 23.56
       },
       {
         "activityUnknown" : false,
         "art" : "core",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2.2,
           "h" : 2,
           "w" : 3.6,
-          "x" : 6.099999999999999,
+          "x" : 9.599999999999996,
           "y" : 0.6000000000000001
         },
         "busy" : 0,
-        "caption" : "Answering \u00b7 40 tok\/s",
+        "caption" : "Answering · 40 tok\/s",
         "deskColumns" : 1,
         "desks" : 0,
         "engine" : "Kapitsa",
         "entry" : {
-          "x" : 7.899999999999999,
+          "x" : 11.399999999999997,
           "y" : 2.8000000000000003
         },
         "entryFront" : true,
         "id" : "studio.local|studio.local:8000|Kapitsa",
-        "inPath" : [
-          {
-            "x" : 3.9999999999999987,
-            "y" : 3.2
-          },
-          {
-            "x" : 7.639999999999999,
-            "y" : 3.2
-          },
-          {
-            "x" : 7.639999999999999,
-            "y" : 2.8000000000000003
-          }
-        ],
         "inflow" : 0,
         "inflowDots" : 5,
         "inflowSpeed" : 0.9,
+        "inPath" : [
+          {
+            "x" : 7.4999999999999964,
+            "y" : 3.2
+          },
+          {
+            "x" : 11.139999999999997,
+            "y" : 3.2
+          },
+          {
+            "x" : 11.139999999999997,
+            "y" : 2.8000000000000003
+          }
+        ],
         "labelBelow" : false,
         "lane" : 3.4000000000000004,
         "limitKnown" : false,
-        "line" : "Kapitsa \u00b7 40 tok\/s \u00b7 requests not reported",
+        "line" : "Kapitsa · 40 tok\/s · requests not reported",
         "lit" : 1,
         "meters" : [
           {
             "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
             "known" : false,
             "name" : "Answering",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
             "known" : false,
             "name" : "Serves at once",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
             "known" : false,
             "name" : "Waiting",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
@@ -7547,7 +7950,7 @@
             "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
             "known" : false,
             "name" : "Finished",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
@@ -7562,15 +7965,15 @@
         "model" : "DeepSeek-R2-70B",
         "path" : [
           {
-            "x" : 7.899999999999999,
+            "x" : 11.399999999999997,
             "y" : 2.8000000000000003
           },
           {
-            "x" : 7.899999999999999,
+            "x" : 11.399999999999997,
             "y" : 3.4000000000000004
           },
           {
-            "x" : 18.25,
+            "x" : 21.749999999999996,
             "y" : 3.4000000000000004
           }
         ],
@@ -7582,7 +7985,7 @@
         "streamSpeed" : 1.39375,
         "tone" : "violet",
         "trouble" : "",
-        "x" : 7.899999999999999,
+        "x" : 11.399999999999997,
         "y" : 1.7000000000000002
       },
       {
@@ -7595,7 +7998,7 @@
           "d" : 2.1,
           "h" : 1.7,
           "w" : 2.7,
-          "x" : 5.899999999999999,
+          "x" : 9.399999999999997,
           "y" : 4.6
         },
         "busy" : 0,
@@ -7604,74 +8007,74 @@
         "desks" : 0,
         "engine" : "oMLX",
         "entry" : {
-          "x" : 7.249999999999998,
+          "x" : 10.749999999999996,
           "y" : 4.6
         },
         "entryFront" : false,
         "id" : "studio.local|studio.local:8010|oMLX",
-        "inPath" : [
-          {
-            "x" : 3.9999999999999987,
-            "y" : 4
-          },
-          {
-            "x" : 6.989999999999998,
-            "y" : 4
-          },
-          {
-            "x" : 6.989999999999998,
-            "y" : 4.6
-          }
-        ],
         "inflow" : 0,
         "inflowDots" : 0,
         "inflowSpeed" : 0,
+        "inPath" : [
+          {
+            "x" : 7.4999999999999964,
+            "y" : 4
+          },
+          {
+            "x" : 10.489999999999997,
+            "y" : 4
+          },
+          {
+            "x" : 10.489999999999997,
+            "y" : 4.6
+          }
+        ],
         "labelBelow" : true,
         "lane" : 3.8000000000000003,
         "limitKnown" : false,
-        "line" : "oMLX \u00b7 Loading the model",
+        "line" : "oMLX · Loading the model",
         "lit" : 0.6,
         "meters" : [
           {
             "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Answering",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "This engine never reports it.",
             "known" : false,
             "name" : "Serves at once",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Waiting",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Writing",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Finished",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Memory",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           }
         ],
@@ -7679,15 +8082,15 @@
         "model" : "Qwen3.8-Flash-Next",
         "path" : [
           {
-            "x" : 7.249999999999998,
+            "x" : 10.749999999999996,
             "y" : 4.6
           },
           {
-            "x" : 7.249999999999998,
+            "x" : 10.749999999999996,
             "y" : 3.8000000000000003
           },
           {
-            "x" : 18.25,
+            "x" : 21.749999999999996,
             "y" : 3.8000000000000003
           }
         ],
@@ -7699,80 +8102,82 @@
         "streamSpeed" : 0,
         "tone" : "blue",
         "trouble" : "",
-        "x" : 7.249999999999998,
+        "x" : 10.749999999999996,
         "y" : 5.6499999999999995
       },
       {
         "activityUnknown" : true,
         "art" : "windows",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2.4,
           "h" : 1.5,
           "w" : 2.6,
-          "x" : 9.499999999999998,
+          "x" : 12.999999999999996,
           "y" : 4.6
         },
         "busy" : 0,
-        "caption" : "Loaded \u00b7 activity not reported",
+        "caption" : "Loaded · activity not reported",
         "deskColumns" : 1,
         "desks" : 0,
         "engine" : "oMLX",
         "entry" : {
-          "x" : 10.799999999999997,
+          "x" : 14.299999999999997,
           "y" : 4.6
         },
         "entryFront" : false,
         "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
-        "inPath" : [
-          {
-            "x" : 3.9999999999999987,
-            "y" : 4
-          },
-          {
-            "x" : 10.54,
-            "y" : 4
-          },
-          {
-            "x" : 10.54,
-            "y" : 4.6
-          }
-        ],
         "inflow" : 0,
         "inflowDots" : 0,
         "inflowSpeed" : 0,
+        "inPath" : [
+          {
+            "x" : 7.4999999999999964,
+            "y" : 4
+          },
+          {
+            "x" : 14.039999999999996,
+            "y" : 4
+          },
+          {
+            "x" : 14.039999999999996,
+            "y" : 4.6
+          }
+        ],
         "labelBelow" : true,
         "lane" : 3.8000000000000003,
         "limitKnown" : false,
-        "line" : "oMLX \u00b7 Loaded \u00b7 activity not visible",
+        "line" : "oMLX · Loaded · activity not visible",
         "lit" : 0.45,
         "meters" : [
           {
             "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Answering",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "This engine never reports it.",
             "known" : false,
             "name" : "Serves at once",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Waiting",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Writing",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
@@ -7794,15 +8199,15 @@
         "model" : "bge-m3-mlx-8bit",
         "path" : [
           {
-            "x" : 10.799999999999997,
+            "x" : 14.299999999999997,
             "y" : 4.6
           },
           {
-            "x" : 10.799999999999997,
+            "x" : 14.299999999999997,
             "y" : 3.8000000000000003
           },
           {
-            "x" : 18.25,
+            "x" : 21.749999999999996,
             "y" : 3.8000000000000003
           }
         ],
@@ -7814,94 +8219,156 @@
         "streamSpeed" : 0,
         "tone" : "grey",
         "trouble" : "",
-        "x" : 10.799999999999997,
+        "x" : 14.299999999999997,
         "y" : 5.8
       },
       {
         "activityUnknown" : false,
+        "art" : "tools",
+        "badges" : [
+
+        ],
+        "block" : {
+          "d" : 2,
+          "h" : 1.1,
+          "w" : 2.4,
+          "x" : 17.599999999999994,
+          "y" : 4.6
+        },
+        "busy" : 0,
+        "caption" : "An agent is waiting on search",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "MCP servers",
+        "entry" : {
+          "x" : 18.799999999999997,
+          "y" : 4.6
+        },
+        "entryFront" : false,
+        "id" : "tools|studio.local",
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
+        "inPath" : [
+
+        ],
+        "labelBelow" : true,
+        "lane" : 3.8000000000000003,
+        "limitKnown" : false,
+        "line" : "MCP servers · 1 call running",
+        "lit" : 1,
+        "meters" : [
+          {
+            "detail" : "port 8931 · used by claude-code, oh-my-pi. Calls in the last hour, as the agents reporting to this machine timed them.",
+            "known" : true,
+            "name" : "search",
+            "text" : "1 running",
+            "tone" : "teal"
+          }
+        ],
+        "mode" : "loaded",
+        "model" : "search",
+        "path" : [
+
+        ],
+        "plot" : "studio.local",
+        "queue" : -1,
+        "state" : "working",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "teal",
+        "trouble" : "",
+        "x" : 18.799999999999997,
+        "y" : 5.6
+      },
+      {
+        "activityUnknown" : false,
         "art" : "dark",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 1.3,
           "h" : 1.3,
           "w" : 2.4,
-          "x" : 20.4,
-          "y" : 18.9
+          "x" : 23.9,
+          "y" : 19.459999999999997
         },
         "busy" : 0,
-        "caption" : "Not running \u00b7 last seen 528634 min ago",
+        "caption" : "Not running · last seen 534988 min ago",
         "deskColumns" : 1,
         "desks" : 0,
         "engine" : "llama.cpp",
         "entry" : {
-          "x" : 21.599999999999998,
-          "y" : 20.2
+          "x" : 25.099999999999998,
+          "y" : 20.759999999999998
         },
         "entryFront" : true,
         "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
-        "inPath" : [
-          {
-            "x" : 15.699999999999998,
-            "y" : 20.599999999999998
-          },
-          {
-            "x" : 21.339999999999996,
-            "y" : 20.599999999999998
-          },
-          {
-            "x" : 21.339999999999996,
-            "y" : 20.2
-          }
-        ],
         "inflow" : 0,
         "inflowDots" : 0,
         "inflowSpeed" : 0,
+        "inPath" : [
+          {
+            "x" : 19.2,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 24.839999999999996,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 24.839999999999996,
+            "y" : 20.759999999999998
+          }
+        ],
         "labelBelow" : false,
-        "lane" : 20.799999999999997,
+        "lane" : 21.36,
         "limitKnown" : false,
-        "line" : "llama.cpp \u00b7 Not running \u00b7 last seen 2 h ago",
+        "line" : "llama.cpp · Not running · last seen 2 h ago",
         "lit" : 0.12,
         "meters" : [
           {
             "detail" : "There is nothing to report here.",
             "known" : false,
             "name" : "Answering",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "The engine usually reports it, but didn't answer with it this time.",
             "known" : false,
             "name" : "Serves at once",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "There is nothing to report here.",
             "known" : false,
             "name" : "Waiting",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "There is nothing to report here.",
             "known" : false,
             "name" : "Writing",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "There is nothing to report here.",
             "known" : false,
             "name" : "Finished",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "There is nothing to report here.",
             "known" : false,
             "name" : "Memory",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           }
         ],
@@ -7909,16 +8376,16 @@
         "model" : "Coder",
         "path" : [
           {
-            "x" : 21.599999999999998,
-            "y" : 20.2
+            "x" : 25.099999999999998,
+            "y" : 20.759999999999998
           },
           {
-            "x" : 21.599999999999998,
-            "y" : 20.799999999999997
+            "x" : 25.099999999999998,
+            "y" : 21.36
           },
           {
-            "x" : 23.499999999999996,
-            "y" : 20.799999999999997
+            "x" : 26.999999999999996,
+            "y" : 21.36
           }
         ],
         "plot" : "192.168.1.40",
@@ -7929,8 +8396,65 @@
         "streamSpeed" : 0,
         "tone" : "grey",
         "trouble" : "",
-        "x" : 21.599999999999998,
-        "y" : 19.549999999999997
+        "x" : 25.099999999999998,
+        "y" : 20.11
+      }
+    ],
+    "couriers" : [
+      {
+        "dots" : 5,
+        "foot" : "An agent is waiting on an MCP server here. The tiles show that calls are running, not how much they carry: agents report when a call starts and ends, nothing else.",
+        "from" : "here|127.0.0.1:8080|llama.cpp",
+        "id" : "tools|studio.local|here",
+        "opens" : "tools|studio.local",
+        "path" : [
+          {
+            "x" : 10.36,
+            "y" : 20.759999999999998
+          },
+          {
+            "x" : 10.36,
+            "y" : 21.56
+          },
+          {
+            "x" : 16.499999999999996,
+            "y" : 21.56
+          },
+          {
+            "x" : 16.499999999999996,
+            "y" : 17.259999999999998
+          },
+          {
+            "x" : 16.499999999999996,
+            "y" : 14.76
+          },
+          {
+            "x" : 16.499999999999996,
+            "y" : 3.6
+          },
+          {
+            "x" : 19.06,
+            "y" : 3.6
+          },
+          {
+            "x" : 19.06,
+            "y" : 4.6
+          }
+        ],
+        "rows" : [
+          [
+            "1",
+            "call of search running · port 8931"
+          ],
+          [
+            "by",
+            "claude-code, oh-my-pi"
+          ]
+        ],
+        "speed" : 1.4,
+        "sub" : "Forge → Studio",
+        "title" : "A tool call to search",
+        "tone" : "teal"
       }
     ],
     "guide" : {
@@ -7939,97 +8463,109 @@
           "about" : "here",
           "say" : "Forge's graphics card is 92% busy.",
           "x" : 1.3,
-          "y" : 20.999999999999996
-        },
-        {
-          "about" : "here|127.0.0.1:1234|LM Studio",
-          "say" : "Phi-4-mini is loaded. LM Studio doesn't say what it is working on.",
-          "x" : 2.1,
-          "y" : 21
+          "y" : 21.559999999999995
         },
         {
           "about" : "here|127.0.0.1:8000|vLLM",
           "say" : "Gemma-3-12B is cruising. 143 tokens a second and nobody waiting.",
-          "x" : 7.6000000000000005,
-          "y" : 21
+          "x" : 3,
+          "y" : 21.56
+        },
+        {
+          "about" : "tools|here",
+          "say" : "The tools coding agents use on this machine: files, wiki. Nobody is waiting on one.",
+          "x" : 8.4,
+          "y" : 21.56
         },
         {
           "about" : "here|127.0.0.1:8080|llama.cpp",
           "say" : "Qwen3-Coder-30B has every desk busy and 6 requests in line. More slots would help, if memory allows.",
           "x" : 10.1,
-          "y" : 20.999999999999996
+          "y" : 21.56
+        },
+        {
+          "about" : "here|127.0.0.1:1234|LM Studio",
+          "say" : "Phi-4-mini is loaded. LM Studio doesn't say what it is working on.",
+          "x" : 14.5,
+          "y" : 21.56
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 12.999999999999998,
-          "y" : 20.999999999999996
+          "x" : 16.499999999999996,
+          "y" : 21.559999999999995
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 12.999999999999998,
-          "y" : 16.7
+          "x" : 16.499999999999996,
+          "y" : 17.259999999999998
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 12.999999999999998,
-          "y" : 14.2
+          "x" : 16.499999999999996,
+          "y" : 14.76
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 12.999999999999998,
+          "x" : 16.499999999999996,
           "y" : 3.6
         },
         {
           "about" : "studio.local|studio.local:8010|oMLX",
           "say" : "Qwen3.8-Flash-Next is still being loaded into memory.",
-          "x" : 7.249999999999998,
+          "x" : 10.749999999999996,
           "y" : 3.6
         },
         {
           "about" : "studio.local|studio.local:8000|Kapitsa",
           "say" : "DeepSeek-R2-70B is writing, but Kapitsa only tells me how fast, not how many.",
-          "x" : 7.899999999999999,
+          "x" : 11.399999999999997,
           "y" : 3.6000000000000005
         },
         {
           "about" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
           "say" : "bge-m3-mlx-8bit is loaded. oMLX doesn't say what it is working on.",
-          "x" : 10.799999999999997,
+          "x" : 14.299999999999997,
           "y" : 3.6
         },
         {
           "about" : "studio.local",
           "say" : "Studio is running hot and slowing itself down. I would give it some air.",
-          "x" : 11.6,
+          "x" : 15.099999999999996,
+          "y" : 3.6
+        },
+        {
+          "about" : "tools|studio.local",
+          "say" : "An agent is waiting on a tool here. An agent is waiting on search.",
+          "x" : 18.799999999999997,
           "y" : 3.6
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 12.999999999999998,
+          "x" : 16.499999999999996,
           "y" : 3.6
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 12.999999999999998,
-          "y" : 14.2
+          "x" : 16.499999999999996,
+          "y" : 14.76
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 12.999999999999998,
-          "y" : 16.7
+          "x" : 16.499999999999996,
+          "y" : 17.259999999999998
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 12.999999999999998,
-          "y" : 20.999999999999996
+          "x" : 16.499999999999996,
+          "y" : 21.559999999999995
         }
       ]
     },
@@ -8055,6 +8591,10 @@
         "tone" : "green"
       },
       {
+        "label" : "Teal: a workshop of MCP servers, and tool calls on their way to it",
+        "tone" : "teal"
+      },
+      {
         "label" : "A solar panel is a processor core, lit with its load",
         "tone" : "blue"
       },
@@ -8072,12 +8612,12 @@
         "ok" : true,
         "points" : [
           {
-            "x" : 12.999999999999998,
-            "y" : 16.7
+            "x" : 16.499999999999996,
+            "y" : 17.259999999999998
           },
           {
-            "x" : 12.999999999999998,
-            "y" : 14.2
+            "x" : 16.499999999999996,
+            "y" : 14.76
           }
         ]
       },
@@ -8085,12 +8625,12 @@
         "ok" : false,
         "points" : [
           {
-            "x" : 14.599999999999998,
-            "y" : 20.999999999999996
+            "x" : 18.099999999999998,
+            "y" : 21.559999999999995
           },
           {
-            "x" : 17.099999999999998,
-            "y" : 20.999999999999996
+            "x" : 20.599999999999998,
+            "y" : 21.559999999999995
           }
         ]
       }
@@ -8107,14 +8647,14 @@
               "h" : 0.62,
               "w" : 0.46,
               "x" : 2.1,
-              "y" : 25.85
+              "y" : 26.409999999999997
             },
             "label" : "96 MB"
           }
         ],
         "chip" : "",
         "depth" : 16.9,
-        "detail" : "RTX 5090 \u00b7 64 GB",
+        "detail" : "RTX 5090 · 64 GB",
         "fan" : 5.952000000000001,
         "hot" : false,
         "id" : "here",
@@ -8122,21 +8662,21 @@
         "lamps" : [
           {
             "x" : 2.9,
-            "y" : 20.45
+            "y" : 21.009999999999998
           },
           {
-            "x" : 12.349999999999998,
-            "y" : 20.45
+            "x" : 15.849999999999998,
+            "y" : 21.009999999999998
           },
           {
-            "x" : 14.199999999999998,
-            "y" : 21.55
+            "x" : 17.7,
+            "y" : 22.11
           }
         ],
         "load" : 0.92,
         "meters" : [
           {
-            "detail" : "16 cores \u00b7 8 on 3D V-Cache",
+            "detail" : "16 cores · 8 on 3D V-Cache",
             "fill" : 0.5046322356522992,
             "known" : true,
             "name" : "CPU",
@@ -8186,13 +8726,15 @@
             "detail" : "From the machine's temperature sensors.",
             "known" : true,
             "name" : "Hottest",
-            "text" : "61\u00b0C",
+            "text" : "61°C",
             "tone" : "red"
           }
         ],
-        "name" : "This machine \u00b7 Forge",
+        "name" : "This machine · Forge",
         "online" : true,
-        "pads" : [],
+        "pads" : [
+
+        ],
         "panels" : [
           {
             "cells" : [
@@ -8200,11 +8742,11 @@
             ],
             "d" : 0.44,
             "kind" : "V",
-            "sub" : "CCD 0 \u00b7 on the 3D V-Cache (96 MB of L3)",
-            "title" : "Core 0 \u00b7 66%",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 0 · 66%",
             "w" : 0.62,
             "x" : 0.62,
-            "y" : 25.549999999999997
+            "y" : 26.11
           },
           {
             "cells" : [
@@ -8212,11 +8754,11 @@
             ],
             "d" : 0.44,
             "kind" : "V",
-            "sub" : "CCD 0 \u00b7 on the 3D V-Cache (96 MB of L3)",
-            "title" : "Core 1 \u00b7 72%",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 1 · 72%",
             "w" : 0.62,
             "x" : 0.62,
-            "y" : 26.15
+            "y" : 26.709999999999997
           },
           {
             "cells" : [
@@ -8224,11 +8766,11 @@
             ],
             "d" : 0.44,
             "kind" : "V",
-            "sub" : "CCD 0 \u00b7 on the 3D V-Cache (96 MB of L3)",
-            "title" : "Core 2 \u00b7 67%",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 2 · 67%",
             "w" : 0.62,
             "x" : 0.62,
-            "y" : 26.75
+            "y" : 27.309999999999995
           },
           {
             "cells" : [
@@ -8236,11 +8778,11 @@
             ],
             "d" : 0.44,
             "kind" : "V",
-            "sub" : "CCD 0 \u00b7 on the 3D V-Cache (96 MB of L3)",
-            "title" : "Core 3 \u00b7 91%",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 3 · 91%",
             "w" : 0.62,
             "x" : 0.62,
-            "y" : 27.349999999999998
+            "y" : 27.909999999999997
           },
           {
             "cells" : [
@@ -8248,11 +8790,11 @@
             ],
             "d" : 0.44,
             "kind" : "V",
-            "sub" : "CCD 0 \u00b7 on the 3D V-Cache (96 MB of L3)",
-            "title" : "Core 4 \u00b7 80%",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 4 · 80%",
             "w" : 0.62,
             "x" : 1.3599999999999999,
-            "y" : 25.549999999999997
+            "y" : 26.11
           },
           {
             "cells" : [
@@ -8260,11 +8802,11 @@
             ],
             "d" : 0.44,
             "kind" : "V",
-            "sub" : "CCD 0 \u00b7 on the 3D V-Cache (96 MB of L3)",
-            "title" : "Core 5 \u00b7 91%",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 5 · 91%",
             "w" : 0.62,
             "x" : 1.3599999999999999,
-            "y" : 26.15
+            "y" : 26.709999999999997
           },
           {
             "cells" : [
@@ -8272,11 +8814,11 @@
             ],
             "d" : 0.44,
             "kind" : "V",
-            "sub" : "CCD 0 \u00b7 on the 3D V-Cache (96 MB of L3)",
-            "title" : "Core 6 \u00b7 83%",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 6 · 83%",
             "w" : 0.62,
             "x" : 1.3599999999999999,
-            "y" : 26.75
+            "y" : 27.309999999999995
           },
           {
             "cells" : [
@@ -8284,11 +8826,11 @@
             ],
             "d" : 0.44,
             "kind" : "V",
-            "sub" : "CCD 0 \u00b7 on the 3D V-Cache (96 MB of L3)",
-            "title" : "Core 7 \u00b7 60%",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 7 · 60%",
             "w" : 0.62,
             "x" : 1.3599999999999999,
-            "y" : 27.349999999999998
+            "y" : 27.909999999999997
           },
           {
             "cells" : [
@@ -8296,11 +8838,11 @@
             ],
             "d" : 0.44,
             "kind" : "",
-            "sub" : "CCD 1 \u00b7 32 MB of L3",
-            "title" : "Core 8 \u00b7 17%",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 8 · 17%",
             "w" : 0.62,
-            "x" : 5.07,
-            "y" : 25.549999999999997
+            "x" : 3.0300000000000002,
+            "y" : 26.11
           },
           {
             "cells" : [
@@ -8308,11 +8850,11 @@
             ],
             "d" : 0.44,
             "kind" : "",
-            "sub" : "CCD 1 \u00b7 32 MB of L3",
-            "title" : "Core 9 \u00b7 39%",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 9 · 39%",
             "w" : 0.62,
-            "x" : 5.07,
-            "y" : 26.15
+            "x" : 3.0300000000000002,
+            "y" : 26.709999999999997
           },
           {
             "cells" : [
@@ -8320,11 +8862,11 @@
             ],
             "d" : 0.44,
             "kind" : "",
-            "sub" : "CCD 1 \u00b7 32 MB of L3",
-            "title" : "Core 10 \u00b7 29%",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 10 · 29%",
             "w" : 0.62,
-            "x" : 5.07,
-            "y" : 26.75
+            "x" : 3.0300000000000002,
+            "y" : 27.309999999999995
           },
           {
             "cells" : [
@@ -8332,11 +8874,11 @@
             ],
             "d" : 0.44,
             "kind" : "",
-            "sub" : "CCD 1 \u00b7 32 MB of L3",
-            "title" : "Core 11 \u00b7 11%",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 11 · 11%",
             "w" : 0.62,
-            "x" : 5.07,
-            "y" : 27.349999999999998
+            "x" : 3.0300000000000002,
+            "y" : 27.909999999999997
           },
           {
             "cells" : [
@@ -8344,11 +8886,11 @@
             ],
             "d" : 0.44,
             "kind" : "",
-            "sub" : "CCD 1 \u00b7 32 MB of L3",
-            "title" : "Core 12 \u00b7 14%",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 12 · 14%",
             "w" : 0.62,
-            "x" : 5.8100000000000005,
-            "y" : 25.549999999999997
+            "x" : 3.7700000000000005,
+            "y" : 26.11
           },
           {
             "cells" : [
@@ -8356,11 +8898,11 @@
             ],
             "d" : 0.44,
             "kind" : "",
-            "sub" : "CCD 1 \u00b7 32 MB of L3",
-            "title" : "Core 13 \u00b7 19%",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 13 · 19%",
             "w" : 0.62,
-            "x" : 5.8100000000000005,
-            "y" : 26.15
+            "x" : 3.7700000000000005,
+            "y" : 26.709999999999997
           },
           {
             "cells" : [
@@ -8368,11 +8910,11 @@
             ],
             "d" : 0.44,
             "kind" : "",
-            "sub" : "CCD 1 \u00b7 32 MB of L3",
-            "title" : "Core 14 \u00b7 44%",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 14 · 44%",
             "w" : 0.62,
-            "x" : 5.8100000000000005,
-            "y" : 26.75
+            "x" : 3.7700000000000005,
+            "y" : 27.309999999999995
           },
           {
             "cells" : [
@@ -8380,57 +8922,57 @@
             ],
             "d" : 0.44,
             "kind" : "",
-            "sub" : "CCD 1 \u00b7 32 MB of L3",
-            "title" : "Core 15 \u00b7 25%",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 15 · 25%",
             "w" : 0.62,
-            "x" : 5.8100000000000005,
-            "y" : 27.349999999999998
+            "x" : 3.7700000000000005,
+            "y" : 27.909999999999997
           }
         ],
         "remote" : false,
         "roads" : [
           {
             "d" : 0.8,
-            "w" : 14.599999999999998,
+            "w" : 18.099999999999998,
             "x" : 0,
-            "y" : 20.599999999999998
+            "y" : 21.159999999999997
           },
           {
             "d" : 3.9,
             "w" : 0.8,
-            "x" : 12.599999999999998,
-            "y" : 16.7
+            "x" : 16.099999999999998,
+            "y" : 17.259999999999998
           },
           {
             "d" : 12.199999999999998,
             "w" : 0.8,
-            "x" : 3.900000000000001,
-            "y" : 21.4
+            "x" : 5.7,
+            "y" : 21.959999999999997
           }
         ],
         "state" : "healthy",
-        "sub" : "This machine \u00b7 61\u00b0 \u00b7 412 W",
+        "sub" : "This machine · 61° · 412 W",
         "tags" : [
           {
             "second" : "",
-            "text" : "CCD 0 \u00b7 3D V-Cache",
+            "text" : "CCD 0 · 3D V-Cache",
             "tone" : "pink",
             "x" : 0.6,
-            "y" : 28.099999999999998
+            "y" : 28.659999999999997
           },
           {
             "second" : "",
             "text" : "CCD 1",
             "tone" : "",
-            "x" : 5.050000000000001,
-            "y" : 28.099999999999998
+            "x" : 3.0100000000000002,
+            "y" : 28.659999999999997
           },
           {
             "second" : "1 turbine = 16 SMs \/ CUs",
-            "text" : "GPU 1\u20133",
+            "text" : "GPU 1–3",
             "tone" : "",
-            "x" : 7.450000000000001,
-            "y" : 33.2
+            "x" : 6.8500000000000005,
+            "y" : 33.76
           }
         ],
         "title" : "FORGE",
@@ -8440,7 +8982,7 @@
           "h" : 3.2,
           "w" : 1.8,
           "x" : 0.4,
-          "y" : 17.2
+          "y" : 17.759999999999998
         },
         "towers" : [
           {
@@ -8449,7 +8991,7 @@
               "h" : 3.2,
               "w" : 1.8,
               "x" : 0.4,
-              "y" : 17.2
+              "y" : 17.759999999999998
             },
             "fan" : 5.952000000000001,
             "load" : 0.92,
@@ -8462,7 +9004,7 @@
               "h" : 3.2,
               "w" : 1.8,
               "x" : 2.6999999999999997,
-              "y" : 17.2
+              "y" : 17.759999999999998
             },
             "fan" : 2.4800000000000004,
             "load" : 0.3,
@@ -8475,7 +9017,7 @@
               "h" : 3.2,
               "w" : 1.8,
               "x" : 5,
-              "y" : 17.2
+              "y" : 17.759999999999998
             },
             "fan" : 4.216,
             "load" : 0.61,
@@ -8485,36 +9027,36 @@
         ],
         "trees" : [
           {
-            "x" : 13.949999999999998,
-            "y" : 17.599999999999998
+            "x" : 17.45,
+            "y" : 18.159999999999997
           },
           {
-            "x" : 13.999999999999998,
-            "y" : 18.7
+            "x" : 17.499999999999996,
+            "y" : 19.259999999999998
           },
           {
-            "x" : 13.799999999999997,
-            "y" : 19.7
+            "x" : 17.299999999999997,
+            "y" : 20.259999999999998
           },
           {
-            "x" : 10.700000000000001,
-            "y" : 22.5
+            "x" : 10.5,
+            "y" : 23.06
           },
           {
-            "x" : 11.700000000000001,
-            "y" : 23.2
+            "x" : 11.5,
+            "y" : 23.759999999999998
           },
           {
-            "x" : 12.3,
-            "y" : 22.3
+            "x" : 12.1,
+            "y" : 22.86
           },
           {
-            "x" : 11.100000000000001,
-            "y" : 23.799999999999997
+            "x" : 10.9,
+            "y" : 24.36
           },
           {
             "x" : 13.741929084903093,
-            "y" : 33.262924265379255
+            "y" : 33.82292426537926
           }
         ],
         "trouble" : "",
@@ -8523,209 +9065,211 @@
             "load" : 0.92,
             "phase" : 0,
             "spin" : 5.952000000000001,
-            "sub" : "Turbine 1 of 8 \u00b7 SMs 1\u201316. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 1 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 92%",
-            "x" : 7.900000000000001,
-            "y" : 26
+            "sub" : "Turbine 1 of 8 · SMs 1–16. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 7.300000000000001,
+            "y" : 26.559999999999995
           },
           {
             "load" : 0.92,
             "phase" : 0.9,
             "spin" : 5.952000000000001,
-            "sub" : "Turbine 2 of 8 \u00b7 SMs 17\u201332. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 1 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 92%",
-            "x" : 8.9,
-            "y" : 26
+            "sub" : "Turbine 2 of 8 · SMs 17–32. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 8.3,
+            "y" : 26.559999999999995
           },
           {
             "load" : 0.92,
             "phase" : 1.8,
             "spin" : 5.952000000000001,
-            "sub" : "Turbine 3 of 8 \u00b7 SMs 33\u201348. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 1 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 92%",
-            "x" : 9.900000000000002,
-            "y" : 26
+            "sub" : "Turbine 3 of 8 · SMs 33–48. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 9.3,
+            "y" : 26.559999999999995
           },
           {
             "load" : 0.92,
             "phase" : 2.7,
             "spin" : 5.952000000000001,
-            "sub" : "Turbine 4 of 8 \u00b7 SMs 49\u201364. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 1 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 92%",
-            "x" : 10.900000000000002,
-            "y" : 26
+            "sub" : "Turbine 4 of 8 · SMs 49–64. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 10.3,
+            "y" : 26.559999999999995
           },
           {
             "load" : 0.92,
             "phase" : 3.6,
             "spin" : 5.952000000000001,
-            "sub" : "Turbine 5 of 8 \u00b7 SMs 65\u201380. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 1 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 92%",
-            "x" : 7.900000000000001,
-            "y" : 27
+            "sub" : "Turbine 5 of 8 · SMs 65–80. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 7.300000000000001,
+            "y" : 27.559999999999995
           },
           {
             "load" : 0.92,
             "phase" : 4.5,
             "spin" : 5.952000000000001,
-            "sub" : "Turbine 6 of 8 \u00b7 SMs 81\u201396. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 1 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 92%",
-            "x" : 8.9,
-            "y" : 27
+            "sub" : "Turbine 6 of 8 · SMs 81–96. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 8.3,
+            "y" : 27.559999999999995
           },
           {
             "load" : 0.92,
             "phase" : 5.4,
             "spin" : 5.952000000000001,
-            "sub" : "Turbine 7 of 8 \u00b7 SMs 97\u2013112. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 1 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 92%",
-            "x" : 9.900000000000002,
-            "y" : 27
+            "sub" : "Turbine 7 of 8 · SMs 97–112. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 9.3,
+            "y" : 27.559999999999995
           },
           {
             "load" : 0.92,
             "phase" : 6.3,
             "spin" : 5.952000000000001,
-            "sub" : "Turbine 8 of 8 \u00b7 SMs 113\u2013128. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 1 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 92%",
-            "x" : 10.900000000000002,
-            "y" : 27
+            "sub" : "Turbine 8 of 8 · SMs 113–128. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 10.3,
+            "y" : 27.559999999999995
           },
           {
             "load" : 0.3,
             "phase" : 1.7,
             "spin" : 2.4800000000000004,
-            "sub" : "Turbine 1 of 8 \u00b7 SMs 1\u201316. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 2 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 30%",
-            "x" : 7.900000000000001,
-            "y" : 28.75
+            "sub" : "Turbine 1 of 8 · SMs 1–16. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 7.300000000000001,
+            "y" : 29.31
           },
           {
             "load" : 0.3,
             "phase" : 2.6,
             "spin" : 2.4800000000000004,
-            "sub" : "Turbine 2 of 8 \u00b7 SMs 17\u201332. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 2 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 30%",
-            "x" : 8.9,
-            "y" : 28.75
+            "sub" : "Turbine 2 of 8 · SMs 17–32. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 8.3,
+            "y" : 29.31
           },
           {
             "load" : 0.3,
             "phase" : 3.5,
             "spin" : 2.4800000000000004,
-            "sub" : "Turbine 3 of 8 \u00b7 SMs 33\u201348. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 2 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 30%",
-            "x" : 9.900000000000002,
-            "y" : 28.75
+            "sub" : "Turbine 3 of 8 · SMs 33–48. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 9.3,
+            "y" : 29.31
           },
           {
             "load" : 0.3,
             "phase" : 4.4,
             "spin" : 2.4800000000000004,
-            "sub" : "Turbine 4 of 8 \u00b7 SMs 49\u201364. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 2 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 30%",
-            "x" : 10.900000000000002,
-            "y" : 28.75
+            "sub" : "Turbine 4 of 8 · SMs 49–64. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 10.3,
+            "y" : 29.31
           },
           {
             "load" : 0.3,
             "phase" : 5.3,
             "spin" : 2.4800000000000004,
-            "sub" : "Turbine 5 of 8 \u00b7 SMs 65\u201380. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 2 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 30%",
-            "x" : 7.900000000000001,
-            "y" : 29.75
+            "sub" : "Turbine 5 of 8 · SMs 65–80. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 7.300000000000001,
+            "y" : 30.31
           },
           {
             "load" : 0.3,
             "phase" : 6.2,
             "spin" : 2.4800000000000004,
-            "sub" : "Turbine 6 of 8 \u00b7 SMs 81\u201396. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 2 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 30%",
-            "x" : 8.9,
-            "y" : 29.75
+            "sub" : "Turbine 6 of 8 · SMs 81–96. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 8.3,
+            "y" : 30.31
           },
           {
             "load" : 0.3,
             "phase" : 7.1000000000000005,
             "spin" : 2.4800000000000004,
-            "sub" : "Turbine 7 of 8 \u00b7 SMs 97\u2013112. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 2 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 30%",
-            "x" : 9.900000000000002,
-            "y" : 29.75
+            "sub" : "Turbine 7 of 8 · SMs 97–112. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 9.3,
+            "y" : 30.31
           },
           {
             "load" : 0.3,
             "phase" : 8,
             "spin" : 2.4800000000000004,
-            "sub" : "Turbine 8 of 8 \u00b7 SMs 113\u2013128. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 2 \u00b7 NVIDIA GeForce RTX 4090 \u00b7 30%",
-            "x" : 10.900000000000002,
-            "y" : 29.75
+            "sub" : "Turbine 8 of 8 · SMs 113–128. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 10.3,
+            "y" : 30.31
           },
           {
             "load" : 0.61,
             "phase" : 3.4,
             "spin" : 4.216,
-            "sub" : "Turbine 1 of 6 \u00b7 CUs 1\u201316. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 3 \u00b7 AMD Radeon PRO W7900 \u00b7 61%",
-            "x" : 7.900000000000001,
-            "y" : 31.5
+            "sub" : "Turbine 1 of 6 · CUs 1–16. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 7.300000000000001,
+            "y" : 32.06
           },
           {
             "load" : 0.61,
             "phase" : 4.3,
             "spin" : 4.216,
-            "sub" : "Turbine 2 of 6 \u00b7 CUs 17\u201332. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 3 \u00b7 AMD Radeon PRO W7900 \u00b7 61%",
-            "x" : 8.9,
-            "y" : 31.5
+            "sub" : "Turbine 2 of 6 · CUs 17–32. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 8.3,
+            "y" : 32.06
           },
           {
             "load" : 0.61,
             "phase" : 5.2,
             "spin" : 4.216,
-            "sub" : "Turbine 3 of 6 \u00b7 CUs 33\u201348. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 3 \u00b7 AMD Radeon PRO W7900 \u00b7 61%",
-            "x" : 9.900000000000002,
-            "y" : 31.5
+            "sub" : "Turbine 3 of 6 · CUs 33–48. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 9.3,
+            "y" : 32.06
           },
           {
             "load" : 0.61,
             "phase" : 6.1,
             "spin" : 4.216,
-            "sub" : "Turbine 4 of 6 \u00b7 CUs 49\u201364. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 3 \u00b7 AMD Radeon PRO W7900 \u00b7 61%",
-            "x" : 10.900000000000002,
-            "y" : 31.5
+            "sub" : "Turbine 4 of 6 · CUs 49–64. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 10.3,
+            "y" : 32.06
           },
           {
             "load" : 0.61,
             "phase" : 7,
             "spin" : 4.216,
-            "sub" : "Turbine 5 of 6 \u00b7 CUs 65\u201380. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 3 \u00b7 AMD Radeon PRO W7900 \u00b7 61%",
-            "x" : 7.900000000000001,
-            "y" : 32.5
+            "sub" : "Turbine 5 of 6 · CUs 65–80. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 7.300000000000001,
+            "y" : 33.06
           },
           {
             "load" : 0.61,
             "phase" : 7.9,
             "spin" : 4.216,
-            "sub" : "Turbine 6 of 6 \u00b7 CUs 81\u201396. A card reports one load, so its turbines turn together.",
-            "title" : "GPU 3 \u00b7 AMD Radeon PRO W7900 \u00b7 61%",
-            "x" : 8.9,
-            "y" : 32.5
+            "sub" : "Turbine 6 of 6 · CUs 81–96. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 8.3,
+            "y" : 33.06
           }
         ],
-        "width" : 14.599999999999998,
+        "width" : 18.099999999999998,
         "x" : 0,
-        "y" : 16.7
+        "y" : 17.259999999999998
       },
       {
-        "caches" : [],
+        "caches" : [
+
+        ],
         "chip" : "Slowing down to cool off",
-        "depth" : 14.2,
+        "depth" : 14.76,
         "detail" : "Apple M4 Ultra",
         "fan" : 6.4,
         "hot" : true,
@@ -8733,22 +9277,22 @@
         "label" : "right",
         "lamps" : [
           {
-            "x" : 8.299999999999999,
+            "x" : 11.799999999999997,
             "y" : 3.0500000000000003
           },
           {
-            "x" : 15.999999999999998,
+            "x" : 19.499999999999996,
             "y" : 3.0500000000000003
           },
           {
-            "x" : 17.849999999999998,
+            "x" : 21.349999999999994,
             "y" : 4.15
           }
         ],
         "load" : 0.93,
         "meters" : [
           {
-            "detail" : "32 cores \u00b7 24 P \u00b7 8 E",
+            "detail" : "32 cores · 24 P · 8 E",
             "fill" : 0.543566258682586,
             "known" : true,
             "name" : "CPU",
@@ -8782,7 +9326,7 @@
             "detail" : "From the machine's temperature sensors.",
             "known" : true,
             "name" : "Hottest",
-            "text" : "97\u00b0C",
+            "text" : "97°C",
             "tone" : "red"
           }
         ],
@@ -8792,7 +9336,7 @@
           {
             "d" : 2.8400000000000003,
             "w" : 6.64,
-            "x" : 5.679999999999999,
+            "x" : 9.179999999999996,
             "y" : 4.38
           }
         ],
@@ -8804,9 +9348,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 0 \u00b7 46%",
+            "title" : "Core 0 · 46%",
             "w" : 0.62,
-            "x" : 6.019999999999999,
+            "x" : 9.519999999999996,
             "y" : 7.85
           },
           {
@@ -8816,9 +9360,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 1 \u00b7 79%",
+            "title" : "Core 1 · 79%",
             "w" : 0.62,
-            "x" : 6.019999999999999,
+            "x" : 9.519999999999996,
             "y" : 8.45
           },
           {
@@ -8828,9 +9372,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 2 \u00b7 69%",
+            "title" : "Core 2 · 69%",
             "w" : 0.62,
-            "x" : 6.019999999999999,
+            "x" : 9.519999999999996,
             "y" : 9.049999999999999
           },
           {
@@ -8840,9 +9384,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 3 \u00b7 62%",
+            "title" : "Core 3 · 62%",
             "w" : 0.62,
-            "x" : 6.019999999999999,
+            "x" : 9.519999999999996,
             "y" : 9.649999999999999
           },
           {
@@ -8852,9 +9396,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 4 \u00b7 51%",
+            "title" : "Core 4 · 51%",
             "w" : 0.62,
-            "x" : 6.759999999999998,
+            "x" : 10.259999999999996,
             "y" : 7.85
           },
           {
@@ -8864,9 +9408,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 5 \u00b7 84%",
+            "title" : "Core 5 · 84%",
             "w" : 0.62,
-            "x" : 6.759999999999998,
+            "x" : 10.259999999999996,
             "y" : 8.45
           },
           {
@@ -8876,9 +9420,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 6 \u00b7 80%",
+            "title" : "Core 6 · 80%",
             "w" : 0.62,
-            "x" : 6.759999999999998,
+            "x" : 10.259999999999996,
             "y" : 9.049999999999999
           },
           {
@@ -8888,9 +9432,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 7 \u00b7 65%",
+            "title" : "Core 7 · 65%",
             "w" : 0.62,
-            "x" : 6.759999999999998,
+            "x" : 10.259999999999996,
             "y" : 9.649999999999999
           },
           {
@@ -8900,9 +9444,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 8 \u00b7 66%",
+            "title" : "Core 8 · 66%",
             "w" : 0.62,
-            "x" : 7.499999999999998,
+            "x" : 10.999999999999996,
             "y" : 7.85
           },
           {
@@ -8912,9 +9456,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 9 \u00b7 66%",
+            "title" : "Core 9 · 66%",
             "w" : 0.62,
-            "x" : 7.499999999999998,
+            "x" : 10.999999999999996,
             "y" : 8.45
           },
           {
@@ -8924,9 +9468,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 10 \u00b7 36%",
+            "title" : "Core 10 · 36%",
             "w" : 0.62,
-            "x" : 7.499999999999998,
+            "x" : 10.999999999999996,
             "y" : 9.049999999999999
           },
           {
@@ -8936,9 +9480,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 11 \u00b7 71%",
+            "title" : "Core 11 · 71%",
             "w" : 0.62,
-            "x" : 7.499999999999998,
+            "x" : 10.999999999999996,
             "y" : 9.649999999999999
           },
           {
@@ -8948,9 +9492,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 12 \u00b7 72%",
+            "title" : "Core 12 · 72%",
             "w" : 0.62,
-            "x" : 8.239999999999998,
+            "x" : 11.739999999999997,
             "y" : 7.85
           },
           {
@@ -8960,9 +9504,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 13 \u00b7 59%",
+            "title" : "Core 13 · 59%",
             "w" : 0.62,
-            "x" : 8.239999999999998,
+            "x" : 11.739999999999997,
             "y" : 8.45
           },
           {
@@ -8972,9 +9516,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 14 \u00b7 86%",
+            "title" : "Core 14 · 86%",
             "w" : 0.62,
-            "x" : 8.239999999999998,
+            "x" : 11.739999999999997,
             "y" : 9.049999999999999
           },
           {
@@ -8984,9 +9528,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 15 \u00b7 55%",
+            "title" : "Core 15 · 55%",
             "w" : 0.62,
-            "x" : 8.239999999999998,
+            "x" : 11.739999999999997,
             "y" : 9.649999999999999
           },
           {
@@ -8996,9 +9540,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 16 \u00b7 60%",
+            "title" : "Core 16 · 60%",
             "w" : 0.62,
-            "x" : 8.979999999999999,
+            "x" : 12.479999999999997,
             "y" : 7.85
           },
           {
@@ -9008,9 +9552,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 17 \u00b7 49%",
+            "title" : "Core 17 · 49%",
             "w" : 0.62,
-            "x" : 8.979999999999999,
+            "x" : 12.479999999999997,
             "y" : 8.45
           },
           {
@@ -9020,9 +9564,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 18 \u00b7 94%",
+            "title" : "Core 18 · 94%",
             "w" : 0.62,
-            "x" : 8.979999999999999,
+            "x" : 12.479999999999997,
             "y" : 9.049999999999999
           },
           {
@@ -9032,9 +9576,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 19 \u00b7 78%",
+            "title" : "Core 19 · 78%",
             "w" : 0.62,
-            "x" : 8.979999999999999,
+            "x" : 12.479999999999997,
             "y" : 9.649999999999999
           },
           {
@@ -9044,9 +9588,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 20 \u00b7 87%",
+            "title" : "Core 20 · 87%",
             "w" : 0.62,
-            "x" : 9.719999999999999,
+            "x" : 13.219999999999997,
             "y" : 7.85
           },
           {
@@ -9056,9 +9600,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 21 \u00b7 86%",
+            "title" : "Core 21 · 86%",
             "w" : 0.62,
-            "x" : 9.719999999999999,
+            "x" : 13.219999999999997,
             "y" : 8.45
           },
           {
@@ -9068,9 +9612,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 22 \u00b7 38%",
+            "title" : "Core 22 · 38%",
             "w" : 0.62,
-            "x" : 9.719999999999999,
+            "x" : 13.219999999999997,
             "y" : 9.049999999999999
           },
           {
@@ -9080,9 +9624,9 @@
             "d" : 0.44,
             "kind" : "P",
             "sub" : "Performance core",
-            "title" : "Core 23 \u00b7 73%",
+            "title" : "Core 23 · 73%",
             "w" : 0.62,
-            "x" : 9.719999999999999,
+            "x" : 13.219999999999997,
             "y" : 9.649999999999999
           },
           {
@@ -9092,9 +9636,9 @@
             "d" : 0.36,
             "kind" : "E",
             "sub" : "Efficiency core",
-            "title" : "Core 24 \u00b7 6%",
+            "title" : "Core 24 · 6%",
             "w" : 0.5,
-            "x" : 10.889999999999997,
+            "x" : 14.389999999999997,
             "y" : 7.89
           },
           {
@@ -9104,9 +9648,9 @@
             "d" : 0.36,
             "kind" : "E",
             "sub" : "Efficiency core",
-            "title" : "Core 25 \u00b7 7%",
+            "title" : "Core 25 · 7%",
             "w" : 0.5,
-            "x" : 10.889999999999997,
+            "x" : 14.389999999999997,
             "y" : 8.49
           },
           {
@@ -9116,9 +9660,9 @@
             "d" : 0.36,
             "kind" : "E",
             "sub" : "Efficiency core",
-            "title" : "Core 26 \u00b7 14%",
+            "title" : "Core 26 · 14%",
             "w" : 0.5,
-            "x" : 10.889999999999997,
+            "x" : 14.389999999999997,
             "y" : 9.09
           },
           {
@@ -9128,9 +9672,9 @@
             "d" : 0.36,
             "kind" : "E",
             "sub" : "Efficiency core",
-            "title" : "Core 27 \u00b7 13%",
+            "title" : "Core 27 · 13%",
             "w" : 0.5,
-            "x" : 10.889999999999997,
+            "x" : 14.389999999999997,
             "y" : 9.69
           },
           {
@@ -9140,9 +9684,9 @@
             "d" : 0.36,
             "kind" : "E",
             "sub" : "Efficiency core",
-            "title" : "Core 28 \u00b7 29%",
+            "title" : "Core 28 · 29%",
             "w" : 0.5,
-            "x" : 11.629999999999999,
+            "x" : 15.129999999999995,
             "y" : 7.89
           },
           {
@@ -9152,9 +9696,9 @@
             "d" : 0.36,
             "kind" : "E",
             "sub" : "Efficiency core",
-            "title" : "Core 29 \u00b7 18%",
+            "title" : "Core 29 · 18%",
             "w" : 0.5,
-            "x" : 11.629999999999999,
+            "x" : 15.129999999999995,
             "y" : 8.49
           },
           {
@@ -9164,9 +9708,9 @@
             "d" : 0.36,
             "kind" : "E",
             "sub" : "Efficiency core",
-            "title" : "Core 30 \u00b7 19%",
+            "title" : "Core 30 · 19%",
             "w" : 0.5,
-            "x" : 11.629999999999999,
+            "x" : 15.129999999999995,
             "y" : 9.09
           },
           {
@@ -9176,9 +9720,9 @@
             "d" : 0.36,
             "kind" : "E",
             "sub" : "Efficiency core",
-            "title" : "Core 31 \u00b7 19%",
+            "title" : "Core 31 · 19%",
             "w" : 0.5,
-            "x" : 11.629999999999999,
+            "x" : 15.129999999999995,
             "y" : 9.69
           }
         ],
@@ -9187,38 +9731,38 @@
           {
             "d" : 0.8,
             "w" : 12.85,
-            "x" : 5.399999999999999,
+            "x" : 8.899999999999997,
             "y" : 3.2
           },
           {
-            "d" : 10.2,
+            "d" : 10.759999999999998,
             "w" : 0.8,
-            "x" : 12.599999999999998,
+            "x" : 16.099999999999994,
             "y" : 4
           }
         ],
         "state" : "critical",
-        "sub" : "studio.local \u00b7 97\u00b0 \u00b7 148 W",
+        "sub" : "studio.local · 97° · 148 W",
         "tags" : [
           {
             "second" : "",
             "text" : "P cores",
             "tone" : "",
-            "x" : 5.999999999999998,
+            "x" : 9.499999999999996,
             "y" : 10.399999999999999
           },
           {
             "second" : "",
             "text" : "E cores",
             "tone" : "",
-            "x" : 10.809999999999999,
+            "x" : 14.309999999999995,
             "y" : 10.399999999999999
           },
           {
             "second" : "1 turbine = 8 GPU cores",
             "text" : "GPU",
             "tone" : "",
-            "x" : 13.749999999999998,
+            "x" : 17.249999999999996,
             "y" : 11
           }
         ],
@@ -9228,7 +9772,7 @@
           "d" : 1.8,
           "h" : 3.2,
           "w" : 1.8,
-          "x" : 10.7,
+          "x" : 14.199999999999996,
           "y" : 0.5
         },
         "towers" : [
@@ -9237,7 +9781,7 @@
               "d" : 1.8,
               "h" : 3.2,
               "w" : 1.8,
-              "x" : 10.7,
+              "x" : 14.199999999999996,
               "y" : 0.5
             },
             "fan" : 6.4,
@@ -9248,260 +9792,260 @@
         ],
         "trees" : [
           {
-            "x" : 6.499999999999998,
-            "y" : 13.7
+            "x" : 9.999999999999996,
+            "y" : 14.26
           },
           {
-            "x" : 7.699999999999998,
-            "y" : 13.75
+            "x" : 11.199999999999996,
+            "y" : 14.31
           },
           {
-            "x" : 13.999999999999998,
-            "y" : 13.799999999999999
+            "x" : 17.499999999999996,
+            "y" : 14.36
           },
           {
-            "x" : 14.099999999999998,
+            "x" : 20.9,
             "y" : 5.1
           },
           {
-            "x" : 15.099999999999998,
-            "y" : 5.8
-          },
-          {
-            "x" : 15.699999999999998,
-            "y" : 4.9
-          },
-          {
-            "x" : 14.499999999999998,
+            "x" : 21.299999999999997,
             "y" : 6.4
           },
           {
-            "x" : 11.304564278188625,
-            "y" : 13.869548082075198
+            "x" : 9.21750513417646,
+            "y" : 12.11001583322417
           },
           {
-            "x" : 17.896518543076233,
-            "y" : 12.57114461189427
+            "x" : 14.804564278188625,
+            "y" : 14.429548082075199
           },
           {
-            "x" : 8.6376988154673,
-            "y" : 13.843339454305823
+            "x" : 21.39651854307623,
+            "y" : 13.131144611894271
           },
           {
-            "x" : 12.236666244990191,
-            "y" : 13.841119721803116
+            "x" : 12.1376988154673,
+            "y" : 14.403339454305824
           },
           {
-            "x" : 5.760222524185991,
-            "y" : 13.65272717890748
+            "x" : 15.73666624499019,
+            "y" : 14.401119721803116
           },
           {
-            "x" : 17.874432945927836,
-            "y" : 5.881728129169496
+            "x" : 9.26022252418599,
+            "y" : 14.21272717890748
           },
           {
-            "x" : 17.873073689159934,
-            "y" : 4.807546665838455
+            "x" : 12.838976964759638,
+            "y" : 14.332812060458819
           },
           {
-            "x" : 9.338976964759638,
-            "y" : 13.772812060458818
+            "x" : 18.30203142340993,
+            "y" : 14.318713717606443
           },
           {
-            "x" : 14.802031423409932,
-            "y" : 13.758713717606442
+            "x" : 9.356849764578508,
+            "y" : 4.225153118769522
           },
           {
-            "x" : 17.718403068222102,
-            "y" : 13.734842334063142
+            "x" : 21.218403068222102,
+            "y" : 14.294842334063143
           },
           {
-            "x" : 16.47023519678041,
-            "y" : 13.700630101509741
+            "x" : 19.970235196780408,
+            "y" : 14.260630101509742
           },
           {
-            "x" : 15.541631378284652,
-            "y" : 13.66422873861622
+            "x" : 19.04163137828465,
+            "y" : 14.22422873861622
           },
           {
-            "x" : 9.926742829298599,
-            "y" : 13.635606388479937
+            "x" : 13.426742829298597,
+            "y" : 14.195606388479938
           },
           {
-            "x" : 5.99551930772839,
-            "y" : 12.668383101981018
+            "x" : 9.495519307728388,
+            "y" : 13.228383101981018
           },
           {
-            "x" : 17.60989635589765,
-            "y" : 7.0498856235383585
+            "x" : 21.144669928866783,
+            "y" : 12.058481846717768
           },
           {
-            "x" : 17.439030117994406,
-            "y" : 12.11348702642863
+            "x" : 20.939030117994403,
+            "y" : 12.67348702642863
           },
           {
-            "x" : 17.41313561454764,
-            "y" : 4.214719404992648
+            "x" : 20.891047612640534,
+            "y" : 6.920344367405633
           },
           {
-            "x" : 17.391047612640538,
-            "y" : 6.360344367405633
+            "x" : 15.189993038573299,
+            "y" : 13.868865737678133
           },
           {
-            "x" : 11.6899930385733,
-            "y" : 13.308865737678133
+            "x" : 20.829547896594736,
+            "y" : 13.731311711460002
           },
           {
-            "x" : 17.32954789659474,
-            "y" : 13.171311711460001
+            "x" : 9.822266463048287,
+            "y" : 12.648076392748626
           },
           {
-            "x" : 6.322266463048289,
-            "y" : 12.088076392748626
+            "x" : 20.769768402264447,
+            "y" : 5.969693638552562
           },
           {
-            "x" : 17.26976840226445,
-            "y" : 5.409693638552562
+            "x" : 10.380058786313453,
+            "y" : 13.747711673587183
           },
           {
-            "x" : 6.880058786313455,
-            "y" : 13.187711673587183
+            "x" : 11.756560204817212,
+            "y" : 13.716488148903881
           },
           {
-            "x" : 8.256560204817212,
-            "y" : 13.15648814890388
+            "x" : 11.01543483635614,
+            "y" : 13.709460366504427
           },
           {
-            "x" : 7.5154348363561425,
-            "y" : 13.149460366504426
+            "x" : 12.64239850820624,
+            "y" : 13.698439098640229
           },
           {
-            "x" : 9.142398508206242,
-            "y" : 13.138439098640228
+            "x" : 17.536251551633462,
+            "y" : 13.686768256225477
           },
           {
-            "x" : 14.036251551633464,
-            "y" : 13.126768256225477
+            "x" : 19.5006678376242,
+            "y" : 13.680596840592044
           },
           {
-            "x" : 16.0006678376242,
-            "y" : 13.120596840592043
+            "x" : 18.806906431912207,
+            "y" : 13.674667396267468
           },
           {
-            "x" : 15.306906431912209,
-            "y" : 13.114667396267468
+            "x" : 15.85439646354876,
+            "y" : 13.65594775139878
           },
           {
-            "x" : 12.354396463548763,
-            "y" : 13.09594775139878
+            "x" : 10.098521174411285,
+            "y" : 11.975496754107299
           },
           {
-            "x" : 16.963283713798734,
-            "y" : 7.104411469753396
+            "x" : 10.113305469707116,
+            "y" : 4.214467404233292
           },
           {
-            "x" : 10.15487318070838,
-            "y" : 12.734879955058569
+            "x" : 13.654873180708378,
+            "y" : 13.294879955058569
           },
           {
-            "x" : 11.535867250652515,
-            "y" : 12.663310230763747
+            "x" : 20.273731623196504,
+            "y" : 7.143375522479182
           },
           {
-            "x" : 10.74957146103028,
-            "y" : 12.631748435396004
+            "x" : 15.035867250652515,
+            "y" : 13.223310230763747
           },
           {
-            "x" : 8.044735541618282,
-            "y" : 12.597987902159513
+            "x" : 14.249571461030278,
+            "y" : 13.191748435396004
           },
           {
-            "x" : 7.097417780949034,
-            "y" : 12.593507647158404
+            "x" : 11.54473554161828,
+            "y" : 13.157987902159514
           },
           {
-            "x" : 16.633756943871262,
-            "y" : 12.037829847000467
+            "x" : 10.597417780949032,
+            "y" : 13.153507647158404
           },
           {
-            "x" : 8.734010074947145,
-            "y" : 12.532037655876922
+            "x" : 20.133756943871262,
+            "y" : 12.597829847000467
           },
           {
-            "x" : 13.636270244538316,
-            "y" : 12.529805103448453
+            "x" : 12.234010074947143,
+            "y" : 13.092037655876922
           },
           {
-            "x" : 14.257334911093928,
-            "y" : 12.525503992923332
+            "x" : 17.136270244538316,
+            "y" : 13.089805103448453
           },
           {
-            "x" : 9.488435744156593,
-            "y" : 12.520105341704038
+            "x" : 17.757334911093928,
+            "y" : 13.085503992923332
           },
           {
-            "x" : 16.450274609590412,
-            "y" : 6.024464701947291
+            "x" : 12.988435744156593,
+            "y" : 13.080105341704039
           },
           {
-            "x" : 16.371721439894753,
-            "y" : 4.7769780869805265
+            "x" : 10.718673463058655,
+            "y" : 12.055349332693732
           },
           {
-            "x" : 16.28558667298057,
-            "y" : 6.969308284216969
+            "x" : 10.781275314470982,
+            "y" : 4.239183598621167
           },
           {
-            "x" : 15.257793665339701,
-            "y" : 12.145832336338353
+            "x" : 19.754875779545976,
+            "y" : 12.085342266187071
           },
           {
-            "x" : 11.164041778154203,
-            "y" : 12.134836269952357
+            "x" : 18.757793665339697,
+            "y" : 12.705832336338354
           },
           {
-            "x" : 7.5358420065371305,
-            "y" : 12.052593651862116
+            "x" : 14.664041778154202,
+            "y" : 12.694836269952358
           },
           {
-            "x" : 15.973439698593863,
-            "y" : 12.057843360699335
+            "x" : 19.627980700409964,
+            "y" : 7.004279941907735
           },
           {
-            "x" : 10.255702114687299,
-            "y" : 11.981818413686996
+            "x" : 11.035842006537129,
+            "y" : 12.612593651862117
           },
           {
-            "x" : 8.255509714492945,
-            "y" : 11.96750778928632
+            "x" : 19.47343969859386,
+            "y" : 12.617843360699336
           },
           {
-            "x" : 15.706295823960096,
-            "y" : 5.803256534185493
+            "x" : 13.755702114687297,
+            "y" : 12.541818413686997
           },
           {
-            "x" : 15.508230243508002,
-            "y" : 7.051650930441394
+            "x" : 11.755509714492943,
+            "y" : 12.52750778928632
           },
           {
-            "x" : 15.191230927717404,
-            "y" : 6.448541736740153
+            "x" : 14.387035530016288,
+            "y" : 12.13862269332487
           },
           {
-            "x" : 14.815186663417842,
-            "y" : 4.8245088873142965
+            "x" : 12.824304606060611,
+            "y" : 12.125431357292547
           },
           {
-            "x" : 14.591257628746094,
-            "y" : 4.235826510210755
+            "x" : 15.77939536926802,
+            "y" : 12.119861556348624
           },
           {
-            "x" : 14.40538735578302,
-            "y" : 7.104366078583991
+            "x" : 17.731217658193778,
+            "y" : 12.101492939388264
           },
           {
-            "x" : 14.187278919606467,
-            "y" : 5.8327140696375865
+            "x" : 18.41613451915327,
+            "y" : 11.99968801778683
+          },
+          {
+            "x" : 18.691230927717402,
+            "y" : 7.0085417367401535
+          },
+          {
+            "x" : 18.555682279175375,
+            "y" : 4.2236701820441525
           }
         ],
         "trouble" : "Slowing down to cool off",
@@ -9510,99 +10054,101 @@
             "load" : 0.93,
             "phase" : 0,
             "spin" : 6.4,
-            "sub" : "Turbine 1 of 10 \u00b7 GPU cores 1\u20138. A card reports one load, so its turbines turn together.",
-            "title" : "GPU \u00b7 93%",
-            "x" : 14.199999999999998,
+            "sub" : "Turbine 1 of 10 · GPU cores 1–8. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 17.699999999999996,
             "y" : 8.299999999999999
           },
           {
             "load" : 0.93,
             "phase" : 0.9,
             "spin" : 6.4,
-            "sub" : "Turbine 2 of 10 \u00b7 GPU cores 9\u201316. A card reports one load, so its turbines turn together.",
-            "title" : "GPU \u00b7 93%",
-            "x" : 15.199999999999998,
+            "sub" : "Turbine 2 of 10 · GPU cores 9–16. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 18.699999999999996,
             "y" : 8.299999999999999
           },
           {
             "load" : 0.93,
             "phase" : 1.8,
             "spin" : 6.4,
-            "sub" : "Turbine 3 of 10 \u00b7 GPU cores 17\u201324. A card reports one load, so its turbines turn together.",
-            "title" : "GPU \u00b7 93%",
-            "x" : 16.2,
+            "sub" : "Turbine 3 of 10 · GPU cores 17–24. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 19.699999999999996,
             "y" : 8.299999999999999
           },
           {
             "load" : 0.93,
             "phase" : 2.7,
             "spin" : 6.4,
-            "sub" : "Turbine 4 of 10 \u00b7 GPU cores 25\u201332. A card reports one load, so its turbines turn together.",
-            "title" : "GPU \u00b7 93%",
-            "x" : 17.2,
+            "sub" : "Turbine 4 of 10 · GPU cores 25–32. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 20.699999999999996,
             "y" : 8.299999999999999
           },
           {
             "load" : 0.93,
             "phase" : 3.6,
             "spin" : 6.4,
-            "sub" : "Turbine 5 of 10 \u00b7 GPU cores 33\u201340. A card reports one load, so its turbines turn together.",
-            "title" : "GPU \u00b7 93%",
-            "x" : 14.199999999999998,
+            "sub" : "Turbine 5 of 10 · GPU cores 33–40. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 17.699999999999996,
             "y" : 9.299999999999999
           },
           {
             "load" : 0.93,
             "phase" : 4.5,
             "spin" : 6.4,
-            "sub" : "Turbine 6 of 10 \u00b7 GPU cores 41\u201348. A card reports one load, so its turbines turn together.",
-            "title" : "GPU \u00b7 93%",
-            "x" : 15.199999999999998,
+            "sub" : "Turbine 6 of 10 · GPU cores 41–48. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 18.699999999999996,
             "y" : 9.299999999999999
           },
           {
             "load" : 0.93,
             "phase" : 5.4,
             "spin" : 6.4,
-            "sub" : "Turbine 7 of 10 \u00b7 GPU cores 49\u201356. A card reports one load, so its turbines turn together.",
-            "title" : "GPU \u00b7 93%",
-            "x" : 16.2,
+            "sub" : "Turbine 7 of 10 · GPU cores 49–56. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 19.699999999999996,
             "y" : 9.299999999999999
           },
           {
             "load" : 0.93,
             "phase" : 6.3,
             "spin" : 6.4,
-            "sub" : "Turbine 8 of 10 \u00b7 GPU cores 57\u201364. A card reports one load, so its turbines turn together.",
-            "title" : "GPU \u00b7 93%",
-            "x" : 17.2,
+            "sub" : "Turbine 8 of 10 · GPU cores 57–64. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 20.699999999999996,
             "y" : 9.299999999999999
           },
           {
             "load" : 0.93,
             "phase" : 7.2,
             "spin" : 6.4,
-            "sub" : "Turbine 9 of 10 \u00b7 GPU cores 65\u201372. A card reports one load, so its turbines turn together.",
-            "title" : "GPU \u00b7 93%",
-            "x" : 14.199999999999998,
+            "sub" : "Turbine 9 of 10 · GPU cores 65–72. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 17.699999999999996,
             "y" : 10.3
           },
           {
             "load" : 0.93,
             "phase" : 8.1,
             "spin" : 6.4,
-            "sub" : "Turbine 10 of 10 \u00b7 GPU cores 73\u201380. A card reports one load, so its turbines turn together.",
-            "title" : "GPU \u00b7 93%",
-            "x" : 15.199999999999998,
+            "sub" : "Turbine 10 of 10 · GPU cores 73–80. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 18.699999999999996,
             "y" : 10.3
           }
         ],
         "width" : 12.85,
-        "x" : 5.399999999999999,
+        "x" : 8.899999999999997,
         "y" : 0
       },
       {
-        "caches" : [],
+        "caches" : [
+
+        ],
         "chip" : "",
         "depth" : 8.8,
         "detail" : "",
@@ -9610,48 +10156,52 @@
         "hot" : false,
         "id" : "192.168.1.40",
         "label" : "front",
-        "lamps" : [],
+        "lamps" : [
+
+        ],
         "load" : -1,
         "meters" : [
           {
             "detail" : "The machine isn't answering.",
             "known" : false,
             "name" : "CPU",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "There is nothing to report here.",
             "known" : false,
             "name" : "GPU",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "There is nothing to report here.",
             "known" : false,
             "name" : "Memory",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "There is nothing to report here.",
             "known" : false,
             "name" : "Power",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           },
           {
             "detail" : "There is nothing to report here.",
             "known" : false,
             "name" : "Hottest",
-            "text" : "\u2014",
+            "text" : "—",
             "tone" : "grey"
           }
         ],
         "name" : "Rack box",
         "online" : false,
-        "pads" : [],
+        "pads" : [
+
+        ],
         "panels" : [
           {
             "cells" : [
@@ -9663,10 +10213,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 0\u20133 \u00b7 0% on average",
+            "title" : "Cores 0–3 · 0% on average",
             "w" : 0.66,
-            "x" : 17.7,
-            "y" : 23.75
+            "x" : 21.2,
+            "y" : 24.309999999999995
           },
           {
             "cells" : [
@@ -9678,10 +10228,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 4\u20137 \u00b7 0% on average",
+            "title" : "Cores 4–7 · 0% on average",
             "w" : 0.66,
-            "x" : 17.7,
-            "y" : 24.349999999999998
+            "x" : 21.2,
+            "y" : 24.909999999999997
           },
           {
             "cells" : [
@@ -9693,10 +10243,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 8\u201311 \u00b7 0% on average",
+            "title" : "Cores 8–11 · 0% on average",
             "w" : 0.66,
-            "x" : 17.7,
-            "y" : 24.95
+            "x" : 21.2,
+            "y" : 25.509999999999998
           },
           {
             "cells" : [
@@ -9708,10 +10258,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 12\u201315 \u00b7 0% on average",
+            "title" : "Cores 12–15 · 0% on average",
             "w" : 0.66,
-            "x" : 17.7,
-            "y" : 25.549999999999997
+            "x" : 21.2,
+            "y" : 26.109999999999996
           },
           {
             "cells" : [
@@ -9723,10 +10273,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 16\u201319 \u00b7 0% on average",
+            "title" : "Cores 16–19 · 0% on average",
             "w" : 0.66,
-            "x" : 18.439999999999998,
-            "y" : 23.75
+            "x" : 21.939999999999998,
+            "y" : 24.309999999999995
           },
           {
             "cells" : [
@@ -9738,10 +10288,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 20\u201323 \u00b7 0% on average",
+            "title" : "Cores 20–23 · 0% on average",
             "w" : 0.66,
-            "x" : 18.439999999999998,
-            "y" : 24.349999999999998
+            "x" : 21.939999999999998,
+            "y" : 24.909999999999997
           },
           {
             "cells" : [
@@ -9753,10 +10303,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 24\u201327 \u00b7 0% on average",
+            "title" : "Cores 24–27 · 0% on average",
             "w" : 0.66,
-            "x" : 18.439999999999998,
-            "y" : 24.95
+            "x" : 21.939999999999998,
+            "y" : 25.509999999999998
           },
           {
             "cells" : [
@@ -9768,10 +10318,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 28\u201331 \u00b7 0% on average",
+            "title" : "Cores 28–31 · 0% on average",
             "w" : 0.66,
-            "x" : 18.439999999999998,
-            "y" : 25.549999999999997
+            "x" : 21.939999999999998,
+            "y" : 26.109999999999996
           },
           {
             "cells" : [
@@ -9783,10 +10333,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 32\u201335 \u00b7 0% on average",
+            "title" : "Cores 32–35 · 0% on average",
             "w" : 0.66,
-            "x" : 19.18,
-            "y" : 23.75
+            "x" : 22.68,
+            "y" : 24.309999999999995
           },
           {
             "cells" : [
@@ -9798,10 +10348,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 36\u201339 \u00b7 0% on average",
+            "title" : "Cores 36–39 · 0% on average",
             "w" : 0.66,
-            "x" : 19.18,
-            "y" : 24.349999999999998
+            "x" : 22.68,
+            "y" : 24.909999999999997
           },
           {
             "cells" : [
@@ -9813,10 +10363,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 40\u201343 \u00b7 0% on average",
+            "title" : "Cores 40–43 · 0% on average",
             "w" : 0.66,
-            "x" : 19.18,
-            "y" : 24.95
+            "x" : 22.68,
+            "y" : 25.509999999999998
           },
           {
             "cells" : [
@@ -9828,10 +10378,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 44\u201347 \u00b7 0% on average",
+            "title" : "Cores 44–47 · 0% on average",
             "w" : 0.66,
-            "x" : 19.18,
-            "y" : 25.549999999999997
+            "x" : 22.68,
+            "y" : 26.109999999999996
           },
           {
             "cells" : [
@@ -9843,10 +10393,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 48\u201351 \u00b7 0% on average",
+            "title" : "Cores 48–51 · 0% on average",
             "w" : 0.66,
-            "x" : 19.919999999999998,
-            "y" : 23.75
+            "x" : 23.419999999999998,
+            "y" : 24.309999999999995
           },
           {
             "cells" : [
@@ -9858,10 +10408,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 52\u201355 \u00b7 0% on average",
+            "title" : "Cores 52–55 · 0% on average",
             "w" : 0.66,
-            "x" : 19.919999999999998,
-            "y" : 24.349999999999998
+            "x" : 23.419999999999998,
+            "y" : 24.909999999999997
           },
           {
             "cells" : [
@@ -9873,10 +10423,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 56\u201359 \u00b7 0% on average",
+            "title" : "Cores 56–59 · 0% on average",
             "w" : 0.66,
-            "x" : 19.919999999999998,
-            "y" : 24.95
+            "x" : 23.419999999999998,
+            "y" : 25.509999999999998
           },
           {
             "cells" : [
@@ -9888,10 +10438,10 @@
             "d" : 0.44,
             "kind" : "",
             "sub" : "The machine isn't answering.",
-            "title" : "Cores 60\u201363 \u00b7 0% on average",
+            "title" : "Cores 60–63 · 0% on average",
             "w" : 0.66,
-            "x" : 19.919999999999998,
-            "y" : 25.549999999999997
+            "x" : 23.419999999999998,
+            "y" : 26.109999999999996
           }
         ],
         "remote" : true,
@@ -9899,19 +10449,19 @@
           {
             "d" : 0.8,
             "w" : 6.3999999999999995,
-            "x" : 17.099999999999998,
-            "y" : 20.599999999999998
+            "x" : 20.599999999999998,
+            "y" : 21.159999999999997
           }
         ],
         "state" : "dark",
-        "sub" : "192.168.1.40 \u00b7 not answering, last seen 2 h ago",
+        "sub" : "192.168.1.40 · not answering, last seen 2 h ago",
         "tags" : [
           {
             "second" : "",
             "text" : "1 panel = 4 cores",
             "tone" : "",
-            "x" : 17.7,
-            "y" : 26.299999999999997
+            "x" : 21.2,
+            "y" : 26.859999999999996
           }
         ],
         "title" : "RACK BOX",
@@ -9920,8 +10470,8 @@
           "d" : 1.8,
           "h" : 3.2,
           "w" : 1.8,
-          "x" : 17.499999999999996,
-          "y" : 18.4
+          "x" : 20.999999999999996,
+          "y" : 18.959999999999997
         },
         "towers" : [
           {
@@ -9929,8 +10479,8 @@
               "d" : 1.8,
               "h" : 3.2,
               "w" : 1.8,
-              "x" : 17.499999999999996,
-              "y" : 18.4
+              "x" : 20.999999999999996,
+              "y" : 18.959999999999997
             },
             "fan" : 0.8,
             "load" : -1,
@@ -9940,29 +10490,31 @@
         ],
         "trees" : [
           {
-            "x" : 18.099999999999998,
-            "y" : 22.299999999999997
+            "x" : 21.599999999999998,
+            "y" : 22.86
           },
           {
-            "x" : 22.4,
-            "y" : 22.099999999999998
+            "x" : 25.9,
+            "y" : 22.659999999999997
           }
         ],
         "trouble" : "",
-        "turbines" : [],
+        "turbines" : [
+
+        ],
         "width" : 6.3999999999999995,
-        "x" : 17.099999999999998,
-        "y" : 17.9
+        "x" : 20.599999999999998,
+        "y" : 18.459999999999997
       }
     ],
     "reach" : {
-      "bottom" : 25.099999999999998,
-      "left" : -33.599999999999994,
-      "right" : 18.25,
-      "top" : 1.7099999999999997
+      "bottom" : 27.129999999999995,
+      "left" : -34.16,
+      "right" : 21.749999999999996,
+      "top" : 3.459999999999998
     },
-    "tilesDeep" : 33.599999999999994,
-    "tilesWide" : 23.499999999999996,
+    "tilesDeep" : 34.16,
+    "tilesWide" : 26.999999999999996,
     "totals" : [
       {
         "figure" : "2",

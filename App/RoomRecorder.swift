@@ -55,9 +55,19 @@ struct RoomFrame: Codable, Equatable {
     /// Set on a moment this machine didn't record itself but put together from what connected machines
     /// recorded of themselves then (`RoomBackfill`): their names, "Studio, Forge". Never written to the file.
     var filled: String?
+    /// The MCP servers on each machine, with the calls running then; none of the hour's figures. Missing from
+    /// frames written before 0.8.5 and where no agent sent its servers.
+    var tools: [MCPTools.Site]?
 
     init(_ state: CampusState) {
         at = state.at
+        tools = state.tools.map { sites in
+            sites.map { site in
+                MCPTools.Site(plot: site.plot, servers: site.servers.map {
+                    MCPTools.Site.Server(name: $0.name, detail: $0.detail, agents: $0.agents, running: $0.running, from: $0.from)
+                })
+            }
+        }
         plots = state.plots.map {
             Plot(id: $0.id, name: $0.name, online: $0.online, gpu: $0.gpuPercent.value, watts: $0.watts.value,
                  hottest: $0.hottestCelsius.value, throttling: $0.throttling,
@@ -88,7 +98,7 @@ struct RoomFrame: Codable, Equatable {
     /// moved by more than a few tokens a second. Speeds move at every poll, so comparing them exactly would
     /// write a frame every two seconds and fill the history with noise.
     func differs(from other: RoomFrame) -> Bool {
-        guard plots.count == other.plots.count, facilities.count == other.facilities.count else { return true }
+        guard plots.count == other.plots.count, facilities.count == other.facilities.count, tools == other.tools else { return true }
         for (plot, was) in zip(plots, other.plots) {
             if plot.id != was.id || plot.online != was.online || plot.throttling != was.throttling { return true }
             if Self.step(plot.gpu, 10) != Self.step(was.gpu, 10) { return true }
@@ -502,6 +512,8 @@ final class CampusStore: ObservableObject {
         let known = Set(campus.facilities.map(\.id))
         peaks = peaks.filter { known.contains($0.key) }
 
+        let sites = ToolServerStore.shared.sites(plots: campus.plots, now: now)
+        if !sites.isEmpty { campus.tools = sites }
         campus.events = RoomEvents.between(previous, campus)
         state = campus
         if !campus.events.isEmpty {

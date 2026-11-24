@@ -463,6 +463,9 @@ struct CampusState: Codable, Equatable {
     /// What changed since the poll before, newest last.
     var events: [RoomEvent] = []
     var note = Facility.about
+    /// The MCP servers coding agents use, by the machine of the campus each runs on: a workshop on its plot.
+    /// Missing where no agent sent its servers, and from what was saved before 0.8.5.
+    var tools: [MCPTools.Site]? = nil
 
     /// The facilities standing on one plot, in the order the monitor lists them.
     func facilities(on plot: String) -> [FacilityState] { facilities.filter { $0.machineID == plot } }

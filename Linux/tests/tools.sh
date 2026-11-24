@@ -104,8 +104,22 @@ until_is "$bo/xray/session?id=$(python3 -c 'import sys, urllib.parse; print(urll
     'sorted((t["server"], t["place"]["kind"], t["place"]["machine"]) for t in d["toolServers"])' \
     "[('', 'member', 'ada'), ('files', 'member', 'ada'), ('search', 'here', 'bo')]" "bo doesn't place ada's servers as seen from bo"
 
+# The Machine Room: a workshop on each machine that runs servers, named after them, with no call running now.
+until_is $ada/room/campus 'sorted((b["model"], b["state"]) for b in d["scene"]["buildings"] if b["art"] == "tools")' \
+    "[('files', 'idle'), ('search', 'idle')]" "the Machine Room has no workshop for each machine's servers"
+curl -sf $ada/room/campus | field 'len([k for k in d["scene"]["couriers"] if k.get("tone") == "teal"])' | grep -q "^0$" || fail "tiles travel with no call running"
+curl -sf $ada/room/campus | field '[r["text"] for w in d["drawers"] if w["kind"] == "tools" for s in w["sections"] if s["id"] == "time" for r in s["rows"] if r["name"] == "search"]' \
+    | grep -q "1 call · 20 s" || fail "the workshop's drawer doesn't give the hour's tool time"
+# A call that started and hasn't ended: the workshop on bo is working and tiles are on their way to it.
+echo '{"v":2,"event":"tool_start","agent":"test-agent","session":"s1","time":'"$(python3 -c 'import time; print(int(time.time() * 1000))')"',"tool":"mcp__search__find","callId":"z"}' \
+    | curl -sf -m 10 $ada/v1/agent-reports --data-binary @- >/dev/null
+until_is $ada/room/campus '[(b["state"], b["line"]) for b in d["scene"]["buildings"] if b["art"] == "tools" and b["model"] == "search"]' \
+    "[('working', 'MCP servers · 1 call running')]" "a running call doesn't show on the workshop"
+curl -sf $ada/room/campus | field '[(k["tone"], k["opens"][:6]) for k in d["scene"]["couriers"]]' | grep -q "\[('teal', 'tools|')\]" || fail "no tiles on their way to the workshop"
+echo '{"v":2,"event":"tool_end","agent":"test-agent","session":"s1","tool":"mcp__search__find","callId":"z","ok":true}' | curl -sf -m 10 $ada/v1/agent-reports --data-binary @- >/dev/null
+
 # The list changed: the server that left is gone.
 echo '{"v":2,"event":"mcp_servers","agent":"test-agent","servers":[{"name":"files","command":"npx"}]}' | curl -sf -m 10 $ada/v1/agent-reports --data-binary @- >/dev/null
 until_is $ada/tools 'sorted(s["name"] for s in d["servers"])' "['files']" "a server taken out of the agent's settings stays listed"
 
-echo "MCP servers and tool hosts: the agent's list, each server on its machine, the process on the tool host, the Mesh rows, tool time by server here and from another member, and members only: all as expected."
+echo "MCP servers and tool hosts: the agent's list, each server on its machine, the process on the tool host, the Mesh rows, tool time by server here and from another member, the workshops in the Machine Room, and members only: all as expected."

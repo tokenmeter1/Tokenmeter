@@ -667,8 +667,8 @@ struct MachineRoomView: View {
         let at = (x: Double(point.x), y: Double(point.y))
         if let building = view.building(at: at, in: scene) {
             // A prefill helper stands where its machine has room; it isn't one of the owner's buildings to move.
-            guard !building.id.hasPrefix("helper|"),
-                  scene.buildings.contains(where: { $0.plot == building.plot && $0.id != building.id && !$0.id.hasPrefix("helper|") })
+            guard !CampusScene.standsAlone(building.id),
+                  scene.buildings.contains(where: { $0.plot == building.plot && $0.id != building.id && !CampusScene.standsAlone($0.id) })
             else { return nil }
             return Lifted(id: building.id, name: building.model, building: true, plot: building.plot)
         }
@@ -683,7 +683,7 @@ struct MachineRoomView: View {
         let at = (x: Double(point.x), y: Double(point.y))
         let building = view.building(at: at, in: scene)
         if lifted.building {
-            guard let building, building.plot == lifted.plot, building.id != lifted.id, !building.id.hasPrefix("helper|") else { return nil }
+            guard let building, building.plot == lifted.plot, building.id != lifted.id, !CampusScene.standsAlone(building.id) else { return nil }
             return Lifted(id: building.id, name: building.model, building: true, plot: building.plot)
         }
         let plot = building.flatMap { found in scene.plots.first { $0.id == found.plot } } ?? view.plot(at: at, in: scene)
@@ -954,7 +954,7 @@ struct MachineRoomView: View {
         case .part(_, _, _, _, let desk, _): if desk >= 0 { pinned = pinned == desk ? nil : desk }
         // The tiles open the helper's drawer, or the model's when the helper's machine isn't on the campus.
         case .tiles(let courier, _):
-            let wanted = courier.from.isEmpty ? courier.id : courier.from
+            let wanted = !courier.opens.isEmpty ? courier.opens : courier.from.isEmpty ? courier.id : courier.from
             opened = opened == wanted ? "" : wanted
         // A click on Gizmo asks it for the Doctor's finding.
         case .guide(let point, let stage):

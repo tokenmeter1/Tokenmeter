@@ -10,7 +10,8 @@ struct DoctorFinding: Codable, Equatable, Identifiable {
     /// "gpuPower" (a card held at a power limit someone lowered, or by the power supply), "gpuSlot" (a card on
     /// fewer lanes than fit), "gpuErrors" (a card's memory errors), "paging" (a server's memory coming back from
     /// swap), "clock" (the processor set to save power), "disk" (the disk with the models too hot), "memoryErrors"
-    /// (the computer's memory) or "network" (much of what is sent has to be sent again).
+    /// (the computer's memory), "network" (much of what is sent has to be sent again) or "toolHost" (the agents
+    /// wait on an MCP server, with what its machine was doing during the calls).
     var kind: String
     /// 1 worth knowing, 2 slowing things down now, 3 serious.
     var severity: Int
@@ -39,6 +40,8 @@ enum Doctor {
         var servers: [StatusReport.Server] = []
         /// Finished requests of the last `baselineDays` days.
         var rows: [LoggedRequest] = []
+        /// What this machine's coding agents waited on MCP servers in the last hour (`ToolServerStore.waits`).
+        var toolWaits: [ToolWait] = []
         var now = Date()
     }
 
@@ -54,7 +57,7 @@ enum Doctor {
     static let checks = "heat and throttling, memory and swap, graphics memory, other programs, waiting requests, "
         + "the prompt cache, prompt sizes, each model's speed against its last week, draft models, full contexts, prefill helpers, "
         + "each graphics card's power limit, slot and memory errors, the processor's clock policy, the disk's temperature, "
-        + "memory errors and network resends"
+        + "memory errors, network resends and the MCP servers your agents wait on"
 
     static func diagnose(_ input: Input) -> [DoctorFinding] {
         var findings: [DoctorFinding] = []
@@ -64,6 +67,7 @@ enum Doctor {
             findings += machine(stats, input: input, working: working, serving: !up.isEmpty)
         }
         for server in up { findings += live(server) }
+        findings += toolHosts(input.toolWaits)
         findings += history(input, pressed: findings.contains { $0.kind == "thermal" || $0.kind == "memory" || $0.kind == "gpuMemory" || $0.kind == "gpuPower" || $0.kind == "paging" })
         // Most serious first; the order found otherwise.
         return findings.enumerated().sorted { ($1.element.severity, $0.offset) < ($0.element.severity, $1.offset) }.map { item in
@@ -71,6 +75,58 @@ enum Doctor {
             finding.lab = LabAdvice.setting(for: finding.kind)
             return finding
         }
+    }
+
+    // MARK: Tool hosts
+
+    /// A wait counts from a minute of calls that took this share of the agents' working time.
+    static let toolShare = 0.4
+    static let toolSeconds = 60.0
+    /// A host this busy during the calls is what the agent waited on.
+    static let hostBusy = 85.0
+
+    /// "Waiting on a tool host": an MCP server took much of the agents' working time while the machine it runs
+    /// on was busy. With the machine at ease, or out of sight, it is only said when the server took most of it.
+    static func toolHosts(_ waits: [ToolWait]) -> [DoctorFinding] {
+        var findings: [DoctorFinding] = []
+        for wait in waits where wait.seconds >= toolSeconds && wait.share >= toolShare {
+            let share = Int((wait.share * 100).rounded())
+            let agents = wait.agents.sorted().joined(separator: ", ")
+            let machine = wait.place.machine
+            let on: String
+            switch wait.place.kind {
+            case "here": on = "this machine"
+            case "member", "elsewhere": on = machine
+            case "outside": on = "\(machine), outside the mesh"
+            default: on = ""
+            }
+            var evidence = "\(share)% of \(agents.isEmpty ? "the agents" : agents)'s working time in the last hour, \(DigDeeper.duration(wait.seconds)) of \(DigDeeper.duration(wait.working)) in \(wait.runs) call\(wait.runs == 1 ? "" : "s"), waited on \(wait.server)"
+            evidence += on.isEmpty ? "." : ", which runs on \(on)."
+            if wait.failed > 0 { evidence += " \(wait.failed) of the calls failed." }
+            let id = "toolHost:\(wait.server)@\(machine)"
+            let squeezed = (wait.hostPressure ?? 0) >= 2
+            if let cpu = wait.hostCPU, cpu >= hostBusy || squeezed {
+                let name = wait.place.kind == "here" ? "This machine" : machine
+                evidence += cpu >= hostBusy ? " \(name)'s processor was at \(Int(cpu.rounded()))% during those calls." : " \(name) was short of memory during those calls."
+                findings.append(DoctorFinding(
+                    id: id, kind: "toolHost", severity: 2, title: "Waiting on a tool host", evidence: evidence,
+                    advice: "Give \(wait.server) more room: stop what else keeps \(wait.place.kind == "here" ? "this machine" : machine) busy, or run the server on a machine with free cores. The model isn't slow here; the agent waits for its tool.",
+                    subject: wait.server))
+            } else if wait.share >= 0.5 {
+                if let cpu = wait.hostCPU {
+                    evidence += " \(wait.place.kind == "here" ? "This machine" : machine)'s processor was at \(Int(cpu.rounded()))% during those calls, so the machine had room: the server itself, or what it calls, is what takes the time."
+                } else if wait.place.kind == "member" {
+                    evidence += " \(machine)'s history isn't here, so what it was doing during those calls isn't known."
+                } else if wait.place.kind == "outside" || wait.place.kind == "elsewhere" {
+                    evidence += " Tokenmeter doesn't run there, so what that machine was doing isn't known."
+                }
+                findings.append(DoctorFinding(
+                    id: id, kind: "toolHost", severity: 1, title: "Most of the time goes to a tool", evidence: evidence,
+                    advice: "Look at what \(wait.server) does with each call, or ask it for less at a time. The model isn't slow here; the agent waits for its tool.",
+                    subject: wait.server))
+            }
+        }
+        return findings
     }
 
     // MARK: The machine
@@ -488,7 +544,7 @@ final class DoctorStore {
         let first = rows.lastIndex { $0.time < earliest }.map { $0 + 1 } ?? 0
         latest = Doctor.diagnose(Doctor.Input(stats: machine.current, recent: machine.history.recent, minutes: machine.history.samples("day"),
                                               servers: EngineMonitor.shared.servers.map(StatusReport.server),
-                                              rows: Array(rows[first...]), now: now))
+                                              rows: Array(rows[first...]), toolWaits: ToolServerStore.shared.waits(now: now), now: now))
         DoctorLog.shared.note(latest, at: now)
         return latest
     }

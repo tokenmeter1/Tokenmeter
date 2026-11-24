@@ -5,7 +5,7 @@
 // and the labels. It is the same drawing, stroke for stroke, as App/CampusPainter.swift makes on the Mac, from
 // the same scene, so a change to one belongs in the other.
 
-var C = { background: "#101522", surface: "#1A2334", violet: "#9675FF", blue: "#48B8FF", pink: "#F07FD2", lime: "#D4F24A", green: "#42D6A4",
+var C = { background: "#101522", surface: "#1A2334", violet: "#9675FF", blue: "#48B8FF", pink: "#F07FD2", lime: "#D4F24A", teal: "#22D3EE", green: "#42D6A4",
           amber: "#FFB45C", red: "#FF6378", grey: "#6C7A94", ink: "#E8EDF7", muted: "#93A0BA" }
 
 function tone(name) { return C[name] !== undefined ? C[name] : C.grey }
@@ -588,6 +588,31 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, cl
         if (reading) glow(mast, U * 1.1, C.lime, 0.28 + 0.1 * Math.sin(clock * 2.2))
     }
 
+    // A workshop of MCP servers: teal windows, lit while an agent waits on a call, and a cog on the roof that
+    // turns while one runs.
+    function workshop(f) {
+        var b = f.block, busy = f.state === "working", i, angle
+        windows(b, busy, C.teal, 5)
+        if (f.entryFront) {
+            var u = (f.entry.x - b.x) / b.w
+            poly(wallLeft(b, u - 0.08, u + 0.08, 0, 0.7), rgba(C.teal, busy ? 0.7 : 0.25))
+        }
+        var cx = b.x + b.w * 0.5, cy = b.y + b.d * 0.5, z = b.h + 0.03
+        var turn = busy ? clock * 0.9 : 0.3, ink = rgba(C.teal, busy ? 0.95 : 0.45), rim = []
+        for (i = 0; i < 16; i++) {
+            angle = turn + i * Math.PI / 8
+            rim.push(P(cx + Math.cos(angle) * 0.42, cy + Math.sin(angle) * 0.42, z))
+        }
+        poly(rim, rgba(C.teal, busy ? 0.3 : 0.1), ink, 1.2)
+        for (i = 0; i < 8; i++) {
+            angle = turn + i * Math.PI / 4
+            line([P(cx + Math.cos(angle) * 0.42, cy + Math.sin(angle) * 0.42, z),
+                  P(cx + Math.cos(angle) * 0.6, cy + Math.sin(angle) * 0.6, z)], ink, 2.2)
+        }
+        dot(P(cx, cy, z), 2.2, ink)
+        if (busy) glow(P(cx, cy, z), U * 1.1, C.teal, 0.26 + 0.1 * Math.sin(clock * 2.2))
+    }
+
     // One model's building, in the form its engine's reports allow.
     function drawBuilding(f) {
         var b = f.block, colour = tone(f.tone)
@@ -608,6 +633,7 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, cl
             else if (f.art === "windows") loaded(f)
             else if (f.art === "gauge") loading(f)
             else if (f.art === "helper") helper(f)
+            else if (f.art === "tools") workshop(f)
         }
         if (f.id === opened || f.id === hovered) {
             poly(roof(b), null, rgba(C.blue, 0.95), 2)
@@ -646,17 +672,18 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, cl
     function courier(k) {
         var path = k.path, whole = pathLength(path), i
         if (path.length < 2 || whole <= 0 || !(k.dots > 0)) return
+        var tint = C[k.tone] || C.lime
         for (i = 0; i + 1 < path.length; i++) {
             var z0 = onGround((path[i].x + path[i + 1].x) / 2, (path[i].y + path[i + 1].y) / 2) ? 0.02 : -0.38
-            line([P(path[i].x, path[i].y, z0), P(path[i + 1].x, path[i + 1].y, z0)], rgba(C.lime, 0.12), U * 0.1)
+            line([P(path[i].x, path[i].y, z0), P(path[i + 1].x, path[i + 1].y, z0)], rgba(tint, 0.12), U * 0.1)
         }
         for (i = 0; i < k.dots; i++) {
             var travelled = (clock * k.speed + i * whole / k.dots) % whole
             var spot = along(path, travelled), s = 0.13, z = onGround(spot[0], spot[1]) ? 0.07 : -0.33
             var fade = Math.min(1, travelled * 2.5, (whole - travelled) * 1.2)
-            glow(P(spot[0], spot[1], z), U * 0.3, C.lime, 0.4 * fade)
+            glow(P(spot[0], spot[1], z), U * 0.3, tint, 0.4 * fade)
             poly([P(spot[0] - s, spot[1] - s, z), P(spot[0] + s, spot[1] - s, z), P(spot[0] + s, spot[1] + s, z),
-                  P(spot[0] - s, spot[1] + s, z)], rgba(C.lime, fade), rgba(C.background, 0.7 * fade), 0.6)
+                  P(spot[0] - s, spot[1] + s, z)], rgba(tint, fade), rgba(C.background, 0.7 * fade), 0.6)
         }
     }
 

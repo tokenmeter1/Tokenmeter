@@ -240,6 +240,79 @@ enum MCPTools {
     }
 }
 
+/// Time agents spent waiting on one MCP server lately, for the Doctor: how much of their working time it took,
+/// and what the machine it runs on was doing during those calls.
+struct ToolWait: Equatable, Sendable {
+    var server: String
+    var place: MCPTools.Place
+    /// The agents that called it, by name.
+    var agents: [String]
+    var runs: Int
+    var failed: Int
+    /// Seconds its calls took, and the seconds the same sessions spent working in the same time (model requests
+    /// and every tool), so the share is of working time, not of time waiting for you.
+    var seconds: Double
+    var working: Double
+    /// The host's processor use (0 to 100) and memory pressure (1 normal, 2 elevated, 4 critical) averaged over
+    /// the minutes of the calls; nil when that machine's history isn't here.
+    var hostCPU: Double?
+    var hostPressure: Double?
+
+    var share: Double { working > 0 ? min(1, seconds / working) : 0 }
+}
+
+extension MCPTools {
+    /// What a session did lately, as the waits are counted from it.
+    struct Work {
+        var agent: String
+        /// Each model request's start and end.
+        var calls: [(start: Date, end: Date)]
+        var tools: [XRay.ToolRun]
+    }
+
+    /// The waits on each MCP server in the hour before `now`. `samples` gives a machine's one-a-minute history by
+    /// place, when it is here.
+    static func waits(_ sessions: [Work], now: Date, window: TimeInterval = 3600, samples: (Place) -> [MachineSample]?) -> [ToolWait] {
+        let from = now.addingTimeInterval(-window)
+        func inside(_ start: Date, _ end: Date) -> Double { max(0, min(end, now).timeIntervalSince(max(start, from))) }
+        struct Key: Hashable { var server: String; var kind: String; var machine: String }
+        var found: [Key: ToolWait] = [:]
+        var spans: [Key: [(Date, Date)]] = [:]
+        for session in sessions {
+            let working = session.calls.map { inside($0.start, $0.end) }.reduce(0, +) + session.tools.map { inside($0.start, $0.end) }.reduce(0, +)
+            var touched: Set<Key> = []
+            for run in session.tools {
+                guard let server = run.server, let place = run.place else { continue }
+                let seconds = inside(run.start, run.end)
+                guard seconds > 0 else { continue }
+                let key = Key(server: server, kind: place.kind, machine: place.machine)
+                var wait = found[key] ?? ToolWait(server: server, place: place, agents: [], runs: 0, failed: 0, seconds: 0, working: 0)
+                wait.runs += 1
+                if !run.ok { wait.failed += 1 }
+                wait.seconds += seconds
+                if !wait.agents.contains(session.agent) { wait.agents.append(session.agent) }
+                found[key] = wait
+                spans[key, default: []].append((max(run.start, from), min(run.end, now)))
+                touched.insert(key)
+            }
+            for key in touched { found[key]?.working += working }
+        }
+        return found.map { key, wait in
+            var wait = wait
+            if let history = samples(wait.place), !history.isEmpty {
+                // A minute's sample counts when a call ran in that minute.
+                let during = history.filter { sample in
+                    (spans[key] ?? []).contains { sample.time >= $0.0.addingTimeInterval(-60) && sample.time <= $0.1.addingTimeInterval(60) }
+                }
+                let cpu = during.compactMap(\.cpu), pressure = during.compactMap(\.pressure)
+                if !cpu.isEmpty { wait.hostCPU = cpu.reduce(0, +) / Double(cpu.count) }
+                if !pressure.isEmpty { wait.hostPressure = pressure.reduce(0, +) / Double(pressure.count) }
+            }
+            return wait
+        }.sorted { $0.seconds != $1.seconds ? $0.seconds > $1.seconds : $0.server < $1.server }
+    }
+}
+
 /// The MCP server lists the agents sent, kept with the settings. The lists the other machines took in come with
 /// their shared history (`SharedHistory.tools`).
 @MainActor
@@ -248,6 +321,8 @@ final class ToolServerStore {
     static let key = "mcpServerLists"
 
     private(set) var lists: [MCPTools.List]
+    /// The Machine Room's workshops as last worked out, for the plots they were worked out for.
+    var sitesHeld: (plots: [String], at: Date, sites: [MCPTools.Site])?
 
     private init() {
         lists = (Prefs.defaults.data(forKey: Self.key)).flatMap { try? JSONDecoder().decode([MCPTools.List].self, from: $0) } ?? []
@@ -258,6 +333,7 @@ final class ToolServerStore {
         let stamp = time.timeIntervalSince1970
         if let held = lists.first(where: { $0.agent == agent && $0.machine == machine }), held.servers == servers, stamp - held.time < 3600 { return }
         lists = MCPTools.noting(MCPTools.List(agent: agent, machine: machine, servers: servers, time: stamp), in: lists, now: Date().timeIntervalSince1970)
+        sitesHeld = nil
         if let data = try? JSONEncoder().encode(lists) { Prefs.defaults.set(data, forKey: Self.key) }
     }
 
@@ -271,6 +347,35 @@ final class ToolServerStore {
                                     hosts: own + (me?.addresses ?? []).map(MCPTools.host(ofAddress:)))
         let members = mesh.others.map { MCPTools.Machine(id: $0.id, name: $0.name, hosts: $0.addresses.map(MCPTools.host(ofAddress:))) }
         return (this, members)
+    }
+
+    /// The waits on MCP servers in the sessions of this machine's agents over the last hour, for the Doctor.
+    func waits(now: Date = Date()) -> [ToolWait] {
+        guard !lists.isEmpty else { return [] }
+        let since = now.addingTimeInterval(-2 * 3600)
+        // The replies are kept oldest first: only the last two hours are looked at.
+        let every = AgentHistoryStore.shared.replies
+        var first = every.count
+        while first > 0, every[first - 1].time >= since.timeIntervalSince1970 { first -= 1 }
+        let replies = Array(every[first...])
+        guard replies.contains(where: { $0.kind == "tool_end" }) else { return [] }
+        var sessions: [MCPTools.Work] = []
+        for group in XRay.groups(replies: replies, rows: [], since: since) where group.source == "agent" {
+            let agentMachine = group.events.compactMap(\.machine).last ?? ""
+            let story = XRay.story(group, places: places(agent: group.name, agentMachine: agentMachine))
+            guard story.tools.contains(where: { $0.server != nil }) else { continue }
+            sessions.append(MCPTools.Work(agent: group.name, calls: story.calls.map { ($0.start, $0.end) }, tools: story.tools))
+        }
+        let fleet = FleetStore.shared
+        return MCPTools.waits(sessions, now: now) { place in
+            switch place.kind {
+            case "here": return MachineMonitor.shared.history.samples("hour")
+            case "member":
+                guard let key = MeshStore.shared.state.keys[place.member] else { return nil }
+                return fleet.machineHistories[key]?.samples("hour")
+            default: return nil
+            }
+        }
     }
 
     /// Every list known, this machine's first; with `first`, the lists of the machine at that address before the
@@ -306,5 +411,159 @@ final class ToolServerStore {
                                     place: MCPTools.place(server, agentMachine: agentMachine, home: home, this: this, members: members))
         }
         return XRay.ToolPlaces(locate: locate, agent: MCPTools.place(MCPTools.Server(name: ""), agentMachine: agentMachine, home: home, this: this, members: members))
+    }
+}
+
+// MARK: - The Machine Room
+
+extension MCPTools {
+    /// The MCP servers on one machine of the campus, for the Machine Room: a workshop on that machine's plot.
+    struct Site: Codable, Equatable, Sendable {
+        struct Server: Codable, Equatable, Sendable {
+            var name: String
+            /// "port 18931", or the program the agent starts.
+            var detail = ""
+            /// The agents set up with it.
+            var agents: [String] = []
+            /// Its calls in the last hour, as the agents reporting to this machine timed them.
+            var runs = 0
+            var failed = 0
+            var seconds = 0.0
+            /// Calls an agent is waiting on now, and the plots of the machines those agents are on.
+            var running = 0
+            var from: [String] = []
+        }
+        /// The plot of the machine the servers run on.
+        var plot: String
+        var servers: [Server]
+
+        var running: Int { servers.map(\.running).reduce(0, +) }
+    }
+
+    /// One call of an MCP server's tool, placed on the campus.
+    struct Call: Equatable {
+        var server: String
+        /// The plot the server is on, and the plot of the agent's machine ("" when it isn't on the campus).
+        var plot: String
+        var from: String
+        /// Seconds since 1970; no end while the agent still waits.
+        var start: Double
+        var end: Double?
+        var ok = true
+    }
+
+    /// A call with no end after this long is taken as lost (the agent stopped), not as still running.
+    static let lostAfter: TimeInterval = 900
+
+    /// The calls among `events` (a session's `tool_start` and `tool_end`, oldest first) that `locate` puts on
+    /// the campus.
+    static func calls(_ events: [SavedReply], locate: (SavedReply) -> (server: String, plot: String, from: String)?) -> [Call] {
+        var open: [String: (index: Int, tool: String)] = [:]
+        var found: [Call] = []
+        for event in events {
+            let session = "\(event.agent)|\(event.session ?? "")|"
+            switch event.kind {
+            case "tool_start":
+                guard let place = locate(event) else { continue }
+                open[session + (event.callId ?? event.tool ?? "")] = (found.count, event.tool ?? "")
+                found.append(Call(server: place.server, plot: place.plot, from: place.from, start: event.time))
+            case "tool_end":
+                let key = session + (event.callId ?? event.tool ?? "")
+                guard let started = open.removeValue(forKey: key) else { continue }
+                found[started.index].end = max(event.time, found[started.index].start)
+                found[started.index].ok = event.ok != false
+            default: break
+            }
+        }
+        return found
+    }
+
+    /// The workshops of the campus: every server placed on one of its machines, with its calls of the last hour
+    /// and those running now. Servers keep the order they were listed in; plots the campus's.
+    static func sites(_ placed: [(server: Server, agent: String, plot: String)], calls: [Call], plots: [String],
+                      now: Date, window: TimeInterval = 3600) -> [Site] {
+        let now = now.timeIntervalSince1970, since = now - window
+        var sites: [Site] = []
+        for entry in placed where plots.contains(entry.plot) {
+            let index = sites.firstIndex { $0.plot == entry.plot } ?? {
+                sites.append(Site(plot: entry.plot, servers: []))
+                return sites.count - 1
+            }()
+            if let held = sites[index].servers.firstIndex(where: { $0.name == entry.server.name }) {
+                if !sites[index].servers[held].agents.contains(entry.agent) { sites[index].servers[held].agents.append(entry.agent) }
+                continue
+            }
+            let server = entry.server
+            let detail = server.local ? (server.command.isEmpty ? "a program the agent starts" : "\(server.command), started by the agent")
+                : server.port > 0 ? "port \(server.port)" : ""
+            sites[index].servers.append(Site.Server(name: server.name, detail: detail, agents: [entry.agent]))
+        }
+        for call in calls {
+            guard let site = sites.firstIndex(where: { $0.plot == call.plot }),
+                  let server = sites[site].servers.firstIndex(where: { $0.name == call.server }) else { continue }
+            if let end = call.end {
+                let seconds = min(end, now) - max(call.start, since)
+                guard seconds > 0 || (end >= since && end <= now) else { continue }
+                sites[site].servers[server].runs += 1
+                sites[site].servers[server].seconds += max(0, seconds)
+                if !call.ok { sites[site].servers[server].failed += 1 }
+            } else if now - call.start <= lostAfter, call.start <= now {
+                sites[site].servers[server].running += 1
+                if !call.from.isEmpty, !sites[site].servers[server].from.contains(call.from) { sites[site].servers[server].from.append(call.from) }
+            }
+        }
+        return sites.sorted { (plots.firstIndex(of: $0.plot) ?? 0) < (plots.firstIndex(of: $1.plot) ?? 0) }
+    }
+}
+
+extension ToolServerStore {
+    /// The plot of the campus a place is: this machine's, or a member's by the address it is connected under,
+    /// or else by its name.
+    func plot(of place: MCPTools.Place, in plots: [PlotState]) -> String? {
+        switch place.kind {
+        case "here": return plots.first?.id
+        case "member":
+            if let address = MeshStore.shared.state.keys[place.member], plots.contains(where: { $0.id == address }) { return address }
+            return CampusScene.helperPlot(place.machine, besides: plots.first?.id ?? "", in: plots)?.id
+        default: return nil
+        }
+    }
+
+    /// The workshops for the Machine Room. Worked out at most every five seconds, and not at all while no agent
+    /// has sent its servers.
+    func sites(plots: [PlotState], now: Date = Date()) -> [MCPTools.Site] {
+        let lists = all()
+        guard !lists.isEmpty, !plots.isEmpty else { return [] }
+        let ids = plots.map(\.id)
+        if let held = sitesHeld, held.plots == ids, abs(now.timeIntervalSince(held.at)) < 5 { return held.sites }
+        let (this, members) = machines
+        var placed: [(server: MCPTools.Server, agent: String, plot: String)] = []
+        for list in lists {
+            for server in list.servers {
+                let place = MCPTools.place(server, agentMachine: list.machine, home: list.home ?? "", this: this, members: members)
+                if let plot = plot(of: place, in: plots) { placed.append((server, list.agent, plot)) }
+            }
+        }
+        var found: [MCPTools.Site] = []
+        if !placed.isEmpty {
+            // This machine's agents' calls, from the newest back to an hour and a lost call's time ago.
+            let since = now.timeIntervalSince1970 - 3600 - MCPTools.lostAfter
+            let replies = AgentHistoryStore.shared.replies
+            var first = replies.count
+            while first > 0, replies[first - 1].time >= since { first -= 1 }
+            let events = replies[first...].filter { $0.kind == "tool_start" || $0.kind == "tool_end" }
+            var known: [String: XRay.ToolPlaces] = [:]
+            let calls = MCPTools.calls(events) { event in
+                let machine = event.machine ?? ""
+                let key = "\(event.agent)|\(machine)"
+                let places = known[key] ?? self.places(agent: event.agent, agentMachine: machine)
+                known[key] = places
+                guard let tool = event.tool, let located = places.locate(tool), let plot = self.plot(of: located.place, in: plots) else { return nil }
+                return (located.server, plot, self.plot(of: places.agent, in: plots) ?? "")
+            }
+            found = MCPTools.sites(placed, calls: calls, plots: ids, now: now)
+        }
+        sitesHeld = (ids, now, found)
+        return found
     }
 }

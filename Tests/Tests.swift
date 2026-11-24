@@ -31,6 +31,8 @@ enum Tests {
         remoteInstall()
         updates()
         toolHosts()
+        toolWaits()
+        toolRoom()
         systemFacts()
         kapitsaLog()
         sniffer()
