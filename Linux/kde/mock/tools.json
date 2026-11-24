@@ -11,7 +11,8 @@
    "command": "npx",
    "kind": "here",
    "machine": "forge",
-   "detail": "npx the agent starts on this machine"
+   "detail": "npx the agent starts on this machine",
+   "split": ""
   },
   {
    "name": "github",
@@ -23,7 +24,8 @@
    "command": "",
    "kind": "outside",
    "machine": "api.githubcopilot.com",
-   "detail": "api.githubcopilot.com:443 \u00b7 outside the mesh"
+   "detail": "api.githubcopilot.com:443 \u00b7 outside the mesh",
+   "split": ""
   },
   {
    "name": "search",
@@ -44,7 +46,8 @@
     "cpu": 97.0,
     "memoryGB": 0.41
    },
-   "detail": "on rack-2 \u00b7 node \u00b7 97% CPU \u00b7 420 MB"
+   "detail": "on rack-2 \u00b7 node \u00b7 97% CPU \u00b7 420 MB",
+   "split": "A call takes 6.1 s on average: 5.7 s in the server on rack-2, 400 ms on the way there and back."
   },
   {
    "name": "wiki",
@@ -63,7 +66,8 @@
     "cpu": 2.0,
     "memoryGB": 0.09
    },
-   "detail": "on this machine \u00b7 python3 \u00b7 2% CPU \u00b7 92 MB"
+   "detail": "on this machine \u00b7 python3 \u00b7 2% CPU \u00b7 92 MB",
+   "split": ""
   }
  ],
  "hosted": [],

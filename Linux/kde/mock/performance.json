@@ -5,7 +5,7 @@
  "rows": 3184,
  "batchedRows": 2900,
  "coverage": {"measured": 412, "timed": 96, "averaged": 2658, "inferred": 18, "unknown": 0},
- "proxyHint": "Most of these requests only have averaged timings, because their engine reports totals. To time each request, send your apps through Tokenmeter's proxy (Settings → Proxy) or install an agent reporter.",
+ "proxyHint": "Most of these requests only have averaged timings, because their engine reports totals. To time each request, send your apps through Tokenmeter's Engine Proxy (Settings → Engine Proxy) or install an agent reporter.",
  "all": {
   "name": "All",
   "requests": 3184,

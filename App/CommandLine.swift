@@ -16,7 +16,7 @@ import FoundationNetworking
 ///
 /// `--host <name>` asks another machine's Tokenmeter and `--port <n>` another port.
 enum CommandLineTool {
-    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "tools", "version", "--version", "help", "--help", "-h"]
+    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "tools", "mcp-wrap", "version", "--version", "help", "--help", "-h"]
 
     /// Whether these arguments are a command rather than a normal launch of the app.
     static func handles(_ arguments: [String]) -> Bool {
@@ -30,6 +30,7 @@ enum CommandLineTool {
       tps               tokens per second now, as a bare number
       metrics           the figures in the Prometheus text format
       mcp               an MCP server on standard input and output, for coding agents
+      mcp-wrap --name <server> -- <command…>   start an MCP server that is a local command and time its tool calls
       version           this Tokenmeter's version and what kind of machine it was built for
       mesh              the machines this one shares with, and the ones asking to join
       mesh allow <name>      let a machine that asks in      mesh not-now <name>   ask me later
@@ -49,6 +50,7 @@ enum CommandLineTool {
         let command = arguments[1]
         if ["help", "--help", "-h"].contains(command) { print(usage); return 0 }
         if ["version", "--version"].contains(command) { print(ServicePackage.line); return 0 }
+        if command == "mcp-wrap" { return MCPWrap.run(Array(arguments.dropFirst(2))) }
         var host = "127.0.0.1", port = StatusReport.defaultPort, json = false
         var index = 2
         var words: [String] = []
@@ -223,6 +225,7 @@ enum CommandLineTool {
             for server in servers {
                 let agents = (server["agents"] as? [String] ?? []).joined(separator: ", ")
                 lines.append("  \(server["name"] as? String ?? "")  \(server["detail"] as? String ?? "")\(agents.isEmpty ? "" : "  (\(agents))")")
+                if let split = server["split"] as? String, !split.isEmpty { lines.append("      \(split)") }
             }
         }
         if !hosted.isEmpty {

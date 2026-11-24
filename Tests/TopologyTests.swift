@@ -53,11 +53,11 @@ extension Tests {
         equal(edge("client|here|codex", llama)?.grade, "reported", "an agent's report is a reported line")
         equal(edge("client|here|codex", llama)?.requests, 2, "counting the last day only")
         expect(node("client|here|pi") == nil, "an agent seen two days ago isn't drawn")
-        equal(edge("client|here|Zed", "proxy|here|9099")?.label, "timed", "the proxy times its clients")
-        equal(edge("proxy|here|9099", omlx)?.grade, "timed", "a proxy that passed requests on is timed")
+        equal(edge("client|here|Zed", "proxy|here|9099")?.label, "timed", "the Engine Proxy times its clients")
+        equal(edge("proxy|here|9099", omlx)?.grade, "timed", "an Engine Proxy that passed requests on is timed")
         equal(edge("proxy|here|9100", vllm)?.grade, "declared", "a route with no traffic is only declared")
         equal(edge("client|here|open-webui", llama)?.label, "named by the engine", "a client the engine named")
-        expect(edge("client|here|Zed", llama) == nil, "a request the proxy timed isn't drawn twice")
+        expect(edge("client|here|Zed", llama) == nil, "a request the Engine Proxy timed isn't drawn twice")
         equal(edge("client|studio.local|codex", "engine|studio.local|localhost:8000")?.grade, "reported",
               "a connected machine's agent goes to that machine's engine, not this one's")
         expect(edge("client|studio.local|codex", omlx) == nil, "never across machines by port alone")
@@ -78,7 +78,7 @@ extension Tests {
         both.replies = (0..<2).map { SavedReply(time: now.timeIntervalSince1970 - Double($0), agent: "codex", server: "http://127.0.0.1:9099/v1", model: "gemma-3") }
         let twice = Topology.map([both], now: now)
         equal(twice.edges.first { $0.from == "client|here|codex" }?.requests, 3, "the larger count, not the sum")
-        equal(twice.edges.filter { $0.from == "client|here|codex" }.count, 1, "one line, to the proxy")
+        equal(twice.edges.filter { $0.from == "client|here|codex" }.count, 1, "one line, to the Engine Proxy")
         equal(twice.nodes.first { $0.id == "client|here|codex" }?.detail, "3 requests", "and the client says the same")
 
         // An agent on the Mac mini that calls the Studio's oMLX by a name of the Studio's, straight or through a
@@ -92,8 +92,8 @@ extension Tests {
         let split = Topology.map([mini, macStudio], now: now)
         let studioEngine = "engine|studio.local|localhost:8000"
         equal(split.edges.first { $0.from == "client|here|oh-my-pi" }?.to, studioEngine, "an agent here to the Studio's engine by its name")
-        equal(split.edges.first { $0.from == "proxy|here|9099" }?.to, studioEngine, "the proxy here to the Studio's engine by its mesh address")
-        equal(split.edges.first { $0.from == "client|here|pi" }?.to, "proxy|here|9099", "an agent through the proxy goes to the proxy")
+        equal(split.edges.first { $0.from == "proxy|here|9099" }?.to, studioEngine, "the Engine Proxy here to the Studio's engine by its mesh address")
+        equal(split.edges.first { $0.from == "client|here|pi" }?.to, "proxy|here|9099", "an agent through the Engine Proxy goes to the Engine Proxy")
         // Seen from the Studio: the mini's agent named the Studio, which is this machine.
         var studioHere = Topology.Machine(id: "here", name: "Mac-Studio", servers: [server("oMLX", model: "qwen3", port: 8000)])
         studioHere.replies = []

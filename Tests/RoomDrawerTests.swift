@@ -82,7 +82,7 @@ extension Tests {
         expect(section(ollama, "activity").note.contains("no desks"), "and the activity section says why")
         equal(row(section(ollama, "activity"), "Answering")?.text, "—", "with no request count")
         equal(row(section(ollama, "telemetry"), "Requests being answered")?.pill, "Not supported", "because it never says")
-        expect(row(section(ollama, "telemetry"), "Requests being answered")?.detail.contains("proxy") == true,
+        expect(row(section(ollama, "telemetry"), "Requests being answered")?.detail.contains("Engine Proxy") == true,
                "and the way to get it anyway is named")
 
         // MARK: A building that isn't running: nothing is claimed about it.

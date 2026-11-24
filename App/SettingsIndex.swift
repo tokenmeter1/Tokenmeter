@@ -12,7 +12,7 @@ enum SettingsIndex {
             case .general: return "General"
             case .alerts: return "Alerts"
             case .machines: return "Network"
-            case .proxy: return "Proxy"
+            case .proxy: return "Proxies"
             case .gizmo: return "Gizmo"
             case .about: return "About"
             }
@@ -68,7 +68,8 @@ enum SettingsIndex {
         add("alerts", .alerts, "Alerts", "notifications notify server stops memory pressure swap hot throttles disk full machine offline insights forecasts")
         add("status", .machines, "Status Endpoint", "keep this machine to itself metrics prometheus json let other machines read address port network")
         add("machines", .machines, "Other Machines", "add machine fleet remote computer mesh page")
-        add("proxy", .proxy, "Proxy", "clients docker vm port forward listen open to network")
+        add("proxy", .proxy, "Engine Proxy", "proxy clients docker vm port forward listen open to network inference model requests")
+        add("mcpProxy", .proxy, "MCP Proxy", "proxy mcp server tool calls agent time wrap mcp-wrap local command")
         add("gizmo", .gizmo, "Gizmo Rewards", "star economy stars blue purple gold level recalibrate")
         add("humor", .gizmo, "Gizmo's Humor", "personality sarcastic wholesome unhinged corporate rotate")
         add("gizmoNotify", .gizmo, "Notify Me of Trophies, Levels and Evolutions", "gizmo notifications")

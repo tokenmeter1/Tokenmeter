@@ -168,10 +168,7 @@ struct MeshPage: View {
                         Circle().fill(member.online ? Tone.green : Color.secondary.opacity(0.5)).frame(width: 8, height: 8)
                         Text(member.name)
                         Spacer(minLength: 8)
-                        Text(detail((member.me ? ["this Mac", "Tokenmeter " + member.version]
-                                              : [member.online ? (member.via.map { "through " + $0 } ?? "online") : "not answering", member.address,
-                                                 "Tokenmeter " + member.version]
-                                    + ((member.tools ?? []).isEmpty ? [] : ["hosts tools: " + (member.tools ?? []).joined(separator: ", ")])))
+                        Text(memberDetail(member))
                             .font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
                         if !member.me {
                             Button { decide("remove", member.id) } label: { Image(systemName: "minus.circle") }
@@ -337,6 +334,22 @@ struct MeshPage: View {
     }
 
     private var typed: String { newMachine.trimmingCharacters(in: .whitespaces) }
+
+    /// A member's second line: where it is, its version and the MCP servers on it.
+    private func memberDetail(_ member: Answer.Member) -> String {
+        var parts: [String] = []
+        if member.me {
+            parts.append("this Mac")
+        } else {
+            let through: String = member.via.map { "through " + $0 } ?? "online"
+            parts.append(member.online ? through : "not answering")
+            parts.append(member.address)
+        }
+        parts.append("Tokenmeter " + member.version)
+        let tools: [String] = member.tools ?? []
+        if !tools.isEmpty { parts.append("hosts tools: " + tools.joined(separator: ", ")) }
+        return detail(parts)
+    }
 
     private func detail(_ parts: [String]) -> String {
         parts.filter { !$0.isEmpty && $0 != "Tokenmeter " }.joined(separator: " · ")

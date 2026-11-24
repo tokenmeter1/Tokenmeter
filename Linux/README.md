@@ -14,7 +14,7 @@ How to install and use it is in the wiki: [Install on Linux](../docs/wiki/Instal
 | `Endpoints.swift` | The routes behind the app's Settings, Performance, Usage and Gizmo pages |
 | `MonitorRoutes.swift` | The routes behind the Monitor's details, chart history and card order, "That's Like Reading" and other machines |
 | `ServerRoutes.swift` | The routes behind the Servers section: the list of machines and each one's page |
-| `Sockets.swift` | Plain-socket listener and connection (the proxy's client side), and desktop notifications |
+| `Sockets.swift` | Plain-socket listener and connection (the Engine Proxy's client side), and desktop notifications |
 | `kde/ui` | The pages, in plain Qt Quick, shared by the app and the widget |
 | `kde/app` | The app's window |
 | `kde/plasmoid` | The Plasma 6 widget; `install.sh` copies `kde/ui` into it as `contents/ui/shared` |

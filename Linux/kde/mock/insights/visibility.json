@@ -311,7 +311,7 @@
  ],
  "unlocks": [
   {
-   "step": "Send its requests through Tokenmeter's proxy on studio.",
+   "step": "Send its requests through Tokenmeter's Engine Proxy on studio.",
    "gain": "Times request activity, throughput and latency from outside the engine.",
    "enables": "Unlocks up to 8 figures",
    "weight": 8,

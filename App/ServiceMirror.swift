@@ -176,6 +176,7 @@ enum ServiceMirror {
             part("ledger") { RequestLedger.shared },
             part("requests") { RequestLogStore.shared },
             part("proxies") { ProxyStore.shared },
+            part("mcp-proxies") { MCPProxyStore.shared },
             part("reports") { AgentReportStore.shared },
             part("elsewhere") { ElsewhereStore.shared },
             part("replies") { AgentHistoryStore.shared },

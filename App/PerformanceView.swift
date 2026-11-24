@@ -262,7 +262,7 @@ struct EvidenceCard: View {
                 }
                 Spacer(minLength: 0)
             }
-            Text("Measured: the engine reported the request's own times. Timed: Tokenmeter's proxy or a coding agent clocked it. Averaged: the engine reports totals, so requests that finished between two readings share them. Inferred: worked out from the prompt time.")
+            Text("Measured: the engine reported the request's own times. Timed: Tokenmeter's Engine Proxy or a coding agent clocked it. Averaged: the engine reports totals, so requests that finished between two readings share them. Inferred: worked out from the prompt time.")
                 .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if coverage.needsProxyHint {
                 Text(EvidenceCoverage.proxyHint).font(.sized(.caption)).fixedSize(horizontal: false, vertical: true)

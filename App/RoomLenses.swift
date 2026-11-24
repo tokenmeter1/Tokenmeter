@@ -149,7 +149,7 @@ struct RoomMeasures: Encodable, Equatable {
                             tip: "\(entry.name): requests on a connected machine are timed on that machine.")
             }
             return none(facility.id, entry.name, "none timed",
-                        tip: "\(entry.name): no request was timed in the last hour. Tokenmeter times a request when the engine lists it, or when it goes through the proxy.")
+                        tip: "\(entry.name): no request was timed in the last hour. Tokenmeter times a request when the engine lists it, or when it goes through the Engine Proxy.")
         }
 
         // Memory.

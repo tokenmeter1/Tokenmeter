@@ -200,7 +200,7 @@ Flickable {
                     Layout.fillWidth: true; big: false
                     visible: page.list !== null && (page.list.requests || []).length === 0 && page.search === ""
                     backend: page.backend; name: "dig"
-                    fallbackText: "No request with its own timings finished in this time. Engines that report totals only (oMLX, vLLM, llama.cpp) get one when you send your apps through Tokenmeter's proxy."
+                    fallbackText: "No request with its own timings finished in this time. Engines that report totals only (oMLX, vLLM, llama.cpp) get one when you send your apps through Tokenmeter's Engine Proxy."
                 }
                 RowLayout {
                     Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8; spacing: 12
@@ -454,7 +454,7 @@ Flickable {
                 }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.55)
-                    text: "Measured: the engine reported it for this request. Timed: Tokenmeter's proxy or a coding agent clocked it. Averaged: the engine's totals, shared over the requests that finished together. Inferred: worked out from other figures, such as what was going on at the time. Causes rank by seconds, with inferred ones weighed lower."
+                    text: "Measured: the engine reported it for this request. Timed: Tokenmeter's Engine Proxy or a coding agent clocked it. Averaged: the engine's totals, shared over the requests that finished together. Inferred: worked out from other figures, such as what was going on at the time. Causes rank by seconds, with inferred ones weighed lower."
                 }
             }
         }

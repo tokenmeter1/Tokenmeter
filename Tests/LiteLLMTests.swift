@@ -14,7 +14,7 @@ extension Tests {
         ] as [[String: Any]]]
         let deployments = LiteLLMEngine.deployments(info, proxyHost: "192.168.1.20")
         equal(deployments.map(\.id), ["dep-a", "dep-b", "dep-c"], "every deployment, in order")
-        equal(deployments[0].upstream?.host, "192.168.1.20", "loopback api_base is the proxy's own machine")
+        equal(deployments[0].upstream?.host, "192.168.1.20", "loopback api_base is the Engine Proxy's own machine")
         equal(deployments[0].upstream?.port, 8000, "upstream port")
         equal(deployments[1].upstream?.host, "10.0.0.5", "remote api_base kept")
         expect(deployments[2].upstream == nil, "a cloud model has no api_base")

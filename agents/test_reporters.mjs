@@ -120,6 +120,52 @@ test("DeepSeek Harness: a turn with one request and one tool", () => {
   assert.deepEqual([of("task_end")[0].ok, of("task_end")[0].stop, of("task_end")[0].error], [false, "error", "boom"]);
 });
 
+test("DeepSeek Harness: the MCP servers of the profiles' patches, sent once", () => {
+  const patch = `
+insert:
+  - id: tokenmeter
+    name: ~/.dsh/tokenmeter/tokenmeter.mjs
+  - id: mcp-github
+    name: '@deepseek-ai/dsh-mcp-client'
+    config:
+      serverName: github   # the reference server
+      transport: stdio
+      command: /usr/local/bin/npx
+      args:
+        - '-y'
+        - '@modelcontextprotocol/server-github'
+      env:
+        GITHUB_TOKEN: SECRET-TOKEN
+  - id: mcp-search
+    name: "@deepseek-ai/dsh-mcp-client"
+    config:
+      serverName: search
+      transport: streamable-http
+      url: https://mcp-box.local:8931/mcp?key=SECRET-KEY
+      headers:
+        x-api-key: SECRET-HEADER
+        url: http://not-the-server.example/
+  - id: other
+    name: some-other-plugin
+    config:
+      serverName: not-mcp
+      url: http://127.0.0.1:1/
+`;
+  const servers = deepseek.mcpServers([patch, "[]"]);
+  assert.deepEqual(servers, [{ name: "github", command: "npx" }, { name: "search", host: "mcp-box.local", port: 8931 }]);
+  assert.ok(!JSON.stringify(servers).includes("SECRET"), "nothing else of an entry is taken");
+  const { send, of } = collector();
+  const reports = deepseek.reporter("/repo", send, () => [patch]);
+  reports.event("s", { type: "turn/start", time: 1000, data: {} });
+  reports.event("s", { type: "turn/start", time: 2000, data: {} });
+  assert.equal(of("mcp_servers").length, 1, "the list goes out once");
+  assert.deepEqual(of("mcp_servers")[0].servers, servers);
+  assert.equal(of("task_start").length, 2);
+  const none = collector();
+  deepseek.reporter("/repo", none.send, () => []).event("s", { type: "turn/start", time: 1000, data: {} });
+  assert.equal(none.of("mcp_servers").length, 0, "none set up, none sent");
+});
+
 test("DeepSeek Harness: the plugin hooks into dsh and passes headers on", () => {
   const handlers = {};
   deepseek.apply({ on: (name, handler) => (handlers[name] = handler) });

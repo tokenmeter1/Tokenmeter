@@ -106,7 +106,7 @@ The **Activity** tab shows the same state as one lane per model.
 
 ![The Activity lens](docs/images/linux-machine-room-activity.png)
 
-The **Topology** tab is who talks to what, as observed in the last day: clients, proxies, engines and models, each line saying how it is known. Nothing is drawn only because two things share a machine.
+The **Topology** tab is who talks to what, as observed in the last day: clients, Engine Proxies, engines and models, each line saying how it is known. Nothing is drawn only because two things share a machine.
 
 ![The Topology lens](docs/images/linux-machine-room-topology.png)
 
@@ -173,6 +173,8 @@ The **Agents** page lists the coding agents on this computer, connects one with 
 
 A coding agent can report every request it makes, so Tokenmeter knows which agent asked, how long the first token took, and the agent's tasks, tools, retries and compaction for the Sessions page. Reporters are included for **oh-my-pi, Claude Code, Codex, GitHub Copilot CLI, Mistral Vibe, Pi, OpenCode, OpenClaw, Hermes Agent and DeepSeek Harness**, and any other agent or script can report in the same format. [What each one sends →](docs/wiki/Coding-Agents.md)
 
+With **Time Through the MCP Proxy** next to a server there, Tokenmeter stands between an agent and that MCP server: it passes everything on unchanged and times each tool call, with its size and whether it failed, for any agent, and never keeps arguments or results. See [the MCP Proxy](docs/wiki/MCP-Proxy.md).
+
 Your agents can ask it too: Tokenmeter is an [MCP server](docs/wiki/MCP-Server.md) that tells an agent which server is free, why one is slow, what Insights noticed, and what its last session cost in time and energy.
 
 ## Install
@@ -209,7 +211,7 @@ The [wiki](docs/wiki/Home.md) has everything else:
 - [Install on macOS](docs/wiki/Install-macOS.md) and [on Linux](docs/wiki/Install-Linux.md), and [uninstalling](docs/wiki/Uninstall.md)
 - [What each page shows](docs/wiki/Features.md): Monitor, [Insights](docs/wiki/Features.md#insights), Servers, [Why Is It Slow?](docs/wiki/Features.md#why-is-it-slow) and [Dig Deeper](docs/wiki/Features.md#dig-deeper), Usage, Performance, [Sessions](docs/wiki/Features.md#sessions), [Tuning Lab](docs/wiki/Features.md#tuning-lab), [Machine Room](docs/wiki/Features.md#machine-room)
 - [Engines](docs/wiki/Engines.md): supported servers, adding one by hand, servers on other machines
-- How-tos: [the mesh](docs/wiki/Mesh.md), [status endpoint and command line](docs/wiki/Status-Endpoint.md), [proxy mode](docs/wiki/Proxy-Mode.md), [alerts](docs/wiki/Alerts.md), [coding agents](docs/wiki/Coding-Agents.md), [MCP server for agents](docs/wiki/MCP-Server.md), [Gizmo](docs/wiki/Gizmo.md), [power readings](docs/wiki/Power.md)
+- How-tos: [the mesh](docs/wiki/Mesh.md), [status endpoint and command line](docs/wiki/Status-Endpoint.md), [the Engine Proxy](docs/wiki/Proxy-Mode.md), [the MCP Proxy](docs/wiki/MCP-Proxy.md), [alerts](docs/wiki/Alerts.md), [coding agents](docs/wiki/Coding-Agents.md), [MCP server for agents](docs/wiki/MCP-Server.md), [Gizmo](docs/wiki/Gizmo.md), [power readings](docs/wiki/Power.md)
 - [Troubleshooting](docs/wiki/Troubleshooting.md) and [building from source](docs/wiki/Development.md)
 
 ## Privacy

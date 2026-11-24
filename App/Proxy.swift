@@ -141,13 +141,13 @@ final class ProxyStore: ObservableObject {
             return ServiceMirror.change("POST", "/proxies", json: ["listenPort": listenPort, "target": target, "network": network], refresh: ["proxies"])
         }
         guard (1024...65535).contains(listenPort) else { return "The port to listen on must be between 1024 and 65535." }
-        guard !routes.contains(where: { $0.listenPort == listenPort }) else { return "Port \(listenPort) already has a proxy." }
+        guard !routes.contains(where: { $0.listenPort == listenPort }) else { return "Port \(listenPort) already has an Engine Proxy." }
         let target = target.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "http://", with: "")
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard let colon = target.lastIndex(of: ":"), let port = Int(target[target.index(after: colon)...]), (1...65535).contains(port),
               !target[..<colon].isEmpty else { return "The server is written as host:port, such as 127.0.0.1:8080." }
         let host = String(target[..<colon])
-        guard !(LocalHost.isThisMac(host) && port == listenPort) else { return "A proxy can't pass requests on to itself." }
+        guard !(LocalHost.isThisMac(host) && port == listenPort) else { return "An Engine Proxy can't pass requests on to itself." }
         let route = ProxyRoute(listenPort: listenPort, host: host, port: port, network: network)
         routes.append(route)
         save()
@@ -197,9 +197,9 @@ final class ProxyStore: ObservableObject {
         if ServiceLink.isClient {
             return ServiceMirror.change("POST", "/proxies/port", json: ["id": id.uuidString, "listenPort": listenPort], refresh: ["proxies"])
         }
-        guard let index = routes.firstIndex(where: { $0.id == id }) else { return "That proxy is gone." }
+        guard let index = routes.firstIndex(where: { $0.id == id }) else { return "That Engine Proxy is gone." }
         guard (1024...65535).contains(listenPort) else { return "The port to listen on must be between 1024 and 65535." }
-        guard !routes.contains(where: { $0.listenPort == listenPort && $0.id != id }) else { return "Port \(String(listenPort)) already has a proxy." }
+        guard !routes.contains(where: { $0.listenPort == listenPort && $0.id != id }) else { return "Port \(String(listenPort)) already has an Engine Proxy." }
         stop(id)
         routes[index].listenPort = listenPort
         save()
@@ -210,7 +210,7 @@ final class ProxyStore: ObservableObject {
     /// Notes why a route couldn't listen, naming the program on its port and a free one to use instead.
     private func failed(_ route: ProxyRoute, _ error: Error) {
         let others = Set(routes.map(\.listenPort))
-        problems[route.id] = PortCheck.problem(port: route.listenPort, error: error, what: "the proxy", network: route.network, avoiding: others)
+        problems[route.id] = PortCheck.problem(port: route.listenPort, error: error, what: "the Engine Proxy", network: route.network, avoiding: others)
     }
 
     private func stop(_ id: UUID) {
@@ -269,6 +269,9 @@ final class ProxyStore: ObservableObject {
         @unknown default: return nil
         }
     }
+
+    /// The same for the MCP Proxy's listeners.
+    nonisolated static func lets(in endpoint: NWEndpoint) -> Bool { allows(endpoint) }
 
     /// Whether a connection's far end is one `ProxyRoute.allowsPeer` lets in.
     nonisolated private static func allows(_ endpoint: NWEndpoint) -> Bool {
@@ -345,10 +348,23 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
     private var path = ""
     private var status = 0
     private var continued = false
+    /// Set for an MCP Proxy's exchange: the route, what is read off it, and the session it belongs to.
+    private let mcp: MCPRoute?
+    private var tools = MCPSniffer()
+    private var eventStream = false
+    private var mcpSession = ""
 
     init(client: any ProxyClient, route: ProxyRoute) {
         self.client = client
         self.route = route
+        mcp = nil
+    }
+
+    /// An exchange of an MCP Proxy: the same passing on, with the tool calls read off it instead of the tokens.
+    init(client: any ProxyClient, mcp route: MCPRoute) {
+        self.client = client
+        self.route = route.passing
+        mcp = route
     }
 
     // MARK: The request
@@ -369,10 +385,10 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
             }
             func header(_ name: String) -> String? { headers.first { $0.name.lowercased() == name }?.value }
             if header("transfer-encoding")?.lowercased().contains("chunked") == true {
-                return fail(411, "Tokenmeter's proxy needs a Content-Length on the request.")
+                return fail(411, "Tokenmeter's Engine Proxy needs a Content-Length on the request.")
             }
             let length = Int(header("content-length") ?? "") ?? 0
-            guard length <= Self.bodyLimit else { return fail(413, "The request is larger than Tokenmeter's proxy passes on.") }
+            guard length <= Self.bodyLimit else { return fail(413, "The request is larger than Tokenmeter's Engine Proxy passes on.") }
             let body = buffer[end.upperBound...]
             if body.count < length {
                 if failed || ended { return client.cancel() }
@@ -391,7 +407,7 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
 
     private func forward(method: String, target: String, headers: [(name: String, value: String)], body: Data) {
         let host = route.host.contains(":") && !route.host.hasPrefix("[") ? "[\(route.host)]" : route.host
-        guard let url = URL(string: "http://\(host):\(route.port)\(target)") else { return fail(400, "Bad request.") }
+        guard let url = URL(string: "\(mcp?.scheme ?? "http")://\(host):\(route.port)\(target)") else { return fail(400, "Bad request.") }
         path = target
         var request = URLRequest(url: url)
         request.httpMethod = method
@@ -402,11 +418,17 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
         }
         if !body.isEmpty { request.httpBody = body }
         clientName = ProxySniffer.client(headers: named)
-        sniffer.read(request: body)
+        if mcp != nil {
+            mcpSession = named["mcp-session-id"] ?? ""
+            if method == "POST" { tools.read(request: body) }
+        } else {
+            sniffer.read(request: body)
+        }
 
         let configuration = URLSessionConfiguration.ephemeral
         // A model can think for a long time before its first token, and write for longer.
-        configuration.timeoutIntervalForRequest = 1800
+        // An MCP server's stream to the client can stay quiet for as long as the session lasts.
+        configuration.timeoutIntervalForRequest = mcp == nil ? 1800 : 86_400
         configuration.timeoutIntervalForResource = 86_400
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil
@@ -433,6 +455,10 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         guard let response = response as? HTTPURLResponse else { return completionHandler(.cancel) }
         status = response.statusCode
+        if mcp != nil {
+            eventStream = (response.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased().contains("text/event-stream")
+            if mcpSession.isEmpty { mcpSession = response.value(forHTTPHeaderField: "Mcp-Session-Id") ?? "" }
+        }
         var head = "HTTP/1.1 \(response.statusCode) \(HTTPURLResponse.localizedString(forStatusCode: response.statusCode).capitalized)\r\n"
         for (name, value) in response.allHeaderFields {
             guard let name = name as? String, let value = value as? String else { continue }
@@ -449,7 +475,13 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard !data.isEmpty else { return }
         if firstByte == nil { firstByte = Date() }
-        sniffer.read(response: data)
+        if mcp != nil {
+            tools.read(response: data, eventStream: eventStream)
+            // A stream can carry many answers before it ends: each call is handed on as it finishes.
+            if eventStream { passOn() }
+        } else {
+            sniffer.read(response: data)
+        }
         var chunk = Data("\(String(data.count, radix: 16))\r\n".utf8)
         chunk.append(data)
         chunk.append(Data("\r\n".utf8))
@@ -466,8 +498,22 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
             let cancelled = (error as? URLError)?.code == .cancelled
             if cancelled { client.cancel() } else { fail(502, "No answer from \(route.target): \(error?.localizedDescription ?? "the connection closed").") }
         }
+        if mcp != nil {
+            tools.endResponse()
+            tools.finish()
+            return passOn(ended: true)
+        }
         sniffer.finish()
         note()
+    }
+
+    /// Hands the MCP Proxy the calls that finished, and with the exchange's end the client's name from a handshake.
+    private func passOn(ended: Bool = false) {
+        guard let mcp else { return }
+        let calls = tools.take()
+        guard ended || !calls.isEmpty else { return }
+        let named = tools.client, session = mcpSession, fallback = clientName == DayUsage.unidentified ? "" : clientName
+        Task { @MainActor in MCPProxyStore.shared.passed(calls, route: mcp.id, client: named, session: session, fallback: fallback) }
     }
 
     /// Answers the client with an error of the proxy's own, in the shape OpenAI clients expect.

@@ -199,7 +199,7 @@ struct DigReportView: View {
                 notes("Ruled out", report.ruledOut)
                 notes("Can't tell", report.cantTell)
             }
-            Text("Measured: the engine reported it for this request. Timed: Tokenmeter's proxy or a coding agent clocked it. Averaged: the engine's totals, shared over the requests that finished together. Inferred: worked out from other figures, such as what was going on at the time. Causes rank by seconds, with inferred ones weighed lower.")
+            Text("Measured: the engine reported it for this request. Timed: Tokenmeter's Engine Proxy or a coding agent clocked it. Averaged: the engine's totals, shared over the requests that finished together. Inferred: worked out from other figures, such as what was going on at the time. Causes rank by seconds, with inferred ones weighed lower.")
                 .font(.sized(.caption2)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

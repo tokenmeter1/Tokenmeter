@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// An empty page's card: what would fill the page and the buttons that lead there (`EmptyPages`). The buttons do
-/// the command palette's actions, so Connect an Agent opens the Agents page's sheet and Set Up a Proxy opens
+/// the command palette's actions, so Connect an Agent opens the Agents page's sheet and Set Up an Engine Proxy opens
 /// Settings at the proxy.
 struct EmptyPageView: View {
     let page: EmptyPages.Page

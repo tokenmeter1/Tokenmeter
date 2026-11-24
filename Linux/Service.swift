@@ -147,6 +147,7 @@ enum TokenmeterService {
         EngineMonitor.shared.start()
         AlertCenter.shared.start()
         ProxyStore.shared.start()
+        MCPProxyStore.shared.start()
         AgentReportStore.shared.start()
         FleetStore.shared.start()
         // The mesh: this service's place among the other Tokenmeter services, kept from here on.

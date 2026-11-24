@@ -36,7 +36,7 @@
    "id": "agent",
    "section": "Who is calling",
    "title": "See who is calling them",
-   "detail": "Sessions and client names stay empty until an agent reports or requests pass through a proxy",
+   "detail": "Sessions and client names stay empty until an agent reports or requests pass through an Engine Proxy",
    "done": false,
    "button": "Connect an Agent",
    "action": "connect-agent",

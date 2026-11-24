@@ -154,7 +154,7 @@ extension Tests {
               ["studio.local", "mac-studio", "mac-studio.local", "192.168.1.20", "fd00::5"], "every name and address, once, lowercased")
         equal(FleetStore.hostNames(address: "10.0.0.4", name: "fedora.local", mesh: []), ["10.0.0.4", "fedora.local"], "no .local.local")
         let routes = [ProxyRoute(listenPort: 9099, host: "Studio.local", port: 8000), ProxyRoute(listenPort: 9100, host: "127.0.0.1", port: 8080)]
-        equal(FleetStore.throughProxy("localhost:9099", routes: routes), "studio.local:8000", "a proxy port is the server behind it")
+        equal(FleetStore.throughProxy("localhost:9099", routes: routes), "studio.local:8000", "an Engine Proxy port is the server behind it")
         equal(FleetStore.throughProxy("localhost:9100", routes: routes), "localhost:8080", "behind a proxy on the same machine")
         equal(FleetStore.throughProxy("localhost:8000", routes: routes), "localhost:8000", "any other port stays")
         equal(FleetStore.throughProxy("studio.local:9099", routes: routes), "studio.local:9099", "another machine's port stays")

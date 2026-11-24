@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// The Machine Room: an isometric campus. A plot is a machine, with a tower that is the machine itself; a
 /// building is one model on one engine. What there is to draw comes from `CampusScene`, which decides which

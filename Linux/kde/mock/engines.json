@@ -182,7 +182,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "llama.cpp doesn't time the first token. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "llama.cpp doesn't time the first token. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -194,7 +194,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "llama.cpp doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "llama.cpp doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -227,7 +227,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "Ollama reports no speed. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "Ollama reports no speed. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -239,7 +239,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "Ollama reports no speed. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "Ollama reports no speed. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -251,7 +251,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "Ollama's /api/ps lists the models in memory, not the requests on them. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "Ollama's /api/ps lists the models in memory, not the requests on them. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -299,7 +299,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "Ollama keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "Ollama keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -311,7 +311,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "Ollama keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "Ollama keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -359,7 +359,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "Ollama doesn't time the first token. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "Ollama doesn't time the first token. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -371,7 +371,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "Ollama doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "Ollama doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -957,7 +957,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "LM Studio reports no speed. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "LM Studio reports no speed. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -969,7 +969,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "LM Studio reports no speed. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "LM Studio reports no speed. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -981,7 +981,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "LM Studio reports the loaded models, not the requests on them. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "LM Studio reports the loaded models, not the requests on them. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -1029,7 +1029,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "LM Studio keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "LM Studio keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -1041,7 +1041,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "LM Studio keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "LM Studio keeps no token counter. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -1089,7 +1089,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "LM Studio doesn't time the first token. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "LM Studio doesn't time the first token. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -1101,7 +1101,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "LM Studio doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "LM Studio doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -1278,7 +1278,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "Lemonade doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "Lemonade doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -1641,7 +1641,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "NInfer doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "NInfer doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },
@@ -2884,7 +2884,7 @@
        "state": "notSupported"
       },
       "grade": "unknown",
-      "method": "Splash doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+      "method": "Splash doesn't time whole requests. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
       "source": ""
      }
     },

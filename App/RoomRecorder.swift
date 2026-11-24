@@ -349,7 +349,7 @@ final class RoomRecorder: ObservableObject {
     /// everything as one JSON object, written whole every five minutes: encoding two days of two machines'
     /// frames at once briefly took hundreds of megabytes.
     nonisolated static var borrowedURL: URL { AppPaths.support.appendingPathComponent("room-borrowed.jsonl") }
-    /// Where versions before 0.8.6 kept them; read once and then replaced by `borrowedURL`.
+    /// Where versions before 0.8.8 kept them; read once and then replaced by `borrowedURL`.
     nonisolated static var oldBorrowedURL: URL { AppPaths.support.appendingPathComponent("room-borrowed.json") }
 
     /// A line of the file.

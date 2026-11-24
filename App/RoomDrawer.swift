@@ -320,7 +320,7 @@ enum RoomDrawers {
         var section = DrawerSection(id: "requests", title: "Recent requests")
         let rows = mine(facility, requests, since: now.addingTimeInterval(-86_400)).suffix(mostRequests).reversed()
         section.empty = facility.machineID == "here"
-            ? "Nothing in the last day. An engine that lists its finished requests fills this; for one that doesn't, Tokenmeter's proxy can."
+            ? "Nothing in the last day. An engine that lists its finished requests fills this; for one that doesn't, Tokenmeter's Engine Proxy can."
             : "Requests on a connected machine are listed on that machine."
         section.rows = rows.map { request in
             var parts: [String] = []

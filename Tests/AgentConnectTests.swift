@@ -17,9 +17,9 @@ extension Tests {
         address = AgentConnect.address(place: .docker, port: 8000, reach: .loopback, proxyPort: nil, proxyOpen: false, addresses: lan, mac: false)
         expect(address.needsProxy && address.url.isEmpty, "a model that answers this computer only can't be reached from a container")
         address = AgentConnect.address(place: .docker, port: 8000, reach: .loopback, proxyPort: 8001, proxyOpen: false, addresses: lan, mac: false)
-        expect(address.needsProxy, "nor through a proxy that answers this computer only")
+        expect(address.needsProxy, "nor through an Engine Proxy that answers this computer only")
         address = AgentConnect.address(place: .docker, port: 8000, reach: .loopback, proxyPort: 8001, proxyOpen: true, addresses: lan, mac: false)
-        equal(address.url, "http://172.17.0.1:8001/v1", "through a proxy open to guests, it can")
+        equal(address.url, "http://172.17.0.1:8001/v1", "through an Engine Proxy open to guests, it can")
 
         address = AgentConnect.address(place: .remote, port: 8000, reach: .all, proxyPort: nil, proxyOpen: false, addresses: lan, mac: false)
         equal(address.url, "http://192.168.1.30:8000/v1", "another computer calls this one's network address")
@@ -33,7 +33,7 @@ extension Tests {
               "the first grey check gets the hint")
         checks = AgentConnect.checks(place: .docker, agentTitle: "oh-my-pi", port: 8000, reached: true, peer: (address: "172.17.0.2", time: now.addingTimeInterval(-12)),
                                      reporterInstalled: false, hello: (machine: "dev-box", time: now.addingTimeInterval(-60)), named: nil, now: now)
-        equal(checks[0].detail, "from 172.17.0.2 · 12 seconds ago", "through the proxy, where it came from")
+        equal(checks[0].detail, "from 172.17.0.2 · 12 seconds ago", "through the Engine Proxy, where it came from")
         equal(checks[1].detail, "it said hello as \"dev-box\" · 1 minute ago", "the reporter's hello")
         expect(!checks[2].done, "no named request yet")
         equal(AgentConnect.hint(place: .docker, checks: checks)?.title, "Reporter installed but no named request?", "so the hint moves on")
