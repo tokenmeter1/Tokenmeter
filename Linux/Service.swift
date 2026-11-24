@@ -236,6 +236,7 @@ enum TokenmeterService {
         registerServerRoutes()
         registerHistoryRoutes()
         registerLabRoutes()
+        WebRoutes.start()
         // What the Mac app shows when it leaves the work to this service (see ServiceMirror).
         ServiceMirror.register { path, handler in
             endpoint.route("GET", path) { request in handler(request.query, request.headers[LocalServer.peerHeader] == "local") }

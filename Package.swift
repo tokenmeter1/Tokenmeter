@@ -122,6 +122,8 @@ let sources = [
     "Linux/MeshRoutes.swift",
     "Linux/MeshInstall.swift", "Linux/MeshUpdates.swift", "Linux/ToolRoutes.swift",
     "Linux/ViewerRoutes.swift",
+    "Linux/WebRoutes.swift",
+    "Linux/WebSources.swift",
     "Linux/ServerRoutes.swift",
     "Linux/Service.swift",
     "Linux/Sockets.swift",

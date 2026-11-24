@@ -7,6 +7,7 @@
 | `App/` | The Mac app (SwiftUI and Swift Charts, no dependencies). Files that need no AppKit or SwiftUI are shared with Linux. |
 | `Linux/` | The Linux service's own Swift files, the KDE app and widget (`Linux/kde`), the installer and the Flatpak. See [Linux/README.md](../../Linux/README.md). |
 | `agents/` | Coding-agent reporters. See [agents/README.md](../../agents/README.md). |
+| `web/` | The read-only web dashboard every service serves at `/view/` (plain HTML, CSS and JavaScript, no build step). `scripts/embed-web.sh` writes it into `Linux/WebSources.swift`; run it after changing a file there, or the build check fails. |
 | `Tests/` | Checks for parsers and rules |
 | `icon/` | The app icon |
 | `scripts/` | Packaging and test scripts |
@@ -83,7 +84,7 @@ CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds 
 
 ## Releases
 
-The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.8.10 now). Pushing a tag such as `v0.7.0` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
+The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.8.12 now). Pushing a tag such as `v0.7.0` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
 
 The release also carries the service package for each platform, `tokenmeter-service-<version>-<platform>.tar.gz`, with a `.sha256` beside it: that pair is what the machines of a mesh look for when they [update](Mesh.md#updating-the-machines). To try updates without a release, build a package with a later `APP_VERSION` (`APP_VERSION=0.8.3 scripts/package-service.sh`, after setting the same version in `App/StatusJSON.swift`) and put it in `~/.tokenmeter/updates` of one machine. `TOKENMETER_RELEASES_URL` points a service at another address than GitHub's for the latest release (a file served locally, in GitHub's format).
 
