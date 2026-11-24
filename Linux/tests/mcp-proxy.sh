@@ -1,0 +1,136 @@
+#!/bin/sh
+# Checks the MCP Proxy with one service on port 7793 and a stand-in MCP server on port 18941: an HTTP server
+# that answers a tool call as JSON or as an event stream, and the same as a local command for `mcp-wrap`. An
+# agent's handshake and tool calls go through the proxy untouched, each call is timed and reported under the
+# client's name, the server gets its place, and nothing of a call's arguments or result is kept.
+#
+#   Linux/tests/mcp-proxy.sh [path to the tokenmeter binary]
+set -eu
+
+tokenmeter=$(realpath "${1:-.build/release/tokenmeter}")
+work=$(mktemp -d)
+pids=
+trap 'for pid in $pids; do kill $pid 2>/dev/null || true; done; wait 2>/dev/null; rm -rf "${work:?}" || true' EXIT
+fail() {
+    echo "FAILED: $1" >&2
+    [ -f "$work/service.log" ] && tail -5 "$work/service.log" >&2
+    curl -s -m 3 "$tm/mcp-proxies" >&2 || true; echo >&2
+    exit 1
+}
+field() { python3 -c 'import json, sys; d = json.load(sys.stdin); print(('"$1"'))'; }
+tm=http://127.0.0.1:7793
+until_is() { # url expression expected what
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        got=$(curl -sf -m 5 "$1" | field "$2" 2>/dev/null || true)
+        [ "$got" = "$3" ] && return 0
+        sleep 1
+    done
+    fail "$4 (got: $got)"
+}
+
+# The stand-in server. Over HTTP: POST /mcp answers a JSON-RPC message, tools/call "stream" as an event stream
+# after a notification, "fail" with a tool error, anything else as JSON after 0.3 s. As a command: the same on
+# standard input and output, a message a line.
+cat > "$work/server.py" <<'PY'
+import json, sys, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+def answer(message):
+    method, params = message.get("method"), message.get("params") or {}
+    if "id" not in message: return None
+    if method == "initialize":
+        return {"jsonrpc": "2.0", "id": message["id"], "result": {"protocolVersion": "2025-06-18", "serverInfo": {"name": "stand-in"}, "capabilities": {"tools": {}}}}
+    if method == "tools/call":
+        time.sleep(0.3)
+        failed = params.get("name") == "fail"
+        return {"jsonrpc": "2.0", "id": message["id"], "result": {"isError": failed, "content": [{"type": "text", "text": "RESULT-TEXT " + json.dumps(params.get("arguments"))}]}}
+    return {"jsonrpc": "2.0", "id": message["id"], "result": {"tools": []}}
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *args): pass
+    def do_GET(self):
+        body = b'{"seen-path": "' + self.path.encode() + b'", "auth": "' + self.headers.get("Authorization", "").encode() + b'"}'
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def do_POST(self):
+        message = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+        reply = answer(message)
+        if reply is None:
+            self.send_response(202); self.send_header("Content-Length", "0"); self.end_headers(); return
+        if message.get("method") == "tools/call" and message["params"].get("name") == "stream":
+            self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Mcp-Session-Id", "sess-1"); self.send_header("Connection", "close"); self.end_headers()
+            self.wfile.write(b'event: message\ndata: {"jsonrpc":"2.0","method":"notifications/progress","params":{}}\n\n'); self.wfile.flush()
+            time.sleep(0.2)
+            self.wfile.write(b"event: message\ndata: " + json.dumps(reply).encode() + b"\n\n"); self.wfile.flush()
+            self.close_connection = True
+            return
+        body = json.dumps(reply).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Mcp-Session-Id", "sess-1"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+
+if len(sys.argv) > 1 and sys.argv[1] == "stdio":
+    for line in sys.stdin:
+        reply = answer(json.loads(line))
+        if reply is not None:
+            sys.stdout.write(json.dumps(reply) + "\n"); sys.stdout.flush()
+else:
+    ThreadingHTTPServer(("127.0.0.1", 18941), Handler).serve_forever()
+PY
+python3 "$work/server.py" >/dev/null 2>&1 &
+pids="$pids $!"
+
+mkdir -p "$work/home"
+env HOME="$work/home" XDG_DATA_HOME="$work/home/share" XDG_CONFIG_HOME="$work/home/config" TOKENMETER_NAME=ada \
+    "$tokenmeter" serve --port 7793 >"$work/service.log" 2>&1 &
+pids="$pids $!"
+until_is $tm/mcp-proxies 'len(d["proxies"])' 0 "the service didn't start"
+
+# Putting a proxy in front of the server: a free port is chosen, and what is wrong is said.
+post() { curl -s -m 10 -X POST "$tm$1" -H 'Content-Type: application/json' -d "$2"; }
+post /mcp-proxies '{"name":"search","url":"ftp://127.0.0.1:18941/mcp"}' | grep -q "written as its URL" || fail "a URL that is neither http nor https was taken"
+post /mcp-proxies '{"name":"search","url":"http://127.0.0.1:18941/mcp"}' | field '[(p["name"], p["target"], p["clientURL"], p["calls"]) for p in d["proxies"]]' \
+    | grep -q "\[('search', 'http://127.0.0.1:18941/mcp', 'http://127.0.0.1:9100/mcp', 0)\]" || fail "the proxy wasn't added on the first free port"
+post /mcp-proxies '{"name":"search","url":"http://127.0.0.1:18941/other"}' | grep -q "search already has an MCP Proxy" || fail "a second proxy for the same server was taken"
+via=http://127.0.0.1:9100
+rpc() { curl -sf -m 10 -X POST "$via/mcp" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'Mcp-Session-Id: sess-1' -d "$1"; }
+
+# Everything passes through untouched: the path, the headers, the handshake, a notification's empty answer.
+curl -sf -m 5 "$via/.well-known/oauth-protected-resource?x=1" -H 'Authorization: Bearer TOKEN-1' | grep -q '"seen-path": "/.well-known/oauth-protected-resource?x=1", "auth": "Bearer TOKEN-1"' || fail "a path or a header was changed on the way"
+curl -sf -m 10 -X POST "$via/mcp" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"clientInfo":{"name":"Test Agent","version":"1"}}}' \
+    | grep -q '"serverInfo": {"name": "stand-in"}' || fail "the handshake didn't come back"
+[ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X POST "$via/mcp" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","method":"notifications/initialized"}')" = 202 ] || fail "a notification's answer was changed"
+
+# Three calls: one answered as JSON, one as an event stream, one that fails.
+rpc '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"find","arguments":{"q":"SECRET-ARG"}}}' | grep -q "RESULT-TEXT" || fail "a call's result didn't come back"
+rpc '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"stream","arguments":{}}}' | grep -q '^data: {"jsonrpc": "2.0", "id": 2' || fail "a streamed result didn't come back as a stream"
+rpc '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"fail","arguments":{}}}' | grep -q '"isError": true' || fail "a failed call's answer didn't come back"
+rpc '{"jsonrpc":"2.0","id":4,"method":"tools/list"}' >/dev/null || fail "listing tools"
+
+until_is $tm/mcp-proxies '[(p["calls"], p["failed"], p["client"], p["seconds"] > 0.8, p["seconds"] < 5) for p in d["proxies"]]' \
+    "[(3, 1, 'Test Agent', True, True)]" "the proxy didn't time the three calls under the client's name"
+# The server has its place (this machine, by the address the proxy passes on to) and the agent its name.
+until_is $tm/tools '[(s["name"], s["kind"], s["port"], s["agents"]) for s in d["servers"]]' "[('search', 'here', 18941, ['test-agent'])]" "the server the proxy stands in front of isn't listed"
+# The Machine Room's workshop has the calls.
+until_is $tm/room/campus '[r["text"][:7] for w in d["drawers"] if w["kind"] == "tools" for s in w["sections"] if s["id"] == "time" for r in s["rows"]]' "['3 calls']" "the calls aren't in the Machine Room"
+# Nothing of the calls themselves is kept anywhere.
+! grep -rqs "SECRET-ARG\|RESULT-TEXT\|TOKEN-1" "$work/home" || fail "an argument, a result or a key was written down"
+
+# A local command, wrapped: the conversation is untouched, and the call is reported like an agent's reporter does.
+out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"pipe-agent"}}}' \
+    '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"grep","arguments":{"q":"SECRET-ARG"}}}' \
+    | env HOME="$work/home" "$tokenmeter" mcp-wrap --name files -- python3 "$work/server.py" stdio) || fail "the wrapped command failed"
+[ "$(echo "$out" | wc -l)" = 2 ] && echo "$out" | tail -1 | grep -q '"id": 2.*RESULT-TEXT' || fail "the wrapped command's answers didn't come through: $out"
+grep -q '"event":"tool_end".*"tool":"mcp__files__grep".*"via":"mcp-wrap"' "$work/home/.tokenmeter/reports/mcp-wrap.jsonl" || fail "the wrapper didn't report the call"
+! grep -q "SECRET-ARG\|RESULT-TEXT" "$work/home/.tokenmeter/reports/mcp-wrap.jsonl" || fail "the wrapper wrote down an argument or a result"
+env HOME="$work/home" "$tokenmeter" mcp-wrap --name files -- sh -c 'exit 7' </dev/null >/dev/null 2>&1 && fail "a command's failure wasn't passed on" || [ $? = 7 ] || fail "a command's exit code wasn't passed on"
+"$tokenmeter" mcp-wrap -- python3 2>&1 | grep -q "usage: tokenmeter mcp-wrap" || fail "no usage without a name"
+# The service reads that folder as it reads the reporters' files; here its lines are handed over.
+curl -sf -m 10 $tm/v1/agent-reports --data-binary @"$work/home/.tokenmeter/reports/mcp-wrap.jsonl" >/dev/null || fail "the service didn't take the wrapper's report"
+until_is $tm/tools 'sorted((s["name"], s["kind"], s["agents"]) for s in d["servers"])' "[('files', 'here', ['pipe-agent']), ('search', 'here', ['test-agent'])]" "the wrapped server isn't listed with its agent"
+
+# Taking the proxy away closes its port.
+id=$(curl -sf $tm/mcp-proxies | field 'd["proxies"][0]["id"]')
+curl -sf -m 5 -X DELETE "$tm/mcp-proxies?id=$id" | field 'len(d["proxies"])' | grep -q "^0$" || fail "the proxy wasn't removed"
+sleep 1
+curl -s -m 3 "$via/mcp" >/dev/null 2>&1 && fail "a removed proxy still answers" || true
+
+echo "The MCP Proxy: passing an MCP server's conversation on untouched, timing calls answered as JSON and as a stream, the client's name, the server's place, the Machine Room, a wrapped local command, and nothing of a call kept: all as expected."

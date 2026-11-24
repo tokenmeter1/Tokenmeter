@@ -33,6 +33,7 @@ enum Tests {
         toolHosts()
         toolWaits()
         toolRoom()
+        mcpProxy()
         systemFacts()
         kapitsaLog()
         sniffer()

@@ -331,10 +331,28 @@ final class ToolServerStore {
     /// Takes in a `mcp_servers` report. The same list again only moves its time, at most once an hour.
     func note(agent: String, machine: String, servers: [MCPTools.Server], at time: Date) {
         let stamp = time.timeIntervalSince1970
+        // An agent set up to go through an MCP Proxy here names the proxy: the server is where the proxy passes on to.
+        let servers = servers.map { server -> MCPTools.Server in
+            guard !server.local, let upstream = MCPProxyStore.shared.upstream(host: server.host, port: server.port) else { return server }
+            var server = server
+            server.host = upstream.host
+            server.port = upstream.port
+            return server
+        }
         if let held = lists.first(where: { $0.agent == agent && $0.machine == machine }), held.servers == servers, stamp - held.time < 3600 { return }
         lists = MCPTools.noting(MCPTools.List(agent: agent, machine: machine, servers: servers, time: stamp), in: lists, now: Date().timeIntervalSince1970)
         sitesHeld = nil
         if let data = try? JSONEncoder().encode(lists) { Prefs.defaults.set(data, forKey: Self.key) }
+    }
+
+    /// Notes a server the MCP Proxy or `tokenmeter mcp-wrap` saw an agent call, where the agent's own list (if
+    /// it sent one) doesn't have it.
+    func noteSeen(agent: String, machine: String, server: MCPTools.Server) {
+        let held = lists.first { $0.agent == agent && $0.machine == machine }
+        var servers = held?.servers ?? []
+        guard !servers.contains(where: { MCPTools.fold($0.name) == MCPTools.fold(server.name) }) else { return }
+        servers.append(server)
+        note(agent: agent, machine: machine, servers: servers, at: Date())
     }
 
     /// This machine and the others of the mesh, with the names and addresses they go by.
@@ -450,6 +468,9 @@ extension MCPTools {
         var start: Double
         var end: Double?
         var ok = true
+        /// The tool, and whether the MCP Proxy or `tokenmeter mcp-wrap` saw the call rather than the agent's reporter.
+        var tool = ""
+        var seenPassing = false
     }
 
     /// A call with no end after this long is taken as lost (the agent stopped), not as still running.
@@ -466,7 +487,8 @@ extension MCPTools {
             case "tool_start":
                 guard let place = locate(event) else { continue }
                 open[session + (event.callId ?? event.tool ?? "")] = (found.count, event.tool ?? "")
-                found.append(Call(server: place.server, plot: place.plot, from: place.from, start: event.time))
+                let tool = MCPTools.split(tool: event.tool ?? "", servers: [place.server])?.tool ?? ""
+                found.append(Call(server: place.server, plot: place.plot, from: place.from, start: event.time, tool: tool, seenPassing: event.via != nil))
             case "tool_end":
                 let key = session + (event.callId ?? event.tool ?? "")
                 guard let started = open.removeValue(forKey: key) else { continue }
@@ -497,6 +519,15 @@ extension MCPTools {
             let detail = server.local ? (server.command.isEmpty ? "a program the agent starts" : "\(server.command), started by the agent")
                 : server.port > 0 ? "port \(server.port)" : ""
             sites[index].servers.append(Site.Server(name: server.name, detail: detail, agents: [entry.agent]))
+        }
+        // A call both the agent's reporter and a proxy saw is one call: the reporter's stands.
+        let reported = calls.filter { !$0.seenPassing }
+        let calls = calls.filter { call in
+            guard call.seenPassing else { return true }
+            return !reported.contains { other in
+                other.server == call.server && other.tool == call.tool
+                    && other.start <= (call.end ?? now) + 2 && (other.end ?? now) >= call.start - 2
+            }
         }
         for call in calls {
             guard let site = sites.firstIndex(where: { $0.plot == call.plot }),
