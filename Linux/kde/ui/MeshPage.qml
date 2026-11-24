@@ -30,9 +30,34 @@ Flickable {
         backend.refreshMesh()
         backend.refreshMachines()
         backend.get("/settings", function (answer) { page.settings = answer })
+        loadInstaller()
     }
     onActiveChanged: if (active) load()
     Component.onCompleted: load()
+
+    // Installing on another machine: who is offered, the command to paste and how the installs are going.
+    property var installer: ({})
+    readonly property bool installing: (installer.jobs || []).some(function (job) { return job.state === "running" })
+    function loadInstaller() { backend.get("/mesh/install", function (answer) { page.installer = answer }) }
+    function install(host) {
+        var typed = host.trim()
+        if (typed === "") return
+        backend.send("POST", "/mesh/install", { host: typed }, function (error, answer) {
+            page.problem = error
+            if (answer) page.installer = answer
+        })
+    }
+    // Lets the other machine fetch the script and the service for half an hour, and copies the command.
+    function offer() {
+        backend.send("POST", "/mesh/install", { offer: true }, function (error, answer) {
+            page.problem = error
+            if (answer) { page.installer = answer; clipboard.text = answer.command; clipboard.selectAll(); clipboard.copy() }
+        })
+    }
+    // Read again while an install runs, and the mesh once it is through.
+    Timer { interval: 1500; repeat: true; running: page.active && page.installing; onTriggered: page.loadInstaller() }
+    onInstallingChanged: if (!installing) backend.refreshMesh()
+    TextEdit { id: clipboard; visible: false }
 
     function decide(decision) { backend.decideMesh(decision, function (error) { page.problem = error }) }
     function set(fields) {
@@ -242,6 +267,99 @@ Flickable {
                     Detail { text: page.askedNote(modelData) }
                     Button { text: modelData.invite ? "Remove" : "Stop Asking"; flat: true; onClicked: page.forget(modelData) }
                 }
+            }
+        }
+
+        // Putting Tokenmeter's service on a machine that has none: over SSH from here, or with a command pasted
+        // there (`GET /mesh/install`, see Linux/MeshInstall.swift). The machines offered come from files on this
+        // one; none is looked for on the network.
+        Section {
+            title: "Install on Another Machine"
+            visible: page.mesh.open !== false
+            note: "Tokenmeter's service is copied to the machine over SSH, installed there and added to this mesh. SSH has to get in without asking: with a key, not a password."
+                  + (page.installer.packages && page.installer.packages.length ? " This machine can install on " + page.installer.packages.join(", ")
+                     + "; for another kind, put its service package in ~/.tokenmeter/updates." : "")
+            RowLayout {
+                width: parent.width
+                spacing: 10
+                TextField {
+                    id: sshTarget
+                    placeholderText: "user@machine, or a name from your SSH configuration"; Layout.fillWidth: true
+                    onAccepted: page.install(text); onTextEdited: page.problem = ""
+                }
+                Button { text: "Install"; enabled: sshTarget.text.trim() !== "" && page.installer.ssh !== false; onClicked: page.install(sshTarget.text) }
+            }
+            // Machines this one already knows how to reach.
+            Flow {
+                width: parent.width
+                spacing: 6
+                visible: (page.installer.candidates || []).length > 0
+                Label { text: "Known here:"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); height: 26; verticalAlignment: Text.AlignVCenter }
+                Repeater {
+                    model: (page.installer.candidates || []).slice(0, 12)
+                    Button {
+                        text: modelData.target; flat: true; font.pixelSize: Look.px(11); height: 26
+                        onClicked: sshTarget.text = modelData.target
+                        ToolTip.visible: hovered; ToolTip.delay: 400
+                        ToolTip.text: "From " + modelData.source + ". Fills it in above; nothing is connected to until you press Install."
+                    }
+                }
+            }
+            // How each install is going.
+            Repeater {
+                model: page.installer.jobs || []
+                Column {
+                    width: parent.width
+                    spacing: 4
+                    RowLayout {
+                        width: parent.width
+                        spacing: 10
+                        Label { text: modelData.target; font.weight: Font.DemiBold }
+                        Detail {
+                            text: modelData.state === "done" ? "installed and in the mesh" : modelData.state === "failed" ? "stopped" : "installing…"
+                            color: modelData.state === "done" ? page.tones.green : modelData.state === "failed" ? page.tones.red : palette.text
+                            opacity: modelData.state === "running" ? Look.dim(0.6) : 1
+                        }
+                    }
+                    Repeater {
+                        model: modelData.steps
+                        RowLayout {
+                            width: parent.width
+                            spacing: 8
+                            visible: modelData.state !== "waiting"
+                            Rectangle {
+                                Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5; Layout.leftMargin: 4
+                                color: modelData.state === "done" ? page.tones.green : modelData.state === "failed" ? page.tones.red : page.tones.amber
+                            }
+                            Label { text: modelData.title; font.pixelSize: Look.px(12) }
+                            Detail { text: modelData.detail }
+                        }
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; visible: text !== ""
+                        text: modelData.problem; color: page.tones.red; font.pixelSize: Look.px(12)
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.WrapAnywhere; visible: text !== "" && modelData.state === "failed"
+                        text: modelData.log; font.family: "monospace"; font.pixelSize: Look.px(10); opacity: Look.dim(0.7)
+                    }
+                }
+            }
+            // The way that needs no SSH from here.
+            RowLayout {
+                width: parent.width
+                spacing: 10
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                    text: page.installer.offered ? "Paste this on the other machine within half an hour. It installs the service from this machine and asks to join; then allow it here."
+                                                 : "Or paste a command on the other machine yourself: it fetches the service from this machine."
+                }
+                Button { text: page.installer.offered ? "Copy Again" : "Copy the Command"; onClicked: page.offer() }
+            }
+            TextEdit {
+                width: parent.width; visible: page.installer.offered === true
+                text: page.installer.command || ""; readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere
+                font.family: "monospace"; font.pixelSize: Look.px(11); color: palette.text
             }
         }
 

@@ -92,7 +92,7 @@ Linux/install.sh --service-only
 
 Or take the service package from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases), `tokenmeter-service-<version>-linux-x86_64.tar.gz` (or `-aarch64`), which holds the service and this installer and nothing else; its `install.sh` installs the service without being told to.
 
-It keeps running after you log out, and other machines can read it right away (`--local-only` keeps it to itself). Then add the machine on the **Mesh** page of your Mac or desktop, or run `tokenmeter join <address of one of your machines>` on it and allow it there (see [The mesh](Mesh.md)). Release downloads come for `x86_64` and `aarch64`.
+It keeps running after you log out, and other machines can read it right away (`--local-only` keeps it to itself). Then add the machine on the **Mesh** page of your Mac or desktop, or run `tokenmeter join <address of one of your machines>` on it and allow it there (see [The mesh](Mesh.md)). Release downloads come for `x86_64` and `aarch64`. A machine that already runs Tokenmeter can also do all of this for you over SSH: see [Installing on another machine](Mesh.md#installing-on-another-machine).
 
 ## After installing
 

@@ -51,6 +51,7 @@ enum MeshRoutes {
         }
         mesh.start(port: port)
         MeshDiscovery.shared.start(port: port)
+        MeshInstall.start(port: port)
     }
 
     /// One decision from the window or the command: `{"allow": name}`, `{"notNow": name}`, `{"ignore": name}`,
