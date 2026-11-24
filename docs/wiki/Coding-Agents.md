@@ -79,7 +79,7 @@ Since 0.8.3 Tokenmeter gives every tool call its MCP server and the machine that
 | OpenCode | `mcp` in `opencode.json` or `opencode.jsonc`, yours and the project's | `<server>_<tool>`, told only with the list |
 | OpenClaw | `mcp.servers` in `~/.openclaw/openclaw.json` | not documented; told with the list |
 | Hermes Agent | `mcp_servers` in `~/.hermes/config.yaml` (needs PyYAML, which Hermes uses) | `mcp_<server>_<tool>` or `mcp__<server>__<tool>` |
-| DeepSeek Harness | not read yet (its `cordis.patch.yml`) | `mcp__<server>__<tool>`, so the server's name is known, its machine isn't |
+| DeepSeek Harness | the `@deepseek-ai/dsh-mcp-client` entries of each profile's `cordis.patch.yml` under `~/.dsh/profiles/` (entries written as a block, a field a line) | `mcp__<server>__<tool>` |
 
 None of this was tried against a running agent: the file places and tool names are from each agent's documentation. Where a name doesn't split as the table says, the tool counts as one of the agent's own, and Tool Time by Server leaves it there. Reinstall a reporter from the Agents page to get the one that sends the list.
 
@@ -90,6 +90,8 @@ None of this was tried against a running agent: the file places and tool names a
 - **Mesh** page: a member that agents use an MCP server on says **hosts tools** and names them. A machine with only an MCP server on it is a full member: install the service there and it reports processor, memory, disk and network like any other.
 - **Machine Room** (since 0.8.5): a teal workshop on each machine that runs MCP servers, with tiles on their way to it while an agent waits on a call. See [Machine Room](Features.md#machine-room).
 - **Doctor** (since 0.8.5): two findings from the last hour of the sessions reported to this machine. **Waiting on a tool host** when an agent spent at least 40% of its working time (model requests and tools, not time waiting for you) and at least a minute in one MCP server's calls, and the machine that server runs on was at 85% of its processor or more, or under memory pressure, in the minutes of those calls. **Most of the time goes to a tool** when the share is half or more and the machine was not busy, or its figures aren't here (a server outside the mesh, or a member whose charts haven't arrived). The host's figures are the one-a-minute history each member already keeps, so nothing new is measured.
+
+- **MCP Proxy** (since 0.8.7): for an agent with no reporter, or to see each call's size, put a server behind the [MCP Proxy](MCP-Proxy.md) with **Time Through the MCP Proxy** on the Agents page.
 
 A process is found by the port it listens on, among the processes of the user the service runs as. A server run by another user or inside a container shows as listening, without figures. An MCP server on a machine without Tokenmeter is shown by its host only.
 

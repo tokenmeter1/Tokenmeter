@@ -21,6 +21,8 @@ Item {
     // Welcome (`GET /setup`), for its switch.
     property var setup: null
     property var proxies: []
+    property var mcpProxies: []
+    property string mcpProxyProblem: ""
     property var gizmo: null
     property string proxyProblem: ""
 
@@ -32,7 +34,7 @@ Item {
         { id: "general", title: "General", glyph: "settings" },
         { id: "alerts", title: "Alerts", glyph: "alerts" },
         { id: "machines", title: "Network", glyph: "machines" },
-        { id: "proxy", title: "Engine Proxy", glyph: "proxy" },
+        { id: "proxy", title: "Proxies", glyph: "proxy" },
         { id: "gizmo", title: "Gizmo", glyph: "gizmo" },
         { id: "about", title: "About", glyph: "about" }
     ]
@@ -111,6 +113,7 @@ Item {
         backend.get("/settings", function (answer) { page.settings = answer })
         backend.get("/setup", function (answer) { page.setup = answer })
         backend.get("/proxies", function (answer) { page.proxies = answer.proxies || [] })
+        backend.get("/mcp-proxies", function (answer) { page.mcpProxies = answer.proxies || [] })
         backend.get("/gizmo", function (answer) { page.gizmo = answer })
     }
     onActiveChanged: if (active) load()
@@ -634,6 +637,94 @@ Item {
                 }
             }
             Label { width: parent.width; wrapMode: Text.Wrap; text: page.proxyProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(12) }
+        }
+
+        Section {
+            title: "MCP Proxy"
+            area: "proxy"
+            part: "mcpProxy"
+            note: "The same for a coding agent's tools. Give the agent the MCP Proxy's address instead of its MCP server's, and Tokenmeter passes everything on unchanged, sign-in and streams included, while timing each tool call: the tool, how long it took, how many bytes went each way and whether it failed. The agent is named by its own handshake. No arguments or results are kept. It works for any agent, with or without a reporter. For a server that is a local command, put tokenmeter mcp-wrap --name <server> -- in front of the command in the agent's settings."
+            Repeater {
+                model: page.mcpProxies
+                ColumnLayout {
+                    width: parent.width
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Label { text: modelData.name; font.weight: Font.DemiBold }
+                        Label { Layout.fillWidth: true; text: modelData.detail; elide: Text.ElideRight; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: modelData.clientURL + "  →  " + modelData.target
+                        wrapMode: Text.WrapAnywhere
+                        font.family: "monospace"; font.pixelSize: Look.px(12)
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Switch {
+                            checked: modelData.network === true
+                            onToggled: backend.send("POST", "/mcp-proxies/network", { id: modelData.id, network: checked }, function (error, answer) {
+                                page.mcpProxyProblem = error
+                                if (answer) page.mcpProxies = answer.proxies || []
+                            })
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: "Open to Docker, VMs and other machines"
+                            wrapMode: Text.Wrap
+                            font.pixelSize: Look.px(12)
+                        }
+                        Button {
+                            text: "Copy Address"; flat: true
+                            onClicked: page.copy(modelData.clientURL)
+                        }
+                        Button {
+                            text: "Remove"; flat: true
+                            onClicked: backend.send("DELETE", "/mcp-proxies?id=" + modelData.id, "", function (error, answer) {
+                                if (answer) page.mcpProxies = answer.proxies || []
+                            })
+                        }
+                    }
+                    Repeater {
+                        model: modelData.networkURLs || []
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Label { Layout.fillWidth: true; text: modelData; elide: Text.ElideRight; font.family: "monospace"; font.pixelSize: Look.px(11) }
+                            Button { text: "Copy"; flat: true; onClicked: page.copy(modelData) }
+                        }
+                    }
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: modelData.problem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(11) }
+                    Button {
+                        visible: !!modelData.freePort
+                        text: modelData.freeAction || ""
+                        onClicked: backend.send("POST", "/mcp-proxies/port", { id: modelData.id, listenPort: modelData.freePort }, function (error, answer) {
+                            page.mcpProxyProblem = error
+                            if (answer) page.mcpProxies = answer.proxies || []
+                        })
+                    }
+                }
+            }
+            RowLayout {
+                width: parent.width
+                spacing: 10
+                TextField { id: mcpName; placeholderText: "Server's name, such as search"; Layout.preferredWidth: 220 }
+                TextField { id: mcpTarget; placeholderText: "Its URL, such as http://127.0.0.1:8931/mcp"; Layout.fillWidth: true }
+                Button {
+                    text: "Add"
+                    enabled: mcpName.text !== "" && mcpTarget.text !== ""
+                    onClicked: backend.send("POST", "/mcp-proxies", { name: mcpName.text, url: mcpTarget.text }, function (error, answer) {
+                        page.mcpProxyProblem = error
+                        if (!answer) return
+                        page.mcpProxies = answer.proxies || []
+                        mcpName.text = ""; mcpTarget.text = ""
+                    })
+                }
+            }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: page.mcpProxyProblem; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(12) }
         }
 
         Section {

@@ -399,10 +399,13 @@ struct ProxySettings: View {
                         .onSubmit(addProxy)
                     Button("Add", action: addProxy).disabled(proxyPort.isEmpty || proxyTarget.isEmpty)
                 }
+            } header: {
+                Text("Engine Proxy")
             } footer: {
                 Text("Point an app at the Engine Proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. An Engine Proxy answers this Mac only until you open it to Docker, VMs and other machines; then it also answers on the Mac's network addresses, to local and private addresses only.")
             }
             .id("proxy")
+            MCPProxySection()
         }.formStyle(.grouped).scrollContentBackground(.hidden)
         .modifier(RevealsSettingsPart(.proxy))
     }
@@ -476,6 +479,83 @@ struct AboutSettings: View {
                 footprint = SelfWatch.shared.footprint()
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
             }
+        }
+    }
+}
+
+/// MCP Proxy: ports that pass an agent's MCP conversation on to its server and time each tool call.
+struct MCPProxySection: View {
+    @ObservedObject private var proxy = MCPProxyStore.shared
+    @State private var name = ""
+    @State private var target = ""
+    @State private var addresses: [String] = []
+
+    var body: some View {
+        Section {
+            ForEach(proxy.routes) { route in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(route.name).font(.sized(.callout).weight(.semibold))
+                        Text(detail(route)).font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer()
+                        Button { AppStore.shared.copy(route.clientURL, "MCP Proxy URL copied.") } label: { Image(systemName: "doc.on.doc") }
+                            .buttonStyle(.borderless)
+                        Button { proxy.remove(route.id) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+                    }
+                    HStack {
+                        Text(route.clientURL).font(.sized(.callout).monospaced()).textSelection(.enabled)
+                        Image(systemName: "arrow.right").font(.sized(.caption)).foregroundStyle(.secondary)
+                        Text(route.target).font(.sized(.callout).monospaced()).lineLimit(1).truncationMode(.middle)
+                    }
+                    Toggle("Open to Docker, VMs and Other Machines", isOn: Binding(get: { route.network },
+                                                                                     set: { proxy.setNetwork(route.id, $0) }))
+                        .toggleStyle(.switch).controlSize(.mini).font(.sized(.caption))
+                    ForEach(route.networkURLs(addresses), id: \.self) { url in
+                        HStack {
+                            Text(url).font(.sized(.caption).monospaced()).textSelection(.enabled)
+                            Button { AppStore.shared.copy(url, "MCP Proxy URL copied.") } label: { Image(systemName: "doc.on.doc") }
+                                .buttonStyle(.borderless).controlSize(.small)
+                        }
+                    }
+                    if let problem = proxy.problems[route.id] {
+                        PortProblemRow(problem: problem) { port in
+                            if let trouble = proxy.move(route.id, to: port) { AppStore.shared.errorMessage = trouble }
+                        }
+                    }
+                }
+            }
+            .onAppear { addresses = AgentNetwork.addresses() }
+            HStack {
+                TextField("Server's Name", text: $name, prompt: Text("search")).frame(maxWidth: 190)
+                TextField("Its URL", text: $target, prompt: Text("http://127.0.0.1:8931/mcp")).onSubmit(add)
+                Button("Add", action: add).disabled(name.isEmpty || target.isEmpty)
+            }
+        } header: {
+            Text("MCP Proxy")
+        } footer: {
+            Text("The same for a coding agent's tools. Give the agent the MCP Proxy's address instead of its MCP server's, and Tokenmeter passes everything on unchanged, sign-in and streams included, while timing each tool call: the tool, how long it took, how many bytes went each way and whether it failed. The agent is named by its own handshake. No arguments or results are kept. It works for any agent, with or without a reporter. For a server that is a local command, put tokenmeter mcp-wrap --name <server> -- in front of the command in the agent's settings.")
+        }
+        .id("mcpProxy")
+    }
+
+    private func detail(_ route: MCPRoute) -> String {
+        guard let seen = proxy.seen[route.id], seen.calls > 0 else { return "No tool call has gone through it since Tokenmeter started." }
+        var parts = ["\(seen.calls) \(seen.calls == 1 ? "call" : "calls")", CampusScene.toolTime(seen.seconds)]
+        if seen.failed > 0 { parts.append("\(seen.failed) failed") }
+        if !seen.client.isEmpty { parts.append(seen.client) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func add() {
+        guard let port = proxy.freePort() else {
+            AppStore.shared.errorMessage = "No free port was found for an MCP Proxy."
+            return
+        }
+        if let problem = proxy.add(name: name, listenPort: port, url: target) {
+            AppStore.shared.errorMessage = problem
+        } else {
+            name = ""
+            target = ""
         }
     }
 }

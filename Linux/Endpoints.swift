@@ -283,6 +283,62 @@ extension TokenmeterService {
             json(SettingsSearchAnswer(entries: SettingsIndex.search(request.value("q") ?? "", platform: TokenmeterService.palettePlatform)))
         }
 
+        // The MCP Proxy: `GET` lists them, `POST {"name", "url", "listenPort"?, "network"?}` puts one in front of an
+        // MCP server (a free port from 9100 when none is given), `POST …/network` and `…/port` change one, `DELETE
+        // ?id=` takes it away.
+        endpoint.route("GET", "/mcp-proxies") { _ in json(MCPProxiesAnswer()) }
+        endpoint.route("POST", "/mcp-proxies") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields, store = MCPProxyStore.shared
+            guard let name = fields["name"] as? String, let url = fields["url"] as? String else {
+                return .text("Send JSON with the server's name and url, and a listenPort if you want a certain one.\n", code: 400)
+            }
+            guard let port = JSONValue.int(fields["listenPort"]) ?? store.freePort() else {
+                return .text("No free port was found for an MCP Proxy.\n", code: 400)
+            }
+            if let problem = store.add(name: name, listenPort: port, url: url, network: fields["network"] as? Bool ?? false) {
+                return .text(problem + "\n", code: 400)
+            }
+            return json(MCPProxiesAnswer())
+        }
+        endpoint.route("POST", "/mcp-proxies/network") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            guard let id = (fields["id"] as? String).flatMap(UUID.init(uuidString:)), let network = fields["network"] as? Bool else {
+                return .text("Send JSON with an MCP Proxy's id and network (true or false).\n", code: 400)
+            }
+            MCPProxyStore.shared.setNetwork(id, network)
+            return json(MCPProxiesAnswer())
+        }
+        endpoint.route("POST", "/mcp-proxies/port") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            guard let id = (fields["id"] as? String).flatMap(UUID.init(uuidString:)), let port = JSONValue.int(fields["listenPort"]) else {
+                return .text("Send JSON with an MCP Proxy's id and listenPort.\n", code: 400)
+            }
+            if let problem = MCPProxyStore.shared.move(id, to: port) { return .text(problem + "\n", code: 400) }
+            return json(MCPProxiesAnswer())
+        }
+        // The MCP servers in the agents' settings files on this machine, and putting one behind the MCP Proxy
+        // (or taking it out again): {"file": "~/.copilot/mcp-config.json", "server": "search", "on": true}.
+        endpoint.route("GET", "/mcp-proxies/settings") { _ in json(MCPSettingsAnswer()) }
+        endpoint.route("POST", "/mcp-proxies/rewire") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            guard let file = fields["file"] as? String, let server = fields["server"] as? String, let on = fields["on"] as? Bool else {
+                return .text("Send JSON with file, server and on (true or false).\n", code: 400)
+            }
+            if let problem = MCPProxyStore.shared.rewire(path: file, server: server, on: on) { return .text(problem + "\n", code: 400) }
+            return json(MCPSettingsAnswer())
+        }
+        endpoint.route("DELETE", "/mcp-proxies") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let id = request.value("id").flatMap(UUID.init(uuidString:)),
+                  MCPProxyStore.shared.routes.contains(where: { $0.id == id }) else { return .text("No MCP Proxy has that id.\n", code: 404) }
+            MCPProxyStore.shared.remove(id)
+            return json(MCPProxiesAnswer())
+        }
+
         endpoint.route("GET", "/proxies") { _ in json(ProxiesAnswer()) }
         endpoint.route("POST", "/proxies") { request in
             if let refusal = refusal(request) { return refusal }
@@ -577,6 +633,63 @@ extension TokenmeterService {
         return Array((all.filter { !$0.contains(":") } + all.filter { $0.contains(":") }).prefix(4))
         #endif
     }()
+
+    /// `GET /mcp-proxies/settings`: the MCP servers in the agents' settings on this machine, each with whether it
+    /// goes through the MCP Proxy and the button that changes that.
+    private struct MCPSettingsAnswer: Encodable {
+        let servers: [MCPProxyStore.Wired]
+        let note: String
+        @MainActor init() {
+            servers = MCPProxyStore.shared.wired()
+            note = MCPRewire.unsupported
+        }
+    }
+
+    /// `GET /mcp-proxies`: each MCP Proxy, the address an agent uses for it, what went through it since the
+    /// service started, and why it isn't listening when it isn't.
+    private struct MCPProxiesAnswer: Encodable {
+        struct Proxy: Encodable {
+            let id: String, name: String
+            let listenPort: Int
+            let target: String, clientURL: String
+            let network: Bool
+            let networkURLs: [String]
+            /// Tool calls passed on, how many failed, the seconds they took and the client that made the last.
+            let calls: Int, failed: Int
+            let seconds: Double
+            let client: String
+            /// One line for a person: "12 calls · 48 s · claude-code", or that nothing went through yet.
+            let detail: String
+            let problem: String?
+            let freePort: Int?
+            let freeAction: String?
+        }
+        let proxies: [Proxy]
+        /// A port a new one could take.
+        let nextPort: Int?
+
+        @MainActor init() {
+            let store = MCPProxyStore.shared
+            let addresses = store.routes.contains { $0.network } ? AgentNetwork.addresses() : []
+            proxies = store.routes.map { route in
+                let seen = store.seen[route.id] ?? MCPProxyStore.Seen()
+                var parts: [String] = []
+                if seen.calls > 0 {
+                    parts.append("\(seen.calls) \(seen.calls == 1 ? "call" : "calls")")
+                    parts.append(CampusScene.toolTime(seen.seconds))
+                    if seen.failed > 0 { parts.append("\(seen.failed) failed") }
+                }
+                if !seen.client.isEmpty { parts.append(seen.client) }
+                return Proxy(id: route.id.uuidString, name: route.name, listenPort: route.listenPort, target: route.target,
+                             clientURL: route.clientURL, network: route.network, networkURLs: route.networkURLs(addresses),
+                             calls: seen.calls, failed: seen.failed, seconds: seen.seconds, client: seen.client,
+                             detail: parts.isEmpty ? "No tool call has gone through it since Tokenmeter started." : parts.joined(separator: " · "),
+                             problem: store.problems[route.id]?.text, freePort: store.problems[route.id]?.suggestion,
+                             freeAction: store.problems[route.id]?.action)
+            }
+            nextPort = store.freePort()
+        }
+    }
 
     /// `GET /proxies`: each proxy, the address clients use for it, and why it isn't listening when it isn't.
     private struct ProxiesAnswer: Encodable {

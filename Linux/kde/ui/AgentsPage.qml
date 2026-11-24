@@ -44,11 +44,20 @@ Flickable {
 
     // The MCP servers the agents named, and where each runs (`GET /tools`).
     property var tools: ({})
+    // The MCP servers in the agents' settings files here (`GET /mcp-proxies/settings`), and what went wrong
+    // putting one behind the MCP Proxy.
+    property var wired: ({})
+    property string wiredProblem: ""
     function load() {
         backend.refreshAgents()
         backend.get("/tools", function (answer) { if (answer) page.tools = answer })
+        backend.get("/mcp-proxies/settings", function (answer) { if (answer) page.wired = answer })
     }
-    Timer { interval: 10000; repeat: true; running: page.active && page.visible; onTriggered: backend.get("/tools", function (answer) { if (answer) page.tools = answer }) }
+    Timer { interval: 10000; repeat: true; running: page.active && page.visible; onTriggered: {
+            backend.get("/tools", function (answer) { if (answer) page.tools = answer })
+            backend.get("/mcp-proxies/settings", function (answer) { if (answer) page.wired = answer })
+        }
+    }
     onActiveChanged: if (active) load()
     Component.onCompleted: {
         load()
@@ -661,7 +670,7 @@ Flickable {
         Section {
             title: "MCP Servers"
             part: "tools"
-            visible: (page.tools.servers || []).length > 0 || (page.tools.hosted || []).length > 0
+            visible: (page.tools.servers || []).length > 0 || (page.tools.hosted || []).length > 0 || (page.wired.servers || []).length > 0
             note: "The servers your agents are set up with, as their reporters sent them: a name and where it runs, never arguments, headers or keys. Sessions splits tool time by these servers. A server on a machine of the mesh shows the process behind its port."
             Repeater {
                 model: page.tools.servers || []
@@ -673,6 +682,7 @@ Flickable {
                         spacing: 2
                         Label { text: modelData.name }
                         Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.detail + "  ·  used by " + (modelData.agents || []).join(", "); font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                        Label { visible: (modelData.split || "") !== ""; width: parent.width; wrapMode: Text.Wrap; text: modelData.split || ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                     }
                     Pill {
                         text: modelData.kind === "outside" ? "Outside the Mesh" : modelData.kind === "elsewhere" ? "In No Mesh" : modelData.host === "" ? "Started by the Agent" : modelData.kind === "member" ? "Tool Host" : "This Machine"
@@ -698,6 +708,46 @@ Flickable {
                     }
                     Pill { text: modelData.process && modelData.process.listening ? "Listening" : "Not Listening"; tone: modelData.process && modelData.process.listening ? page.tones.green : page.tones.amber }
                 }
+            }
+            Label {
+                visible: (page.wired.servers || []).length > 0
+                text: "In your agents' settings on this machine"; font.pixelSize: Look.px(12); opacity: Look.dim(0.75)
+            }
+            Repeater {
+                model: page.wired.servers || []
+                RowLayout {
+                    width: parent.width
+                    spacing: 10
+                    Column {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Label { text: modelData.name }
+                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.title + "  ·  " + modelData.shown + "  ·  " + modelData.file; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                    }
+                    Pill { visible: modelData.proxied; text: "Through the MCP Proxy"; tone: page.tones.green }
+                    Button {
+                        text: modelData.action
+                        flat: modelData.proxied
+                        ToolTip.visible: hovered
+                        ToolTip.text: modelData.proxied ? "Puts the server's own address back in " + modelData.file + "."
+                            : "Changes this server's address in " + modelData.file + " so the MCP Proxy times each of its tool calls. The file as it was is kept beside it."
+                        onClicked: backend.send("POST", "/mcp-proxies/rewire", { file: modelData.file, server: modelData.name, on: !modelData.proxied }, function (error, answer) {
+                            page.wiredProblem = error || ""
+                            if (!error && answer) page.wired = answer
+                        })
+                    }
+                }
+            }
+            Label {
+                visible: page.wiredProblem !== ""
+                width: parent.width; wrapMode: Text.Wrap
+                text: page.wiredProblem; color: page.tones.amber; font.pixelSize: Look.px(12)
+            }
+            Label {
+                visible: (page.wired.servers || []).length > 0
+                width: parent.width; wrapMode: Text.Wrap
+                text: "Time Through the MCP Proxy changes that one server's address (or command) in the agent's settings file, so the MCP Proxy times each of its tool calls; the file as it was is kept beside it as a .tokenmeter-backup, and Undo puts the address back. The agent reads its settings when it starts. " + (page.wired.note || "")
+                font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
             }
         }
 

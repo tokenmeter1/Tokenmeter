@@ -3,7 +3,7 @@ import Foundation
 /// U5: Settings in six sections, the same on both windows, with a search that finds any setting.
 extension Tests {
     static func settingsIndex() {
-        equal(SettingsIndex.Section.allCases.map(\.title), ["General", "Alerts", "Network", "Engine Proxy", "Gizmo", "About"],
+        equal(SettingsIndex.Section.allCases.map(\.title), ["General", "Alerts", "Network", "Proxies", "Gizmo", "About"],
               "six sections, in the rail's and the buttons' order")
         for platform in [CommandPalette.Platform.mac, .linux] {
             let parts = SettingsIndex.entries(platform).map(\.part)

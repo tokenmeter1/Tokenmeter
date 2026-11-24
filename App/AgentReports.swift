@@ -61,6 +61,11 @@ struct AgentReport: Identifiable, Equatable, Codable {
     /// ("docker", "container", "vm" or "computer").
     var machine = ""
     var place = ""
+    /// Set on a tool's events that the MCP Proxy ("mcp-proxy") or `tokenmeter mcp-wrap` ("mcp-wrap") saw go by,
+    /// rather than the agent's reporter, with the bytes of the call and of its answer.
+    var via = ""
+    var bytesIn: Int?
+    var bytesOut: Int?
     /// `mcp_servers` only: the agent's MCP servers.
     var servers: [MCPTools.Server] = []
 
@@ -124,6 +129,11 @@ struct AgentReport: Identifiable, Equatable, Codable {
         report.machine = machine
         report.place = text(object["place"]).map { String($0.prefix(20)).lowercased() } ?? ""
         if event == .mcpServers { report.servers = MCPTools.servers(object["servers"]) }
+        if let via = text(object["via"]), ["mcp-proxy", "mcp-wrap"].contains(via) {
+            report.via = via
+            report.bytesIn = JSONValue.int(object["bytesIn"]).flatMap { $0 >= 0 ? $0 : nil }
+            report.bytesOut = JSONValue.int(object["bytesOut"]).flatMap { $0 >= 0 ? $0 : nil }
+        }
         return report
     }
 
@@ -330,6 +340,11 @@ final class AgentReportStore: ObservableObject {
             case .mcpServers:
                 ToolServerStore.shared.note(agent: report.agent, machine: report.machine, servers: report.servers, at: report.time)
             case .taskStart, .taskEnd, .toolStart, .toolEnd, .retry, .compaction:
+                // A local command wrapped by `tokenmeter mcp-wrap` runs on its agent's machine, list or no list.
+                if report.via == "mcp-wrap", report.event == .toolStart, let split = MCPTools.split(tool: report.tool, servers: []) {
+                    ToolServerStore.shared.noteSeen(agent: report.agent, machine: report.machine,
+                                                    server: MCPTools.Server(name: split.server, command: "mcp-wrap"))
+                }
                 // Kept for the session X-ray only.
                 if age < Self.shownLimit { AgentHistoryStore.shared.add(SavedReply(report)) }
             case .start:

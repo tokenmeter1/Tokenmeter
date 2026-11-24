@@ -36,12 +36,17 @@ struct SavedReply: Codable, Equatable {
     /// For an event of an agent that runs somewhere else (a container, a VM, another computer): that machine's
     /// name, which says where the agent's own tools and the MCP servers it starts run.
     var machine: String?
+    /// For a tool's event the MCP Proxy or `tokenmeter mcp-wrap` saw go by: "mcp-proxy" or "mcp-wrap", and on its
+    /// end the bytes of the call and of its answer. nil for what the agent's own reporter sent.
+    var via: String?
+    var bytesIn: Int?
+    var bytesOut: Int?
 
     enum CodingKeys: String, CodingKey {
         case time = "t", agent = "a", session = "ss", project = "pj", server = "s", model = "m", prompt = "p",
              cached = "k", output = "o", durationMs = "d", ttftMs = "ft", stop = "st", error = "er", kind = "ev",
              tool = "tl", callId = "ci", ok, attempt = "at", tokensBefore = "tb", tokensAfter = "ta",
-             machine = "mc"
+             machine = "mc", via = "vi", bytesIn = "bi", bytesOut = "bo"
     }
 
     var isReply: Bool { kind == nil }
@@ -82,6 +87,9 @@ struct SavedReply: Codable, Equatable {
             tokensBefore = report.tokensBefore
             tokensAfter = report.tokensAfter
             machine = report.machine.isEmpty ? nil : report.machine
+            via = report.via.isEmpty ? nil : report.via
+            bytesIn = report.bytesIn
+            bytesOut = report.bytesOut
         }
     }
 

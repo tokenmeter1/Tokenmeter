@@ -2889,7 +2889,7 @@ provides_hooks:
 // ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the Tokenmeter repository. Of
 // each event it reads only names, ids, times and token counts: never a prompt, a reply or a tool's data.
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { appendFile, mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -2947,8 +2947,67 @@ function short(value) {
   return text.slice(0, 200) || undefined
 }
 
+/** The MCP servers of cordis.patch.yml texts: the `@deepseek-ai/dsh-mcp-client` entries, each with its serverName
+ * and either the host and port of its url or the name of its command. Read line by line (the patch is a list of
+ * entries), and nothing else of an entry is taken: no arguments, headers or environment. */
+export function mcpServers(texts) {
+  const found = new Map()
+  const plain = (value) => value.replace(/\s+#.*$/, '').trim().replace(/^(['"])(.*)\1$/, '$2').replace(/^<(.*)>$/, '$1')
+  for (const text of texts) {
+    // An entry starts at a "- " line and runs to the next one that is no deeper.
+    const lines = String(text).split(/\r?\n/)
+    let entry
+    const close = () => {
+      if (!entry?.client || !/^[A-Za-z0-9_-]{1,32}$/.test(entry.serverName ?? '')) return
+      if (entry.url) {
+        try {
+          const url = new URL(entry.url)
+          const port = Number(url.port) || (url.protocol === 'https:' ? 443 : 80)
+          found.set(entry.serverName, { name: entry.serverName, host: url.hostname.replace(/^\[|\]$/g, ''), port })
+        } catch {}
+      } else if (entry.command) {
+        found.set(entry.serverName, { name: entry.serverName, command: entry.command.split(/[\\/]/).pop().split(' ')[0] })
+      }
+    }
+    for (const line of lines) {
+      const item = /^(\s*)-\s+(.*)$/.exec(line)
+      const indent = item ? item[1].length : /^(\s*)/.exec(line)[1].length
+      let rest = line.trim()
+      if (item && (!entry || indent <= entry.indent)) {
+        close()
+        entry = { indent }
+        rest = item[2]
+      }
+      if (!entry || !rest || rest.startsWith('#')) continue
+      const pair = /^([A-Za-z]+):\s*(.+)$/.exec(rest)
+      if (!pair) continue
+      const value = plain(pair[2])
+      if (pair[1] === 'name' && value === '@deepseek-ai/dsh-mcp-client') entry.client = true
+      else if (['serverName', 'url', 'command'].includes(pair[1]) && !value.startsWith('!!')) entry[pair[1]] ??= value
+    }
+    close()
+  }
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 40)
+}
+
+/** The patches of every profile under ~/.dsh/profiles, as texts. */
+function patches() {
+  const folder = join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'profiles')
+  const texts = []
+  try {
+    for (const profile of readdirSync(folder).sort()) {
+      try {
+        texts.push(readFileSync(join(folder, profile, 'cordis.patch.yml'), 'utf8'))
+      } catch {}
+    }
+  } catch {}
+  return texts
+}
+
 /** Turns dsh's hooks into report lines; separate from the plugin so it can be tested on its own. */
-export function reporter(project, send = report) {
+export function reporter(project, send = report, read = patches) {
+  /** The server list last sent, so it goes out once and again only when it changed. None set up, none sent. */
+  let sentServers = '[]'
   /** The latest request of each session: its server and when it went out. */
   const requests = new Map()
   /** The server each provider/model was last sent to, for a reply whose request isn't known by session. */
@@ -2985,9 +3044,19 @@ export function reporter(project, send = report) {
       const data = event?.data ?? {}
       const time = count(event?.time) || Date.now()
       switch (event?.type) {
-        case 'turn/start':
+        case 'turn/start': {
+          let servers = []
+          try {
+            servers = mcpServers(read())
+          } catch {}
+          const listed = JSON.stringify(servers)
+          if (listed !== sentServers) {
+            sentServers = listed
+            send({ event: 'mcp_servers', time, servers, ...common(session) })
+          }
           send({ event: 'task_start', time, ...common(session) })
           break
+        }
         case 'turn/end': {
           const kind = data.reason?.kind
           const failed = kind === 'error' || kind === 'blocked'

@@ -186,6 +186,10 @@ runs, as on every event. A tool's name is split into server and tool as `mcp__<s
 {"v":2,"event":"tool_end","agent":"oh-my-pi","session":"7f3a","time":1794887069020,"tool":"bash","callId":"call_12","ok":true}
 ```
 
+Tokenmeter's own [MCP Proxy](../docs/wiki/MCP-Proxy.md) and `tokenmeter mcp-wrap` write the same two tool events for
+the calls they pass on, with three more fields: `via` (`mcp-proxy` or `mcp-wrap`), and `bytesIn` and `bytesOut` on
+`tool_end`, the size of the call and of its answer. A reporter doesn't send these.
+
 A shell script or hook can report with one line:
 
 ```sh
