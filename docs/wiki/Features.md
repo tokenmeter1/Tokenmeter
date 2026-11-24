@@ -338,7 +338,7 @@ Settings has six sections, the same on the Mac (buttons across the top) and on L
 | General | Open at login (Mac), Show Welcome, speed in the menu bar (Mac), text size and contrast, how long to keep machine history, and [updates](Mesh.md#updating-the-machines) for the whole mesh |
 | Alerts | The [alerts](Alerts.md) Tokenmeter notifies about |
 | Network | The [status endpoint](Status-Endpoint.md) and keeping this machine to itself. Other machines and what they may read are on the [Mesh page](Mesh.md) |
-| Proxy | [Proxies](Proxy-Mode.md), and opening one to Docker, VMs and other machines |
+| Proxies | The [Engine Proxy](Proxy-Mode.md) in front of an inference server and, since 0.8.7, the [MCP Proxy](MCP-Proxy.md) in front of a coding agent's MCP server, and opening either to Docker, VMs and other machines |
 | Gizmo | Star economy, humor, notifications, reset, and whether Gizmo is in sync with each connected machine |
 | About | Version, project link, and Tokenmeter's own footprint: its share of a processor core, memory, open files against the limit, and the slowest engine refresh of the last five minutes. If its open files or memory keep climbing, or it stays busy with nothing to do, Insights says so |
 

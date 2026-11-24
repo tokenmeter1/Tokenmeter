@@ -6,6 +6,8 @@ It is a different thing from the [Engine Proxy](Proxy-Mode.md), which stands in 
 
 ## Putting a server behind it
 
+![The MCP Servers card of the Agents page, with a button next to each server of the agents' settings](../images/linux-agents-mcp-proxy.png)
+
 **From the Agents page.** Under **MCP Servers**, **In your agents' settings on this machine** lists the servers Tokenmeter finds in the agents' own settings files. **Time Through the MCP Proxy** next to one changes that one server in the file:
 
 - A server reached by URL gets the MCP Proxy's address in place of its host and port. The path, the query, the headers and everything else in the file stay as they are, comments included.
@@ -27,6 +29,8 @@ Tokenmeter changes these files, in your home folder:
 Codex and Vibe (`config.toml`), Hermes (`config.yaml`) and a project's own `.mcp.json` are not changed by Tokenmeter. For those, and for any other agent, do it by hand:
 
 **By hand.** Open Settings › Proxies › **MCP Proxy**, enter the server's name and its URL (such as `http://rack-2:8931/mcp`) and press **Add**. Tokenmeter picks a free port from 9100 on. **Copy Address** gives the address to put in the agent's settings in place of the server's, such as `http://127.0.0.1:9100/mcp`. One MCP Proxy stands in front of one server; several agents can use it.
+
+![Settings, Proxies: the Engine Proxy and the MCP Proxy](../images/linux-settings-proxies.png)
 
 For a server the agent starts as a command, put the wrapper in front of the command yourself:
 
