@@ -26,6 +26,7 @@ enum Tests {
         prometheus()
         intelGPU()
         mesh()
+        viewers()
         meshDNS()
         servicePackage()
         remoteInstall()

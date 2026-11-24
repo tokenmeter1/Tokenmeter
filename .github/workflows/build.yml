@@ -244,6 +244,10 @@ jobs:
         # Four services stand in for four machines: asking to join and being allowed, being added, the list
         # passed on, a member read through another, Ignore and allowing after all, and being removed.
         run: sh Linux/tests/mesh.sh .build/release/tokenmeter
+      - name: Viewers
+        # Two services in one mesh: a code shown on one, a phone pairing with it, what a viewer may read signed and
+        # with a cookie and what it may not, the viewer known on the other member, wrong codes, and removing it.
+        run: sh Linux/tests/viewer.sh .build/release/tokenmeter
       - name: MCP servers and tool hosts
         # Two services in one mesh: an agent's server list, each server on its machine, the process behind a
         # port on the other machine, and a session's tool time by server.

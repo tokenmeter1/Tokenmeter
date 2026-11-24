@@ -127,6 +127,27 @@ A machine that is in no mesh takes the first invitation it gets, so that adding 
 curl -X POST http://127.0.0.1:7733/settings -d '{"meshInvitations": false}'
 ```
 
+## Viewers: phones, tablets and browsers
+
+Since 0.8.10 a phone, a tablet or a browser on another machine can be let in as a **viewer**: it reads the mesh's pages and changes nothing. A viewer can't change a setting, add or remove a machine, run a Tuning Lab test or make a model write anything, and the service checks that on every request, so no app or web page can do more.
+
+To add one, press **Add a Viewer** under **Viewers** on any member's Mesh page (or run `tokenmeter mesh viewer` on a machine without a window). It shows a six-digit code and a QR code for ten minutes. Scan the QR code with the phone's camera, or open the link and type the code. A code works once; five wrong codes in a row make it stop working.
+
+![The Viewers section of the Mesh page with a pairing code and its QR code](../images/linux-mesh-viewers.png)
+
+The link uses the machine's Tailscale name when Tailscale runs on it (read from `tailscale status`, which asks nothing of the network), else its Tailscale address, else its address on the local network. A phone with the Tailscale app switched on reaches the mesh from anywhere; without it, it has to be on the same network.
+
+A viewer is let in on every member: the members pass the list of viewers on as they pass the list of machines. **Remove** on any member's Mesh page (or `tokenmeter mesh remove-viewer <name>`) shuts it out of all of them.
+
+What a viewer may read: the live figures and the Monitor (`/status`, `/monitor`, `/servers`, `/server`, `/gpu`, `/machines`), the Machine Room (`/room`, `/room/campus`, `/room/history`, `/topology`), history and usage (`/history`, `/performance`, `/performance/history`, `/usage`, `/costs`), Insights (`/insights`, `/insights/history`, `/insights/visibility`), sessions (`/xray`, `/xray/session`, `/dig`), Gizmo, the Mesh page without its viewers and code, and `/feed` with those pages inside. Never the settings, saved engines (their keys), proxies, agents' setup, the MCP endpoint, or anything sent with a method other than GET.
+
+How it signs in:
+
+- An app keeps the viewer's key and signs each request with it, as members do (`x-tokenmeter-viewer`, `x-tokenmeter-time`, `x-tokenmeter-sign`: an HMAC-SHA256 of the method, path, time and viewer id). The key itself never crosses the network after pairing.
+- A browser can't sign over plain `http://` (its crypto needs https), so pairing gives it a cookie instead: HttpOnly, SameSite=Strict, good for 30 days, made from the viewer's key so every member can check it and removing the viewer voids it.
+
+The routes, for an app: `POST /viewer/pair` with `{"code": "123456", "name": "J's phone"}` answers the viewer's id and key and the mesh's machines with their addresses (`"browser": true` leaves the key out and sets the cookie only); `POST /viewer/session`, signed, sets the cookie for an app's web view; `GET /viewer` says who the viewer is and where the machines are; `POST /viewer/signout` takes the cookie away.
+
 ## Coming from an earlier version
 
 The machines you had under Other Machines in Settings are asked to join when the service starts on 0.7.8. A machine that is in no mesh yet joins by itself, as any machine you add does; one that is already in a mesh with others shows a request to allow there. A machine still on an earlier version is read as before and is asked again every two minutes, so it joins soon after it is updated.

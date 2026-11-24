@@ -50,6 +50,25 @@ struct MeshPage: View {
         let found: [Found]
         let discovery: Bool
         let discoveryProblem: String?
+        /// Phones, tablets and browsers that read the mesh and change nothing; missing before 0.8.10.
+        let viewers: [Viewer]?
+        /// The pairing code shown now, if any.
+        let pairing: Pairing?
+        struct Viewer: Decodable, Identifiable {
+            let id: String
+            let name: String
+            let pairedOn: String
+            let paired: Double
+            let seen: Double?
+        }
+        struct Pairing: Decodable {
+            let code: String
+            let until: Double
+            let link: String
+            let addresses: [String]
+            let tailscale: Bool
+            let qr: [String]
+        }
     }
 
     @AppStorage(SharedHistory.key, store: Prefs.defaults) private var shareHistory = false
@@ -182,6 +201,7 @@ struct MeshPage: View {
                 Text(mesh.members.count > 1 ? "Removing a machine takes it out on every machine of the mesh. What it sent so far stays in the Machine Room's recordings."
                                             : "This Mac is alone. Add a machine below, or ask to join a mesh another machine is in.")
             }
+            viewers(mesh)
             if mesh.open {
                 Section {
                     if mesh.found.isEmpty, mesh.discovery, mesh.discoveryProblem == nil {
@@ -246,6 +266,82 @@ struct MeshPage: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    // MARK: Viewers
+
+    /// Phones, tablets and browsers that read the mesh and change nothing (App/MeshViewers.swift). "Add a Viewer"
+    /// shows a code and its QR code for ten minutes; the viewer is let in on every machine of the mesh.
+    @ViewBuilder
+    private func viewers(_ mesh: Answer) -> some View {
+        let list: [Answer.Viewer] = mesh.viewers ?? []
+        Section {
+            if let pairing = mesh.pairing {
+                pairingRow(pairing)
+            } else {
+                HStack {
+                    Text(list.isEmpty ? "No phone, tablet or browser is paired yet." : "")
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Button("Add a Viewer") { decide("viewerCode", true) }.disabled(!mesh.open)
+                }
+            }
+            ForEach(list) { viewer in viewerRow(viewer) }
+        } header: {
+            Text(list.isEmpty ? "Viewers" : "Viewers · \(list.count)")
+        } footer: {
+            Text(mesh.open ? Self.viewersNote : "This Mac keeps to itself, so no phone or browser can reach it. Open Settings to let other machines reach it first.")
+        }
+    }
+
+    private static let viewersNote = "A viewer reads the mesh's pages (Monitor, Machine Room, Insights, Sessions, Usage) and changes nothing: no settings, no tests, no models. Phones reach the mesh through the Tailscale app or on the same network. Removing a viewer shuts it out of every machine."
+
+    private func pairingRow(_ pairing: Answer.Pairing) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            PairingQR(rows: pairing.qr)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Scan with the phone's camera, or open the link and type the code.")
+                Text(spacedCode(pairing.code)).font(.system(size: TextLook.pt(28), weight: .bold, design: .monospaced))
+                Text(pairing.link).font(.system(size: TextLook.pt(11), design: .monospaced)).textSelection(.enabled)
+                Text(pairingNote(pairing)).font(.sized(.caption)).foregroundStyle(.secondary)
+                HStack {
+                    Button("Copy Link") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(pairing.link, forType: .string)
+                    }
+                    Button("Cancel") { decide("cancelViewerCode", true) }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func viewerRow(_ viewer: Answer.Viewer) -> some View {
+        HStack {
+            Text(viewer.name).lineLimit(1)
+            Spacer(minLength: 8)
+            Text(viewerDetail(viewer)).font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
+            Button { decide("removeViewer", viewer.id) } label: { Image(systemName: "minus.circle") }
+                .buttonStyle(.borderless).help("Shut \(viewer.name) out of every machine of the mesh")
+        }
+    }
+
+    private func spacedCode(_ code: String) -> String {
+        String(code.prefix(3)) + " " + String(code.dropFirst(3))
+    }
+
+    private func pairingNote(_ pairing: Answer.Pairing) -> String {
+        let until = Date(timeIntervalSince1970: pairing.until).formatted(date: .omitted, time: .shortened)
+        var text = "Works once, until \(until)."
+        if !pairing.tailscale { text += " Tailscale isn't running here, so the phone has to be on this network." }
+        if !pairing.addresses.isEmpty { text += " This Mac answers at " + pairing.addresses.joined(separator: ", ") + "." }
+        return text
+    }
+
+    private func viewerDetail(_ viewer: Answer.Viewer) -> String {
+        let paired = Date(timeIntervalSince1970: viewer.paired).formatted(date: .abbreviated, time: .omitted)
+        let seen: String = viewer.seen.map { "last read here " + CommandLineTool.ago($0) } ?? "not seen here since the service started"
+        return detail(["paired on \(viewer.pairedOn) \(paired)", seen])
     }
 
     /// Putting Tokenmeter's service on a machine that has none: over SSH from here, or with a command pasted
@@ -383,7 +479,7 @@ struct MeshPage: View {
     }
 
     /// One decision, made by the service; the page then shows the mesh as it now stands.
-    private func decide(_ what: String, _ which: String) {
+    private func decide(_ what: String, _ which: Any) {
         problem = ServiceLink.isClient ? ServiceLink.change("POST", "/mesh", json: [what: which])
                                        : "Tokenmeter's background service keeps the mesh, and it isn't running."
         Task { await reload() }
@@ -402,6 +498,30 @@ struct MeshPage: View {
             Task { await reload() }
         } else {
             decide("cancel", asked.address)
+        }
+    }
+}
+
+/// The QR code of the pairing link, drawn from the service's rows ("1" for dark), with a white margin.
+private struct PairingQR: View {
+    let rows: [String]
+
+    var body: some View {
+        Canvas { context, size in draw(in: context, size: size) }
+            .frame(width: 184, height: 184)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+
+    private func draw(in context: GraphicsContext, size: CGSize) {
+        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white))
+        guard !rows.isEmpty else { return }
+        let cell: CGFloat = floor(size.width / CGFloat(rows.count + 8))
+        let start: CGFloat = floor((size.width - cell * CGFloat(rows.count)) / 2)
+        for (y, row) in rows.enumerated() {
+            for (x, mark) in row.enumerated() where mark == "1" {
+                let rect = CGRect(x: start + CGFloat(x) * cell, y: start + CGFloat(y) * cell, width: cell, height: cell)
+                context.fill(Path(rect), with: .color(.black))
+            }
         }
     }
 }

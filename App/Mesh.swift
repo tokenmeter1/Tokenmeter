@@ -115,6 +115,8 @@ struct MeshSync: Codable, Sendable {
     /// The mesh's update settings as this machine has them (`Updates.Settings`); the later change wins. Missing
     /// from a Tokenmeter of before 0.8.0.
     var settings: Updates.Settings? = nil
+    /// The viewers let in on any member (`MeshViewer`). Missing from a Tokenmeter of before 0.8.10.
+    var viewers: [MeshViewer]? = nil
 }
 
 /// Everything a machine keeps about its mesh.
@@ -130,6 +132,8 @@ struct MeshState: Codable, Equatable, Sendable {
     var keys: [String: String] = [:]
     /// Whom each member said it reaches, by member: id to the number of members in between (1 = directly).
     var reported: [String: [String: Int]] = [:]
+    /// The phones, tablets and browsers that may read the mesh and change nothing (App/MeshViewers.swift).
+    var viewers: [MeshViewer] = []
 
     init(machineID: String, token: String, members: [MeshMember]) {
         self.machineID = machineID
@@ -148,6 +152,7 @@ struct MeshState: Codable, Equatable, Sendable {
         trusted = try values.decodeIfPresent([String].self, forKey: .trusted) ?? []
         keys = try values.decodeIfPresent([String: String].self, forKey: .keys) ?? [:]
         reported = try values.decodeIfPresent([String: [String: Int]].self, forKey: .reported) ?? [:]
+        viewers = try values.decodeIfPresent([MeshViewer].self, forKey: .viewers) ?? []
     }
 }
 
@@ -689,6 +694,11 @@ final class MeshStore: ObservableObject {
         let requests = MeshLogic.merge(sync.requests, into: state.requests, members: state.members, me: state.machineID, now: now)
         state.requests = requests.requests
         changed = changed || requests.changed
+        if let incoming = sync.viewers {
+            let viewers = ViewerLogic.merge(incoming, into: state.viewers)
+            state.viewers = viewers.viewers
+            changed = changed || viewers.changed
+        }
         if let id {
             if state.reported[id] != sync.reach {
                 state.reported[id] = sync.reach
@@ -709,7 +719,7 @@ final class MeshStore: ObservableObject {
         let direct = Set(lastDirect.filter { now.timeIntervalSince($0.value) < MeshLogic.reachedFor }.keys)
         return MeshSync(members: state.members, requests: state.requests,
                         reach: MeshLogic.reach(direct: direct, reported: state.reported, me: state.machineID),
-                        settings: settings?())
+                        settings: settings?(), viewers: state.viewers)
     }
 
     /// The member that signed a request, if its signature holds.
@@ -723,6 +733,87 @@ final class MeshStore: ObservableObject {
     func wasRemoved(signing request: LocalRequest) -> Bool {
         guard let id = request.headers[MeshLogic.memberHeader], let member = member(id), member.removed else { return false }
         return MeshLogic.verify(request, token: member.token)
+    }
+
+    // MARK: Viewers
+
+    /// The pairing code shown now, if any: it works once, until `until`, and is voided after a few wrong tries.
+    /// Kept in memory only, on the machine that shows it.
+    private(set) var pairing: (code: String, until: Double, tries: Int)?
+    /// When each viewer last read this machine; not saved.
+    private(set) var viewerSeen: [String: Date] = [:]
+
+    /// The viewers that may read now.
+    var viewers: [MeshViewer] { state.viewers.filter { !$0.removed } }
+
+    /// "Add a Viewer": a new code, replacing any shown before.
+    func newPairingCode(now: Double = Date().timeIntervalSince1970) -> (code: String, until: Double) {
+        let code = ViewerLogic.newCode()
+        pairing = (code, now + ViewerLogic.codeLife, 0)
+        return (code, now + ViewerLogic.codeLife)
+    }
+
+    /// The code shown now, while it still works.
+    func currentPairing(now: Double = Date().timeIntervalSince1970) -> (code: String, until: Double)? {
+        guard let pairing, pairing.until > now, pairing.tries < ViewerLogic.codeTries else { return nil }
+        return (pairing.code, pairing.until)
+    }
+
+    func cancelPairing() { pairing = nil }
+
+    /// A device pairing with `code`: a new viewer, or what was wrong. The code is used up either way it succeeds.
+    func pair(code: String, name: String, now: Double = Date().timeIntervalSince1970) -> Result<MeshViewer, ViewerProblem> {
+        guard var pairing, pairing.until > now, pairing.tries < ViewerLogic.codeTries else {
+            self.pairing = nil
+            return .failure(ViewerProblem(text: "No pairing code is shown on this machine now. Press Add a Viewer on its Mesh page."))
+        }
+        let typed = code.filter(\.isNumber)
+        guard MeshCrypto.same(typed, pairing.code) else {
+            pairing.tries += 1
+            self.pairing = pairing.tries >= ViewerLogic.codeTries ? nil : pairing
+            return .failure(ViewerProblem(text: pairing.tries >= ViewerLogic.codeTries
+                ? "Too many wrong codes: this one no longer works. Press Add a Viewer again."
+                : "That code isn't the one shown."))
+        }
+        self.pairing = nil
+        let viewer = MeshViewer(id: MeshCrypto.random(), name: ViewerLogic.cleanName(name), token: MeshCrypto.random(),
+                                pairedOn: StatusReport.machineName, paired: now, removed: false, changed: now)
+        state.viewers.append(viewer)
+        viewerSeen[viewer.id] = Date()
+        save()
+        Task { [weak self] in await self?.syncAll() }
+        return .success(viewer)
+    }
+
+    /// Removes a viewer for every member.
+    @discardableResult
+    func removeViewer(_ id: String, now: Double = Date().timeIntervalSince1970) -> Bool {
+        guard let index = state.viewers.firstIndex(where: { $0.id == id && !$0.removed }) else { return false }
+        state.viewers[index].removed = true
+        state.viewers[index].token = ""
+        state.viewers[index].changed = now
+        viewerSeen[id] = nil
+        save()
+        Task { [weak self] in await self?.syncAll() }
+        return true
+    }
+
+    /// The viewer that signed a request, or whose cookie it carries, if that holds.
+    func viewer(for request: LocalRequest) -> MeshViewer? {
+        var found: MeshViewer?
+        if let id = request.headers[ViewerLogic.viewerHeader] {
+            if let viewer = viewers.first(where: { $0.id == id }), ViewerLogic.verify(request, token: viewer.token) { found = viewer }
+        } else if let value = ViewerLogic.cookieValue(request.headers["cookie"]), let parts = ViewerLogic.cookieParts(value),
+                  let viewer = viewers.first(where: { $0.id == parts.id }), ViewerLogic.cookieHolds(value, token: viewer.token) {
+            found = viewer
+        }
+        if let found { viewerSeen[found.id] = Date() }
+        return found
+    }
+
+    /// Passes the lists on to every member now, so a viewer added or removed here counts everywhere at once.
+    private func syncAll() async {
+        for member in others { await sync(with: member) }
     }
 
     // MARK: Reaching the others

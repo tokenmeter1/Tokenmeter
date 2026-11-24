@@ -57,6 +57,9 @@ Flickable {
     // Read again while an install runs, and the mesh once it is through.
     Timer { interval: 1500; repeat: true; running: page.active && page.installing; onTriggered: page.loadInstaller() }
     onInstallingChanged: if (!installing) backend.refreshMesh()
+    // While a pairing code shows, the page looks again every few seconds, so the code goes away and the new
+    // viewer shows as soon as a phone pairs.
+    Timer { interval: 3000; repeat: true; running: page.active && !!page.mesh.pairing; onTriggered: backend.refreshMesh() }
     TextEdit { id: clipboard; visible: false }
 
     function decide(decision) { backend.decideMesh(decision, function (error) { page.problem = error }) }
@@ -209,6 +212,98 @@ Flickable {
                         opacity: modelData.me ? 0 : 1; enabled: !modelData.me
                         onClicked: page.decide({ remove: modelData.id })
                     }
+                }
+            }
+        }
+
+        // Phones, tablets and browsers that read the mesh and change nothing (see App/MeshViewers.swift). "Add a
+        // Viewer" shows a code and its QR code for ten minutes; the viewer is let in on every machine of the mesh.
+        Section {
+            id: viewersSection
+            readonly property var pairing: page.mesh.pairing || null
+            readonly property var list: page.mesh.viewers || []
+            title: list.length > 0 ? "Viewers  ·  " + list.length : "Viewers"
+            note: page.mesh.open === false
+                  ? "This machine keeps to itself, so no phone or browser can reach it. Turn Keep This Machine to Itself off below to add a viewer."
+                  : "A viewer reads the mesh's pages (Monitor, Machine Room, Insights, Sessions, Usage) and changes nothing: no settings, no tests, no models. Phones reach the mesh through the Tailscale app or on the same network. Removing a viewer shuts it out of every machine."
+            RowLayout {
+                width: parent.width
+                spacing: 10
+                visible: !viewersSection.pairing
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.7)
+                    text: viewersSection.list.length === 0 ? "No phone, tablet or browser is paired yet." : ""
+                    visible: text !== ""
+                }
+                Item { Layout.fillWidth: true; visible: viewersSection.list.length > 0 }
+                Button { text: "Add a Viewer"; enabled: page.mesh.open !== false; onClicked: page.decide({ viewerCode: true }) }
+            }
+            RowLayout {
+                width: parent.width
+                spacing: 16
+                visible: !!viewersSection.pairing
+                // The QR code: the link a phone's camera opens, with the code in it.
+                Rectangle {
+                    readonly property var rows: viewersSection.pairing ? viewersSection.pairing.qr : []
+                    readonly property int modules: rows.length + 8
+                    Layout.preferredWidth: 184; Layout.preferredHeight: 184
+                    color: "white"; radius: 6
+                    Canvas {
+                        id: qr
+                        anchors.fill: parent
+                        readonly property var rows: parent.rows
+                        onRowsChanged: requestPaint()
+                        onPaint: {
+                            var c = getContext("2d")
+                            c.reset()
+                            c.fillStyle = "white"
+                            c.fillRect(0, 0, width, height)
+                            if (!rows || rows.length === 0) return
+                            var cell = Math.floor(width / (rows.length + 8))
+                            var start = Math.floor((width - cell * rows.length) / 2)
+                            c.fillStyle = "black"
+                            for (var y = 0; y < rows.length; y++)
+                                for (var x = 0; x < rows[y].length; x++)
+                                    if (rows[y].charAt(x) === "1") c.fillRect(start + x * cell, start + y * cell, cell, cell)
+                        }
+                    }
+                }
+                Column {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Label { text: "Scan with the phone's camera, or open the link and type the code."; width: parent.width; wrapMode: Text.Wrap }
+                    Label {
+                        text: viewersSection.pairing ? viewersSection.pairing.code.substring(0, 3) + " " + viewersSection.pairing.code.substring(3) : ""
+                        font.pixelSize: Look.px(28); font.bold: true; font.family: "monospace"
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.WrapAnywhere; font.pixelSize: Look.px(11); font.family: "monospace"
+                        text: viewersSection.pairing ? viewersSection.pairing.link : ""
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                        text: !viewersSection.pairing ? "" : "Works once, until " + Qt.formatTime(new Date(viewersSection.pairing.until * 1000), "hh:mm") + "."
+                              + (viewersSection.pairing.tailscale ? "" : " Tailscale isn't running here, so the phone has to be on this network.")
+                              + (viewersSection.pairing.addresses.length > 0 ? " This machine answers at " + viewersSection.pairing.addresses.join(", ") + "." : "")
+                    }
+                    Row {
+                        spacing: 8
+                        Button { text: "Copy Link"; flat: true; onClicked: { clipboard.text = viewersSection.pairing.link; clipboard.selectAll(); clipboard.copy() } }
+                        Button { text: "Cancel"; flat: true; onClicked: page.decide({ cancelViewerCode: true }) }
+                    }
+                }
+            }
+            Repeater {
+                model: viewersSection.list
+                RowLayout {
+                    width: parent.width
+                    spacing: 10
+                    Label { text: modelData.name; Layout.minimumWidth: Math.min(implicitWidth, 260); elide: Text.ElideRight }
+                    Detail {
+                        text: ["paired on " + modelData.pairedOn + " " + Format.day(modelData.paired),
+                               modelData.seen ? "last read here " + Format.ago(modelData.seen) : "not seen here since the service started"].join("  ·  ")
+                    }
+                    Button { text: "Remove"; flat: true; onClicked: page.decide({ removeViewer: modelData.id }) }
                 }
             }
         }

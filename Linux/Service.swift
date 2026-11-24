@@ -150,7 +150,10 @@ enum TokenmeterService {
         networkFlag = network
         statusPort = port
         FleetStore.ownPort = port
-        let server = LocalServer { request in
+        let server = LocalServer { asked in
+            // A viewer's request is marked as one, or refused (App/MeshViewers.swift).
+            let (request, refusal) = await StatusEndpoint.shared.admit(asked)
+            if let refusal { return refusal }
             // The feed may hold its answer until there is news; everything else answers at once.
             if request.path == "/feed", request.method.uppercased() == "GET" { return await StatusEndpoint.shared.feed(request) }
             // Passing a member's question on to another member waits for that one's answer.
