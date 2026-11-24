@@ -227,20 +227,31 @@ enum XRay {
             }
         }
 
-        // Engine rows the agents reported: within a few seconds of a reply on the same server, same output.
+        // Engine rows the agents reported: within a few seconds of a reply on the same server. A row of its own
+        // request with the same tokens written is the agent's too, whatever its server is called there: the
+        // agent may name another machine's server by an address this machine doesn't know it by.
         var replyTimes: [String: [Double]] = [:]
-        for reply in replies { replyTimes[reply.server, default: []].append(reply.time) }
+        var outputTimes: [Int: [Double]] = [:]
+        for reply in replies {
+            replyTimes[reply.server, default: []].append(reply.time)
+            if reply.output > 0 { outputTimes[reply.output, default: []].append(reply.time) }
+        }
         for key in replyTimes.keys { replyTimes[key]?.sort() }
+        for key in outputTimes.keys { outputTimes[key]?.sort() }
         let agentSessions = Set(replies.compactMap { $0.session.map { String($0.prefix(40)) } })
-        func reported(_ row: LoggedRequest) -> Bool {
-            if let session = row.session, agentSessions.contains(session) { return true }
-            guard let times = replyTimes[row.server] else { return false }
+        func near(_ times: [Double]?, _ time: Double, within: Double) -> Bool {
+            guard let times else { return false }
             var low = 0, high = times.count
             while low < high {
                 let middle = (low + high) / 2
-                if times[middle] < row.time - 5 { low = middle + 1 } else { high = middle }
+                if times[middle] < time - within { low = middle + 1 } else { high = middle }
             }
-            return low < times.count && times[low] <= row.time + 5
+            return low < times.count && times[low] <= time + within
+        }
+        func reported(_ row: LoggedRequest) -> Bool {
+            if let session = row.session, agentSessions.contains(session) { return true }
+            if near(replyTimes[row.server], row.time, within: 5) { return true }
+            return row.requests <= 1 && row.output > 0 && near(outputTimes[row.output], row.time, within: 5)
         }
         let left = rows.filter { !reported($0) }
 
