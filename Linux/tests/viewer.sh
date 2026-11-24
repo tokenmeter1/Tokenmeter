@@ -101,10 +101,29 @@ for painter in campus inside; do
     curl -s $net_ada/view/$painter.js | grep -q "^var [A-Z][a-z]* = (function" || fail "/view/$painter.js isn't the Machine Room's painter"
 done
 [ "$(code_of --cookie "$cookie" GET $net_ada/view/app.js)" = 200 ] || fail "the cookie was refused the dashboard's files"
+# The home-screen app's files, to anyone, as the other files are.
+curl -s -o /dev/null -w '%{http_code} %{content_type}' $net_ada/view/manifest.webmanifest | grep -q "200 application/manifest+json" || fail "/view/manifest.webmanifest"
+curl -s $net_ada/view/manifest.webmanifest | field 'd["start_url"], d["display"], len(d["icons"])' | grep -q "('/view/', 'standalone', 3)" || fail "the manifest"
+curl -s $net_ada/view/sw.js | grep -q 'addEventListener("fetch"' || fail "/view/sw.js isn't the service worker"
+for size in 180 192 512; do
+    curl -s -o "$work/icon.png" -w '%{http_code} %{content_type}' $net_ada/view/icons/icon-$size.png | grep -q "200 image/png" || fail "/view/icons/icon-$size.png"
+    python3 -c 'import struct, sys; d = open(sys.argv[1], "rb").read(); assert d[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", d[16:24]) == (int(sys.argv[2]),) * 2' \
+        "$work/icon.png" $size || fail "icon-$size.png isn't $size px"
+done
+# A request a proxy on this machine passed on (tailscale serve, for HTTPS) is answered as the other machine's.
+curl -s -o /dev/null -w '%{http_code}' $ada/settings | grep -q 200 || fail "this machine couldn't read its settings"
+for header in "X-Forwarded-For: 100.64.0.9" "Tailscale-User-Login: someone@example.com" "Forwarded: for=100.64.0.9"; do
+    curl -s -o /dev/null -w '%{http_code}' -H "$header" $ada/settings | grep -q 403 || fail "a request passed on by a proxy ($header) read the settings"
+done
+curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: 100.64.0.9" -X POST $ada/mesh -d '{"viewerCode":true}' | grep -q 403 \
+    || fail "a request passed on by a proxy made a pairing code"
 curl -s -o /dev/null -w '%{http_code}' $net_ada/viewer | grep -q 403 || fail "GET /viewer answered a browser that isn't paired"
 code=$(curl -sf -X POST $ada/mesh -d '{"viewerCode":true}' | field 'd["pairing"]["code"]')
-curl -sf -D "$work/headers" -X POST $net_ada/viewer/pair -d "{\"code\":\"$code\",\"name\":\"Test browser\",\"browser\":true}" \
+# This browser pairs as one on the tailnet would through `tailscale serve`: over HTTPS, passed on from this machine.
+curl -sf -D "$work/headers" -H "X-Forwarded-For: 100.64.0.9" -H "X-Forwarded-Proto: https" -X POST $ada/viewer/pair \
+    -d "{\"code\":\"$code\",\"name\":\"Test browser\",\"browser\":true}" \
     | field '"token" in d' | grep -q False || fail "a browser was given the viewer's key"
+grep -qi '^set-cookie: tm_viewer=.*SameSite=Strict; Secure' "$work/headers" || fail "the cookie over HTTPS isn't Secure"
 browser=$(sed -n 's/^[Ss]et-[Cc]ookie: tm_viewer=\([^;]*\);.*/\1/p' "$work/headers" | tr -d '\r')
 bo_id=$(curl -sf $ada/servers | field '[r["id"] for r in d["servers"] if not r.get("local")][0]')
 for page in /mesh /servers /status /machines "/server?id=$bo_id&span=minutes" /room/campus /insights "/xray?days=7" /usage "/costs?range=last30Days"; do

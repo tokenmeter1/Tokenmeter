@@ -46,6 +46,41 @@ function deviceName() {
     return `${browser} on ${system}`;
 }
 
+// MARK: What was read last
+
+// Each page's last answers, kept in this browser so the dashboard still shows something when the mesh can't be
+// reached (an iPhone's home-screen app opened away from home, say). Kept at most every 20 seconds a page, and
+// forgotten when this device is signed out.
+const kept = {
+    prefix: "tokenmeter.kept.",
+    saved: {},
+    read(key) {
+        try {
+            const value = JSON.parse(localStorage.getItem(this.prefix + key));
+            return value && num(value.at) && Array.isArray(value.bodies) ? value : null;
+        } catch (error) { return null; }
+    },
+    write(key, bodies) {
+        const now = Date.now();
+        if (now - (this.saved[key] || 0) < 20000) return;
+        this.saved[key] = now;
+        try {
+            const text = JSON.stringify({ at: now, bodies });
+            // A page bigger than this isn't worth crowding out the others for.
+            if (text.length < 1500000) localStorage.setItem(this.prefix + key, text);
+        } catch (error) { /* full, or storage is off */ }
+    },
+    forget() {
+        try {
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const name = localStorage.key(i);
+                if (name && name.startsWith(this.prefix)) localStorage.removeItem(name);
+            }
+        } catch (error) { /* storage is off */ }
+        this.saved = {};
+    },
+};
+
 // MARK: Talking to the service
 
 class SignedOut extends Error {}
@@ -59,9 +94,12 @@ async function get(path) {
 
 // Keeps a page's answers up to date: one long request at a time, each held by the service until one changed.
 class Feed {
-    constructor(paths, onChange) {
+    // `key` names the page for its kept copy (`kept`), which is shown when the first request fails.
+    constructor(paths, onChange, key) {
         this.paths = paths;
         this.onChange = onChange;
+        this.key = key;
+        this.heard = false;
         this.hashes = paths.map(() => "");
         this.bodies = paths.map(() => undefined);
         this.revision = -1;
@@ -86,7 +124,9 @@ class Feed {
                     }
                     connected(true);
                     this.failures = 0;
+                    this.heard = true;
                     this.onChange(this.bodies);
+                    if (this.key && this.bodies.every((body) => body !== undefined)) kept.write(this.key, this.bodies);
                 } else if (answer.status === 204) {
                     connected(true);
                     this.failures = 0;
@@ -96,6 +136,13 @@ class Feed {
             } catch (error) {
                 if (this.stopped) return;
                 this.failures += 1;
+                // Nothing read yet on this page: show what was kept from last time, and when it was read.
+                const copy = !this.heard && this.failures === 1 && this.key ? kept.read(this.key) : null;
+                if (copy) {
+                    if (!lastHeard || lastHeard < copy.at) lastHeard = new Date(copy.at);
+                    this.bodies = copy.bodies;
+                    this.onChange(this.bodies);
+                }
                 connected(false);
                 await new Promise((done) => setTimeout(done, Math.min(30000, 2000 * this.failures)));
             }
@@ -109,9 +156,11 @@ function connected(yes) {
         lastHeard = new Date();
         banner.hidden = true;
     } else {
-        banner.textContent = lastHeard ? `Not connected. Showing what was read at ${clock(lastHeard)}.` : "Can't reach Tokenmeter. Is the Tailscale app on, or are you on the same network?";
+        banner.textContent = lastHeard ? `Not connected. Showing what was read at ${when(lastHeard)}.` : "Can't reach Tokenmeter. Is the Tailscale app on, or are you on the same network?";
         banner.hidden = false;
     }
+    // The page moves down under the banner, so it hides no heading.
+    document.body.classList.toggle("offline", !banner.hidden);
 }
 
 // MARK: Pages
@@ -237,6 +286,7 @@ const pages = {
 
 // MARK: Insights
 
+// A time as "14:05" today, else "Nov 23 14:05"; from an ISO string or a Date.
 function when(iso) {
     const date = new Date(iso);
     if (isNaN(date)) return "";
@@ -604,14 +654,15 @@ function show() {
     // sent again only when it changes.
     const paths = spec.paths(arg).concat(["/insights"]);
     const own = (bodies) => { attention(bodies[bodies.length - 1]); return bodies.slice(0, -1); };
+    const key = arg ? `${page}/${arg}` : page;
     if (spec.mount) {
         // A page that draws keeps its own elements and is told about each new answer.
         spec.mount(arg);
-        feed = new Feed(paths, (bodies) => spec.update(own(bodies)));
+        feed = new Feed(paths, (bodies) => spec.update(own(bodies)), key);
         const stop = feed.stop.bind(feed);
         feed.stop = () => { stop(); spec.unmount(); };
     } else {
-        feed = new Feed(paths, (bodies) => { main.innerHTML = spec.render(own(bodies)); });
+        feed = new Feed(paths, (bodies) => { main.innerHTML = spec.render(own(bodies)); }, key);
     }
 }
 
@@ -633,11 +684,21 @@ function pairCode() {
     return match ? match[1] : "";
 }
 
+// An iPhone or iPad showing the page in Safari rather than as a home-screen app.
+function inSafariOnIOS() {
+    const ios = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    return ios && navigator.standalone !== true && !matchMedia("(display-mode: standalone)").matches;
+}
+
 function signedOut() {
     who = null;
     if (feed) feed.stop();
+    // This device may no longer read the mesh: what it kept goes too.
+    kept.forget();
+    try { localStorage.removeItem("tokenmeter.who"); } catch (error) { /* storage is off */ }
     nav.hidden = true;
     banner.hidden = true;
+    document.body.classList.remove("offline");
     main.innerHTML = `<form class="signin card" id="signin">
         <h1>Tokenmeter</h1>
         <p class="sub">Type the code shown under Viewers on a Mesh page (Add a Viewer). This device will see the mesh and change nothing.</p>
@@ -647,6 +708,7 @@ function signedOut() {
         <input id="device" maxlength="60" value="${esc(deviceName())}">
         <button class="btn" type="submit">Pair</button>
         <div class="problem" id="problem"></div>
+        ${inSafariOnIOS() ? `<p class="muted small tip">For an app on the Home Screen: tap Share, then <b>Add to Home Screen</b>, open Tokenmeter from there and pair in it. It keeps its own sign-in, apart from Safari's.</p>` : ""}
       </form>`;
     const form = document.getElementById("signin");
     form.addEventListener("submit", async (event) => {
@@ -674,8 +736,19 @@ function signedOut() {
 async function start() {
     try {
         who = await get("/viewer");
+        try { localStorage.setItem("tokenmeter.who", JSON.stringify(who)); } catch (error) { /* storage is off */ }
     } catch (error) {
         if (error instanceof SignedOut) return signedOut();
+        // Paired before and nothing answers: open on what was kept; the page's feed keeps trying.
+        let before = null;
+        try { before = JSON.parse(localStorage.getItem("tokenmeter.who")); } catch (problem) { /* none kept */ }
+        if (before && before.id) {
+            who = before;
+            nav.hidden = false;
+            document.getElementById("nav-foot").textContent = who.name ? `${who.name} · read only` : "";
+            show();
+            return;
+        }
         main.innerHTML = `<div class="signin card"><h1>Tokenmeter</h1><p class="sub">Can't reach Tokenmeter. Is the Tailscale app on, or are you on the same network?</p></div>`;
         setTimeout(start, 5000);
         return;
@@ -688,4 +761,6 @@ async function start() {
 }
 
 window.addEventListener("hashchange", () => { if (who) show(); });
+// Keeps the dashboard's files for when the mesh can't be reached (web/sw.js). Browsers allow it over HTTPS only.
+if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
 start();

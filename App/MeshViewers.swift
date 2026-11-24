@@ -45,7 +45,7 @@ enum ViewerLogic {
 
     /// What a viewer may read with GET: the pages the viewers show. Never settings, saved engines (their keys),
     /// proxies, agents' setup, the MCP endpoint, or anything that makes a model run.
-    static let paths: Set<String> = [
+    static let paths: Set<String> = Set<String>([
         "/", "/status", "/metrics", "/monitor", "/servers", "/server", "/gpu", "/machines", "/history", "/reading",
         "/room", "/room/campus", "/room/history", "/topology",
         "/performance", "/performance/history", "/usage", "/costs",
@@ -53,8 +53,15 @@ enum ViewerLogic {
         "/xray", "/xray/session", "/dig", "/gizmo",
         "/mesh", "/viewer", "/feed",
         "/shared/history", "/machine/history", "/shared/insights", "/shared/room",
-        // The web dashboard's own files (Linux/WebRoutes.swift), which hold no figures.
+    ]).union(webPaths)
+
+    /// The web dashboard's own files (Linux/WebRoutes.swift), which hold no figures: anyone who can reach the port
+    /// gets them (`StatusEndpoint.sharedPaths`), so a browser that isn't paired yet is shown the sign-in form.
+    static let webPaths: Set<String> = [
         "/view", "/view/", "/view/app.js", "/view/style.css", "/view/campus.js", "/view/inside.js",
+        // What makes it a home-screen app: the manifest, the service worker and the icons.
+        "/view/manifest.webmanifest", "/view/sw.js",
+        "/view/icons/icon-180.png", "/view/icons/icon-192.png", "/view/icons/icon-512.png",
     ]
 
     /// Whether a viewer may read `path` (without its query).
@@ -158,9 +165,9 @@ enum ViewerLogic {
     }
 
     /// The Set-Cookie header that gives a browser its cookie (or, with an empty value, takes it away).
-    static func setCookie(_ value: String, until: Double, now: Double = Date().timeIntervalSince1970) -> String {
+    static func setCookie(_ value: String, until: Double, now: Double = Date().timeIntervalSince1970, secure: Bool = false) -> String {
         let age = value.isEmpty ? 0 : max(0, Int(until - now))
-        return "\(cookieName)=\(value); Path=/; Max-Age=\(age); HttpOnly; SameSite=Strict"
+        return "\(cookieName)=\(value); Path=/; Max-Age=\(age); HttpOnly; SameSite=Strict" + (secure ? "; Secure" : "")
     }
 
     // MARK: The pairing link
@@ -173,8 +180,17 @@ enum ViewerLogic {
         return addresses.first.map { String($0.split(separator: ":").first ?? Substring($0)) }
     }
 
-    static func pairingLink(host: String, port: Int, code: String) -> String {
-        "http://\(host):\(port)/view/#pair=\(code)"
+    /// The link a phone opens to pair: the HTTPS address `tailscale serve` gives this service when it has one, which a
+    /// home-screen web app on an iPhone needs to keep its offline copy, else plain HTTP to the host and port.
+    static func pairingLink(host: String, port: Int, code: String, https: String? = nil) -> String {
+        if let https { return "\(https)/view/#pair=\(code)" }
+        return "http://\(host):\(port)/view/#pair=\(code)"
+    }
+
+    /// The cookie gets `Secure` when the browser reached the service over HTTPS through a proxy on this machine
+    /// (`tailscale serve`), which says so in X-Forwarded-Proto.
+    static func overHTTPS(_ headers: [String: String]) -> Bool {
+        headers["x-forwarded-proto"]?.lowercased() == "https"
     }
 }
 
@@ -186,6 +202,9 @@ enum TailscaleSelf {
         var name: String?
         /// Its IPv4 address on the tailnet (100.x.y.z).
         var address: String?
+        /// What `tailscale serve` puts on HTTPS, by the port on this machine it passes requests to: such as
+        /// 7733 → "https://studio.tail1234.ts.net".
+        var served: [Int: String] = [:]
     }
 
     static let places = ["/usr/bin/tailscale", "/usr/local/bin/tailscale", "/opt/homebrew/bin/tailscale",
@@ -210,6 +229,10 @@ enum TailscaleSelf {
         if let tool = places.first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
            let output = try? Kapitsa.runSync(tool, ["status", "--json", "--peers=false"], timeout: 3), output.code == 0 {
             info = parse(output.output)
+            // What it serves on HTTPS, from its own settings (nothing is sent).
+            if info != nil, let serve = try? Kapitsa.runSync(tool, ["serve", "status", "--json"], timeout: 3), serve.code == 0 {
+                info?.served = served(serve.output)
+            }
         }
         kept.lock.lock()
         kept.info = info
@@ -236,6 +259,34 @@ enum TailscaleSelf {
         let address = ((me["TailscaleIPs"] as? [String]) ?? []).first { !$0.contains(":") }
         guard !name.isEmpty || address != nil else { return nil }
         return Info(name: name.isEmpty ? nil : name, address: address)
+    }
+}
+
+extension TailscaleSelf {
+    /// The HTTPS addresses in `tailscale serve status --json`, by the port on this machine each passes requests to.
+    /// Its answer looks like `{"TCP": {"443": {"HTTPS": true}}, "Web": {"studio.tail1234.ts.net:443": {"Handlers":
+    /// {"/": {"Proxy": "http://127.0.0.1:7733"}}}}}`. Only a handler for the whole site counts, since the dashboard
+    /// asks for /view/, /feed and the rest.
+    static func served(_ text: String) -> [Int: String] {
+        guard let start = text.firstIndex(of: "{"),
+              let object = (try? JSONSerialization.jsonObject(with: Data(text[start...].utf8))) as? [String: Any],
+              let web = object["Web"] as? [String: Any] else { return [:] }
+        let tcp = object["TCP"] as? [String: Any] ?? [:]
+        var found: [Int: String] = [:]
+        for (site, value) in web.sorted(by: { $0.key < $1.key }) {
+            guard let colon = site.lastIndex(of: ":"), let outer = Int(site[site.index(after: colon)...]),
+                  (tcp[String(outer)] as? [String: Any])?["HTTPS"] as? Bool == true,
+                  let handlers = (value as? [String: Any])?["Handlers"] as? [String: Any],
+                  let proxy = (handlers["/"] as? [String: Any])?["Proxy"] as? String else { continue }
+            // "http://127.0.0.1:7733", "http://localhost:7733/" or "127.0.0.1:7733".
+            var target = proxy
+            if let scheme = target.range(of: "://") { target = String(target[scheme.upperBound...]) }
+            if let slash = target.firstIndex(of: "/") { target = String(target[..<slash]) }
+            guard let inner = target.split(separator: ":").last.flatMap({ Int($0) }), found[inner] == nil else { continue }
+            let host = String(site[..<colon])
+            found[inner] = outer == 443 ? "https://\(host)" : "https://\(host):\(outer)"
+        }
+        return found
     }
 }
 

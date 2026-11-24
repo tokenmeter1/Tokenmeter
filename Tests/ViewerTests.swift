@@ -73,6 +73,25 @@ extension Tests {
         expect(TailscaleSelf.parse(#"{"BackendState":"Stopped","Self":{"DNSName":"a.b.ts.net."}}"#) == nil, "Tailscale stopped")
         expect(TailscaleSelf.parse("not json") == nil, "no answer")
 
+        // MARK: What `tailscale serve` puts on HTTPS, and the pairing link that uses it.
+        let serve = #"{"TCP":{"443":{"HTTPS":true},"8443":{"HTTPS":true},"80":{"HTTP":true}},"Web":{"studio.tail1234.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7733"}}},"studio.tail1234.ts.net:8443":{"Handlers":{"/":{"Proxy":"localhost:9000/"}}},"studio.tail1234.ts.net:80":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7000"}}},"other.tail1234.ts.net:443":{"Handlers":{"/files":{"Path":"/srv"}}}}}"#
+        let served = TailscaleSelf.served(serve)
+        equal(served[7733], "https://studio.tail1234.ts.net", "port 443 needs no number")
+        equal(served[9000], "https://studio.tail1234.ts.net:8443", "another HTTPS port is named")
+        expect(served[7000] == nil, "plain HTTP isn't offered")
+        equal(served.count, 2, "only handlers for the whole site")
+        expect(TailscaleSelf.served("{}").isEmpty && TailscaleSelf.served("not json").isEmpty, "nothing served")
+        equal(ViewerLogic.pairingLink(host: "studio", port: 7733, code: "012345", https: "https://studio.tail1234.ts.net"),
+              "https://studio.tail1234.ts.net/view/#pair=012345", "the HTTPS link when Tailscale serves one")
+        expect(ViewerLogic.setCookie(cookie, until: 5_000, now: 4_000, secure: true).hasSuffix("SameSite=Strict; Secure"), "Secure over HTTPS")
+        expect(ViewerLogic.overHTTPS(["x-forwarded-proto": "https"]) && !ViewerLogic.overHTTPS([:]), "HTTPS through a proxy")
+
+        // MARK: A request a proxy on this machine passed on is another machine's.
+        equal(LocalRequest.peer(loopback: true, headers: [:]), "local", "this machine")
+        equal(LocalRequest.peer(loopback: false, headers: [:]), "remote", "another machine")
+        equal(LocalRequest.peer(loopback: true, headers: ["x-forwarded-for": "100.64.0.9"]), "remote", "passed on by a proxy")
+        equal(LocalRequest.peer(loopback: true, headers: ["tailscale-user-login": "j@example.com"]), "remote", "passed on by tailscale serve")
+
         // MARK: QR codes: the smallest version that holds the text, square, finder patterns in three corners.
         let small = QRCode.encode("A")!
         equal(small.count, 21, "one character is version 1")

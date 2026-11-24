@@ -498,7 +498,7 @@ final class LocalServer: @unchecked Sendable {
                     guard let colon = line.firstIndex(of: ":") else { continue }
                     headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
                 }
-                headers[Self.peerHeader] = local ? "local" : "remote"
+                headers[Self.peerHeader] = LocalRequest.peer(loopback: local, headers: headers)
                 headers[MeshLogic.peerAddressHeader] = peer
                 let length = Int(headers["content-length"] ?? "") ?? 0
                 guard length <= Self.bodyLimit else { return send(client, .text("Too large.\n", code: 413)) }

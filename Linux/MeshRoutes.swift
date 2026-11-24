@@ -258,7 +258,8 @@ enum MeshRoutes {
                 let tailscale = TailscaleSelf.cached()
                 let host = ViewerLogic.pairingHost(tailscaleName: tailscale?.name, tailscaleAddress: tailscale?.address,
                                                    addresses: mesh.me.addresses) ?? StatusReport.machineName
-                let link = ViewerLogic.pairingLink(host: host, port: TokenmeterService.statusPort, code: shown.code)
+                let link = ViewerLogic.pairingLink(host: host, port: TokenmeterService.statusPort, code: shown.code,
+                                                   https: tailscale?.served[TokenmeterService.statusPort])
                 pairing = Pairing(code: shown.code, until: shown.until, link: link, addresses: ViewerRoutes.ownAddresses(),
                                   tailscale: tailscale != nil, qr: QRCode.rows(link) ?? [])
             } else {

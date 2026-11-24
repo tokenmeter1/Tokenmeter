@@ -28,7 +28,8 @@ enum ViewerRoutes {
                 var response = TokenmeterService.json(Paired(id: viewer.id, token: browser ? nil : viewer.token, name: viewer.name,
                                                              machine: StatusReport.machineName, machineID: mesh.state.machineID,
                                                              members: Self.members(), cookieUntil: until))
-                response.headers["Set-Cookie"] = ViewerLogic.setCookie(ViewerLogic.cookie(id: viewer.id, token: viewer.token, until: until), until: until)
+                response.headers["Set-Cookie"] = ViewerLogic.setCookie(ViewerLogic.cookie(id: viewer.id, token: viewer.token, until: until), until: until,
+                                                                        secure: ViewerLogic.overHTTPS(request.headers))
                 return response
             }
         }
@@ -38,12 +39,13 @@ enum ViewerRoutes {
             }
             let until = Date().timeIntervalSince1970 + ViewerLogic.cookieLife
             var response = TokenmeterService.json(["until": until])
-            response.headers["Set-Cookie"] = ViewerLogic.setCookie(ViewerLogic.cookie(id: viewer.id, token: viewer.token, until: until), until: until)
+            response.headers["Set-Cookie"] = ViewerLogic.setCookie(ViewerLogic.cookie(id: viewer.id, token: viewer.token, until: until), until: until,
+                                                                        secure: ViewerLogic.overHTTPS(request.headers))
             return response
         }
-        endpoint.route("POST", "/viewer/signout") { _ in
+        endpoint.route("POST", "/viewer/signout") { request in
             var response = LocalResponse(code: 204)
-            response.headers["Set-Cookie"] = ViewerLogic.setCookie("", until: 0)
+            response.headers["Set-Cookie"] = ViewerLogic.setCookie("", until: 0, secure: ViewerLogic.overHTTPS(request.headers))
             return response
         }
         endpoint.route("GET", "/viewer") { request in

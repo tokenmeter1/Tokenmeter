@@ -446,4 +446,14 @@ extension LocalRequest {
 
     /// Whether the request came from this machine.
     var isLocal: Bool { headers[Self.peerHeader] == "local" }
+
+    /// Headers a proxy on this machine adds when it passes on another machine's request, such as `tailscale serve`
+    /// putting the web dashboard on HTTPS: such a request is answered as the other machine's, not this one's.
+    static let forwardedHeaders = ["x-forwarded-for", "forwarded", "x-real-ip", "tailscale-user-login", "tailscale-headers-info"]
+
+    /// The peer header's value for a connection: "local" from this machine unless a proxy passed it on, else "remote".
+    /// `headers` are the request's, with lowercased names.
+    static func peer(loopback: Bool, headers: [String: String]) -> String {
+        loopback && !forwardedHeaders.contains(where: { headers[$0] != nil }) ? "local" : "remote"
+    }
 }

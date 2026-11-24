@@ -147,7 +147,7 @@ enum StatusHTTP {
                     guard let colon = line.firstIndex(of: ":") else { continue }
                     headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
                 }
-                headers[LocalRequest.peerHeader] = isLoopback(connection.endpoint) ? "local" : "remote"
+                headers[LocalRequest.peerHeader] = LocalRequest.peer(loopback: isLoopback(connection.endpoint), headers: headers)
                 let length = Int(headers["content-length"] ?? "") ?? 0
                 guard length <= bodyLimit else { return send(connection, .text("Too large.\n", code: 413)) }
                 let body = buffer[end.upperBound...]
