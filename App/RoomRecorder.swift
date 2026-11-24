@@ -187,6 +187,8 @@ final class RoomRecorder: ObservableObject {
     func flush(wait: Bool) {
         // The app showing the background service's figures leaves its files to the service.
         guard !ServiceLink.isClient else { return }
+        // Stopping: the other machines' frames kept since the last write go too.
+        if wait { saveBorrowed(wait: true) }
         pendingSave?.cancel()
         pendingSave = nil
         let frames = unsaved
@@ -274,23 +276,47 @@ final class RoomRecorder: ObservableObject {
         return borrowed[address] ?? []
     }
 
-    /// Adds a machine's newer frames to those it sent before, dropping what is older than `borrowedSpan`.
+    /// Adds a machine's newer frames to those it sent before, dropping what is older than `borrowedSpan`. A
+    /// machine is asked for what came after its latest frame every half minute, so only those are added; the
+    /// file is written at most every `borrowedSaveEvery` (and when the service stops). Comparing, sorting and
+    /// writing a day of every machine's frames at each ask kept a third of the service busy.
     func borrow(_ frames: [RoomFrame], from address: String, now: Date = Date()) {
         loadBorrowed()
         let earliest = now.addingTimeInterval(-Self.borrowedSpan)
-        let before = borrowed[address] ?? []
-        let known = Set(before.map(\.at))
-        var kept = before + frames.filter { !known.contains($0.at) }
-        kept.sort { $0.at < $1.at }
-        if let standing = kept.lastIndex(where: { $0.at < earliest }), standing > 0 { kept.removeFirst(standing) }
-        guard kept != before else { return }
+        var kept = borrowed[address] ?? []
+        let latest = kept.last?.at ?? .distantPast
+        var newer = frames.filter { $0.at > latest }
+        newer.sort { $0.at < $1.at }
+        kept += newer
+        var dropped = false
+        if let standing = kept.lastIndex(where: { $0.at < earliest }), standing > 0 {
+            kept.removeFirst(standing)
+            dropped = true
+        }
+        guard !newer.isEmpty || dropped else { return }
         borrowed[address] = kept.isEmpty ? nil : kept
         borrowedVersion += 1
+        borrowedDirty = true
+        guard now.timeIntervalSince(borrowedSaved) >= Self.borrowedSaveEvery || now < borrowedSaved else { return }
+        saveBorrowed(now: now)
+    }
+
+    /// How often the other machines' frames are written while they keep coming.
+    static let borrowedSaveEvery: TimeInterval = 300
+    private var borrowedSaved = Date.distantPast
+    private var borrowedDirty = false
+
+    /// Writes the other machines' frames if they changed since the last write.
+    func saveBorrowed(now: Date = Date(), wait: Bool = false) {
+        guard borrowedDirty else { return }
+        borrowedDirty = false
+        borrowedSaved = now
         let all = borrowed, url = Self.borrowedURL
-        Self.writer.async {
+        let write = {
             guard let data = try? StatusReport.encoder.encode(all) else { return }
             try? data.write(to: url, options: .atomic)
         }
+        if wait { Self.writer.sync(execute: write) } else { Self.writer.async(execute: write) }
     }
 
     /// Forgets a machine's frames, when it is removed.
