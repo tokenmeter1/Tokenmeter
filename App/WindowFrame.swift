@@ -32,13 +32,24 @@ struct WindowFrameKeeper: NSViewRepresentable {
             NotificationCenter.default.removeObserver(self)
             watched = window
             restored = false
-            restore(window)
+            let movedNow = restore(window)
             // SwiftUI places a new window (centred, at its default size) as it first shows it, which can come after
             // this view joins it, so the saved frame is given back once more on the next turn of the run loop.
             DispatchQueue.main.async { [weak self, weak window] in
                 guard let self, let window else { return }
-                self.restore(window)
+                let movedLater = self.restore(window)
                 self.restored = true
+                // A window resized while SwiftUI is still laying it out for the first time can keep its lists
+                // scrolled as for the old size: the sidebar's first rows and the top of the page then sit under
+                // the title bar, out of reach, until the window is closed and opened again (seen on a Mac after
+                // an update, when the window opened at its default size and grew to the saved one). A window
+                // that has just opened starts at the top of every list, so they are put back there.
+                guard movedNow || movedLater else { return }
+                WindowFrameKeeper.scrollToTop(window.contentView)
+                Task { @MainActor [weak window] in
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    WindowFrameKeeper.scrollToTop(window?.contentView)
+                }
             }
             let center = NotificationCenter.default
             for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.willCloseNotification,
@@ -56,14 +67,39 @@ struct WindowFrameKeeper: NSViewRepresentable {
             UserDefaults.standard.set(NSStringFromRect(window.frame), forKey: key)
         }
 
-        private func restore(_ window: NSWindow) {
-            guard let text = UserDefaults.standard.string(forKey: key) else { return }
+        /// Gives the saved frame back; true when that moved or resized the window.
+        @discardableResult
+        private func restore(_ window: NSWindow) -> Bool {
+            guard let text = UserDefaults.standard.string(forKey: key) else { return false }
             let saved = NSRectFromString(text)
-            guard saved.width >= 200, saved.height >= 150 else { return }
+            guard saved.width >= 200, saved.height >= 150 else { return false }
             let frame = WindowFrameKeeper.placed(saved, on: NSScreen.screens.map(\.visibleFrame),
                                                  main: (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame)
-            if window.frame != frame { window.setFrame(frame, display: true) }
+            guard window.frame != frame else { return false }
+            window.setFrame(frame, display: true)
+            return true
         }
+    }
+
+    /// Scrolls every vertical list under `view` to its top, below the title bar (the clip view's top inset).
+    @MainActor static func scrollToTop(_ view: NSView?) {
+        guard let view else { return }
+        view.layoutSubtreeIfNeeded()
+        topOfLists(in: view)
+    }
+
+    @MainActor private static func topOfLists(in view: NSView) {
+        if let scroll = view as? NSScrollView, let document = scroll.documentView {
+            let clip = scroll.contentView
+            let top = document.isFlipped ? -clip.contentInsets.top
+                : document.frame.maxY - clip.bounds.height + clip.contentInsets.top
+            let wanted = clip.constrainBoundsRect(NSRect(origin: NSPoint(x: clip.bounds.origin.x, y: top), size: clip.bounds.size))
+            if wanted.origin != clip.bounds.origin {
+                clip.setBoundsOrigin(wanted.origin)
+                scroll.reflectScrolledClipView(clip)
+            }
+        }
+        for child in view.subviews { topOfLists(in: child) }
     }
 
     /// Where a saved frame goes, given the screens there are now (their visible frames, menu bar and Dock left out).
