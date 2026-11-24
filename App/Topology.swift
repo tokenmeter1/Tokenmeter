@@ -89,10 +89,14 @@ enum Topology {
         /// Agent replies and the request log, of the last day or more; older ones are left out here.
         var replies: [SavedReply] = []
         var rows: [LoggedRequest] = []
-        /// This machine's proxies and what they saw; none for a connected machine, whose proxy isn't shared.
+        /// The machine's proxies (a connected machine shares them with its history) and what they saw (this
+        /// machine's only).
         var routes: [ProxyRoute] = []
         var sightings: [ProxySighting] = []
         var open: [Insight] = []
+        /// The names and addresses another machine may reach a connected machine's servers by, lowercased
+        /// (`FleetStore.hostNames`); none for this machine, whose own are "localhost" in the usage keys.
+        var hosts: [String] = []
         var here: Bool { id == "here" }
     }
 
@@ -104,6 +108,16 @@ enum Topology {
         guard let colon = text.lastIndex(of: ":"), let port = Int(text[text.index(after: colon)...]) else { return text }
         let host = String(text[..<colon]).trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
         return UsageStore.serverKey(host: host == "::1" ? "localhost" : host, port: port)
+    }
+
+    /// The host part of an address, lowercased: "studio.local" for "http://studio.local:8000/v1".
+    static func host(_ address: String) -> String {
+        var text = address.trimmingCharacters(in: .whitespaces).lowercased()
+        for scheme in ["http://", "https://"] where text.hasPrefix(scheme) { text.removeFirst(scheme.count) }
+        if let slash = text.firstIndex(of: "/") { text = String(text[..<slash]) }
+        if text.hasPrefix("["), let end = text.firstIndex(of: "]") { return String(text[text.index(after: text.startIndex)..<end]) }
+        guard let colon = text.lastIndex(of: ":"), text.filter({ $0 == ":" }).count == 1 else { return text }
+        return String(text[..<colon])
     }
 
     static func map(_ machines: [Machine], now: Date) -> TopologyMap {
@@ -184,6 +198,22 @@ enum Topology {
         }
         map.height = y
 
+        // The engine a server key of `machine`'s names: its own ("localhost"), this machine's, one it watches
+        // over the network, or a connected machine's by any of that machine's names, so an agent on the Mac mini
+        // that calls the Studio's oMLX is drawn to the Studio's engine.
+        func engine(_ machine: Machine, _ server: String) -> String? {
+            let key = Topology.key(server)
+            guard let colon = key.lastIndex(of: ":"), let port = Int(key[key.index(after: colon)...]) else { return engineAt["\(machine.id)|\(key)"] }
+            let host = Topology.host(server)
+            if host == "localhost" || OMLX.isLoopback(host) { return engineAt["\(machine.id)|localhost:\(port)"] }
+            if key.hasPrefix("localhost:") { return engineAt["here|\(key)"] }
+            if let id = engineAt["\(machine.id)|\(key)"] { return id }
+            for other in machines where other.id != machine.id && other.hosts.contains(host) {
+                if let id = engineAt["\(other.id)|localhost:\(port)"] { return id }
+            }
+            return nil
+        }
+
         // Who sent requests, and through what, machine by machine.
         func client(_ machine: Machine, _ name: String) -> String {
             let id = "client|\(machine.id)|\(name)"
@@ -196,7 +226,7 @@ enum Topology {
             for route in machine.routes {
                 let id = "proxy|\(machine.id)|\(route.listenPort)"
                 proxies[id] = route
-                if let engine = engineAt["\(machine.id)|\(Topology.key(route.target))"] {
+                if let engine = engine(machine, route.target) {
                     let seen = machine.sightings.filter { $0.listenPort == route.listenPort && $0.last >= since }.reduce(0) { $0 + $1.requests }
                     link(id, engine, seen > 0 ? "timed" : "declared", seen > 0 ? "timed" : "declared", seen)
                 }
@@ -210,8 +240,7 @@ enum Topology {
             let listening = Dictionary(machine.routes.map { ("localhost:\($0.listenPort)", "proxy|\(machine.id)|\($0.listenPort)") },
                                        uniquingKeysWith: { a, _ in a })
             for reply in machine.replies where reply.kind == nil && reply.time >= since.timeIntervalSince1970 && !reply.agent.isEmpty {
-                let key = Topology.key(reply.server)
-                guard let target = listening[key] ?? engineAt["\(machine.id)|\(key)"] else { continue }
+                guard let target = listening[Topology.key(reply.server)] ?? engine(machine, reply.server) else { continue }
                 link(client(machine, reply.agent), target, "reported", "reported by the agent", 1)
             }
             // Clients the engines named in their own request lists, where nobody outside timed the request.
@@ -269,7 +298,10 @@ extension Topology {
             let history = FleetStore.shared.histories[peer.address]
             machines.append(Machine(id: peer.address, name: report.host, online: peer.isOnline, servers: report.servers,
                                     replies: (history?.agents ?? []).filter { $0.time >= since },
-                                    rows: (history?.rows ?? []).filter { $0.time >= since }, open: fleet[peer.address] ?? []))
+                                    rows: (history?.rows ?? []).filter { $0.time >= since }, routes: history?.proxies ?? [],
+                                    open: fleet[peer.address] ?? [],
+                                    hosts: FleetStore.hostNames(address: peer.address, name: report.host,
+                                                                mesh: MeshStore.shared.member(at: peer.address)?.addresses ?? [])))
         }
         return map(machines, now: now)
     }

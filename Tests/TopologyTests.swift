@@ -81,6 +81,27 @@ extension Tests {
         equal(twice.edges.filter { $0.from == "client|here|codex" }.count, 1, "one line, to the proxy")
         equal(twice.nodes.first { $0.id == "client|here|codex" }?.detail, "3 requests", "and the client says the same")
 
+        // An agent on the Mac mini that calls the Studio's oMLX by a name of the Studio's, straight or through a
+        // proxy on the mini, is drawn to the Studio's engine.
+        var mini = Topology.Machine(id: "here", name: "mini", servers: [])
+        mini.routes = [ProxyRoute(listenPort: 9099, host: "192.168.1.20", port: 8000)]
+        mini.replies = [SavedReply(time: now.timeIntervalSince1970 - 5, agent: "oh-my-pi", server: "mac-studio.local:8000", model: "qwen3"),
+                        SavedReply(time: now.timeIntervalSince1970 - 4, agent: "pi", server: "localhost:9099", model: "qwen3")]
+        var macStudio = Topology.Machine(id: "studio.local", name: "Mac-Studio", servers: [server("oMLX", model: "qwen3", port: 8000)])
+        macStudio.hosts = FleetStore.hostNames(address: "studio.local", name: "Mac-Studio", mesh: ["192.168.1.20:7733", "10.0.0.4:7733"])
+        let split = Topology.map([mini, macStudio], now: now)
+        let studioEngine = "engine|studio.local|localhost:8000"
+        equal(split.edges.first { $0.from == "client|here|oh-my-pi" }?.to, studioEngine, "an agent here to the Studio's engine by its name")
+        equal(split.edges.first { $0.from == "proxy|here|9099" }?.to, studioEngine, "the proxy here to the Studio's engine by its mesh address")
+        equal(split.edges.first { $0.from == "client|here|pi" }?.to, "proxy|here|9099", "an agent through the proxy goes to the proxy")
+        // Seen from the Studio: the mini's agent named the Studio, which is this machine.
+        var studioHere = Topology.Machine(id: "here", name: "Mac-Studio", servers: [server("oMLX", model: "qwen3", port: 8000)])
+        studioHere.replies = []
+        var miniThere = Topology.Machine(id: "mini.local", name: "mini", servers: [])
+        miniThere.replies = [SavedReply(time: now.timeIntervalSince1970 - 5, agent: "oh-my-pi", server: "127.0.0.1:8000", model: "qwen3")]
+        let fromStudio = Topology.map([studioHere, miniThere], now: now)
+        expect(fromStudio.edges.first { $0.from == "client|mini.local|oh-my-pi" } == nil, "the mini's own port 8000 is not the Studio's")
+
         let empty = Topology.map([], now: now)
         expect(empty.empty != nil && empty.nodes.isEmpty, "nothing to draw says why")
         let data = try? StatusReport.encode(map)

@@ -387,7 +387,8 @@ enum PhaseHistorySource {
             guard let server else { return here }
             let host = DigDeeper.host(of: server)
             if OMLX.isLoopback(host) || host == StatusReport.machineName || host == StatusReport.machineName + ".local" { return here }
-            guard let peer = fleet.peers.first(where: { DigDeeper.host(of: $0.address) == host || $0.report?.host == host }),
+            guard let peer = fleet.peers.first(where: { DigDeeper.host(of: $0.address) == host || $0.report?.host == host })
+                    ?? fleet.peer(serving: server),
                   let history = fleet.machineHistories[peer.address] else { return (nil, nil) }
             return (history, peer.report?.host ?? peer.address)
         }

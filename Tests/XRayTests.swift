@@ -142,5 +142,48 @@ extension Tests {
         expect(reported.notes.contains { $0.contains("as oh-my-pi reported it") }, "says tool time is reported")
         equal(XRay.union([(t0, t0.addingTimeInterval(10)), (t0.addingTimeInterval(5), t0.addingTimeInterval(12))], within: nil), 12,
               "overlapping runs count once")
+        remoteAgentXRay()
+    }
+
+    /// The agent on the Mac mini, oMLX on the Mac Studio: each agent call is told once, whether the agent named
+    /// the Studio the way this machine does, by another of its names, or sent it through a proxy.
+    static func remoteAgentXRay() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        // Names and proxies first.
+        equal(FleetStore.hostNames(address: "studio.local:7733", name: "Mac-Studio", mesh: ["192.168.1.20:7733", "[fd00::5]:7733", "studio.local:7733"]),
+              ["studio.local", "mac-studio", "mac-studio.local", "192.168.1.20", "fd00::5"], "every name and address, once, lowercased")
+        equal(FleetStore.hostNames(address: "10.0.0.4", name: "fedora.local", mesh: []), ["10.0.0.4", "fedora.local"], "no .local.local")
+        let routes = [ProxyRoute(listenPort: 9099, host: "Studio.local", port: 8000), ProxyRoute(listenPort: 9100, host: "127.0.0.1", port: 8080)]
+        equal(FleetStore.throughProxy("localhost:9099", routes: routes), "studio.local:8000", "a proxy port is the server behind it")
+        equal(FleetStore.throughProxy("localhost:9100", routes: routes), "localhost:8080", "behind a proxy on the same machine")
+        equal(FleetStore.throughProxy("localhost:8000", routes: routes), "localhost:8000", "any other port stays")
+        equal(FleetStore.throughProxy("studio.local:9099", routes: routes), "studio.local:9099", "another machine's port stays")
+
+        // The Studio's rows, renamed the way this machine knows the Studio; the agent named it otherwise.
+        func row(_ end: Double, output: Int) -> LoggedRequest {
+            var row = LoggedRequest(server: "192.168.1.20:8000", engine: "oMLX", model: "Qwen3-30B-A3B-4bit", requests: 1, prompt: 9000,
+                                    cached: 8000, output: output, at: t0.addingTimeInterval(end + 0.4))
+            row.perRequest = true
+            row.totalMs = 8000
+            return row
+        }
+        func reply(_ end: Double, output: Int) -> SavedReply {
+            SavedReply(time: t0.addingTimeInterval(end).timeIntervalSince1970, agent: "oh-my-pi", session: "s9", project: "/Users/j/app",
+                       server: "studio.lan:8000", model: "qwen3-30b", prompt: 9000, cached: 8000, output: output, durationMs: 8000,
+                       ttftMs: 900, stop: "toolUse")
+        }
+        let replies = [reply(10, output: 212), reply(30, output: 87), reply(50, output: 431)]
+        // One more request at the same time by someone else, with other tokens written: its own session.
+        let rows = [row(10, output: 212), row(30, output: 87), row(50, output: 431), row(51, output: 64)]
+        let groups = XRay.groups(replies: replies, rows: rows, since: t0.addingTimeInterval(-60))
+        equal(groups.filter { $0.source == "agent" }.first?.calls.count, 3, "three agent calls")
+        let others = groups.filter { $0.source != "agent" }
+        equal(others.count, 1, "the engine's rows of the agent's calls join no other session")
+        equal(others.first?.calls.count, 1, "the other client's request is still shown")
+        // Batched totals (several requests in a row) are never taken for one agent call by their tokens.
+        var batch = row(10, output: 212)
+        batch.requests = 3
+        let withBatch = XRay.groups(replies: replies, rows: [batch], since: t0.addingTimeInterval(-60))
+        equal(withBatch.filter { $0.source != "agent" }.count, 1, "a batch row stays its own")
     }
 }

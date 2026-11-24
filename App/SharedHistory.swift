@@ -43,6 +43,9 @@ struct SharedHistory: Codable {
     /// The MCP server lists that machine's agents sent, which give its sessions' tool calls a server and a
     /// machine. Missing from versions before 0.8.3.
     var tools: [MCPTools.List]?
+    /// That machine's proxies, so an agent's reply sent to one of its proxy ports is matched to the server the
+    /// proxy passes it on to. Missing from older versions.
+    var proxies: [ProxyRoute]?
 
     static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -69,7 +72,7 @@ struct SharedHistory: Codable {
         return SharedHistory(host: StatusReport.machineName, days: UsageStore.shared.days, servers: UsageStore.shared.servers,
                              activity: ActivityStore.shared.days, rows: rows,
                              gizmo: GizmoStore.shared.share, markers: MarkerStore.shared.markers, agents: agents,
-                             lab: TuningLab.shared.shared, tools: ToolServerStore.shared.lists)
+                             lab: TuningLab.shared.shared, tools: ToolServerStore.shared.lists, proxies: ProxyStore.shared.routes)
     }
 
     /// Adds the route to the status endpoint. It refuses everyone until the setting is on.
@@ -212,9 +215,70 @@ extension FleetStore {
         guard let colon = key.lastIndex(of: ":"), let port = Int(key[key.index(after: colon)...]) else { return [key] }
         let server = String(key[..<colon])
         guard server == "localhost" else { return [UsageStore.serverKey(host: server, port: port)] }
-        var hosts = [host, host + ".local"]
-        if let address = Self.url(for: peer.address)?.host { hosts.insert(address, at: 0) }
-        return hosts.map { UsageStore.serverKey(host: $0, port: port) }
+        let mesh = MeshStore.shared.member(at: peer.address)?.addresses ?? []
+        return Self.hostNames(address: peer.address, name: host, mesh: mesh).map { UsageStore.serverKey(host: $0, port: port) }
+    }
+
+    /// Every name and address a connected machine goes by, lowercased, the one it was added under first: an
+    /// agent elsewhere may reach its server by any of them ("studio.local", "mac-studio.local", an address of
+    /// another of its networks). `mesh` is its addresses in the mesh's member list, "host:port".
+    nonisolated static func hostNames(address: String, name: String, mesh: [String]) -> [String] {
+        var hosts: [String] = []
+        func add(_ host: String?) {
+            guard var host = host?.trimmingCharacters(in: .whitespaces).lowercased(), !host.isEmpty else { return }
+            if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
+            if !hosts.contains(host) { hosts.append(host) }
+        }
+        add(url(for: address)?.host)
+        add(name)
+        if !name.isEmpty, !name.lowercased().hasSuffix(".local") { add(name + ".local") }
+        for other in mesh { add(url(for: other)?.host) }
+        return hosts
+    }
+
+    /// The server a request to `key` reached when `key` is one of the machine's proxy ports ("localhost:9099"):
+    /// the proxy's target, "localhost" when the target is on that machine. Any other key is returned as it is.
+    /// The keys are as the machine with the proxies files them.
+    nonisolated static func throughProxy(_ key: String, routes: [ProxyRoute]) -> String {
+        guard key.hasPrefix("localhost:"), let port = Int(key.dropFirst("localhost:".count)),
+              let route = routes.first(where: { $0.listenPort == port }) else { return key }
+        var host = route.host.trimmingCharacters(in: .whitespaces).lowercased()
+        if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
+        return "\(OMLX.isLoopback(host) || host == "localhost" ? "localhost" : host):\(route.port)"
+    }
+
+    /// The name this machine shows a server under, for a key as this machine files it. A key that names a
+    /// connected machine by any of its names or addresses becomes the one name that machine's own rows go by
+    /// here (see `renamed`), so an agent here that called "studio.local:8000" and the Studio's own log of
+    /// "localhost:8000" name one server. Made once per use, it remembers what it worked out.
+    func serverNamer() -> (String) -> String {
+        let known = UsageStore.shared.servers
+        let machines = peers.map { peer -> (Peer, String) in (peer, peer.report?.host ?? histories[peer.address]?.host ?? peer.address) }
+        var cache: [String: String] = [:]
+        return { key in
+            if let found = cache[key] { return found }
+            var result = key
+            if !key.hasPrefix("localhost:"), let colon = key.lastIndex(of: ":"), let port = Int(key[key.index(after: colon)...]) {
+                for (peer, host) in machines {
+                    let choices = self.names(for: "localhost:\(port)", on: peer, called: host)
+                    guard choices.contains(key) else { continue }
+                    result = choices.first { known[$0] != nil } ?? choices.first ?? key
+                    break
+                }
+            }
+            cache[key] = result
+            return result
+        }
+    }
+
+    /// The connected machine whose own server `server` (a key as this machine shows it) is, if any.
+    func peer(serving server: String) -> Peer? {
+        guard let colon = server.lastIndex(of: ":"), let port = Int(server[server.index(after: colon)...]) else { return nil }
+        let host = String(server[..<colon])
+        return peers.first { peer in
+            peer.report?.host.lowercased() == host
+                || names(for: "localhost:\(port)", on: peer, called: peer.report?.host ?? histories[peer.address]?.host ?? peer.address).contains(server)
+        }
     }
 
     /// The days of each sharing machine's servers that are already counted, by this machine or by a machine
@@ -363,11 +427,33 @@ extension FleetStore {
     }
 
     /// What coding agents reported finishing, for the machines in `scope`: this machine's own and those of the
-    /// machines that share their history, servers named as this machine knows them.
+    /// machines that share their history, servers named as this machine knows them. A reply sent to a proxy
+    /// port names the server behind the proxy, and one sent to a connected machine by any of its names names it
+    /// the way that machine's own rows go by here, so the X-ray finds the engine's row for each agent call
+    /// whichever machine the agent and the engine run on.
     func agentReplies(_ scope: MachineScope) -> [SavedReply] {
         let resolved = resolved(scope)
+        let shown = serverNamer()
         var found: [SavedReply] = []
-        if resolved == .here || resolved == .all { found = AgentHistoryStore.shared.replies }
+        if resolved == .here || resolved == .all {
+            let routes = ProxyStore.shared.routes
+            var names: [String: String] = [:]
+            found = AgentHistoryStore.shared.replies.map { reply in
+                var reply = reply
+                if let name = names[reply.server] {
+                    reply.server = name
+                } else {
+                    var key = Self.throughProxy(reply.server, routes: routes)
+                    if key != reply.server, let colon = key.lastIndex(of: ":"), let port = Int(key[key.index(after: colon)...]) {
+                        key = UsageStore.serverKey(host: String(key[..<colon]), port: port)
+                    }
+                    let name = shown(key)
+                    names[reply.server] = name
+                    reply.server = name
+                }
+                return reply
+            }
+        }
         let addresses: [String]
         switch resolved {
         case .here: addresses = []
@@ -378,13 +464,14 @@ extension FleetStore {
             guard let history = histories[address], let peer = peers.first(where: { $0.address == address }) else { continue }
             let host = peer.report?.host ?? history.host
             let known = UsageStore.shared.servers
+            let routes = history.proxies ?? []
             var names: [String: String] = [:]
             for var reply in history.agents ?? [] {
                 if let name = names[reply.server] {
                     reply.server = name
                 } else {
-                    let choices = self.names(for: reply.server, on: peer, called: host)
-                    let name = choices.first { known[$0] != nil } ?? choices.first ?? reply.server
+                    let choices = self.names(for: Self.throughProxy(reply.server, routes: routes), on: peer, called: host)
+                    let name = shown(choices.first { known[$0] != nil } ?? choices.first ?? reply.server)
                     names[reply.server] = name
                     reply.server = name
                 }
