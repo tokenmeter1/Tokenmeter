@@ -193,7 +193,7 @@ Linux/install.sh
 
 **NVIDIA DGX Spark** and other machines without a desktop: `install.sh --service-only` runs the service alone, and your Mac or PC shows it as another machine of its mesh. A machine that already runs Tokenmeter can also install it there for you over SSH, from its Mesh page or with `tokenmeter mesh install user@machine`. [More →](docs/wiki/DGX-Spark.md)
 
-**Windows** (10 and 11): the service alone, built with Swift for Windows by `Windows\build.ps1` and installed by `Windows\install.ps1`, and watched from your Mac or Linux desktop as another machine of its mesh. New in 0.8.8 and compiled on very few machines yet. [More →](docs/wiki/Windows.md)
+**Windows** (10 and 11): the service alone, built with Swift for Windows by `Windows\build.ps1` and installed by `Windows\install.ps1`, and watched from your Mac or Linux desktop as another machine of its mesh. New in 0.8.9 and compiled on very few machines yet. [More →](docs/wiki/Windows.md)
 
 **Intel Arc** cards and the Arc graphics in Core Ultra processors are read on Linux, next to NVIDIA and AMD: clock, power, what holds the card back, and each server's share of it. It is untested on real cards, so reports are welcome. [More →](docs/wiki/Intel-Arc.md)
 

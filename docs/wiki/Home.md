@@ -8,7 +8,7 @@ Tokenmeter watches the LLM inference servers on your computer, shows how fast th
 - [Install on Linux](Install-Linux.md): the Flatpak, or `install.sh` on Fedora, Arch, Ubuntu and others
 - [Intel Arc](Intel-Arc.md): Arc cards and Core Ultra graphics on Linux, what is read and how to send a report
 - [NVIDIA DGX Spark](DGX-Spark.md): the service alone on a Spark (or another machine without a desktop), watched from your Mac or PC
-- [Windows](Windows.md): the service alone on a Windows PC (since 0.8.8), built with Swift for Windows and watched from your Mac or Linux desktop
+- [Windows](Windows.md): the service alone on a Windows PC (since 0.8.9), built with Swift for Windows and watched from your Mac or Linux desktop
 - [Uninstall](Uninstall.md)
 
 ## Using it
