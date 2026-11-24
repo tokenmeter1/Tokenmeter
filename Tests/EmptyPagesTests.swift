@@ -12,7 +12,7 @@ extension Tests {
         equal(EmptyPages.state(.performance, fresh).actions.map(\.action), ["add-engine"], "with no server, Performance asks for one first")
         fresh.servers = [(engine: "llama.cpp", port: 8080, machine: "")]
         equal(EmptyPages.state(.performance, fresh).actions.map(\.action), ["settings:proxy", "connect-agent"],
-              "with a server, it offers the proxy and an agent, which time requests one by one")
+              "with a server, it offers the Engine Proxy and an agent, which time requests one by one")
         equal(EmptyPages.state(.usage, fresh).actions.map(\.action), ["settings:proxy", "connect-agent"], "Usage too")
         equal(EmptyPages.state(.sessions, fresh).actions.first?.action, "connect-agent", "Sessions leads with Connect an Agent")
 

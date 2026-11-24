@@ -39,7 +39,7 @@ extension Tests {
         }
         equal(figures["slots"]?.grade, .measured, "llama.cpp's slot limit is its own")
         equal(figures["firstToken"]?.availability, .notSupported, "llama.cpp doesn't time the first token")
-        expect(figures["firstToken"]?.method.contains("proxy") == true, "and the proxy can")
+        expect(figures["firstToken"]?.method.contains("Engine Proxy") == true, "and the Engine Proxy can")
 
         figures = Confidence.figures(of: snapshot("Ollama"))
         equal(figures["generationTPS"]?.availability, .notSupported, "Ollama reports no speed")

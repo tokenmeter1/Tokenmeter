@@ -1730,7 +1730,7 @@
           "title" : "Memory and the machine"
         },
         {
-          "empty" : "Nothing in the last day. An engine that lists its finished requests fills this; for one that doesn't, Tokenmeter's proxy can.",
+          "empty" : "Nothing in the last day. An engine that lists its finished requests fills this; for one that doesn't, Tokenmeter's Engine Proxy can.",
           "id" : "requests",
           "note" : "",
           "rows" : [
@@ -2152,7 +2152,7 @@
           "title" : "Memory and the machine"
         },
         {
-          "empty" : "Nothing in the last day. An engine that lists its finished requests fills this; for one that doesn't, Tokenmeter's proxy can.",
+          "empty" : "Nothing in the last day. An engine that lists its finished requests fills this; for one that doesn't, Tokenmeter's Engine Proxy can.",
           "id" : "requests",
           "note" : "",
           "rows" : [
@@ -2166,7 +2166,7 @@
           "note" : "Tokenmeter draws a part of the building only when the engine reports it. This is the whole list for LM Studio.",
           "rows" : [
             {
-              "detail" : "LM Studio reports the loaded models, not the requests on them. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+              "detail" : "LM Studio reports the loaded models, not the requests on them. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
               "known" : false,
               "name" : "Requests being answered",
               "opens" : "",
@@ -2193,7 +2193,7 @@
               "tone" : "grey"
             },
             {
-              "detail" : "LM Studio reports no speed. No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside.",
+              "detail" : "LM Studio reports no speed. No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside.",
               "known" : false,
               "name" : "Tokens a second",
               "opens" : "",
@@ -2539,7 +2539,7 @@
           "title" : "Memory and the machine"
         },
         {
-          "empty" : "Nothing in the last day. An engine that lists its finished requests fills this; for one that doesn't, Tokenmeter's proxy can.",
+          "empty" : "Nothing in the last day. An engine that lists its finished requests fills this; for one that doesn't, Tokenmeter's Engine Proxy can.",
           "id" : "requests",
           "note" : "",
           "rows" : [
@@ -7239,7 +7239,7 @@
             "name" : "Phi-4-mini",
             "share" : -1,
             "text" : "none timed",
-            "tip" : "Phi-4-mini: no request was timed in the last hour. Tokenmeter times a request when the engine lists it, or when it goes through the proxy."
+            "tip" : "Phi-4-mini: no request was timed in the last hour. Tokenmeter times a request when the engine lists it, or when it goes through the Engine Proxy."
           },
           {
             "id" : "here|127.0.0.1:8000|vLLM",

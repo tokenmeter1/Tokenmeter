@@ -314,7 +314,7 @@ Flickable {
                     Repeater {
                         model: [
                             { key: "measured", label: "Measured", tip: "The engine reported it for this request." },
-                            { key: "timed", label: "Timed", tip: "Clocked from outside the engine, by Tokenmeter's proxy or a coding agent." },
+                            { key: "timed", label: "Timed", tip: "Clocked from outside the engine, by Tokenmeter's Engine Proxy or a coding agent." },
                             { key: "averaged", label: "Averaged", tip: "The engine's totals between two readings, shared over the requests that finished in between." },
                             { key: "inferred", label: "Inferred", tip: "Worked out from other figures." },
                             { key: "unknown", label: "Unknown", tip: "Nothing reports it for this request." }
@@ -341,7 +341,7 @@ Flickable {
                 }
                 Label {
                     width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                    text: "Measured: the engine reported the request's own times. Timed: Tokenmeter's proxy or a coding agent clocked it. Averaged: the engine reports totals, so requests that finished between two readings share them. Inferred: worked out from the prompt time."
+                    text: "Measured: the engine reported the request's own times. Timed: Tokenmeter's Engine Proxy or a coding agent clocked it. Averaged: the engine reports totals, so requests that finished between two readings share them. Inferred: worked out from the prompt time."
                 }
                 Label {
                     width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11)

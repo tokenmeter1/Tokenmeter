@@ -651,12 +651,12 @@ struct AgentSetupSheet: View {
                 addressLines(address)
             }
             if place == .remote, let server, !server.proxyOpen {
-                Button("Open a Proxy to Other Computers") { openToGuests(server.port) }
-                    .help("Tokenmeter's proxy passes requests on to the model and answers the network, for a model that answers this Mac only.")
+                Button("Open an Engine Proxy to Other Computers") { openToGuests(server.port) }
+                    .help("Tokenmeter's Engine Proxy passes requests on to the model and answers the network, for a model that answers this Mac only.")
             }
             if openedProxy != nil {
                 HStack {
-                    Text("Tokenmeter's proxy now passes requests on to the model and answers other computers (it was this Mac only).")
+                    Text("Tokenmeter's Engine Proxy now passes requests on to the model and answers other computers (it was this Mac only).")
                         .font(.sized(.caption)).foregroundStyle(Tone.green).fixedSize(horizontal: false, vertical: true)
                     Button("Undo") { undoOpen() }
                 }
@@ -681,7 +681,7 @@ struct AgentSetupSheet: View {
             openedProxy = opened
             proxyProblem = ""
         } else {
-            proxyProblem = "No free port was found for a proxy in front of that model."
+            proxyProblem = "No free port was found for an Engine Proxy in front of that model."
         }
     }
 

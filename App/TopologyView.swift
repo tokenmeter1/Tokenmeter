@@ -53,7 +53,7 @@ struct TopologyView: View {
 
     private var legend: some View {
         HStack(spacing: 18) {
-            ForEach([("reported", "Measured or reported"), ("timed", "Timed by the proxy"), ("declared", "Declared by you")], id: \.0) { item in
+            ForEach([("reported", "Measured or reported"), ("timed", "Timed by the Engine Proxy"), ("declared", "Declared by you")], id: \.0) { item in
                 HStack(spacing: 8) {
                     Canvas { context, size in
                         var path = Path()
@@ -96,7 +96,7 @@ struct TopologyView: View {
             }
             .frame(width: width, height: map.height * k)
 
-            ForEach([("CLIENTS", TopologyMap.clientX), ("PROXY", TopologyMap.proxyX), ("ENGINES", TopologyMap.engineX), ("MODELS", TopologyMap.modelX)],
+            ForEach([("CLIENTS", TopologyMap.clientX), ("ENGINE PROXY", TopologyMap.proxyX), ("ENGINES", TopologyMap.engineX), ("MODELS", TopologyMap.modelX)],
                     id: \.0) { heading in
                 Text(heading.0).font(.system(size: 10 * k, weight: .semibold)).kerning(1).foregroundStyle(RoomColors.muted)
                     .offset(x: heading.1 * across, y: 2)

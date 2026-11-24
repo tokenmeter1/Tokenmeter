@@ -20,7 +20,7 @@ import Foundation
 final class LiteLLMEngine: HTTPEngine {
     init() { super.init(kind: .litellm) }
 
-    override var keyHint: String { "Add the proxy's master key (LITELLM_MASTER_KEY) or a virtual key to this engine." }
+    override var keyHint: String { "Add the Engine Proxy's master key (LITELLM_MASTER_KEY) or a virtual key to this engine." }
 
     nonisolated override func localCandidates() -> [LocalCandidate] {
         let environment = ProcessInfo.processInfo.environment

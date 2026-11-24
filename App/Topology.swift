@@ -268,7 +268,7 @@ enum Topology {
             map.height = max(map.height, next)
         }
         stack(Array(proxies.keys), kind: "proxy", x: TopologyMap.proxyX, width: TopologyMap.proxyWidth,
-              title: { _ in "Tokenmeter proxy" }, detail: { "port \(proxies[$0]?.listenPort ?? 0)" })
+              title: { _ in "Engine Proxy" }, detail: { "port \(proxies[$0]?.listenPort ?? 0)" })
         stack(Array(clientsSeen.keys), kind: "client", x: TopologyMap.clientX, width: TopologyMap.clientWidth,
               title: { clientsSeen[$0]?.name ?? $0 },
               detail: { id in

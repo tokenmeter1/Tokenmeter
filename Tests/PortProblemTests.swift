@@ -8,9 +8,9 @@ import Glibc
 /// Port errors that say what happened and offer a way out (U8).
 extension Tests {
     static func portProblems() {
-        let held = PortCheck.problem(port: 9000, code: EADDRINUSE, detail: "Address already in use", what: "the proxy", network: false,
+        let held = PortCheck.problem(port: 9000, code: EADDRINUSE, detail: "Address already in use", what: "the Engine Proxy", network: false,
                                      avoiding: [9001], holder: { _ in "llama-server (process 4121)" }, free: { port, _ in port != 9002 })
-        equal(held.text, "Port 9000 is used by llama-server (process 4121), so the proxy can't listen there. Port 9003 is free.",
+        equal(held.text, "Port 9000 is used by llama-server (process 4121), so the Engine Proxy can't listen there. Port 9003 is free.",
               "a taken port names the program on it and the next free port, skipping other proxies' and busy ones")
         equal(held.suggestion, 9003, "and offers that port")
         equal(held.action, "Use 9003 Instead", "as a button")
@@ -20,14 +20,14 @@ extension Tests {
         expect(unseen.text.hasPrefix("Port 7733 is already used by another program"), "a holder that can't be seen is still said to be there")
         expect(unseen.suggestion == nil && unseen.text.hasSuffix("stop the program using it."), "with no free port nearby it says what else to do")
 
-        let low = PortCheck.problem(port: 80, code: EACCES, detail: "Permission denied", what: "the proxy", network: false,
+        let low = PortCheck.problem(port: 80, code: EACCES, detail: "Permission denied", what: "the Engine Proxy", network: false,
                                     holder: { _ in nil }, free: { _, _ in true })
         equal(low.suggestion, 1024, "a port that needs rights is offered the first one that doesn't")
         expect(low.text.contains("administrator rights"), "and says why")
 
-        let other = PortCheck.problem(port: 9000, code: EINVAL, detail: "Invalid argument.", what: "the proxy", network: false,
+        let other = PortCheck.problem(port: 9000, code: EINVAL, detail: "Invalid argument.", what: "the Engine Proxy", network: false,
                                       holder: { _ in nil }, free: { _, _ in true })
-        equal(other.text, "Port 9000 can't be opened for the proxy: Invalid argument.", "anything else keeps the system's words")
+        equal(other.text, "Port 9000 can't be opened for the Engine Proxy: Invalid argument.", "anything else keeps the system's words")
         expect(other.suggestion == nil, "and offers no port that wouldn't help")
 
         equal(PortCheck.code(of: PortFailure(code: EADDRINUSE)), EADDRINUSE, "this app's sockets keep the errno")

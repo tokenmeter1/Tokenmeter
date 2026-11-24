@@ -29,7 +29,7 @@ Under that are the five things that make it useful, each ticking itself off once
 
 - **This computer** (or **This Mac**): the service running and starting at login, and servers found.
 - **Your other machines**: the machines in the mesh. While there are none it names the machines running Tokenmeter it heard on your network, or a machine waiting to be let in, and its button opens the Mesh page.
-- **Who is calling**: an agent or a proxy telling it who the requests come from (Connect an Agent opens [its guided setup](Coding-Agents.md)).
+- **Who is calling**: an agent or an Engine Proxy telling it who the requests come from (Connect an Agent opens [its guided setup](Coding-Agents.md)).
 - **Alerts**: what to be told about.
 
 Each open step has a button that goes there, the next one lit, and Gizmo says what to do next. **Close Welcome** takes its row out of the sidebar, and it leaves by itself once all five are done; from then on the window opens on the Monitor. Settings › General › **Show Welcome** brings it back, as does Show Welcome in the command palette. (Before 0.7.12 the checklist was a card at the top of the Monitor.)
@@ -114,7 +114,7 @@ Every timing says how it was obtained: **Measured** (the engine reported it for 
 
 ### Request traces and machine history
 
-Each logged request keeps its queue, load, prompt and reply times and how each was obtained. When the proxy or a coding agent sees the same request an engine logged, their timings are joined to that row, and on a server no engine logs they become rows of their own. Through the proxy, llama.cpp's and Ollama's own prompt, reply and load times are read too.
+Each logged request keeps its queue, load, prompt and reply times and how each was obtained. When the Engine Proxy or a coding agent sees the same request an engine logged, their timings are joined to that row, and on a server no engine logs they become rows of their own. Through the Engine Proxy, llama.cpp's and Ollama's own prompt, reply and load times are read too.
 
 The machine's state is kept a point a minute (memory pressure, swap, heat, throttling, power and other programs' processor use) so a slow request can be set against it. **Keep Machine History** in Settings sets how long: 14 days unless changed, from 1 to 90 (14 days take a few megabytes). Finished requests are kept for 90 days.
 
@@ -273,11 +273,11 @@ The **Campus**, **Activity**, **Topology** and **Performance** tabs above the ro
 
 ![The Topology lens](../images/linux-machine-room-topology.png)
 
-Topology is who talks to what, as observed in the last 24 hours: the clients on the left, Tokenmeter's proxies, the engines with a frame round each machine's, and the models they hold. A line is drawn only when something was seen, and it says how it is known:
+Topology is who talks to what, as observed in the last 24 hours: the clients on the left, Tokenmeter's Engine Proxies, the engines with a frame round each machine's, and the models they hold. A line is drawn only when something was seen, and it says how it is known:
 
 - **Reported** (white): a coding agent reported its requests to that engine, or the engine named the client in its own list of requests. An engine's line to its model is the engine saying what it holds.
 - **Timed** (blue): Tokenmeter's [proxy](Proxy-Mode.md) passed the requests on and timed them. The number on the line is how many requests in the last day.
-- **Declared** (dashed): a proxy route you set up that no request has gone through yet.
+- **Declared** (dashed): an Engine Proxy route you set up that no request has gone through yet.
 
 No line means nothing was observed. Nothing is drawn only because two things share a machine. An engine says its port and how many of its figures are visible; a model says its memory, its open findings, or "limited view" when less than half of its engine's figures can be seen. A stopped engine is dim, and a machine that isn't answering has a dashed frame. Click an engine to open its machine's page. It is always the last day as it is now, also while the room replays an earlier moment.
 
@@ -344,9 +344,9 @@ Settings has six sections, the same on the Mac (buttons across the top) and on L
 
 **Text** sets the text size, Small, Default or Large, on every page but the Machine Room's drawings, and **Higher Contrast** draws the quieter second lines brighter. Even without it, second lines are never drawn fainter than 4.5:1 against the navy (WCAG AA). On Linux the window keeps this itself, in `~/.config/tokenmeter-kde.conf`.
 
-An empty page says what would fill it and has a button that goes there: Performance and Dig Deeper offer **Set Up a Proxy** and **Connect an Agent** (which time requests one by one for engines that report totals only), Sessions **Connect an Agent**, the Monitor **Add an Engine** and **Add Another Machine**. A button goes once what it leads to is done.
+An empty page says what would fill it and has a button that goes there: Performance and Dig Deeper offer **Set Up an Engine Proxy** and **Connect an Agent** (which time requests one by one for engines that report totals only), Sessions **Connect an Agent**, the Monitor **Add an Engine** and **Add Another Machine**. A button goes once what it leads to is done.
 
-When a port can't be opened, the message names the program holding it and offers a free one: "Port 9000 is used by llama-server (process 4121), so the proxy can't listen there. Port 9001 is free." with **Use 9001 Instead**. The same for the Mac's status endpoint; the Linux service names the program in its log when its own port is taken.
+When a port can't be opened, the message names the program holding it and offers a free one: "Port 9000 is used by llama-server (process 4121), so the Engine Proxy can't listen there. Port 9001 is free." with **Use 9001 Instead**. The same for the Mac's status endpoint; the Linux service names the program in its log when its own port is taken.
 
 ![Settings on Linux](../images/linux-settings.png)
 

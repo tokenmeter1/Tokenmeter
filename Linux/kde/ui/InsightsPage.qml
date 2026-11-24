@@ -379,7 +379,7 @@ Flickable {
                     spacing: 16
                     Repeater {
                         model: [{ s: "good", t: "Good", d: "every figure in the group is reported" }, { s: "partial", t: "Partial", d: "some figures, or averaged ones" },
-                                { s: "timed", t: "Timed", d: "by the proxy, from outside the engine" }, { s: "switchable", t: "Can switch on", d: "the engine could report it" },
+                                { s: "timed", t: "Timed", d: "by the Engine Proxy, from outside the engine" }, { s: "switchable", t: "Can switch on", d: "the engine could report it" },
                                 { s: "none", t: "Not visible", d: "nothing reports it" }]
                         Label {
                             text: "<b>" + modelData.t + "</b> " + modelData.d

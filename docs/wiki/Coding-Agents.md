@@ -25,7 +25,7 @@ The **Agents** page (under App in the sidebar) lists every agent Tokenmeter can 
 
 The hooks (Claude Code, Codex, Copilot CLI, Vibe) run one small script, `~/.tokenmeter/agents/tokenmeter_hook.py`, with **python3**, which macOS has once the Xcode command line tools are installed and Linux distributions have by default. Installing adds Tokenmeter's hooks next to the ones you have and leaves those alone; Remove takes out only Tokenmeter's.
 
-For an agent whose reporter can't time requests, or to see every request whatever the agent, [proxy mode](Proxy-Mode.md) times each request at the server's door, first token included.
+For an agent whose reporter can't time requests, or to see every request whatever the agent, [the Engine Proxy](Proxy-Mode.md) times each request at the server's door, first token included.
 
 ## Connect an Agent
 
@@ -35,7 +35,7 @@ For an agent whose reporter can't time requests, or to see every request whateve
 2. **Let it report who is calling.** On this computer, install the reporter (or choose the agent's folder). In a container or a VM, the steps below.
 3. **Restart the agent and send it one prompt.**
 
-The **Live Check** beside the steps turns green as each part arrives: a request reached the model (through the proxy, with the address it came from), the reporter said hello, and the first request came in under the agent's name. When a check stays grey, the box below it says what to try. Nothing is sent to test it: Tokenmeter only watches what the agent sends anyway.
+The **Live Check** beside the steps turns green as each part arrives: a request reached the model (through the Engine Proxy, with the address it came from), the reporter said hello, and the first request came in under the agent's name. When a check stays grey, the box below it says what to try. Nothing is sent to test it: Tokenmeter only watches what the agent sends anyway.
 
 ## Agents somewhere else
 

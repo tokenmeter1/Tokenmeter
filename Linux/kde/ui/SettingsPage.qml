@@ -32,7 +32,7 @@ Item {
         { id: "general", title: "General", glyph: "settings" },
         { id: "alerts", title: "Alerts", glyph: "alerts" },
         { id: "machines", title: "Network", glyph: "machines" },
-        { id: "proxy", title: "Proxy", glyph: "proxy" },
+        { id: "proxy", title: "Engine Proxy", glyph: "proxy" },
         { id: "gizmo", title: "Gizmo", glyph: "gizmo" },
         { id: "about", title: "About", glyph: "about" }
     ]
@@ -546,10 +546,10 @@ Item {
         }
 
         Section {
-            title: "Proxy"
+            title: "Engine Proxy"
             area: "proxy"
             part: "proxy"
-            note: "Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. A proxy answers this computer only until you open it to Docker, VMs and other machines; then it also answers on this computer's network addresses, to local and private addresses only."
+            note: "Point an app at the Engine Proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. An Engine Proxy answers this computer only until you open it to Docker, VMs and other machines; then it also answers on this computer's network addresses, to local and private addresses only."
             Repeater {
                 model: page.proxies
                 // One proxy: its whole address on a line of its own, then the switch with Copy Address and Remove,

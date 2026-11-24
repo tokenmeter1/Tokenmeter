@@ -173,7 +173,7 @@ struct EngineCapabilities: Equatable {
     /// Whether the engine lists its finished requests one by one.
     var perRequest: Capability = .never("")
 
-    static let proxyHint = "No engine figure covers it. Send requests through Tokenmeter's proxy and it can time them from outside."
+    static let proxyHint = "No engine figure covers it. Send requests through Tokenmeter's Engine Proxy and it can time them from outside."
 
     /// The table for an engine kind, or an empty one for an engine Tokenmeter doesn't know.
     static func of(_ kind: EngineKind?) -> EngineCapabilities {

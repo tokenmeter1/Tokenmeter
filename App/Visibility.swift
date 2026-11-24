@@ -83,7 +83,7 @@ enum Visibility {
         let known = applicable.filter(\.known)
         if known.count == applicable.count {
             if known.contains(where: { $0.grade == .timed }) {
-                return VisibilityCell(group: group, state: "timed", label: "Timed", detail: "Timed from outside the engine, by Tokenmeter's proxy or a coding agent.")
+                return VisibilityCell(group: group, state: "timed", label: "Timed", detail: "Timed from outside the engine, by Tokenmeter's Engine Proxy or a coding agent.")
             }
             if known.contains(where: { [.averaged, .inferred, .calculated].contains($0.grade) }) {
                 return VisibilityCell(group: group, state: "partial", label: "Partial", detail: "Every figure is there, some averaged or worked out rather than reported per request.")
@@ -152,7 +152,7 @@ enum Visibility {
                 var gains = hints.map { "Makes \(ForecastStore.list($0.figures)) visible." }
                 var figures = Set(hints.flatMap(\.figures)).count
                 if !timeable.isEmpty {
-                    steps.append("Send its requests through Tokenmeter's proxy on \(machine.name).")
+                    steps.append("Send its requests through Tokenmeter's Engine Proxy on \(machine.name).")
                     gains.append("Times \(ForecastStore.list(timeable.map { groups[$0].name.lowercased() })) from outside the engine.")
                     figures += timeable.reduce(0) { $0 + groups[$1].figures.count }
                 }

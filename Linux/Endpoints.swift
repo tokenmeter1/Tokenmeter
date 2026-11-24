@@ -300,7 +300,7 @@ extension TokenmeterService {
             let fields = request.fields
             guard let id = (fields["id"] as? String).flatMap(UUID.init(uuidString:)), let network = fields["network"] as? Bool,
                   ProxyStore.shared.routes.contains(where: { $0.id == id }) else {
-                return .text("Send JSON with a proxy's id and network (true or false).\n", code: 400)
+                return .text("Send JSON with an Engine Proxy's id and network (true or false).\n", code: 400)
             }
             ProxyStore.shared.setNetwork(id, network)
             return json(ProxiesAnswer())
@@ -310,7 +310,7 @@ extension TokenmeterService {
             if let refusal = refusal(request) { return refusal }
             let fields = request.fields
             guard let id = (fields["id"] as? String).flatMap(UUID.init(uuidString:)), let port = JSONValue.int(fields["listenPort"]) else {
-                return .text("Send JSON with a proxy's id and listenPort.\n", code: 400)
+                return .text("Send JSON with an Engine Proxy's id and listenPort.\n", code: 400)
             }
             if let problem = ProxyStore.shared.move(id, to: port) { return .text(problem + "\n", code: 400) }
             return json(ProxiesAnswer())
@@ -318,7 +318,7 @@ extension TokenmeterService {
         endpoint.route("DELETE", "/proxies") { request in
             if let refusal = refusal(request) { return refusal }
             guard let id = request.value("id").flatMap(UUID.init(uuidString:)),
-                  ProxyStore.shared.routes.contains(where: { $0.id == id }) else { return .text("No proxy has that id.\n", code: 404) }
+                  ProxyStore.shared.routes.contains(where: { $0.id == id }) else { return .text("No Engine Proxy has that id.\n", code: 404) }
             ProxyStore.shared.remove(id)
             return json(ProxiesAnswer())
         }
@@ -350,7 +350,7 @@ extension TokenmeterService {
             case "openToGuests":
                 // Tokenmeter's proxy in front of a model that answers this machine only, opened to containers and VMs.
                 guard let port = JSONValue.int(fields["port"]), let opened = AgentConnect.openToGuests(port: port) else {
-                    return .text("No free port was found for a proxy in front of that model.\n", code: 400)
+                    return .text("No free port was found for an Engine Proxy in front of that model.\n", code: 400)
                 }
                 struct Opened: Encodable { let id: String, created: Bool }
                 return json(Opened(id: opened.id, created: opened.created))

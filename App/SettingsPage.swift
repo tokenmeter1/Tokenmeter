@@ -213,7 +213,7 @@ struct GeneralSettings: View {
             } header: {
                 Text("Background Service")
             } footer: {
-                Text("Tokenmeter's service does the watching: counting, the proxies, agent reports, MCP, the status endpoint, alerts and the history, whether this window is open or not. This window only shows it, as on Linux. It is installed in ~/Library/Application Support/Tokenmeter/service, outside the app, so an update can replace it. With Start at Login off, it starts when Tokenmeter is opened and runs until you log out.")
+                Text("Tokenmeter's service does the watching: counting, the Engine Proxies, agent reports, MCP, the status endpoint, alerts and the history, whether this window is open or not. This window only shows it, as on Linux. It is installed in ~/Library/Application Support/Tokenmeter/service, outside the app, so an update can replace it. With Start at Login off, it starts when Tokenmeter is opened and runs until you log out.")
             }
             .id("service")
             Section {
@@ -371,7 +371,7 @@ struct ProxySettings: View {
                             Image(systemName: "arrow.right").font(.sized(.caption)).foregroundStyle(.secondary)
                             Text(route.target).font(.sized(.callout).monospaced())
                             Spacer()
-                            Button { AppStore.shared.copy(route.clientURL, "Proxy URL copied.") } label: { Image(systemName: "doc.on.doc") }
+                            Button { AppStore.shared.copy(route.clientURL, "Engine Proxy URL copied.") } label: { Image(systemName: "doc.on.doc") }
                                 .buttonStyle(.borderless)
                             Button { proxy.remove(route.id) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
                         }
@@ -381,7 +381,7 @@ struct ProxySettings: View {
                         ForEach(route.networkURLs(proxyAddresses), id: \.self) { url in
                             HStack {
                                 Text(url).font(.sized(.caption).monospaced()).textSelection(.enabled)
-                                Button { AppStore.shared.copy(url, "Proxy URL copied.") } label: { Image(systemName: "doc.on.doc") }
+                                Button { AppStore.shared.copy(url, "Engine Proxy URL copied.") } label: { Image(systemName: "doc.on.doc") }
                                     .buttonStyle(.borderless).controlSize(.small)
                             }
                         }
@@ -400,7 +400,7 @@ struct ProxySettings: View {
                     Button("Add", action: addProxy).disabled(proxyPort.isEmpty || proxyTarget.isEmpty)
                 }
             } footer: {
-                Text("Point an app at the proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. A proxy answers this Mac only until you open it to Docker, VMs and other machines; then it also answers on the Mac's network addresses, to local and private addresses only.")
+                Text("Point an app at the Engine Proxy's address instead of the server's, and Tokenmeter passes its requests on unchanged while noting which app sent each, how long the first token took and how many tokens went by. That names the clients on the Usage page and counts use for servers that don't report it (Ollama, LM Studio). Nothing of the requests or answers is kept. An Engine Proxy answers this Mac only until you open it to Docker, VMs and other machines; then it also answers on the Mac's network addresses, to local and private addresses only.")
             }
             .id("proxy")
         }.formStyle(.grouped).scrollContentBackground(.hidden)
