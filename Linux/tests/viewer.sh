@@ -107,7 +107,7 @@ curl -sf -D "$work/headers" -X POST $net_ada/viewer/pair -d "{\"code\":\"$code\"
     | field '"token" in d' | grep -q False || fail "a browser was given the viewer's key"
 browser=$(sed -n 's/^[Ss]et-[Cc]ookie: tm_viewer=\([^;]*\);.*/\1/p' "$work/headers" | tr -d '\r')
 bo_id=$(curl -sf $ada/servers | field '[r["id"] for r in d["servers"] if not r.get("local")][0]')
-for page in /mesh /servers /status /machines "/server?id=$bo_id&span=minutes" /room/campus /insights; do
+for page in /mesh /servers /status /machines "/server?id=$bo_id&span=minutes" /room/campus /insights "/xray?days=7" /usage "/costs?range=last30Days"; do
     p=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$page")
     got=$(code_of --cookie "$browser" GET "$net_ada/feed?p=$p&h=&wait=0")
     [ "$got" = 200 ] || fail "the dashboard's feed of $page ($got)"
