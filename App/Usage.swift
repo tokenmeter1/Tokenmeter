@@ -497,25 +497,14 @@ enum LocalHost {
     private static func readNames() -> Set<String> {
         var names: Set<String> = []
         // gethostname rather than ProcessInfo.hostName, which can wait on DNS.
-        var nameBuffer = [CChar](repeating: 0, count: 256)
-        let hostName = gethostname(&nameBuffer, nameBuffer.count) == 0 ? String(cString: nameBuffer).lowercased() : ""
+        let hostName = HostCalls.hostName().lowercased()
         if let short = hostName.split(separator: ".").first.map(String.init), !short.isEmpty {
             names.formUnion([hostName, short, short + ".local"])
         }
-        var list: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&list) == 0, let first = list else { return names }
-        defer { freeifaddrs(list) }
-        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
-            guard let address = entry.pointee.ifa_addr else { continue }
-            let family = Int32(address.pointee.sa_family)
-            guard family == AF_INET || family == AF_INET6 else { continue }
-            var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            let length = socklen_t(family == AF_INET ? MemoryLayout<sockaddr_in>.size : MemoryLayout<sockaddr_in6>.size)
-            if getnameinfo(address, length, &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 {
-                // Drop an IPv6 scope ("fe80::1%en0").
-                let text = String(cString: buffer).split(separator: "%").first.map(String.init) ?? ""
-                if !text.isEmpty { names.insert(text.lowercased()); names.insert("[\(text.lowercased())]") }
-            }
+        for address in HostCalls.addresses() {
+            let text = address.text.lowercased()
+            names.insert(text)
+            names.insert("[\(text)]")
         }
         return names
     }

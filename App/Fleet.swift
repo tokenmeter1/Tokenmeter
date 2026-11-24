@@ -149,27 +149,12 @@ final class FleetStore: ObservableObject {
     /// This machine's network addresses, IPv4 and IPv6, without scope.
     nonisolated static func ownAddresses() -> [String] {
         var found: [String] = []
-        var list: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&list) == 0, let first = list else { return found }
-        defer { freeifaddrs(list) }
-        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
-            guard let address = entry.pointee.ifa_addr else { continue }
-            let family = Int32(address.pointee.sa_family)
-            guard family == AF_INET || family == AF_INET6 else { continue }
-            let length = family == AF_INET ? MemoryLayout<sockaddr_in>.size : MemoryLayout<sockaddr_in6>.size
-            var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            if getnameinfo(address, socklen_t(length), &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 {
-                var text = String(cString: buffer)
-                if let percent = text.firstIndex(of: "%") { text = String(text[..<percent]) }
-                if !found.contains(text) { found.append(text) }
-            }
-        }
+        for address in HostCalls.addresses() where !found.contains(address.text) { found.append(address.text) }
         return found
     }
 
     nonisolated static func ownHostName() -> String {
-        var buffer = [CChar](repeating: 0, count: 256)
-        return gethostname(&buffer, buffer.count) == 0 ? String(cString: buffer) : ""
+        HostCalls.hostName()
     }
 
     func remove(_ address: String) {

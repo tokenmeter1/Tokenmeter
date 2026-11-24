@@ -238,8 +238,14 @@ struct AgentReporter: Identifiable {
         let process = Process()
         // The agent's own variable, when its folder isn't the usual one, so the script edits the right settings.
         if !env.isEmpty { process.environment = ProcessInfo.processInfo.environment.merging(env) { _, new in new } }
+        #if os(Windows) && TOKENMETER_SERVICE
+        // Python's launcher on Windows is `py`, found the way a console would find it.
+        process.executableURL = URL(fileURLWithPath: LinuxSystem.command("cmd.exe"))
+        process.arguments = ["/d", "/c", "py", "-3", hookScript.path, action, agent]
+        #else
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = ["python3", hookScript.path, action, agent]
+        #endif
         let errors = Pipe()
         process.standardError = errors
         process.standardOutput = FileHandle.nullDevice

@@ -299,16 +299,9 @@ enum MeshAddresses {
 
     static func own(port: Int) -> [String] {
         var found: [String] = []
-        var list: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&list) == 0, let first = list else { return found }
-        defer { freeifaddrs(list) }
-        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
-            guard let address = entry.pointee.ifa_addr, Int32(address.pointee.sa_family) == AF_INET else { continue }
-            let name = String(cString: entry.pointee.ifa_name)
-            if skipped.contains(where: { name.hasPrefix($0) }) { continue }
-            var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            guard getnameinfo(address, socklen_t(MemoryLayout<sockaddr_in>.size), &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
-            let text = String(cString: buffer)
+        for address in HostCalls.addresses() where !address.isV6 {
+            if skipped.contains(where: { address.card.hasPrefix($0) }) { continue }
+            let text = address.text
             if text.hasPrefix("127.") || text.hasPrefix("169.254.") || text == "0.0.0.0" { continue }
             let full = "\(text):\(port)"
             if !found.contains(full) { found.append(full) }

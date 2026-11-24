@@ -13,11 +13,11 @@
 # On a Mac, SIGN_IDENTITY signs the program with a Developer ID; without it the program is ad-hoc signed.
 set -eu
 project_dir=$(cd "$(dirname "$0")/.." && pwd)
-version=${APP_VERSION:-0.8.7}
+version=${APP_VERSION:-0.8.8}
 case "$(uname -s)" in
   Darwin) os=macos ;;
   Linux) os=linux ;;
-  *) echo "Tokenmeter's service is built for Linux and macOS, not $(uname -s)." >&2; exit 1 ;;
+  *) echo "This script packs Tokenmeter's service for Linux and macOS, not $(uname -s). On Windows, Windows/build.ps1 builds it." >&2; exit 1 ;;
 esac
 arch=$(uname -m)
 name="tokenmeter-service-$version-$os-$arch"

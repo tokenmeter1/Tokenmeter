@@ -1,0 +1,59 @@
+# Builds Tokenmeter's service on Windows and, when the build fails, gathers what the compiler said into one
+# file to send back:
+#
+#   powershell -ExecutionPolicy Bypass -File Windows\build.ps1
+#
+# It needs the Swift toolchain for Windows (https://www.swift.org/install/windows, or
+# `winget install --id Swift.Toolchain -e`), which brings the Visual Studio build tools and the Windows SDK.
+# The service is left at .build\release\tokenmeter.exe; Windows\install.ps1 installs it.
+$ErrorActionPreference = "Stop"
+$project = Split-Path -Parent $PSScriptRoot
+Set-Location $project
+
+if (-not (Get-Command swift -ErrorAction SilentlyContinue)) {
+    Write-Host "Swift isn't installed, or isn't in PATH. Install it with: winget install --id Swift.Toolchain -e"
+    Write-Host "Then open a new terminal and run this again."
+    exit 1
+}
+
+$log = Join-Path $project "windows-build.log"
+$errors = Join-Path $project "windows-build-errors.txt"
+Remove-Item $errors -ErrorAction SilentlyContinue
+
+# Swift writes its progress to the error stream, which PowerShell would take for a failure.
+$ErrorActionPreference = "Continue"
+& swift build -c release 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log
+$code = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+
+if ($code -eq 0) {
+    Write-Host ""
+    Write-Host "Built: .build\release\tokenmeter.exe"
+    Write-Host "Install it with: powershell -ExecutionPolicy Bypass -File Windows\install.ps1"
+    exit 0
+}
+
+# Each error once, with the line of code under it, and the toolchain's version on top.
+$found = New-Object System.Collections.Generic.List[string]
+$found.Add((& swift --version 2>&1 | ForEach-Object { "$_" }) -join " ")
+$found.Add("")
+$lines = Get-Content $log
+$seen = @{}
+for ($i = 0; $i -lt $lines.Count; $i++) {
+    $line = $lines[$i]
+    if ($line -match "error:" -and -not $seen.ContainsKey($line)) {
+        $seen[$line] = $true
+        $found.Add($line)
+        for ($j = $i + 1; $j -lt [Math]::Min($i + 4, $lines.Count); $j++) {
+            if ($lines[$j] -match "error:|warning:|note:") { break }
+            $found.Add($lines[$j])
+        }
+    }
+}
+if ($seen.Count -eq 0) { $lines | Select-Object -Last 60 | ForEach-Object { $found.Add($_) } }
+$found | Set-Content -Path $errors -Encoding UTF8
+
+Write-Host ""
+Write-Host "The build failed with $($seen.Count) different errors."
+Write-Host "Send back this file: $errors"
+exit 1

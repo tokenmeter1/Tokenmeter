@@ -1,6 +1,8 @@
-#if os(Linux)
+#if os(Linux) || os(Windows)
 import Foundation
+#if canImport(Glibc)
 import Glibc
+#endif
 
 /// The graphics card readings on Linux.
 ///
@@ -10,6 +12,9 @@ import Glibc
 /// failing that only the card's name is shown. AMD's cards are read from sysfs and Intel's from their drivers'
 /// own files (LinuxIntelGPU.swift), next to any NVIDIA card, and integrated graphics (an AMD APU's or Intel's)
 /// are left out whenever a discrete card reports too.
+///
+/// On Windows only NVIDIA's cards are read, through `nvidia-smi.exe`, which the driver installs: the files the
+/// other cards are read from are Linux's.
 ///
 /// For tests, `TOKENMETER_HW_ROOT` puts a folder in front of /sys and /proc, `TOKENMETER_NVIDIA_SMI` names the
 /// nvidia-smi to run and `TOKENMETER_NVML` the library to load ("none" for neither).
@@ -124,7 +129,9 @@ enum GPUReader {
         // machine with both shows both. Integrated graphics are left out next to a discrete card, NVIDIA's too.
         // What each program does on AMD's and Intel's cards, read once for all of them. Not for integrated
         // graphics that are about to be left out next to an NVIDIA card.
+        #if os(Linux)
         if cards.contains(where: { $0.vendor != nvidiaVendor && !($0.integrated && hasNVIDIA) }) { DRMClients.shared.sample() }
+        #endif
         var reporting = cards.filter { $0.vendor != nvidiaVendor }.compactMap { card in sysfsReading(card).map { (card, $0) } }
         if hasNVIDIA || reporting.contains(where: { !$0.0.integrated }) { reporting.removeAll { $0.0.integrated } }
         let others = reporting.map(\.1)
@@ -265,9 +272,16 @@ enum GPUReader {
         if let path = environment["TOKENMETER_NVIDIA_SMI"] {
             return path == "none" || !FileManager.default.isExecutableFile(atPath: path) ? nil : path
         }
+        #if os(Windows)
+        // The driver puts it in System32; older ones under Program Files.
+        let usual = [(environment["SystemRoot"] ?? "C:\\Windows") + "\\System32\\nvidia-smi.exe",
+                     (environment["ProgramFiles"] ?? "C:\\Program Files") + "\\NVIDIA Corporation\\NVSMI\\nvidia-smi.exe"]
+        let onPath = (environment["PATH"] ?? environment["Path"] ?? "").split(separator: ";").map { "\($0)\\nvidia-smi.exe" }
+        #else
         let usual = ["/usr/bin/nvidia-smi", "/usr/local/bin/nvidia-smi", "/run/current-system/sw/bin/nvidia-smi",
                      "/opt/bin/nvidia-smi", "/usr/lib/wsl/lib/nvidia-smi"]
         let onPath = (environment["PATH"] ?? "").split(separator: ":").map { "\($0)/nvidia-smi" }
+        #endif
         return (usual + onPath).first { FileManager.default.isExecutableFile(atPath: $0) }
     }()
 
@@ -373,7 +387,9 @@ enum GPUReader {
     private static func sysfsReading(_ card: DRMCard) -> CardReading? {
         let device = card.device
         // Intel's drivers keep their figures in files of their own (LinuxIntelGPU.swift).
+        #if os(Linux)
         if card.vendor == "0x8086" { return IntelGPU.reading(node: card.node, device: device, integrated: card.integrated, root: root) }
+        #endif
         func number(_ file: String) -> Double? { trimmed(text("\(device)/\(file)")).flatMap(Double.init) }
         let busy = number("gpu_busy_percent")
         let used = number("mem_info_vram_used").map { $0 / 1_073_741_824 }
@@ -465,6 +481,7 @@ enum GPUReader {
     private static func folder(_ path: String) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted() }
 }
 
+#if os(Linux)
 /// NVIDIA's streaming multiprocessors, asked once of the CUDA driver (libcuda, which the driver installs next to
 /// NVML): NVML itself counts CUDA cores, not multiprocessors. Added up over the cards; nil without the driver.
 enum CUDADevices {
@@ -680,6 +697,19 @@ private final class NVML {
         }
     }
 }
+#else
+/// On Windows NVIDIA's cards are asked through `nvidia-smi.exe` alone: its libraries aren't loaded.
+enum CUDADevices {
+    static let multiprocessors: Int? = nil
+    static let perDevice: [Int] = []
+}
+
+private final class NVML {
+    static let shared: NVML? = nil
+    var processBusy: [Int32: Double] { [:] }
+    fileprivate func read() -> [CardReading]? { nil }
+}
+#endif
 
 /// A card's PCIe slot, from sysfs: the generation and lanes in use and the most the card and the slot could do.
 enum PCISlot {
@@ -689,6 +719,9 @@ enum PCISlot {
     /// link inside the card (always full, or on Intel's a placeholder), so the link that counts is the one at the
     /// top of the card: the outermost bridge of the same maker that isn't the computer's own port.
     static func link(of device: String) -> MachineStats.GPUCard.Link? {
+        #if os(Windows)
+        return nil
+        #else
         guard var path = realpath(device, nil).map({ pointer -> String in defer { free(pointer) }; return String(cString: pointer) }) else { return nil }
         let vendor = value("\(path)/vendor")
         while true {
@@ -707,6 +740,7 @@ enum PCISlot {
         link.maxGeneration = generations.min().map { max($0, generation) }
         link.maxWidth = widths.min().map { max($0, width) }
         return link
+        #endif
     }
 
     /// "16.0 GT/s PCIe" is generation 4: each generation doubles the one before, from 2.5.
