@@ -41,7 +41,7 @@ enum CommandPalette {
         ///   "settings:agents" opens the Agents page;
         /// - "copy:<text>": copies the text;
         /// - "lab:<place>": the Tuning Lab on that server (its place key);
-        /// - "connect-agent", "add-engine", "login" (start at login), "setup:show" (the Getting set up card).
+        /// - "connect-agent", "add-engine", "login" (start at login), "setup:show" (Welcome).
         let action: String
     }
 
@@ -115,8 +115,8 @@ enum CommandPalette {
                  tone: "violet", action: "page:mesh"),
             Item(id: "add-engine", group: .actions, title: "Add a Server on Another Port", detail: mac ? "saved engine" : "Engines",
                  keywords: "engine port address", tone: "violet", action: "add-engine"),
-            Item(id: "setup", group: .actions, title: "Show Getting Set Up", detail: "the checklist on the Monitor",
-                 keywords: "setup checklist start onboarding", tone: "violet", action: "setup:show"),
+            Item(id: "setup", group: .actions, title: "Show Welcome", detail: "what Tokenmeter is for, and getting set up",
+                 keywords: "welcome getting set up setup checklist start onboarding", tone: "violet", action: "setup:show"),
         ]
 
         for model in sources.models where model.status == "online" {

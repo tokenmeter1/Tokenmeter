@@ -18,11 +18,25 @@ A colour means the same thing on every page, and it is the Machine Room's meanin
 
 Nothing that is fine is drawn in amber or red, and a chart never gives a line green, amber or red just to tell it apart: lines that stand for no state take blue, violet, pink and paler shades of them. Every page wears the Machine Room's colours on the Mac and on KDE, whatever your system appearance or Plasma colour scheme: the navy ground, its panels, ink-coloured text and the Room's blue for what is chosen. Only the Plasma widget follows the Plasma theme (Plasma draws its pop-up), with a deeper shade of each state colour on a light one. Gizmo's stars and awards keep their own colours.
 
+## Welcome
+
+![Welcome](../images/linux-welcome.png)
+
+A new install opens on **Welcome**. It says what Tokenmeter is for: its service runs on each machine that serves models or runs coding agents, the machines form a [mesh](Mesh.md), and the window on any of them shows them all. So the service goes on every inference server and wherever agents run.
+
+Under that are the five things that make it useful, each ticking itself off once it is true:
+
+- **This computer** (or **This Mac**): the service running and starting at login (on the Mac, Tokenmeter opening at login), and servers found.
+- **Your other machines**: the machines in the mesh. While there are none it names the machines running Tokenmeter it heard on your network, or a machine waiting to be let in, and its button opens the Mesh page.
+- **Who is calling**: an agent or a proxy telling it who the requests come from (Connect an Agent opens [its guided setup](Coding-Agents.md)).
+- **Alerts**: what to be told about.
+
+Each open step has a button that goes there, the next one lit, and Gizmo says what to do next. **Close Welcome** takes its row out of the sidebar, and it leaves by itself once all five are done; from then on the window opens on the Monitor. Settings › General › **Show Welcome** brings it back, as does Show Welcome in the command palette. (Before 0.7.12 the checklist was a card at the top of the Monitor.)
+
 ## Monitor
 
 ![Monitor](../images/mac-monitor.png)
 
-- **Getting set up:** at the top until it is done, a checklist of the five things that make Tokenmeter useful, each ticking itself off: Tokenmeter opening at login (on Linux, the service running and starting at login), servers found, an agent or a proxy telling it who is calling, other machines added, and alerts chosen. Each open step has a button that goes there (Connect an Agent opens [its guided setup](Coding-Agents.md)), and Gizmo says what to do next. **Hide** puts it away; it puts itself away once all five are done. Either way, Settings › General › **Show Getting Set Up** brings it back.
 - **Summary bar:** servers online, total throughput, tokens generated, prompt tokens, active and deferred requests, GPU load and memory, and power where it can be read.
 - **Charts:** GPU load and throughput per server over the last five minutes (refreshed every two seconds), the last hour or the last 24 hours (one point a minute, kept across launches). Hover to read the values at a moment. While no server runs and nobody looks (the window shut or minimised, the widget folded), Tokenmeter rests: it refreshes every ten seconds and is back at two the moment a window opens or a server starts.
 - **A card per server:** generation and prompt speed, active and waiting requests, tokens generated and read, uptime, requests served, a throughput sparkline, slots, Metal memory against its budget, KV cache in use and prompt-cache hit rate. Each server keeps its own colour, shared with its line in the throughput chart. Drag cards to reorder them; the order is remembered.
@@ -314,7 +328,7 @@ Settings has six sections, the same on the Mac (buttons across the top) and on L
 
 | Section | What's there |
 |---|---|
-| General | Open at login (Mac), Show Getting Set Up, speed in the menu bar (Mac), text size and contrast, how long to keep machine history |
+| General | Open at login (Mac), Show Welcome, speed in the menu bar (Mac), text size and contrast, how long to keep machine history |
 | Alerts | The [alerts](Alerts.md) Tokenmeter notifies about |
 | Network | The [status endpoint](Status-Endpoint.md) and keeping this machine to itself. Other machines and what they may read are on the [Mesh page](Mesh.md) |
 | Proxy | [Proxies](Proxy-Mode.md), and opening one to Docker, VMs and other machines |

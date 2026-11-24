@@ -1,11 +1,63 @@
 {
+ "headline": "One Tokenmeter on every machine, one window for all of them",
+ "intro": "Tokenmeter's service runs on each machine that serves models or runs coding agents: it counts tokens, times requests and watches the hardware there. The machines form a mesh, and this window, on any of them, shows them all. So put the service on every inference server and wherever agents run, starting with this computer.",
  "steps": [
-  {"id": "login", "title": "The service is running and starts at login", "detail": "It keeps counting when this window is closed", "done": true, "button": "", "action": "", "primary": false},
-  {"id": "servers", "title": "2 servers found", "detail": "llama.cpp on port 8080, vLLM on port 8000", "done": true, "button": "Add One on Another Port", "action": "add-engine", "primary": false},
-  {"id": "agent", "title": "See who is calling them", "detail": "Sessions and client names stay empty until an agent reports or requests pass through a proxy", "done": false, "button": "Connect an Agent", "action": "connect-agent", "primary": true},
-  {"id": "machines", "title": "Add your other machines", "detail": "Their servers show beside this computer's", "done": false, "button": "Add a Machine", "action": "settings:machines", "primary": false},
-  {"id": "alerts", "title": "Choose what to be told about", "detail": "A server stopping, a machine running hot, memory pressure", "done": false, "button": "Choose Alerts", "action": "settings:alerts", "primary": false}
+  {
+   "id": "login",
+   "section": "This computer",
+   "title": "The service is running and starts at login",
+   "detail": "It keeps counting when this window is closed",
+   "done": true,
+   "button": "",
+   "action": "",
+   "primary": false
+  },
+  {
+   "id": "servers",
+   "section": "This computer",
+   "title": "2 servers found",
+   "detail": "llama.cpp on port 8080, vLLM on port 8000",
+   "done": true,
+   "button": "Add One on Another Port",
+   "action": "add-engine",
+   "primary": false
+  },
+  {
+   "id": "machines",
+   "section": "Your other machines",
+   "title": "2 machines running Tokenmeter found on this network",
+   "detail": "studio, spark. Add them and their servers show beside this computer's",
+   "done": false,
+   "button": "Add Them",
+   "action": "page:mesh",
+   "primary": true
+  },
+  {
+   "id": "agent",
+   "section": "Who is calling",
+   "title": "See who is calling them",
+   "detail": "Sessions and client names stay empty until an agent reports or requests pass through a proxy",
+   "done": false,
+   "button": "Connect an Agent",
+   "action": "connect-agent",
+   "primary": false
+  },
+  {
+   "id": "alerts",
+   "section": "Alerts",
+   "title": "Choose what to be told about",
+   "detail": "A server stopping, a machine running hot, memory pressure",
+   "done": false,
+   "button": "Choose Alerts",
+   "action": "settings:alerts",
+   "primary": false
+  }
  ],
- "done": 2, "total": 5, "complete": false, "hidden": false, "finished": false, "shown": true,
- "gizmo": "Two servers found. Tell me who is calling them and I can show you their sessions."
+ "done": 2,
+ "total": 5,
+ "complete": false,
+ "hidden": false,
+ "finished": false,
+ "shown": true,
+ "gizmo": "Two servers found. Got more machines? Put me on each and I'll watch them all from here."
 }

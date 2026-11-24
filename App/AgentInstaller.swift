@@ -401,7 +401,7 @@ struct AgentSettings: View {
         .sheet(item: $setup) { target in
             AgentSetupSheet(target: target) { refresh += 1 }
         }
-        // Connect an Agent asked for from the Monitor's Getting set up or the command palette.
+        // Connect an Agent asked for from Welcome or the command palette.
         .onAppear(perform: takeConnectAsk)
         .onChange(of: store.connectAgentAsked) { takeConnectAsk() }
     }

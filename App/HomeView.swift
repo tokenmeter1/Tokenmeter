@@ -23,8 +23,6 @@ struct HomeView: View {
             let choices = serverChoices
             // A server that has gone reads as all of them.
             let shown = choices.contains { $0.id == pickedServer } ? pickedServer : ""
-            // Getting set up, until it is hidden or all five steps are done.
-            SetupCard()
             InsightsBanner { store.page = .insights }
             SummaryBar(monitor: monitor, totals: totals(shown))
             VStack(alignment: .leading, spacing: 10) {

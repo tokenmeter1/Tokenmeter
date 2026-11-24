@@ -35,7 +35,7 @@ Flickable {
         setupDialog.choosingFolder = place === "folder"
         setupDialog.open()
     }
-    // Connect an Agent, on the first agent found here (from Getting set up and the command palette).
+    // Connect an Agent, on the first agent found here (from Welcome and the command palette).
     function connectAgent() {
         var reporters = backend.agents.reporters || []
         var here = reporters.filter(function (r) { return r.state !== "missing" })
@@ -66,7 +66,7 @@ Flickable {
 
     component Section: Card {
         property string title
-        // Its name for `reveal` (Getting set up, the command palette): "alerts", "machines"…
+        // Its name for `reveal` (Welcome, the command palette): "alerts", "machines"…
         property string part
         property string note
         default property alias rows: body.data

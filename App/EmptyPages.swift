@@ -34,7 +34,7 @@ enum EmptyPages {
             : "`llama-server`, `vllm serve`, `sglang serve`, `trtllm-serve`, `ollama serve`, `lemonade-server serve`, `litellm`, `ninfer-serve`, `basalt serve`, `strata serve` or LM Studio"
     }
 
-    /// What a page says when it has nothing, worked out from the same facts as the Getting set up card.
+    /// What a page says when it has nothing, worked out from the same facts as Welcome's steps.
     static func state(_ page: Page, _ inputs: SetupChecklist.Inputs) -> State {
         let here = inputs.platform == .mac ? "this Mac" : "this computer"
         let noServers = inputs.servers.isEmpty

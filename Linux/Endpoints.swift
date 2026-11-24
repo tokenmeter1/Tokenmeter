@@ -221,18 +221,20 @@ extension TokenmeterService {
             return json(SettingsAnswer())
         }
 
-        // Getting set up: the Monitor's checklist (see SetupChecklist). The window passes `login=1` or `login=0`
+        // Welcome: what Tokenmeter is for and its five steps (see SetupChecklist). The window passes `login=1` or `login=0`
         // when it knows better than the files whether the service starts at login (it asks systemd itself).
         endpoint.route("GET", "/setup") { request in
-            json(SetupChecklist.current(platform: TokenmeterService.setupPlatform, startsAtLogin: request.value("login").map { $0 == "1" } ?? TokenmeterService.startsAtLogin()))
+            json(SetupChecklist.current(platform: TokenmeterService.setupPlatform, startsAtLogin: request.value("login").map { $0 == "1" } ?? TokenmeterService.startsAtLogin(),
+                                        found: MeshRoutes.MeshAnswer().found.map(\.name)))
         }
-        // {"shown": false} hides it (its Hide button), {"shown": true} brings it back (Settings, the command palette).
+        // {"shown": false} closes it (its Close button), {"shown": true} brings it back (Settings, the command palette).
         endpoint.route("POST", "/setup") { request in
             if let refusal = refusal(request) { return refusal }
             guard let shown = request.fields["shown"] as? Bool else { return .text("Send JSON with shown: true or false.\n", code: 400) }
             SetupChecklist.show(shown)
             Prefs.defaults.synchronize()
-            return json(SetupChecklist.current(platform: TokenmeterService.setupPlatform, startsAtLogin: request.value("login").map { $0 == "1" } ?? TokenmeterService.startsAtLogin()))
+            return json(SetupChecklist.current(platform: TokenmeterService.setupPlatform, startsAtLogin: request.value("login").map { $0 == "1" } ?? TokenmeterService.startsAtLogin(),
+                                        found: MeshRoutes.MeshAnswer().found.map(\.name)))
         }
         // What each page says when it has nothing, and the buttons that lead to what would fill it (see EmptyPages).
         endpoint.route("GET", "/empty") { _ in json(EmptyPages.current(platform: TokenmeterService.setupPlatform)) }

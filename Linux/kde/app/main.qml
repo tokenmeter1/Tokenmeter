@@ -51,6 +51,18 @@ ApplicationWindow {
         var index = Qt.application.arguments.indexOf("--page")
         return index >= 0 && index + 1 < Qt.application.arguments.length ? Qt.application.arguments[index + 1] : "monitor"
     }
+    // Welcome (`GET /setup`): whether its row is in the sidebar. A window that was given no page opens on it
+    // while it is, so a new install starts there; once closed or done, the window opens on the Monitor.
+    property bool welcome: false
+    property bool welcomeAsked: false
+    function askWelcome() {
+        service.get("/setup", function (answer) {
+            // With sample answers (screenshots, tests) the row shows only on the page itself.
+            welcome = answer.shown === true && backend.mock === ""
+            if (!welcomeAsked && welcome && current === "monitor" && Qt.application.arguments.indexOf("--page") < 0) current = "welcome"
+            welcomeAsked = true
+        })
+    }
     readonly property var engine: backend.engines.find(function (e) { return e.id === current }) || null
     readonly property bool remote: current.indexOf("remote:") === 0
     readonly property bool serverPage: current.indexOf("server:") === 0
@@ -74,7 +86,7 @@ ApplicationWindow {
         interval: 1500
         onTriggered: window.serviceDown = true
     }
-    Connections { target: backend; function onConnectedChanged() { if (backend.connected) window.serviceDown = false } }
+    Connections { target: backend; function onConnectedChanged() { if (backend.connected) { window.serviceDown = false; if (!window.welcomeAsked) window.askWelcome() } } }
 
     function keptGeometry() {
         if (!kept || kept.geometry === "") return null
@@ -162,7 +174,7 @@ ApplicationWindow {
     // The window's way to start the service (Linux/flatpak/window/service.cpp); null when run without it.
     readonly property var control: typeof serviceControl !== "undefined" ? serviceControl : null
 
-    // Does an action of the command palette or the Getting set up card (see App/CommandPalette.swift).
+    // Does an action of the command palette or of Welcome (see App/CommandPalette.swift).
     function perform(action) {
         var colon = action.indexOf(":")
         var kind = colon < 0 ? action : action.slice(0, colon), rest = colon < 0 ? "" : action.slice(colon + 1)
@@ -196,8 +208,8 @@ ApplicationWindow {
             if (control && control.canStartAtLogin) { control.start(true); toast.say("The service now starts when you log in.") }
             break
         case "setup":
-            backend.send("POST", "/setup", { shown: true }, function () { if (monitorSlot.item) monitorSlot.item.reloadSetup() })
-            current = "monitor"
+            backend.send("POST", "/setup", { shown: true }, function () { window.welcome = true; if (welcomeSlot.item) welcomeSlot.item.load() })
+            current = "welcome"
             break
         }
     }
@@ -290,6 +302,8 @@ ApplicationWindow {
                 anchors.topMargin: 10
                 spacing: 0
 
+                // Until it is closed or all its steps are done, and while it is being looked at.
+                SidebarRow { Layout.fillWidth: true; page: "welcome"; glyph: "welcome"; text: "Welcome"; visible: window.welcome || window.current === "welcome" }
                 SidebarRow { Layout.fillWidth: true; page: "monitor"; glyph: "monitor"; text: "Monitor" }
                 SidebarRow {
                     id: insightsRow
@@ -447,15 +461,13 @@ ApplicationWindow {
             anchors.fill: parent
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
-            currentIndex: window.current === "mesh" ? 14 : window.current === "agents" ? 13 : window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            currentIndex: window.current === "welcome" ? 15 : window.current === "mesh" ? 14 : window.current === "agents" ? 13 : window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             // Each page is built the first time it is opened (LazyPage), so the window opens with one page, not thirteen.
             LazyPage {
                 id: monitorSlot
                 sourceComponent: MonitorPage {
                     backend: window.service; active: monitorSlot.current && window.shown
-                    control: window.control
                     onUsageRequested: window.current = "usage"; onInsightsRequested: window.current = "insights"
-                    onSetupAction: function (action) { window.perform(action) }
                 }
             }
             // All use, or a saved engine's, which also has a Telemetry tab: what Tokenmeter can see of it.
@@ -493,7 +505,7 @@ ApplicationWindow {
             }
             LazyPage { id: performanceSlot; sourceComponent: PerformancePage { backend: window.service; active: performanceSlot.current && window.shown } }
             LazyPage { id: gizmoSlot; sourceComponent: GizmoPage { backend: window.service; active: gizmoSlot.current && window.shown } }
-            LazyPage { id: settingsSlot; sourceComponent: SettingsPage { backend: window.service; active: settingsSlot.current && window.shown; onMeshRequested: window.current = "mesh" } }
+            LazyPage { id: settingsSlot; sourceComponent: SettingsPage { backend: window.service; active: settingsSlot.current && window.shown; onMeshRequested: window.current = "mesh"; onWelcomeShown: function (shown) { window.welcome = shown } } }
             LazyPage { sourceComponent: RemoteEnginePage { backend: window.service; shared: window.shared } }
             LazyPage {
                 id: serverSlot
@@ -530,6 +542,16 @@ ApplicationWindow {
                 sourceComponent: MeshPage {
                     backend: window.service; active: meshSlot.current && window.shown
                     onSettingsRequested: function (part) { window.perform("settings:" + part) }
+                }
+            }
+            LazyPage {
+                id: welcomeSlot
+                sourceComponent: WelcomePage {
+                    backend: window.service; active: welcomeSlot.current && window.shown
+                    control: window.control
+                    onActionRequested: function (action) { window.perform(action) }
+                    onAnswerChanged: if (answer && backend.mock === "") window.welcome = answer.shown === true
+                    onClosed: window.current = "monitor"
                 }
             }
         }
