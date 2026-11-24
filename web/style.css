@@ -71,8 +71,17 @@ a.card:hover { border-color: #3b4a68; }
 .tone-bad, .tone-critical { color: var(--red); }
 .tone-good { color: var(--green); }
 .finding { border-left: 3px solid var(--amber); padding-left: 12px; }
-.finding.s3 { border-color: var(--red); }
-.finding.s1 { border-color: var(--blue); }
+.finding.s3 { border-left-color: var(--red); }
+.finding.s1 { border-left-color: var(--blue); }
+/* The Machine Room's stage: the campus, and its labels on a canvas of their own over it. */
+.stage-scroll { overflow-x: auto; margin-top: 14px; border-radius: var(--radius); border: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
+.stage { position: relative; background: var(--bg); cursor: pointer; }
+.tally { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13.5px; color: var(--muted); }
+.tally b { font-size: 18px; margin-right: 6px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage canvas + canvas { pointer-events: none; }
+.rows > * + * { margin-top: 8px; }
+.chip { border: 1px solid var(--line); background: var(--raised); color: var(--ink); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
 .back { display: inline-block; margin-bottom: 12px; color: var(--muted); text-decoration: none; }
 .empty { color: var(--muted); padding: 24px 0; }
 

@@ -235,6 +235,224 @@ const pages = {
     },
 };
 
+// MARK: Insights
+
+function when(iso) {
+    const date = new Date(iso);
+    if (isNaN(date)) return "";
+    const today = new Date().toDateString() === date.toDateString();
+    return today ? clock(date) : date.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + clock(date);
+}
+
+// One finding: what it is, where, and the readings behind it.
+function insight(item, machine) {
+    const where = [machine, item.model, item.engine, item.server].filter(Boolean).join(" · ");
+    const evidence = item.evidence || {};
+    const readings = [].concat(evidence.observed || [], evidence.calculated || [])
+        .map((r) => `<div class="figure"><div class="v" style="font-size:15px">${esc(r.value)}</div><div class="t">${esc(r.label)}</div></div>`).join("");
+    const tone = item.state === "resolved" ? "s1" : item.priority >= 2 ? "s3" : "";
+    return `<div class="card finding ${tone}">
+        <div class="row"><span class="name grow">${esc(item.title)}</span><span class="pill">${esc(item.state === "resolved" ? "resolved" : when(item.opened))}</span></div>
+        ${item.summary ? `<div class="small" style="margin-top:4px">${esc(item.summary)}</div>` : ""}
+        <div class="muted small ellipsis" style="margin-top:6px">${esc(where)}</div>
+        ${readings ? `<div class="figures">${readings}</div>` : ""}
+      </div>`;
+}
+
+pages.insights = {
+    paths: () => ["/insights"],
+    render([page]) {
+        if (!page) return loading();
+        const open = (page.open || []).map((item) => insight(item, ""));
+        for (const machine of page.fleet || []) for (const item of machine.open || []) open.push(insight(item, machine.name));
+        const forecasts = ((page.forecasts && page.forecasts.forecasts) || []).map((f) => `<div class="card finding">
+            <div class="name">${esc(f.title)}</div>
+            <div class="muted small" style="margin-top:2px">${esc(f.subject)}</div>
+            <div class="small" style="margin-top:6px">${esc(f.summary)}</div>
+            ${f.earliest && f.latest ? `<div class="muted small" style="margin-top:6px">Between ${esc(when(f.earliest))} and ${esc(when(f.latest))}. ${esc(f.assumes || "")}</div>` : ""}
+          </div>`).join("");
+        const recent = (page.recent || []).slice(0, 8).map((item) => insight(item, "")).join("");
+        const learning = (page.learning || []).map((l) => `<div class="row small"><span class="grow ellipsis">${esc([l.machine, l.model, l.engine].filter(Boolean).join(" · "))}</span>
+            <span class="muted">${l.requests} of ${l.needRequests} requests, ${num(l.days) ? l.days.toFixed(1) : "–"} of ${l.needDays} days</span></div>`).join("");
+        const quiet = (page.notSharing || []).length ? `<p class="muted small">Not sharing their insights: ${esc(page.notSharing.join(", "))}.</p>` : "";
+        return `<h1>Insights</h1><p class="sub">${esc(open.length ? `${open.length} ${open.length === 1 ? "needs" : "need"} attention` : "Nothing needs attention")}</p>
+            <div class="stack">${open.join("") || `<p class="empty">Every model is running as it normally does.</p>`}</div>
+            ${forecasts ? `<h2 style="margin-top:26px">Forecasts</h2><div class="stack">${forecasts}</div>` : ""}
+            ${recent ? `<h2 style="margin-top:26px">Recently</h2><div class="stack">${recent}</div>` : ""}
+            ${learning ? `<h2 style="margin-top:26px">Still learning what is normal</h2><div class="card stack">${learning}</div>` : ""}
+            ${quiet}`;
+    },
+};
+
+// MARK: Machine Room
+
+// The campus as the apps draw it (Campus and Inside are the KDE app's painters, Linux/kde/ui), live: a tap on a
+// building opens its drawer, and Go Inside shows its room.
+pages.room = (() => {
+    let scene = null, drawers = [], insides = [], heard = null, leaving = {}, serviceClock = 0, fetchedAt = 0;
+    let opened = "", inside = "", clockNow = 0, frame = 0, last = 0, sceneCanvas, labelCanvas, stage, scroller, sized = "";
+    const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const now = () => serviceClock + (Date.now() / 1000 - fetchedAt);
+    const room = () => insides.find((r) => r.id === inside) || null;
+
+    // A phone gets the campus as wide as a small window, to swipe across, so its labels stay readable.
+    function size() {
+        const width = Math.max(scroller.clientWidth, room() ? 0 : 760);
+        stage.style.width = width + "px";
+        const height = scene ? Math.min(720, Campus.stageHeight(scene, width, 24)) : 320;
+        const dpr = window.devicePixelRatio || 1, key = `${width}x${height}x${dpr}`;
+        if (key === sized) return false;
+        sized = key;
+        stage.style.height = height + "px";
+        for (const canvas of [sceneCanvas, labelCanvas]) {
+            canvas.width = Math.round(width * dpr);
+            canvas.height = Math.round(height * dpr);
+        }
+        return true;
+    }
+    const view = () => Campus.projection(scene, stage.clientWidth, stage.clientHeight, 24);
+    function context(canvas) {
+        const c = canvas.getContext("2d"), dpr = window.devicePixelRatio || 1;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, canvas.width, canvas.height);
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return c;
+    }
+    function paint() {
+        if (!scene) return;
+        const c = context(sceneCanvas), w = stage.clientWidth, h = stage.clientHeight;
+        // The stage is lit from above and behind, as in the apps.
+        const light = c.createRadialGradient(w * 0.6, h * 0.2, 0, w * 0.6, h * 0.2, w * 0.7);
+        light.addColorStop(0, "#182139"); light.addColorStop(1, "#101522");
+        c.fillStyle = light; c.fillRect(0, 0, w, h);
+        const r = room();
+        if (r) { Inside.paint(c, r, Inside.projection(w, h, 12), motion ? clockNow : 0, motion ? now() : 0, -1); return; }
+        const place = motion && scene.guide ? Campus.guidePlace(scene.guide, clockNow) : null;
+        Campus.paint(c, scene, view(), motion ? clockNow : 0, "", opened, leaving,
+                     place ? { x: place.x, y: place.y, walking: place.walking, facing: place.facing, speaking: false } : undefined, "scene");
+    }
+    function paintLabels() {
+        const c = context(labelCanvas);
+        if (scene && !room()) Campus.paint(c, scene, view(), 0, "", "", {}, undefined, "writing", []);
+    }
+    function tick(time) {
+        frame = requestAnimationFrame(tick);
+        const gap = (time - last) / 1000;
+        if (gap < 0.04) return;
+        last = time;
+        clockNow += Math.min(0.25, gap);
+        if (size()) paintLabels();
+        paint();
+    }
+    // A parcel for each request the feed says has just finished; what was there when the page opened is history.
+    function depart(entries) {
+        const first = heard === null;
+        heard = heard || {};
+        for (const entry of entries) {
+            if (heard[entry.id]) continue;
+            heard[entry.id] = true;
+            if (first || entry.kind !== "requestFinished" || !entry.facility) continue;
+            const list = leaving[entry.facility] || [];
+            for (let n = 0; n < Math.min(3, entry.count || 1); n++) list.push(clockNow + n * 0.35);
+            leaving[entry.facility] = list;
+        }
+        for (const id in leaving) leaving[id] = leaving[id].filter((at) => clockNow - at < 12);
+    }
+    function figures() {
+        const chips = (scene && scene.totals) || [];
+        return chips.map((t) => `<span><b style="color:${t.tone ? Campus.tone(t.tone) : "inherit"}">${esc(t.figure)}</b>${esc(t.text)}</span>`).join("");
+    }
+    function drawer() {
+        const r = room();
+        if (r) {
+            const station = r.visible && r.stations.length ? r.stations[Inside.focus(r, motion ? clockNow : 0, -1)] : null;
+            return `<div class="card"><div class="name">${esc(r.model || r.engine)}</div>
+                <div class="small" style="margin-top:6px">${esc((station && station.say) || r.say || "")}</div>
+                <div class="muted small" style="margin-top:6px">${esc(r.note || "")}</div></div>`;
+        }
+        const d = drawers.find((x) => x.id === opened);
+        if (!d) return `<p class="muted small">${esc((scene && scene.note) || "")}</p>`;
+        const sections = (d.sections || []).map((section) => {
+            const rows = (section.rows || []).map((row) => `<div class="row small" style="align-items:flex-start">
+                <span class="muted" style="width:42%;flex:none">${esc(row.name)}</span>
+                <span class="grow"><span style="color:${row.tone && row.tone !== "ink" ? Campus.tone(row.tone) : "inherit"}">${esc(row.text)}</span>
+                ${row.detail ? `<div class="muted" style="font-size:11.5px">${esc(row.detail)}</div>` : ""}</span></div>`).join("");
+            return rows || section.empty ? `<h2 style="margin:16px 0 8px">${esc(section.title)}</h2><div class="rows">${rows || `<p class="muted small">${esc(section.empty)}</p>`}</div>` : "";
+        }).join("");
+        const goes = insides.some((r) => r.id === d.id);
+        return `<div class="card">
+            <div class="row"><span class="name grow">${esc(d.title || "")}</span>
+              ${goes ? `<button class="chip" data-inside="${esc(d.id)}">Go inside</button>` : ""}
+              <button class="chip" data-close>Close</button></div>
+            ${d.advice ? `<div class="small tone-warn" style="margin-top:6px">${esc(d.advice)}</div>` : ""}
+            ${sections}</div>`;
+    }
+    function refresh() {
+        const r = room();
+        document.getElementById("room-head").innerHTML = r
+            ? `<button class="chip" data-campus>‹ Campus</button> <span class="name">${esc(r.machine ? `${r.machine} · ` : "")}${esc(r.model || r.engine)}</span>`
+            : `<div class="tally">${figures()}</div>`;
+        document.getElementById("room-drawer").innerHTML = drawer();
+    }
+    function tap(event) {
+        if (!scene || room()) return;
+        const box = stage.getBoundingClientRect();
+        const found = Campus.buildingAt(scene, view(), event.clientX - box.left, event.clientY - box.top);
+        opened = found && drawers.some((d) => d.id === found.id) ? found.id : "";
+        refresh();
+        if (opened) document.getElementById("room-drawer").scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    function click(event) {
+        const target = event.target.closest("button");
+        if (!target) return;
+        if (target.dataset.inside !== undefined) { inside = target.dataset.inside; opened = ""; window.scrollTo(0, 0); }
+        else if (target.dataset.campus !== undefined) inside = "";
+        else if (target.dataset.close !== undefined) opened = "";
+        sized = "";
+        refresh();
+        paintLabels();
+    }
+    return {
+        paths: () => ["/room/campus"],
+        mount() {
+            scene = null; heard = null; leaving = {}; opened = ""; inside = ""; sized = "";
+            main.innerHTML = `<h1>Machine Room</h1><p class="sub">Every machine as a plot, every model as a building, live.</p>
+                <div id="room-head"></div>
+                <div class="stage-scroll" id="stage-scroll"><div class="stage" id="stage"><canvas></canvas><canvas></canvas></div></div>
+                <div id="room-drawer" style="margin-top:14px"></div>`;
+            stage = document.getElementById("stage");
+            scroller = document.getElementById("stage-scroll");
+            [sceneCanvas, labelCanvas] = stage.querySelectorAll("canvas");
+            stage.addEventListener("click", tap);
+            main.addEventListener("click", click);
+            frame = requestAnimationFrame(tick);
+        },
+        update([answer]) {
+            if (!answer || !answer.scene) return;
+            const first = !scene;
+            scene = answer.scene;
+            drawers = answer.drawers || [];
+            insides = answer.insides || [];
+            serviceClock = answer.clock || Date.now() / 1000;
+            fetchedAt = Date.now() / 1000;
+            depart(answer.entries || []);
+            if (opened && !drawers.some((d) => d.id === opened)) opened = "";
+            if (inside && !room()) inside = "";
+            sized = "";
+            size();
+            // The campus starts in the middle on a phone.
+            if (first) scroller.scrollLeft = (stage.clientWidth - scroller.clientWidth) / 2;
+            paintLabels();
+            paint();
+            refresh();
+        },
+        unmount() {
+            cancelAnimationFrame(frame);
+            main.removeEventListener("click", click);
+        },
+    };
+})();
+
 function loading() { return `<p class="empty">Reading…</p>`; }
 
 function route() {
@@ -252,7 +470,15 @@ function show() {
     const spec = pages[page];
     main.innerHTML = loading();
     window.scrollTo(0, 0);
-    feed = new Feed(spec.paths(arg), (bodies) => { main.innerHTML = spec.render(bodies); });
+    if (spec.mount) {
+        // A page that draws keeps its own elements and is told about each new answer.
+        spec.mount(arg);
+        feed = new Feed(spec.paths(arg), (bodies) => spec.update(bodies));
+        const stop = feed.stop.bind(feed);
+        feed.stop = () => { stop(); spec.unmount(); };
+    } else {
+        feed = new Feed(spec.paths(arg), (bodies) => { main.innerHTML = spec.render(bodies); });
+    }
 }
 
 // MARK: Signing in

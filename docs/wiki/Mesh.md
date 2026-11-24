@@ -152,9 +152,11 @@ The routes, for an app: `POST /viewer/pair` with `{"code": "123456", "name": "J'
 
 Since 0.8.12 every member serves a read-only dashboard at `/view/` on its status port, such as `http://studio.tail1234.ts.net:7733/view/`. The pairing link opens it: the code is filled in, so pressing **Pair** is all it takes. On a computer, type the code shown under Viewers. After that the browser keeps its cookie for 30 days.
 
-It has two pages for now. **Mesh** shows every machine with its processor, graphics and memory use, and a machine's card opens its own page: its figures, its servers, what the Doctor found and its graphics cards. **Monitor** shows every inference server on every machine, with what the mesh writes in total. Both stay live through `/feed`, and when the service can't be reached the page keeps what it last read under a banner. On a phone the sidebar becomes a bar at the bottom.
+It has four pages. **Mesh** shows every machine with its processor, graphics and memory use, and a machine's card opens its own page: its figures, its servers, what the Doctor found and its graphics cards. **Monitor** shows every inference server on every machine, with what the mesh writes in total. **Insights** lists what needs attention on every machine, the forecasts, what was found recently and the models still being learned. **Machine Room** (since 0.8.13) draws the campus as the apps do, from the same painter files as the KDE app: tap a building for its drawer, and **Go inside** to watch its room. On a phone the campus is as wide as a small window, so swipe across it. All of them stay live through `/feed`, and when the service can't be reached the page keeps what it last read under a banner. On a phone the sidebar becomes a bar at the bottom.
 
 ![The web dashboard: the Monitor on a computer and the Mesh page on a phone](../images/web-mesh.png)
+
+![The web dashboard's Machine Room on a computer and on a phone](../images/web-room.png)
 
 The dashboard's files hold no figures, so the service hands them to anyone who reaches it; the pages behind them read as a viewer, and a browser that isn't paired only gets the sign-in form.
 
