@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tokenmeter for Android: the mesh's web dashboard (/view/ on every service) in an app, read only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.tokenmeter1.viewer">
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="Tokenmeter"
+        android:icon="@drawable/icon"
+        android:roundIcon="@drawable/icon"
+        android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network"
+        android:theme="@style/Room">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- The pairing link a Mesh page shows as a QR code (http://machine:7733/view/#pair=123456): the
+                 camera offers to open it here. Any machine's name, so no link can be verified, and Android asks. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="*" />
+                <data android:pathPrefix="/view" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
