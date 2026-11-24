@@ -56,6 +56,35 @@ struct MeshPage: View {
     @State private var mesh: Answer?
     @State private var newMachine = ""
     @State private var problem: String?
+    @State private var installer: Installer?
+    @State private var sshTarget = ""
+
+    /// `GET /mesh/install`: who can be installed on from here, and how the installs are going.
+    struct Installer: Decodable {
+        struct Candidate: Decodable, Identifiable {
+            let target: String
+            let source: String
+            var id: String { target }
+        }
+        struct Step: Decodable {
+            let title: String
+            let state: String
+            let detail: String
+        }
+        struct Job: Decodable, Identifiable {
+            let id: String
+            let target: String
+            let state: String
+            let steps: [Step]
+            let problem: String
+        }
+        let candidates: [Candidate]
+        let packages: [String]
+        let ssh: Bool
+        let command: String
+        let offered: Bool
+        let jobs: [Job]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -195,6 +224,7 @@ struct MeshPage: View {
                     Text("Add puts the machine at that address in this mesh: at once if it is in no mesh, else once someone there allows it. Join Its Mesh asks the mesh that machine is in to let this Mac in. Add a port after a colon if it isn't \(String(StatusReport.defaultPort)).")
                 }
             }
+            if mesh.open, let installer { install(installer) }
             if !mesh.later.isEmpty || !mesh.ignored.isEmpty {
                 Section {
                     ForEach(mesh.later) { request in putAway(request, "Not now") }
@@ -216,6 +246,82 @@ struct MeshPage: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Putting Tokenmeter's service on a machine that has none: over SSH from here, or with a command pasted
+    /// there. The machines offered come from files on this Mac; none is looked for on the network.
+    @ViewBuilder
+    private func install(_ installer: Installer) -> some View {
+        Section {
+            HStack {
+                TextField("Machine", text: $sshTarget, prompt: Text("user@machine, or a name from your SSH configuration"))
+                    .onSubmit { startInstall() }
+                if !installer.candidates.isEmpty {
+                    Menu("Known Here") {
+                        ForEach(installer.candidates.prefix(24)) { candidate in
+                            Button("\(candidate.target)  (\(candidate.source))") { sshTarget = candidate.target }
+                        }
+                    }
+                    .fixedSize()
+                }
+                Button("Install") { startInstall() }
+                    .disabled(sshTarget.trimmingCharacters(in: .whitespaces).isEmpty || !installer.ssh)
+            }
+            ForEach(installer.jobs) { job in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(job.target).fontWeight(.semibold)
+                        Spacer(minLength: 8)
+                        Text(job.state == "done" ? "installed and in the mesh" : job.state == "failed" ? "stopped" : "installing…")
+                            .font(.sized(.caption))
+                            .foregroundStyle(job.state == "done" ? Tone.green : job.state == "failed" ? Tone.red : Color.secondary)
+                    }
+                    ForEach(Array(job.steps.enumerated()), id: \.offset) { _, step in
+                        if step.state != "waiting" {
+                            HStack(spacing: 6) {
+                                Circle().fill(step.state == "done" ? Tone.green : step.state == "failed" ? Tone.red : Tone.amber).frame(width: 7, height: 7)
+                                Text(step.title).font(.sized(.caption))
+                                Spacer(minLength: 8)
+                                Text(step.detail).font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }
+                    }
+                    if !job.problem.isEmpty { Text(job.problem).font(.sized(.caption)).foregroundStyle(Tone.red) }
+                }
+            }
+            HStack {
+                Text(installer.offered ? "Paste this on the other machine within half an hour, then allow it here."
+                                       : "Or paste a command on the other machine yourself: it fetches the service from this Mac.")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                Button(installer.offered ? "Copy Again" : "Copy the Command") { offerInstall() }
+            }
+            if installer.offered {
+                Text(installer.command).font(.system(size: TextLook.pt(11), design: .monospaced)).textSelection(.enabled)
+            }
+        } header: {
+            Text("Install on Another Machine")
+        } footer: {
+            Text("Tokenmeter's service is copied to the machine over SSH, installed there and added to this mesh. SSH has to get in without asking: with a key, not a password."
+                + (installer.packages.isEmpty ? "" : " This Mac can install on \(installer.packages.joined(separator: ", ")); for another kind, put its service package in ~/.tokenmeter/updates."))
+        }
+    }
+
+    private func startInstall() {
+        let typed = sshTarget.trimmingCharacters(in: .whitespaces)
+        guard !typed.isEmpty else { return }
+        problem = ServiceLink.change("POST", "/mesh/install", json: ["host": typed])
+        Task { await reload() }
+    }
+
+    /// Lets the other machine fetch the script and the service for half an hour, and copies the command.
+    private func offerInstall() {
+        problem = ServiceLink.change("POST", "/mesh/install", json: ["offer": true])
+        if problem == nil, let command = installer?.command {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(command, forType: .string)
+        }
+        Task { await reload() }
     }
 
     private func putAway(_ request: Answer.Asking, _ state: String) -> some View {
@@ -254,6 +360,10 @@ struct MeshPage: View {
     private func reload() async {
         let answer = await Self.fetch()
         if answer != nil || !ServiceLink.isClient { mesh = answer }
+        installer = await Task.detached { () -> Installer? in
+            guard ServiceLink.isClient, let answer = ServiceLink.request("GET", "/mesh/install"), answer.code == 200 else { return nil }
+            return try? JSONDecoder().decode(Installer.self, from: answer.body)
+        }.value
     }
 
     /// One decision, made by the service; the page then shows the mesh as it now stands.

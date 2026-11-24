@@ -25,6 +25,8 @@ final class StatusEndpoint {
                                            SharedInsights.path, SharedRoom.path,
                                            // A member's question for another member; its handler checks the signature.
                                            MeshRoutes.relayPath,
+                                           // What a machine being installed fetches; answered only while offered (MeshInstall).
+                                           "/mesh/install.sh", "/mesh/package",
                                            // Asked for with the agents' key, which their handlers check.
                                            "/agents/setup.py", "/agents/kit"]
 

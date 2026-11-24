@@ -29,6 +29,31 @@ There are two ways. Both work with a machine from the found list or with one add
 
 **Ask from the new machine.** On the machine that should join, type the address of any member and press **Join Its Mesh**, or run `tokenmeter join <address or found name of any member>`. It then shows as **wants to join** on every machine of the mesh, with a notification. Press **Allow** on any one of them, once, or run `tokenmeter mesh allow <name>`.
 
+## Installing on another machine
+
+A machine without Tokenmeter can get its service from one that has it. **Install on Another Machine**, on the Mesh page, takes what you would give `ssh`: `machine`, `user@machine`, `user@machine:port`, or a name from your SSH configuration. Press **Install** and the service:
+
+1. connects over SSH and asks what the machine is (Linux or macOS, and its processor),
+2. finds the service package for it,
+3. copies the package there and runs its installer,
+4. waits for the new service to answer and adds it to this mesh. Nobody has to allow it there, because a fresh install is in no mesh.
+
+On the command line: `tokenmeter mesh install user@machine`, which prints each step as it finishes.
+
+SSH has to get in without asking for anything: with a key (`ssh-copy-id user@machine` sets one up), and to a machine it has connected to before. Tokenmeter never types a password and never accepts a new host's key for you; when either is what stops it, the card says so and what to run.
+
+**Known here** lists machines this one already knows how to reach: the hosts of your SSH configuration, servers you added under Engines at another address, and hosts SSH has connected to before. They are read from files on this machine. Nothing is looked for on the network, and no machine is connected to until you press Install. `tokenmeter mesh install` without a machine prints the same list.
+
+**Which machines it can install on.** Any machine of the same kind as this one (the service packs itself), and every kind whose service package is in `~/.tokenmeter/updates` here: put `tokenmeter-service-<version>-linux-aarch64.tar.gz` from the release there to install on a DGX Spark from an x86 desktop, for instance. On a Mac the service is set to start when you log in; for a Mac nobody logs in to, run its `install.sh --system` there afterwards (see [Install on macOS](Install-macOS.md)).
+
+**Where SSH can't get in from here.** Press **Copy the Command** (or run `tokenmeter mesh offer`) and paste the line on the other machine:
+
+```sh
+curl -fsS http://<this machine>:7733/mesh/install.sh | sh
+```
+
+It fetches the service from this machine, installs it and asks to join; then press **Allow** here. This machine hands out the script and the package for half an hour after you press the button, and not otherwise. Like everything else between the machines, this goes over plain HTTP on your network.
+
 ## Allow, Not Now, Ignore
 
 A machine that asks waits until someone decides:

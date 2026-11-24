@@ -12,8 +12,8 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - name: Agent reporters are embedded as they are in agents/
-        run: scripts/embed-agents.sh && git diff --exit-code App/AgentReporterSources.swift
+      - name: Agent reporters and the service's installers are embedded as they are in the repository
+        run: scripts/embed-agents.sh && git diff --exit-code App/AgentReporterSources.swift App/ServiceInstallerSources.swift
       - name: Compile
         run: |
           mkdir -p build

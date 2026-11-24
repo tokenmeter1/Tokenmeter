@@ -35,6 +35,8 @@ enum CommandLineTool {
       mesh allow <name>      let a machine that asks in      mesh not-now <name>   ask me later
       mesh ignore <name>     put its request away            mesh remove <name>    take a member out
       mesh add <address>     add the machine at an address   join <address>        ask the mesh there to let this one in
+      mesh install <user@machine>   put Tokenmeter's service on another machine over SSH and add it
+      mesh install           the machines known here           mesh offer   a command to paste on the other machine
 
     Reads the status endpoint of a running Tokenmeter (Settings › General › Status Endpoint).
     """
@@ -84,6 +86,7 @@ enum CommandLineTool {
     private static func mesh(_ words: [String], host: String, port: Int, json: Bool) -> Int32 {
         let keys = ["allow": "allow", "not-now": "notNow", "ignore": "ignore", "reconsider": "reconsider", "remove": "remove",
                     "join": "join", "add": "add", "cancel": "cancel"]
+        if words.first == "install" || words.first == "offer" { return install(words, host: host, port: port, json: json) }
         var body: Data?
         if let verb = words.first, verb != "list" {
             guard let key = keys[verb], words.count == 2 else {
@@ -103,6 +106,87 @@ enum CommandLineTool {
         guard let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return fail("The answer couldn't be read.") }
         print(meshText(answer), terminator: "")
         return 0
+    }
+
+    /// `tokenmeter mesh install [<machine>]` and `tokenmeter mesh offer`: puts Tokenmeter's service on another
+    /// machine over SSH and follows the install, lists the machines known here, or prints the command to paste
+    /// on a machine SSH can't get in to.
+    private static func install(_ words: [String], host: String, port: Int, json: Bool) -> Int32 {
+        guard words.count <= (words[0] == "offer" ? 1 : 2) else { return fail("Say one machine: tokenmeter mesh install user@machine") }
+        var body: Data?
+        if words[0] == "offer" { body = try? JSONSerialization.data(withJSONObject: ["offer": true]) }
+        if words.count == 2 { body = try? JSONSerialization.data(withJSONObject: ["host": words[1]]) }
+        func read(_ body: Data?) -> (answer: [String: Any]?, raw: Data?, problem: String?) {
+            let (code, data) = send(host: host, port: port, path: "/mesh/install", body: body)
+            guard let data, code != 0 else { return (nil, nil, "No answer from Tokenmeter at \(host):\(port). Is its service running?") }
+            guard code == 200 else {
+                return (nil, nil, code == 404 ? "The Tokenmeter at \(host):\(port) is from before installing on other machines."
+                                             : String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any], data, nil)
+        }
+        let first = read(body)
+        guard var answer = first.answer else { return fail(first.problem ?? "The answer couldn't be read.") }
+        if words[0] == "offer" {
+            if json { print(String(decoding: first.raw ?? Data(), as: UTF8.self)); return 0 }
+            print("Paste this on the other machine within half an hour, then allow it here (tokenmeter mesh allow <name>):\n")
+            print("  \(answer["command"] as? String ?? "")")
+            return 0
+        }
+        guard words.count == 2 else {
+            if json { print(String(decoding: first.raw ?? Data(), as: UTF8.self)); return 0 }
+            print(installText(answer), terminator: "")
+            return 0
+        }
+        // The install runs in the service; its steps are printed as they go.
+        var said = 0
+        while true {
+            guard let job = (answer["jobs"] as? [[String: Any]])?.first(where: { RemoteInstall.target($0["target"] as? String ?? "") == RemoteInstall.target(words[1]) }) else {
+                return fail("The service lost track of the install.")
+            }
+            let steps = (job["steps"] as? [[String: Any]] ?? []).filter { ["done", "failed"].contains($0["state"] as? String ?? "") }
+            for step in steps.dropFirst(said) {
+                let detail = step["detail"] as? String ?? ""
+                print("\(step["state"] as? String == "done" ? "✓" : "✗") \(step["title"] as? String ?? "")\(detail.isEmpty ? "" : "  (\(detail))")")
+            }
+            said = max(said, steps.count)
+            switch job["state"] as? String {
+            case "done":
+                print("Tokenmeter's service runs on \(words[1]) and is in this mesh.")
+                return 0
+            case "failed":
+                fflush(stdout)
+                let log = job["log"] as? String ?? ""
+                return fail((job["problem"] as? String ?? "The install stopped.") + (log.isEmpty ? "" : "\n\n" + log))
+            default: break
+            }
+            Thread.sleep(forTimeInterval: 1)
+            let next = read(nil)
+            guard let fresh = next.answer else { return fail(next.problem ?? "The answer couldn't be read.") }
+            answer = fresh
+        }
+    }
+
+    /// Who Tokenmeter's service can be installed on from here, as lines of text.
+    static func installText(_ answer: [String: Any]) -> String {
+        var lines: [String] = []
+        let candidates = answer["candidates"] as? [[String: Any]] ?? []
+        if answer["ssh"] as? Bool == false {
+            lines.append("This machine has no ssh, so it can't install on another from here.")
+        } else if candidates.isEmpty {
+            lines.append("No other machine is known here. Install on one with: tokenmeter mesh install user@machine")
+        } else {
+            lines.append("Machines known here  (install with: tokenmeter mesh install <machine>)")
+            for row in candidates { lines.append("  \(row["target"] as? String ?? "")  (\(row["source"] as? String ?? ""))") }
+        }
+        let packages = answer["packages"] as? [String] ?? []
+        if !packages.isEmpty {
+            lines.append("")
+            lines.append("This machine can install on \(packages.joined(separator: ", ")). For another kind, put its service package in ~/.tokenmeter/updates.")
+        }
+        lines.append("")
+        lines.append("Where SSH can't get in from here: tokenmeter mesh offer prints a command to paste on the other machine.")
+        return lines.joined(separator: "\n") + "\n"
     }
 
     /// The mesh as lines of text: the members, then who asks to join, who was put away, and whom this machine asks.

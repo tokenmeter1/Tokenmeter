@@ -17,6 +17,7 @@ enum TokenmeterService {
            tokenmeter <status|tps|metrics> [--host <name>] [--port <n>]
            tokenmeter mcp [--port <n>]
            tokenmeter mesh [allow|not-now|ignore|remove <name>] [add <address>] [--port <n>]
+           tokenmeter mesh install [<user@machine>] | mesh offer
            tokenmeter join <address> [--port <n>]
 
       serve             watch this machine's inference servers and answer the status endpoint
@@ -28,6 +29,9 @@ enum TokenmeterService {
       mcp               an MCP server on standard input and output, for coding agents (it asks the service)
       mesh              the machines this one shares with and the ones asking to join; `mesh allow <name>` lets
                         one in, `mesh add <address>` adds the machine at an address
+      mesh install      put Tokenmeter's service on another machine over SSH (with a key, no password) and add it
+                        to this mesh; without a machine, lists the ones known here. `mesh offer` prints a
+                        command to paste on a machine SSH can't get in to
       join <address>    ask the mesh of the machine at an address ("spark-2" or "spark-2:7744") to let this one in
 
     The service also answers what the KDE app's pages ask: /usage, /engines, /settings, /proxies, /agents,
