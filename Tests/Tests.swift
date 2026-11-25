@@ -42,6 +42,7 @@ enum Tests {
         campusWire()
         peerTraffic()
         streamBeat()
+        stretch()
         streamSplit()
         streamSummary()
         freezesFinding()

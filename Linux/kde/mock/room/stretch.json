@@ -1,0 +1,242 @@
+{
+    "busy": {
+        "agrees": true,
+        "line": "The Machine Room counted at most 5 requests running or waiting at once (5 most of the time while busy); the timed requests here overlap at most 5 (4 most of the time).",
+        "rebuiltMiddle": 4,
+        "rebuiltPeak": 5,
+        "recordedMiddle": 5,
+        "recordedPeak": 5
+    },
+    "count": 19,
+    "from": "2027-01-15T08:00:50Z",
+    "lanes": [
+        {
+            "breakdown": {
+                "missing": "Send llama.cpp's requests through an Engine Proxy (Settings, Proxies) to split model time into waiting to start, writing and frozen.",
+                "parts": [
+                    {
+                        "evidence": [
+                            "08:01:00 gemma on localhost:8080: 40 s, measured",
+                            "08:01:00 gemma on localhost:8080: 40 s, measured",
+                            "08:01:00 gemma on localhost:8080: 40 s, measured",
+                            "08:01:00 gemma on localhost:8080: 40 s, measured",
+                            "08:01:40 gemma on localhost:8080: 40 s, measured",
+                            "08:01:40 gemma on localhost:8080: 40 s, measured",
+                            "08:01:40 gemma on localhost:8080: 40 s, measured",
+                            "08:01:40 gemma on localhost:8080: 40 s, measured",
+                            "08:02:20 gemma on localhost:8080: 40 s, measured",
+                            "08:02:20 gemma on localhost:8080: 40 s, measured",
+                            "08:02:20 gemma on localhost:8080: 40 s, measured",
+                            "08:02:20 gemma on localhost:8080: 40 s, measured"
+                        ],
+                        "key": "model",
+                        "label": "Model",
+                        "seconds": 120
+                    }
+                ],
+                "seconds": 120,
+                "sentence": "This task took 2 min 0 s: model 2 min 0 s.",
+                "watching": "Seen by the engine's requests."
+            },
+            "cached": 0,
+            "count": 12,
+            "firstTokenHigh": 0.9,
+            "firstTokenMiddle": 0.9,
+            "grades": {
+                "inferred": 0,
+                "measured": 12,
+                "timed": 0
+            },
+            "id": "quiet|llama.cpp",
+            "kind": "batch",
+            "models": [
+                "gemma"
+            ],
+            "name": "llama.cpp",
+            "output": 9600,
+            "peak": 4,
+            "prompt": 24000,
+            "requests": [],
+            "sentence": "llama.cpp: 12 requests. 12 tasks kept it busy for 2 min 0 s: model 2 min 0 s.",
+            "servers": [
+                "localhost:8080"
+            ],
+            "sessions": 1,
+            "source": "quiet",
+            "tasks": 12,
+            "why": "Up to 4 of its requests ran at once, with no pause between them."
+        },
+        {
+            "breakdown": {
+                "missing": "Connect oMLX's reporter on the Agents page to see its tasks and how long it waited on each tool.",
+                "parts": [
+                    {
+                        "evidence": [
+                            "08:03:20 to 08:03:50, 30 s: no model request and no tool call running"
+                        ],
+                        "key": "unseen",
+                        "label": "Not seen",
+                        "seconds": 30
+                    }
+                ],
+                "seconds": 30,
+                "sentence": "This task took 30 s: not seen 30 s.",
+                "watching": "Seen by the engine's requests."
+            },
+            "cached": 0,
+            "count": 4,
+            "grades": {
+                "inferred": 4,
+                "measured": 0,
+                "timed": 0
+            },
+            "id": "quiet|oMLX",
+            "kind": "interactive",
+            "models": [
+                "mlx"
+            ],
+            "name": "oMLX",
+            "output": 310,
+            "peak": 0,
+            "prompt": 3101,
+            "requests": [],
+            "sentence": "oMLX: 4 requests. 1 task took 30 s: not seen 30 s.",
+            "servers": [
+                "localhost:8090"
+            ],
+            "sessions": 1,
+            "source": "quiet",
+            "tasks": 1,
+            "why": "One request at a time, with pauses between them."
+        },
+        {
+            "breakdown": {
+                "missing": "Send oh-my-pi's requests through an Engine Proxy (Settings, Proxies) to split model time into waiting to start, writing and frozen.",
+                "parts": [
+                    {
+                        "evidence": [
+                            "08:01:40 qwen3 on localhost:8000: 10 s, timed",
+                            "08:02:05 qwen3 on localhost:8000: 10 s, timed",
+                            "08:02:30 qwen3 on localhost:8000: 12 s, timed"
+                        ],
+                        "key": "model",
+                        "label": "Model",
+                        "seconds": 32
+                    },
+                    {
+                        "evidence": [
+                            "08:01:50 15 s after a reply that stopped to call a tool; no tool reported its own time",
+                            "08:02:15 15 s after a reply that stopped to call a tool; no tool reported its own time"
+                        ],
+                        "key": "inferred",
+                        "label": "Tool, inferred from the stop reason",
+                        "seconds": 30
+                    }
+                ],
+                "seconds": 62,
+                "sentence": "This task took 1 min 2 s: model 32 s, tools 30 s (30 s inferred).",
+                "watching": "Seen by oh-my-pi's reporter."
+            },
+            "cached": 30000,
+            "count": 3,
+            "firstTokenHigh": 2,
+            "firstTokenMiddle": 2,
+            "grades": {
+                "inferred": 0,
+                "measured": 0,
+                "timed": 3
+            },
+            "id": "agent|oh-my-pi",
+            "kind": "interactive",
+            "models": [
+                "qwen3"
+            ],
+            "name": "oh-my-pi",
+            "output": 600,
+            "peak": 1,
+            "prompt": 36000,
+            "requests": [],
+            "sentence": "oh-my-pi: 3 requests. 1 task took 1 min 2 s: model 32 s, tools 30 s (30 s inferred).",
+            "servers": [
+                "localhost:8000"
+            ],
+            "sessions": 1,
+            "source": "agent",
+            "tasks": 1,
+            "why": "Turns with pauses between them, for tools or for you."
+        }
+    ],
+    "notes": [
+        "oMLX: 4 of 4 requests have no timing of their own (the engine gave totals between readings), so when each was sent is spread across its reading. An agent reporter or the Engine Proxy would time each one.",
+        "Only sizes and times are kept, never what was said; tool calls are only ever waits between turns."
+    ],
+    "sentence": "08:00 to 08:05 (4 min 10 s): 19 requests in 3 lanes. The slowest task: Task 1 of oh-my-pi at 08:01:40. This task took 1 min 2 s: model 32 s, tools 30 s (30 s inferred).",
+    "slowest": [
+        {
+            "breakdown": {
+                "missing": "Send oh-my-pi's requests through an Engine Proxy (Settings, Proxies) to split model time into waiting to start, writing and frozen.",
+                "parts": [
+                    {
+                        "evidence": [
+                            "08:01:40 qwen3 on localhost:8000: 10 s, timed",
+                            "08:02:05 qwen3 on localhost:8000: 10 s, timed",
+                            "08:02:30 qwen3 on localhost:8000: 12 s, timed"
+                        ],
+                        "key": "model",
+                        "label": "Model",
+                        "seconds": 32
+                    },
+                    {
+                        "evidence": [
+                            "08:01:50 15 s after a reply that stopped to call a tool; no tool reported its own time",
+                            "08:02:15 15 s after a reply that stopped to call a tool; no tool reported its own time"
+                        ],
+                        "key": "inferred",
+                        "label": "Tool, inferred from the stop reason",
+                        "seconds": 30
+                    }
+                ],
+                "seconds": 62,
+                "sentence": "This task took 1 min 2 s: model 32 s, tools 30 s (30 s inferred).",
+                "watching": "Seen by oh-my-pi's reporter."
+            },
+            "lane": "oh-my-pi",
+            "link": {
+                "end": "2027-01-15T08:02:42Z",
+                "number": 1,
+                "session": "agent|oh-my-pi|s1",
+                "start": "2027-01-15T08:01:40Z"
+            },
+            "seconds": 62,
+            "title": "Task 1 of oh-my-pi at 08:01:40. This task took 1 min 2 s: model 32 s, tools 30 s (30 s inferred)."
+        },
+        {
+            "breakdown": {
+                "missing": "Connect oMLX's reporter on the Agents page to see its tasks and how long it waited on each tool.",
+                "parts": [
+                    {
+                        "evidence": [
+                            "08:03:20 to 08:03:50, 30 s: no model request and no tool call running"
+                        ],
+                        "key": "unseen",
+                        "label": "Not seen",
+                        "seconds": 30
+                    }
+                ],
+                "seconds": 30,
+                "sentence": "This task took 30 s: not seen 30 s.",
+                "watching": "Seen by the engine's requests."
+            },
+            "lane": "oMLX",
+            "link": {
+                "end": "2027-01-15T08:03:50Z",
+                "number": 1,
+                "session": "quiet|localhost:8090|",
+                "start": "2027-01-15T08:03:20Z"
+            },
+            "seconds": 30,
+            "title": "Task 1 of oMLX at 08:03:20. This task took 30 s: not seen 30 s."
+        }
+    ],
+    "to": "2027-01-15T08:05:00Z"
+}
