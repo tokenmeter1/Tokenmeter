@@ -116,6 +116,13 @@ until_is $url/lab 'len(d["workloads"])' 2 "the second workload test didn't finis
 ids=$(curl -sf $url/lab | field '"a=%s&b=%s" % (d["workloads"][1]["id"], d["workloads"][0]["id"])')
 curl -sf "$url/lab/workload/compare?$ids" | field 'sorted(set(r["label"] for r in d["rows"]))' \
     | grep -q "^\['All done in', 'First token, middle', 'First token, slowest 5%'\]$" || fail "the two runs weren't compared"
+# `WORKLOAD_SAMPLES=<folder>` keeps these answers: the KDE app's sample answers (Linux/kde/mock/lab/workload).
+if [ -n "${WORKLOAD_SAMPLES:-}" ]; then
+    mkdir -p "$WORKLOAD_SAMPLES"
+    cp "$work/preview" "$WORKLOAD_SAMPLES/preview.json"
+    curl -sf "$url/lab/workload/compare?$ids" > "$WORKLOAD_SAMPLES/compare.json"
+    curl -sf $url/lab | field 'json.dumps(d["workloads"], indent=1)' > "$WORKLOAD_SAMPLES/workloads.json"
+fi
 first=$(curl -sf $url/lab | field 'd["workloads"][1]["id"]')
 curl -sf -X DELETE "$url/lab/workload?id=$first" >/dev/null || fail "a workload test couldn't be removed"
 until_is $url/lab 'len(d["workloads"])' 1 "the removed test is still listed"

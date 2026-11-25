@@ -18,6 +18,8 @@ Rectangle {
     signal closed()
     // A task to open on the Sessions page: { session, start, end, number }.
     signal taskRequested(var link)
+    // "Test a Workload Like This": the stretch sent again by the Tuning Lab with synthetic text.
+    signal workloadRequested()
 
     readonly property var colors: Painter.C
     readonly property var tones: Format.darkTones
@@ -117,6 +119,19 @@ Rectangle {
                 text: "Picked Stretch"; color: card.colors.ink; font.pixelSize: Look.px(14); font.weight: Font.Bold
             }
             Item { Layout.fillWidth: true }
+            Rectangle {
+                objectName: "testWorkload"
+                visible: card.stretch !== null && !card.loading && card.stretch.count > 0
+                implicitWidth: workloadLabel.implicitWidth + 20; implicitHeight: 26; radius: 7
+                color: workloadArea.containsMouse ? Qt.lighter(card.colors.amber, 1.1) : card.colors.amber
+                Label {
+                    id: workloadLabel; anchors.centerIn: parent; text: "Test a Workload Like This"
+                    color: "#0B111E"; font.pixelSize: Look.px(12); font.weight: Font.DemiBold
+                }
+                MouseArea { id: workloadArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.workloadRequested() }
+                ToolTip.visible: workloadArea.containsMouse; ToolTip.delay: 300
+                ToolTip.text: "Send this stretch again to a server with synthetic text, in the Tuning Lab: when each request came, its size, what ran at once. Your text and tools are never sent."
+            }
             Rectangle {
                 implicitWidth: closeLabel.implicitWidth + 20; implicitHeight: 26; radius: 7
                 color: closeArea.containsMouse ? card.alpha(card.colors.ink, 0.16) : card.alpha(card.colors.ink, 0.1)

@@ -54,6 +54,8 @@ Flickable {
     signal serverRequested(string machine)
     // A task on the Sessions page, asked for from a picked stretch: { session, start, end, number }.
     signal taskRequested(var link)
+    // A picked stretch to send again in the Tuning Lab (seconds since 1970).
+    signal workloadRequested(real from, real to)
     // A stretch picked on the replay scrubber (seconds since 1970) and the service's answer about it
     // (`GET /room/stretch`); 0 and null while none is picked.
     property real stretchFrom: 0
@@ -375,6 +377,7 @@ Flickable {
                 loading: page.stretchLoading
                 onClosed: { replayBar.pickFrom = 0; replayBar.pickTo = 0; page.pickStretch(0, 0) }
                 onTaskRequested: function (link) { page.taskRequested(link) }
+                onWorkloadRequested: page.workloadRequested(page.stretchFrom, page.stretchTo)
             }
         }
         RoomReplayBar {
