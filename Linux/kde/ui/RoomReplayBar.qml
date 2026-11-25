@@ -20,6 +20,12 @@ Rectangle {
     signal moved(real at)
     // In a drill the track is the drill's recording: no live room at its end, and its clock says drill.
     property bool drill: false
+    // A stretch picked along the track (seconds since 1970, 0 for none), and whether a drag picks one rather than
+    // moving the handle. `picked(0, 0)` clears it.
+    property real pickFrom: 0
+    property real pickTo: 0
+    property bool picking: false
+    signal picked(real from, real to)
 
     readonly property var colors: Painter.C
     function alpha(hex, amount) { var c = Qt.color(hex); return Qt.rgba(c.r, c.g, c.b, amount) }
@@ -88,6 +94,9 @@ Rectangle {
                 return best
             }
             // The end of the track is now: letting go there goes back to the live room.
+            // A stretch being picked: where the drag started, 0 to 1.
+            property real pickStart: -1
+            function moment(share) { return bar.timeline.from + (bar.timeline.to - bar.timeline.from) * Math.min(1, Math.max(0, share)) }
             function ask(share) {
                 if (bar.drill) { if (bar.known) bar.moved(bar.timeline.from + (bar.timeline.to - bar.timeline.from) * Math.min(1, Math.max(0, share))); return }
                 bar.moved(share >= 0.997 || !bar.known ? 0 : bar.timeline.from + (bar.timeline.to - bar.timeline.from) * share)
@@ -113,7 +122,19 @@ Rectangle {
                     opacity: track.near === null || track.near.at === modelData.at ? 1 : 0.55
                 }
             }
+            // The stretch picked, amber over the rail, a little taller so it reads on the violet.
             Rectangle {
+                objectName: "stretchBand"
+                visible: bar.known && bar.pickTo > bar.pickFrom
+                readonly property real a: bar.known ? Math.max(0, Math.min(1, (bar.pickFrom - bar.timeline.from) / (bar.timeline.to - bar.timeline.from))) : 0
+                readonly property real b: bar.known ? Math.max(0, Math.min(1, (bar.pickTo - bar.timeline.from) / (bar.timeline.to - bar.timeline.from))) : 0
+                x: track.place(a); y: 12; height: 11; radius: 3
+                width: Math.max(2, track.place(b) - x)
+                color: bar.alpha(bar.colors.amber, 0.45)
+                border.color: bar.colors.amber; border.width: 1
+            }
+            Rectangle {
+                visible: !bar.picking
                 x: track.place(bar.share) - 7; y: 10.5; width: 14; height: 14; radius: 7
                 color: bar.colors.violet
                 border.color: bar.alpha(bar.colors.ink, track.dragging || area.containsMouse ? 0.7 : 0); border.width: 1.5
@@ -123,8 +144,15 @@ Rectangle {
                 id: area
                 anchors.fill: parent
                 hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
+                cursorShape: bar.picking ? Qt.IBeamCursor : Qt.PointingHandCursor
                 onPressed: function (mouse) {
+                    // Picking: the drag is the stretch, from where it started to where it is let go.
+                    if (bar.picking) {
+                        if (!bar.known) return
+                        track.pickStart = track.shareAt(mouse.x)
+                        bar.pickFrom = track.moment(track.pickStart); bar.pickTo = bar.pickFrom
+                        return
+                    }
                     var mark = track.markAt(mouse.x, mouse.y)
                     // A click on a mark goes to its moment; anywhere else takes the handle with it.
                     if (mark !== null) { bar.moved(mark.at); return }
@@ -133,10 +161,23 @@ Rectangle {
                     follow.restart()
                 }
                 onPositionChanged: function (mouse) {
+                    if (bar.picking && track.pickStart >= 0) {
+                        var here = track.shareAt(mouse.x)
+                        bar.pickFrom = track.moment(Math.min(here, track.pickStart)); bar.pickTo = track.moment(Math.max(here, track.pickStart))
+                        return
+                    }
                     if (track.dragging) { track.dragged = track.shareAt(mouse.x); return }
                     track.near = track.markAt(mouse.x, mouse.y)
                 }
                 onReleased: {
+                    if (bar.picking && track.pickStart >= 0) {
+                        track.pickStart = -1
+                        // A click without a drag picks nothing; a stretch is at least a minute.
+                        if (bar.pickTo - bar.pickFrom < 60) { bar.pickFrom = 0; bar.pickTo = 0; bar.picked(0, 0); return }
+                        bar.picking = false
+                        bar.picked(bar.pickFrom, bar.pickTo)
+                        return
+                    }
                     if (!track.dragging) return
                     follow.stop()
                     track.ask(track.dragged)
@@ -169,10 +210,34 @@ Rectangle {
             elide: Text.ElideRight; maximumLineCount: 1
             color: bar.colors.muted; font.pixelSize: Look.px(12)
             text: !bar.known || bar.timeline.recordedShare >= 1 ? "Nothing is recorded yet. The room is recorded while Tokenmeter runs."
+                : bar.picking ? "Drag along the track over the stretch to look into: a slow afternoon, a nightly batch."
                 : bar.replaying ? (bar.note !== "" ? bar.note : "The room as it was recorded.")
                 : "Drag back to replay the last 24 hours. A mark is a queue forming, a machine slowing down or something going away."
         }
 
+        // Picks a stretch of the track to look into, or clears the one picked.
+        Rectangle {
+            objectName: "pickStretchButton"
+            visible: !bar.drill && bar.known && bar.timeline.recordedShare < 1
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: pickLabel.implicitWidth + 24; implicitHeight: 28; radius: 8
+            color: bar.picking ? bar.colors.amber : pickArea.containsMouse ? bar.alpha(bar.colors.ink, 0.16) : bar.alpha(bar.colors.ink, 0.1)
+            Label {
+                id: pickLabel; anchors.centerIn: parent
+                text: bar.picking ? "Cancel" : bar.pickTo > bar.pickFrom ? "Clear Stretch" : "Pick a Stretch"
+                color: bar.picking ? "#0B111E" : bar.colors.ink; font.pixelSize: Look.px(12); font.weight: Font.DemiBold
+            }
+            MouseArea {
+                id: pickArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (bar.picking) { bar.picking = false; return }
+                    if (bar.pickTo > bar.pickFrom) { bar.pickFrom = 0; bar.pickTo = 0; bar.picked(0, 0); return }
+                    bar.picking = true
+                }
+            }
+            ToolTip.visible: pickArea.containsMouse && !bar.picking
+            ToolTip.text: "Drag over a stretch of the last day to see where its requests and tasks spent their time"
+        }
         // Keeps its place while the room is live, so the line is as tall live as replaying.
         Rectangle {
             opacity: bar.at > 0 && !bar.drill ? 1 : 0

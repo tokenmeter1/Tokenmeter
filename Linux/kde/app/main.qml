@@ -566,6 +566,7 @@ ApplicationWindow {
                     backend: window.service; active: roomSlot.current && window.shown
                     onPerformanceRequested: window.current = "performance"
                     onServerRequested: function (machine) { window.current = "server:" + machine }
+                    onTaskRequested: function (link) { if (window.service.machine !== "all") window.service.machine = "all"; sessionsSlot.active = true; sessionsSlot.item.ask(link); window.current = "sessions" }
                 }
             }
             LazyPage {

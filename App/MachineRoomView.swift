@@ -42,6 +42,9 @@ struct MachineRoomView: View {
     @State private var replaySet = Date()
     @State private var replayNote = ""
     @State private var replayRecorded = true
+    /// A stretch picked on the scrubber, and what it holds (`Stretch.Window`); nil while none is picked.
+    @State private var stretch: ClosedRange<Date>?
+    @State private var stretchWindow: Stretch.Window?
     /// The owner's own layout: the campus as the monitor lists it (what an arrangement is worked out from),
     /// whether anything was arranged, and while something is dragged what was picked up, what it would trade
     /// places with and where the pointer is.
@@ -156,7 +159,17 @@ struct MachineRoomView: View {
             // The replay scrubber is docked to the bottom of the window rather than laid out with the page, so it
             // never moves while its handle is dragged, however much a replayed moment changes what is above it.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                RoomReplayBar(timeline: timeline, at: replayAt, note: replayNote, drill: drill.active) { seek($0) }
+                VStack(spacing: 10) {
+                    if stretch != nil {
+                        ScrollView {
+                            StretchCardView(window: stretchWindow) { pickStretch(nil) }
+                        }
+                        .frame(maxHeight: 380)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    RoomReplayBar(timeline: timeline, at: replayAt, note: replayNote, drill: drill.active, stretch: stretch,
+                                  pick: { pickStretch($0) }) { seek($0) }
+                }
                     .frame(width: column)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity)
@@ -902,6 +915,18 @@ struct MachineRoomView: View {
         .padding(.leading, 14).padding(.trailing, 6)
         .frame(height: 40)
         .background(RoomColors.amber, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// Looks into a stretch picked on the scrubber, or puts it away with nil.
+    private func pickStretch(_ range: ClosedRange<Date>?) {
+        stretch = range
+        stretchWindow = nil
+        guard let range else { return }
+        // Worked out after the band is drawn, so the drag lets go at once.
+        DispatchQueue.main.async {
+            guard stretch == range else { return }
+            stretchWindow = StretchSource.window(from: range.lowerBound, to: range.upperBound).summary
+        }
     }
 
     /// Goes to a recorded moment, or back to the live room with nil.
