@@ -594,8 +594,15 @@ extension TokenmeterService {
                 guard let humor = GizmoPersonality.HumorSetting(rawValue: value) else { return .text("No such humor.\n", code: 400) }
                 gizmo.setHumor(humor)
             case "notify": gizmo.setNotify(fields["value"] as? Bool ?? false)
+            case "drill":
+                // One of the incident drills solved in this machine's own window (the KDE app or the Mac's).
+                guard let solved = fields["value"] as? [String: Any], let id = solved["id"] as? String, Drills.pack(id) != nil,
+                      let seconds = (solved["seconds"] as? NSNumber)?.doubleValue else {
+                    return .text("A solved drill is {\"id\", \"seconds\", \"pinned\"}.\n", code: 400)
+                }
+                gizmo.solveDrill(id, seconds: seconds, pinned: solved["pinned"] as? Bool ?? false)
             case "reset": gizmo.reset()
-            default: return .text("The action is open, close, seen, wear, preset, recalibrate, humor, notify or reset.\n", code: 400)
+            default: return .text("The action is open, close, seen, wear, preset, recalibrate, humor, notify, drill or reset.\n", code: 400)
             }
             return json(GizmoAnswer())
         }

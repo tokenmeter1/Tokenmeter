@@ -8,7 +8,13 @@ extension TokenmeterService {
     @MainActor static func registerDrillRoutes() {
         let endpoint = StatusEndpoint.shared
         // The drills there are, for Welcome, the command palette and Gizmo's page.
-        endpoint.route("GET", "/drills") { _ in drillEncoded(DrillsAnswer(drills: Drills.packs.map(Drills.brief))) }
+        endpoint.route("GET", "/drills") { _ in
+            let cases = GizmoStore.shared.state.cases
+            return drillEncoded(DrillsAnswer(drills: Drills.packs.map(Drills.brief),
+                                             cases: Drills.packs.compactMap { pack in Drills.caseLine(cases[pack.drill.id]).map { (pack.drill.id, $0) } }
+                                                 .reduce(into: [:]) { $0[$1.0] = $1.1 },
+                                             investigator: Drills.isInvestigator(cases)))
+        }
         // One drill's question, before anything is revealed.
         endpoint.route("GET", "/drill") { request in
             guard let pack = Drills.pack(request.value("drill")) else { return noDrill }
@@ -55,7 +61,13 @@ extension TokenmeterService {
         LocalResponse(body: (try? StatusReport.encode(value)) ?? Data("{}".utf8))
     }
 
-    private struct DrillsAnswer: Encodable { let drills: [Drills.Brief] }
+    /// The drills, and Gizmo's case file: a line for each drill solved, and whether every one was solved with the
+    /// evidence (the Investigator title, which brings the Magnifying Glass).
+    private struct DrillsAnswer: Encodable {
+        let drills: [Drills.Brief]
+        let cases: [String: String]
+        let investigator: Bool
+    }
     private struct DrillList: Encodable {
         let list: XRay.List
         let drill: Drills.Brief

@@ -16,6 +16,8 @@ struct GizmoShare: Codable, Equatable {
     var weeksDone: [String: Date]
     /// Accessories ever unlocked, on any machine; they stay unlocked. Missing from older versions.
     var kept: Set<String>?
+    /// The incident drills solved, on any machine. Missing from older versions.
+    var cases: [String: DrillCase]?
 }
 
 extension GizmoStore {
@@ -58,7 +60,7 @@ extension GizmoStore {
 extension GizmoState {
     var share: GizmoShare {
         GizmoShare(economy: economy, humor: humor, outfit: outfit, changed: changed, seen: seen, boards: boards, weeksDone: weeksDone,
-                   kept: kept)
+                   kept: kept, cases: cases)
     }
 
     /// Takes in what `host` sent. Two machines that merge each other's end up the same, whichever goes first:
@@ -92,6 +94,7 @@ extension GizmoState {
         }
         seen.formUnion(other.seen)
         kept.formUnion(other.kept ?? [])
+        for (id, solved) in other.cases ?? [:] { cases[id] = Drills.better(cases[id], solved) }
         for (week, date) in other.weeksDone { weeksDone[week] = min(weeksDone[week] ?? date, date) }
         for (day, board) in other.boards {
             boards[day] = boards[day].map { $0.merged(board, theirsWinsTie: host > here) } ?? board

@@ -54,6 +54,8 @@ struct GizmoState: Codable, Equatable {
     /// Accessories ever unlocked, here or on a connected machine. They stay unlocked when the economy is repriced
     /// or a machine's history goes, so an accessory once earned is never taken away.
     var kept: Set<String> = []
+    /// Gizmo's incident drills solved, by drill id: the case file (see `DrillCase`).
+    var cases: [String: DrillCase] = [:]
 
     static let sizesKept = 200
     static let boardsKept = 90
@@ -63,7 +65,7 @@ struct GizmoState: Codable, Equatable {
     // Tolerates missing fields, so a file from an older or newer version still loads.
     private enum CodingKeys: String, CodingKey {
         case economy, seen, backfilledAt, humor, recentLines, speech, promptSizes, outputSizes, lastActivity, lastStreak
-        case notedStarDay, notedCapDay, notedLateNight, boards, weeksDone, outfit, notify, changed, kept
+        case notedStarDay, notedCapDay, notedLateNight, boards, weeksDone, outfit, notify, changed, kept, cases
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -86,6 +88,7 @@ struct GizmoState: Codable, Equatable {
         notify = (try? c.decodeIfPresent(Bool.self, forKey: .notify)) ?? false
         changed = (try? c.decodeIfPresent([String: Date].self, forKey: .changed)) ?? [:]
         kept = (try? c.decodeIfPresent(Set<String>.self, forKey: .kept)) ?? []
+        cases = (try? c.decodeIfPresent([String: DrillCase].self, forKey: .cases)) ?? [:]
     }
 }
 
@@ -208,6 +211,19 @@ final class GizmoStore: ObservableObject {
     }
     /// Gold from specialty titles.
     var specialtyGold: Int { specialties.map(\.gold).reduce(0, +) }
+
+    /// One of the incident drills solved (the right verdict): into the case file, and once every drill is solved
+    /// with the evidence pinned, the Investigator's Magnifying Glass, kept for good.
+    func solveDrill(_ id: String, seconds: Double, pinned: Bool) {
+        guard Drills.pack(id) != nil, seconds.isFinite, seconds >= 0 else { return }
+        if forwarded("drill", ["id": id, "seconds": seconds, "pinned": pinned] as [String: Any]) { return }
+        state.cases[id] = Drills.better(state.cases[id], DrillCase(solvedAt: Date(), seconds: seconds, pinned: pinned))
+        if Drills.isInvestigator(state.cases) { state.kept.insert(GizmoAccessory.magnifyingGlass.rawValue) }
+        save()
+    }
+
+    /// Whether every drill has been solved with the evidence pinned: the Investigator title.
+    var investigator: Bool { Drills.isInvestigator(state.cases) }
 
     /// Wears `accessory`, taking off whatever was in its slot; or takes it off if it's already worn.
     func toggle(_ accessory: GizmoAccessory) {
