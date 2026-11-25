@@ -215,7 +215,7 @@ Since 0.8.28 Sessions compares **tasks, not engines**. Tasks count as alike when
 
 ### Where the tokens went
 
-Since 0.8.39 every task also says **where its tokens went**, worked out from the request rows and replies already saved (nothing new is kept):
+Since 0.8.40 every task also says **where its tokens went**, worked out from the request rows and replies already saved (nothing new is kept):
 
 - **What went in:** the context the task started with (system prompt, tools, conversation before it), your ask (from the prompt's length at about 4 characters a token, when the reporter sent it), earlier turns sent again, and tool answers (each prompt less the one before and its answer, after a reply that stopped for a tool).
 - **How it was read:** from the cache, read new, or **read again because the cache was lost**: a prompt that grew from the one before but found less than half of it cached, as Dig Deeper's cache check. Each read band carries the seconds it cost, its share of that call's wait for the first token.

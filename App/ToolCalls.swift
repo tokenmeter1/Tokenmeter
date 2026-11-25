@@ -43,6 +43,9 @@ enum ToolCalls {
         var firstMs: Double? = nil
         var backMs: Double? = nil
         var rttMs: Double? = nil
+        /// A reporter's: the agent's id for the call (what its reply's `toolCalls` name), and whether a subagent ran it.
+        var callId = ""
+        var subagent = false
         var seconds: Double? { end.map { max(0, $0 - start) } }
         var isProxy: Bool { witness != .reporter }
     }
@@ -71,6 +74,9 @@ enum ToolCalls {
 
         var proxyObserved: Bool { near != nil || far != nil }
         var reporterConfirmed: Bool { reporter != nil }
+        /// The agent's id for the call, when its reporter saw it, and whether a subagent ran it.
+        var callId: String? { reporter.flatMap { $0.callId.isEmpty ? nil : $0.callId } }
+        var subagent: Bool { reporter?.subagent ?? false }
         var bytesIn: Int? { near?.bytesIn ?? far?.bytesIn }
         var bytesOut: Int? { near?.bytesOut ?? far?.bytesOut }
         /// The answer's size as the agent's own reporter said, for a call no proxy saw.
@@ -114,9 +120,14 @@ enum ToolCalls {
                                       firstMs: event.firstMs, backMs: event.backMs, rttMs: event.rttMs))
             case "tool_start":
                 open[key] = found.count
-                found.append(Sighting(witness: witness, seenOn: seenOn, agent: event.agent, session: session, tool: event.tool ?? "",
-                                      rpc: event.rpc ?? "", start: event.time, end: nil, ok: true, bytesIn: nil, bytesOut: nil,
-                                      machine: event.machine ?? ""))
+                var seen = Sighting(witness: witness, seenOn: seenOn, agent: event.agent, session: session, tool: event.tool ?? "",
+                                    rpc: event.rpc ?? "", start: event.time, end: nil, ok: true, bytesIn: nil, bytesOut: nil,
+                                    machine: event.machine ?? "")
+                if witness == .reporter {
+                    seen.callId = event.callId ?? ""
+                    seen.subagent = event.subagent == true
+                }
+                found.append(seen)
             case "tool_end":
                 guard let index = open.removeValue(forKey: key) else { continue }
                 found[index].end = max(event.time, found[index].start)

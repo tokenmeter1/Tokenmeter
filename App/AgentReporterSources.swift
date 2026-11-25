@@ -316,10 +316,22 @@ export default function (pi: any) {
 			longestGapMs: beat && beat.gap >= 250 ? beat.gap : undefined,
 			gapAtMs: beat && beat.gap >= 250 && started && beat.at >= started ? beat.at - started : undefined,
 			stop: message.stopReason,
+			// The ids of the tool calls this reply asked for (the same ids its tools' events carry), never their arguments.
+			toolCalls: toolCallIds(message),
 			error: message.errorMessage ? String(message.errorMessage).slice(0, 200) : undefined,
 			...common(ctx),
 		});
 	});
+}
+
+/** The ids of the tool calls an assistant message asked for, at most 64; undefined when it asked for none. */
+function toolCallIds(message: any): string[] | undefined {
+	const content = Array.isArray(message?.content) ? message.content : [];
+	const ids = content
+		.filter((part: any) => part?.type === "toolCall" && typeof part.id === "string" && part.id)
+		.map((part: any) => String(part.id).slice(0, 80))
+		.slice(0, 64);
+	return ids.length ? ids : undefined;
 }
 """##
 
@@ -819,6 +831,12 @@ class ClaudeCode:
                     if isinstance(value, (int, float)) and not isinstance(value, bool):
                         reply["usage"][name] = max(reply["usage"].get(name, 0), value)
                 reply["stop"] = message.get("stop_reason") or reply["stop"]
+                # The ids of the tool calls it asked for: the same ids the tool hooks report (never the arguments).
+                for block in message.get("content") or []:
+                    if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("id"):
+                        ids = reply.setdefault("calls", [])
+                        if block["id"] not in ids and len(ids) < 64:
+                            ids.append(short(block["id"], 80))
             elif line.get("type") == "user" and moment:
                 last_other = moment
         state.setdefault("lastOther", {})[path] = last_other
@@ -834,7 +852,7 @@ class ClaudeCode:
                                     model=reply["model"], cachedTokens=cached, outputTokens=count(usage.get("output_tokens")),
                                     promptTokens=count(usage.get("input_tokens")) + cached
                                     + count(usage.get("cache_creation_input_tokens")),
-                                    durationMs=duration, stop=reply["stop"]))
+                                    durationMs=duration, stop=reply["stop"], toolCalls=reply.get("calls") or None))
             remember(state, "reported", key)
             state["model"] = reply["model"]
             stop = reply["stop"]
@@ -1982,6 +2000,8 @@ export default function (pi: any) {
 			longestGapMs: beat && beat.gap >= 250 ? beat.gap : undefined,
 			gapAtMs: beat && beat.gap >= 250 && started && beat.at >= started ? beat.at - started : undefined,
 			stop: message.stopReason,
+			// The ids of the tool calls this reply asked for (the same ids its tools' events carry), never their arguments.
+			toolCalls: toolCallIds(message),
 			error: message.errorMessage ? String(message.errorMessage).slice(0, 200) : undefined,
 			...common(ctx),
 		});
@@ -2049,6 +2069,16 @@ export default function (pi: any) {
 			...common(ctx),
 		});
 	});
+}
+
+/** The ids of the tool calls an assistant message asked for, at most 64; undefined when it asked for none. */
+function toolCallIds(message: any): string[] | undefined {
+	const content = Array.isArray(message?.content) ? message.content : [];
+	const ids = content
+		.filter((part: any) => part?.type === "toolCall" && typeof part.id === "string" && part.id)
+		.map((part: any) => String(part.id).slice(0, 80))
+		.slice(0, 64);
+	return ids.length ? ids : undefined;
 }
 """##
 

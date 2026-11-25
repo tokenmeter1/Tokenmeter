@@ -46,6 +46,15 @@ extension TokenmeterService {
             }
             return historyEncoded(story)
         }
+        // One task's agent loop: steps, the tools each asked for, subagents, and the time nothing was seen.
+        endpoint.route("GET", "/xray/trace") { request in
+            guard let id = request.value("id"), let number = request.value("task").flatMap(Int.init),
+                  let story = XRaySource.story(MachineScope(request.value("machine")), id: id),
+                  let trace = XRay.trace(story, task: number) else {
+                return .text("No task has that session id and number. Pick one from GET /xray/session.\n", code: 404)
+            }
+            return historyEncoded(trace)
+        }
         // Tasks that started alike, compared by the model (or engine) that answered them; and one task's alike ones.
         endpoint.route("GET", "/xray/compare") { request in
             let days = request.value("days").flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil } ?? 7

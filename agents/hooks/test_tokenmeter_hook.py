@@ -60,7 +60,9 @@ class Hooks(unittest.TestCase):
             {"type": "assistant", "timestamp": "2026-11-17T10:00:03.000Z",
              "message": {"id": "msg_1", "model": "qwen3-coder", "usage": usage1, "stop_reason": None}},
             {"type": "assistant", "timestamp": "2026-11-17T10:00:05.500Z",
-             "message": {"id": "msg_1", "model": "qwen3-coder", "usage": usage1b, "stop_reason": "tool_use"}},
+             "message": {"id": "msg_1", "model": "qwen3-coder", "usage": usage1b, "stop_reason": "tool_use",
+                         "content": [{"type": "text", "text": "secret plan"},
+                                     {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "ls"}}]}},
         ])
         common = {"session_id": "s1", "transcript_path": transcript, "cwd": "/work/app"}
         url = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:8080"}
@@ -95,6 +97,8 @@ class Hooks(unittest.TestCase):
         self.assertEqual(first["outputTokens"], 180, "the largest count of the message's blocks")
         self.assertEqual(first["durationMs"], 5500)
         self.assertEqual(first["stop"], "tool_use")
+        self.assertEqual(first["toolCalls"], ["t1"], "the ids of the tool calls it asked for")
+        self.assertNotIn("toolCalls", lines[5], "none when it asked for none")
         self.assertEqual(first["project"], "/work/app")
         self.assertEqual(second["durationMs"], 2000, "from the tool result to the reply")
         self.assertEqual(lines[4]["model"], "qwen3-coder", "the next request goes to the last model")

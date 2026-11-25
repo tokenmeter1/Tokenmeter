@@ -49,6 +49,9 @@ enum XRay {
         var acceptance: Double? = nil
         /// Who told us of it: "reporter" (the agent), "proxy" (the Engine Proxy) or "engine" (the engine's own log).
         var witness: String? = nil
+        /// The tool calls it asked for, by the agent's call id, when its reporter said; and whether a subagent sent it.
+        var toolCalls: [String]? = nil
+        var subagent: Bool? = nil
 
         var seconds: Double { max(0, end.timeIntervalSince(start)) }
     }
@@ -154,6 +157,13 @@ enum XRay {
         var inServer: Double? = nil
         var onTheWay: Double? = nil
         var beforeServer: Double? = nil
+        /// The agent's id for the call and whether a subagent ran it (reporter only): what links it to its step.
+        var callId: String? = nil
+        var subagent: Bool? = nil
+        /// The answer's size the agent's reporter gave, for a call no proxy saw.
+        var reportedBytes: Int? = nil
+        /// A call that hadn't ended yet (its end is then its start).
+        var running: Bool? = nil
         var seconds: Double { max(0, end.timeIntervalSince(start)) }
 
         /// A joined call as a run: on the agent's clock, the agent's wait when its reporter saw it.
@@ -171,6 +181,10 @@ enum XRay {
             inServer = call.inServer
             onTheWay = call.onTheWay
             beforeServer = call.beforeServer
+            callId = call.callId
+            subagent = call.subagent ? true : nil
+            reportedBytes = call.reportedBytes
+            running = call.end == nil ? true : nil
         }
 
         init(name: String, start: Date, end: Date, ok: Bool, server: String? = nil, serverTool: String? = nil, place: MCPTools.Place? = nil) {
@@ -260,7 +274,8 @@ enum XRay {
                     prompt: reply.prompt, cached: reply.cached, output: reply.output, firstToken: reply.ttftMs.map { $0 / 1000 },
                     stop: reply.stop, error: reply.error, evidence: seconds == nil ? .unknown : .timed,
                     clientGapMs: reply.longestGapMs, clientGapAtMs: reply.gapAtMs, reasoning: reply.reasoning,
-                    cacheWritten: reply.cacheWritten, witness: "reporter")
+                    cacheWritten: reply.cacheWritten, witness: "reporter", toolCalls: reply.toolCalls,
+                    subagent: reply.subagent)
     }
 
     static func call(_ row: LoggedRequest) -> Call {
@@ -730,6 +745,8 @@ enum XRay {
             var openTools: [String: SavedReply] = [:]
             for event in events.sorted(by: { $0.time < $1.time }) {
                 let time = Date(timeIntervalSince1970: event.time)
+                // A subagent's own prompt and answer happen inside a tool call of the task that started it.
+                if event.subagent == true, ["task_start", "task_end"].contains(event.kind ?? "") { continue }
                 switch event.kind {
                 case "task_start":
                     // A start with no end before it: that task's end isn't known.
@@ -752,8 +769,12 @@ enum XRay {
                 case "tool_end":
                     let key = event.callId ?? openTools.first { $0.value.tool == event.tool }?.key ?? ""
                     if let started = openTools.removeValue(forKey: key) {
-                        runs.append(ToolRun(name: event.tool ?? started.tool ?? "tool", start: Date(timeIntervalSince1970: started.time),
-                                            end: time, ok: event.ok != false))
+                        var run = ToolRun(name: event.tool ?? started.tool ?? "tool", start: Date(timeIntervalSince1970: started.time),
+                                          end: time, ok: event.ok != false)
+                        run.callId = started.callId
+                        run.subagent = started.subagent
+                        run.reportedBytes = event.bytesOut
+                        runs.append(run)
                     }
                 case "retry":
                     let number = event.attempt.map { "Retry \($0)" } ?? "Retried"
@@ -816,9 +837,11 @@ enum XRay {
 
     /// A tool run its agent reported, as a call no proxy saw.
     static func reporterCall(_ run: ToolRun) -> ToolCalls.Call {
-        let seen = ToolCalls.Sighting(witness: .reporter, seenOn: "", agent: "", session: "", tool: run.name, rpc: "",
+        var seen = ToolCalls.Sighting(witness: .reporter, seenOn: "", agent: "", session: "", tool: run.name, rpc: "",
                                       start: run.start.timeIntervalSince1970, end: run.end.timeIntervalSince1970, ok: run.ok,
-                                      bytesIn: nil, bytesOut: nil, machine: "")
+                                      bytesIn: nil, bytesOut: run.reportedBytes, machine: "")
+        seen.callId = run.callId ?? ""
+        seen.subagent = run.subagent == true
         return ToolCalls.Call(agent: "", session: nil, mcpSession: nil, tool: run.name, start: seen.start, end: seen.end, ok: run.ok,
                               reporter: seen, near: nil, far: nil, clock: "", machine: "")
     }
