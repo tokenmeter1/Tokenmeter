@@ -34,6 +34,13 @@ struct MCPSniffer {
     private var open: [String: (tool: String, start: Date, bytes: Int)] = [:]
     /// Calls answered since `take()` was last called.
     private var done: [Call] = []
+    /// Calls asked since `takeAsked()` was last called: what the Agents Live card shows running.
+    struct Asked: Equatable {
+        var tool: String
+        var start: Date
+        var rpc: String
+    }
+    private var asked: [Asked] = []
     /// What is left of a stream's last line, per direction; an HTTP answer's body.
     private var requestLines = Lines()
     private var responseLines = Lines()
@@ -50,6 +57,12 @@ struct MCPSniffer {
     mutating func take() -> [Call] {
         defer { done = [] }
         return done
+    }
+
+    /// The calls asked since this was last called, handed over once.
+    mutating func takeAsked() -> [Asked] {
+        defer { asked = [] }
+        return asked
     }
 
     /// Calls still open when the conversation ends count as failed, ending then.
@@ -237,6 +250,7 @@ struct MCPSniffer {
         }
         guard method == "tools/call", let id = Self.key(message["id"]), let tool = params?["name"] as? String, !tool.isEmpty else { return }
         open[id] = (String(tool.prefix(80)), now, bytes)
+        if asked.count < 100 { asked.append(Asked(tool: String(tool.prefix(80)), start: now, rpc: String(id.prefix(40)))) }
         // A client that never hears back doesn't fill the table.
         if open.count > 500, let oldest = open.min(by: { $0.value.start < $1.value.start }) { open[oldest.key] = nil }
     }

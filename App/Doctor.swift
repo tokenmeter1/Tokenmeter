@@ -13,7 +13,9 @@ struct DoctorFinding: Codable, Equatable, Identifiable {
     /// (the computer's memory), "network" (much of what is sent has to be sent again), "toolHost" (the agents
     /// wait on an MCP server, with what its machine was doing during the calls), "toolWay" (the calls to an MCP
     /// server spend their time between two MCP Proxies), "slowTask" (where the slowest agent task lately waited),
-    /// "fasterSlower" (a model answers each turn faster but tasks take longer, needing more turns) or
+    /// "fasterSlower" (a model answers each turn faster but tasks take longer, needing more turns), "toolSlower"
+    /// (a tool's p90 doubled against the week before), "toolFails" (a tool fails often), "toolContext" (a tool's
+    /// answers fill the context) or
     /// "freezes" (answers through the Engine Proxy go quiet mid-answer, with what lined up with the stalls).
     var kind: String
     /// 1 worth knowing, 2 slowing things down now, 3 serious.
@@ -73,6 +75,8 @@ enum Doctor {
         var slowTask: SlowTask?
         /// Alike tasks where the model that answered each turn faster made you wait longer (`TaskCompareSource`).
         var turnTraps: [TaskCompare.Comparison] = []
+        /// Each tool's calls this week against the week before (`ToolStatsSource.lately`).
+        var tools: ToolStats.Answer?
         /// The last hour as a picked stretch would show it (`StretchSource.window`), with its requests.
         var stretch: Stretch.Window?
         var now = Date()
@@ -91,7 +95,8 @@ enum Doctor {
         + "the prompt cache, prompt sizes, each model's speed against its last week, draft models, full contexts, prefill helpers, "
         + "each graphics card's power limit, slot and memory errors, the processor's clock policy, the disk's temperature, "
         + "memory errors, network resends, the MCP servers your agents wait on and the way to them, where the slowest agent task waited, "
-        + "models that answer each turn faster but make tasks slower, and answers that freeze mid-stream through the Engine Proxy"
+        + "models that answer each turn faster but make tasks slower, tools that got slower, fail often or fill the context, "
+        + "and answers that freeze mid-stream through the Engine Proxy"
 
     static func diagnose(_ input: Input) -> [DoctorFinding] {
         var findings: [DoctorFinding] = []
@@ -104,6 +109,7 @@ enum Doctor {
         findings += toolHosts(input.toolWaits)
         findings += slowTask(input.slowTask)
         findings += turnTraps(input.turnTraps)
+        findings += tools(input.tools)
         findings += freezes(input)
         findings += batchChats(input.stretch)
         findings += history(input, pressed: findings.contains { $0.kind == "thermal" || $0.kind == "memory" || $0.kind == "gpuMemory" || $0.kind == "gpuPower" || $0.kind == "paging" })
@@ -280,6 +286,65 @@ enum Doctor {
                           advice: "Compare the two on the Sessions page: look at turns and retries per task. A model that answers each turn faster but needs more of them can be the slower choice for this kind of task.",
                           subject: comparison.b)
         }
+    }
+
+    /// Calls of a tool needed for a finding about it.
+    static let toolCallsNeeded = 20
+    static let toolFailsNeeded = 10
+
+    /// A tool that got slower, fails often, or whose answers fill the context, with a link to a call's trace.
+    static func tools(_ answer: ToolStats.Answer?) -> [DoctorFinding] {
+        guard let answer else { return [] }
+        var findings: [DoctorFinding] = []
+        func link(_ ref: ToolStats.Ref) -> DoctorFinding.TaskLink {
+            // A session's id ends with its start, which depends on how far back the page looks.
+            let key = ref.session.split(separator: "|").dropLast().joined(separator: "|")
+            return DoctorFinding.TaskLink(session: key, start: ref.start, end: ref.start.addingTimeInterval(ref.seconds), number: ref.task)
+        }
+        func place(_ tool: ToolStats.Tool) -> String {
+            tool.server.map { " at \($0)" + (tool.machine.map { " on \($0)" } ?? "") } ?? ""
+        }
+        for tool in answer.tools {
+            let ended = tool.calls - tool.running
+            if ended >= toolCallsNeeded, let before = tool.before, before.calls >= toolCallsNeeded, before.p90 > 0.2, tool.p90 >= 2 * before.p90 {
+                var evidence = "Its p90 went from \(DigDeeper.duration(before.p90)) to \(DigDeeper.duration(tool.p90)) against the week before (\(ended) calls this week, \(before.calls) before); the median from \(DigDeeper.duration(before.median)) to \(DigDeeper.duration(tool.median))."
+                if let split = tool.split, split.calls > 0 {
+                    let parts = [("in the server", split.inServer), ("on the way", split.onTheWay), ("before the server", split.beforeServer)]
+                    if let most = parts.max(by: { $0.1 < $1.1 }), most.1 > 0 {
+                        evidence += " Most of its time is \(most.0) (\(split.calls) calls timed by the MCP Proxy)."
+                    }
+                }
+                var finding = DoctorFinding(id: "toolSlower:\(tool.name)|\(tool.server ?? "")", kind: "toolSlower", severity: 1,
+                                            title: "\(tool.name) got slower", evidence: evidence,
+                                            advice: "Open its slowest call's trace from the Tools view on the Sessions page. Compare what it was asked with last week's calls\(place(tool).isEmpty ? "" : ", and what the server\(place(tool)) was doing")." ,
+                                            subject: tool.name)
+                finding.task = link(tool.slowest)
+                findings.append(finding)
+            }
+            if ended >= toolFailsNeeded, tool.success <= 0.8 {
+                let share = Int(((1 - tool.success) * 100).rounded())
+                var evidence = "\(tool.failed) of \(ended) calls failed (\(share)%) in the last week."
+                if tool.retries > 0 { evidence += " \(tool.retries) of them were run again right after." }
+                var finding = DoctorFinding(id: "toolFails:\(tool.name)|\(tool.server ?? "")", kind: "toolFails", severity: tool.success <= 0.5 ? 2 : 1,
+                                            title: "\(tool.name) fails \(share)% of the time", evidence: evidence,
+                                            advice: "Open a failed call's trace from the Tools view on the Sessions page to see what it was asked. A tool that fails this often costs a step each time the agent tries again.",
+                                            subject: tool.name)
+                if let failed = tool.examples.first(where: { $0.ok == false }) { finding.task = link(failed) }
+                findings.append(finding)
+            }
+            if tool.calls >= toolFailsNeeded, let back = tool.tokensBack, back >= 4_000 {
+                var evidence = "Each answer added about \(XRay.tokens(back)) tokens to the next prompt (median of \(tool.calls) calls)"
+                if let carried = tool.rereads, carried >= 2 { evidence += String(format: ", and %.1f prompts carried it on average", carried) }
+                evidence += ". Inferred from how much the next prompt grew."
+                var finding = DoctorFinding(id: "toolContext:\(tool.name)|\(tool.server ?? "")", kind: "toolContext", severity: 1,
+                                            title: "\(tool.name)'s answers fill the context", evidence: evidence,
+                                            advice: "Ask it for less at a time (a line range, a limit, a summary). Every token of its answers is read again by each later step until the context is compacted.",
+                                            subject: tool.name)
+                finding.task = link(tool.slowest)
+                findings.append(finding)
+            }
+        }
+        return findings
     }
 
     // MARK: The machine
@@ -809,7 +874,8 @@ final class DoctorStore {
         latest = Doctor.diagnose(Doctor.Input(stats: machine.current, recent: machine.history.recent, minutes: machine.history.samples("day"),
                                               servers: EngineMonitor.shared.servers.map(StatusReport.server),
                                               rows: Array(rows[first...]), toolWaits: lately.waits, slowTask: lately.slowest,
-                                              turnTraps: TaskCompareSource.turnTraps(now: now), stretch: stretch, now: now))
+                                              turnTraps: TaskCompareSource.turnTraps(now: now), tools: ToolStatsSource.lately(now: now),
+                                              stretch: stretch, now: now))
         DoctorLog.shared.note(latest, at: now)
         return latest
     }

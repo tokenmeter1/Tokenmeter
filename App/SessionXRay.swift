@@ -960,8 +960,23 @@ enum XRaySource {
                                  since: Date().addingTimeInterval(-Double(AgentHistoryStore.keepDays) * 86_400))
         guard let group = groups.first(where: { $0.id == id }) else { return nil }
         let namer = power(scope)
+        return story(group, scope: scope, namer: namer, running: XRay.activities(groups, power: namer))
+    }
+
+    /// The agent sessions active in the last `days`, each told with its tools' MCP servers (for the tool stats).
+    static func stories(_ scope: MachineScope, days: Double, now: Date = Date()) -> [XRay.Story] {
+        let groups = XRay.groups(replies: FleetStore.shared.agentReplies(scope), rows: FleetStore.shared.requests(scope),
+                                 since: now.addingTimeInterval(-days * 86_400))
+            .filter { $0.source == "agent" }
+        let namer = power(scope)
+        let running = XRay.activities(groups, power: namer)
+        return groups.map { story($0, scope: scope, namer: namer, running: running) }
+    }
+
+    private static func story(_ group: XRay.Group, scope: MachineScope, namer: (String) -> (XRay.Power?, String?),
+                              running: [String: [(group: String, activity: XRay.Receipt.Activity)]]) -> XRay.Story {
         let (power, machine) = namer(group.calls.first?.server ?? "")
-        let others = XRay.others(group, machine, XRay.activities(groups, power: namer))
+        let others = XRay.others(group, machine, running)
         // The agent's machine, where it runs somewhere else, is on the events it sent.
         let agentMachine = group.events.compactMap(\.machine).last ?? ""
         var address: String?

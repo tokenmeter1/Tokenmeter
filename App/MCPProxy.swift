@@ -207,6 +207,17 @@ final class MCPProxyStore: ObservableObject {
         return fallback
     }
 
+    /// Calls just asked through a route: running on the Agents Live card until they end.
+    func asked(_ calls: [MCPSniffer.Asked], route id: UUID, client named: String, session: String, fallback: String) {
+        guard let route = routes.first(where: { $0.id == id }) else { return }
+        let agent = MCPReports.agent(client(named, session: session, route: id, fallback: fallback))
+        for call in calls {
+            AgentLiveStore.shared.started(AgentLive.Item(kind: "tool", agent: agent.isEmpty ? "unknown" : agent, session: MCPReports.sessionKey(session),
+                                                          name: call.tool, server: route.name, start: call.start, via: "mcp-proxy",
+                                                          key: "proxy|\(route.name)|\(call.rpc)"))
+        }
+    }
+
     /// Notes the client of a handshake, and the calls an exchange saw finish.
     func passed(_ calls: [MCPSniffer.Call], route id: UUID, client named: String, session: String, fallback: String) {
         guard let route = routes.first(where: { $0.id == id }) else { return }

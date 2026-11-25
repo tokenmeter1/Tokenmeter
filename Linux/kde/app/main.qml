@@ -511,6 +511,7 @@ ApplicationWindow {
                 sourceComponent: MonitorPage {
                     backend: window.service; active: monitorSlot.current && window.shown
                     onUsageRequested: window.current = "usage"; onInsightsRequested: window.current = "insights"
+                    onTaskRequested: function (link) { if (window.service.machine !== "all" && window.service.machine !== "here") window.service.machine = "all"; sessionsSlot.active = true; sessionsSlot.item.ask(link); window.current = "sessions" }
                 }
             }
             // All use, or a saved engine's, which also has a Telemetry tab: what Tokenmeter can see of it.

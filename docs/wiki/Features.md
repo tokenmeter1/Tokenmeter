@@ -44,6 +44,7 @@ Each open step has a button that goes there, the next one lit, and Gizmo says wh
 - **More on a card, where the engine measures it:** time to first token (typical and slow), queue wait, average prompt speed, batch size, draft acceptance, preemptions, peak context, how requests ended, and the engine's own memory and heat warnings.
 - **Recent requests** (Kapitsa): prompt, cache, time to first token, read and write speed, finish reason and the client that sent it.
 - **Named requests:** the requests the [proxy](Proxy-Mode.md) and [coding agents](Coding-Agents.md) put a name to.
+- **Agents Live** (since 0.8.53, Mac, KDE and the web dashboard; replaces the Coding Agents card): the tool calls and model requests your [coding agents](Coding-Agents.md) are running now, on top with their time ticking, then the latest that ended. A tool call shows from the moment the agent's reporter or the [MCP Proxy](MCP-Proxy.md) saw it asked. A call running longer than that tool's p90 this week (with 10 calls or more), else longer than 30 s, turns amber. Each row says where it ran (the MCP server, the agent's own, or the model's server), how it ended (failed, ok, or for a model request how many tools it asked for and its first token), and who saw it; a call both the reporter and the MCP Proxy saw is shown once. Pick one agent, show only failed and late calls, or pause the list to read it. Click a row to open its task's [Trace](#trace) on the Sessions page. `GET /agents/live` answers the same; it is kept in memory only.
 - **Other machines:** a card for each machine added in Settings, with its GPU, memory, speed and servers. Its servers get cards in the grid with a badge naming the machine, and its saved engines join the Engines list, marked as remote and read-only. See [Engines](Engines.md#showing-a-whole-other-machine).
 - **System:** available memory, memory pressure and swap, and the Network card: what each network card carries now, the round trip and jitter to each machine Tokenmeter called in the last minute, and what a prefill helper on this machine sends. All of it comes from traffic already flowing; Tokenmeter never sends anything only to measure the network. A server's **Reaction** is its typical answer time with the round trip taken off.
 
@@ -196,6 +197,22 @@ Since 0.8.30 an [MCP Proxy](MCP-Proxy.md) notes when each answer's first byte ca
 Since 0.8.50 each task's **Trace** (under its sentence and receipt) shows the task as the agent's loop ran it, like a LangSmith or Langfuse trace: each model request is a **step** with its first-token time and tokens, the tools a step asked for sit under it, a subagent's own steps and tools sit under the tool call that started it, and every stretch nothing was seen running is its own **Not seen** row, saying what ended before it and what started after. Each row has a bar on one time axis (darker violet while a step waited for its first token; a tool's time before the server, on the way and in the server when MCP Proxies timed it), and a row that ran wholly inside another, off the critical path, is faded. **Slowest first** sorts each level by its time. Click a row for its evidence: which step asked for the tool (by call id, or *placed by timing*), who saw it, the answer's size, about how many tokens it added to the next prompt and how many later steps sent them again.
 
 A tool goes under the step that asked for it by the call ids the reply named: the pi, oh-my-pi and Claude Code reporters send them since 0.8.39 (reinstall the reporter on the Agents page). For other agents a tool goes under the last step that ended before it started, marked *inferred*. `GET /xray/trace?id=<session>&task=<n>` answers the same.
+
+### Tools across sessions
+
+Since 0.8.53 the Sessions page has a **Tools** view next to the sessions list (Mac, KDE and the web dashboard). It shows every tool your coding agents called over the last day, week or 30 days, for all agents or just one. Tools are grouped by the MCP server they run on, with the agent's own tools last. For each tool it shows:
+
+- how many calls, and how many worked;
+- the median and p90 time;
+- the time on the **critical path** (the time no longer call of the same step covered) and its share of the tasks' time;
+- how many calls were run again right after failing;
+- where its time went, when MCP Proxies timed it (before the server, on the way, in the server);
+- about how many tokens a call's answer added to the next prompt, and how many prompts carried them on average before a compaction;
+- how it compares with the window before: a p90 that moved by a quarter or more, or failures up 10 points or more.
+
+Click a tool to see its slowest and failed calls. Each call opens its task's [Trace](#trace). `GET /xray/tools?days=&agent=` answers the same, and the [MCP server](MCP-Server.md)'s `tool_stats` tool gives agents a short version.
+
+The Doctor uses the same figures for three findings. **A tool got slower** when its p90 doubled against the week before (at least 20 calls in each week). **A tool fails often** when one call in five or more failed (at least 10 calls). **A tool's answers fill the context** when a call's answer adds about 4,000 tokens or more (at least 10 calls). Each finding links to a call's task on the Sessions page.
 
 ### Task receipts
 

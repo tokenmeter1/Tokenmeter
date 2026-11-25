@@ -8,7 +8,7 @@ import Foundation
 /// `tokenmeter mcp`, which passes each message to that endpoint (`MCPBridge`) and answers what it can by itself
 /// when Tokenmeter isn't running.
 ///
-/// Kept small on purpose: six tools with one-line descriptions, and short plain-text answers, because every
+/// Kept small on purpose: eight tools with one-line descriptions, and short plain-text answers, because every
 /// tool's description is in each prompt the agent sends.
 enum MCP {
     static let path = "/mcp"
@@ -46,6 +46,8 @@ enum MCP {
                  ["event": ["type": "string", "enum": ["start", "end"]], "ok": ["type": "boolean"],
                   "project": ["type": "string", "description": "Working folder"]],
                  required: ["event"], readOnly: false),
+            tool("tool_stats", "Tools this week: success, p90, retries, tokens back.",
+                 ["tool": ["type": "string", "description": "Part of a tool's name"]]),
             tool("insights", "What Tokenmeter noticed: drifts from normal, forecasts and recent changes, with evidence.",
                  ["server": server]),
         ]
@@ -199,6 +201,9 @@ enum MCP {
                        note: arguments["note"] as? String ?? "", now: now)
         case "report_task":
             return reportTask(arguments, agent: agent, session: session, now: now)
+        case "tool_stats":
+            let wanted = (arguments["tool"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+            return (toolStatsText(ToolStatsSource.answer(.all, days: 7, now: now), tool: wanted), false)
         case "insights":
             let report = InsightsReport.current(now: now)
             let changes = InsightStore.shared.changes.filter { now.timeIntervalSince($0.time) <= 86_400 }
@@ -445,6 +450,32 @@ enum MCP {
             lines.append(text + ".")
         } else {
             lines.append("No alike task in the last week to compare with.")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    static func toolStatsText(_ answer: ToolStats.Answer, tool wanted: String) -> String {
+        let window = answer.days == 1 ? "the last day" : "the last \(answer.days.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(answer.days)) : String(answer.days)) days"
+        let tools = answer.tools.filter { wanted.isEmpty || matches(wanted, $0.name + " " + ($0.server ?? "")) }
+        guard !tools.isEmpty else {
+            return wanted.isEmpty ? "No tool calls reported in \(window)." : "No calls of a tool like \(wanted) in \(window)."
+        }
+        var lines = ["\(answer.calls) tool calls in \(answer.tasks) tasks in \(window), the most time first:"]
+        for tool in tools.prefix(wanted.isEmpty ? 8 : 3) {
+            var line = "\(tool.name)" + (tool.server.map { " (\($0))" } ?? "") + ": \(tool.calls)×, "
+            line += "\(Int((tool.success * 100).rounded()))% worked, median \(DigDeeper.duration(tool.median)), p90 \(DigDeeper.duration(tool.p90))"
+            line += ", \(DigDeeper.duration(tool.critical)) on the critical path"
+            if tool.retries > 0 { line += ", \(tool.retries) retried after failing" }
+            if let back = tool.tokensBack { line += ", ~\(back) tokens back a call" }
+            if let later = tool.rereadTokens, later > 0 { line += " (~\(later) in later prompts)" }
+            if let before = tool.before, before.calls >= 5, before.p90 > 0 {
+                let change = tool.p90 / before.p90
+                if change >= 1.5 || change <= 0.67 { line += ", p90 was \(DigDeeper.duration(before.p90)) before" }
+            }
+            lines.append(line + ".")
+        }
+        if answer.links != "exact" && answer.links != "none" {
+            lines.append("Tokens back are shared out by time where the agent's reporter sent no call ids.")
         }
         return lines.joined(separator: "\n")
     }

@@ -11,6 +11,10 @@ struct SessionsView: View {
     @AppStorage("historyMachine") private var machine = "all"
     @AppStorage("sessionsDays") private var days = 1.0
     @State private var picked: String?
+    /// "sessions", or "tools": each tool's calls across sessions.
+    @State private var view = "sessions"
+    /// A task whose trace opens, from a call picked in the Tools view.
+    @State private var traceAsked: Int?
     @ObservedObject private var app = AppStore.shared
     /// During one of Gizmo's incident drills the page shows the drill's session, never this Mac's.
     @ObservedObject private var drill = DrillMode.shared
@@ -24,14 +28,32 @@ struct SessionsView: View {
         let story: XRay.Story? = pack != nil ? pack.flatMap { Drills.story($0) } : chosen.flatMap { XRaySource.story(scope, id: $0) }
         PageScaffold(title: "Sessions",
                      subtitle: "Each run of requests told as a story: where the time went, how the context grew, what went wrong, and what each task took from your prompt to the final answer.") {
+            if pack == nil {
+                Picker("View", selection: $view) {
+                    Text("Sessions").tag("sessions")
+                    Text("Tools").tag("tools")
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(width: 220)
+            }
             if let hint = list.hint {
                 Label(hint, systemImage: "info.circle").font(.sized(.callout)).frame(maxWidth: .infinity, alignment: .leading).card()
             }
+            if view == "tools" && pack == nil {
+                ToolStatsView(scope: scope) { ref, toolDays in
+                    // The call's task: its session picked (looking back far enough), its trace open.
+                    let key = ref.session.split(separator: "|").dropLast().joined(separator: "|")
+                    if days < toolDays { days = min(14, toolDays) }
+                    traceAsked = ref.task
+                    view = "sessions"
+                    app.taskAsked = DoctorFinding.TaskLink(session: key, start: ref.start, end: ref.start.addingTimeInterval(ref.seconds), number: ref.task)
+                }
+                .card()
+            } else {
             sessionList(list, chosen: chosen).card()
             if let story {
                 tiles(story.session)
                 SessionTimeline(story: story).card()
-                if story.tasks.contains(where: { $0.breakdown != nil }) { WaitBreakdownCard(tasks: story.tasks, story: story).card() }
+                if story.tasks.contains(where: { $0.breakdown != nil }) { WaitBreakdownCard(tasks: story.tasks, story: story, openTrace: traceAsked).card() }
                 if pack == nil { CompareAlikeCard(scope: scope).card() } else { DrillReplies(story: story).card() }
                 if !story.tasks.isEmpty { tasksCard(story).card() }
                 if !story.toolServers.isEmpty { toolServersCard(story).card() }
@@ -42,15 +64,26 @@ struct SessionsView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).card()
             }
+            }
         }
         // A task the Doctor linked to is picked once, then the list is the person's again.
-        .onAppear { takeAsked(list) }
-        .onChange(of: app.taskAsked) { takeAsked(list) }
+        .onAppear { takeAsked(list, scope: scope) }
+        .onChange(of: app.taskAsked) { takeAsked(list, scope: scope) }
     }
 
-    private func takeAsked(_ list: XRay.List) {
+    private func takeAsked(_ list: XRay.List, scope: MachineScope) {
         guard let link = app.taskAsked else { return }
-        if let id = link.session(in: list.sessions) { picked = id }
+        if let id = link.session(in: list.sessions) {
+            picked = id
+            // From Agents Live (no task number): the trace of the task holding that call opens.
+            if link.number == 0, let story = XRaySource.story(scope, id: id),
+               // A call still running lies past its task's last request: the last task begun before it.
+               let task = story.tasks.last(where: { $0.start.addingTimeInterval(-1) <= link.start && link.start <= $0.end.addingTimeInterval(2) })
+                   ?? story.tasks.last(where: { $0.start.addingTimeInterval(-1) <= link.start }) {
+                view = "sessions"
+                traceAsked = task.id
+            }
+        }
         DispatchQueue.main.async { app.taskAsked = nil }
     }
 

@@ -95,6 +95,12 @@ echo "$trace" | field '[(r["link"], r["server"], r["machine"], round(r["inServer
     | grep -q "^('exact', 'search', 'bo', 24, 30)$" || fail "the tool's row: $(echo "$trace" | field '[r for r in d["rows"] if r["kind"] == "tool"]')"
 echo "$trace" | field '[d["links"], round(d["notSeen"]), [r["evidence"][0] for r in d["rows"] if r["kind"] == "unseen"][0].split(": ", 1)[1]]' \
     | grep -q "^\['exact', 10, 'Nothing reported after Step 2 ended, before the task ended'\]$" || fail "the not seen row: $(echo "$trace" | field '[r for r in d["rows"] if r["kind"] == "unseen"]')"
+# The same call in the tool stats: one call of find at search on bo, on the critical path, opening that trace.
+curl -sf "$ada/xray/tools?days=1" | field '[(t["name"], t["server"], t["calls"], round(t["success"]), round(t["median"]), round(t["critical"]), t["slowest"]["task"]) for t in d["tools"]]' \
+    | grep -q "^\[('find', 'search', 1, 1, 30, 30, 1)\]$" || fail "the tool stats: $(curl -sf "$ada/xray/tools?days=1")"
+# The Agents Live card: the call ended, seen by the reporter and both proxies, shown once.
+curl -sf "$ada/agents/live" | field '[(i["name"], i["server"]) for i in d["recent"] if i["kind"] == "tool"]' | grep -q "^\[('find', 'search')\]$" \
+    || fail "the live feed: $(curl -sf "$ada/agents/live")"
 # The proxies' lines make no session of their own.
 curl -sf "$ada/xray?days=1" | field 'sorted(s["source"] for s in d["sessions"])' | grep -q "^\['agent'\]$" || fail "the proxy's call made a session of its own"
 
@@ -258,4 +264,4 @@ curl -sf -m 10 -X POST $ada/mcp -H 'Content-Type: application/json' \
     | field 'd["result"]["content"][0]["text"]' | grep -q "^Where the tokens went: Read 26.6k tokens, wrote 400; 30% came from the cache. 9.0k were read again" \
     || fail "the MCP receipt doesn't say where the tokens went"
 
-echo "Where the wait went: a slow task traced step by step (the tool under the step that asked for it, the time not seen as its own row), told as the model, the server, the way there and back, before the server and not seen, a large answer told apart from a slow tool, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes) also through the MCP server, alike tasks compared by model with the Doctor naming the faster model that made tasks slower, where the tokens went with the cache lost between turns, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, the Doctor naming the slowest task with a link Sessions finds, and a stretch picked on the replay naming it the same way: all as expected."
+echo "Where the wait went: a slow task traced step by step (the tool under the step that asked for it, the time not seen as its own row) and its tool in the tool stats and the live feed, told as the model, the server, the way there and back, before the server and not seen, a large answer told apart from a slow tool, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes) also through the MCP server, alike tasks compared by model with the Doctor naming the faster model that made tasks slower, where the tokens went with the cache lost between turns, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, the Doctor naming the slowest task with a link Sessions finds, and a stretch picked on the replay naming it the same way: all as expected."

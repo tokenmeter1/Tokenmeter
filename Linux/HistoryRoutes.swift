@@ -64,6 +64,12 @@ extension TokenmeterService {
             }
             return historyEncoded(trace)
         }
+        // Each tool's calls across sessions: success, median and p90, critical-path time, retries, tokens back.
+        endpoint.route("GET", "/xray/tools") { request in
+            let days = request.value("days").flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil } ?? 7
+            return historyEncoded(ToolStatsSource.answer(MachineScope(request.value("machine")), days: days,
+                                                         agent: nonEmpty(request.value("agent"))))
+        }
         // Tasks that started alike, compared by the model (or engine) that answered them; and one task's alike ones.
         endpoint.route("GET", "/xray/compare") { request in
             let days = request.value("days").flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil } ?? 7

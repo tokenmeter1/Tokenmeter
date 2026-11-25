@@ -376,6 +376,7 @@ final class AgentReportStore: ObservableObject {
             nextID += 1
             let age = now.timeIntervalSince(report.time)
             ElsewhereStore.shared.note(report)
+            AgentLiveStore.shared.note(report, now: now)
             switch report.event {
             case .hello:
                 continue
@@ -430,67 +431,6 @@ final class AgentReportStore: ObservableObject {
         return keys
     }
 }
-
-#if canImport(SwiftUI) && !TOKENMETER_SERVICE
-/// The Monitor page's card of what coding agents reported about the watched servers: who is waiting on a
-/// reply now, and the latest finished replies with their project and the wait for the first token as the
-/// agent saw it. Token counts are on the ledger's own card, which lists named requests from every source.
-struct AgentActivityCard: View {
-    @ObservedObject var agents = AgentReportStore.shared
-    @ObservedObject var monitor = EngineMonitor.shared
-    @ObservedObject var configs = EngineConfigStore.shared
-
-    var body: some View {
-        let watched = AgentReportStore.watchedServers(monitor.servers, configs.engines)
-        let waiting = agents.waiting.filter { watched.contains($0.server) }
-        let replies = Array(agents.replies.filter { watched.contains($0.server) }.suffix(8).reversed())
-        if !waiting.isEmpty || !replies.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Coding Agents", detail: "Requests as the agents that sent them saw them")
-                ForEach(waiting) { report in
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text("\(Self.caller(report)) is waiting on \(report.model) at \(Self.place(report))")
-                            .font(.sized(.callout)).lineLimit(1)
-                    }
-                }
-                if !replies.isEmpty {
-                    Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
-                        GridRow {
-                            ForEach(["Time", "Agent", "Project", "Model", "Server", "First", "Tok/s", "Finish"], id: \.self) {
-                                Text($0).foregroundStyle(.secondary)
-                            }
-                        }
-                        ForEach(replies) { r in
-                            GridRow {
-                                Text(r.time.formatted(date: .omitted, time: .standard)).gridColumnAlignment(.leading)
-                                Text(r.agent).lineLimit(1).gridColumnAlignment(.leading)
-                                Text(r.projectName.isEmpty ? "—" : r.projectName).lineLimit(1).gridColumnAlignment(.leading)
-                                Text(r.model).lineLimit(1).truncationMode(.middle).gridColumnAlignment(.leading)
-                                Text(Self.place(r)).lineLimit(1).gridColumnAlignment(.leading)
-                                Text(r.ttftMs.map { $0 >= 1000 ? String(format: "%.1fs", $0 / 1000) : String(format: "%.0fms", $0) } ?? "—")
-                                Text(r.tokensPerSecond.map { String(format: "%.1f", $0) } ?? "—").fontWeight(.semibold)
-                                Text(r.error.isEmpty ? (r.stop.isEmpty ? "—" : r.stop) : "error").lineLimit(1)
-                                    .foregroundStyle(r.error.isEmpty ? Color.primary : Tone.red)
-                                    .help(r.error).gridColumnAlignment(.leading)
-                            }
-                        }
-                    }.font(.sized(.caption).monospacedDigit())
-                }
-            }.card()
-        }
-    }
-
-    private static func caller(_ report: AgentReport) -> String {
-        report.projectName.isEmpty ? report.agent : "\(report.agent) in \(report.projectName)"
-    }
-
-    /// ":8080" for a server on this Mac, "studio.local:8080" for another.
-    private static func place(_ report: AgentReport) -> String {
-        report.server.hasPrefix("localhost:") ? ":\(String(report.port))" : report.server
-    }
-}
-#endif
 
 #if os(Linux)
 import Glibc

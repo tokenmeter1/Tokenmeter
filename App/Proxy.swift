@@ -438,7 +438,10 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
         clientName = ProxySniffer.client(headers: named)
         if mcp != nil {
             mcpSession = named["mcp-session-id"] ?? ""
-            if method == "POST" { tools.read(request: body) }
+            if method == "POST" {
+                tools.read(request: body)
+                announce()
+            }
         } else {
             sniffer.read(request: body)
             let generates = ["/chat/completions", "/completions", "/responses", "/messages", "/api/chat", "/api/generate"]
@@ -575,6 +578,15 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
         }
         if error != nil || status != 200 || streamError != nil { return "error" }
         return streamed && !finished ? "cut" : "done"
+    }
+
+    /// Tells the MCP Proxy the calls just asked, so they show as running before they end.
+    private func announce() {
+        guard let mcp else { return }
+        let asked = tools.takeAsked()
+        guard !asked.isEmpty else { return }
+        let named = tools.client, session = mcpSession, fallback = clientName == DayUsage.unidentified ? "" : clientName
+        Task { @MainActor in MCPProxyStore.shared.asked(asked, route: mcp.id, client: named, session: session, fallback: fallback) }
     }
 
     /// Hands the MCP Proxy the calls that finished, and with the exchange's end the client's name from a handshake.

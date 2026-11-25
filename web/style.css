@@ -200,6 +200,24 @@ nav a.closed { opacity: 0.35; cursor: not-allowed; }
   #drillcard .verdict { padding: 9px; }
 }
 
+/* Sessions | Tools, and each tool's calls across sessions. */
+.switch-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; }
+.switch-row .grow { flex: 1; }
+.tools-card .table-wrap { overflow-x: auto; margin: 6px -4px 0; }
+table.tools { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+table.tools th { font-weight: 500; color: var(--muted); font-size: 11.5px; text-align: right; padding: 6px 8px; white-space: nowrap; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+table.tools td { text-align: right; padding: 7px 8px; white-space: nowrap; }
+table.tools .left { text-align: left; }
+table.tools td:first-child { text-align: left; }
+table.tools tr.tool-row { cursor: pointer; }
+table.tools tr.tool-row:hover td { background: rgba(255,255,255,.04); }
+table.tools tr.tool-group td { text-align: left; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 14px; }
+table.tools tr.tool-calls td { text-align: left; white-space: normal; padding: 4px 8px 10px 24px; }
+table.tools tr.tool-calls a { display: block; padding: 2px 0; }
+.tool-split { display: inline-flex; width: 140px; height: 10px; border-radius: 2px; overflow: hidden; vertical-align: middle; }
+.tool-split i { display: block; min-width: 1px; }
+.switch-row a.pill { text-decoration: none; }
+
 /* Watch live: a lane per request, ticks by kind. */
 .lane { display: grid; grid-template-columns: 180px 1fr 170px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
 .lane:first-child { border-top: none; }
@@ -217,3 +235,16 @@ nav a.closed { opacity: 0.35; cursor: not-allowed; }
   .lane { grid-template-columns: 1fr; gap: 4px; }
   .lane .state { text-align: left; flex-direction: row; gap: 8px; }
 }
+
+/* Agents Live: what coding agents are running now, then what ended. */
+.tone-info { color: var(--blue); }
+#agents-live button.pill { border: none; font: inherit; font-size: 11.5px; cursor: pointer; }
+table.tools.live td { padding: 5px 8px; max-width: 220px; }
+table.tools.live td.ellipsis { overflow: hidden; text-overflow: ellipsis; }
+table.tools.live tr.live-running td { background: rgba(72,184,255,.07); }
+table.tools.live tr.live-late td { background: rgba(255,180,92,.14); }
+table.tools.live tr.live-link { cursor: pointer; }
+table.tools.live tr.live-link:hover td { background: rgba(255,255,255,.05); }
+.kind { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: rgba(147,160,186,.18); }
+.kind-tool { background: rgba(72,184,255,.18); }
+.kind-step { background: rgba(150,117,255,.2); }

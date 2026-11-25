@@ -7,6 +7,8 @@ struct WaitBreakdownCard: View {
     let tasks: [XRay.Task]
     /// The session the tasks are of, for each task's trace.
     var story: XRay.Story? = nil
+    /// A task whose trace to open, from a call picked in the Tools view.
+    var openTrace: Int? = nil
     @State private var open: String?
     /// The tasks whose trace is open, by number.
     @State private var traces: Set<Int> = []
@@ -46,6 +48,14 @@ struct WaitBreakdownCard: View {
             Text(Self.footnote).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear { takeTrace() }
+        .onChange(of: openTrace) { takeTrace() }
+    }
+
+    private func takeTrace() {
+        guard let number = openTrace else { return }
+        traces.insert(number)
+        if !shown.contains(where: { $0.id == number }) { all = true }
     }
 
     static let footnote = "Each second of a task counts once: the model's when a request was running, else a tool's when a call was running, else not seen. A call the agent's reporter sent is reporter-confirmed; one an MCP Proxy timed is proxy-observed, and with a proxy on the server's machine too its time splits into the server and the way there and back. Where the proxy noted when the answer began, the answer coming back is its own part: a slow tool or a large answer. Click a part for what it was worked out from."

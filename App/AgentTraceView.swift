@@ -61,6 +61,13 @@ struct AgentTraceView: View {
         return out
     }
 
+    /// An axis label: "0 s", "10 s", "1:10".
+    static func tick(_ value: Double) -> String {
+        if value < 60 { return "\(Int(value.rounded())) s" }
+        let rest = Int(value.rounded()) % 60
+        return "\(Int(value) / 60):" + (rest < 10 ? "0" : "") + "\(rest)"
+    }
+
     private var whole: Double { max(0.001, trace.seconds) }
 
     private var ticks: [Double] {
@@ -73,7 +80,7 @@ struct AgentTraceView: View {
             let left = geometry.size.width * Self.labelShare
             let lane = max(1, geometry.size.width - left - 56)
             ForEach(ticks, id: \.self) { tick in
-                Text(shortDuration(tick)).font(.sized(.caption2)).foregroundStyle(.secondary)
+                Text(Self.tick(tick)).font(.sized(.caption2)).foregroundStyle(.secondary)
                     .fixedSize()
                     .position(x: left + lane * CGFloat(tick / whole), y: 7)
             }
