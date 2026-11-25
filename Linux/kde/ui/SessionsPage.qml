@@ -79,6 +79,8 @@ Flickable {
             if (page.traceAsked <= 0 && page.traceAskedAt) {
                 var at = new Date(page.traceAskedAt).getTime()
                 var holding = (answer.tasks || []).filter(function (t) { return new Date(t.start).getTime() - 1000 <= at && at <= new Date(t.end).getTime() + 2000 })
+                // A call still running lies past its task's last request: the last task begun before it.
+                if (!holding.length) holding = (answer.tasks || []).filter(function (t) { return new Date(t.start).getTime() - 1000 <= at })
                 if (holding.length) page.traceAsked = holding[holding.length - 1].id
                 page.traceAskedAt = ""
             }

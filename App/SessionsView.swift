@@ -67,13 +67,23 @@ struct SessionsView: View {
             }
         }
         // A task the Doctor linked to is picked once, then the list is the person's again.
-        .onAppear { takeAsked(list) }
-        .onChange(of: app.taskAsked) { takeAsked(list) }
+        .onAppear { takeAsked(list, scope: scope) }
+        .onChange(of: app.taskAsked) { takeAsked(list, scope: scope) }
     }
 
-    private func takeAsked(_ list: XRay.List) {
+    private func takeAsked(_ list: XRay.List, scope: MachineScope) {
         guard let link = app.taskAsked else { return }
-        if let id = link.session(in: list.sessions) { picked = id }
+        if let id = link.session(in: list.sessions) {
+            picked = id
+            // From Agents Live (no task number): the trace of the task holding that call opens.
+            if link.number == 0, let story = XRaySource.story(scope, id: id),
+               // A call still running lies past its task's last request: the last task begun before it.
+               let task = story.tasks.last(where: { $0.start.addingTimeInterval(-1) <= link.start && link.start <= $0.end.addingTimeInterval(2) })
+                   ?? story.tasks.last(where: { $0.start.addingTimeInterval(-1) <= link.start }) {
+                view = "sessions"
+                traceAsked = task.id
+            }
+        }
         DispatchQueue.main.async { app.taskAsked = nil }
     }
 

@@ -1,6 +1,6 @@
 # Coding agents
 
-A coding agent can report the requests it makes, so Tokenmeter knows what no server tells it: which agent asked, for which project, and how long the first token took. Its tokens are then counted under the agent's name in Usage (By Client), and the Monitor lists its latest requests under **Coding Agents** and shows when it is waiting on a reply.
+A coding agent can report the requests it makes, so Tokenmeter knows what no server tells it: which agent asked, for which project, and how long the first token took. Its tokens are then counted under the agent's name in Usage (By Client), and the Monitor's **Agents Live** card shows its model requests and tool calls as they happen, the running ones on top.
 
 The reports also feed the [Sessions](Features.md#sessions) page: when each task (your prompt to the agent's final answer) starts and ends, each tool's run (by name only), automatic retries and compactions, so tool time and tasks there are as the agent reported them rather than guessed.
 

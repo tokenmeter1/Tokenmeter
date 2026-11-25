@@ -139,7 +139,7 @@ The link uses the machine's Tailscale name when Tailscale runs on it (read from 
 
 A viewer is let in on every member: the members pass the list of viewers on as they pass the list of machines. **Remove** on any member's Mesh page (or `tokenmeter mesh remove-viewer <name>`) shuts it out of all of them.
 
-What a viewer may read: the live figures and the Monitor (`/status`, `/monitor`, `/servers`, `/server`, `/gpu`, `/machines`), the Machine Room (`/room`, `/room/campus`, `/room/history`, `/topology`), history and usage (`/history`, `/performance`, `/performance/history`, `/usage`, `/costs`), Insights (`/insights`, `/insights/history`, `/insights/visibility`), sessions (`/xray`, `/xray/session`, `/dig`), Gizmo, the Mesh page without its viewers and code, and `/feed` with those pages inside. Never the settings, saved engines (their keys), proxies, agents' setup, the MCP endpoint, or anything sent with a method other than GET.
+What a viewer may read: the live figures and the Monitor (`/status`, `/monitor`, `/servers`, `/server`, `/gpu`, `/machines`), the Machine Room (`/room`, `/room/campus`, `/room/history`, `/topology`), history and usage (`/history`, `/performance`, `/performance/history`, `/usage`, `/costs`), Insights (`/insights`, `/insights/history`, `/insights/visibility`), sessions (`/xray`, `/xray/session`, `/xray/trace`, `/xray/tools`, `/dig`), what agents are running now (`/agents/live`), Gizmo, the Mesh page without its viewers and code, and `/feed` with those pages inside. Never the settings, saved engines (their keys), proxies, agents' setup, the MCP endpoint, or anything sent with a method other than GET.
 
 How it signs in:
 

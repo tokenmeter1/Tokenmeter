@@ -44,6 +44,7 @@ Each open step has a button that goes there, the next one lit, and Gizmo says wh
 - **More on a card, where the engine measures it:** time to first token (typical and slow), queue wait, average prompt speed, batch size, draft acceptance, preemptions, peak context, how requests ended, and the engine's own memory and heat warnings.
 - **Recent requests** (Kapitsa): prompt, cache, time to first token, read and write speed, finish reason and the client that sent it.
 - **Named requests:** the requests the [proxy](Proxy-Mode.md) and [coding agents](Coding-Agents.md) put a name to.
+- **Agents Live** (since @LIVEVER@, Mac, KDE and the web dashboard; replaces the Coding Agents card): the tool calls and model requests your [coding agents](Coding-Agents.md) are running now, on top with their time ticking, then the latest that ended. A tool call shows from the moment the agent's reporter or the [MCP Proxy](MCP-Proxy.md) saw it asked. A call running longer than that tool's p90 this week (with 10 calls or more), else longer than 30 s, turns amber. Each row says where it ran (the MCP server, the agent's own, or the model's server), how it ended (failed, ok, or for a model request how many tools it asked for and its first token), and who saw it; a call both the reporter and the MCP Proxy saw is shown once. Pick one agent, show only failed and late calls, or pause the list to read it. Click a row to open its task's [Trace](#trace) on the Sessions page. `GET /agents/live` answers the same; it is kept in memory only.
 - **Other machines:** a card for each machine added in Settings, with its GPU, memory, speed and servers. Its servers get cards in the grid with a badge naming the machine, and its saved engines join the Engines list, marked as remote and read-only. See [Engines](Engines.md#showing-a-whole-other-machine).
 - **System:** available memory, memory pressure and swap, and the Network card: what each network card carries now, the round trip and jitter to each machine Tokenmeter called in the last minute, and what a prefill helper on this machine sends. All of it comes from traffic already flowing; Tokenmeter never sends anything only to measure the network. A server's **Reaction** is its typical answer time with the round trip taken off.
 
@@ -198,7 +199,7 @@ A tool goes under the step that asked for it by the call ids the reply named: th
 
 ### Tools across sessions
 
-Since 0.8.45 the Sessions page has a **Tools** view next to the sessions list (Mac, KDE and the web dashboard). It shows every tool your coding agents called over the last day, week or 30 days, for all agents or just one. Tools are grouped by the MCP server they run on, with the agent's own tools last. For each tool it shows:
+Since @TOOLSVER@ the Sessions page has a **Tools** view next to the sessions list (Mac, KDE and the web dashboard). It shows every tool your coding agents called over the last day, week or 30 days, for all agents or just one. Tools are grouped by the MCP server they run on, with the agent's own tools last. For each tool it shows:
 
 - how many calls, and how many worked;
 - the median and p90 time;

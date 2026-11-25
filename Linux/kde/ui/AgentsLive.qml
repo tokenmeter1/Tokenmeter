@@ -92,12 +92,12 @@ Card {
         }
         // Column heads.
         RowLayout {
-            width: parent.width; spacing: 10
+            x: 6; width: parent.width - 12; spacing: 10
             Repeater {
-                model: [{ t: "Time", w: 62 }, { t: "Agent", w: 96 }, { t: "Project", w: 96 }, { t: "", w: 40 }, { t: "Name", w: 0 },
-                        { t: "Where", w: 120 }, { t: "Time Taken", w: 76, right: true }, { t: "Status", w: 190 }, { t: "Seen By", w: 130 }]
+                model: [{ t: "Time", w: 62 }, { t: "Agent", w: 84 }, { t: "Project", w: 84 }, { t: "", w: 40 }, { t: "Name", w: 0 },
+                        { t: "Where", w: 96 }, { t: "Time Taken", w: 70, right: true }, { t: "Status", w: 160 }, { t: "Seen By", w: 100 }]
                 Label {
-                    Layout.preferredWidth: modelData.w || 120; Layout.fillWidth: modelData.w === 0
+                    Layout.preferredWidth: modelData.w || 80; Layout.minimumWidth: modelData.w || 80; Layout.fillWidth: modelData.w === 0
                     horizontalAlignment: modelData.right ? Text.AlignRight : Text.AlignLeft
                     font.pixelSize: Look.px(11); opacity: Look.dim(0.55); text: modelData.t
                 }
@@ -120,8 +120,8 @@ Card {
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6; spacing: 10
                     Label { Layout.preferredWidth: 62; font.pixelSize: Look.px(12); text: live.time(line.item.start) }
-                    Label { Layout.preferredWidth: 96; font.pixelSize: Look.px(12); text: line.item.agent; elide: Text.ElideRight }
-                    Label { Layout.preferredWidth: 96; font.pixelSize: Look.px(12); text: line.item.project || "—"; elide: Text.ElideRight }
+                    Label { Layout.preferredWidth: 84; font.pixelSize: Look.px(12); text: line.item.agent; elide: Text.ElideRight }
+                    Label { Layout.preferredWidth: 84; font.pixelSize: Look.px(12); text: line.item.project || "—"; elide: Text.ElideRight }
                     Rectangle {
                         Layout.preferredWidth: 40; implicitHeight: 16; radius: 4
                         color: line.item.kind === "tool" ? Qt.rgba(live.tones.blue.r, live.tones.blue.g, live.tones.blue.b, 0.18)
@@ -130,21 +130,21 @@ Card {
                         Label { anchors.centerIn: parent; font.pixelSize: Look.px(10); text: line.item.kind === "step" ? "model" : line.item.kind }
                     }
                     Label {
-                        Layout.fillWidth: true; Layout.minimumWidth: 80; font.pixelSize: Look.px(12); elide: Text.ElideRight
+                        Layout.fillWidth: true; Layout.preferredWidth: 80; Layout.minimumWidth: 80; font.pixelSize: Look.px(12); elide: Text.ElideRight
                         font.bold: line.running
                         text: line.item.name + (line.item.subagent ? "  (subagent)" : "")
                     }
-                    Label { Layout.preferredWidth: 120; font.pixelSize: Look.px(12); elide: Text.ElideRight; opacity: Look.dim(0.8); text: live.where(line.item) }
+                    Label { Layout.preferredWidth: 96; font.pixelSize: Look.px(12); elide: Text.ElideRight; opacity: Look.dim(0.8); text: live.where(line.item) }
                     Label {
-                        Layout.preferredWidth: 76; horizontalAlignment: Text.AlignRight; font.pixelSize: Look.px(12)
+                        Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight; font.pixelSize: Look.px(12)
                         font.bold: line.running && !!line.item.late; color: line.running && line.item.late ? live.tones.amber : palette.text
                         text: live.seconds(line.item.seconds)
                     }
                     Label {
-                        Layout.preferredWidth: 190; font.pixelSize: Look.px(12); elide: Text.ElideRight
+                        Layout.preferredWidth: 160; font.pixelSize: Look.px(12); elide: Text.ElideRight
                         color: line.state.color; opacity: line.state.dim ? Look.dim(0.75) : 1; text: line.state.text
                     }
-                    Label { Layout.preferredWidth: 130; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); elide: Text.ElideRight; text: live.seen(line.item) }
+                    Label { Layout.preferredWidth: 100; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); elide: Text.ElideRight; text: live.seen(line.item) }
                 }
             }
         }

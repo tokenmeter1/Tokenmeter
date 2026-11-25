@@ -290,6 +290,19 @@ table.tools tr.tool-calls a { display: block; padding: 2px 0; }
   .lane { grid-template-columns: 1fr; gap: 4px; }
   .lane .state { text-align: left; flex-direction: row; gap: 8px; }
 }
+
+/* Agents Live: what coding agents are running now, then what ended. */
+.tone-info { color: var(--blue); }
+#agents-live button.pill { border: none; font: inherit; font-size: 11.5px; cursor: pointer; }
+table.tools.live td { padding: 5px 8px; max-width: 220px; }
+table.tools.live td.ellipsis { overflow: hidden; text-overflow: ellipsis; }
+table.tools.live tr.live-running td { background: rgba(72,184,255,.07); }
+table.tools.live tr.live-late td { background: rgba(255,180,92,.14); }
+table.tools.live tr.live-link { cursor: pointer; }
+table.tools.live tr.live-link:hover td { background: rgba(255,255,255,.05); }
+.kind { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: rgba(147,160,186,.18); }
+.kind-tool { background: rgba(72,184,255,.18); }
+.kind-step { background: rgba(150,117,255,.2); }
 """##
 
     /// web/app.js
@@ -496,8 +509,8 @@ const pages = {
 
     // Every inference server the mesh watches, with the totals.
     monitor: {
-        paths: () => ["/status", "/machines"],
-        render([status, machines]) {
+        paths: () => ["/status", "/machines", "/agents/live"],
+        render([status, machines, live]) {
             if (!status) return loading();
             const reports = [{ name: status.host, report: status, here: true }]
                 .concat(((machines && machines.machines) || []).filter((m) => m.online && m.report).map((m) => ({ name: m.report.host || m.address, report: m.report })));
@@ -528,7 +541,7 @@ const pages = {
                 <div class="card" style="margin-bottom:22px"><div class="totals">
                   <div class="figure"><div class="big">${esc(speed(throughput))}</div><div class="t">Writing now, all machines</div></div>
                   <div class="figure"><div class="big">${active}</div><div class="t">Requests now</div></div>
-                </div></div>${sections}`;
+                </div></div>${agentsLive(live)}${sections}`;
         },
     },
 
@@ -800,6 +813,75 @@ pages.tools = {
     },
 };
 
+// What coding agents are doing now (`GET /agents/live`): the tool calls and model requests running, on top with
+// their time ticking (amber past the tool's own p90), then the latest that ended. A row opens its task's trace.
+// The same as the apps' Agents Live card. The agent picked, Failures only and Pause stay while the page refreshes.
+const liveView = { agent: "", failures: false, paused: null, last: null };
+function liveStatus(i, running) {
+    if (running) {
+        if (i.kind === "tool") {
+            if (i.late) return [`running · past ${i.lateBasis === "30 s" ? "30 s" : "its p90 " + toolSeconds(i.lateAfter)}`, "tone-warn"];
+            return [`running${num(i.usual) ? " · usually " + toolSeconds(i.usual) : ""}`, "tone-info"];
+        }
+        return [i.kind === "step" ? "waiting on the model" : "working", "tone-info"];
+    }
+    if (i.ok === false) return ["failed", "tone-bad"];
+    if (i.kind === "step") {
+        const parts = [i.asked ? (i.asked === 1 ? "asked for 1 tool" : `asked for ${i.asked} tools`) : "answered"];
+        if (num(i.firstToken)) parts.push("first token " + toolSeconds(i.firstToken));
+        return [parts.join(" · "), "muted"];
+    }
+    return [i.kind === "task" ? "done" : "ok", "tone-good"];
+}
+function livePlace(i) {
+    if (i.kind === "task") return "";
+    if (i.kind === "step") return i.server ? (i.server.startsWith("localhost:") ? ":" + i.server.slice(10) : i.server) : "";
+    return i.server || "agent's own";
+}
+const liveSeen = { "reporter": "reporter", "mcp-proxy": "MCP Proxy only", "mcp-wrap": "mcp-wrap only",
+    "reporter+mcp-proxy": "reporter + MCP Proxy", "reporter+mcp-wrap": "reporter + mcp-wrap" };
+function agentsLive(answer) {
+    if (answer) liveView.last = answer;
+    const shown = liveView.paused || answer || liveView.last;
+    if (!shown || (!(shown.running || []).length && !(shown.recent || []).length)) return `<div id="agents-live"></div>`;
+    const agents = [...new Set(shown.running.concat(shown.recent).map((i) => i.agent))].sort();
+    const keep = (i) => (!liveView.agent || i.agent === liveView.agent) && (!liveView.failures || i.ok === false || i.late === true);
+    const rows = shown.running.filter(keep).map((i) => [i, true]).concat(shown.recent.filter(keep).slice(0, 12).map((i) => [i, false]));
+    const body = rows.map(([i, running]) => {
+        const [text, tone] = liveStatus(i, running);
+        const late = running && i.late;
+        const href = i.link ? `#/task/${encodeURIComponent(JSON.stringify(Object.assign({}, i.link, { trace: true })))}` : "";
+        return `<tr class="${late ? "live-late" : running ? "live-running" : ""}${href ? " live-link" : ""}"${href ? ` data-href="${esc(href)}"` : ""}>
+            <td>${esc(clock(new Date(i.start)))}</td><td class="left ellipsis">${esc(i.agent)}</td><td class="left ellipsis">${esc(i.project || "–")}</td>
+            <td class="left"><span class="kind kind-${esc(i.kind)}">${i.kind === "step" ? "model" : esc(i.kind)}</span></td>
+            <td class="left ellipsis">${running ? `<b>${esc(i.name)}</b>` : esc(i.name)}${i.subagent ? ` <span class="muted">(subagent)</span>` : ""}</td>
+            <td class="left ellipsis muted">${esc(livePlace(i))}</td>
+            <td class="${late ? "tone-warn" : ""}">${late ? `<b>${esc(toolSeconds(i.seconds))}</b>` : esc(toolSeconds(i.seconds))}</td>
+            <td class="left ${tone}">${esc(text)}</td><td class="left muted small">${esc(liveSeen[i.via] || i.via)}</td></tr>`;
+    }).join("");
+    const pills = agents.length > 1 ? [["", "All agents"]].concat(agents.map((a) => [a, a])).map(([a, label]) =>
+        `<button class="pill${liveView.agent === a ? " on" : ""}" data-live-agent="${esc(a)}">${esc(label)}</button>`).join(" ") : "";
+    return `<div id="agents-live" class="card tools-card" style="margin-bottom:22px">
+        <div class="switch-row" style="margin:0"><div><div class="name">Agents Live</div><div class="muted small">Model requests and tool calls as they happen, as the agents and the MCP Proxy saw them</div></div>
+          <span class="grow"></span>${pills}
+          <button class="pill${liveView.failures ? " on" : ""}" data-live-failures>Failures only</button>
+          <button class="pill" data-live-pause>${liveView.paused ? "Resume" : "Pause"}</button></div>
+        ${rows.length ? `<div class="table-wrap"><table class="tools live"><thead><tr><th>Time</th><th class="left">Agent</th><th class="left">Project</th><th></th><th class="left">Name</th>
+          <th class="left">Where</th><th>Time taken</th><th class="left">Status</th><th class="left">Seen by</th></tr></thead><tbody>${body}</tbody></table></div>`
+          : `<p class="muted small">${liveView.failures ? "No failed or late calls lately." : "Nothing from this agent lately."}</p>`}
+        <p class="muted small">Running rows stay on top with their time ticking. Amber: past that tool's own p90 this week (10 calls or more), else past 30 s. Tap a row to open its task's trace.</p></div>`;
+}
+document.addEventListener("click", (event) => {
+    const target = event.target.closest ? event.target.closest("#agents-live button, #agents-live tr.live-link") : null;
+    if (!target) return;
+    if (target.dataset.href) { location.hash = target.dataset.href; return; }
+    if (target.dataset.liveAgent !== undefined) liveView.agent = target.dataset.liveAgent;
+    else if (target.dataset.liveFailures !== undefined) liveView.failures = !liveView.failures;
+    else if (target.dataset.livePause !== undefined) liveView.paused = liveView.paused ? null : liveView.last;
+    const box = document.getElementById("agents-live");
+    if (box) box.outerHTML = agentsLive(null);
+});
+
 // Where a task's wait went: the sentence, a strip whose parts add up to the task, who was watching, and each part
 // opening its evidence. Parts opened stay open while the page refreshes.
 const openWaits = new Set();
@@ -1065,7 +1147,7 @@ pages.task = {
         if (!page) return loading();
         const link = taskLink(arg);
         const id = link ? holding(page.sessions || [], link) : "";
-        if (id && link.trace) wantedTrace = { session: id, task: link.number };
+        if (id && link.trace) wantedTrace = { session: id, task: link.number || 0, at: link.start };
         if (id) {
             location.replace(`#/session/${encodeURIComponent(id)}`);
             return loading();
@@ -1085,6 +1167,14 @@ pages.session = {
             <span class="name" style="width:64px;flex:none">Task ${esc(t.id)}</span>
             <span class="grow muted">${esc(clock(new Date(t.start)))} · ${esc(duration(span(t)))}</span>
             <span>${t.calls} calls · ${esc(tokens(t.output))} written${t.finished ? "" : ` · <span class="tone-warn">unfinished</span>`}</span></div>`).join("");
+        // From Agents Live (no task number): the task holding that call.
+        if (wantedTrace && wantedTrace.session === s.id && !wantedTrace.task && wantedTrace.at) {
+            const at = new Date(wantedTrace.at).getTime();
+            let holding = (page.tasks || []).filter((t) => new Date(t.start).getTime() - 1000 <= at && at <= new Date(t.end).getTime() + 2000);
+            // A call still running lies past its task's last request: the last task begun before it.
+            if (!holding.length) holding = (page.tasks || []).filter((t) => new Date(t.start).getTime() - 1000 <= at);
+            if (holding.length) wantedTrace.task = holding[holding.length - 1].id;
+        }
         const wanted = (t) => wantedTrace && wantedTrace.session === s.id && wantedTrace.task === t.id;
         const waits = (page.tasks || []).filter((t) => t.breakdown)
             .sort((a, b) => b.breakdown.seconds - a.breakdown.seconds).filter((t, i) => i < 5 || wanted(t)).map((task) => waitBlock(task, s.id)).join("");

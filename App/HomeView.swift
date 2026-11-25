@@ -111,7 +111,7 @@ struct HomeView: View {
                 }.card()
             }
             NamedRequestsCard()
-            AgentActivityCard()
+            AgentsLiveCard().card()
             // This machine first, then every machine added under Other Machines, each with its network inside it.
             FleetSection(showUsage: { store.page = .usage })
         }
