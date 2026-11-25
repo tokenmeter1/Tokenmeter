@@ -39,6 +39,7 @@ enum Tests {
         toolCalls()
         waitBreakdown()
         doctorTasks()
+        pairedSplit()
         mcpRewire()
         systemFacts()
         kapitsaLog()

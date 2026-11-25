@@ -118,3 +118,43 @@ extension Tests {
                "the host's finding says what it left out: \(Doctor.toolHosts([host]).first?.evidence ?? "")")
     }
 }
+
+/// Two MCP Proxies in a row, call by call: the middle call and the slowest, split into the server and the way.
+extension Tests {
+    static func pairedSplit() {
+        let t0 = 1_800_000_000.0
+        func proxy(_ id: Int, _ start: Double, _ end: Double, on: String?, tool: String = "mcp__search__find") -> SavedReply {
+            var line = SavedReply.event("tool_call", at: t0 + end, agent: "claude", session: MCPReports.sessionKey("abc"), tool: tool, ok: true)
+            line.durationMs = (end - start) * 1000
+            line.via = "mcp-proxy"
+            line.rpc = "n:\(id)"
+            line.seenOn = on
+            return line
+        }
+        // Three calls through both proxies (the far side's clock 300 s off), one only here, one of another server.
+        let lines = [proxy(1, 0, 4, on: nil), proxy(1, 300.5, 302.5, on: "studio"),
+                     proxy(2, 10, 12, on: nil), proxy(2, 310.2, 311.8, on: "studio"),
+                     proxy(3, 20, 40, on: nil), proxy(3, 321, 324, on: "studio"),
+                     proxy(4, 50, 51, on: nil),
+                     proxy(5, 60, 70, on: nil, tool: "mcp__files__read")].sorted { $0.time < $1.time }
+        let paired = MCPTools.paired(ToolCalls.join(ToolCalls.sightings(lines)))
+        equal(paired.keys.sorted(), ["search"], "only calls both proxies timed, by server")
+        equal(paired["search"]?.count, 3, "three of them")
+        guard let split = MCPTools.PairSplit(paired["search"] ?? [], hours: 24) else { expect(false, "no split"); return }
+        equal(split.calls, 3, "counted")
+        equal(split.middle.seconds, 4, "the middle call by its whole time")
+        equal(split.middle.inServer, 2, "its time in the server")
+        equal(split.middle.onTheWay, 2, "and on the way")
+        equal(split.slowest.seconds, 20, "the slowest")
+        equal(split.slowest.onTheWay, 17, "mostly on the way")
+        let line = split.line(machine: "studio")
+        expect(line.hasPrefix("Over the last day, 3 calls timed by both MCP Proxies: the middle one took 4.0 s, 2.0 s in the server on studio and 2.0 s on the way there and back. The slowest took 20 s, at "),
+               "said as the middle and the slowest: \(line)")
+        expect(line.hasSuffix(", 17 s of it on the way."), "with the slowest's way")
+        equal(MCPTools.PairSplit([], hours: 24) == nil, true, "no calls, no split")
+        let one = MCPTools.PairSplit([MCPTools.PairedCall(whole: 27, inside: 24, end: t0)], hours: 24)?.line(machine: "bo")
+        equal(one, "Over the last day, 1 call timed by both MCP Proxies: it took 27 s, 24 s in the server on bo and 3.0 s on the way there and back.", "one call")
+        let inside = MCPTools.PairSplit([MCPTools.PairedCall(whole: 2, inside: 2.5, end: t0)], hours: 1)
+        equal(inside?.middle.onTheWay, 0, "a far side a little longer than the near one (two clocks) is no negative way")
+    }
+}

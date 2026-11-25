@@ -71,7 +71,9 @@ Where you see it:
 
 ## Two proxies, one server
 
-When the server is on another machine of the mesh, put an MCP Proxy in front of it there too (opened to other machines), and point this machine's MCP Proxy at that one. Both then time the same calls, and the Agents page and `tokenmeter tools` say how a call's time splits: so much in the server, the rest on the way there and back. Each side counts since its own service started, so the averages per call are compared.
+When the server is on another machine of the mesh, put an MCP Proxy in front of it there too (opened to other machines), and point this machine's MCP Proxy at that one. Both then time the same calls, and the Agents page and `tokenmeter tools` say how a call's time splits: so much in the server, the rest on the way there and back.
+
+Since 0.8.20 that is worked out call by call: both proxies see the same MCP session and JSON-RPC id, so each call is matched exactly, whatever each machine's clock says ([how](#one-call-however-many-saw-it)). Over the last day it gives the middle call and the slowest one: *Over the last day, 24 calls timed by both MCP Proxies: the middle one took 4.2 s, 1.8 s in the server on studio and 2.4 s on the way there and back. The slowest took 12 s, at 14:05, 9.1 s of it on the way.* This needs the server's machine to share its usage history with this one (Share Usage History on the Mesh page). Without it, the averages since each service started are compared instead, and the line says so.
 
 ## Limits
 

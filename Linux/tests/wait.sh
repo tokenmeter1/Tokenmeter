@@ -43,6 +43,7 @@ for url in $ada $bo; do until_is $url/mesh 'sorted(m["name"] for m in d["members
 now=$(python3 -c 'import time; print(int(time.time() * 1000))')
 at() { echo $((now - $1)); }
 cat > "$work/agent" <<EOF
+{"v":2,"event":"mcp_servers","agent":"test-agent","session":"s1","time":$(at 80000),"servers":[{"name":"search","host":"bo","port":18931}]}
 {"v":2,"event":"task_start","agent":"test-agent","session":"s1","time":$(at 70000)}
 {"v":2,"event":"reply","agent":"test-agent","session":"s1","time":$(at 50000),"baseUrl":"http://127.0.0.1:8080/v1","model":"m","promptTokens":4000,"outputTokens":300,"durationMs":20000,"stop":"toolUse"}
 {"v":2,"event":"tool_start","agent":"test-agent","session":"s1","time":$(at 50000),"tool":"mcp__search__find","callId":"c1"}
@@ -81,6 +82,12 @@ echo "$story" | field 'len([s for s in d["notes"] if "proxy-observed" in s])' | 
 # The proxies' lines make no session of their own.
 curl -sf "$ada/xray?days=1" | field 'sorted(s["source"] for s in d["sessions"])' | grep -q "^\['agent'\]$" || fail "the proxy's call made a session of its own"
 
+# The Agents page and `tokenmeter tools`: the server's calls split call by call, not as averages.
+until_is $ada/tools '[(s["name"], s["kind"], s["machine"], (s.get("pairs") or {}).get("calls")) for s in d["servers"]]' "[('search', 'member', 'bo', 1)]" "the paired call isn't on search's row"
+curl -sf $ada/tools | field '[s["split"] for s in d["servers"]][0]' \
+    | grep -q "^Over the last day, 1 call timed by both MCP Proxies: it took 27 s, 24 s in the server on bo and 3.0 s on the way there and back.$" \
+    || fail "the split: $(curl -sf $ada/tools | field '[s["split"] for s in d["servers"]][0]')"
+
 # The Doctor names the slowest task lately by its biggest part, with the same sentence and a link Sessions finds.
 cat > "$work/slow" <<EOF
 {"v":2,"event":"task_start","agent":"slow-agent","session":"s2","time":$(at 200000)}
@@ -107,4 +114,4 @@ held = [s for s in sessions if s["id"].startswith(link["session"] + "|") and at(
 assert link["session"] == "agent|slow-agent|s2" and link["number"] == 1 and len(held) == 1, (link, [s["id"] for s in sessions])
 PY
 
-echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, from the reporter and two MCP Proxies on two machines, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
+echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."

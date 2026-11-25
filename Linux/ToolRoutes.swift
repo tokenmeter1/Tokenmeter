@@ -54,6 +54,9 @@ final class ToolHosts {
             /// When an MCP Proxy here and one on the server's machine both timed its calls: how a call's
             /// time splits between the server and the way there and back. Empty otherwise.
             let split: String
+            /// The calls of the last day both proxies timed, matched call by call: the middle and the slowest.
+            /// Nil when none were (the other machine doesn't share its history), and `split` gives averages.
+            var pairs: MCPTools.PairSplit? = nil
         }
         struct HostedRow: Codable {
             let name: String
@@ -73,6 +76,9 @@ final class ToolHosts {
     /// What members last said about a port of theirs, by member id and port.
     private var asked: [String: (process: Process?, at: Date)] = [:]
     private var asking = false
+    /// The calls two MCP Proxies timed lately, by server (`MCPTools.paired`), worked out at most every ten seconds.
+    private var pairedHeld: (at: Date, calls: [String: [MCPTools.PairedCall]])?
+    static let pairedHours = 24.0
 
     private init() {
         hosted = (Prefs.defaults.data(forKey: Self.hostedKey)).flatMap { try? JSONDecoder().decode([Hosted].self, from: $0) } ?? []
@@ -145,6 +151,30 @@ final class ToolHosts {
         return try? JSONDecoder().decode(Process.self, from: data)
     }
 
+    /// The MCP Proxy lines of the last day, this machine's and those other machines share, joined call by call.
+    private func paired(now: Date = Date()) -> [String: [MCPTools.PairedCall]] {
+        if let held = pairedHeld, abs(now.timeIntervalSince(held.at)) < 10 { return held.calls }
+        let after = now.timeIntervalSince1970 - Self.pairedHours * 3600
+        let every = AgentHistoryStore.shared.replies
+        var first = every.count
+        while first > 0, every[first - 1].time >= after { first -= 1 }
+        var lines = every[first...].filter { $0.via != nil }
+        let fleet = FleetStore.shared
+        for peer in fleet.peers {
+            guard let history = fleet.histories[peer.address] else { continue }
+            let host = peer.report?.host ?? history.host
+            for var reply in history.agents ?? [] where reply.via != nil && reply.time >= after {
+                reply.seenOn = host
+                if let session = reply.session { reply.session = MCPReports.sessionKey(session) }
+                lines.append(reply)
+            }
+        }
+        lines.sort { $0.time < $1.time }
+        let calls = MCPTools.paired(ToolCalls.join(ToolCalls.sightings(lines)))
+        pairedHeld = (now, calls)
+        return calls
+    }
+
     // MARK: Answers
 
     func answer() -> Answer {
@@ -171,10 +201,12 @@ final class ToolHosts {
         var wanted: [(member: String, name: String, port: Int)] = []
         var hosts: [String: [String]] = [:]
         var rows: [Answer.Row] = []
+        let paired = order.contains { $0.kind == "member" && !$0.host.isEmpty } ? paired() : [:]
         for key in order.sorted(by: { ($0.name.lowercased(), $0.machine) < ($1.name.lowercased(), $1.machine) }) {
             var process: Process?
             var detail: String
             var split = ""
+            var pairs: MCPTools.PairSplit?
             let program = key.command.isEmpty ? "a program" : key.command
             switch key.kind {
             case "here":
@@ -191,13 +223,17 @@ final class ToolHosts {
                     detail = "\(program) the agent starts on \(key.machine)"
                 } else {
                     wanted.append((member, key.name, key.port))
+                    let proxies = MCPProxyStore.shared
+                    let route = proxies.routes.first { $0.host.lowercased() == key.host.lowercased() && $0.port == key.port }
+                    // Call by call where both sides' lines are here: the proxy here names the calls after its route.
+                    let names = Set([key.name, route?.name ?? ""].filter { !$0.isEmpty }.map(MCPTools.fold))
+                    pairs = MCPTools.PairSplit(names.flatMap { paired[$0] ?? [] }, hours: Self.pairedHours)
+                    if let pairs { split = pairs.line(machine: key.machine) }
                     if let known = asked["\(member):\(key.port)"] {
                         process = known.process
                         detail = "on \(key.machine) · " + (known.process.map { Self.detail($0, port: key.port) } ?? "\(key.machine) didn't answer")
-                        let proxies = MCPProxyStore.shared
-                        if let there = known.process, let calls = there.passedCalls, let seconds = there.passedSeconds,
-                           let route = proxies.routes.first(where: { $0.host.lowercased() == key.host.lowercased() && $0.port == key.port }),
-                           let own = proxies.seen[route.id] {
+                        if pairs == nil, let there = known.process, let calls = there.passedCalls, let seconds = there.passedSeconds,
+                           let route, let own = proxies.seen[route.id] {
                             split = MCPTools.split(own: (own.calls, own.seconds), there: (calls, seconds), machine: key.machine) ?? ""
                         }
                     } else {
@@ -211,7 +247,7 @@ final class ToolHosts {
                 detail = "\(key.host)\(key.port > 0 ? ":\(key.port)" : "") · outside the mesh"
             }
             rows.append(Answer.Row(name: key.name, agents: agents[key] ?? [], host: key.host, port: key.port, command: key.command,
-                                   kind: key.kind, machine: key.machine, process: process, detail: detail, split: split))
+                                   kind: key.kind, machine: key.machine, process: process, detail: detail, split: split, pairs: pairs))
         }
         refresh(wanted)
         let now = Date().timeIntervalSince1970

@@ -126,15 +126,84 @@ enum MCPTools {
 
     /// How a call's time splits when two MCP Proxies timed the same server: one on the agent's machine (`own`)
     /// and one on the server's (`there`). Both count since their own service started, so the averages are
-    /// compared, not the sums. Nil until both saw a call.
+    /// compared, not the sums. Nil until both saw a call. What is said when no call of either side's history was
+    /// matched call by call (`PairSplit`).
     static func split(own: (calls: Int, seconds: Double), there: (calls: Int, seconds: Double), machine: String) -> String? {
         guard own.calls > 0, there.calls > 0, own.seconds > 0 else { return nil }
         let whole = own.seconds / Double(own.calls)
         let inside = min(whole, there.seconds / Double(there.calls))
-        func short(_ seconds: Double) -> String {
-            seconds < 1 ? String(format: "%.0f ms", seconds * 1000) : seconds < 10 ? String(format: "%.1f s", seconds) : String(format: "%.0f s", seconds)
+        return "A call takes \(short(whole)) on average since each service started: \(short(inside)) in the server on \(machine), \(short(whole - inside)) on the way there and back."
+    }
+
+    static func short(_ seconds: Double) -> String {
+        seconds < 1 ? String(format: "%.0f ms", seconds * 1000) : seconds < 10 ? String(format: "%.1f s", seconds) : String(format: "%.0f s", seconds)
+    }
+
+    /// One call both MCP Proxies timed, matched call by call (`ToolCalls`): its time at the proxy on the agent's
+    /// side, its time at the one on the server's machine, and when it ended, in seconds since 1970 on this
+    /// machine's clock.
+    struct PairedCall: Equatable, Sendable {
+        var whole: Double
+        var inside: Double
+        var end: Double
+        var onTheWay: Double { max(0, whole - inside) }
+    }
+
+    /// The calls of one server that two MCP Proxies timed lately: the middle call (by its whole time) and the
+    /// slowest, each split into the server and the way there and back.
+    struct PairSplit: Codable, Equatable, Sendable {
+        struct Call: Codable, Equatable, Sendable {
+            var seconds: Double
+            var inServer: Double
+            var onTheWay: Double
+            var end: Date
         }
-        return "A call takes \(short(whole)) on average: \(short(inside)) in the server on \(machine), \(short(whole - inside)) on the way there and back."
+        var calls: Int
+        /// The hours looked back over.
+        var hours: Double
+        var middle: Call
+        var slowest: Call
+
+        init?(_ paired: [PairedCall], hours: Double) {
+            let sorted = paired.filter { $0.whole > 0 }.sorted { $0.whole != $1.whole ? $0.whole < $1.whole : $0.end < $1.end }
+            guard let last = sorted.last else { return nil }
+            func call(_ paired: PairedCall) -> Call {
+                let inside = min(paired.whole, paired.inside)
+                return Call(seconds: paired.whole, inServer: inside, onTheWay: paired.whole - inside, end: Date(timeIntervalSince1970: paired.end))
+            }
+            calls = sorted.count
+            self.hours = hours
+            middle = call(sorted[(sorted.count - 1) / 2])
+            slowest = call(last)
+        }
+
+        /// "Over the last day, 24 calls timed by both MCP Proxies: the middle one took 4.2 s, 1.8 s in the server
+        /// on studio and 2.4 s on the way there and back. The slowest took 12 s, at 14:05, 9.1 s of it on the way."
+        func line(machine: String) -> String {
+            let span = hours >= 24 ? "the last day" : hours == 1 ? "the last hour" : "the last \(Int(hours)) hours"
+            var text = calls == 1
+                ? "Over \(span), 1 call timed by both MCP Proxies: it took \(MCPTools.short(middle.seconds)), "
+                : "Over \(span), \(calls) calls timed by both MCP Proxies: the middle one took \(MCPTools.short(middle.seconds)), "
+            text += "\(MCPTools.short(middle.inServer)) in the server on \(machine) and \(MCPTools.short(middle.onTheWay)) on the way there and back."
+            if calls > 1, slowest.seconds > middle.seconds {
+                let clock = DateFormatter()
+                clock.dateFormat = "HH:mm"
+                text += " The slowest took \(MCPTools.short(slowest.seconds)), at \(clock.string(from: slowest.end)), \(MCPTools.short(slowest.onTheWay)) of it on the way."
+            }
+            return text
+        }
+    }
+
+    /// The calls two MCP Proxies timed, by the folded name of the server as the proxy on the agent's side calls
+    /// it: those whose near side is this machine's and whose far side came from another machine's history.
+    static func paired(_ calls: [ToolCalls.Call]) -> [String: [PairedCall]] {
+        var found: [String: [PairedCall]] = [:]
+        for call in calls {
+            guard let near = call.near, near.seenOn.isEmpty, let whole = near.seconds, let end = near.end,
+                  let inside = call.far?.seconds, let server = split(tool: near.tool, servers: [])?.server else { continue }
+            found[fold(server), default: []].append(PairedCall(whole: whole, inside: inside, end: end))
+        }
+        return found
     }
 
     static func loopback(_ host: String) -> Bool {
