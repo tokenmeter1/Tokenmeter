@@ -126,6 +126,7 @@ enum Tests {
         xRay()
         drills()
         receipts()
+        tokenFlows()
         taskCompare()
         lab()
         labRemote()

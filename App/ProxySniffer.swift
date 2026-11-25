@@ -10,6 +10,11 @@ struct ProxySniffer {
     private(set) var prompt = 0
     private(set) var cached = 0
     private(set) var output = 0
+    /// Of the output, the tokens the model spent thinking, where the usage block says (OpenAI-style
+    /// `completion_tokens_details.reasoning_tokens`, Responses' `output_tokens_details.reasoning_tokens`).
+    private(set) var reasoning: Int?
+    /// Prompt tokens written into the provider's cache this request (Anthropic's `cache_creation_input_tokens`).
+    private(set) var cacheWritten: Int?
     /// The engine's own times for the request, in milliseconds, where its reply carries them: llama.cpp's
     /// `timings` (prompt and generation) and Ollama's native durations (loading, prompt and generation).
     private(set) var prefillMs: Double?
@@ -124,6 +129,11 @@ struct ProxySniffer {
                 }
             }
             if let value = JSONValue.int(usage["completion_tokens"]) ?? JSONValue.int(usage["output_tokens"]) { output = max(output, value) }
+            if let value = JSONValue.int(JSONValue.at(usage, "completion_tokens_details.reasoning_tokens"))
+                ?? JSONValue.int(JSONValue.at(usage, "output_tokens_details.reasoning_tokens")) {
+                reasoning = max(reasoning ?? 0, value)
+            }
+            if let value = JSONValue.int(usage["cache_creation_input_tokens"]), value > 0 { cacheWritten = max(cacheWritten ?? 0, value) }
         }
         // Ollama's native API: prompt_eval_count and eval_count on the last line.
         if let value = JSONValue.int(json["eval_count"]) { output = max(output, value) }

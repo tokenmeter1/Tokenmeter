@@ -53,6 +53,9 @@ struct SavedReply: Codable, Equatable {
     var askChars: Int?
     /// A proxy's call: its JSON-RPC id. See `ToolCalls`.
     var rpc: String?
+    /// Of the output, the tokens spent thinking, and prompt tokens written into the cache, as the agent said.
+    var reasoning: Int?
+    var cacheWritten: Int?
     /// Set when read from another machine's shared history: that machine's name, whose clock the times are on.
     /// Never saved.
     var seenOn: String?
@@ -63,7 +66,7 @@ struct SavedReply: Codable, Equatable {
              tool = "tl", callId = "ci", ok, attempt = "at", tokensBefore = "tb", tokensAfter = "ta",
              machine = "mc", via = "vi", bytesIn = "bi", bytesOut = "bo", rpc = "rp", seenOn = "on",
              longestGapMs = "lg", gapAtMs = "lga", askChars = "ac",
-             firstMs = "fm", backMs = "bk", rttMs = "rt"
+             firstMs = "fm", backMs = "bk", rttMs = "rt", reasoning = "rs", cacheWritten = "cw"
     }
 
     var isReply: Bool { kind == nil }
@@ -95,6 +98,8 @@ struct SavedReply: Codable, Equatable {
                   error: report.error.isEmpty ? nil : String(report.error.prefix(200)))
         longestGapMs = report.longestGapMs
         gapAtMs = report.gapAtMs
+        reasoning = report.reasoning
+        cacheWritten = report.cacheWritten
         if !report.event.isRequest {
             server = ""
             model = ""

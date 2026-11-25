@@ -171,6 +171,7 @@ class Hooks(unittest.TestCase):
         reply = lines[2]
         self.assertEqual(reply["baseUrl"], "http://127.0.0.1:8000/v1", "the session's provider, from its rollout")
         self.assertEqual((reply["promptTokens"], reply["cachedTokens"], reply["outputTokens"]), (9000, 8000, 300))
+        self.assertEqual(reply["reasoningTokens"], 100, "the thinking part of the output")
         self.assertIn("durationMs", reply)
         self.assertEqual(lines[3]["attempt"], 1)
         self.assertEqual((lines[5]["stop"], lines[5]["error"]), ("error", "connection refused"))
@@ -218,6 +219,8 @@ class Hooks(unittest.TestCase):
         self.assertEqual(reply["baseUrl"], "http://localhost:11434")
         self.assertEqual((reply["promptTokens"], reply["cachedTokens"], reply["outputTokens"], reply["durationMs"]),
                          (7000, 6000, 99, 3100), "a usage record, not the message's own output count")
+        self.assertEqual(reply["reasoningTokens"], 9)
+        self.assertNotIn("cacheWriteTokens", reply, "none written")
 
     def test_copilot_install(self):
         self.assertEqual(self.run_script("install", "copilot-cli").returncode, 0)

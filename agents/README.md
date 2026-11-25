@@ -139,6 +139,8 @@ agent does around its requests, for the Sessions page (see [Events around reques
 | `promptTokens` | reply | Every prompt token, cached ones included. |
 | `cachedTokens` | reply | How many prompt tokens came from the prompt cache. |
 | `outputTokens` | reply | Tokens written, reasoning included. |
+| `reasoningTokens` | reply | Of `outputTokens`, the tokens spent thinking. Optional (OpenCode, Codex and Copilot CLI send it from 0.8.39). Sessions splits a task's output into thinking, answer and tool calls with it. |
+| `cacheWriteTokens` | reply | Of `promptTokens`, the tokens written into the provider's prompt cache. Optional. |
 | `durationMs` | reply | The whole request, in milliseconds. Optional. |
 | `ttftMs` | reply | The wait for the first token, in milliseconds. Optional. |
 | `longestGapMs` | reply | The longest quiet stretch between two streamed pieces as the agent saw them, in milliseconds. Optional (pi and oh-my-pi send it from 0.8.24). Tokenmeter shows it beside the Engine Proxy's heartbeat of the same reply, as reporter-confirmed. |

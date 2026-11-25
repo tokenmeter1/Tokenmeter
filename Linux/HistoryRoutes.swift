@@ -61,6 +61,16 @@ extension TokenmeterService {
             }
             return historyEncoded(similar)
         }
+        // Where one task's tokens went: what went in, how it was read, what came out and what was thrown away.
+        endpoint.route("GET", "/xray/tokens") { request in
+            guard let id = request.value("id"), let number = request.value("task").flatMap(Int.init),
+                  let story = XRaySource.story(MachineScope(request.value("machine")), id: id),
+                  let task = story.tasks.first(where: { $0.id == number }) else {
+                return .text("No task has that session id and number. Pick one from GET /xray/session.\n", code: 404)
+            }
+            guard let flow = task.tokens else { return .text("No model call in that task gave token counts.\n", code: 404) }
+            return historyEncoded(flow)
+        }
         endpoint.route("GET", "/performance/compare") { request in
             func date(_ key: String) -> Date? {
                 request.value(key).flatMap(Double.init).flatMap { $0.isFinite ? Date(timeIntervalSince1970: $0) : nil }
