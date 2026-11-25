@@ -81,6 +81,8 @@ enum XRay {
         var retries: Int
         /// Where its time went: the sentence, the strip and the evidence (see WaitBreakdown.swift).
         var breakdown: Breakdown? = nil
+        /// Turns, retries, tokens, bytes and energy, each with its evidence (see TaskReceipt.swift).
+        var receipt: Receipt? = nil
         var seconds: Double { max(0, end.timeIntervalSince(start)) }
     }
 
@@ -458,12 +460,29 @@ enum XRay {
     struct Power {
         var minutes: [MachineSample]
         var idle: Double
+        /// What the machine's meter covers (`MachineSample.meter`), "" when it didn't say.
+        var meter: String = ""
 
         init?(_ history: MachineHistory?) {
             let minutes = (history?.minutes ?? []).filter { $0.watts != nil }
             guard minutes.count >= 10, let idle = Stats.percentile(minutes.compactMap(\.watts), 0.1) else { return nil }
             self.minutes = minutes
             self.idle = idle
+            var meters: [String: Int] = [:]
+            for meter in minutes.suffix(60).compactMap(\.meter) { meters[meter, default: 0] += 1 }
+            meter = meters.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key ?? ""
+        }
+
+        init(minutes: [MachineSample], idle: Double, meter: String = "") {
+            self.minutes = minutes
+            self.idle = idle
+            self.meter = meter
+        }
+
+        /// Watt-hours above idle over several spans, each second once; nil when none could be told.
+        func energy(spans: [(Date, Date)]) -> Double? {
+            let values = XRay.merged(spans).compactMap { energy(from: $0.0, to: $0.1) }
+            return values.isEmpty ? nil : values.reduce(0, +)
         }
 
         /// Watt-hours above idle from `start` to `end`, from the minutes around it.
@@ -603,6 +622,10 @@ enum XRay {
             let inside = joinedTools.filter { $0.start >= task.start.timeIntervalSince1970 - 1 && $0.start <= task.end.timeIntervalSince1970 + 1 }
             tasks[index].breakdown = breakdown(start: task.start, end: task.end, calls: calls, tools: inside, gaps: gaps,
                                                agent: group.name, source: group.source, reported: toolsReported)
+            let receipt = receipt(start: task.start, end: task.end, calls: calls, tools: inside, marks: marks, power: power, machine: machine)
+            tasks[index].receipt = receipt
+            // Helpers that ran at once share the machine's watts: the task's energy counts each second once.
+            if power != nil { tasks[index].energyWh = receipt.energy.first?.wattHours }
         }
 
         // Each gap counts once, by what it was: a tool, you, or no telling. Reported tool runs are the tool time.
@@ -614,7 +637,7 @@ enum XRay {
         for call in calls where !models.contains(call.model) { models.append(call.model) }
         var servers: [String] = []
         for call in calls where !servers.contains(call.server) { servers.append(call.server) }
-        let energies = calls.compactMap(\.energyWh)
+        let sessionEnergy = power?.energy(spans: calls.filter { $0.evidence != .unknown && $0.end > $0.start }.map { ($0.start, $0.end) })
         let session = Session(
             id: group.id, source: group.source, name: group.name, project: group.project, servers: servers, models: models,
             start: ([calls.first?.start] + [toolRuns.map(\.start).min()]).compactMap { $0 }.min() ?? .distantPast,
@@ -625,7 +648,7 @@ enum XRay {
             otherSeconds: otherSeconds, prompt: calls.map(\.prompt).reduce(0, +), cached: calls.map(\.cached).reduce(0, +),
             output: calls.map(\.output).reduce(0, +), peakContext: calls.map(\.prompt).max() ?? 0, compactions: compactions,
             retries: retries, errors: calls.filter(failed).count, switches: switches,
-            energyWh: energies.isEmpty ? nil : energies.reduce(0, +), evidence: calls.map(\.evidence).max() ?? .unknown,
+            energyWh: sessionEnergy, evidence: calls.map(\.evidence).max() ?? .unknown,
             toolsMeasured: !toolRuns.isEmpty, tasksReported: !reported.tasks.isEmpty)
         var runs = toolRuns
         var toolServers: [MCPTools.ServerTotal] = []
@@ -792,7 +815,7 @@ enum XRay {
             notes.append("Some requests have no timing, only when they ended; they are drawn as an instant.")
         }
         if let power {
-            notes.append(String(format: "Energy is the whole machine's draw above its idle %.0f W while the model ran, not this program's alone. Tool time isn't counted.", power.idle))
+            notes.append(String(format: "Energy is what the machine's meter (%@) drew above its idle %.0f W while the model ran, each second once, not this program's alone and not the whole machine. Tool time isn't counted.", meterLabel(power.meter), power.idle))
         } else {
             notes.append("No energy: that machine's power history isn't here.")
         }

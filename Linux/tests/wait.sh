@@ -77,6 +77,12 @@ echo "$story" | field 'float(sum(p["seconds"] for p in d["tasks"][0]["breakdown"
 echo "$story" | field '[p["evidence"][0] for p in d["tasks"][0]["breakdown"]["parts"] if p["key"] == "server"][0]' \
     | grep -q "MCP Proxy on bo 24 s (in the server), 300 B sent, 52.0 KB back" || fail "the server's part has no evidence"
 echo "$story" | field 'd["tasks"][0]["breakdown"]["watching"]' | grep -q "^Seen by test-agent's reporter, the MCP Proxy here and the MCP Proxy on bo.$" || fail "who was watching"
+# The receipt under the sentence: turns, tokens the tool's answer added, and the bytes the proxy saw.
+receipt='{l["key"]: l["text"] for l in d["tasks"][0]["receipt"]["lines"]}'
+echo "$story" | field "$receipt[\"turns\"]" | grep -q "^2 model requests, 1 tool call$" || fail "the receipt's turns: $(echo "$story" | field "$receipt")"
+echo "$story" | field "$receipt[\"toolAnswers\"]" | grep -q "^about 100 tokens added to the context (inferred)$" || fail "the receipt's tool answers"
+echo "$story" | field "$receipt[\"bytes\"]" | grep -q "^300 B sent, 52.0 KB back in 1 call (proxy-observed)$" || fail "the receipt's tool bytes"
+echo "$story" | field '[l["evidence"][0] for l in d["tasks"][0]["receipt"]["lines"] if l["key"] == "bytes"][0]' | grep -q "mcp__search__find" || fail "the bytes line has no evidence"
 echo "$story" | field '[len(d["tools"]), d["tools"][0]["seenBy"]]' | grep -q "^\[1, \['reporter-confirmed', 'proxy-observed'\]\]$" || fail "the call wasn't told once"
 echo "$story" | field 'len([s for s in d["notes"] if "proxy-observed" in s])' | grep -q "^1$" || fail "how it is known"
 # The proxies' lines make no session of their own.
@@ -114,4 +120,4 @@ held = [s for s in sessions if s["id"].startswith(link["session"] + "|") and at(
 assert link["session"] == "agent|slow-agent|s2" and link["number"] == 1 and len(held) == 1, (link, [s["id"] for s in sessions])
 PY
 
-echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
+echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes), from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."

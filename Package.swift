@@ -101,7 +101,7 @@ let sources = [
     "App/RoomEvents.swift",
     "App/RoomRecorder.swift",
     "App/Requests.swift",
-    "App/SessionXRay.swift",
+    "App/SessionXRay.swift", "App/TaskReceipt.swift",
     "App/SGLangEngine.swift",
     "App/SharedHistory.swift",
     "App/SplashEngine.swift",

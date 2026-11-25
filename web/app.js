@@ -393,7 +393,21 @@ function waitBlock(task) {
         <div><b>Task ${esc(task.id)}</b> · ${esc(clock(new Date(task.start)))}. ${esc(wait.sentence)}</div>
         <div class="wait-strip">${strip}</div>
         <div class="wait-parts">${parts}</div>
-        <div class="muted small">${esc(wait.watching + (wait.missing ? " " + wait.missing : ""))}</div></div>`;
+        <div class="muted small">${esc(wait.watching + (wait.missing ? " " + wait.missing : ""))}</div>${receiptBlock(task)}</div>`;
+}
+
+// The task's receipt: turns, retries, time on failed attempts, what ran alongside, tokens, tool bytes and energy by
+// meter, each line opening the rows it was worked out from.
+function receiptBlock(task) {
+    const lines = (task.receipt && task.receipt.lines) || [];
+    if (!lines.length) return "";
+    return `<div class="receipt">${lines.map((line, index) => {
+        const key = `${task.id}:r:${line.key}:${index}`;
+        const head = `<b>${esc(line.label)}</b> ${esc(line.text)}`;
+        if (!(line.evidence || []).length) return `<div class="small">${head}</div>`;
+        return `<details class="wait-part" data-wait="${esc(key)}"${openWaits.has(key) ? " open" : ""}><summary class="small">${head}</summary>
+            ${line.evidence.map((row) => `<div class="muted small">${esc(row)}</div>`).join("")}</details>`;
+    }).join("")}</div>`;
 }
 
 // A task the Doctor linked to ({ session, start, end, number }): the session it falls in, opened in its place.

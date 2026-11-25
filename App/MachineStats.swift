@@ -487,6 +487,9 @@ struct MachineSample: Codable, Equatable {
     var throttled: Double?
     /// Processor use (0 to 100) by everything but the inference servers, where their processes are known.
     var otherCPU: Double?
+    /// What `watts` covers: "chip" (a Mac's CPU, GPU and Neural Engine), "cpu+gpu" (CPU packages and GPU cards),
+    /// "gpu" or "cpu" (only those could be read); nil from a Tokenmeter that didn't say.
+    var meter: String? = nil
 
     init(time: Date, cpu: Double? = nil, gpu: Double? = nil, memory: Double? = nil, watts: Double? = nil, cpuWatts: Double? = nil,
          gpuWatts: Double? = nil, cpuTemp: Double? = nil, gpuTemp: Double? = nil, read: Double? = nil, write: Double? = nil,
@@ -513,6 +516,18 @@ struct MachineSample: Codable, Equatable {
                   received: stats.network?.receivedMBs, sent: stats.network?.sentMBs, tps: tps, requests: requests,
                   pressure: stats.memory.pressure > 0 ? Double(stats.memory.pressure) : nil, swap: stats.memory.swapUsedGB,
                   throttled: throttled, otherCPU: otherCPU)
+        meter = Self.meter(stats.power)
+    }
+
+    /// What a power reading covers (see `meter`).
+    static func meter(_ power: MachineStats.Power?) -> String? {
+        guard let power, power.watts > 0 else { return nil }
+        #if os(macOS)
+        return "chip"
+        #else
+        let cpu = (power.cpu ?? 0) > 0, gpu = (power.gpu ?? 0) > 0
+        return cpu && gpu ? "cpu+gpu" : cpu ? "cpu" : gpu ? "gpu" : nil
+        #endif
     }
 
     /// One sample standing for several, at `time`: the mean of each figure the samples have.
@@ -521,11 +536,16 @@ struct MachineSample: Codable, Equatable {
             let values = samples.compactMap(value).filter(\.isFinite)
             return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
         }
-        return MachineSample(time: time, cpu: mean(\.cpu), gpu: mean(\.gpu), memory: mean(\.memory), watts: mean(\.watts),
+        var sample = MachineSample(time: time, cpu: mean(\.cpu), gpu: mean(\.gpu), memory: mean(\.memory), watts: mean(\.watts),
                              cpuWatts: mean(\.cpuWatts), gpuWatts: mean(\.gpuWatts), cpuTemp: mean(\.cpuTemp), gpuTemp: mean(\.gpuTemp),
                              read: mean(\.read), write: mean(\.write), received: mean(\.received), sent: mean(\.sent),
                              tps: mean(\.tps), requests: mean(\.requests), pressure: mean(\.pressure), swap: mean(\.swap),
                              throttled: mean(\.throttled), otherCPU: mean(\.otherCPU))
+        // The meter most of them had.
+        var meters: [String: Int] = [:]
+        for meter in samples.compactMap(\.meter) { meters[meter, default: 0] += 1 }
+        sample.meter = meters.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key
+        return sample
     }
 }
 

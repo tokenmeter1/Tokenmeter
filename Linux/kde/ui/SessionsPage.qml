@@ -512,6 +512,29 @@ Flickable {
                             width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                             text: waitRow.wait.watching + (waitRow.wait.missing ? " " + waitRow.wait.missing : "")
                         }
+                        // The receipt: turns, retries, time on failed attempts, what ran alongside, tokens, tool bytes and
+                        // energy by meter, each line opening the rows it was worked out from.
+                        Repeater {
+                            model: waitRow.task.receipt ? waitRow.task.receipt.lines : []
+                            Column {
+                                id: receiptLine
+                                readonly property string lineKey: waitRow.task.id + ":r:" + modelData.key + ":" + index
+                                readonly property bool opens: modelData.evidence.length > 0
+                                width: parent.width; spacing: 2
+                                Label {
+                                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                                    font.underline: receiptLine.opens && lineLink.hovered
+                                    text: "<b>" + modelData.label + "</b>  " + modelData.text + (receiptLine.opens ? (page.openPart === receiptLine.lineKey ? "  ▾" : "  ›") : "")
+                                    textFormat: Text.StyledText
+                                    HoverHandler { id: lineLink; enabled: receiptLine.opens; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { enabled: receiptLine.opens; onTapped: page.openPart = page.openPart === receiptLine.lineKey ? "" : receiptLine.lineKey }
+                                }
+                                Repeater {
+                                    model: page.openPart === receiptLine.lineKey ? modelData.evidence : []
+                                    Label { x: 12; width: receiptLine.width - 12; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.8); text: modelData }
+                                }
+                            }
+                        }
                         Rectangle {
                             readonly property var part: waitRow.wait.parts.filter(function (p) { return page.openPart === waitRow.task.id + ":" + p.key })[0]
                             visible: part !== undefined
