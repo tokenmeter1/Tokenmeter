@@ -276,6 +276,10 @@ jobs:
         # A stand-in server streams through the Engine Proxy: one answer freezes mid-way, one waits to start, one
         # is cut off, one is given up on. Each request keeps its first content, its quiet stretch and its end.
         run: sh Linux/tests/stream.sh .build/release/tokenmeter
+      - name: Workload test
+        # A stretch with a chat and a nightly batch, sent again by the Tuning Lab to a stand-in llama.cpp server with
+        # synthetic text: the chat turn by turn, the batch capped at two at once, twenty times faster than it ran.
+        run: sh Linux/tests/workload.sh .build/release/tokenmeter
       - name: The idle service stays within its budget
         # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
         # The stand-in engines of the steps above are stopped first: with them it has work to do.

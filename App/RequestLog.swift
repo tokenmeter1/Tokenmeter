@@ -183,8 +183,22 @@ final class RequestLogStore: ObservableObject {
     func add(_ row: LoggedRequest) {
         guard row.prompt + row.output > 0 else { return }
         // The Tuning Lab's requests would move the typical speeds the Performance page compares against.
-        guard !TuningLab.shared.excludes(server: row.server) else { return }
+        guard let yours = TuningLab.shared.yours(.log, server: row.server, requests: row.requests, prompt: row.prompt, cached: row.cached,
+                                                 output: row.output, at: row.date) else { return }
         var row = row
+        if yours.mixed {
+            // A row of totals that had lab requests in it: yours are what is left, and its times mixed the lab's in.
+            row.requests = max(1, yours.requests)
+            row.prompt = yours.prompt
+            row.cached = yours.cached
+            row.output = yours.output
+            row.prefillMs = nil
+            row.decodeMs = nil
+            row.firstTokenMs = nil
+            row.tokensPerSecond = nil
+            row.totalMs = nil
+            row.queueMs = nil
+        }
         if row.outsideBy == nil, let index = outside.firstIndex(where: { $0.matches(row) }) {
             row.join(outside.remove(at: index))
         }
@@ -219,8 +233,8 @@ final class RequestLogStore: ObservableObject {
     /// is one (now or within `OutsideTiming.window` seconds); kept as a row of its own when no engine logs that
     /// server.
     func addOutside(_ timing: OutsideTiming) {
+        // A proxy or an agent timed it, so it was yours: the lab sends straight to the engine.
         guard timing.prompt + timing.output > 0 || timing.totalMs != nil else { return }
-        guard !TuningLab.shared.excludes(server: timing.server) else { return }
         if let index = unsaved.lastIndex(where: { timing.matches($0) }) {
             let original = unsaved[index]
             var row = original

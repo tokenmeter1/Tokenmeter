@@ -269,10 +269,12 @@ final class UsageStore: ObservableObject {
     /// agent report said it was. `fromLedger` marks usage the ledger records itself, for servers no engine counts.
     func record(prompt: Int, cached: Int, output: Int, model: String, client: String, server: String,
                 requests: Int = 1, on date: Date = Date(), fromLedger: Bool = false) {
-        let prompt = max(0, prompt), output = max(0, output), cached = min(max(0, cached), prompt)
+        var prompt = max(0, prompt), output = max(0, output), cached = min(max(0, cached), prompt), requests = requests
         guard prompt + output > 0 else { return }
-        // The Tuning Lab's own requests aren't use.
-        guard !TuningLab.shared.excludes(server: server) else { return }
+        // The Tuning Lab's own requests aren't use: what an engine counted of them is taken out.
+        guard let yours = TuningLab.shared.yours(.usage, server: server, requests: requests, prompt: prompt, cached: cached, output: output,
+                                                 at: date) else { return }
+        (requests, prompt, cached, output) = (yours.requests, yours.prompt, yours.cached, yours.output)
         let key = Self.dayFormat.string(from: date)
         let client = client.isEmpty || client == "—" ? DayUsage.unidentified : client
         let hour = Calendar.current.component(.hour, from: date)
