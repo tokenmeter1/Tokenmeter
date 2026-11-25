@@ -111,4 +111,59 @@ assert "the Engine Proxy" in task["watching"], task["watching"]
 assert any("(proxy-observed)" in line and "quiet 3." in line for line in model["evidence"]), model["evidence"]
 print("Sessions: " + sentence)
 PY
-echo "stream heartbeat: told on each request, and in Sessions as waiting to start, writing and frozen"
+# Watch live (the token waterfall): an answer's pieces while it streams, held in memory only, the text for this
+# machine's own programs alone, and nothing of it on disk.
+curl -sf -m 5 $url/live/streams | grep -q '"on":false' || fail "Watch live wasn't off at first"
+code=$(curl -s -o /dev/null -w '%{http_code}' -m 5 -X POST $url/live/watch -H 'X-Forwarded-For: 10.0.0.9' -d '{"on":true}')
+[ "$code" = 403 ] || fail "another machine could switch Watch live on ($code)"
+curl -sf -m 5 -X POST $url/live/watch -d '{"on":true,"text":true}' | grep -q '"on":true' || fail "Watch live didn't switch on"
+( sleep 1; curl -s -N -m 20 http://127.0.0.1:18961/v1/chat/completions -H 'Content-Type: application/json' \
+    -d '{"model":"stream-model","stream":true,"messages":[{"role":"user","content":"secret"}]}' >/dev/null ) &
+pids="$pids $!"
+python3 - "$url" <<'PY' || fail "Watch live didn't show the answer as it streamed"
+import json, sys, time, urllib.request
+url = sys.argv[1]
+def get(path, headers={}):
+    return json.load(urllib.request.urlopen(urllib.request.Request(url + path, headers=headers), timeout=30))
+seq, pieces, polls, stream = None, [], 0, None
+deadline = time.time() + 20
+while time.time() < deadline:
+    answer = get("/live/streams?wait=5" + ("" if seq is None else "&since=%d" % seq))
+    seq = answer["seq"]
+    for s in answer["streams"]:
+        if s["model"] != "stream-model":
+            continue
+        assert s["from"] == len(pieces), ("only what is new", s["from"], len(pieces))
+        if s["pieces"]:
+            polls += 1
+        pieces += s["pieces"]
+        stream = s
+    if stream and stream.get("end"):
+        break
+assert stream and stream["end"] == "done", stream
+assert polls >= 2, ("pieces came while it streamed, not only at the end", polls)
+kinds = [p[1] for p in pieces]
+assert kinds == ["t"] + ["a"] * 5 + ["x"], kinds
+text = "".join(p[3] for p in pieces if len(p) > 3)
+assert "quokka7731-4" in text and "read_file" in text, text
+assert stream["prompt"] == 12 and stream["output"] == 9 and stream["firstMs"] > 0, stream
+assert all(p[0] >= stream["firstMs"] for p in pieces), "ticks on the request's clock"
+# A program on this machine behind a proxy, as another machine would be, is refused.
+try:
+    get("/live/streams", {"X-Forwarded-For": "10.0.0.9"})
+    sys.exit("another machine read the streams")
+except urllib.error.HTTPError as error:
+    assert error.code == 403, error.code
+print("Watch live: %d pieces as they streamed (%d polls), thinking, answer and a tool call, text on this machine only" % (len(pieces), polls))
+PY
+curl -sf -m 5 -X POST $url/live/watch -d '{"on":true,"text":false}' >/dev/null
+python3 - "$url" <<'PY' || fail "the text stayed after Show text was switched off"
+import json, sys, urllib.request
+answer = json.load(urllib.request.urlopen(sys.argv[1] + "/live/streams", timeout=10))
+assert answer["textShown"] is False and all(len(p) == 3 for s in answer["streams"] for p in s["pieces"]), answer
+PY
+curl -sf -m 5 -X POST $url/live/watch -d '{"on":false}' | grep -q '"streams":\[\]' || fail "switching off didn't forget the streams"
+sleep 2
+if grep -rl quokka7731 "$work" 2>/dev/null; then fail "the answer's text reached the disk"; fi
+echo "Watch live: off forgets, and no piece of the answer's text was written anywhere"
+echo "stream heartbeat: told on each request, and in Sessions as waiting to start, writing and frozen; Watch live in memory only"
