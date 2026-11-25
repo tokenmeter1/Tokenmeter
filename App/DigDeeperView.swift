@@ -192,6 +192,9 @@ struct DigReportView: View {
                 Text(summary).font(.sized(.caption)).foregroundStyle(.secondary)
             }
             Text(report.headline).font(.sized(.title3)).fixedSize(horizontal: false, vertical: true)
+            if let note = report.streamNote {
+                Text(note).font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
+            }
             timeline
             if report.lanes.count >= 2 { machineLanes }
             causes

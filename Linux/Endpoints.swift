@@ -1008,6 +1008,8 @@ extension TokenmeterService {
         let cacheSavedSeconds: Double?
         let wattHours: Double
         let tokensPerWattHour: Double?
+        /// How the answers through an Engine Proxy streamed (since 0.8.23).
+        let streams: StreamSummary?
 
         /// `scope` is whose requests to count: every machine's that shares its history, this one's, or one other's.
         @MainActor init(range: UsageRange, scope: MachineScope, server: String?) {
@@ -1041,6 +1043,7 @@ extension TokenmeterService {
             cacheSavedSeconds = analysis.cacheSavedSeconds
             wattHours = analysis.wattHours
             tokensPerWattHour = analysis.tokensPerWattHour
+            streams = analysis.streams
         }
     }
 
