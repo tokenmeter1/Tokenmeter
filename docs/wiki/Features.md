@@ -44,7 +44,7 @@ Each open step has a button that goes there, the next one lit, and Gizmo says wh
 - **More on a card, where the engine measures it:** time to first token (typical and slow), queue wait, average prompt speed, batch size, draft acceptance, preemptions, peak context, how requests ended, and the engine's own memory and heat warnings.
 - **Recent requests** (Kapitsa): prompt, cache, time to first token, read and write speed, finish reason and the client that sent it.
 - **Named requests:** the requests the [proxy](Proxy-Mode.md) and [coding agents](Coding-Agents.md) put a name to.
-- **Agents Live** (since 0.8.51, Mac, KDE and the web dashboard; replaces the Coding Agents card): the tool calls and model requests your [coding agents](Coding-Agents.md) are running now, on top with their time ticking, then the latest that ended. A tool call shows from the moment the agent's reporter or the [MCP Proxy](MCP-Proxy.md) saw it asked. A call running longer than that tool's p90 this week (with 10 calls or more), else longer than 30 s, turns amber. Each row says where it ran (the MCP server, the agent's own, or the model's server), how it ended (failed, ok, or for a model request how many tools it asked for and its first token), and who saw it; a call both the reporter and the MCP Proxy saw is shown once. Pick one agent, show only failed and late calls, or pause the list to read it. Click a row to open its task's [Trace](#trace) on the Sessions page. `GET /agents/live` answers the same; it is kept in memory only.
+- **Agents Live** (since 0.8.53, Mac, KDE and the web dashboard; replaces the Coding Agents card): the tool calls and model requests your [coding agents](Coding-Agents.md) are running now, on top with their time ticking, then the latest that ended. A tool call shows from the moment the agent's reporter or the [MCP Proxy](MCP-Proxy.md) saw it asked. A call running longer than that tool's p90 this week (with 10 calls or more), else longer than 30 s, turns amber. Each row says where it ran (the MCP server, the agent's own, or the model's server), how it ended (failed, ok, or for a model request how many tools it asked for and its first token), and who saw it; a call both the reporter and the MCP Proxy saw is shown once. Pick one agent, show only failed and late calls, or pause the list to read it. Click a row to open its task's [Trace](#trace) on the Sessions page. `GET /agents/live` answers the same; it is kept in memory only.
 - **Other machines:** a card for each machine added in Settings, with its GPU, memory, speed and servers. Its servers get cards in the grid with a badge naming the machine, and its saved engines join the Engines list, marked as remote and read-only. See [Engines](Engines.md#showing-a-whole-other-machine).
 - **System:** available memory, memory pressure and swap, and the Network card: what each network card carries now, the round trip and jitter to each machine Tokenmeter called in the last minute, and what a prefill helper on this machine sends. All of it comes from traffic already flowing; Tokenmeter never sends anything only to measure the network. A server's **Reaction** is its typical answer time with the round trip taken off.
 
@@ -97,6 +97,7 @@ The Doctor is a card on each machine's Servers page: a set of plain rules over t
 
 - **Fold:** − in the card's header folds it to one line with the count of findings, and + opens it again. The fold is remembered per machine.
 - **Test in Tuning Lab:** beside a finding that a server setting can fix (memory, a queue, the context, the prompt cache, a draft model, a slowdown). It opens the [Tuning Lab](#tuning-lab) on that server with the setting to change already picked.
+- **A batch slowed your chats:** when a chat's first tokens were at least twice as slow (and 2 s or more) while a batch ran on the same server as without it, in the last hour. **Test a Workload Like This** opens the [workload test](#workload-tests) on that stretch, with the slots question ready.
 - **Explain:** with a model running, pick a server and press Explain to have that model put the findings into plain words. Only the findings and the machine's chip and memory are sent, to the server you pick, and only when you press the button. The request counts in that server's usage like any other, and the answer says it is the model's reading of the figures and can be wrong.
 - **Dig Deeper:** opens [Dig Deeper](#dig-deeper) for this machine (a sheet on the Mac, a page on Linux).
 
@@ -199,7 +200,7 @@ A tool goes under the step that asked for it by the call ids the reply named: th
 
 ### Tools across sessions
 
-Since 0.8.51 the Sessions page has a **Tools** view next to the sessions list (Mac, KDE and the web dashboard). It shows every tool your coding agents called over the last day, week or 30 days, for all agents or just one. Tools are grouped by the MCP server they run on, with the agent's own tools last. For each tool it shows:
+Since 0.8.53 the Sessions page has a **Tools** view next to the sessions list (Mac, KDE and the web dashboard). It shows every tool your coding agents called over the last day, week or 30 days, for all agents or just one. Tools are grouped by the MCP server they run on, with the agent's own tools last. For each tool it shows:
 
 - how many calls, and how many worked;
 - the median and p90 time;
@@ -293,6 +294,20 @@ A batch test you run against one of your servers, on Mac and Linux, so you can c
 - **Markers:** every run drops a marker on the Performance history ("Lab run: Context Size 32768 → 65536"), so your real traffic before and after the change can be compared there too.
 
 Runs are kept in `lab-runs.json` (the latest 200), and the latest 50 are shared with connected machines along with the usage history. The lab's own requests are kept out of Usage, Gizmo and the Performance history.
+
+
+### Workload tests
+
+A batch test measures a server on the lab's own load. A **workload test** measures it on yours: a stretch picked on the Machine Room replay (see [A stretch](#a-stretch)), or the one the Doctor's **A batch slowed your chats** links to, sent again to a server with synthetic text. It keeps when each request came (the gaps between a conversation's turns, the batch's arrivals), each request's prompt and answer size, how much of each prompt the engine had cached, and how many ran at once. It never sends your text and never runs a tool again: a tool's time is only a pause before the next turn.
+
+- **Before it starts:** the lab shows what it would send, lane by lane (up to 30 minutes and 2,000 requests; longer stretches are cut, and prompts larger than the server's context are cut to fit, both said), pick the server to send to, and **What It Can't Reproduce**, first the things that matter most for this stretch. Cache reuse is always on that list: the engine then held your real prefixes. Each conversation here grows a synthetic prefix of the recorded sizes so the engine can reuse it, and the result says how close the reuse came.
+- **At most at once:** for a batch lane, cap how many of its requests the lab sends together, like giving the batch fewer parallel slots without restarting the server.
+- **Running:** the lab waits for two quiet minutes on the server first (up to 15), then sends chats turn by turn and batches as they arrived. It stops as soon as two requests of your own reach the server, or when more than a fifth of its requests fail. The lab counts its own tokens apart, so they never show in Usage, Gizmo or Performance.
+- **Against the stretch:** each run says, lane by lane, how many were sent, the first-token times and how long the batch took, beside what the stretch had, and a table of how close it came (requests, most at once, cached share per lane, prompt tokens): close or off.
+- **Would Fewer Slots Protect the Chats?** runs the stretch twice, as the server is now and then with each batch capped (half its most at once where no cap is set), compares the two and answers Yes, No or Partly: what the chats' slowest first tokens did and what the batch paid. Fewer parallel slots on the server itself would do much the same for every client, not only the lab's.
+- **Compare:** pick two runs; each figure says better or worse, with warnings when the model, server or plan differ.
+
+Workload tests are kept in `lab-workloads.json` (the latest 50). The web dashboard shows them read only (see [Viewers](Mesh.md#viewers-phones-tablets-and-browsers)).
 
 ## Gizmo
 
@@ -415,6 +430,10 @@ The marks above the track are moments worth going back to: amber where a queue f
 The room is recorded while Tokenmeter runs, whether the page is open or not, and kept for 14 days; the bar covers the last day of it. The part of the track before the recording starts is dim, and a moment when Tokenmeter wasn't running says so and draws nothing, never the last thing it knew. A replayed figure is the one the engine reported then, so a figure it didn't report is still a dash with the reason.
 
 If a machine you added shares its usage history, the replay shows it from its own recording of the last day, not just from what this machine saw of it. So the stretch before you added it, or a stretch when Tokenmeter wasn't running here, is there too. Each machine sends what it recorded when it next answers, then only what is new. In a moment this machine didn't record, its own buildings are greyed out, since nothing here was watching them, and the line beside the bar says whose recording it is. A moment no machine recorded still draws nothing.
+
+### A stretch
+
+**Pick a Stretch**, beside the bar, then drag over part of the last day (up to 24 hours) to see where its requests and tasks spent their time. The **Picked Stretch** card under the room splits it into lanes: each coding agent's session, each client of the Engine Proxy, or a server's requests when nothing names who sent them, marked chat or batch from how its requests came (a batch sends many at once or back to back without a person between them). Each lane says how many requests it sent, the most at once, its first-token times (middle and slowest 5%), and how each request was timed: measured by the Engine Proxy or a reporter, timed from the engine's log, or only inferred from the readings. Under the lanes, the stretch's slowest tasks with the [Where the Wait Went](#where-the-wait-went) strip and **Open the Task**, and how busy the engines were, recorded against rebuilt from the requests, with a line when the two don't agree. **Test a Workload Like This** sends the stretch again from the [Tuning Lab](#workload-tests).
 
 ### Your own layout
 

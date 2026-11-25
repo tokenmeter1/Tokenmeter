@@ -45,6 +45,18 @@ struct StretchCardView: View {
             RoundedRectangle(cornerRadius: 2).fill(RoomColors.amber).frame(width: 9, height: 9)
             Text("Picked Stretch").font(.system(size: TextLook.pt(14), weight: .bold)).foregroundStyle(RoomColors.ink)
             Spacer(minLength: 0)
+            if let window, window.count > 0 {
+                Button("Test a Workload Like This") {
+                    AppStore.shared.workloadAsked = window.from...window.to
+                    AppStore.shared.page = .lab
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: TextLook.pt(12), weight: .semibold))
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(RoomColors.amber, in: RoundedRectangle(cornerRadius: 7))
+                .foregroundStyle(RoomColors.color("#0B111E"))
+                .help("Send this stretch again to a server with synthetic text, in the Tuning Lab: when each request came, its size, what ran at once. Your text and tools are never sent.")
+            }
             Button("Close", action: close)
                 .buttonStyle(.plain)
                 .font(.system(size: TextLook.pt(12)))

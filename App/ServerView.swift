@@ -962,7 +962,14 @@ private struct DoctorCard: View {
                         .controlSize(.small)
                         .help("The task on the Sessions page: where its wait went, part by part, and each call it made.")
                     }
-                    if finding.lab != nil {
+                    if let stretch = finding.stretch {
+                        Button("Test a Workload Like This") {
+                            AppStore.shared.workloadAsked = stretch.from...max(stretch.from, stretch.to)
+                            AppStore.shared.page = .lab
+                        }
+                        .controlSize(.small)
+                        .help("Send the stretch again in the Tuning Lab with synthetic text, as it is and with the batch capped, and see whether the chats get faster.")
+                    } else if finding.lab != nil {
                         Button("Test in Tuning Lab") {
                             TuningLab.shared.asked = finding
                             AppStore.shared.page = .lab

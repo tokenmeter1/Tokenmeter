@@ -42,6 +42,8 @@ Flickable {
         statedValue = ""
         preview = null
     }
+    // From the Machine Room: a picked stretch to send again ("Test a Workload Like This").
+    function askWorkload(from, to) { workloads.setUp(from, to); load() }
     function settingTitle(key) {
         var all = lab ? lab.stated || [] : []
         for (var i = 0; i < all.length; i++) if (all[i][0] === key) return all[i][1]
@@ -400,6 +402,15 @@ Flickable {
                     text: "Temperature 0 and fixed answer lengths. The lab's requests are kept out of Usage, Gizmo and the Performance history. It measures speed and energy only, not how good the answers are."
                 }
             }
+        }
+
+        WorkloadSection {
+            id: workloads
+            Layout.fillWidth: true
+            backend: page.backend
+            lab: page.lab
+            tones: page.tones
+            onChanged: page.load()
         }
 
         Card {

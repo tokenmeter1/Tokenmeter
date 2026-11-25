@@ -472,7 +472,9 @@ enum Stretch {
 /// Where a picked stretch's sessions, requests and recording come from: every machine this one can see.
 @MainActor
 enum StretchSource {
-    static func window(from: Date, to: Date, now: Date = Date()) -> Stretch.Window {
+    /// `frames: false` leaves out the replay's recording (the busy counts it would check against): for the Doctor,
+    /// which asks every two minutes and needs only the lanes.
+    static func window(from: Date, to: Date, now: Date = Date(), frames: Bool = true) -> Stretch.Window {
         let to = min(to, now), from = max(min(from, to.addingTimeInterval(-1)), to.addingTimeInterval(-Stretch.longest))
         let replies = FleetStore.shared.agentReplies(.all), rows = FleetStore.shared.requests(.all)
         let start = from.timeIntervalSince1970, end = to.timeIntervalSince1970
@@ -485,7 +487,8 @@ enum StretchSource {
             let places = ToolServerStore.shared.places(agent: group.name, agentMachine: agentMachine, address: nil)
             return (group, XRay.story(group, places: places))
         }
-        return Stretch.window(from: from, to: to, sessions: sessions, rows: rows.filter { $0.time >= start - 3600 && $0.time <= end + 60 },
-                              frames: RoomReplayStore.shared.frames(now: now))
+        let near = rows.filter { $0.time >= start - 3600 && $0.time <= end + 60 }
+        guard frames else { return Stretch.window(from: from, to: to, sessions: sessions, rows: near, frames: [RoomFrame]()) }
+        return Stretch.window(from: from, to: to, sessions: sessions, rows: near, frames: RoomReplayStore.shared.frames(now: now))
     }
 }

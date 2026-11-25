@@ -79,6 +79,9 @@ final class AppStore: ObservableObject {
     @Published var connectAgentAsked = false
     /// A task the Doctor linked to: the Sessions page opens its session, then clears it.
     @Published var taskAsked: DoctorFinding.TaskLink?
+    /// A stretch picked on the Machine Room's replay to send again ("Test a Workload Like This"): the Tuning Lab sets
+    /// a workload test up for it, and clears it once started or cancelled.
+    @Published var workloadAsked: ClosedRange<Date>?
     /// The part of Settings to scroll to once it opens ("alerts", "machines"…, see SettingsIndex); nil once there.
     @Published var settingsPart: String?
     /// Bumped when Welcome is closed or brought back, so it is read again at once.

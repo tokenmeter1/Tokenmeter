@@ -30,6 +30,7 @@ struct LabView: View {
         PageScaffold(title: "Tuning Lab",
                      subtitle: "The same batch of requests every time, so you can change one thing on your server, run it again and see what it did. Tokenmeter never changes the server itself.") {
             testCard(state).card()
+            WorkloadSectionView(state: state)
             if state.progress == nil, let choice = state.servers.first(where: { $0.id == server }) ?? state.servers.first {
                 if !choice.suggestions.isEmpty { suggestionsCard(choice).card() }
                 if runs.contains(where: { $0.machine == nil && $0.server == choice.server }) { profilesCard(choice, state: state).card() }
