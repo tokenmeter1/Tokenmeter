@@ -42,6 +42,7 @@ let sources = [
     "App/DigDeeper.swift",
     "App/Confidence.swift",
     "App/Evidence.swift",
+    "App/StreamBeat.swift",
     "App/Facility.swift",
     "App/Insights.swift", "App/Changes.swift", "App/Forecasts.swift", "App/Visibility.swift", "App/Topology.swift",
     "App/Fleet.swift",

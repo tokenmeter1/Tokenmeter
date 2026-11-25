@@ -26,10 +26,22 @@ The Engine Proxy has no key of its own, so anyone who can reach the port can sen
 - **Which app sent the request**, from its `User-Agent`, or an `X-Title` or `X-Client-Name` header. Usage's **By Client** then names it instead of "Unidentified".
 - **Time to first token and writing speed**, under **Named Requests** on the Monitor.
 - **Token counts** from the answer's usage block, which become Usage for servers that report none.
+- **How the answer streamed** (since 0.8.21): when the first content came (a piece with text, thinking or a tool call; an empty opening piece doesn't count), when the visible answer started after any thinking, the longest quiet stretch and where it fell, how many stalls there were, and how the request ended: completed, cancelled by the client, engine error, cut off with no finish, or timed out. See [Stream heartbeat](#stream-heartbeat).
 
 Tokens are never counted twice: when the engine counts them already, the Engine Proxy only adds the client's name. A streamed answer without a usage block (a client that doesn't ask for `stream_options.include_usage`) is counted by its streamed pieces, close to its output tokens; its prompt isn't known.
 
 Nothing of the requests or answers is stored, and an Engine Proxy answers this computer only until you open it as above.
+
+## Stream heartbeat
+
+A fast engine can still deliver a frustrating stream. For every streamed answer the Engine Proxy keeps a small heartbeat, so "waited six seconds to start" reads differently from "started at once, then froze for six seconds".
+
+- **Proxy-observed.** Every figure is what the proxy saw pass. A piece (one SSE event or NDJSON line) is not a token, and handing a piece to the client is not proof the client got it. The proxy can see one thing of the client: how long it took to take the bytes, shown as "the client stopped reading" when that is a second or more.
+- **Stalls.** A quiet stretch counts as a stall when it is longer than 2 s and ten times the stream's usual time between pieces, so a server that sends several tokens per piece on a steady beat doesn't look frozen.
+- **First token.** Since 0.8.21 the proxy's time to first token is the first piece with content, not the first byte: servers such as vLLM and llama.cpp send an empty opening piece at once, which made a slow start look quick. A marker on the History graphs says when this changed.
+- **Given-up requests.** A request the client cancelled, or that failed, is kept with how it ended but stays out of writing and reading speeds.
+
+Each heartbeat is kept on its request (Dig Deeper's `GET /dig/request` returns it as `stream`) and shared with connected machines along with the rest of the request history. Nothing extra is sent anywhere: it only times the traffic your clients already send.
 
 ## Tip: name your scripts
 

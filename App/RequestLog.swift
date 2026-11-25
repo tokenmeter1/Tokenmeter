@@ -48,12 +48,14 @@ struct LoggedRequest: Codable, Equatable {
     var outsideBy: String?
     var outsideFirstTokenMs: Double?
     var outsideTotalMs: Double?
+    /// The answer's heartbeat as the Engine Proxy saw it pass: first content, quiet stretches, how it ended.
+    var stream: StreamBeat?
 
     enum CodingKeys: String, CodingKey {
         case time = "t", server = "s", engine = "e", model = "m", client = "c", requests = "n", prompt = "p",
              cached = "k", output = "o", prefillMs = "pf", decodeMs = "dc", firstTokenMs = "ft",
              tokensPerSecond = "tps", finish = "f", acceptance = "a", toolCalls = "tc", perRequest = "pr", totalMs = "tt",
-             queueMs = "q", loadMs = "ld", session = "ss", outsideBy = "ob", outsideFirstTokenMs = "oft", outsideTotalMs = "ot"
+             queueMs = "q", loadMs = "ld", session = "ss", outsideBy = "ob", outsideFirstTokenMs = "oft", outsideTotalMs = "ot", stream = "sb"
     }
 
     /// A row for requests an engine reported as totals.
@@ -91,6 +93,8 @@ struct LoggedRequest: Codable, Equatable {
 
     /// Tokens written per second: the engine's figure, else the reply over the time spent writing it.
     var writeSpeed: Double? {
+        // A request the client gave up on, or that failed, wrote only part of its answer: not a speed.
+        if stream?.countsForSpeed == false { return nil }
         if let tokensPerSecond, tokensPerSecond > 0 { return tokensPerSecond }
         guard let decodeMs, decodeMs > 0, output > 0 else { return nil }
         return Double(output) * 1000 / decodeMs
@@ -98,7 +102,7 @@ struct LoggedRequest: Codable, Equatable {
 
     /// Prompt tokens read per second, leaving out the ones the cache already held.
     var readSpeed: Double? {
-        guard let prefillMs, prefillMs > 0, prompt > cached else { return nil }
+        guard stream?.countsForSpeed != false, let prefillMs, prefillMs > 0, prompt > cached else { return nil }
         return Double(prompt - cached) * 1000 / prefillMs
     }
 
@@ -244,6 +248,7 @@ final class RequestLogStore: ObservableObject {
             if let index = rows.indices.suffix(200).last(where: { timing.sameRequest(as: rows[$0]) }) {
                 if rows[index].client == nil, timing.by != "proxy" { rows[index].client = timing.by }
                 if rows[index].session == nil { rows[index].session = timing.session }
+                if let beat = timing.stream { rows[index].stream = beat }
                 if let unsavedIndex = unsaved.lastIndex(where: { timing.sameRequest(as: $0) }) { unsaved[unsavedIndex] = rows[index] }
                 continue
             }

@@ -124,6 +124,8 @@ enum DigDeeper {
         var neighbours: [Neighbour]
         /// One sentence that leads the page.
         var headline: String
+        /// The answer's heartbeat as the Engine Proxy saw it pass, when it went through one (proxy-observed).
+        var stream: StreamBeat?
     }
 
     /// One request in the list to pick from.
@@ -354,7 +356,8 @@ enum DigDeeper {
         var report = Report(id: id(of: row), time: row.date, server: row.server, engine: row.engine, model: row.model,
                             client: row.client, session: row.session, requests: row.requests, prompt: row.prompt,
                             cached: row.cached, output: row.output, trace: trace, typical: typical, causes: [],
-                            ruledOut: [], cantTell: [], machine: input.machineName, lanes: [], neighbours: [], headline: "")
+                            ruledOut: [], cantTell: [], machine: input.machineName, lanes: [], neighbours: [], headline: "",
+                            stream: row.stream)
 
         // Who else was working: requests whose span overlaps this one's, on this machine.
         report.neighbours = neighbours(of: row, start: start, in: input.rows)
