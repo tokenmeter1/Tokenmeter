@@ -27,7 +27,8 @@ nav .nav-foot { margin-top: auto; color: var(--faint); font-size: 12px; padding:
 
 @media (max-width: 720px) {
   #app { display: block; }
-  main { padding: 20px 16px calc(88px + env(safe-area-inset-bottom)); }
+  /* As a home-screen app the page runs under the status bar (black-translucent), so it starts below it. */
+  main { padding: calc(20px + env(safe-area-inset-top)) 16px calc(88px + env(safe-area-inset-bottom)); }
   nav { position: fixed; bottom: 0; left: 0; right: 0; top: auto; width: auto; height: auto; flex-direction: row; justify-content: space-around;
         border-right: 0; border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); z-index: 5; }
   nav .brand, nav .nav-foot { display: none; }
@@ -109,6 +110,8 @@ nav a { position: relative; }
 .btn { display: inline-block; margin-top: 18px; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: var(--violet); color: white; font-weight: 650; cursor: pointer; }
 .btn:disabled { opacity: .5; cursor: default; }
 .problem { color: var(--red); margin-top: 12px; }
+.signin .tip { margin: 16px 0 0; }
 
+body.offline #app { padding-top: 38px; }
 #banner { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding: 8px 16px calc(8px); padding-top: calc(8px + env(safe-area-inset-top));
           background: #3a2a10; color: var(--amber); font-size: 13px; text-align: center; }

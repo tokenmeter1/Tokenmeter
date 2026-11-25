@@ -28,10 +28,24 @@ enum WebRoutes {
         // The Machine Room's painters, the same files the KDE app draws with.
         endpoint.route("GET", "/view/campus.js") { _ in file(WebSources.campus, type: "text/javascript; charset=utf-8") }
         endpoint.route("GET", "/view/inside.js") { _ in file(WebSources.inside, type: "text/javascript; charset=utf-8") }
+        // What makes it an app on a phone's home screen: the manifest, the icons and the service worker that keeps
+        // the dashboard's files for when the mesh can't be reached (web/sw.js).
+        endpoint.route("GET", "/view/manifest.webmanifest") { _ in file(WebSources.manifest, type: "application/manifest+json") }
+        endpoint.route("GET", "/view/sw.js") { _ in file(WebSources.serviceWorker, type: "text/javascript; charset=utf-8") }
+        for (size, icon) in Self.icons {
+            endpoint.route("GET", "/view/icons/icon-\(size).png") { _ in file(icon, type: "image/png") }
+        }
     }
 
+    /// The home-screen icons by their size in pixels.
+    static let icons = [(180, WebSources.icon180), (192, WebSources.icon192), (512, WebSources.icon512)]
+
     static func file(_ text: String, type: String) -> LocalResponse {
-        var response = LocalResponse(code: 200, type: type, body: Data(text.utf8))
+        file(Data(text.utf8), type: type)
+    }
+
+    static func file(_ data: Data, type: String) -> LocalResponse {
+        var response = LocalResponse(code: 200, type: type, body: data)
         response.headers.merge(headers) { _, new in new }
         return response
     }

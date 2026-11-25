@@ -1,0 +1,16 @@
+{
+  "name": "Tokenmeter",
+  "short_name": "Tokenmeter",
+  "description": "What your inference machines are doing, read only.",
+  "id": "/view/",
+  "start_url": "/view/",
+  "scope": "/view/",
+  "display": "standalone",
+  "background_color": "#101522",
+  "theme_color": "#101522",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

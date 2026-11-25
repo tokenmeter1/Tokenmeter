@@ -7,12 +7,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tokenmeter">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Tokenmeter</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <!-- Tokenmeter's web dashboard: read only. Served by every Tokenmeter service at /view/ (Linux/WebRoutes.swift);
-     the files are web/index.html, web/style.css and web/app.js, embedded by scripts/embed-web.sh. -->
+     the files are under web/ (the page, style.css, app.js, the home-screen app's manifest.webmanifest, sw.js and
+     icons/), embedded by scripts/embed-web.sh. -->
 <div id="app">
   <nav id="nav" hidden>
     <div class="brand"><span class="mark"></span>Tokenmeter</div>
