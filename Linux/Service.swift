@@ -263,6 +263,7 @@ enum TokenmeterService {
         registerFeatureRoutes()
         registerMonitorRoutes()
         registerServerRoutes()
+        registerDrillRoutes()
         registerHistoryRoutes()
         registerLabRoutes()
         WebRoutes.start()

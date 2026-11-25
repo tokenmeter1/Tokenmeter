@@ -56,6 +56,12 @@ endpoint is open to the network other machines can read `/`, `/status`, `/metric
 | `GET`, `POST /gizmo` | The Gizmo page, and its actions (`open`, `close`, `seen`, `wear`, `preset`, `recalibrate`, `humor`, `notify`, `reset`) |
 | `GET /room` | The Machine Room: every server as a room (desks, requests waiting, tokens flowing) with the Doctor's top finding |
 | `GET /room/campus` | The Machine Room page: the campus scene, each building's drawer and inside (`insides`), the Activity lanes (`lanes`), the Topology lens (`topology`), the Performance lens's panels (`measures`), the live feed, the replay bar's track and marks (`timeline`) the service's clock and whether the campus was arranged by hand (`arranged`). `?at=<seconds since 1970>` answers with the room as it was recorded at that moment, with `replay` saying which moment and whether anything was recorded |
+| `GET /drills` | Gizmo's incident drills: each one's number, title, question and the three verdicts. A drill is a slow agent task recorded on made-up machines; nothing of it reaches this machine's own pages |
+| `GET /drill?id=` | One drill's question, hints and recording span, never its answer |
+| `GET /drill/room/campus?id=&at=` | The drill's Machine Room at a moment of its recording (its moment when `at` is left out), shaped like `GET /room/campus`, with `drill` set for the drill bar |
+| `GET /drill/xray?id=`, `GET /drill/xray/session?id=` | The drill's sessions, and its slow task's session with the wait strip, shaped like `GET /xray` and `GET /xray/session` |
+| `GET /drill/reveal?id=&verdict=&pin=` | The answer for a verdict (`model`, `tool` or `unseen`) and the figure pinned (its anchor): right or not, the figures that prove it, the red herring, the Doctor's finding then |
+| `GET /drill/check?id=` | Whether every figure the drill rests on is still there and still says what it did (`solvable`), for the tests |
 | `POST /room/layout` | The Machine Room's own layout: `{"move": id, "onto": id}` makes two connected machines, or two buildings on one machine, trade places (add `at` when the page shows a recorded moment), and `{"reset": true}` puts the campus back as the Monitor lists it |
 
 The rewards, missions, proxy, alerts and analysis are the Mac app's own code (`App/Gizmo*.swift`, `App/Proxy.swift`,

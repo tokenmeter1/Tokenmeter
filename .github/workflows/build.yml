@@ -16,6 +16,8 @@ jobs:
         run: scripts/embed-agents.sh && git diff --exit-code App/AgentReporterSources.swift App/ServiceInstallerSources.swift
       - name: The web dashboard is embedded as it is in the repository
         run: scripts/embed-web.sh && git diff --exit-code Linux/WebSources.swift
+      - name: The drills are embedded as they are in the repository
+        run: scripts/embed-drills.sh && git diff --exit-code App/DrillSources.swift
       - name: Compile
         run: |
           mkdir -p build
@@ -254,6 +256,10 @@ jobs:
         # A stand-in ntfy server: a topic set in Settings, Send a Test arriving with the token and the machine's
         # name, a refused topic said in words, the token never read back, and the network changing none of it.
         run: sh Linux/tests/phone-alerts.sh .build/release/tokenmeter
+      - name: Gizmo's incident drills
+        # Each drill answered from its own recording, marked as a drill, kept off this machine's pages, and still
+        # solvable: every figure that proves it and its red herring are where they were.
+        run: sh Linux/tests/drills.sh .build/release/tokenmeter
       - name: MCP servers and tool hosts
         # Two services in one mesh: an agent's server list, each server on its machine, the process behind a
         # port on the other machine, and a session's tool time by server.
