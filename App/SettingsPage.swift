@@ -288,6 +288,7 @@ struct AlertSettings: View {
                 Text("Tokenmeter sends a notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held. macOS asks for permission the first time.")
             }
             .id("alerts")
+            PhoneAlertSettings().id("phone")
         }.formStyle(.grouped).scrollContentBackground(.hidden)
         .modifier(RevealsSettingsPart(.alerts))
     }
@@ -298,6 +299,65 @@ struct AlertSettings: View {
             value.wrappedValue = on
             if on { AlertCenter.requestPermission() }
         })
+    }
+}
+
+/// Alerts › On Your Phone: the ntfy topic each alert also goes to (App/PhoneAlerts.swift). The service sends them;
+/// it reads the same settings.
+struct PhoneAlertSettings: View {
+    @AppStorage(PhoneAlerts.urlKey, store: Prefs.defaults) private var address = ""
+    @AppStorage(PhoneAlerts.tokenKey, store: Prefs.defaults) private var token = ""
+    @State private var typed = ""
+    @State private var said: String?
+    @State private var wrong = false
+    @State private var sending = false
+
+    var body: some View {
+        Section {
+            HStack {
+                TextField("Topic", text: $typed, prompt: Text("https://ntfy.sh/your-topic"))
+                    .onSubmit(save)
+                Button("New Private Topic") {
+                    typed = PhoneAlerts.newTopic()
+                    save()
+                }
+            }
+            SecureField("Access Token", text: $token, prompt: Text("Only for a ntfy server of your own"))
+            HStack {
+                Button(sending ? "Sending…" : "Send a Test", action: test).disabled(address.isEmpty || sending)
+                if let said {
+                    Text(said).font(.sized(.caption)).foregroundStyle(wrong ? Color.red : Color.secondary)
+                }
+            }
+        } header: {
+            Text("On Your Phone")
+        } footer: {
+            Text("Each alert above also goes to a ntfy topic, and the ntfy app on an iPhone or Android phone shows it, with a link to the web dashboard. Subscribe to the same topic in the app. A topic on ntfy.sh can be read by anyone who knows its name, so New Private Topic makes one nobody will guess; a ntfy server of your own can ask for an access token instead. Leave it empty to send nothing.")
+        }
+        .onAppear { typed = address }
+    }
+
+    /// Keeps the topic when it is one ntfy takes (or empty), and says why not otherwise.
+    private func save() {
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.isEmpty || PhoneAlerts.target(text) != nil else {
+            said = "That isn't a topic's address: a server, then a topic of letters, digits, - and _."
+            wrong = true
+            return
+        }
+        address = text
+        said = nil
+    }
+
+    private func test() {
+        save()
+        sending = true
+        Task { @MainActor in
+            let problem = await PhoneAlerts.test()
+            sending = false
+            wrong = problem != nil
+            said = problem ?? "Sent. It should be on the phone now."
+        }
     }
 }
 

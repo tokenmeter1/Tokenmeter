@@ -286,6 +286,17 @@ extension TokenmeterService {
             for key in AlertCenter.Key.allCases {
                 if let on = fields[key.rawValue] as? Bool { Prefs.defaults.set(on, forKey: key.rawValue) }
             }
+            // The phone's ntfy topic (empty takes it away) and its access token; a token is never read back.
+            if let address = fields[PhoneAlerts.urlKey] as? String {
+                let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard address.isEmpty || PhoneAlerts.target(address) != nil else {
+                    return .text("That isn't a ntfy topic's address. It looks like https://ntfy.sh/your-topic: a server, then a topic of letters, digits, - and _.\n", code: 400)
+                }
+                Prefs.defaults.set(address, forKey: PhoneAlerts.urlKey)
+            }
+            if let token = fields[PhoneAlerts.tokenKey] as? String {
+                Prefs.defaults.set(token.trimmingCharacters(in: .whitespacesAndNewlines), forKey: PhoneAlerts.tokenKey)
+            }
             Prefs.defaults.synchronize()
             if let on = fields["shareStatus"] as? Bool { setSharing(on) }
             if let days = JSONValue.int(fields["machineHistoryDays"]) { MachineHistoryLength.set(days) }
@@ -303,6 +314,18 @@ extension TokenmeterService {
             }
             return json(SettingsAnswer())
         }
+        // Settings › Alerts › On Your Phone: sends a test alert to the ntfy topic now. The answer ({"sending": true})
+        // comes at once; what ntfy said shows in `GET /settings` as alertNtfyStatus a moment later.
+        endpoint.route("POST", "/alerts/test") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard PhoneAlerts.target(Prefs.defaults.string(forKey: PhoneAlerts.urlKey) ?? "") != nil else {
+                return .text("Set the topic's address first, such as https://ntfy.sh/your-topic.\n", code: 400)
+            }
+            Task { @MainActor in _ = await PhoneAlerts.test() }
+            return json(["sending": true])
+        }
+        // A new private topic on ntfy.sh to fill in (nothing is sent).
+        endpoint.route("GET", "/alerts/new-topic") { _ in json(["address": PhoneAlerts.newTopic()]) }
 
         // Welcome: what Tokenmeter is for and its five steps (see SetupChecklist). The window passes `login=1` or `login=0`
         // when it knows better than the files whether the service starts at login (it asks systemd itself).
@@ -617,6 +640,11 @@ extension TokenmeterService {
         let alertServerDown: Bool, alertMemoryPressure: Bool, alertSwapGrowth: Bool
         let alertTooHot: Bool, alertDiskFull: Bool, alertMachineOffline: Bool
         let alertInsights: Bool, alertForecasts: Bool
+        /// The phone's ntfy topic ("" when none), whether an access token is set (it is never sent back), and what
+        /// happened to the last alert sent there.
+        let alertNtfyURL: String
+        let alertNtfyTokenSet: Bool
+        let alertNtfyStatus: String?
         /// False where `notify-send` isn't installed: alerts then only reach the service's journal.
         let notifications: Bool
         /// Whether other machines can read the status endpoint, and whether that was set on the command line
@@ -650,6 +678,9 @@ extension TokenmeterService {
             alertMachineOffline = options.machineOffline
             alertInsights = Prefs.defaults.bool(forKey: AlertCenter.Key.insights.rawValue)
             alertForecasts = Prefs.defaults.bool(forKey: AlertCenter.Key.forecasts.rawValue)
+            alertNtfyURL = Prefs.defaults.string(forKey: PhoneAlerts.urlKey) ?? ""
+            alertNtfyTokenSet = !(Prefs.defaults.string(forKey: PhoneAlerts.tokenKey) ?? "").isEmpty
+            alertNtfyStatus = PhoneAlerts.status
             notifications = DesktopNotification.available
             shareStatus = TokenmeterService.sharing
             shareHistory = SharedHistory.isShared

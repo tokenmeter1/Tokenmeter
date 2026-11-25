@@ -250,6 +250,10 @@ jobs:
         # Two services in one mesh: a code shown on one, a phone pairing with it, what a viewer may read signed and
         # with a cookie and what it may not, the viewer known on the other member, wrong codes, and removing it.
         run: sh Linux/tests/viewer.sh .build/release/tokenmeter
+      - name: Alerts on a phone
+        # A stand-in ntfy server: a topic set in Settings, Send a Test arriving with the token and the machine's
+        # name, a refused topic said in words, the token never read back, and the network changing none of it.
+        run: sh Linux/tests/phone-alerts.sh .build/release/tokenmeter
       - name: MCP servers and tool hosts
         # Two services in one mesh: an agent's server list, each server on its machine, the process behind a
         # port on the other machine, and a session's tool time by server.

@@ -4,7 +4,8 @@ import UserNotifications
 #endif
 
 /// Watches the monitor and posts a notification when a server stops, memory pressure turns critical or
-/// swap grows while a model is working. Each alert is switched on in Settings; all are off until then.
+/// swap grows while a model is working. Each alert is switched on in Settings; all are off until then. With a
+/// ntfy topic set, each also goes to the phone (`PhoneAlerts`).
 @MainActor
 final class AlertCenter {
     static let shared = AlertCenter()
@@ -56,14 +57,14 @@ final class AlertCenter {
         guard options.any else { rules = AlertRules(); return }
         let alerts = rules.check(servers: EngineMonitor.shared.servers, pressure: SystemMemory.pressure(),
                                  availableGB: SystemMemory.availableGB(), swapGB: SystemMemory.swapUsedGB(), options: options)
-        for alert in alerts { post(alert) }
+        for alert in alerts { deliver(alert) }
         let name = StatusReport.machineName
         var machines = [AlertRules.Machine(id: "here", name: name, online: true, stats: MachineMonitor.shared.current)]
         for peer in FleetStore.shared.peers {
             machines.append(AlertRules.Machine(id: peer.address, name: peer.report?.host ?? peer.address, online: peer.isOnline,
                                                stats: peer.report?.machine))
         }
-        for alert in rules.check(machines: machines, options: options) { post(alert) }
+        for alert in rules.check(machines: machines, options: options) { deliver(alert) }
     }
 
     /// New findings and trusted forecasts, each said once.
@@ -82,9 +83,15 @@ final class AlertCenter {
                                        sensitivity: .current, notified: notified, findings: findings, predictions: predictions)
         for alert in alerts {
             notified.insert(alert.id)
-            post(alert)
+            deliver(alert)
         }
         if notified.count > 500 { notified = Set(insights.map(\.id) + forecasts.map(\.id)) }
+    }
+
+    /// An alert on this desktop, and on the phone when a ntfy topic is set (`PhoneAlerts`).
+    private func deliver(_ alert: MonitorAlert) {
+        post(alert)
+        PhoneAlerts.send(alert)
     }
 
     #if canImport(UserNotifications) && !TOKENMETER_SERVICE

@@ -168,6 +168,13 @@ enum TokenmeterService {
         statusServer = server
         print("Tokenmeter is watching this machine. Status: http://\(sharing ? StatusReport.machineName : "127.0.0.1"):\(port)/status")
         EngineMonitor.shared.start()
+        // A phone alert's link opens the web dashboard: on HTTPS when `tailscale serve` gives it, else by this
+        // machine's Tailscale name (an address at home wouldn't open away from it); no link without Tailscale.
+        PhoneAlerts.dashboard = {
+            guard let tailscale = TailscaleSelf.cached() else { return nil }
+            if let https = tailscale.served[port] { return https + "/view/#/insights" }
+            return tailscale.name.map { "http://\($0):\(port)/view/#/insights" }
+        }
         AlertCenter.shared.start()
         ProxyStore.shared.start()
         MCPProxyStore.shared.start()

@@ -1,11 +1,11 @@
 {
-  "version": "0.8.16", "platform": "linux-x86_64",
+  "version": "0.8.17", "platform": "linux-x86_64",
   "check": "daily", "source": "both", "action": "download", "lastCheck": 1795480000,
-  "state": "downloaded", "available": "0.8.16", "from": "the releases", "problem": "", "managed": "", "previous": "",
+  "state": "downloaded", "available": "0.8.17", "from": "the releases", "problem": "", "managed": "", "previous": "",
   "folder": "~/.tokenmeter/updates",
   "members": [
-    {"name": "forge", "version": "0.8.16", "me": true, "standing": "older", "phase": "idle", "problem": ""},
-    {"name": "rack-2", "version": "0.8.16", "me": false, "standing": "older", "phase": "idle", "problem": ""},
+    {"name": "forge", "version": "0.8.17", "me": true, "standing": "older", "phase": "idle", "problem": ""},
+    {"name": "rack-2", "version": "0.8.17", "me": false, "standing": "older", "phase": "idle", "problem": ""},
     {"name": "Studio", "version": "0.8.8", "me": false, "standing": "current", "phase": "idle", "problem": ""}
   ]
 }
