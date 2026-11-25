@@ -31,7 +31,7 @@ struct SessionsView: View {
             if let story {
                 tiles(story.session)
                 SessionTimeline(story: story).card()
-                if story.tasks.contains(where: { $0.breakdown != nil }) { WaitBreakdownCard(tasks: story.tasks).card() }
+                if story.tasks.contains(where: { $0.breakdown != nil }) { WaitBreakdownCard(tasks: story.tasks, story: story).card() }
                 if pack == nil { CompareAlikeCard(scope: scope).card() } else { DrillReplies(story: story).card() }
                 if !story.tasks.isEmpty { tasksCard(story).card() }
                 if !story.toolServers.isEmpty { toolServersCard(story).card() }

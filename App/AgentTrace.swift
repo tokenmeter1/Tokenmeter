@@ -221,8 +221,9 @@ extension XRay {
 
         private mutating func addTool(_ run: ToolRun, parent: Int?, depth: Int, link: String?, step: Int?, tokens: Int?, split: String?,
                                       rereads: Int?, hosted: [Int: (calls: [Call], tools: [ToolRun])], ownTools: [ToolRun]) {
-            var row = Trace.Row(id: 0, parent: parent, depth: depth, kind: "tool", label: run.name,
-                                name: run.serverTool.flatMap { $0 == run.name ? nil : $0 } ?? "",
+            // An MCP server's tool by its own name there ("web_search"); its server stands beside it.
+            var row = Trace.Row(id: 0, parent: parent, depth: depth, kind: "tool", label: run.serverTool ?? run.name,
+                                name: run.serverTool.map { $0 == run.name ? "" : run.name } ?? "",
                                 start: run.start, end: run.end, seconds: run.seconds)
             row.running = run.running
             row.ok = run.ok
