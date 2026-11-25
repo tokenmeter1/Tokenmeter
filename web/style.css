@@ -123,6 +123,10 @@ body.offline #app { padding-top: 38px; }
 .wait-part summary::-webkit-details-marker { display: none; }
 .wait-part[open] { flex-basis: 100%; }
 .wait-part summary > i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+.receipt { display: flex; flex-direction: column; gap: 3px; border-top: 1px solid var(--line); padding-top: 6px; }
+.receipt .wait-part summary { color: inherit; display: block; }
+.receipt .wait-part summary::after { content: " ›"; color: var(--muted); }
+.receipt .wait-part[open] summary::after { content: " ▾"; }
 .w-model { background: var(--violet); } .w-server { background: var(--blue); } .w-way { background: #a6dbff; }
 .w-before { background: var(--amber); } .w-proxy { background: #c9b8ff; } .w-reporter { background: #93a0ba; }
 .w-inferred { background: #2f668c; } .w-unseen { background: #465066; }

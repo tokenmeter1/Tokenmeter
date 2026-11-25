@@ -57,6 +57,41 @@ struct WaitBreakdownCard: View {
             legend(task, wait)
             Text(watching(wait)).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let part = wait.parts.first(where: { open == key(task, $0) }) { evidence(part) }
+            if let receipt = task.receipt { receiptLines(task, receipt) }
+        }
+    }
+
+    // MARK: The receipt
+
+    private func lineKey(_ task: XRay.Task, _ index: Int, _ line: XRay.Receipt.Line) -> String { "\(task.id):r:\(line.key):\(index)" }
+
+    /// Turns, retries, time on failed attempts, what ran alongside, tokens, tool bytes and energy by meter, each
+    /// line opening the rows it was worked out from.
+    private func receiptLines(_ task: XRay.Task, _ receipt: XRay.Receipt) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(Array(receipt.lines.enumerated()), id: \.offset) { index, line in
+                receiptLine(task, index, line)
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func receiptLine(_ task: XRay.Task, _ index: Int, _ line: XRay.Receipt.Line) -> some View {
+        let id = lineKey(task, index, line)
+        let opens = !line.evidence.isEmpty
+        let mark: String = opens ? (open == id ? "  ▾" : "  ›") : ""
+        return VStack(alignment: .leading, spacing: 2) {
+            (Text(line.label).bold() + Text("  " + line.text + mark))
+                .font(.sized(.caption))
+                .fixedSize(horizontal: false, vertical: true)
+                .contentShape(Rectangle())
+                .onTapGesture { if opens { open = open == id ? nil : id } }
+            if open == id {
+                ForEach(Array(line.evidence.enumerated()), id: \.offset) { _, row in
+                    Text(row).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 12)
+                }
+            }
         }
     }
 

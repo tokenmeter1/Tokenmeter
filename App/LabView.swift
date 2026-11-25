@@ -416,7 +416,7 @@ struct LabView: View {
                     }
                 }
             }
-            Text("Medians of the repeats. A gap no wider than the two runs' own spread (hover a figure for it), or under 3%, is no real difference. Energy is the whole machine's draw above its idle before the run.")
+            Text("Medians of the repeats. A gap no wider than the two runs' own spread (hover a figure for it), or under 3%, is no real difference. Energy is what the machine's power meter covers (the chip on a Mac; CPU packages and GPU cards on Linux) above its idle before the run.")
                 .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

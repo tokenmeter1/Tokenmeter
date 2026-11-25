@@ -632,7 +632,7 @@ Flickable {
                 }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.5); Layout.topMargin: 6
-                    text: "Medians of the repeats. A gap no wider than the two runs' own spread (hover a figure for it), or under 3%, is no real difference. Energy is the whole machine's draw above its idle before the run."
+                    text: "Medians of the repeats. A gap no wider than the two runs' own spread (hover a figure for it), or under 3%, is no real difference. Energy is what the machine's power meter covers (the chip on a Mac; CPU packages and GPU cards on Linux) above its idle before the run."
                 }
             }
         }

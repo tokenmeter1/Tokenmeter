@@ -121,6 +121,7 @@ enum Tests {
         digDeeper()
         phaseHistory()
         xRay()
+        receipts()
         lab()
         labRemote()
         gpuLoad()

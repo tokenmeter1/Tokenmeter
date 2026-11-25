@@ -172,7 +172,7 @@ Each run of requests told as a story, on Mac and Linux. A session is found from 
 
 - **Where the time went:** model time, tool time (the gap after a reply that stopped to call a tool), waiting for you (the gap after a reply that ended the turn) and what can't be told apart.
 - **Timeline:** every request coloured by model, the gaps between them, task brackets, and the prompt growing request by request with the cached part lighter. Errors, retries, model switches and compactions (the prompt dropping sharply) are marked.
-- **Tasks:** one prompt to the agent's final answer, with its time split into model and tools, its requests and tokens, and its energy: the whole machine's draw above its idle while the model ran, when that machine's power history is here.
+- **Tasks:** one prompt to the agent's final answer, with its time split into model and tools, its requests and tokens, and its energy: what the machine's power meter covers (a Mac's chip; CPU packages and GPU cards on Linux, or only the cards where the CPU's counters can't be read) above its idle while the model ran, each second once, when that machine's power history is here.
 
 With the oh-my-pi reporter (or any agent sending [format 2 reports](../../agents/README.md#events-around-requests)), tool time is each tool's reported run, tasks start and end where the agent said, and a **Tools Used** table shows which tools took the time and which failed. Without them, tool time and tasks are inferred from why each reply stopped, and the page says so.
 
@@ -187,6 +187,19 @@ Since 0.8.18, each task, the slowest first, is told in one sentence, such as *Th
 Since 0.8.22, when the agent's requests go through an [Engine Proxy](Proxy-Mode.md#stream-heartbeat), the model's part is split too, from each reply's stream heartbeat: *model 28 s (6.0 s waiting to start, 19 s writing, 3.0 s frozen)*. Waiting to start runs until the first content (thinking counts as content), frozen is the stalls, and writing is the rest. A reply the client gave up on, or that failed, is counted (*1 reply cancelled*). The split is proxy-observed and adds up to the model's part exactly; replies no proxy saw are *not split*, and the page says that an Engine Proxy would split them.
 
 Since 0.8.24 the pi and oh-my-pi reporters also send the longest quiet stretch they saw between streamed pieces. A reply's evidence then shows both witnesses, *quiet 3.0 s at 10 s in (proxy-observed); oh-my-pi saw quiet 4.2 s at 10 s in (reporter-confirmed)*, and when the agent waited a second or more longer than the engine was quiet, it says so: that time went on the way from the proxy to the agent, or in the agent itself. Reinstall the reporter (Agents page) to get it.
+
+### Task receipts
+
+Since 0.8.25 each task's sentence has a **receipt** under it, one line each, every line opening the rows it was worked out from:
+
+- **Turns:** model requests and tool calls, and how many calls failed.
+- **Retries:** model requests tried again, tools run again after failing, replies cancelled or failed.
+- **Time on failed attempts:** how much of the task went to attempts that failed, overlaps counted once.
+- **Ran alongside:** work that ran beside other work (helper requests, tools at once). The sentence counts each second once; this line says how much running things at once saved.
+- **Tokens:** read (with the cached share) and written, and the context at the start and at the end.
+- **Tool answers:** about how many tokens the tools' answers added to the context: each next prompt less the one before and its answer, after a reply that stopped for a tool (inferred).
+- **Tool bytes:** what the calls an MCP Proxy saw sent and got back (proxy-observed).
+- **Energy:** what the machine's meter drew above its idle while the model ran, named by what the meter covers. Helpers that ran at once share their seconds, so a task's energy is no longer counted twice.
 
 A tool call can be seen by the agent's reporter, by an [MCP Proxy](MCP-Proxy.md) on the agent's machine, and by a second MCP Proxy on the server's machine. They are joined into one call ([how](MCP-Proxy.md#one-call-however-many-saw-it)), and the more of them saw it, the finer its split:
 
