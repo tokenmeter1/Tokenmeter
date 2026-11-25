@@ -192,7 +192,7 @@ Since 0.8.30 an [MCP Proxy](MCP-Proxy.md) notes when each answer's first byte ca
 
 ### Trace
 
-Since 0.8.44 each task's **Trace** (under its sentence and receipt) shows the task as the agent's loop ran it, like a LangSmith or Langfuse trace: each model request is a **step** with its first-token time and tokens, the tools a step asked for sit under it, a subagent's own steps and tools sit under the tool call that started it, and every stretch nothing was seen running is its own **Not seen** row, saying what ended before it and what started after. Each row has a bar on one time axis (darker violet while a step waited for its first token; a tool's time before the server, on the way and in the server when MCP Proxies timed it), and a row that ran wholly inside another, off the critical path, is faded. **Slowest first** sorts each level by its time. Click a row for its evidence: which step asked for the tool (by call id, or *placed by timing*), who saw it, the answer's size, about how many tokens it added to the next prompt and how many later steps sent them again.
+Since 0.8.50 each task's **Trace** (under its sentence and receipt) shows the task as the agent's loop ran it, like a LangSmith or Langfuse trace: each model request is a **step** with its first-token time and tokens, the tools a step asked for sit under it, a subagent's own steps and tools sit under the tool call that started it, and every stretch nothing was seen running is its own **Not seen** row, saying what ended before it and what started after. Each row has a bar on one time axis (darker violet while a step waited for its first token; a tool's time before the server, on the way and in the server when MCP Proxies timed it), and a row that ran wholly inside another, off the critical path, is faded. **Slowest first** sorts each level by its time. Click a row for its evidence: which step asked for the tool (by call id, or *placed by timing*), who saw it, the answer's size, about how many tokens it added to the next prompt and how many later steps sent them again.
 
 A tool goes under the step that asked for it by the call ids the reply named: the pi, oh-my-pi and Claude Code reporters send them since 0.8.39 (reinstall the reporter on the Agents page). For other agents a tool goes under the last step that ended before it started, marked *inferred*. `GET /xray/trace?id=<session>&task=<n>` answers the same.
 
@@ -235,6 +235,18 @@ Since 0.8.29 an agent can ask for a receipt itself: the [MCP server](MCP-Server.
 
 Since 0.8.28 Sessions compares **tasks, not engines**. Tasks count as alike when the same agent worked in the same project on a prompt and a starting context of about the same size (within a doubling), starting with the same tool: only what was known when the task started, never how it went, so a model that needed more turns can't be hidden by the grouping. When two models have each answered five finished tasks of one such group in the last week, **Compare Alike Tasks** shows them side by side (you waited, model and tool time, not seen, turns, seconds a turn, retries, tokens from tool answers, own energy) and says in one sentence what made the difference: *fast answered each turn 50% faster but needed 2.5 times the turns, so you waited 21% longer than with steady (6 vs 6 tasks).* A figure is marked better or worse only when the medians differ by more than their noise and by at least 3%, as on the History card. Unfinished tasks are counted beside, not compared, and the answers' quality isn't judged; tasks weren't run as a test, so a difference suggests a cause rather than proves one. The Doctor says so too: **A faster model made tasks slower**. `GET /xray/compare` (`by=model|engine`, `a`, `b`) and `GET /xray/similar?id=<session>&task=<n>` answer the same, and the web dashboard shows it on its Sessions page.
 
+### Watch live
+
+Since 0.8.47 the Performance page has a **Watch Live** card (on the Mac and in the KDE app; the command palette's **Watch Live** opens it switched on). It shows each answer streaming through an [Engine Proxy](Proxy-Mode.md) as it happens, one lane per request from the last 24 seconds:
+
+- the wait to start, as a bar until the first piece;
+- a tick for every streamed piece, coloured thinking, answer or tool call (a piece is not a token: an engine may send several tokens in one);
+- freezes in amber: a quiet stretch over 2 s and ten times the stream's usual beat, the same rule as the stream heartbeat;
+- where it stands (waiting, thinking, writing, frozen, completed, cancelled, cut off) and, once it ends, the engine's own counts.
+
+**Show text** adds each lane's latest text, on this machine only: the service gives the text to programs on this machine and never to another machine, a viewer or a web page, even one opened on this machine. The web dashboard's **Watch live** (from the Monitor page) shows the ticks.
+
+Nothing is saved. The pieces live in the service's memory, the latest 8 requests with at most 64 KB of text each, and a request is forgotten 60 s after it ends. Switching off forgets everything, and Watch live switches itself off after 30 minutes, or 90 s after nothing has asked for it (the window was closed). Only requests through an Engine Proxy show: the service sees no other request's pieces. `GET /live/streams` and `POST /live/watch` are on the [status endpoint](Status-Endpoint.md).
 ### Where the tokens went
 
 Since 0.8.40 every task also says **where its tokens went**, worked out from the request rows and replies already saved (nothing new is kept):

@@ -42,7 +42,7 @@ enum CommandPalette {
         /// - "copy:<text>": copies the text;
         /// - "lab:<place>": the Tuning Lab on that server (its place key);
         /// - "drill:<id>": plays one of Gizmo's incident drills (App/Drills.swift);
-        /// - "connect-agent", "add-engine", "login" (start at login), "setup:show" (Welcome).
+        /// - "connect-agent", "add-engine", "watch-live" (Performance with Watch live on), "login" (start at login), "setup:show" (Welcome).
         let action: String
     }
 
@@ -116,6 +116,8 @@ enum CommandPalette {
                  tone: "violet", action: "page:mesh"),
             Item(id: "add-engine", group: .actions, title: "Add a Server on Another Port", detail: mac ? "saved engine" : "Engines",
                  keywords: "engine port address", tone: "violet", action: "add-engine"),
+            Item(id: "watch-live", group: .actions, title: "Watch Live", detail: "answers streaming through an Engine Proxy, piece by piece",
+                 keywords: "waterfall stream streaming tokens pieces live proxy", tone: "violet", action: "watch-live"),
             Item(id: "setup", group: .actions, title: "Show Welcome", detail: "what Tokenmeter is for, and getting set up",
                  keywords: "welcome getting set up setup checklist start onboarding", tone: "violet", action: "setup:show"),
         ]

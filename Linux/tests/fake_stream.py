@@ -6,6 +6,7 @@ engine and the proxy's own rows stand).
     "freeze": a role piece, thinking 0.3 s in, answer pieces every 50 ms, quiet 3 s, more answer, finish + [DONE]
     "slow":   a role piece at once, then nothing for 3 s, then the answer
     "cut":    two answer pieces, then the connection closes with no finish
+    "secret": thinking, five answer pieces carrying a marker word 0.2 s apart, a tool call, finish (for Watch live)
 
     python3 fake_stream.py [port]      (default 18960)
 """
@@ -42,6 +43,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send(delta(role="assistant", content=""))
         if shape == "slow":
             time.sleep(3)
+        if shape == "secret":
+            self.send(delta(reasoning_content="plotting"))
+            for word in range(5):
+                time.sleep(0.2)
+                self.send(delta(content=f" quokka7731-{word}"))
+            self.send(delta(tool_calls=[{"index": 0, "function": {"name": "read_file", "arguments": "{}"}}]))
+            usage = {"prompt_tokens": 12, "completion_tokens": 9, "total_tokens": 21}
+            self.send({"model": model, "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}], "usage": usage})
+            self.wfile.write(b"data: [DONE]\n\n")
+            return
         if shape == "freeze":
             time.sleep(0.3)
             self.send(delta(reasoning_content="thinking"))

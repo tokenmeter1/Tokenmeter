@@ -44,6 +44,7 @@ enum WebSources {
 <div id="drillbar" hidden></div>
 <div id="drillcard" hidden></div>
 <script src="campus.js"></script>
+<script src="live.js"></script>
 <script src="inside.js"></script>
 <script src="app.js"></script>
 </body>
@@ -271,6 +272,24 @@ table.tools tr.tool-calls a { display: block; padding: 2px 0; }
 .tool-split { display: inline-flex; width: 140px; height: 10px; border-radius: 2px; overflow: hidden; vertical-align: middle; }
 .tool-split i { display: block; min-width: 1px; }
 .switch-row a.pill { text-decoration: none; }
+
+/* Watch live: a lane per request, ticks by kind. */
+.lane { display: grid; grid-template-columns: 180px 1fr 170px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
+.lane:first-child { border-top: none; }
+.lane.ended { opacity: .65; }
+.lane .who, .lane .state { display: flex; flex-direction: column; min-width: 0; }
+.lane .state { text-align: right; }
+.lane svg { width: 100%; height: 26px; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 6px; }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.tick-violet { fill: #9675ff; background: #9675ff; } .tick-teal { fill: #22d3ee; background: #22d3ee; }
+.tick-sky { fill: #a6dbff; background: #a6dbff; } .tick-amber { fill: #ffb45c; background: #ffb45c; }
+.tick-wait { fill: rgba(147,160,186,.6); background: rgba(147,160,186,.6); }
+.tone-red { color: #ff6378; } .tone-amber { color: #ffb45c; } .tone-green { color: #42d6a4; }
+@media (max-width: 700px) {
+  .lane { grid-template-columns: 1fr; gap: 4px; }
+  .lane .state { text-align: left; flex-direction: row; gap: 8px; }
+}
 """##
 
     /// web/app.js
@@ -505,7 +524,7 @@ const pages = {
                 return `<h2>${esc(name)}${here ? ` <span class="pill">this machine</span>` : ""}</h2>
                     <div class="grid">${list || `<p class="empty">No inference server here.</p>`}</div>`;
             }).join(`<div style="height:22px"></div>`);
-            return `<h1>Monitor</h1><p class="sub">${online} of ${total} servers online</p>
+            return `<h1>Monitor</h1><p class="sub">${online} of ${total} servers online · <a href="#/live">Watch live ›</a></p>
                 <div class="card" style="margin-bottom:22px"><div class="totals">
                   <div class="figure"><div class="big">${esc(speed(throughput))}</div><div class="t">Writing now, all machines</div></div>
                   <div class="figure"><div class="big">${active}</div><div class="t">Requests now</div></div>
@@ -1338,6 +1357,69 @@ pages.room = (() => {
     };
 })();
 
+// MARK: Watch live
+
+// The answers streaming through an Engine Proxy on this machine now, piece by piece: ticks only, as the browser
+// never gets the text (Linux/LiveRoutes.swift). Watch live is switched on in the Tokenmeter app; the lanes are
+// worked out by the KDE app's file (Live, from Linux/kde/ui/LiveWaterfall.js).
+pages.live = (() => {
+    let state = Live.empty(), asking = null, timer = 0, frame = 0, error = "";
+    function lane(l, now) {
+        const w = 1000, x = (ms) => Live.x(l, ms, now, w);
+        const end = l.endedMs != null ? l.endedMs : now - l.started;
+        const first = l.firstMs != null ? l.firstMs : end;
+        const left = Math.max(0, x(0));
+        const ticks = l.ticks.map((t) => x(t.ms)).map((at, i) => at < 0 || at > w ? "" :
+            `<rect x="${at.toFixed(1)}" y="2" width="2.5" height="18" class="tick-${Live.colorKey(l.ticks[i].kind)}"/>`).join("");
+        const freezes = l.freezes.map((f) => { const a = Math.max(0, x(f.ms)); return `<rect x="${a.toFixed(1)}" y="23" width="${Math.max(0, x(f.ms + f.length) - a).toFixed(1)}" height="3" class="tick-amber"/>`; }).join("");
+        return `<div class="lane${l.endedMs != null ? " ended" : ""}">
+            <div class="who"><b class="ellipsis">${esc(l.title)}</b><span class="muted small ellipsis">${esc(l.detail)}</span></div>
+            <svg viewBox="0 0 ${w} 26" preserveAspectRatio="none"><rect x="${left.toFixed(1)}" y="10" width="${Math.max(0, x(first) - left).toFixed(1)}" height="6" rx="3" class="tick-wait"/>${freezes}${ticks}</svg>
+            <div class="state small"><span class="${l.tone ? "tone-" + l.tone : "muted"}">${esc(l.status)}</span><span class="muted">${esc(l.when)}</span></div></div>`;
+    }
+    function draw() {
+        const now = Date.now();
+        const box = document.getElementById("live-lanes");
+        if (!box) return;
+        const lanes = Live.lanes(state, now);
+        document.getElementById("live-switch").textContent = state.on ? "On · " + Live.switchLine(state, now) : "Off";
+        box.innerHTML = error ? `<p class="empty">${esc(error)}</p>`
+            : !state.on ? `<p class="empty">Watch live is off. Switch it on on the Performance page of the Tokenmeter app on this machine; it is kept in memory only, never saved, and turns itself off after 30 minutes.</p>`
+            : lanes.length ? lanes.map((l) => lane(l, now)).join("")
+            : `<p class="empty">Nothing is streaming through an Engine Proxy right now. Requests show here as they start.</p>`;
+    }
+    async function ask() {
+        const mine = {};
+        asking = mine;
+        try {
+            const answer = await get(`/live/streams?wait=${state.on ? 20 : 0}${state.seq != null ? "&since=" + state.seq : ""}`);
+            if (asking !== mine) return;
+            state = Live.merge(state, answer);
+            error = "";
+        } catch (e) {
+            if (asking !== mine) return;
+            error = "The service didn't answer.";
+        }
+        draw();
+        timer = setTimeout(ask, state.on && !error ? 0 : 3000);
+    }
+    function tick() { draw(); frame = setTimeout(tick, 250); }
+    return {
+        paths: () => ["/status"],
+        mount() {
+            state = Live.empty(); error = "";
+            main.innerHTML = `<a class="back" href="#/monitor">‹ Monitor</a><h1>Watch Live</h1>
+                <p class="sub"><span id="live-switch">…</span> · each answer streaming through an Engine Proxy on this machine, one tick per piece (a piece is not a token). The text stays in the app on this machine.</p>
+                <div class="card"><div class="legend small"><span><i class="tick-wait"></i>waiting to start</span><span><i class="tick-violet"></i>thinking</span><span><i class="tick-teal"></i>answer</span><span><i class="tick-sky"></i>tool call</span><span><i class="tick-amber"></i>frozen</span></div>
+                <div id="live-lanes"></div></div>`;
+            ask();
+            tick();
+        },
+        update() {},
+        unmount() { asking = null; clearTimeout(timer); clearTimeout(frame); },
+    };
+})();
+
 // MARK: Gizmo's incident drills
 
 // A drill is a slow agent task recorded on made-up machines (App/Drills.swift). While one is played the Machine
@@ -1560,7 +1642,7 @@ function show() {
     if (page === "drill") { startDrill(arg); return; }
     // During a drill only its pages open.
     if (drill.id && !drillPages.includes(page)) { location.replace("#/room"); return; }
-    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions", tools: "sessions" }[page] || page));
+    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions", tools: "sessions", live: "monitor" }[page] || page));
     if (feed) feed.stop();
     const spec = pages[page];
     main.innerHTML = loading();
@@ -1712,7 +1794,7 @@ start();
 "use strict";
 
 const SHELF = "tokenmeter-view";
-const FILES = ["./", "style.css", "app.js", "campus.js", "inside.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
+const FILES = ["./", "style.css", "app.js", "campus.js", "inside.js", "live.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
     event.waitUntil(caches.open(SHELF).then((shelf) => shelf.addAll(FILES)).then(() => self.skipWaiting()));
@@ -3484,5 +3566,134 @@ function paint(c, room, view, clock, now, pinned) {
 }
 return { projection: projection, focus: focus, hitAt: hitAt, paint: paint };
 })(Campus);
+"""##
+
+    /// Linux/kde/ui/LiveWaterfall.js, for the browser
+    static let live = ##"""
+// Made by scripts/embed-web.sh from Linux/kde/ui/LiveWaterfall.js, which the KDE app draws with too.
+var Live = (function () {
+"use strict";
+
+// The token waterfall, as App/LiveWaterfall.swift works it out for the Mac app: the latest answer from
+// GET /live/streams merged with what came before (each answer brings only the new pieces), and each request
+// turned into a lane. web/app.js does the same for the web dashboard, which gets the ticks without text.
+
+// Swift sends dates as seconds since 2001-01-01.
+var reference = 978307200
+
+function empty() { return { on: false, text: false, textShown: false, offAt: null, note: "", seq: null, streams: [] } }
+
+// Takes the next answer into `state` and gives the new state. A request whose pieces don't follow on from what is
+// held (a missed answer) makes the next ask a whole one, without `since`.
+function merge(state, snapshot) {
+    var held = {}
+    state.streams.forEach(function (s) { held[s.id] = s })
+    var whole = true
+    var streams = snapshot.streams.map(function (s) {
+        var merged = Object.assign({}, s)
+        var before = held[s.id]
+        if (before) {
+            if (s.from <= before.pieces.length) merged.pieces = before.pieces.slice(0, s.from).concat(s.pieces)
+            else { whole = false; merged.pieces = before.pieces }
+        } else if (s.from > 0) {
+            whole = false
+        }
+        merged.from = 0
+        return merged
+    })
+    return { on: snapshot.on, text: snapshot.text, textShown: snapshot.textShown,
+             offAt: snapshot.offAt === undefined || snapshot.offAt === null ? null : (snapshot.offAt + reference) * 1000,
+             note: snapshot.note, seq: whole ? snapshot.seq : null, streams: streams }
+}
+
+function seconds(ms) {
+    if (ms < 1000) return Math.round(ms) + " ms"
+    if (ms < 60000) return (ms / 1000).toFixed(1) + " s"
+    return Math.floor(ms / 60000) + " min " + Math.floor(ms / 1000) % 60 + " s"
+}
+
+function kTokens(n) {
+    if (n >= 999500) return (n / 1e6).toFixed(1) + "M"
+    if (n >= 100000) return Math.round(n / 1000) + "k"
+    if (n >= 1000) return (n / 1000).toFixed(1) + "k"
+    return String(n)
+}
+
+// A quiet stretch is a freeze when it is longer than 2 s and ten times the stream's usual time between pieces.
+function threshold(median) { return Math.max(2000, (median || 0) * 10) }
+
+// A lane per request, newest first, as it stands at `now` (ms since 1970).
+function lanes(state, now) {
+    return state.streams.slice().reverse().map(function (s) { return lane(s, now) })
+}
+
+function lane(s, now) {
+    var started = (s.started + reference) * 1000
+    var nowMs = now - started
+    var ticks = s.pieces.map(function (p) { return { ms: p[0], kind: p[1] } })
+    var gaps = []
+    for (var i = 1; i < ticks.length; i++) gaps.push(ticks[i].ms - ticks[i - 1].ms)
+    var median = gaps.length ? gaps.slice().sort(function (a, b) { return a - b })[Math.floor(gaps.length / 2)] : null
+    var limit = threshold(median)
+    var freezes = []
+    for (var j = 1; j < ticks.length; j++) {
+        if (ticks[j].ms - ticks[j - 1].ms > limit) freezes.push({ ms: ticks[j - 1].ms, length: ticks[j].ms - ticks[j - 1].ms })
+    }
+    var end = s.endedMs !== undefined && s.endedMs !== null ? s.endedMs : nowMs
+    var frozenNow = false
+    if (ticks.length && !s.end && end - ticks[ticks.length - 1].ms > limit) {
+        freezes.push({ ms: ticks[ticks.length - 1].ms, length: end - ticks[ticks.length - 1].ms })
+        frozenNow = true
+    }
+    var pieces = Object.keys(s.counts || {}).reduce(function (sum, k) { return sum + s.counts[k] }, 0)
+    var written = s.output ? kTokens(s.output) + " written" : pieces + " piece" + (pieces === 1 ? "" : "s")
+    var status = "", tone = ""
+    switch (s.end) {
+    case "done": status = "completed · " + written; tone = "green"; break
+    case "cancelled": status = "cancelled by the client"; tone = "red"; break
+    case "cut": status = "cut off with no finish · " + written; tone = "amber"; break
+    case "timeout": status = "timed out"; tone = "red"; break
+    case undefined: case null:
+        if (!ticks.length && pieces === 0) status = "waiting to start · " + seconds(nowMs)
+        else if (frozenNow) { var f = freezes[freezes.length - 1]; status = "frozen " + seconds(f.length) + " at " + seconds(f.ms); tone = "amber" }
+        else {
+            var kind = ticks.length ? ticks[ticks.length - 1].kind : "a"
+            status = (kind === "t" ? "thinking" : kind === "x" ? "calling a tool" : "writing") + " · " + pieces + " piece" + (pieces === 1 ? "" : "s")
+            if (freezes.length) { var g = freezes[freezes.length - 1]; status += " · froze " + seconds(g.length) + " at " + seconds(g.ms) }
+        }
+        break
+    default: status = s.end === "error" ? "failed" : s.end; tone = "red"
+    }
+    var when = ""
+    if (s.endedMs !== undefined && s.endedMs !== null) when = "ended " + Math.floor(Math.max(0, nowMs - s.endedMs) / 1000) + " s ago"
+    else if (s.firstMs !== undefined && s.firstMs !== null) when = "first piece at " + seconds(s.firstMs)
+    var detail = []
+    if (s.model) detail.push(s.model)
+    if (s.prompt) detail.push(kTokens(s.prompt) + " prompt" + (s.cached !== undefined && s.cached !== null ? ", " + (s.cached > 0 ? kTokens(s.cached) : "0") + " cached" : ""))
+    if (s.dropped > 0) detail.push(s.dropped + " more pieces not drawn")
+    var text = s.pieces.map(function (p) { return p.length > 3 ? p[3] : "" }).join("")
+    var tail = (text.length > 160 ? "…" + text.slice(-160) : text).replace(/\n/g, " ")
+    if (s.textCut) tail += " (text stopped at 64 KB)"
+    return { id: s.id, title: s.client, detail: detail.join(" · "), started: started, firstMs: s.firstMs, endedMs: s.endedMs,
+             ticks: ticks, freezes: freezes, status: status, when: when, tone: tone, tail: tail }
+}
+
+// "turns off in 28 min · nothing is kept", for the switch's line.
+function switchLine(state, now) {
+    if (!state.on) return "Off. Nothing is kept."
+    var minutes = state.offAt ? Math.max(1, Math.ceil((state.offAt - now) / 60000)) : null
+    return (minutes ? "turns off in " + minutes + " min · " : "") + "nothing is kept"
+}
+
+// The seconds the lanes show, ending now.
+var windowMs = 24000
+
+// Where a moment of a lane falls across `width`, from `windowMs` ago to now.
+function x(lane, ms, now, width) { return (lane.started + ms - now + windowMs) / windowMs * width }
+
+// Colour names (Format.tones) for each piece's kind.
+function colorKey(kind) { return kind === "t" ? "violet" : kind === "x" ? "sky" : "teal" }
+return { empty: empty, merge: merge, lanes: lanes, switchLine: switchLine, x: x, colorKey: colorKey, windowMs: windowMs, seconds: seconds };
+})();
 """##
 }
