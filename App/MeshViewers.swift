@@ -50,7 +50,7 @@ enum ViewerLogic {
         "/room", "/room/campus", "/room/history", "/topology",
         "/performance", "/performance/history", "/usage", "/costs",
         "/insights", "/insights/history", "/insights/visibility",
-        "/xray", "/xray/session", "/xray/compare", "/xray/similar", "/xray/tokens", "/xray/trace", "/dig", "/gizmo",
+        "/xray", "/xray/session", "/xray/compare", "/xray/similar", "/xray/tokens", "/xray/trace", "/xray/tools", "/dig", "/gizmo",
         "/mesh", "/viewer", "/feed",
         // Gizmo's incident drills, which read only their own made-up recordings.
         "/drills", "/drill", "/drill/room/campus", "/drill/xray", "/drill/xray/session", "/drill/xray/trace", "/drill/reveal",

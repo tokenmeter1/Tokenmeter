@@ -45,6 +45,7 @@ let sources = [
     "App/Evidence.swift",
     "App/StreamBeat.swift",
     "App/AgentTrace.swift",
+    "App/ToolStats.swift",
     "App/Facility.swift",
     "App/Insights.swift", "App/Changes.swift", "App/Forecasts.swift", "App/Visibility.swift", "App/Topology.swift",
     "App/Fleet.swift",

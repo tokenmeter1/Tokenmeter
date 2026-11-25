@@ -13,10 +13,10 @@ extension Tests {
         equal((future?["result"] as? [String: Any])?["protocolVersion"] as? String, MCP.protocolVersions[0], "an unknown version gets the newest")
         expect(MCP.common(["jsonrpc": "2.0", "method": "notifications/initialized"]) == nil, "a notification gets no answer")
         let list = (MCP.common(["jsonrpc": "2.0", "id": 3, "method": "tools/list"])?["result"] as? [String: Any])?["tools"] as? [[String: Any]] ?? []
-        equal(list.compactMap { $0["name"] as? String }, ["servers", "why_slow", "last_session", "task_receipt", "tuning_lab", "report_task", "insights"], "seven tools")
+        equal(list.compactMap { $0["name"] as? String }, ["servers", "why_slow", "last_session", "task_receipt", "tuning_lab", "report_task", "tool_stats", "insights"], "eight tools")
         expect(list.allSatisfy { ($0["description"] as? String ?? "").count <= 100 }, "each description is one short line")
         let listed = (try? JSONSerialization.data(withJSONObject: list)).map(\.count) ?? 0
-        expect(listed < 2500, "the tool list stays small in the prompt: \(listed) bytes")
+        expect(listed < 2700, "the tool list stays small in the prompt: \(listed) bytes")
         let unknown = MCP.common(["jsonrpc": "2.0", "id": 4, "method": "resources/list"])
         equal((unknown?["error"] as? [String: Any])?["code"] as? Int, -32601, "an unknown method is an error")
 

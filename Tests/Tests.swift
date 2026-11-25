@@ -39,6 +39,7 @@ enum Tests {
         toolCalls()
         waitBreakdown()
         agentTrace()
+        toolStats()
         wireSplit()
         campusWire()
         peerTraffic()
