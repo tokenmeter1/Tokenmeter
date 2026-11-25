@@ -52,13 +52,18 @@ ColumnLayout {
     function setCap(id, most) { var copy = Object.assign({}, caps); if (most > 0) copy[id] = most; else delete copy[id]; caps = copy }
     readonly property var lanes: preview ? preview.plan.lanes : []
     readonly property int kept: lanes.filter(function (l) { return !section.skipped[l.id] }).reduce(function (sum, l) { return sum + l.requests }, 0)
-    function start() {
+    // Both a chat and a batch kept: the slots question can be asked.
+    readonly property bool canAskSlots: lanes.some(function (l) { return !section.skipped[l.id] && l.kind === "batch" && l.requests > 0 })
+                                        && lanes.some(function (l) { return !section.skipped[l.id] && l.kind !== "batch" && l.requests > 0 })
+    function start(slots) {
         if (!ask || !preview) return
         var keep = lanes.filter(function (l) { return !section.skipped[l.id] }).map(function (l) { return l.id })
         var capped = ({})
         for (var id in caps) if (keep.indexOf(id) >= 0) capped[id] = caps[id]
         problem = ""
-        backend.send("POST", "/lab/workload", { server: server, from: Math.floor(ask.from), to: Math.ceil(ask.to), lanes: keep, caps: capped, note: workloadNote.text },
+        var fields = { server: server, from: Math.floor(ask.from), to: Math.ceil(ask.to), lanes: keep, caps: capped, note: workloadNote.text }
+        if (slots) fields.question = "slots"
+        backend.send("POST", "/lab/workload", fields,
                      function (failed) {
             section.problem = failed
             if (!failed) { section.ask = null; section.preview = null; workloadNote.text = ""; section.changed() }
@@ -88,7 +93,14 @@ ColumnLayout {
         var ids = runs.map(function (r) { return r.id })
         var kept = picked.filter(function (id) { return ids.indexOf(id) >= 0 })
         if (kept.length !== picked.length) { picked = kept; compare() }
+        // A slots question just answered: its two runs side by side.
+        var newest = runs.length > 1 ? runs[0].id + runs[1].id : ""
+        if (newest !== lastNewest) {
+            if (lastNewest !== "" && runs[0].pair && runs[0].pair === runs[1].pair) { picked = [runs[1].id, runs[0].id]; compare() }
+            lastNewest = newest
+        }
     }
+    property string lastNewest: ""
 
     function seconds(value) {
         if (!Format.has(value)) return "—"
@@ -217,10 +229,19 @@ ColumnLayout {
                 visible: section.preview !== null
                 TextField { id: workloadNote; Layout.fillWidth: true; placeholderText: "Note (what you changed, optional)" }
                 Button {
+                    objectName: "askSlots"
+                    visible: section.canAskSlots
+                    text: "Would Fewer Slots Protect the Chats?"
+                    enabled: !section.running
+                    onClicked: section.start(true)
+                    ToolTip.visible: hovered; ToolTip.delay: 300
+                    ToolTip.text: "Runs the stretch twice: as the server is now, then with each batch held to the cap above (half its most at once where none is set). The two are compared and the question answered."
+                }
+                Button {
                     objectName: "startWorkload"
                     text: "Start the Test"; highlighted: true
                     enabled: !section.running && section.kept > 0
-                    onClicked: section.start()
+                    onClicked: section.start(false)
                 }
             }
             Label {
@@ -229,6 +250,7 @@ ColumnLayout {
                 text: (section.running ? "A run is going; start this once it's done. " : "")
                       + section.kept + " requests over " + section.seconds(section.preview ? (new Date(section.preview.plan.to) - new Date(section.preview.plan.from)) / 1000 : 0)
                       + ". It waits for two quiet minutes on the server first and stops if requests of yours arrive."
+                      + (section.canAskSlots ? " To try fewer slots on the server itself instead, run it, change the server's parallel slots, and run it again: any two runs compare." : "")
             }
             Label {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: section.tones.red
@@ -308,6 +330,12 @@ ColumnLayout {
         ColumnLayout {
             width: parent.width; spacing: 6
             Label { text: "A Against B"; font.bold: true }
+            Label {
+                objectName: "slotsAnswer"
+                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(14); font.weight: Font.DemiBold
+                visible: section.comparison !== null && !!section.comparison.answer
+                text: section.comparison && section.comparison.answer ? section.comparison.answer : ""
+            }
             Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(13); text: section.comparison ? section.comparison.headline : "" }
             Repeater {
                 model: section.comparison ? section.comparison.warnings : []

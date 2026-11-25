@@ -132,6 +132,18 @@ struct WorkloadPlan: Codable, Equatable {
                             cannot: cannot(window, lanes: planLanes), calls: calls)
     }
 
+    /// The caps for the slots question: the batch lanes `asked` names, or each batch lane at half the most it ran at
+    /// once. nil when the plan has no chat to protect or no batch that ran more than one at a time.
+    static func slotCaps(_ plan: WorkloadPlan, asked: [String: Int]) -> [String: Int]? {
+        let batches = plan.lanes.filter { $0.kind == "batch" && $0.requests > 0 }
+        guard plan.lanes.contains(where: { $0.kind != "batch" && $0.requests > 0 }), !batches.isEmpty else { return nil }
+        var caps: [String: Int] = [:]
+        for lane in batches {
+            if let most = asked[lane.id], most > 0 { caps[lane.id] = most } else if lane.peak > 1 { caps[lane.id] = max(1, lane.peak / 2) }
+        }
+        return caps.isEmpty ? nil : caps
+    }
+
     /// The longest prompt with its answer that fits the context; 32k where the context isn't known.
     static func promptCap(_ context: Int?) -> Int {
         guard let context, context > 0 else { return 32_000 }
@@ -384,6 +396,9 @@ struct WorkloadRun: Codable, Equatable, Identifiable {
     var energyWh: Double?
     var noisy: [String]
     var sentence: String
+    /// Runs of one slots question share `pair`; `role` is "as is" or "capped".
+    var pair: String? = nil
+    var role: String? = nil
 
     var seconds: Double { finished.timeIntervalSince(started) }
 
@@ -476,6 +491,8 @@ struct WorkloadComparison: Codable, Equatable {
     var rows: [Row]
     var headline: String
     var warnings: [String]
+    /// The slots question answered, when B capped a batch that A didn't.
+    var answer: String?
 
     static func make(_ a: WorkloadRun, _ b: WorkloadRun) -> WorkloadComparison {
         var rows: [Row] = []
@@ -502,6 +519,38 @@ struct WorkloadComparison: Codable, Equatable {
             parts.append("\(row.lane)'s \(row.label.lowercased()) went from \(DigDeeper.duration(row.a)) to \(DigDeeper.duration(row.b))")
         }
         let headline = parts.isEmpty ? "No figure moved by a tenth or more." : parts.joined(separator: "; ") + "."
-        return WorkloadComparison(a: a.id, b: b.id, rows: rows, headline: headline, warnings: warnings)
+        return WorkloadComparison(a: a.id, b: b.id, rows: rows, headline: headline, warnings: warnings, answer: answer(a, b, rows: rows))
+    }
+
+    /// The slots question answered, when `b` capped a batch that `a` didn't: whether the chats' slowest first tokens
+    /// came down, and what the batch paid for it.
+    static func answer(_ a: WorkloadRun, _ b: WorkloadRun, rows: [Row]) -> String? {
+        guard (a.caps ?? [:]).isEmpty, let caps = b.caps, !caps.isEmpty else { return nil }
+        let capped = caps.sorted { $0.key < $1.key }.map { id, most in (b.lanes.first { $0.id == id }?.name ?? id) + " at \(most) at once" }
+            .joined(separator: " and ")
+        let chats = rows.filter { $0.label == "First token, slowest 5%" }
+        let batches = rows.filter { $0.label == "All done in" }
+        guard !chats.isEmpty else { return nil }
+        let helped = chats.filter { $0.verdict == "better" }
+        func change(_ row: Row) -> String { "\(row.lane)'s from \(DigDeeper.duration(row.a)) to \(DigDeeper.duration(row.b))" }
+        var text: String
+        if helped.count == chats.count {
+            text = "Yes: capping \(capped) brought the chats' slowest first tokens down (" + helped.map(change).joined(separator: "; ") + ")"
+        } else if helped.isEmpty {
+            let worse = chats.filter { $0.verdict == "worse" }
+            text = "No: capping \(capped) didn't bring the chats' slowest first tokens down"
+                + (worse.isEmpty ? "" : " (" + worse.map(change).joined(separator: "; ") + ")")
+        } else {
+            text = "Partly: capping \(capped) helped " + helped.map(change).joined(separator: "; ") + " but not the other chats"
+        }
+        if let batch = batches.first {
+            let longer = batch.b - batch.a
+            text += abs(longer) < max(1, batch.a * 0.1) ? ", and the batch finished in about the same time."
+                : longer > 0 ? ", and the batch took \(DigDeeper.duration(longer)) longer (\(DigDeeper.duration(batch.a)) to \(DigDeeper.duration(batch.b)))."
+                : ", and the batch even finished \(DigDeeper.duration(-longer)) sooner."
+        } else {
+            text += "."
+        }
+        return text + " Fewer parallel slots on the server itself would do much the same for every client, not only the lab's."
     }
 }

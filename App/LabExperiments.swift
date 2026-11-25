@@ -218,7 +218,7 @@ extension LabAdvice {
     static func setting(for kind: String) -> String? {
         let settings: [String: String] = [
             "memory": "quantization", "gpuMemory": "quantization", "queue": "slots", "context": "context",
-            "draft": "draft", "cache": "promptCache", "prompts": "promptCache", "slower": "other",
+            "draft": "draft", "cache": "promptCache", "prompts": "promptCache", "slower": "other", "batchChats": "slots",
         ]
         return settings[kind]
     }

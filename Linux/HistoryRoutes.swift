@@ -168,14 +168,14 @@ extension TokenmeterService {
             let fields = request.fields
             guard let server = fields["server"] as? String, !server.isEmpty, let from = seconds(fields["from"]), let to = seconds(fields["to"]),
                   from < to else {
-                return .text("Send JSON with server (an id from GET /lab), from and to (seconds since 1970: the stretch to copy), and optionally lanes (the lane ids to send, all when left out), caps (lane id to the most of its requests at once) and note.\n", code: 400)
+                return .text("Send JSON with server (an id from GET /lab), from and to (seconds since 1970: the stretch to copy), and optionally lanes (the lane ids to send, all when left out), caps (lane id to the most of its requests at once), note, and question \"slots\" (run it as it is, then with the batch capped, and compare).\n", code: 400)
             }
             var caps: [String: Int] = [:]
             for (lane, value) in fields["caps"] as? [String: Any] ?? [:] {
                 if let most = count(value, most: LabMath.mostAtOnce), most > 0 { caps[lane] = most }
             }
             if let problem = TuningLab.shared.startWorkload(server: server, from: from, to: to, lanes: fields["lanes"] as? [String], caps: caps,
-                                                            note: fields["note"] as? String ?? "") {
+                                                            note: fields["note"] as? String ?? "", slots: fields["question"] as? String == "slots") {
                 return .text(problem + "\n", code: 409)
             }
             return historyEncoded(LabSource.state(.all))

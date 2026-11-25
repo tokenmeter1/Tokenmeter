@@ -34,6 +34,11 @@ struct WorkloadSectionView: View {
         .onAppear { work() }
         .onChange(of: app.workloadAsked) { _, _ in skipped = []; caps = [:]; problem = ""; work() }
         .onChange(of: server) { _, _ in work() }
+        // A slots question just answered: its two runs side by side.
+        .onChange(of: state.workloads.first?.id) { _, _ in
+            let runs = state.workloads
+            if runs.count > 1, let pair = runs[0].pair, runs[1].pair == pair { picked = [runs[1].id, runs[0].id] }
+        }
     }
 
     private func work() {
@@ -82,12 +87,18 @@ struct WorkloadSectionView: View {
                 cannotList(plan.cannot, title: "What It Can't Reproduce")
                 HStack(spacing: 10) {
                     TextField("Note (what you changed, optional)", text: $note).textFieldStyle(.roundedBorder)
+                    if canAskSlots(lanes) {
+                        Button("Would Fewer Slots Protect the Chats?") { start(range, choice: choice, lanes: lanes, slots: true) }
+                            .disabled(state.progress != nil)
+                            .help("Runs the stretch twice: as the server is now, then with each batch held to the cap above (half its most at once where none is set). The two are compared and the question answered.")
+                    }
                     Button("Start the Test") { start(range, choice: choice, lanes: lanes) }
                         .buttonStyle(.borderedProminent)
                         .disabled(state.progress != nil || kept == 0)
                 }
                 Text((state.progress != nil ? "A run is going; start this once it's done. " : "")
-                     + "\(kept.formatted()) requests over \(DigDeeper.duration(plan.seconds)). It waits for two quiet minutes on the server first and stops if requests of yours arrive.")
+                     + "\(kept.formatted()) requests over \(DigDeeper.duration(plan.seconds)). It waits for two quiet minutes on the server first and stops if requests of yours arrive."
+                     + (canAskSlots(lanes) ? " To try fewer slots on the server itself instead, run it, change the server's parallel slots, and run it again: any two runs compare." : ""))
                     .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if !problem.isEmpty { Text(problem).font(.sized(.callout)).foregroundStyle(Tone.red) }
@@ -120,11 +131,16 @@ struct WorkloadSectionView: View {
         }
     }
 
-    private func start(_ range: ClosedRange<Date>, choice: LabState.Choice?, lanes: [WorkloadPlan.Lane]) {
+    private func canAskSlots(_ lanes: [WorkloadPlan.Lane]) -> Bool {
+        let kept = lanes.filter { !skipped.contains($0.id) && $0.requests > 0 }
+        return kept.contains { $0.kind == "batch" } && kept.contains { $0.kind != "batch" }
+    }
+
+    private func start(_ range: ClosedRange<Date>, choice: LabState.Choice?, lanes: [WorkloadPlan.Lane], slots: Bool = false) {
         guard let choice else { return }
         let keep = lanes.map(\.id).filter { !skipped.contains($0) }
         if let failed = lab.startWorkload(server: choice.id, from: range.lowerBound, to: range.upperBound, lanes: keep,
-                                          caps: caps.filter { keep.contains($0.key) }, note: note) {
+                                          caps: caps.filter { keep.contains($0.key) }, note: note, slots: slots) {
             problem = failed
         } else {
             problem = ""
@@ -212,6 +228,9 @@ struct WorkloadSectionView: View {
     private func compareCard(_ comparison: WorkloadComparison) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("A Against B").font(.sized(.headline))
+            if let answer = comparison.answer {
+                Text(answer).font(.sized(.body).weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+            }
             Text(comparison.headline).font(.sized(.body)).fixedSize(horizontal: false, vertical: true)
             ForEach(comparison.warnings, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(Tone.amber) }
             ForEach(Array(comparison.rows.enumerated()), id: \.offset) { _, row in

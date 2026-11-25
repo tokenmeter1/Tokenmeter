@@ -27,6 +27,13 @@ struct DoctorFinding: Codable, Equatable, Identifiable {
     var lab: String?
     /// The agent task it is about, for a link to it on the Sessions page.
     var task: TaskLink?
+    /// The stretch it is about, for "Test a Workload Like This" in the Tuning Lab.
+    var stretch: StretchLink?
+
+    struct StretchLink: Codable, Equatable {
+        var from: Date
+        var to: Date
+    }
 
     /// A task on the Sessions page: its session by source and key (a session's id without its start, which depends
     /// on how far back the page looks), when the task ran, and its number in the session.
@@ -66,6 +73,8 @@ enum Doctor {
         var slowTask: SlowTask?
         /// Alike tasks where the model that answered each turn faster made you wait longer (`TaskCompareSource`).
         var turnTraps: [TaskCompare.Comparison] = []
+        /// The last hour as a picked stretch would show it (`StretchSource.window`), with its requests.
+        var stretch: Stretch.Window?
         var now = Date()
     }
 
@@ -96,6 +105,7 @@ enum Doctor {
         findings += slowTask(input.slowTask)
         findings += turnTraps(input.turnTraps)
         findings += freezes(input)
+        findings += batchChats(input.stretch)
         findings += history(input, pressed: findings.contains { $0.kind == "thermal" || $0.kind == "memory" || $0.kind == "gpuMemory" || $0.kind == "gpuPower" || $0.kind == "paging" })
         // Most serious first; the order found otherwise.
         return findings.enumerated().sorted { ($1.element.severity, $0.offset) < ($0.element.severity, $1.offset) }.map { item in
@@ -722,6 +732,46 @@ enum Doctor {
         return findings
     }
 
+    // MARK: A batch slowing the chats
+
+    /// "A batch slowed your chats": over the stretch, a chat's requests that started while a batch ran on the same
+    /// server waited at least twice as long for their first token (and 2 s or more) as those that ran alone.
+    /// Each side needs three requests timed. The finding links to the stretch, for a workload test that caps the batch.
+    static func batchChats(_ window: Stretch.Window?) -> [DoctorFinding] {
+        guard let window else { return [] }
+        var findings: [DoctorFinding] = []
+        let batches = window.lanes.filter { $0.kind == "batch" }
+        for chat in window.lanes where chat.kind != "batch" {
+            for server in chat.servers {
+                let timed = chat.requests.filter { $0.server == server && $0.firstToken != nil }
+                guard timed.count >= 6 else { continue }
+                for batch in batches {
+                    let runs = batch.requests.filter { $0.server == server }.compactMap { request in
+                        request.seconds.map { (start: request.offset, end: request.offset + $0) }
+                    }.sorted { $0.start < $1.start }
+                    guard runs.count >= 3 else { continue }
+                    func busy(_ at: Double, _ wait: Double) -> Bool { runs.contains { $0.start < at + wait && $0.end > at } }
+                    let during = timed.filter { busy($0.offset, $0.firstToken ?? 0) }.compactMap(\.firstToken)
+                    let alone = timed.filter { !busy($0.offset, $0.firstToken ?? 0) }.compactMap(\.firstToken)
+                    guard during.count >= 3, alone.count >= 3, let slow = Stats.percentile(during, 0.5), let usual = Stats.percentile(alone, 0.5),
+                          slow >= 2, slow >= usual * 2 else { continue }
+                    let first = runs.first?.start ?? 0, last = runs.map(\.end).max() ?? first
+                    let from = max(window.from, window.from.addingTimeInterval(first - 60))
+                    let to = min(window.to, window.from.addingTimeInterval(last + 60))
+                    findings.append(DoctorFinding(
+                        id: "batchChats:\(server):\(chat.id):\(batch.id)", kind: "batchChats", severity: slow >= 10 && slow >= usual * 5 ? 3 : 2,
+                        title: "A batch slowed your chats",
+                        evidence: "While \(batch.name) ran on \(server) (\(runs.count) requests, up to \(batch.peak) at once), \(chat.name) waited "
+                            + "\(DigDeeper.duration(slow)) for its first token, against \(DigDeeper.duration(usual)) when it ran alone "
+                            + "(the middle of \(during.count) and \(alone.count) requests).",
+                        advice: "Cap the batch, or give the server fewer parallel slots. Test a Workload Like This sends the stretch again with the batch capped, and says whether the chats get faster and what the batch pays.",
+                        subject: chat.models.first, stretch: DoctorFinding.StretchLink(from: from, to: to)))
+                }
+            }
+        }
+        return findings
+    }
+
     private static func median(_ values: [Double], atLeast count: Int) -> Double? {
         values.count >= count ? Stats.percentile(values, 0.5) : nil
     }
@@ -736,6 +786,8 @@ final class DoctorStore {
 
     private var at = Date.distantPast
     private var latest: [DoctorFinding] = []
+    private var stretchAt = Date.distantPast
+    private var stretch: Stretch.Window?
 
     private init() {}
 
@@ -749,10 +801,15 @@ final class DoctorStore {
         let rows = RequestLogStore.shared.rows
         let first = rows.lastIndex { $0.time < earliest }.map { $0 + 1 } ?? 0
         let lately = ToolServerStore.shared.lately(now: now)
+        // The last hour's lanes: worked out every two minutes, since it reads every agent's replies.
+        if now.timeIntervalSince(stretchAt) >= 120 {
+            stretchAt = now
+            stretch = StretchSource.window(from: now.addingTimeInterval(-Doctor.lately), to: now, frames: false)
+        }
         latest = Doctor.diagnose(Doctor.Input(stats: machine.current, recent: machine.history.recent, minutes: machine.history.samples("day"),
                                               servers: EngineMonitor.shared.servers.map(StatusReport.server),
                                               rows: Array(rows[first...]), toolWaits: lately.waits, slowTask: lately.slowest,
-                                              turnTraps: TaskCompareSource.turnTraps(now: now), now: now))
+                                              turnTraps: TaskCompareSource.turnTraps(now: now), stretch: stretch, now: now))
         DoctorLog.shared.note(latest, at: now)
         return latest
     }
