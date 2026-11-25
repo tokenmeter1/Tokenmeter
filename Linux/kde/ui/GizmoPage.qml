@@ -29,8 +29,8 @@ Flickable {
         if (backend.mock) { if (active) load() }
         else tell(active ? "open" : "close")
     }
-    onActiveChanged: follow()
-    Component.onCompleted: follow()
+    onActiveChanged: { follow(); if (active && backend.drills.length === 0) backend.loadDrills() }
+    Component.onCompleted: { follow(); if (!backend.mock) backend.loadDrills() }
     Timer { interval: 5000; running: page.active; repeat: true; onTriggered: page.load() }
 
     readonly property var colors: Format.gizmo
@@ -176,6 +176,35 @@ Flickable {
                     }
                 }
                 Label { text: page.gizmo ? "And " + page.gizmo.moreNewAwards + " more." : ""; visible: page.gizmo !== null && page.gizmo.moreNewAwards > 0; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+            }
+        }
+
+        // Gizmo's incident drills (App/Drills.swift): a slow agent task recorded on made-up machines and a minute to
+        // say where its time went. They need no hardware, and nothing of them reaches your own figures.
+        Card {
+            objectName: "drillsCard"
+            Layout.fillWidth: true
+            visible: page.backend.drills.length > 0
+            accent: Format.darkTones.violet
+            Column {
+                width: parent.width; spacing: 10
+                Label { text: "Incident Drills"; font.bold: true }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.7)
+                    text: "A slow agent task, recorded on made-up machines. Find out in about a minute whether the time went to the model, a tool, or somewhere Tokenmeter couldn't see, and pin the figure that proves it. No hardware needed; nothing here touches your own figures."
+                }
+                Repeater {
+                    model: page.backend.drills
+                    RowLayout {
+                        width: parent.width; spacing: 10
+                        Column {
+                            Layout.fillWidth: true; spacing: 2
+                            Label { text: "Drill " + modelData.number + ": " + modelData.title; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
+                            Label { text: modelData.summary; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); width: parent.width; wrapMode: Text.Wrap }
+                        }
+                        Button { objectName: "startDrill_" + modelData.id; text: "Start"; onClicked: page.backend.startDrill(modelData.id) }
+                    }
+                }
             }
         }
 

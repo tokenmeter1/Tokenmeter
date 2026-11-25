@@ -224,8 +224,26 @@ Flickable {
         page.leaving = gone
     }
 
+    // A drill (Backend.drill) is its own recording: the room stands at the drill's moment, on its own scrubber.
+    Connections {
+        target: page.backend
+        function onDrillChanged() {
+            page.opened = ""
+            page.inside = ""
+            page.heard = null
+            page.leaving = ({})
+            page.timeline = null
+            page.replay = null
+            page.replayAt = page.backend.drill ? page.backend.drill.moment : 0
+            if (page.active || page.backend.drill) page.load()
+        }
+    }
     onActiveChanged: if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
-    Component.onCompleted: if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
+    Component.onCompleted: {
+        // Built while a drill is already being played: start at its moment.
+        if (backend.drill) replayAt = backend.drill.moment
+        if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
+    }
     // A replayed moment doesn't change, so it is asked for once; only the scrubber's track moves on with the day.
     Timer { interval: 2000; running: page.active && !page.replaying; repeat: true; onTriggered: page.load() }
     Timer {
@@ -268,7 +286,8 @@ Flickable {
         id: replayFlag
         parent: page
         z: 2
-        visible: page.replaying
+        // A drill has its own bar across the window (DrillBar.qml).
+        visible: page.replaying && page.backend.drill === null
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: visible ? 64 : 0
         color: page.colors.background
@@ -326,6 +345,7 @@ Flickable {
             timeline: page.timeline
             at: page.replayAt
             note: page.replay && page.replay.note !== undefined ? page.replay.note : ""
+            drill: page.backend.drill !== null
             onMoved: function (at) { page.seek(at) }
         }
     }
@@ -1077,8 +1097,20 @@ Flickable {
                                 Repeater {
                                     model: part.section.rows
                                     Item {
+                                        id: drawerRow
                                         width: part.width
                                         height: Math.max(name.implicitHeight, figures.height) + 4
+                                        // In a drill, a figure can be pinned as the evidence (Drills.anchor names it).
+                                        readonly property string anchor: drawer.shown ? page.backend.drillAnchor(drawer.shown.kind, part.section.id, modelData.name) : ""
+                                        readonly property bool pinnable: page.backend.drill !== null && modelData.known
+                                        objectName: page.backend.drill !== null ? "anchor:" + anchor : ""
+                                        Rectangle {
+                                            anchors { fill: parent; leftMargin: -4; rightMargin: -4 }
+                                            radius: 4
+                                            visible: drawerRow.pinnable && (page.backend.pinned(drawerRow.anchor) || rowArea.containsMouse)
+                                            color: page.alpha(page.colors.violet, page.backend.pinned(drawerRow.anchor) ? 0.28 : 0.1)
+                                            border.color: page.backend.pinned(drawerRow.anchor) ? page.colors.violet : "transparent"
+                                        }
                                         Label {
                                             id: name
                                             width: 120; wrapMode: Text.Wrap
@@ -1117,10 +1149,18 @@ Flickable {
                                             }
                                         }
                                         MouseArea {
+                                            id: rowArea
                                             anchors.fill: parent
-                                            enabled: modelData.opens !== ""
+                                            enabled: modelData.opens !== "" || drawerRow.pinnable
+                                            hoverEnabled: drawerRow.pinnable
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: page.opened = modelData.opens
+                                            ToolTip.visible: drawerRow.pinnable && containsMouse
+                                            ToolTip.delay: 500
+                                            ToolTip.text: page.backend.pinned(drawerRow.anchor) ? "Pinned as your evidence. Click to unpin." : "Click to pin this as your evidence."
+                                            onClicked: {
+                                                if (drawerRow.pinnable) page.backend.pin(drawerRow.anchor, drawer.shown.title + ": " + modelData.name + " " + modelData.text)
+                                                else page.opened = modelData.opens
+                                            }
                                         }
                                     }
                                 }

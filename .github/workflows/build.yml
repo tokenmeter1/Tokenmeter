@@ -288,6 +288,10 @@ jobs:
         run: |
           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qml-qt6 'qml6-module-qtquick*' 'qml6-module-qtqml*' qml6-module-qtcore qml6-module-qt-labs-settings fonts-dejavu-core xvfb > /dev/null
           sh Linux/tests/idle-frames.sh
+      - name: Each drill can still be solved on screen
+        # Opens the KDE app on each of Gizmo's incident drills, walks its pages as a player would, and checks every
+        # figure the drill rests on can still be pinned: a UI change that hides one makes the mystery unsolvable.
+        run: sh Linux/tests/drill-screens.sh .build/release/tokenmeter
       - name: Install from the download
         # The packed download installs with no Swift on the machine: the service, the app's pages and its launcher.
         run: |
