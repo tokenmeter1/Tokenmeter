@@ -17,6 +17,24 @@ to open the link in Tokenmeter, which pairs with it. Or open the app and type th
 
 Away from home, switch the Tailscale app on: the app then reaches the machines by their Tailscale names.
 
+## Built-in Tailscale
+
+No Tailscale app on the phone, or another VPN in Android's one VPN slot? Press **Use Built-in Tailscale** (under
+the pairing form, or on the screen that says no machine answered). The app then starts its own Tailscale node,
+`tokenmeter-<phone model>`, and shows **Sign In to Tailscale**: sign in once in the browser and come back, and it
+carries on by itself. An auth key from the Tailscale admin console (Settings › Keys) works instead of signing in; it
+is forgotten once the node is on the tailnet.
+
+The node is `tailnet/`, a small Go program on Tailscale's own `tsnet` library, built into the app as
+`lib/arm64-v8a/libtailnet.so`. It runs in userspace: no VPN, no root, nothing else on the phone goes through it. It
+listens on 127.0.0.1 only for this app, which gives it a new secret key each time (another app on the phone gets
+403), and passes each request to the machine the app chose, over the tailnet. It sends no logs to Tailscale (built
+with `ts_omit_logtail`). It runs while the app does and stops with it, so the dashboard reconnects when the app is
+opened again. **Use the Tailscale App Instead** switches it off. In the Tailscale admin console it is a device like
+any other; remove it there to take it off the tailnet.
+
+It is there on arm64 phones (every current one) in builds made with Go; 32-bit phones get the app without it.
+
 To forget the mesh, clear the app's storage in Android's settings, or remove the viewer on any Mesh page (the app
 then asks to pair again).
 
@@ -27,7 +45,9 @@ ANDROID_HOME=~/Android/Sdk Android/build.sh
 ```
 
 It needs the Android SDK with a platform (35, or `ANDROID_PLATFORM`) and build-tools, and a JDK 17 or later; it uses
-the SDK's own tools (`aapt2`, `d8`, `zipalign`, `apksigner`), with no Gradle and no libraries, and fetches nothing.
+the SDK's own tools (`aapt2`, `d8`, `zipalign`, `apksigner`), with no Gradle and no libraries. With Go 1.27.4 or
+later on the PATH it also builds the built-in Tailscale (`tailnet/`, pure Go, no NDK; Go fetches `tailscale.com`
+the first time); `TAILNET=0` leaves it out. The APK is about 8 MB with it.
 
 Android installs an update only over a build signed with the same key. The first build makes one at
 `~/.android/tokenmeter-viewer.keystore`; keep it. To use your own, put `storeFile`, `storePassword`, `keyAlias` and
@@ -41,4 +61,6 @@ another run has to be installed over an uninstall.
 | `src/…/MainActivity.java` | Pairing, finding a machine that answers, and the web view |
 | `src/…/Mesh.java` | Asking a machine as the viewer: the signature (an HMAC-SHA256 of the method, path, time and viewer id, as members sign), the addresses, the pairing link |
 | `src/…/Viewer.java` | The viewer's id, key and the mesh's addresses, kept in the app's private storage |
-| `tests/app.sh` | Checks `Mesh.java` against two real services on a plain JVM (CI's android job) |
+| `src/…/Tailnet.java` | The built-in Tailscale: starting its node, its state and sign-in link, the key and the machine it passes requests to |
+| `tailnet/` | The built-in Tailscale's node (Go, `tsnet`), with `go test` for its passing on and its key |
+| `tests/app.sh` | Checks `Mesh.java` against two real services on a plain JVM, and with Go also through the node run with `-direct` (CI's android job) |

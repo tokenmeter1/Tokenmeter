@@ -37,7 +37,8 @@ import java.util.concurrent.Executors;
  * the viewer's key and can sign: each time it opens it asks a machine of the mesh for a fresh cookie for the web
  * view, trying the machine that answered last and then every member's other addresses (its Tailscale name and
  * address, its address at home) until one answers, so the dashboard opens on whichever member is reachable. It asks
- * nothing else of the network.
+ * nothing else of the network. With the built-in Tailscale switched on (Tailnet), every request goes through the
+ * app's own node on the tailnet instead of the phone's network.
  */
 public final class MainActivity extends Activity {
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -80,21 +81,38 @@ public final class MainActivity extends Activity {
         return true;
     }
 
+    /**
+     * With the built-in Tailscale on: starts its node and waits until it is on the tailnet. Shows the sign-in screen
+     * (and returns false) when it needs signing in, the reason when it can't start. Never on the main thread.
+     */
+    private boolean tailnetReady() {
+        Tailnet.Status now = Tailnet.ready(this, 30000);
+        if (now.running()) return true;
+        if (now.needsLogin()) main.post(() -> signIn(now.authURL));
+        else main.post(() -> tailnetProblem(now.problem != null ? now.problem
+                : "The built-in Tailscale didn't come up (" + now.state + "). Try again, or switch it off to use the Tailscale app."));
+        return false;
+    }
+
     private void start() {
         final Viewer viewer = Viewer.load(this);
         if (viewer == null) { pairing("", "", ""); return; }
-        if (web == null) status("Connecting…");
+        if (web == null) status(Tailnet.wanted(this) ? "Joining the tailnet…" : "Connecting…");
         work.execute(() -> {
+            boolean tailnet = Tailnet.wanted(this);
+            if (tailnet && !tailnetReady()) return;
             for (String address : viewer.addresses) {
-                String base = Viewer.base(address);
-                Mesh.Answer answer = Mesh.ask(base + "/viewer/session", "POST", "{}", viewer);
+                // Through the built-in node every machine is asked at 127.0.0.1, with the machine in a header.
+                String base = tailnet ? Tailnet.base() : Viewer.base(address);
+                java.util.Map<String, String> via = tailnet ? Tailnet.headers(address) : null;
+                Mesh.Answer answer = Mesh.ask(base + "/viewer/session", "POST", "{}", viewer, via);
                 if (answer.status == 403) {
                     main.post(() -> pairing(address, "", "This phone isn't paired with the mesh any more. Pair it again with a new code."));
                     return;
                 }
                 if (answer.status != 200 || answer.cookie == null) continue;
                 // Where the machines are now, the one that answered first.
-                Mesh.Answer who = Mesh.ask(base + "/viewer", "GET", null, viewer);
+                Mesh.Answer who = Mesh.ask(base + "/viewer", "GET", null, viewer, via);
                 List<String> known;
                 try {
                     known = who.status == 200 ? Mesh.addresses(new JSONObject(who.body), address) : null;
@@ -107,19 +125,22 @@ public final class MainActivity extends Activity {
                     for (String other : viewer.addresses) if (!other.equals(address)) known.add(other);
                 }
                 Viewer.save(this, viewer.with(known));
+                // The web view's own requests carry no headers: the node sends them to the machine chosen here.
+                if (tailnet && !Tailnet.choose(address)) continue;
                 String cookie = answer.cookie;
-                main.post(() -> show(base, cookie));
+                main.post(() -> show(base, cookie, tailnet ? Tailnet.cookie() : null));
                 return;
             }
             main.post(() -> unreachable(viewer));
         });
     }
 
-    private void show(String base, String cookie) {
+    private void show(String base, String cookie, String tailnetCookie) {
         connectedAt = System.currentTimeMillis();
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.setCookie(base, cookie);
+        if (tailnetCookie != null) cookies.setCookie(base, tailnetCookie);
         cookies.flush();
         if (web == null) {
             web = new WebView(this);
@@ -140,7 +161,8 @@ public final class MainActivity extends Activity {
         }
         setContentView(web);
         String now = web.getUrl();
-        if (now == null || !now.startsWith(base)) web.loadUrl(base + "/view/");
+        // Through the built-in node the address stays 127.0.0.1 while the machine behind it may change: load again.
+        if (now == null || !now.startsWith(base) || tailnetCookie != null) web.loadUrl(base + "/view/");
     }
 
     // MARK: Its own screens: pairing, connecting, and no machine answering.
@@ -210,11 +232,68 @@ public final class MainActivity extends Activity {
 
     private void unreachable(Viewer viewer) {
         web = null;
+        boolean tailnet = Tailnet.wanted(this);
+        List<View> views = new ArrayList<>();
+        views.add(text("Tokenmeter", 28, "#E8EDF7", true));
+        views.add(text(tailnet ? "No machine of the mesh answered over the tailnet. Are they on, and on the same tailnet as this phone (" + tailnetName() + ")?"
+                       : "No machine of the mesh answered. Is the Tailscale app on, or is this phone on the same network as them?", 16, "#93A0BA", false));
+        views.add(text("Tried " + String.join(", ", viewer.addresses), 13, "#6C7A94", false));
+        views.add(button("Try Again", true, v -> start()));
+        View choice = tailnetButton(this::start);
+        if (choice != null) views.add(choice);
+        views.add(button("Pair With Another Mesh", false, v -> pairing("", "", "")));
+        page(views.toArray(new View[0]));
+    }
+
+    // MARK: The built-in Tailscale
+
+    private String tailnetName() {
+        Tailnet.Status now = Tailnet.status();
+        return now.name != null ? now.name : Tailnet.hostname();
+    }
+
+    /** The switch, when this build carries the node: then `after` runs (start again, or show pairing again). */
+    private View tailnetButton(Runnable after) {
+        if (!Tailnet.available(this)) return null;
+        boolean on = Tailnet.wanted(this);
+        return button(on ? "Use the Tailscale App Instead" : "Use Built-in Tailscale", false, v -> {
+            Tailnet.want(this, !on);
+            after.run();
+        });
+    }
+
+    /** The node needs signing in: Tailscale's page, in the browser, once. */
+    private void signIn(String link) {
+        web = null;
+        EditText authKey = field("tskey-auth-…", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         page(text("Tokenmeter", 28, "#E8EDF7", true),
-             text("No machine of the mesh answered. Is the Tailscale app on, or is this phone on the same network as them?", 16, "#93A0BA", false),
-             text("Tried " + String.join(", ", viewer.addresses), 13, "#6C7A94", false),
-             button("Try Again", true, v -> start()),
-             button("Pair With Another Mesh", false, v -> pairing("", "", "")));
+             text("Sign this phone in to your tailnet. Tokenmeter joins it as a device of its own, " + Tailnet.hostname()
+                  + ", without a VPN and without the Tailscale app, and only Tokenmeter's requests go through it.", 16, "#93A0BA", false),
+             button("Sign In to Tailscale", true, v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)))),
+             text("Then come back here; Tokenmeter carries on by itself once the tailnet lets it in.", 13, "#6C7A94", false),
+             text("Or an auth key from the Tailscale admin console (Settings, Keys)", 13, "#93A0BA", false), authKey,
+             button("Use This Key", false, v -> {
+                 String typed = authKey.getText().toString().trim();
+                 if (!typed.isEmpty()) { Tailnet.authKey(this, typed); start(); }
+             }),
+             button("Use the Tailscale App Instead", false, v -> { Tailnet.want(this, false); start(); }));
+        waitForSignIn();
+    }
+
+    /** While the sign-in screen shows: once the node is on the tailnet, carry on. */
+    private void waitForSignIn() {
+        main.postDelayed(() -> {
+            if (web != null || !Tailnet.wanted(this)) return;
+            if (Tailnet.status().running()) start(); else waitForSignIn();
+        }, 2000);
+    }
+
+    private void tailnetProblem(String problem) {
+        web = null;
+        page(text("Tokenmeter", 28, "#E8EDF7", true),
+             text(problem, 16, "#FF6378", false),
+             button("Try Again", true, v -> { Tailnet.stop(); start(); }),
+             button("Use the Tailscale App Instead", false, v -> { Tailnet.want(this, false); start(); }));
     }
 
     /** Pairing: a machine's address and the six digits its Mesh page shows under Viewers (Add a Viewer). */
@@ -243,11 +322,15 @@ public final class MainActivity extends Activity {
                 return;
             }
             work.execute(() -> {
-                Mesh.Answer answer = Mesh.ask(Viewer.base(machine) + "/viewer/pair", "POST", body, null);
+                boolean tailnet = Tailnet.wanted(this);
+                if (tailnet && !tailnetReady()) return;
+                Mesh.Answer answer = tailnet ? Mesh.ask(Tailnet.base() + "/viewer/pair", "POST", body, null, Tailnet.headers(machine))
+                                             : Mesh.ask(Viewer.base(machine) + "/viewer/pair", "POST", body, null);
                 main.post(() -> {
                     pair[0].setEnabled(true);
-                    if (answer.status == 0) {
-                        trouble.setText("Can't reach " + machine + ". Is the Tailscale app on, or is this phone on the same network?");
+                    if (answer.status == 0 || (tailnet && answer.status == 502)) {
+                        trouble.setText(tailnet ? "Can't reach " + machine + " over the tailnet. Is it on, and on the same tailnet?"
+                                                : "Can't reach " + machine + ". Is the Tailscale app on, or is this phone on the same network?");
                     } else if (answer.status != 200) {
                         String said = answer.body.trim();
                         trouble.setText(said.isEmpty() ? "That didn't work (" + answer.status + ")." : said);
@@ -263,12 +346,20 @@ public final class MainActivity extends Activity {
                 });
             });
         });
-        page(text("Tokenmeter", 28, "#E8EDF7", true),
-             text("See your mesh from this phone, read only. On any machine's Mesh page press Add a Viewer, then scan the QR code with the camera and open it here, or type the machine and the code.", 15, "#93A0BA", false),
-             text("Machine", 13, "#93A0BA", false), where,
-             text("Code", 13, "#93A0BA", false), digits,
-             text("This phone's name", 13, "#93A0BA", false), name,
-             pair[0], trouble);
+        List<View> views = new ArrayList<>();
+        views.add(text("Tokenmeter", 28, "#E8EDF7", true));
+        views.add(text("See your mesh from this phone, read only. On any machine's Mesh page press Add a Viewer, then scan the QR code with the camera and open it here, or type the machine and the code.", 15, "#93A0BA", false));
+        views.add(text("Machine", 13, "#93A0BA", false)); views.add(where);
+        views.add(text("Code", 13, "#93A0BA", false)); views.add(digits);
+        views.add(text("This phone's name", 13, "#93A0BA", false)); views.add(name);
+        views.add(pair[0]); views.add(trouble);
+        View choice = tailnetButton(() -> pairing(where.getText().toString(), digits.getText().toString(), ""));
+        if (choice != null) {
+            views.add(text(Tailnet.wanted(this) ? "Built-in Tailscale is on: Tokenmeter reaches the machines over its own connection to the tailnet."
+                                                : "No Tailscale app on this phone? Tokenmeter can join the tailnet itself.", 13, "#6C7A94", false));
+            views.add(choice);
+        }
+        page(views.toArray(new View[0]));
         if (!address.isEmpty() && code.length() == 6) pair[0].performClick();
     }
 }

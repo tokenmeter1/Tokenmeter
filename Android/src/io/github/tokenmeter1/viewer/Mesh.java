@@ -25,7 +25,10 @@ final class Mesh {
         Answer(int status, String body, String cookie) { this.status = status; this.body = body; this.cookie = cookie; }
     }
 
-    static Answer ask(String url, String method, String body, Viewer viewer) {
+    static Answer ask(String url, String method, String body, Viewer viewer) { return ask(url, method, body, viewer, null); }
+
+    /** With `headers` added, such as the built-in Tailscale node's (Tailnet). */
+    static Answer ask(String url, String method, String body, Viewer viewer, java.util.Map<String, String> headers) {
         try {
             URL target = new URL(url);
             HttpURLConnection connection = (HttpURLConnection) target.openConnection();
@@ -34,6 +37,7 @@ final class Mesh {
             connection.setReadTimeout(10000);
             connection.setInstanceFollowRedirects(false);
             if (viewer != null) sign(connection, method, target, viewer);
+            if (headers != null) for (java.util.Map.Entry<String, String> h : headers.entrySet()) connection.setRequestProperty(h.getKey(), h.getValue());
             if (body != null) {
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json");
