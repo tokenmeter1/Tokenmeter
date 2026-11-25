@@ -196,6 +196,22 @@ Since 0.8.44 each task's **Trace** (under its sentence and receipt) shows the ta
 
 A tool goes under the step that asked for it by the call ids the reply named: the pi, oh-my-pi and Claude Code reporters send them since 0.8.39 (reinstall the reporter on the Agents page). For other agents a tool goes under the last step that ended before it started, marked *inferred*. `GET /xray/trace?id=<session>&task=<n>` answers the same.
 
+### Tools across sessions
+
+Since 0.8.45 the Sessions page has a **Tools** view next to the sessions list (Mac, KDE and the web dashboard). It shows every tool your coding agents called over the last day, week or 30 days, for all agents or just one. Tools are grouped by the MCP server they run on, with the agent's own tools last. For each tool it shows:
+
+- how many calls, and how many worked;
+- the median and p90 time;
+- the time on the **critical path** (the time no longer call of the same step covered) and its share of the tasks' time;
+- how many calls were run again right after failing;
+- where its time went, when MCP Proxies timed it (before the server, on the way, in the server);
+- about how many tokens a call's answer added to the next prompt, and how many prompts carried them on average before a compaction;
+- how it compares with the window before: a p90 that moved by a quarter or more, or failures up 10 points or more.
+
+Click a tool to see its slowest and failed calls. Each call opens its task's [Trace](#trace). `GET /xray/tools?days=&agent=` answers the same, and the [MCP server](MCP-Server.md)'s `tool_stats` tool gives agents a short version.
+
+The Doctor uses the same figures for three findings. **A tool got slower** when its p90 doubled against the week before (at least 20 calls in each week). **A tool fails often** when one call in five or more failed (at least 10 calls). **A tool's answers fill the context** when a call's answer adds about 4,000 tokens or more (at least 10 calls). Each finding links to a call's task on the Sessions page.
+
 ### Task receipts
 
 Since 0.8.25 each task's sentence has a **receipt** under it, one line each, every line opening the rows it was worked out from:

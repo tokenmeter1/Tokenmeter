@@ -402,8 +402,105 @@ pages.sessions = {
               ${s.errors ? `<span><b style="color:var(--red)">${s.errors}</b>${s.errors === 1 ? "error" : "errors"}</span>` : ""}
             </div></a>`).join("");
         return `<h1>Sessions</h1><p class="sub">${drill.id ? "What the drill's coding agent asked the model" : "What the coding agents asked the models, the last 7 days"}</p>
+            ${drill.id ? "" : sessionsSwitch("sessions")}
             ${compare && compare.comparison ? compareBlock(compare) : ""}
             <div class="stack" style="margin-top:22px">${cards || `<p class="empty">No coding agent has reported a session this week. See Agents in the app to connect one.</p>`}</div>`;
+    },
+};
+
+function sessionsSwitch(on) {
+    return `<div class="switch-row"><a class="pill${on === "sessions" ? " on" : ""}" href="#/sessions">Sessions</a>
+        <a class="pill${on === "tools" ? " on" : ""}" href="#/tools" data-view="tools">Tools</a></div>`;
+}
+
+// Each tool's calls across sessions (`GET /xray/tools`): success, median and p90, the time on the critical path,
+// retries, where its time went, tokens back and how many prompts carried them, against the window before. A row
+// opens its slowest and failed calls, each opening its task's trace. The same as the apps' Tools view.
+function toolSeconds(seconds) {
+    if (!num(seconds)) return "–";
+    if (seconds < 1) return Math.round(seconds * 1000) + " ms";
+    return seconds < 60 ? seconds.toFixed(1) + " s" : minutesSeconds(seconds);
+}
+function toolVersus(t) {
+    const b = t.before;
+    if (!b || b.calls < 5) return `<span class="muted">–</span>`;
+    const ended = t.calls - t.running;
+    const points = Math.round(100 * ((ended ? t.failed / ended : 0) - b.failed / b.calls));
+    if (points >= 10) return `<span class="tone-bad">fails ▲ ${points} pts</span>`;
+    if (!(b.p90 > 0)) return `<span class="muted">–</span>`;
+    const change = Math.round(100 * (t.p90 / b.p90 - 1));
+    if (change >= 25) return `<span class="tone-bad">p90 ▲ ${change}%</span>`;
+    if (change <= -25) return `<span class="tone-good">p90 ▼ ${-change}%</span>`;
+    return `<span class="muted">${change >= 0 ? "▲" : "▼"} ${Math.abs(change)}%</span>`;
+}
+function toolSplit(t) {
+    const s = t.split;
+    const whole = s ? s.beforeServer + s.onTheWay + s.inServer : 0;
+    if (!s || !(whole > 0)) return `<span class="muted">${t.server ? "not timed by a proxy" : "agent's own, no split"}</span>`;
+    const part = (cls, v, label) => `<i class="${cls}" style="flex-grow:${(v / whole).toFixed(4)}" title="${label}: ${esc(toolSeconds(v / s.calls))} a call"></i>`;
+    return `<span class="tool-split">${part("w-before", s.beforeServer, "Before the server")}${part("w-way", s.onTheWay, "On the way")}${part(t.subagent ? "w-transfer" : "w-server", s.inServer, "In the server")}</span>`;
+}
+function toolsBlock(answer) {
+    const groups = [];
+    for (const t of answer.tools) {
+        const title = t.server ? `${t.server} · MCP server${t.machine ? " on " + t.machine : ""}` : "Agent's own tools";
+        let group = groups.find((g) => g.title === title);
+        if (!group) groups.push(group = { title, own: !t.server, tools: [] });
+        group.tools.push(t);
+    }
+    groups.sort((a, b) => (a.own === b.own ? 0 : a.own ? 1 : -1));
+    const share = (t) => (answer.taskSeconds > 0 ? ` · ${Math.round(100 * t.critical / answer.taskSeconds)}%` : "");
+    const rows = groups.map((g) => `<tr class="tool-group"><td colspan="11">${esc(g.title)}</td></tr>` + g.tools.map((t) => {
+        const calls = (t.examples || []).map((e) => {
+            const end = new Date(new Date(e.start).getTime() + e.seconds * 1000).toISOString();
+            const link = JSON.stringify({ session: e.session.split("|").slice(0, -1).join("|"), start: e.start, end, number: e.task, trace: true });
+            return `<a href="#/task/${encodeURIComponent(link)}">${esc(when(e.start))} · ${esc(toolSeconds(e.seconds))}${e.ok === false ? ` · <span class="tone-bad">failed</span>` : ""} · task ${e.task} ›</a>`;
+        }).join("");
+        return `<tr class="tool-row" data-tool-row="${esc(t.name + "|" + (t.server || ""))}">
+            <td><b>${esc(t.name)}</b>${t.subagent ? ` <span class="muted">subagent</span>` : ""}</td>
+            <td>${t.calls}</td><td class="${t.success < 0.8 ? "tone-bad" : ""}">${Math.round(100 * t.success)}%</td>
+            <td>${esc(toolSeconds(t.median))}</td><td>${esc(toolSeconds(t.p90))}</td>
+            <td>${esc(toolSeconds(t.critical))}${share(t)}</td><td class="${t.retries >= 5 ? "tone-warn" : ""}">${t.retries}</td>
+            <td class="left">${toolSplit(t)}</td>
+            <td class="${(t.tokensBack || 0) >= 4000 ? "tone-warn" : ""}">${num(t.tokensBack) ? esc(tokens(t.tokensBack)) : "–"}</td>
+            <td>${num(t.rereads) ? t.rereads.toFixed(1) + "×" : "–"}</td><td>${toolVersus(t)}</td></tr>
+            <tr class="tool-calls" hidden><td colspan="11"><div class="muted small">Used by ${esc((t.agents || []).join(", "))}. Its slowest and failed calls; each opens its task's trace.</div>${calls}</td></tr>`;
+    }).join("")).join("");
+    const inferred = answer.links !== "exact" && answer.links !== "none" ? " Some tools were placed under their step by time: the agent's reporter sent no call ids." : "";
+    return `<div class="card tools-card"><div class="muted small">${answer.calls} calls in ${answer.tasks} ${answer.tasks === 1 ? "task" : "tasks"}</div>
+        <div class="table-wrap"><table class="tools"><thead><tr><th class="left">Tool</th><th>Calls</th><th>Success</th><th>Median</th><th>p90</th>
+        <th>On critical path</th><th>Retries</th><th class="left">Where its time goes</th><th>Tokens back / call</th><th>Carried</th><th>vs before</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+        <p class="muted small">On critical path: the tool's time no longer call of the same step covered, and its share of the tasks' time. Tokens back are inferred from how much the next prompt grew, split between a step's tools by answer size. Carried: how many prompts sent those tokens, on average, before a compaction. Click a row for its slowest and failed calls.${inferred}</p></div>`;
+}
+document.addEventListener("click", (event) => {
+    const row = event.target.closest ? event.target.closest("tr.tool-row") : null;
+    if (!row) return;
+    const calls = row.nextElementSibling;
+    if (calls) calls.hidden = !calls.hidden;
+    if (calls && !calls.hidden) openTools.add(row.dataset.toolRow); else openTools.delete(row.dataset.toolRow);
+});
+const openTools = new Set();
+pages.tools = {
+    paths: (arg) => {
+        const [days, agent] = (arg || "7").split("|");
+        return [`/xray/tools?days=${encodeURIComponent(days || "7")}${agent ? "&agent=" + encodeURIComponent(agent) : ""}`];
+    },
+    render([answer], arg) {
+        const [days, agent] = (arg || "7").split("|");
+        const head = `<h1>Sessions</h1><p class="sub">Each tool's calls across all sessions</p>${sessionsSwitch("tools")}`;
+        if (!answer) return head + loading();
+        const dayPills = [["1", "1 day"], ["7", "7 days"], ["30", "30 days"]].map(([d, label]) =>
+            `<a class="pill${(days || "7") === d ? " on" : ""}" href="#/tools/${d}${agent ? "|" + encodeURIComponent(agent) : ""}">${label}</a>`).join(" ");
+        const agentPills = [["", "All agents"]].concat((answer.agents || []).map((a) => [a, a])).map(([a, label]) =>
+            `<a class="pill${(agent || "") === a ? " on" : ""}" href="#/tools/${days || "7"}${a ? "|" + encodeURIComponent(a) : ""}">${esc(label)}</a>`).join(" ");
+        const body = answer.tools.length ? toolsBlock(answer)
+            : `<p class="empty">No tool calls reported in this time. Connect a coding agent on the Agents page of the app to see its tools here.</p>`;
+        const html = `${head}<div class="switch-row">${dayPills}<span class="grow"></span>${answer.agents && answer.agents.length > 1 ? agentPills : ""}</div>${body}`;
+        setTimeout(() => {
+            for (const row of document.querySelectorAll("tr.tool-row")) if (openTools.has(row.dataset.toolRow)) row.nextElementSibling.hidden = false;
+        }, 0);
+        return html;
     },
 };
 
@@ -419,11 +516,17 @@ document.addEventListener("toggle", (event) => {
 // steps under the call that started it, and the time nothing was seen as its own rows, a bar each on one time axis.
 // Fetched when opened, kept while the page refreshes; a row opens its evidence.
 const traces = new Map();
+// "1 min 05 s": for times where the seconds still matter (a trace's axis, a tool's calls).
+function minutesSeconds(seconds) {
+    const whole = Math.round(seconds);
+    return `${Math.floor(whole / 60)} min ${String(whole % 60).padStart(2, "0")} s`;
+}
 function traceSeconds(seconds) {
     if (!num(seconds)) return "–";
+    if (seconds === 0) return "0 s";
     if (seconds < 1) return Math.round(seconds * 1000) + " ms";
     if (seconds < 10) return seconds.toFixed(1) + " s";
-    return seconds < 60 ? Math.round(seconds) + " s" : duration(seconds);
+    return seconds < 60 ? Math.round(seconds) + " s" : minutesSeconds(seconds);
 }
 const traceOrder = new Map();
 document.addEventListener("toggle", (event) => {
@@ -508,7 +611,7 @@ function traceBody(key) {
     const whole = Math.max(0.001, trace.seconds), start = new Date(trace.start).getTime();
     const step = whole > 600 ? 120 : whole > 120 ? 30 : whole > 40 ? 10 : whole > 12 ? 2 : 1;
     const ticks = [];
-    for (let t = 0; t <= whole; t += step) ticks.push(`<span style="left:${((t / whole) * 100).toFixed(2)}%">${esc(traceSeconds(t))}</span>`);
+    for (let t = 0; t <= whole; t += step) ticks.push(`<span style="left:${((t / whole) * 100).toFixed(2)}%">${esc(t < 60 ? Math.round(t) + " s" : `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`)}</span>`);
     const links = trace.links === "exact" ? "Each tool is under the step that asked for it (by call id)."
         : trace.links === "none" ? "No tools ran in this task."
         : "Tools marked inferred were placed under the last step that ended before them.";
@@ -523,7 +626,16 @@ function traceBody(key) {
 }
 function traceBlock(session, task) {
     const key = `${session}#${task.id}`;
-    const open = traces.has(key) && document.querySelector(`[data-trace="${CSS.escape(key)}"][open]`) !== null;
+    let open = traces.has(key) && document.querySelector(`[data-trace="${CSS.escape(key)}"][open]`) !== null;
+    if (wantedTrace && wantedTrace.session === session && wantedTrace.task === task.id) {
+        wantedTrace = null;
+        open = true;
+        setTimeout(() => {
+            const el = document.querySelector(`[data-trace="${CSS.escape(key)}"]`);
+            if (el) el.scrollIntoView({ block: "start" });
+            loadTrace(key, session, task.id);
+        }, 0);
+    }
     return `<details class="trace" data-trace="${esc(key)}" data-session="${esc(session)}" data-task="${esc(task.id)}"${open ? " open" : ""}>
         <summary>Trace</summary><div class="trace-body">${traceBody(key)}</div></details>`;
 }
@@ -566,13 +678,22 @@ function holding(sessions, link) {
     const found = sessions.find((s) => s.id.startsWith(link.session + "|") && new Date(s.start).getTime() <= to + 1000 && new Date(s.end).getTime() >= from - 1000);
     return found ? found.id : "";
 }
+// A task linked from elsewhere: its session, looked for as far back as the task ran; its trace opens when `trace`.
+function taskLink(arg) {
+    try { return JSON.parse(arg); } catch (error) { return null; }
+}
+let wantedTrace = null;
 pages.task = {
-    paths: () => ["/xray?days=1"],
+    paths: (arg) => {
+        const link = taskLink(arg);
+        const back = link && link.start ? (Date.now() - new Date(link.start).getTime()) / 86400000 : 0;
+        return [`/xray?days=${Math.min(30, Math.max(1, Math.ceil(back + 0.05)))}`];
+    },
     render([page], arg) {
         if (!page) return loading();
-        let link = null;
-        try { link = JSON.parse(arg); } catch (error) { link = null; }
+        const link = taskLink(arg);
         const id = link ? holding(page.sessions || [], link) : "";
+        if (id && link.trace) wantedTrace = { session: id, task: link.number };
         if (id) {
             location.replace(`#/session/${encodeURIComponent(id)}`);
             return loading();
@@ -592,8 +713,9 @@ pages.session = {
             <span class="name" style="width:64px;flex:none">Task ${esc(t.id)}</span>
             <span class="grow muted">${esc(clock(new Date(t.start)))} · ${esc(duration(span(t)))}</span>
             <span>${t.calls} calls · ${esc(tokens(t.output))} written${t.finished ? "" : ` · <span class="tone-warn">unfinished</span>`}</span></div>`).join("");
+        const wanted = (t) => wantedTrace && wantedTrace.session === s.id && wantedTrace.task === t.id;
         const waits = (page.tasks || []).filter((t) => t.breakdown)
-            .sort((a, b) => b.breakdown.seconds - a.breakdown.seconds).slice(0, 5).map((task) => waitBlock(task, s.id)).join("");
+            .sort((a, b) => b.breakdown.seconds - a.breakdown.seconds).filter((t, i) => i < 5 || wanted(t)).map((task) => waitBlock(task, s.id)).join("");
         const tools = (page.toolTotals || []).map((t) => `<div class="row small">
             <span class="grow ellipsis">${esc(t.name)}</span><span class="muted">${t.runs} ${t.runs === 1 ? "run" : "runs"} · ${esc(duration(t.seconds))}</span>
             ${t.failed ? `<span class="tone-bad">${t.failed} failed</span>` : ""}</div>`).join("");
@@ -1085,7 +1207,7 @@ function show() {
     if (page === "drill") { startDrill(arg); return; }
     // During a drill only its pages open.
     if (drill.id && !drillPages.includes(page)) { location.replace("#/room"); return; }
-    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions" }[page] || page));
+    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions", tools: "sessions" }[page] || page));
     if (feed) feed.stop();
     const spec = pages[page];
     main.innerHTML = loading();

@@ -33,6 +33,12 @@ Column {
         if (value < 60) return (value < 10 ? value.toFixed(1) : Math.round(value)) + " s"
         return Math.floor(value / 60) + " min " + Math.round(value % 60) + " s"
     }
+    // An axis label: "0 s", "10 s", "1:10".
+    function tick(value) {
+        if (value < 60) return Math.round(value) + " s"
+        var rest = Math.round(value % 60)
+        return Math.floor(value / 60) + ":" + (rest < 10 ? "0" : "") + rest
+    }
     function tokens(n) { return Format.has(n) ? Format.compactTokens(n) : "—" }
     // The rows in reading order, or each level sorted by its time, the slowest first.
     function rows() {
@@ -121,7 +127,7 @@ Column {
             Label {
                 x: trace.labelWidth + trace.barWidth * modelData / trace.whole - width / 2
                 font.pixelSize: Look.px(10); opacity: Look.dim(0.5)
-                text: trace.seconds(modelData).replace(".0 s", " s")
+                text: trace.tick(modelData)
             }
         }
     }

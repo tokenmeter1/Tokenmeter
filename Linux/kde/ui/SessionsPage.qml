@@ -67,7 +67,16 @@ Flickable {
         if (id !== picked) openTraces = []
         picked = id
         backend.get("/xray/session?machine=" + encodeURIComponent(backend.machineScope) + "&id=" + encodeURIComponent(id), function (answer) {
-            if (page.picked === id) page.story = answer
+            if (page.picked !== id) return
+            page.story = answer
+            if (page.traceAsked > 0) {
+                var asked = page.traceAsked
+                page.openTraces = [asked]
+                page.traceAsked = 0
+                if (!page.waits().some(function (t) { return t.id === asked })) page.allWaits = true
+                // Down to where the wait went, where the trace opens.
+                page.scrollToWaits = true
+            }
         })
     }
     onActiveChanged: if (active) load()
@@ -124,6 +133,27 @@ Flickable {
     property bool allWaits: false
     // The tasks whose trace is open, by number.
     property var openTraces: []
+    // "sessions", or "tools": each tool's calls across sessions (`ToolStats`).
+    property string view: "sessions"
+    // A call picked in the Tools view: its task's trace opens once its session is read.
+    property int traceAsked: 0
+    property bool scrollToWaits: false
+    Timer {
+        interval: 300; running: page.scrollToWaits
+        onTriggered: {
+            page.scrollToWaits = false
+            if (waitCard.visible) page.contentY = Math.max(0, Math.min(page.contentHeight - page.height, column.y + waitCard.y - 12))
+        }
+    }
+    function openCall(ref) {
+        var parts = ref.session.split("|")
+        parts.pop()
+        page.view = "sessions"
+        page.traceAsked = ref.task
+        var end = new Date(new Date(ref.start).getTime() + ref.seconds * 1000).toISOString()
+        if (page.days < toolStats.days) page.days = toolStats.days
+        page.ask({ session: parts.join("|"), start: ref.start, end: end, number: ref.task })
+    }
     // The tasks with a breakdown, the slowest first: the five slowest unless all are asked for.
     function waits() {
         var tasks = (page.story ? page.story.tasks : []).filter(function (t) { return t.breakdown })
@@ -157,6 +187,15 @@ Flickable {
                     text: "Each run of requests told as a story: where the time went, how the context grew, what went wrong, and what each task took from your prompt to the final answer."
                 }
             }
+            Repeater {
+                model: [{ key: "sessions", label: "Sessions" }, { key: "tools", label: "Tools" }]
+                Button {
+                    objectName: "sessionsView_" + modelData.key
+                    text: modelData.label; font.pixelSize: Look.px(12)
+                    checkable: true; checked: page.view === modelData.key
+                    onClicked: page.view = modelData.key
+                }
+            }
             MachinePicker { backend: page.backend }
         }
 
@@ -167,7 +206,17 @@ Flickable {
             Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); text: page.list && page.list.hint ? page.list.hint : "" }
         }
 
+        ToolStats {
+            id: toolStats
+            Layout.fillWidth: true
+            visible: page.view === "tools"
+            backend: page.backend
+            active: page.active && page.view === "tools"
+            onOpenCall: function (ref) { page.openCall(ref) }
+        }
+
         Card {
+            visible: page.view === "sessions"
             Layout.fillWidth: true
             ColumnLayout {
                 width: parent.width; spacing: 6
@@ -254,7 +303,7 @@ Flickable {
         // The session picked.
         GridLayout {
             Layout.fillWidth: true
-            visible: page.story !== null
+            visible: page.view === "sessions" && (page.story !== null)
             columns: 4; columnSpacing: 14; rowSpacing: 14
             Repeater {
                 model: page.story ? [
@@ -280,7 +329,7 @@ Flickable {
 
         Card {
             Layout.fillWidth: true
-            visible: page.story !== null
+            visible: page.view === "sessions" && (page.story !== null)
             Column {
                 width: parent.width; spacing: 10
                 Label { text: "Timeline"; font.bold: true }
@@ -488,8 +537,9 @@ Flickable {
         // Where each task's wait went, the slowest first: one sentence, a strip whose parts add up to the task, who was
         // watching, and each part opening the evidence it was worked out from.
         Card {
+            id: waitCard
             Layout.fillWidth: true
-            visible: page.story !== null && page.waits().length > 0
+            visible: page.view === "sessions" && (page.story !== null && page.waits().length > 0)
             Column {
                 width: parent.width; spacing: 12
                 Label { text: "Where the Wait Went"; font.bold: true }
@@ -640,7 +690,7 @@ Flickable {
         // compared by the model that answered them: how long you waited, and whether it was more turns or slower ones.
         Card {
             Layout.fillWidth: true
-            visible: page.compare !== null
+            visible: page.view === "sessions" && (page.compare !== null)
             Column {
                 width: parent.width; spacing: 10
                 Label { text: "Compare Alike Tasks"; font.bold: true }
@@ -714,7 +764,7 @@ Flickable {
 
         Card {
             Layout.fillWidth: true
-            visible: page.story !== null && page.story.tasks.length > 0
+            visible: page.view === "sessions" && (page.story !== null && page.story.tasks.length > 0)
             Column {
                 width: parent.width; spacing: 10
                 Label { text: "Tasks"; font.bold: true }
@@ -743,7 +793,7 @@ Flickable {
 
         Card {
             Layout.fillWidth: true
-            visible: page.story !== null && (page.story.toolServers || []).length > 0
+            visible: page.view === "sessions" && (page.story !== null && (page.story.toolServers || []).length > 0)
             Column {
                 width: parent.width; spacing: 10
                 Label { text: "Tool Time by Server"; font.bold: true }
@@ -767,7 +817,7 @@ Flickable {
 
         Card {
             Layout.fillWidth: true
-            visible: page.story !== null && (page.story.toolTotals || []).length > 0
+            visible: page.view === "sessions" && (page.story !== null && (page.story.toolTotals || []).length > 0)
             Column {
                 width: parent.width; spacing: 10
                 Label { text: "Tools Used"; font.bold: true }
@@ -790,7 +840,7 @@ Flickable {
 
         Card {
             Layout.fillWidth: true
-            visible: page.story !== null
+            visible: page.view === "sessions" && (page.story !== null)
             Column {
                 width: parent.width; spacing: 6
                 Label { text: "How This Is Known"; font.bold: true }

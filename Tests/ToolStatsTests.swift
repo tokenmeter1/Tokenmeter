@@ -57,8 +57,41 @@ extension Tests {
         equal(grep?.slowest.session, stories.first { $0.session.name == "oh-my-pi" && $0.tasks.first?.start ?? .distantPast > Date(timeIntervalSince1970: t0 - 60) }?.session.id,
               "the slowest call opens today's trace")
         equal(grep?.slowest.task, 1, "task 1")
+        equal(grep?.examples.map(\.ok), [true, false], "its slowest call, then the failed one")
+        equal(web?.rereads, 2, "two prompts carried web_search's answer")
+        expect(abs(answer.taskSeconds - 34.5) < 0.001, "the task's time, which the critical path is a share of: \(answer.taskSeconds)")
+        equal(answer.agents, ["oh-my-pi"], "the agents to narrow to")
+        equal(ToolStats.answer(stories, days: 1, agent: "codex", now: Date(timeIntervalSince1970: t0 + 3_600)).calls, 0, "narrowed to another agent")
         equal(web?.days.count, 1, "one day, one point")
         equal(ToolStats.answer(stories, days: 1, now: Date(timeIntervalSince1970: t0 + 5 * 86_400)).tools.count, 0, "nothing in a quiet window")
+
+        // The Doctor: a tool that got slower, one that fails often, one whose answers fill the context.
+        var busy = answer
+        busy.tools = busy.tools.map { tool in
+            var tool = tool
+            switch tool.name {
+            case "web_search":
+                tool.calls = 25; tool.p90 = 10; tool.median = 4; tool.tokensBack = 900
+                tool.before = ToolStats.Before(calls: 30, failed: 0, median: 2, p90: 3)
+                tool.split = ToolStats.Split(calls: 20, beforeServer: 1, onTheWay: 2, inServer: 90)
+            case "grep":
+                tool.calls = 30; tool.failed = 12; tool.success = 0.6; tool.retries = 9
+            default:
+                tool.calls = 12; tool.tokensBack = 6_800; tool.rereads = 8.7
+            }
+            return tool
+        }
+        let found = Doctor.tools(busy)
+        equal(found.map(\.kind), ["toolSlower", "toolFails", "toolContext"], "one finding each")
+        equal(found.first?.title, "web_search got slower", "named")
+        expect(found.first?.evidence.contains("from 3.0 s to 10.0 s") == true || found.first?.evidence.contains("from 3") == true, "with the p90s: \(found.first?.evidence ?? "")")
+        expect(found.first?.evidence.contains("Most of its time is in the server") == true, "and where its time went")
+        equal(found.first?.task?.number, 1, "a link to the slowest call's task")
+        equal(found.first?.task?.session.hasSuffix("|"), false, "by the session's key, without its start")
+        equal(found[1].title, "grep fails 40% of the time", "how often")
+        equal(found[1].task?.start, grep?.examples.first { $0.ok == false }?.start, "a link to a failed call")
+        expect(found[2].evidence.contains("8.7 prompts carried it"), "how many prompts carried it: \(found[2].evidence)")
+        equal(Doctor.tools(answer).count, 0, "too few calls for any")
 
         let text = MCP.toolStatsText(answer, tool: "grep")
         expect(text.contains("grep: 2×, 50% worked"), "the MCP tool names the tool and how often it worked: \(text)")
