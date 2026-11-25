@@ -27,6 +27,8 @@ Flickable {
     onRangeChanged: load()
     onServerChanged: load()
     Component.onCompleted: load()
+    // The command palette's Watch Live.
+    function watchLive() { liveCard.watch(true) }
     Timer { interval: 15000; running: page.active; repeat: true; onTriggered: page.load() }
 
     readonly property var all: report ? report.all : ({})
@@ -58,6 +60,14 @@ Flickable {
                       + (page.report ? page.report.keepDays : 90) + " days, and only sent to another machine if you share your usage history in Settings."
                       + (backend.sharers.length > 0 ? " Machines that share theirs are counted in here too." : "")
             }
+        }
+
+        // Each answer streaming through an Engine Proxy now, piece by piece; switched on here, never saved.
+        LiveWaterfallCard {
+            id: liveCard
+            Layout.fillWidth: true
+            backend: page.backend
+            active: page.active
         }
 
         Card {

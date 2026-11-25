@@ -193,6 +193,10 @@ ApplicationWindow {
             current = "agents"; agentsSlot.active = true
             Qt.callLater(function () { agentsSlot.item.connectAgent() })
             break
+        case "watch-live":
+            current = "performance"; performanceSlot.active = true
+            Qt.callLater(function () { performanceSlot.item.watchLive() })
+            break
         case "add-engine":
             current = "engines"; enginesSlot.active = true
             Qt.callLater(function () { enginesSlot.item.addEngine() })

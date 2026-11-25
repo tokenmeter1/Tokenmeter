@@ -62,7 +62,7 @@ Your slowest requests, where each one's extra seconds went, and what the machine
 
 ### Performance
 
-First token and writing speed per model, speed over time, and before and after a change you marked.
+First token and writing speed per model, speed over time, and before and after a change you marked. **Watch Live** shows each answer streaming through an Engine Proxy as it happens, a lane per request: the wait to start, a tick for each piece (thinking, answer, tool call) and any freeze, with the latest text on this machine only. It is held in memory, never saved, and switches itself off after 30 minutes or when you close the window.
 
 ![Performance over time](docs/images/linux-performance-history.png)
 
@@ -230,7 +230,7 @@ The [wiki](docs/wiki/Home.md) has everything else:
 
 ## Privacy
 
-Everything stays on your computers. The machines of a mesh read each other's figures, usage history and recordings; a machine outside it can read only the live figures, and nothing at all once you switch **Keep This Machine to Itself** on. Apart from the servers it watches and the machines of its mesh, Tokenmeter makes two requests, each once a day: it downloads OpenRouter's public price list for the cloud-cost comparison, and it asks the project's releases on GitHub whether there is a later version, which you can switch off under Settings › General › Updates. On your local network the service announces itself so your other machines can find it, and that can be switched off too. Tokenmeter only reads traffic that already flows and never sends anything to measure the network. No accounts, no telemetry, and prompts and replies are never stored.
+Everything stays on your computers. The machines of a mesh read each other's figures, usage history and recordings; a machine outside it can read only the live figures, and nothing at all once you switch **Keep This Machine to Itself** on. Apart from the servers it watches and the machines of its mesh, Tokenmeter makes two requests, each once a day: it downloads OpenRouter's public price list for the cloud-cost comparison, and it asks the project's releases on GitHub whether there is a later version, which you can switch off under Settings › General › Updates. On your local network the service announces itself so your other machines can find it, and that can be switched off too. Tokenmeter only reads traffic that already flows and never sends anything to measure the network. No accounts, no telemetry, and prompts and replies are never stored (Watch Live holds an answer's pieces in memory only while you watch).
 
 ## License
 

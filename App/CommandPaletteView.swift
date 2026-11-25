@@ -31,6 +31,9 @@ extension AppStore {
             page = .agents
         case "add-engine":
             EngineConfigStore.shared.editing = .init(original: nil)
+        case "watch-live":
+            LiveWatch.shared.set(on: true)
+            page = .performance
         case "lab":
             UserDefaults.standard.set(rest, forKey: "labServer")
             page = .lab

@@ -228,7 +228,7 @@ const pages = {
                 return `<h2>${esc(name)}${here ? ` <span class="pill">this machine</span>` : ""}</h2>
                     <div class="grid">${list || `<p class="empty">No inference server here.</p>`}</div>`;
             }).join(`<div style="height:22px"></div>`);
-            return `<h1>Monitor</h1><p class="sub">${online} of ${total} servers online</p>
+            return `<h1>Monitor</h1><p class="sub">${online} of ${total} servers online · <a href="#/live">Watch live ›</a></p>
                 <div class="card" style="margin-bottom:22px"><div class="totals">
                   <div class="figure"><div class="big">${esc(speed(throughput))}</div><div class="t">Writing now, all machines</div></div>
                   <div class="figure"><div class="big">${active}</div><div class="t">Requests now</div></div>
@@ -826,6 +826,69 @@ pages.room = (() => {
     };
 })();
 
+// MARK: Watch live
+
+// The answers streaming through an Engine Proxy on this machine now, piece by piece: ticks only, as the browser
+// never gets the text (Linux/LiveRoutes.swift). Watch live is switched on in the Tokenmeter app; the lanes are
+// worked out by the KDE app's file (Live, from Linux/kde/ui/LiveWaterfall.js).
+pages.live = (() => {
+    let state = Live.empty(), asking = null, timer = 0, frame = 0, error = "";
+    function lane(l, now) {
+        const w = 1000, x = (ms) => Live.x(l, ms, now, w);
+        const end = l.endedMs != null ? l.endedMs : now - l.started;
+        const first = l.firstMs != null ? l.firstMs : end;
+        const left = Math.max(0, x(0));
+        const ticks = l.ticks.map((t) => x(t.ms)).map((at, i) => at < 0 || at > w ? "" :
+            `<rect x="${at.toFixed(1)}" y="2" width="2.5" height="18" class="tick-${Live.colorKey(l.ticks[i].kind)}"/>`).join("");
+        const freezes = l.freezes.map((f) => { const a = Math.max(0, x(f.ms)); return `<rect x="${a.toFixed(1)}" y="23" width="${Math.max(0, x(f.ms + f.length) - a).toFixed(1)}" height="3" class="tick-amber"/>`; }).join("");
+        return `<div class="lane${l.endedMs != null ? " ended" : ""}">
+            <div class="who"><b class="ellipsis">${esc(l.title)}</b><span class="muted small ellipsis">${esc(l.detail)}</span></div>
+            <svg viewBox="0 0 ${w} 26" preserveAspectRatio="none"><rect x="${left.toFixed(1)}" y="10" width="${Math.max(0, x(first) - left).toFixed(1)}" height="6" rx="3" class="tick-wait"/>${freezes}${ticks}</svg>
+            <div class="state small"><span class="${l.tone ? "tone-" + l.tone : "muted"}">${esc(l.status)}</span><span class="muted">${esc(l.when)}</span></div></div>`;
+    }
+    function draw() {
+        const now = Date.now();
+        const box = document.getElementById("live-lanes");
+        if (!box) return;
+        const lanes = Live.lanes(state, now);
+        document.getElementById("live-switch").textContent = state.on ? "On · " + Live.switchLine(state, now) : "Off";
+        box.innerHTML = error ? `<p class="empty">${esc(error)}</p>`
+            : !state.on ? `<p class="empty">Watch live is off. Switch it on on the Performance page of the Tokenmeter app on this machine; it is kept in memory only, never saved, and turns itself off after 30 minutes.</p>`
+            : lanes.length ? lanes.map((l) => lane(l, now)).join("")
+            : `<p class="empty">Nothing is streaming through an Engine Proxy right now. Requests show here as they start.</p>`;
+    }
+    async function ask() {
+        const mine = {};
+        asking = mine;
+        try {
+            const answer = await get(`/live/streams?wait=${state.on ? 20 : 0}${state.seq != null ? "&since=" + state.seq : ""}`);
+            if (asking !== mine) return;
+            state = Live.merge(state, answer);
+            error = "";
+        } catch (e) {
+            if (asking !== mine) return;
+            error = "The service didn't answer.";
+        }
+        draw();
+        timer = setTimeout(ask, state.on && !error ? 0 : 3000);
+    }
+    function tick() { draw(); frame = setTimeout(tick, 250); }
+    return {
+        paths: () => ["/status"],
+        mount() {
+            state = Live.empty(); error = "";
+            main.innerHTML = `<a class="back" href="#/monitor">‹ Monitor</a><h1>Watch Live</h1>
+                <p class="sub"><span id="live-switch">…</span> · each answer streaming through an Engine Proxy on this machine, one tick per piece (a piece is not a token). The text stays in the app on this machine.</p>
+                <div class="card"><div class="legend small"><span><i class="tick-wait"></i>waiting to start</span><span><i class="tick-violet"></i>thinking</span><span><i class="tick-teal"></i>answer</span><span><i class="tick-sky"></i>tool call</span><span><i class="tick-amber"></i>frozen</span></div>
+                <div id="live-lanes"></div></div>`;
+            ask();
+            tick();
+        },
+        update() {},
+        unmount() { asking = null; clearTimeout(timer); clearTimeout(frame); },
+    };
+})();
+
 // MARK: Gizmo's incident drills
 
 // A drill is a slow agent task recorded on made-up machines (App/Drills.swift). While one is played the Machine
@@ -1048,7 +1111,7 @@ function show() {
     if (page === "drill") { startDrill(arg); return; }
     // During a drill only its pages open.
     if (drill.id && !drillPages.includes(page)) { location.replace("#/room"); return; }
-    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions" }[page] || page));
+    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions", live: "monitor" }[page] || page));
     if (feed) feed.stop();
     const spec = pages[page];
     main.innerHTML = loading();

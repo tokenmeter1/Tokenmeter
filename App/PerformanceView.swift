@@ -32,6 +32,7 @@ struct PerformanceView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 40).card()
             } else {
                 rangeBar(analysis, servers: choices, shown: shown)
+                LiveWaterfallCard().card()
                 if analysis.rows == 0 {
                     ContentUnavailableView("No Requests \(range.title)", systemImage: "calendar",
                                            description: Text("Nothing finished \(range.phrase). Pick a longer range."))
