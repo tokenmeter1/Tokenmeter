@@ -24,6 +24,18 @@ extension XRay {
             /// Seconds it is counted over, and the idle draw it is counted above.
             var seconds: Double
             var idleWatts: Double
+            /// Energy of seconds when something else ran on the machine too: named, and given to no task.
+            var sharedWattHours: Double = 0
+            var sharedWith: [String] = []
+            /// Told from ten-second buckets (`EnergyTicks`) rather than minute averages.
+            var fine: Bool = false
+        }
+
+        /// Something else that ran on a machine: another session's request.
+        struct Activity: Equatable {
+            var start: Date
+            var end: Date
+            var who: String
         }
 
         var turns: Int
@@ -69,7 +81,7 @@ extension XRay {
     /// The receipt of the task from `start` to `end`: `calls` are the session's model requests, `tools` the joined
     /// tool calls inside the task, `marks` the session's marks.
     static func receipt(start: Date, end: Date, calls: [Call], tools: [ToolCalls.Call], marks: [Mark],
-                        power: Power?, machine: String?) -> Receipt {
+                        power: Power?, machine: String?, others: [Receipt.Activity] = []) -> Receipt {
         let from = start.addingTimeInterval(-1), to = end.addingTimeInterval(1)
         let inside = calls.filter { $0.end >= from && $0.start <= to }.sorted { $0.start < $1.start }
         let timed = inside.filter { $0.evidence != .unknown && $0.end > $0.start }
@@ -114,9 +126,11 @@ extension XRay {
         // Energy over the time the model ran, overlaps once.
         var energy: [Receipt.Energy] = []
         let modelSpans = merged(timed.map { (max($0.start, start), min($0.end, end)) }.filter { $0.1 > $0.0 })
-        if let power, !modelSpans.isEmpty, let wattHours = power.energy(spans: modelSpans) {
-            energy.append(Receipt.Energy(machine: machine ?? "", meter: power.meter, wattHours: wattHours,
-                                         seconds: modelSpans.map { $0.1.timeIntervalSince($0.0) }.reduce(0, +), idleWatts: power.idle))
+        if let power, !modelSpans.isEmpty, let split = ledger(spans: modelSpans, others: others, power: power) {
+            energy.append(Receipt.Energy(machine: machine ?? "", meter: power.meter, wattHours: split.own,
+                                         seconds: modelSpans.map { $0.1.timeIntervalSince($0.0) }.reduce(0, +), idleWatts: power.idle,
+                                         sharedWattHours: split.shared, sharedWith: split.with,
+                                         fine: modelSpans.allSatisfy { power.fine(from: $0.0, to: $0.1) }))
         }
 
         var lines: [Receipt.Line] = []
@@ -165,10 +179,18 @@ extension XRay {
                 measured.map(toolLine))
         }
         for line in energy {
-            add("energy", "Energy", String(format: "%@: %.2f Wh above idle, %@", line.machine.isEmpty ? "This machine" : line.machine,
-                                           line.wattHours, meterLabel(line.meter)),
-                [String(format: "%@ drew this above its idle %.0f W over the %@ the model ran (minute averages, overlaps once). The meter covers the %@, not the whole machine.",
-                        line.machine.isEmpty ? "The machine" : line.machine, line.idleWatts, DigDeeper.duration(line.seconds), meterLabel(line.meter))])
+            let name = line.machine.isEmpty ? "This machine" : line.machine
+            var text = String(format: "%@: %.2f Wh its own above idle, %@", name, line.wattHours, meterLabel(line.meter))
+            if line.sharedWattHours >= 0.005 {
+                text += String(format: "; %.2f Wh shared with %@, not counted here", line.sharedWattHours, list(line.sharedWith))
+            }
+            var rows = [String(format: "%@ drew this above its idle %.0f W over the %@ the model ran, from %@, each second once. The meter covers the %@, not the whole machine.",
+                               name, line.idleWatts, DigDeeper.duration(line.seconds),
+                               line.fine ? "ten-second energy counts" : "minute averages", meterLabel(line.meter))]
+            if line.sharedWattHours >= 0.005 {
+                rows.append("While \(list(line.sharedWith)) ran on \(line.machine.isEmpty ? "this machine" : line.machine) too, the energy belongs to no one task: it is shown here and left out of this task's figure.")
+            }
+            add("energy", "Energy", text, rows)
         }
 
         return Receipt(turns: inside.count, toolCalls: ordered.count, toolFailed: failedTools.count, modelRetries: modelRetries.count,
@@ -177,6 +199,46 @@ extension XRay {
                        contextStart: inside.first?.prompt ?? 0, contextEnd: (inside.last?.prompt ?? 0) + (inside.last?.output ?? 0),
                        toolAnswerTokens: toolAnswers, bytesSent: sent, bytesBack: back, bytesCalls: measured.count,
                        energy: energy, lines: lines)
+    }
+
+    /// Energy of `spans` split by what else ran on the machine: seconds when only these ran are their own; seconds
+    /// when another session's requests ran too are shared, named, and given to neither. Nil when nothing could be told.
+    static func ledger(spans: [(Date, Date)], others: [Receipt.Activity], power: Power) -> (own: Double, shared: Double, with: [String])? {
+        var own = 0.0, shared = 0.0, told = false
+        var with: [String] = []
+        for span in merged(spans) {
+            let near = others.filter { $0.end > span.0 && $0.start < span.1 }
+            var cuts = Set([span.0, span.1])
+            for other in near {
+                if other.start > span.0 && other.start < span.1 { cuts.insert(other.start) }
+                if other.end > span.0 && other.end < span.1 { cuts.insert(other.end) }
+            }
+            let points = cuts.sorted()
+            for (a, b) in zip(points, points.dropFirst()) where b > a {
+                guard let wattHours = power.energy(from: a, to: b) else { continue }
+                told = true
+                let middle = a.addingTimeInterval(b.timeIntervalSince(a) / 2)
+                let running = near.filter { $0.start <= middle && $0.end >= middle }
+                if running.isEmpty {
+                    own += wattHours
+                } else {
+                    shared += wattHours
+                    for other in running where !with.contains(other.who) { with.append(other.who) }
+                }
+            }
+        }
+        return told ? (own, shared, with) : nil
+    }
+
+    /// "a", "a and b", "a, b and 2 more".
+    static func list(_ names: [String]) -> String {
+        switch names.count {
+        case 0: return "something else"
+        case 1: return names[0]
+        case 2: return names[0] + " and " + names[1]
+        case 3: return names[0] + ", " + names[1] + " and " + names[2]
+        default: return names[0] + ", " + names[1] + " and \(names.count - 2) more"
+        }
     }
 
     /// Spans joined where they overlap or touch.

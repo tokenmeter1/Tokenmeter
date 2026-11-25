@@ -66,6 +66,41 @@ extension Tests {
         expect(abs((once.energy.first?.wattHours ?? 0) - 40 * 10 / 3600) < 0.0001, "overlapping helpers' energy counted once")
         equal(once.alongsideSeconds, 10, "and their shared time shown as alongside")
 
+        // Another session ran on the machine for the last 5 s of the first request: that energy is shared, named,
+        // and left out of this task's own.
+        let other = XRay.Receipt.Activity(start: t0.addingTimeInterval(5), end: t0.addingTimeInterval(12), who: "codex's other session")
+        let split = XRay.receipt(start: t0, end: t0.addingTimeInterval(50), calls: calls, tools: tools, marks: marks,
+                                 power: power, machine: "ada", others: [other])
+        expect(abs((split.energy.first?.wattHours ?? 0) - 40 * 24 / 3600) < 0.0001, "own energy leaves out the shared 5 s")
+        expect(abs((split.energy.first?.sharedWattHours ?? 0) - 40 * 5 / 3600) < 0.0001, "the shared 5 s are shown apart")
+        equal(split.energy.first?.sharedWith, ["codex's other session"], "named")
+        expect(split.lines.first { $0.key == "energy" }?.text.contains("shared with codex's other session, not counted here") == true, "the energy line says so")
+        equal(XRay.list(["a", "b", "c", "d", "e"]), "a, b and 3 more", "a long list of names")
+
+        // Ten-second buckets: 100 J in each 10 s (10 W) with 4 W idle is 6 W above idle.
+        let ticks = (0..<6).map { EnergyTicks.Tick(time: t0.timeIntervalSince1970 + Double($0) * 10, joules: 100, seconds: 10, meter: "chip") }
+        expect(abs((EnergyTicks.energy(ticks, from: t0.addingTimeInterval(5), to: t0.addingTimeInterval(35), idle: 4) ?? 0) - 6 * 30) < 0.001,
+               "a span's joules above idle from the buckets it covers")
+        equal(EnergyTicks.energy(ticks, from: t0.addingTimeInterval(100), to: t0.addingTimeInterval(200), idle: 4), nil, "no buckets, no figure")
+        var fine = power!
+        fine.ticks = { _, _ in ticks }
+        expect(fine.fine(from: t0, to: t0.addingTimeInterval(30)), "told from buckets")
+        expect(abs((fine.energy(from: t0, to: t0.addingTimeInterval(30)) ?? -1)) < 0.0001, "10 W is under the 20 W idle: nothing above it")
+        // The store: buckets close as time moves on, and are read back from the file.
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("ticks-\(UUID().uuidString).txt")
+        let store = EnergyTicks(url: file)
+        for second in stride(from: 0.0, to: 35, by: 2.5) {
+            store.add(joules: 25, seconds: 2.5, at: t0.addingTimeInterval(second + 0.1), meter: "cpu+gpu")
+        }
+        let read = store.ticks(from: t0, to: t0.addingTimeInterval(40))
+        equal(read.count, 4, "three closed buckets and the open one")
+        equal(read.first?.joules, 100, "four readings in a bucket")
+        equal(read.first?.meter, "cpu+gpu", "with the meter")
+        Thread.sleep(forTimeInterval: 0.3)
+        let again = EnergyTicks(url: file)
+        equal(again.ticks(from: t0, to: t0.addingTimeInterval(40)).count, 3, "the closed buckets come back from the file")
+        try? FileManager.default.removeItem(at: file)
+
         // A meter from an older Tokenmeter that didn't say.
         equal(XRay.meterLabel(""), "metered parts", "an unknown meter")
         equal(XRay.meterLabel("chip"), "chip (CPU, GPU, Neural Engine)", "a Mac's chip")
