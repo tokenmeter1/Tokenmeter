@@ -26,6 +26,8 @@ enum WebRoutes {
         endpoint.route("GET", "/view/style.css") { _ in file(WebSources.style, type: "text/css; charset=utf-8") }
         endpoint.route("GET", "/view/app.js") { _ in file(WebSources.app, type: "text/javascript; charset=utf-8") }
         // The Machine Room's painters, the same files the KDE app draws with.
+        // The token waterfall's lanes, the same file the KDE app works them out with.
+        endpoint.route("GET", "/view/live.js") { _ in file(WebSources.live, type: "text/javascript; charset=utf-8") }
         endpoint.route("GET", "/view/campus.js") { _ in file(WebSources.campus, type: "text/javascript; charset=utf-8") }
         endpoint.route("GET", "/view/inside.js") { _ in file(WebSources.inside, type: "text/javascript; charset=utf-8") }
         // What makes it an app on a phone's home screen: the manifest, the icons and the service worker that keeps

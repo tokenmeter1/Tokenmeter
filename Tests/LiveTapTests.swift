@@ -100,5 +100,36 @@ extension Tests {
         sniffer.read(response: Data("data: {\"choices\":[{\"delta\":{\"content\":\"b\"}}]}\n".utf8))
         equal(sniffer.takeTapped().map(\.text), ["b"], "tapping")
         equal(sniffer.takeTapped().count, 0, "taken once")
+
+        // The views' lanes: merged answer by answer, a freeze told, where it stands said.
+        var waterfall = LiveWaterfall()
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func stream(from: Int, _ pieces: [LiveTap.Piece], end: String? = nil, endedMs: Int? = nil) -> LiveTap.Stream {
+            LiveTap.Stream(id: 1, server: "s", model: "qwen3", client: "pi", listenPort: 1, started: start, headMs: 5, firstMs: 300,
+                           endedMs: endedMs, end: end, prompt: end == nil ? nil : 27_900, cached: end == nil ? nil : 0, output: end == nil ? nil : 400,
+                           counts: ["a": from + pieces.count], chars: [:], dropped: 0, textCut: false, from: from, pieces: pieces)
+        }
+        waterfall.merge(LiveTap.Snapshot(on: true, text: true, textShown: true, offAt: start.addingTimeInterval(1800), seq: 4, streams: [
+            stream(from: 0, [.init(ms: 300, kind: "a", chars: 2, text: "Hi"), .init(ms: 400, kind: "a", chars: 1, text: "!"), .init(ms: 500, kind: "a", chars: 1, text: "!")])], note: ""))
+        waterfall.merge(LiveTap.Snapshot(on: true, text: true, textShown: true, offAt: start.addingTimeInterval(1800), seq: 6, streams: [
+            stream(from: 3, [.init(ms: 5000, kind: "a", chars: 1, text: "?")])], note: ""))
+        let lane = waterfall.lanes(now: start.addingTimeInterval(5.2)).first
+        equal(waterfall.seq, 6, "followed on")
+        equal(lane?.ticks.map { $0.ms }, [300, 400, 500, 5000], "the new piece after the three held")
+        equal(lane?.freezes.map { $0.length }, [4500], "a quiet 4.5 s is a freeze")
+        equal(lane?.status, "writing · 4 pieces · froze 4.5 s at 500 ms", "where it stands")
+        equal(lane?.tail, "Hi!!?", "the latest text")
+        equal(waterfall.lanes(now: start.addingTimeInterval(9)).first?.status, "frozen 4.0 s at 5.0 s", "frozen now")
+        equal(waterfall.switchLine(now: start.addingTimeInterval(60)), "turns off in 29 min · nothing is kept", "the switch's line")
+        // A missed answer: the next ask is a whole one.
+        waterfall.merge(LiveTap.Snapshot(on: true, text: true, textShown: true, offAt: nil, seq: 9, streams: [
+            stream(from: 7, [.init(ms: 6000, kind: "a", chars: 1)])], note: ""))
+        equal(waterfall.seq, nil, "asks again without since")
+        waterfall.merge(LiveTap.Snapshot(on: true, text: true, textShown: true, offAt: nil, seq: 10, streams: [
+            stream(from: 0, [], end: "done", endedMs: 6100)], note: ""))
+        let done = waterfall.lanes(now: start.addingTimeInterval(16.1)).first
+        equal(done?.status, "completed · 400 written", "how it ended")
+        equal(done?.when, "ended 10 s ago", "when")
+        equal(done?.detail, "qwen3 · 27.9k prompt, 0 cached", "the engine's counts")
     }
 }
