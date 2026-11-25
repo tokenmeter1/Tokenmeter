@@ -93,6 +93,8 @@ struct SavedReply: Codable, Equatable {
             tokensAfter = report.tokensAfter
             machine = report.machine.isEmpty ? nil : report.machine
             via = report.via.isEmpty ? nil : report.via
+            // An MCP Proxy's session is kept only as its hash, even when an older proxy sent it as the server gave it.
+            if via != nil, let raw = session { session = MCPReports.sessionKey(raw) }
             bytesIn = report.bytesIn
             bytesOut = report.bytesOut
             rpc = report.rpc.isEmpty ? nil : report.rpc

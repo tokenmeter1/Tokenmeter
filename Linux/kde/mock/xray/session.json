@@ -484,6 +484,61 @@
   },
   "tasks": [
     {
+      "breakdown": {
+        "parts": [
+          {
+            "evidence": [
+              "04:02:29 qwen3-coder-30b on localhost:8000: 58 s, timed"
+            ],
+            "key": "model",
+            "label": "Model",
+            "seconds": 58.269813895225525
+          },
+          {
+            "evidence": [
+              "04:02:29 mcp__search__find: oh-my-pi waited 21 s (reporter-confirmed), MCP Proxy here 19 s, MCP Proxy on rack-2 18 s (in the server), 412 B sent, 48.2 KB back"
+            ],
+            "key": "server",
+            "label": "In the server",
+            "seconds": 52
+          },
+          {
+            "evidence": [
+              "04:02:29 mcp__search__find: oh-my-pi waited 21 s (reporter-confirmed), MCP Proxy here 19 s, MCP Proxy on rack-2 18 s (in the server), 412 B sent, 48.2 KB back"
+            ],
+            "key": "way",
+            "label": "On the way",
+            "seconds": 3.1
+          },
+          {
+            "evidence": [
+              "04:02:29 mcp__search__find: oh-my-pi waited 21 s (reporter-confirmed), MCP Proxy here 19 s, MCP Proxy on rack-2 18 s (in the server), 412 B sent, 48.2 KB back"
+            ],
+            "key": "before",
+            "label": "Before it reached the server",
+            "seconds": 2.5
+          },
+          {
+            "evidence": [
+              "04:02:29 bash: oh-my-pi waited 12 s (reporter-confirmed)"
+            ],
+            "key": "reporter",
+            "label": "Tool, reporter-confirmed only",
+            "seconds": 12
+          },
+          {
+            "evidence": [
+              "04:02:29 to 04:02:29, 4.1 s: no model request and no tool call running"
+            ],
+            "key": "unseen",
+            "label": "Not seen",
+            "seconds": 4.130186104774481
+          }
+        ],
+        "seconds": 132.0,
+        "sentence": "This task took 2 min 12 s: model 58 s, tools 1 min 10 s (52 s in the server on rack-2, 3.1 s on the way, 2.5 s before it reached the server, 12 s reporter-confirmed only), not seen 4.1 s.",
+        "watching": "Seen by oh-my-pi's reporter, the MCP Proxy here and the MCP Proxy on rack-2."
+      },
       "calls": 6,
       "end": "2026-11-17T04:04:41Z",
       "energyWh": 0.3852227210131618,
@@ -498,6 +553,61 @@
       "toolSeconds": 69.61242866516113
     },
     {
+      "breakdown": {
+        "parts": [
+          {
+            "evidence": [
+              "04:07:00 qwen3-coder-30b on localhost:8000: 1 min 19 s, timed"
+            ],
+            "key": "model",
+            "label": "Model",
+            "seconds": 78.93015325069427
+          },
+          {
+            "evidence": [
+              "04:07:00 mcp__search__find: oh-my-pi waited 21 s (reporter-confirmed), MCP Proxy here 19 s, MCP Proxy on rack-2 18 s (in the server), 412 B sent, 48.2 KB back"
+            ],
+            "key": "server",
+            "label": "In the server",
+            "seconds": 41
+          },
+          {
+            "evidence": [
+              "04:07:00 mcp__search__find: oh-my-pi waited 21 s (reporter-confirmed), MCP Proxy here 19 s, MCP Proxy on rack-2 18 s (in the server), 412 B sent, 48.2 KB back"
+            ],
+            "key": "way",
+            "label": "On the way",
+            "seconds": 2.4
+          },
+          {
+            "evidence": [
+              "04:07:00 mcp__search__find: oh-my-pi waited 21 s (reporter-confirmed), MCP Proxy here 19 s, MCP Proxy on rack-2 18 s (in the server), 412 B sent, 48.2 KB back"
+            ],
+            "key": "before",
+            "label": "Before it reached the server",
+            "seconds": 9.8
+          },
+          {
+            "evidence": [
+              "04:07:00 bash: oh-my-pi waited 24 s (reporter-confirmed)"
+            ],
+            "key": "reporter",
+            "label": "Tool, reporter-confirmed only",
+            "seconds": 24
+          },
+          {
+            "evidence": [
+              "04:07:00 to 04:07:00, 7.9 s: no model request and no tool call running"
+            ],
+            "key": "unseen",
+            "label": "Not seen",
+            "seconds": 7.8698467493057365
+          }
+        ],
+        "seconds": 164.0,
+        "sentence": "This task took 2 min 44 s: model 1 min 19 s, tools 1 min 17 s (41 s in the server on rack-2, 2.4 s on the way, 9.8 s before it reached the server, 24 s reporter-confirmed only), not seen 7.9 s.",
+        "watching": "Seen by oh-my-pi's reporter, the MCP Proxy here and the MCP Proxy on rack-2."
+      },
       "calls": 9,
       "end": "2026-11-17T04:09:44Z",
       "energyWh": 0.5218085724435387,
@@ -512,6 +622,38 @@
       "toolSeconds": 78.72486615180969
     },
     {
+      "breakdown": {
+        "missing": "Put the MCP Proxy in front of search (Agents page, MCP Servers) to see how long its calls take in the server.",
+        "parts": [
+          {
+            "evidence": [
+              "04:11:18 qwen3-coder-30b on localhost:8000: 48 s, timed"
+            ],
+            "key": "model",
+            "label": "Model",
+            "seconds": 48
+          },
+          {
+            "evidence": [
+              "04:11:18 bash: oh-my-pi waited 43 s (reporter-confirmed)"
+            ],
+            "key": "reporter",
+            "label": "Tool, reporter-confirmed only",
+            "seconds": 42.6
+          },
+          {
+            "evidence": [
+              "04:11:18 to 04:11:18, 4.4 s: no model request and no tool call running"
+            ],
+            "key": "unseen",
+            "label": "Not seen",
+            "seconds": 4.400000000000006
+          }
+        ],
+        "seconds": 95.0,
+        "sentence": "This task took 1 min 35 s: model 48 s, tools 43 s, not seen 4.4 s.",
+        "watching": "Seen by oh-my-pi's reporter."
+      },
       "calls": 4,
       "end": "2026-11-17T04:12:53Z",
       "energyWh": 0.3173288083926221,
@@ -526,6 +668,61 @@
       "toolSeconds": 42.59999990463257
     },
     {
+      "breakdown": {
+        "parts": [
+          {
+            "evidence": [
+              "04:17:52 qwen3-coder-30b on localhost:8000: 31 s, timed"
+            ],
+            "key": "model",
+            "label": "Model",
+            "seconds": 31.269614100456238
+          },
+          {
+            "evidence": [
+              "04:17:52 mcp__search__find: oh-my-pi waited 21 s (reporter-confirmed), MCP Proxy here 19 s, MCP Proxy on rack-2 18 s (in the server), 412 B sent, 48.2 KB back"
+            ],
+            "key": "server",
+            "label": "In the server",
+            "seconds": 18
+          },
+          {
+            "evidence": [
+              "04:17:52 mcp__search__find: oh-my-pi waited 21 s (reporter-confirmed), MCP Proxy here 19 s, MCP Proxy on rack-2 18 s (in the server), 412 B sent, 48.2 KB back"
+            ],
+            "key": "way",
+            "label": "On the way",
+            "seconds": 1.2
+          },
+          {
+            "evidence": [
+              "04:17:52 mcp__search__find: oh-my-pi waited 21 s (reporter-confirmed), MCP Proxy here 19 s, MCP Proxy on rack-2 18 s (in the server), 412 B sent, 48.2 KB back"
+            ],
+            "key": "before",
+            "label": "Before it reached the server",
+            "seconds": 1.1
+          },
+          {
+            "evidence": [
+              "04:17:52 bash: oh-my-pi waited 4.0 s (reporter-confirmed)"
+            ],
+            "key": "reporter",
+            "label": "Tool, reporter-confirmed only",
+            "seconds": 4
+          },
+          {
+            "evidence": [
+              "04:17:52 to 04:17:52, 3.4 s: no model request and no tool call running"
+            ],
+            "key": "unseen",
+            "label": "Not seen",
+            "seconds": 3.430385899543765
+          }
+        ],
+        "seconds": 59.0,
+        "sentence": "This task took 59 s: model 31 s, tools 24 s (18 s in the server on rack-2, 1.2 s on the way, 1.1 s before it reached the server, 4.0 s reporter-confirmed only), not seen 3.4 s.",
+        "watching": "Seen by oh-my-pi's reporter, the MCP Proxy here and the MCP Proxy on rack-2."
+      },
       "calls": 4,
       "end": "2026-11-17T04:18:51Z",
       "energyWh": 0.2067239454457273,

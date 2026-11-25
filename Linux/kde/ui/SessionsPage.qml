@@ -76,9 +76,20 @@ Flickable {
         { key: "otherSeconds", label: "Can't tell", color: page.tones.greySoft }
     ]
     readonly property var gapColors: ({ tool: page.tones.blue, idle: page.tones.grey, unknown: page.tones.greySoft })
+    // Where a task's wait went (`breakdown`): the part a colour stands for, and the part opened to its evidence.
+    readonly property var waitColors: ({ model: page.tones.violet, server: page.tones.blue, way: page.tones.sky, before: page.tones.amber,
+                                         proxy: page.tones.lilac, reporter: page.tones.slate, inferred: page.tones.greySoft, unseen: page.tones.grey })
+    property string openPart: ""
+    property bool allWaits: false
+    // The tasks with a breakdown, the slowest first: the five slowest unless all are asked for.
+    function waits() {
+        var tasks = (page.story ? page.story.tasks : []).filter(function (t) { return t.breakdown })
+        tasks.sort(function (a, b) { return b.breakdown.seconds - a.breakdown.seconds })
+        return page.allWaits ? tasks : tasks.slice(0, 5)
+    }
     readonly property var markColors: ({ error: page.tones.red, retry: page.tones.amber, switch: page.tones.pink, compaction: page.tones.indigo })
     readonly property var modelColors: [page.tones.violet, page.tones.lilac, page.tones.indigo, page.tones.rose, page.tones.slate]
-    function sourceLabel(source) { return source === "agent" ? "Agent" : source === "engine" ? "Engine" : "Guessed" }
+    function sourceLabel(source) { return source === "agent" ? "Agent" : source === "engine" ? "Engine" : source === "mcp" ? "MCP Proxy" : "Guessed" }
 
     contentWidth: width
     contentHeight: column.height + 48
@@ -167,7 +178,8 @@ Flickable {
                                 Label {
                                     text: page.sourceLabel(modelData.source); font.pixelSize: Look.px(10); opacity: Look.dim(0.6)
                                     ToolTip.text: modelData.source === "agent" ? "Found by the agent's own session id" : modelData.source === "engine"
-                                                  ? "Found by the engine's conversation id" : "Guessed from quiet time between requests"
+                                                  ? "Found by the engine's conversation id" : modelData.source === "mcp"
+                                                  ? "Seen only through the MCP Proxy: tool calls, no model requests" : "Guessed from quiet time between requests"
                                     ToolTip.visible: srcHover.hovered
                                     HoverHandler { id: srcHover }
                                 }
@@ -422,6 +434,97 @@ Flickable {
                             HoverHandler { id: rowHover }
                         }
                     }
+                }
+            }
+        }
+
+        // Where each task's wait went, the slowest first: one sentence, a strip whose parts add up to the task, who was
+        // watching, and each part opening the evidence it was worked out from.
+        Card {
+            Layout.fillWidth: true
+            visible: page.story !== null && page.waits().length > 0
+            Column {
+                width: parent.width; spacing: 12
+                Label { text: "Where the Wait Went"; font.bold: true }
+                Repeater {
+                    model: page.waits()
+                    Column {
+                        id: waitRow
+                        readonly property var task: modelData
+                        readonly property var wait: modelData.breakdown
+                        width: parent.width; spacing: 5
+                        Label {
+                            width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(13)
+                            text: "Task " + waitRow.task.id + " · " + page.when(waitRow.task.start) + ". " + waitRow.wait.sentence
+                        }
+                        Row {
+                            id: strip
+                            width: parent.width; height: 16; spacing: 1
+                            Repeater {
+                                model: waitRow.wait.parts
+                                Rectangle {
+                                    readonly property string partKey: waitRow.task.id + ":" + modelData.key
+                                    width: Math.max(3, (strip.width - (waitRow.wait.parts.length - 1)) * modelData.seconds / Math.max(0.001, waitRow.wait.seconds))
+                                    height: strip.height; radius: 3
+                                    color: page.waitColors[modelData.key] || page.tones.grey
+                                    opacity: page.openPart.indexOf(waitRow.task.id + ":") !== 0 || page.openPart === partKey ? 1 : 0.45
+                                    border.width: page.openPart === partKey ? 2 : 0
+                                    border.color: palette.text
+                                    ToolTip.text: modelData.label + ": " + page.seconds(modelData.seconds) + " · click for the evidence"
+                                    ToolTip.visible: partHover.hovered; ToolTip.delay: 300
+                                    HoverHandler { id: partHover; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: page.openPart = page.openPart === parent.partKey ? "" : parent.partKey }
+                                }
+                            }
+                        }
+                        Flow {
+                            width: parent.width; spacing: 12
+                            Repeater {
+                                model: waitRow.wait.parts
+                                Row {
+                                    spacing: 5
+                                    Rectangle { width: 9; height: 9; radius: 2; anchors.verticalCenter: parent.verticalCenter; color: page.waitColors[modelData.key] || page.tones.grey }
+                                    Label {
+                                        font.pixelSize: Look.px(11); opacity: Look.dim(0.75); font.underline: partLink.hovered
+                                        text: modelData.label + " " + page.seconds(modelData.seconds)
+                                        HoverHandler { id: partLink; cursorShape: Qt.PointingHandCursor }
+                                        TapHandler { onTapped: { var id = waitRow.task.id + ":" + modelData.key; page.openPart = page.openPart === id ? "" : id } }
+                                    }
+                                }
+                            }
+                        }
+                        Label {
+                            width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                            text: waitRow.wait.watching + (waitRow.wait.missing ? " " + waitRow.wait.missing : "")
+                        }
+                        Rectangle {
+                            readonly property var part: waitRow.wait.parts.filter(function (p) { return page.openPart === waitRow.task.id + ":" + p.key })[0]
+                            visible: part !== undefined
+                            width: parent.width; height: visible ? evidence.height + 12 : 0
+                            radius: 6
+                            color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.03)
+                            border.color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12)
+                            Column {
+                                id: evidence
+                                x: 10; y: 6; width: parent.width - 20; spacing: 3
+                                Label { font.bold: true; font.pixelSize: Look.px(11); text: parent.parent.part ? parent.parent.part.label + ", " + page.seconds(parent.parent.part.seconds) : "" }
+                                Repeater {
+                                    model: parent.parent.part ? parent.parent.part.evidence : []
+                                    Label { width: evidence.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.8); text: modelData }
+                                }
+                            }
+                        }
+                    }
+                }
+                Button {
+                    readonly property int count: (page.story ? page.story.tasks : []).filter(function (t) { return t.breakdown }).length
+                    visible: count > 5
+                    text: page.allWaits ? "Show the Five Slowest" : "Show All " + count + " Tasks"
+                    onClicked: page.allWaits = !page.allWaits
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                    text: "Each second of a task counts once: the model's when a request was running, else a tool's when a call was running, else not seen. A call the agent's reporter sent is reporter-confirmed; one an MCP Proxy timed is proxy-observed, and with a proxy on the server's machine too its time splits into the server and the way there and back. Click a part for what it was worked out from."
                 }
             }
         }

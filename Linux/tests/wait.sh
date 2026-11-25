@@ -1,0 +1,84 @@
+#!/bin/sh
+# J's one-minute test, end to end: a slow agent task told as where its wait went. Two services in one mesh on
+# ports 7795 (ada, where the agent and its MCP Proxy run) and 7796 (bo, where the MCP server runs behind a second
+# MCP Proxy). The task: the model for 20 s, a tool call of 30 s that the reporter, ada's proxy (27 s) and bo's proxy
+# (24 s) all saw, the model again for 8 s, then 10 s nothing saw. Sessions must say so, part by part, with evidence.
+# The lines are posted as the agent's reporter and the proxies would write them; no traffic is made.
+#
+#   Linux/tests/wait.sh [path to the tokenmeter binary]
+set -eu
+
+tokenmeter=$(realpath "${1:-.build/release/tokenmeter}")
+work=$(mktemp -d)
+pids=
+trap 'for pid in $pids; do kill $pid 2>/dev/null || true; done; wait 2>/dev/null; rm -rf "${work:?}" || true' EXIT
+fail() {
+    echo "FAILED: $1" >&2
+    for name in ada bo; do [ -f "$work/$name.log" ] && { echo "--- $name" >&2; tail -5 "$work/$name.log" >&2; }; done
+    exit 1
+}
+field() { python3 -c 'import json, sys; d = json.load(sys.stdin); print(('"$1"'))'; }
+serve() { # name port
+    mkdir -p "$work/$1"
+    env HOME="$work/$1" XDG_DATA_HOME="$work/$1/share" XDG_CONFIG_HOME="$work/$1/config" TOKENMETER_NAME="$1" \
+        "$tokenmeter" serve --port "$2" >"$work/$1.log" 2>&1 &
+    pids="$pids $!"
+}
+ada=http://127.0.0.1:7795; bo=http://127.0.0.1:7796
+until_is() { # url expression expected what
+    for _ in $(seq 1 40); do
+        got=$(curl -sf -m 5 "$1" | field "$2" 2>/dev/null || true)
+        [ "$got" = "$3" ] && return 0
+        sleep 2
+    done
+    fail "$4 (got: $got)"
+}
+
+serve ada 7795
+serve bo 7796
+for url in $ada $bo; do until_is $url/mesh 'len(d["members"])' 1 "a service didn't start"; done
+curl -sf -m 10 -X POST $ada/mesh -H 'Content-Type: application/json' -d '{"add":"127.0.0.1:7796"}' >/dev/null || fail "ada couldn't add bo"
+for url in $ada $bo; do until_is $url/mesh 'sorted(m["name"] for m in d["members"])' "['ada', 'bo']" "the two didn't become one mesh"; done
+
+now=$(python3 -c 'import time; print(int(time.time() * 1000))')
+at() { echo $((now - $1)); }
+cat > "$work/agent" <<EOF
+{"v":2,"event":"task_start","agent":"test-agent","session":"s1","time":$(at 70000)}
+{"v":2,"event":"reply","agent":"test-agent","session":"s1","time":$(at 50000),"baseUrl":"http://127.0.0.1:8080/v1","model":"m","promptTokens":4000,"outputTokens":300,"durationMs":20000,"stop":"toolUse"}
+{"v":2,"event":"tool_start","agent":"test-agent","session":"s1","time":$(at 50000),"tool":"mcp__search__find","callId":"c1"}
+{"v":2,"event":"tool_call","agent":"test-agent","session":"mcp-1","time":$(at 20500),"durationMs":27000,"tool":"mcp__search__find","rpc":"n:3","via":"mcp-proxy","ok":true,"bytesIn":300,"bytesOut":52000}
+{"v":2,"event":"tool_end","agent":"test-agent","session":"s1","time":$(at 20000),"tool":"mcp__search__find","callId":"c1","ok":true}
+{"v":2,"event":"reply","agent":"test-agent","session":"s1","time":$(at 12000),"baseUrl":"http://127.0.0.1:8080/v1","model":"m","promptTokens":4400,"outputTokens":200,"durationMs":8000,"stop":"stop"}
+{"v":2,"event":"task_end","agent":"test-agent","session":"s1","time":$(at 2000),"ok":true}
+EOF
+cat > "$work/server" <<EOF
+{"v":2,"event":"tool_call","agent":"test-agent","session":"mcp-1","time":$(at 21000),"durationMs":24000,"tool":"mcp__search__find","rpc":"n:3","via":"mcp-proxy","ok":true,"bytesIn":300,"bytesOut":52000}
+EOF
+curl -sf -m 10 $ada/v1/agent-reports --data-binary @"$work/agent" >/dev/null || fail "ada didn't take the reports"
+curl -sf -m 10 $bo/v1/agent-reports --data-binary @"$work/server" >/dev/null || fail "bo didn't take its proxy's call"
+! grep -rqs '"mcp-1"' "$work/ada" "$work/bo" || fail "an MCP session was written down as the server gave it"
+
+session() { # url
+    id=$(curl -sf "$1/xray?days=1" | field '[s["id"] for s in d["sessions"] if s["name"] == "test-agent"][0]') || return 1
+    curl -sf -G "$1/xray/session" --data-urlencode "id=$id"
+}
+sentence='[t["breakdown"]["sentence"] for t in d["tasks"]][0]'
+want="This task took 1 min 8 s: model 28 s, tools 30 s (24 s in the server on bo, 3.0 s on the way, 3.0 s before it reached the server), not seen 10 s."
+for _ in $(seq 1 40); do
+    got=$(session $ada | field "$sentence" 2>/dev/null || true)
+    [ "$got" = "$want" ] && break
+    sleep 2
+done
+[ "$got" = "$want" ] || fail "the task wasn't told part by part (got: $got)"
+story=$(session $ada)
+echo "$story" | field '[round(p["seconds"]) for p in d["tasks"][0]["breakdown"]["parts"]]' | grep -q "^\[28, 24, 3, 3, 10\]$" || fail "the parts"
+echo "$story" | field 'float(sum(p["seconds"] for p in d["tasks"][0]["breakdown"]["parts"])) == float(d["tasks"][0]["breakdown"]["seconds"]) == 68' | grep -q "^True$" || fail "the parts don't add up to the task"
+echo "$story" | field '[p["evidence"][0] for p in d["tasks"][0]["breakdown"]["parts"] if p["key"] == "server"][0]' \
+    | grep -q "MCP Proxy on bo 24 s (in the server), 300 B sent, 52.0 KB back" || fail "the server's part has no evidence"
+echo "$story" | field 'd["tasks"][0]["breakdown"]["watching"]' | grep -q "^Seen by test-agent's reporter, the MCP Proxy here and the MCP Proxy on bo.$" || fail "who was watching"
+echo "$story" | field '[len(d["tools"]), d["tools"][0]["seenBy"]]' | grep -q "^\[1, \['reporter-confirmed', 'proxy-observed'\]\]$" || fail "the call wasn't told once"
+echo "$story" | field 'len([s for s in d["notes"] if "proxy-observed" in s])' | grep -q "^1$" || fail "how it is known"
+# The proxies' lines make no session of their own.
+curl -sf "$ada/xray?days=1" | field 'sorted(s["source"] for s in d["sessions"])' | grep -q "^\['agent'\]$" || fail "the proxy's call made a session of its own"
+
+echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, from the reporter and two MCP Proxies on two machines: all as expected."
