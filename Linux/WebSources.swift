@@ -40,6 +40,9 @@ enum WebSources {
   <main id="main"></main>
 </div>
 <div id="banner" hidden></div>
+<!-- During one of Gizmo's incident drills: the bar that says it isn't the player's machines, and Gizmo's card. -->
+<div id="drillbar" hidden></div>
+<div id="drillcard" hidden></div>
 <script src="campus.js"></script>
 <script src="inside.js"></script>
 <script src="app.js"></script>
@@ -184,6 +187,44 @@ body.offline #app { padding-top: 38px; }
 .w-model { background: var(--violet); } .w-server { background: var(--blue); } .w-transfer { background: #22d3ee; } .w-way { background: #a6dbff; }
 .w-before { background: var(--amber); } .w-proxy { background: #c9b8ff; } .w-reporter { background: #93a0ba; }
 .w-inferred { background: #2f668c; } .w-unseen { background: #465066; }
+
+/* Gizmo's incident drills: the striped bar, the closed pages, the pinnable figures and Gizmo's card. */
+#drillbar { position: fixed; top: 0; left: 0; right: 0; z-index: 11; display: flex; align-items: center; gap: 12px;
+            padding: 8px 16px; padding-top: calc(8px + env(safe-area-inset-top)); font-size: 13px; color: #fff;
+            background: repeating-linear-gradient(135deg, #5b45b8 0 14px, #6b52d6 14px 28px); }
+#drillbar b { letter-spacing: 0.12em; }
+.drill-clock { font-variant-numeric: tabular-nums; opacity: 0.85; }
+body.drilling #app { padding-top: 44px; }
+body.drilling nav { top: 44px; height: calc(100vh - 44px); }
+nav a.closed { opacity: 0.35; cursor: not-allowed; }
+.pinnable, [data-anchor] { cursor: pointer; border-radius: 6px; }
+.pinnable:hover, [data-anchor]:hover { background: rgba(150, 117, 255, 0.12); }
+[data-pinned] { outline: 2px solid var(--violet); background: rgba(150, 117, 255, 0.18); }
+.wait-strip i[data-pinned] { outline-offset: 1px; }
+#drillcard { position: fixed; right: 16px; bottom: 16px; z-index: 9; width: 320px; max-height: calc(100vh - 90px); overflow: auto;
+             background: var(--raised); border: 2px solid var(--violet); border-radius: var(--radius); padding: 12px 14px;
+             box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+#drillcard p { margin: 8px 0; }
+#drillcard .evidence { margin-top: 8px; padding: 8px; border-radius: 8px; background: rgba(150, 117, 255, 0.12); }
+#drillcard .verdict { display: block; width: 100%; margin-top: 6px; }
+#drillcard .label { margin-top: 10px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+#drillcard .row { gap: 8px; margin-top: 4px; }
+.gizmo-face { width: 22px; height: 22px; border-radius: 50%; flex: none; background: radial-gradient(circle at 50% 40%, #e8edf7 0 35%, var(--violet) 36%); }
+.tone-hint { color: var(--blue); }
+.drill-invite { margin-top: 22px; border-color: var(--violet); }
+.small-btn { width: auto; margin-top: 0; padding: 6px 14px; text-decoration: none; }
+#drillcard .row .btn { width: auto; margin-top: 0; padding: 6px 14px; }
+.scrub { margin-bottom: 12px; }
+.scrub input { width: 100%; accent-color: var(--violet); margin: 8px 0 4px; }
+@media (max-width: 720px) {
+  #drillbar { font-size: 11.5px; gap: 8px; }
+  #drillbar .chip { white-space: nowrap; padding: 4px 10px; }
+  body.drilling main { padding-top: calc(72px + env(safe-area-inset-top)); }
+  body.drilling #app { padding-top: 0; }
+  body.drilling nav { top: auto; height: auto; }
+  #drillcard { left: 8px; right: 8px; width: auto; bottom: calc(72px + env(safe-area-inset-bottom)); max-height: 40vh; }
+  #drillcard .verdict { padding: 9px; }
+}
 """##
 
     /// web/app.js
@@ -382,7 +423,9 @@ const pages = {
                     <div class="muted small">${esc(detail)}</div>${meters}</a>`;
             }).join("");
             return `<h1>Mesh</h1><p class="sub">${rows.length} ${rows.length === 1 ? "machine" : "machines"}, ${online} answering</p>
-                <div class="grid">${cards || `<p class="empty">No machines yet.</p>`}</div>`;
+                <div class="grid">${cards || `<p class="empty">No machines yet.</p>`}</div>
+                <a class="card drill-invite" href="#/drills"><span class="name">Gizmo's incident drills</span>
+                  <div class="muted small">Three slow agent tasks on made-up machines. Can you tell where the time went?</div></a>`;
         },
     },
 
@@ -575,7 +618,7 @@ pages.compare = {
 };
 
 pages.sessions = {
-    paths: () => ["/xray?days=7", "/xray/compare?days=7"],
+    paths: () => (drill.id ? [drillPath("/xray")] : ["/xray?days=7", "/xray/compare?days=7"]),
     render([page, compare]) {
         if (!page) return loading();
         const list = (page.sessions || []).slice().sort((a, b) => new Date(b.start) - new Date(a.start));
@@ -589,7 +632,7 @@ pages.sessions = {
               <span><b>${esc(tokens(s.output))}</b>written</span>
               ${s.errors ? `<span><b style="color:var(--red)">${s.errors}</b>${s.errors === 1 ? "error" : "errors"}</span>` : ""}
             </div></a>`).join("");
-        return `<h1>Sessions</h1><p class="sub">What the coding agents asked the models, the last 7 days</p>
+        return `<h1>Sessions</h1><p class="sub">${drill.id ? "What the drill's coding agent asked the model" : "What the coding agents asked the models, the last 7 days"}</p>
             ${compare && compare.comparison ? compareBlock(compare) : ""}
             <div class="stack" style="margin-top:22px">${cards || `<p class="empty">No coding agent has reported a session this week. See Agents in the app to connect one.</p>`}</div>`;
     },
@@ -606,11 +649,12 @@ document.addEventListener("toggle", (event) => {
 function waitBlock(task) {
     const wait = task.breakdown;
     const whole = Math.max(0.001, wait.seconds);
-    const strip = wait.parts.map((p) => `<i class="w-${esc(p.key)}" data-part="${esc(p.key)}" style="flex-grow:${(p.seconds / whole).toFixed(4)}" title="${esc(p.label)}: ${esc(duration(p.seconds))}"></i>`).join("");
+    const pin = (p) => (drill.id ? pinAttributes(`waitPart.${p.key}`, `Task ${task.id}: ${p.label} ${duration(p.seconds)}`) : "");
+    const strip = wait.parts.map((p) => `<i class="w-${esc(p.key)}" data-part="${esc(p.key)}"${pin(p)} style="flex-grow:${(p.seconds / whole).toFixed(4)}" title="${esc(p.label)}: ${esc(duration(p.seconds))}"></i>`).join("");
     const parts = wait.parts.map((p) => {
         const key = `${task.id}:${p.key}`;
         return `<details class="wait-part" data-wait="${esc(key)}"${openWaits.has(key) ? " open" : ""}>
-            <summary><i class="w-${esc(p.key)}"></i>${esc(p.label)} ${esc(p.seconds < 60 ? (p.seconds < 10 ? p.seconds.toFixed(1) : Math.round(p.seconds)) + " s" : duration(p.seconds))}</summary>
+            <summary${pin(p)}><i class="w-${esc(p.key)}"></i>${esc(p.label)} ${esc(p.seconds < 60 ? (p.seconds < 10 ? p.seconds.toFixed(1) : Math.round(p.seconds)) + " s" : duration(p.seconds))}</summary>
             ${(p.evidence || []).map((line) => `<div class="muted small">${esc(line)}</div>`).join("")}</details>`;
     }).join("");
     return `<div class="card wait">
@@ -657,7 +701,7 @@ pages.task = {
 
 // One session: its tasks, where the time went, the tools it ran and what happened along the way.
 pages.session = {
-    paths: (id) => [`/xray/session?id=${encodeURIComponent(id)}`],
+    paths: (id) => [drill.id ? drillPath("/xray/session") : `/xray/session?id=${encodeURIComponent(id)}`],
     render([page]) {
         const back = `<a class="back" href="#/sessions">‹ Sessions</a>`;
         if (!page) return loading();
@@ -689,6 +733,7 @@ pages.session = {
             <div class="muted small" style="margin-top:10px">${esc((s.models || []).join(", "))}</div></div>
             ${waits ? `<h2 style="margin-top:22px">Where the wait went</h2><p class="muted small" style="margin:0 0 10px">The slowest tasks first. Each second counts once: the model's, else a tool's, else not seen. Tap a part for its evidence.</p><div class="stack">${waits}</div>` : ""}
             ${tasks ? `<h2 style="margin-top:22px">Tasks</h2><div class="card rows">${tasks}</div>` : ""}
+            ${drill.id ? replies(page.calls || []) : ""}
             ${tools ? `<h2 style="margin-top:22px">Tools</h2><div class="card rows">${tools}</div>` : ""}
             ${marks ? `<h2 style="margin-top:22px">Along the way</h2><div class="card rows">${marks}</div>` : ""}
             ${notes}`;
@@ -842,7 +887,7 @@ pages.room = (() => {
         const d = drawers.find((x) => x.id === opened);
         if (!d) return `<p class="muted small">${esc((scene && scene.note) || "")}</p>`;
         const sections = (d.sections || []).map((section) => {
-            const rows = (section.rows || []).map((row) => `<div class="row small" style="align-items:flex-start">
+            const rows = (section.rows || []).map((row) => `<div class="row small${drill.id && row.known !== false ? " pinnable" : ""}" style="align-items:flex-start"${drill.id && row.known !== false ? pinAttributes(drillAnchor(d.kind, section.id, row.name), `${row.name}: ${row.text}${d.title ? " (" + d.title + ")" : ""}`) : ""}>
                 <span class="muted" style="width:42%;flex:none">${esc(row.name)}</span>
                 <span class="grow"><span style="color:${row.tone && row.tone !== "ink" ? Campus.tone(row.tone) : "inherit"}">${esc(row.text)}</span>
                 ${row.detail ? `<div class="muted" style="font-size:11.5px">${esc(row.detail)}</div>` : ""}</span></div>`).join("");
@@ -865,11 +910,14 @@ pages.room = (() => {
                  <button class="chip${wireOn ? " on" : ""}" data-wire="1" title="Bytes, round trips, jitter and resends Tokenmeter already saw">Wire</button></div>` : ""}
                <div class="tally">${figures()}</div>`;
         document.getElementById("room-drawer").innerHTML = drawer();
+        if (drill.id) drill.opened = opened;
     }
     function tap(event) {
         if (!scene || room()) return;
         const box = stage.getBoundingClientRect();
-        const found = Campus.buildingAt(scene, view(), event.clientX - box.left, event.clientY - box.top);
+        const x = event.clientX - box.left, y = event.clientY - box.top;
+        // A building opens its drawer; a machine's tower or ground opens the machine's.
+        const found = Campus.buildingAt(scene, view(), x, y) || Campus.plotAt(scene, view(), x, y);
         opened = found && drawers.some((d) => d.id === found.id) ? found.id : "";
         refresh();
         if (opened) document.getElementById("room-drawer").scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -877,6 +925,7 @@ pages.room = (() => {
     function click(event) {
         const target = event.target.closest("button");
         if (!target) return;
+        if (target.closest("#drillcard")) return;
         if (target.dataset.inside !== undefined) { inside = target.dataset.inside; opened = ""; window.scrollTo(0, 0); }
         else if (target.dataset.campus !== undefined) inside = "";
         else if (target.dataset.close !== undefined) opened = "";
@@ -886,10 +935,13 @@ pages.room = (() => {
         paintLabels();
     }
     return {
-        paths: () => ["/room/campus"],
+        paths: () => [drillPath("/room/campus")],
         mount() {
-            scene = null; work = null; wired = null; heard = null; leaving = {}; opened = ""; inside = ""; sized = "";
-            main.innerHTML = `<h1>Machine Room</h1><p class="sub">Every machine as a plot, every model as a building, live.</p>
+            scene = null; work = null; wired = null; heard = null; leaving = {}; inside = ""; sized = "";
+            // A drill's room keeps the drawer that was open when the player moves along its recording.
+            opened = drill.id ? drill.opened || "" : "";
+            main.innerHTML = `<h1>Machine Room</h1><p class="sub">${drill.id ? "The drill's machines, as they were recorded." : "Every machine as a plot, every model as a building, live."}</p>
+                <div id="room-scrub"></div>
                 <div id="room-head"></div>
                 <div class="stage-scroll" id="stage-scroll"><div class="stage" id="stage"><canvas></canvas><canvas></canvas></div></div>
                 <div id="room-drawer" style="margin-top:14px"></div>`;
@@ -913,6 +965,7 @@ pages.room = (() => {
             depart(answer.entries || []);
             if (opened && !drawers.some((d) => d.id === opened)) opened = "";
             if (inside && !room()) inside = "";
+            scrubber(answer);
             sized = "";
             size();
             // The campus starts in the middle on a phone.
@@ -928,6 +981,209 @@ pages.room = (() => {
     };
 })();
 
+// MARK: Gizmo's incident drills
+
+// A drill is a slow agent task recorded on made-up machines (App/Drills.swift). While one is played the Machine
+// Room and Sessions read its recording on the /drill/ routes in place of the mesh's, every other page is closed, a
+// striped bar says it isn't the player's machines, and Gizmo's card asks where the time went. A figure in a drawer,
+// a part of a wait strip or a reply's first token can be pinned as the evidence; then one of three verdicts.
+const drill = { id: "", brief: null, started: 0, at: null, pin: null, hints: 0, lookAgain: false, lookedAgain: false,
+                reveal: null, folded: false, opened: "" };
+const drillPages = ["room", "sessions", "session"];
+
+// The path a page asks for, during a drill its drill twin: /room/campus is /drill/room/campus?drill=…&at=…
+function drillPath(path) {
+    if (!drill.id) return path;
+    const twin = { "/room/campus": "/drill/room/campus", "/xray": "/drill/xray", "/xray/session": "/drill/xray/session" }[path.split("?")[0]];
+    if (!twin) return path;
+    return `${twin}?drill=${encodeURIComponent(drill.id)}${twin === "/drill/room/campus" && drill.at ? `&at=${drill.at}` : ""}`;
+}
+
+// The name a drawer row is pinned by, as App/Drills.swift names it: "<kind>.<section>.<row in lower case, words
+// joined by ->".
+function drillAnchor(kind, section, row) {
+    const slug = String(row).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return `${kind}.${section}.${slug}`;
+}
+
+function pinAttributes(anchor, label) {
+    const on = drill.pin && drill.pin.anchor === anchor;
+    return ` data-anchor="${esc(anchor)}" data-pin-label="${esc(label)}"${on ? ` data-pinned="1"` : ""} title="${on ? "Pinned as your evidence. Click again to unpin." : "Pin as your evidence"}"`;
+}
+
+// Each reply of the drill's session: when, how long, and its first token, which can be pinned.
+function replies(calls) {
+    if (!calls.length) return "";
+    const rows = calls.map((c) => {
+        const at = clock(new Date(c.start));
+        const seconds = (new Date(c.end) - new Date(c.start)) / 1000;
+        const first = num(c.firstToken) ? `<span${pinAttributes("call.firstToken", `Reply at ${at}: ${c.firstToken.toFixed(2)} s to the first token`)} class="pinnable">${c.firstToken.toFixed(2)} s to the first token</span>` : "";
+        return `<div class="row small"><span class="muted" style="width:64px;flex:none">${esc(at)}</span>
+            <span class="grow"${pinAttributes("call.seconds", `Reply at ${at}: ${seconds.toFixed(1)} s`)}>${esc(seconds.toFixed(1))} s · ${esc(tokens(c.output))} written</span>${first}</div>`;
+    }).join("");
+    return `<h2 style="margin-top:22px">Replies</h2><div class="card rows">${rows}</div>`;
+}
+
+// The drill's scrubber above the campus: its recording only, never the present.
+function scrubber(answer) {
+    const box = document.getElementById("room-scrub");
+    if (!box) return;
+    const track = answer.timeline, replay = answer.replay;
+    if (!drill.id || !track || !replay) { box.innerHTML = ""; return; }
+    if (!box.firstChild) {
+        box.innerHTML = `<div class="card scrub"><span class="name" id="scrub-label"></span>
+            <input type="range" id="scrub" min="${track.from}" max="${track.to}" step="20" aria-label="Move along the drill's recording">
+            <div class="muted small">${esc(replay.note || "")}</div></div>`;
+        const input = document.getElementById("scrub");
+        input.addEventListener("input", () => { document.getElementById("scrub-label").textContent = "Drill " + clock(new Date(input.value * 1000)); });
+        input.addEventListener("change", () => { drill.at = Number(input.value); show(); });
+    }
+    document.getElementById("scrub").value = replay.at;
+    document.getElementById("scrub-label").textContent = (replay.label || "").replace(" · ", " ");
+}
+
+// The drills there are, to start one.
+pages.drills = {
+    paths: () => ["/drills"],
+    render([answer]) {
+        if (!answer) return loading();
+        const cards = (answer.drills || []).map((d) => `<div class="card">
+            <div class="row"><span class="pill on">Drill ${d.number}</span><span class="name grow">${esc(d.title)}</span></div>
+            <div class="small" style="margin-top:8px">${esc(d.summary)}</div>
+            <div class="row" style="margin-top:12px"><span class="muted small grow">${esc(d.machines.join(", "))} · made-up machines</span>
+              <a class="btn small-btn" data-start="${esc(d.id)}" href="#/drill/${encodeURIComponent(d.id)}">Start</a></div></div>`).join("");
+        return `<h1>Incident drills</h1>
+            <p class="sub">Gizmo replays a slow agent task on made-up machines and asks where the time went: the model, a tool, or somewhere Tokenmeter couldn't see. Find the figure that proves it, then answer. Nothing of a drill mixes with your machines.</p>
+            <div class="grid">${cards || `<p class="empty">No drills here.</p>`}</div>`;
+    },
+};
+
+async function startDrill(id) {
+    let brief = null;
+    try { brief = await get(`/drill?drill=${encodeURIComponent(id)}`); } catch (error) { brief = null; }
+    if (!brief) { location.replace("#/drills"); return; }
+    Object.assign(drill, { id, brief, started: Date.now(), at: null, pin: null, hints: 0, lookAgain: false, lookedAgain: false,
+                           reveal: null, folded: false, opened: "" });
+    drillChrome();
+    // Play It Again on the room starts the room over; from anywhere else, the room opens.
+    if (location.hash === "#/room") show(); else location.replace("#/room");
+}
+
+function leaveDrill() {
+    Object.assign(drill, { id: "", brief: null, pin: null, reveal: null, at: null, opened: "" });
+    drillChrome();
+    location.hash = "#/drills";
+}
+
+function pin(anchor, label) {
+    if (!drill.id || drill.reveal) return;
+    drill.pin = drill.pin && drill.pin.anchor === anchor ? null : { anchor, label };
+    for (const element of document.querySelectorAll("[data-anchor]")) {
+        if (element.dataset.anchor === anchor && drill.pin) element.dataset.pinned = "1"; else delete element.dataset.pinned;
+    }
+    drillCard();
+}
+
+async function answerDrill(verdict) {
+    const query = `drill=${encodeURIComponent(drill.id)}&verdict=${encodeURIComponent(verdict)}${drill.pin ? `&pin=${encodeURIComponent(drill.pin.anchor)}` : ""}`;
+    let reveal = null;
+    try { reveal = await get(`/drill/reveal?${query}`); } catch (error) { return; }
+    // A wrong verdict gets one "look again" before the answer.
+    if (!reveal.right && !drill.lookedAgain) {
+        drill.lookAgain = true;
+        drill.lookedAgain = true;
+    } else {
+        drill.reveal = reveal;
+        drill.lookAgain = false;
+    }
+    drillChrome();
+}
+
+// The striped bar, the closed pages and Gizmo's card.
+function drillChrome() {
+    const bar = document.getElementById("drillbar");
+    document.body.classList.toggle("drilling", !!drill.id);
+    bar.hidden = !drill.id;
+    for (const link of nav.querySelectorAll("a[data-page]")) {
+        const closed = !!drill.id && !drillPages.includes(link.dataset.page);
+        link.classList.toggle("closed", closed);
+        if (closed) link.setAttribute("aria-disabled", "true"); else link.removeAttribute("aria-disabled");
+    }
+    if (drill.id) {
+        const b = drill.brief;
+        bar.innerHTML = `<b>DRILL</b><span class="grow ellipsis">A sample recording on made-up machines (${esc(b.machines.join(", "))}), not yours · Drill ${b.number}: ${esc(b.title)}</span>
+            <span class="drill-clock" id="drill-clock"></span><button class="chip" data-leave>Leave Drill</button>`;
+    }
+    drillCard();
+    tickDrill();
+}
+
+function drillCard() {
+    const card = document.getElementById("drillcard");
+    if (!drill.id) { card.hidden = true; card.innerHTML = ""; return; }
+    card.hidden = false;
+    const b = drill.brief, r = drill.reveal;
+    const head = `<div class="row"><span class="gizmo-face"></span><span class="name grow">Drill ${b.number}: Where did the time go?</span>
+        <button class="chip" data-fold title="${drill.folded ? "Show Gizmo's question" : "Fold it away while you look"}">${drill.folded ? "+" : "−"}</button></div>`;
+    if (drill.folded) { card.innerHTML = head; return; }
+    let body;
+    if (!r) {
+        const elapsed = (Date.now() - drill.started) / 1000;
+        const hints = b.hints.slice(0, drill.hints).map((h) => `<div class="small tone-hint">Hint: ${esc(h)}</div>`).join("");
+        const offer = !drill.pin && elapsed >= b.hintAfter && drill.hints < b.hints.length ? `<button class="chip" data-hint>Stuck? A hint</button>` : "";
+        body = `<p class="small">${esc(b.question)}</p>
+            ${drill.lookAgain ? `<p class="small tone-warn"><b>Not quite. Look again: open the figures around the slow task and ask what it was waiting for.</b></p>` : ""}
+            ${hints}${offer}
+            <div class="evidence small" id="drill-pinned">${drill.pin ? `Your evidence: ${esc(drill.pin.label)}. Click it again to unpin.`
+                : "Pin your evidence: tap a figure in a Machine Room drawer, a part of a task's wait strip, or a reply's first token in Sessions."}</div>
+            <div class="muted small" style="margin:10px 0 6px"><b>The time went to…</b></div>
+            ${b.verdicts.map((v) => `<button class="btn verdict" data-verdict="${esc(v.key)}">${esc(v.label)}</button>`).join("")}`;
+    } else {
+        const where = (page) => (page === "room" ? " (Machine Room)" : " (Sessions)");
+        body = `<p class="small ${r.right ? "tone-good" : ""}"><b>${esc(r.gizmo)}</b></p>
+            <p class="small ${r.pinRight ? "tone-good" : "muted"}">${esc(r.pinNote)}</p>
+            <div class="label">What proves it</div>${r.proofs.map((p) => `<div class="small">✓ ${esc(p.label)}${where(p.page)}</div>`).join("")}
+            <div class="label">The red herring</div><div class="small muted">${esc(r.herring)}</div>
+            <p class="small muted">${esc(r.doctor ? `Live, the Doctor would have said: “${r.doctor}”.` : "Live, the Doctor would have said nothing: it can't see inside this engine.")} ${esc(r.fix)}</p>
+            <p class="small tone-hint">${esc(r.lookHere)}</p>
+            <div class="row"><button class="chip" data-again>Play It Again</button><button class="btn" data-leave>Leave Drill</button></div>`;
+    }
+    card.innerHTML = head + body;
+}
+
+let drillTimer = null;
+function tickDrill() {
+    clearInterval(drillTimer);
+    if (!drill.id) return;
+    let offered = false;
+    drillTimer = setInterval(() => {
+        const seconds = Math.floor((Date.now() - drill.started) / 1000);
+        const clockText = document.getElementById("drill-clock");
+        if (clockText) clockText.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+        // The hint is offered once the player has looked a while with nothing pinned.
+        if (!offered && !drill.reveal && seconds >= drill.brief.hintAfter) { offered = true; drillCard(); }
+    }, 1000);
+}
+
+document.addEventListener("click", (event) => {
+    if (!drill.id) return;
+    const closed = event.target.closest("nav a.closed");
+    if (closed) { event.preventDefault(); return; }
+    const pinned = event.target.closest("[data-anchor]");
+    if (pinned && !event.target.closest("#drillcard")) {
+        event.preventDefault();
+        pin(pinned.dataset.anchor, pinned.dataset.pinLabel);
+        return;
+    }
+    const button = event.target.closest("#drillbar button, #drillcard button");
+    if (!button) return;
+    if (button.dataset.leave !== undefined) leaveDrill();
+    else if (button.dataset.fold !== undefined) { drill.folded = !drill.folded; drillCard(); }
+    else if (button.dataset.hint !== undefined) { drill.hints += 1; drillCard(); }
+    else if (button.dataset.verdict !== undefined) answerDrill(button.dataset.verdict);
+    else if (button.dataset.again !== undefined) startDrill(drill.id);
+});
+
 function loading() { return `<p class="empty">Reading…</p>`; }
 
 function route() {
@@ -937,12 +1193,16 @@ function route() {
     if (name === "session" && rest.length) return { page: "session", arg: decodeURIComponent(rest.join("/")) };
     if (name === "task" && rest.length) return { page: "task", arg: decodeURIComponent(rest.join("/")) };
     if (name === "compare") return { page: "compare", arg: rest.length ? decodeURIComponent(rest.join("/")) : null };
+    if (name === "drill" && rest.length) return { page: "drill", arg: decodeURIComponent(rest.join("/")) };
     return { page: pages[name] ? name : "mesh", arg: null };
 }
 
 function show() {
     if (!who) return;
     const { page, arg } = route();
+    if (page === "drill") { startDrill(arg); return; }
+    // During a drill only its pages open.
+    if (drill.id && !drillPages.includes(page)) { location.replace("#/room"); return; }
     for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions" }[page] || page));
     if (feed) feed.stop();
     const spec = pages[page];

@@ -52,6 +52,8 @@ enum ViewerLogic {
         "/insights", "/insights/history", "/insights/visibility",
         "/xray", "/xray/session", "/xray/compare", "/xray/similar", "/dig", "/gizmo",
         "/mesh", "/viewer", "/feed",
+        // Gizmo's incident drills, which read only their own made-up recordings.
+        "/drills", "/drill", "/drill/room/campus", "/drill/xray", "/drill/xray/session", "/drill/reveal",
         "/shared/history", "/machine/history", "/shared/insights", "/shared/room",
     ]).union(webPaths)
 

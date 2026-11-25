@@ -292,6 +292,15 @@ jobs:
         # Opens the KDE app on each of Gizmo's incident drills, walks its pages as a player would, and checks every
         # figure the drill rests on can still be pinned: a UI change that hides one makes the mystery unsolvable.
         run: sh Linux/tests/drill-screens.sh .build/release/tokenmeter
+      - name: Each drill can still be solved in the browser
+        # The same in the web dashboard (/view/): pairs a browser, taps every building and machine of each drill's
+        # Machine Room, opens its session, checks every figure is offered to pin, then pins a proof and solves it.
+        run: |
+          mkdir -p /tmp/pw && (cd /tmp/pw && npm install --silent playwright@1.48.2 && npx playwright install --with-deps chromium >/dev/null)
+          mkdir -p /tmp/drill-web
+          env HOME=/tmp/drill-web TOKENMETER_NAME=drills .build/release/tokenmeter serve --port 7799 >/tmp/drill-web/service.log 2>&1 &
+          for _ in $(seq 30); do curl -sf -m 2 http://127.0.0.1:7799/status >/dev/null && break; sleep 1; done
+          NODE_PATH=/tmp/pw/node_modules node Linux/tests/drill-web.js http://127.0.0.1:7799
       - name: Install from the download
         # The packed download installs with no Swift on the machine: the service, the app's pages and its launcher.
         run: |
