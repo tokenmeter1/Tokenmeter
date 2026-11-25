@@ -145,6 +145,8 @@ agent does around its requests, for the Sessions page (see [Events around reques
 | `gapAtMs` | reply | When that stretch began, in milliseconds from the request's start. Optional. |
 | `stop` | reply | Why the reply ended, such as `"stop"` or `"toolUse"`. Optional. |
 | `error` | reply | A short error message when the request failed. Optional. |
+| `toolCalls` | reply | The ids of the tool calls this reply asked for, the same ids the tools' `callId` carry; never their names or arguments. At most 64. Optional (pi, oh-my-pi and Claude Code send it from 0.8.39). Sessions' Trace puts each tool under the step that asked for it; without it, under the last step that ended before the tool started, marked inferred. |
+| `subagent` | any | `true` on lines a subagent sent (one the agent started for part of the work). Its steps and tools are shown under the agent's own tool call that was running, and its own `task_start`/`task_end` don't split your task. Optional. |
 
 Unknown fields are ignored, and a line Tokenmeter can't read is skipped.
 

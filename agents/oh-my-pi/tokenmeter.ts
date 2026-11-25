@@ -310,8 +310,20 @@ export default function (pi: any) {
 			longestGapMs: beat && beat.gap >= 250 ? beat.gap : undefined,
 			gapAtMs: beat && beat.gap >= 250 && started && beat.at >= started ? beat.at - started : undefined,
 			stop: message.stopReason,
+			// The ids of the tool calls this reply asked for (the same ids its tools' events carry), never their arguments.
+			toolCalls: toolCallIds(message),
 			error: message.errorMessage ? String(message.errorMessage).slice(0, 200) : undefined,
 			...common(ctx),
 		});
 	});
+}
+
+/** The ids of the tool calls an assistant message asked for, at most 64; undefined when it asked for none. */
+function toolCallIds(message: any): string[] | undefined {
+	const content = Array.isArray(message?.content) ? message.content : [];
+	const ids = content
+		.filter((part: any) => part?.type === "toolCall" && typeof part.id === "string" && part.id)
+		.map((part: any) => String(part.id).slice(0, 80))
+		.slice(0, 64);
+	return ids.length ? ids : undefined;
 }

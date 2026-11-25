@@ -492,6 +492,12 @@ class ClaudeCode:
                     if isinstance(value, (int, float)) and not isinstance(value, bool):
                         reply["usage"][name] = max(reply["usage"].get(name, 0), value)
                 reply["stop"] = message.get("stop_reason") or reply["stop"]
+                # The ids of the tool calls it asked for: the same ids the tool hooks report (never the arguments).
+                for block in message.get("content") or []:
+                    if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("id"):
+                        ids = reply.setdefault("calls", [])
+                        if block["id"] not in ids and len(ids) < 64:
+                            ids.append(short(block["id"], 80))
             elif line.get("type") == "user" and moment:
                 last_other = moment
         state.setdefault("lastOther", {})[path] = last_other
@@ -507,7 +513,7 @@ class ClaudeCode:
                                     model=reply["model"], cachedTokens=cached, outputTokens=count(usage.get("output_tokens")),
                                     promptTokens=count(usage.get("input_tokens")) + cached
                                     + count(usage.get("cache_creation_input_tokens")),
-                                    durationMs=duration, stop=reply["stop"]))
+                                    durationMs=duration, stop=reply["stop"], toolCalls=reply.get("calls") or None))
             remember(state, "reported", key)
             state["model"] = reply["model"]
             stop = reply["stop"]
