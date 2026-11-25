@@ -111,7 +111,7 @@ let sources = [
     "App/SystemFile.swift",
     "App/LabExperiments.swift",
     "App/TensorRTEngine.swift",
-    "App/TuningLab.swift",
+    "App/TuningLab.swift", "App/LabLedger.swift", "App/LabWorkload.swift",
     "App/StatusJSON.swift",
     "App/Usage.swift",
     "App/VLLMEngine.swift",

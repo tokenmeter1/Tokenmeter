@@ -661,16 +661,15 @@ final class LabExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable {
 /// The Tuning Lab: runs the batch test against a server you pick, keeps every run in `lab-runs.json`, and puts
 /// two side by side. It never changes the server; you make a change, run it again, and compare.
 ///
-/// The lab's own requests are kept out of Usage, Gizmo and the request log (whatever a server counts while a
-/// run is going, and for a few seconds after), so they don't move your totals or your typical speeds.
+/// The lab's own requests are kept out of Usage, Gizmo and the request log (`LabLedger`: each request it sends is
+/// noted, and what an engine counts is matched against those notes), so they don't move your totals or your typical
+/// speeds, while your own requests during a run still count.
 @MainActor
 final class TuningLab: ObservableObject {
     static let shared = TuningLab()
     static let limit = 200
     /// How many runs are shared with connected machines.
     static let sharedLimit = 50
-    /// Seconds after a run during which what the server counts is still taken for the lab's.
-    static let grace: TimeInterval = 20
     nonisolated static let client = "Tokenmeter Lab"
 
     struct Progress: Codable, Equatable {
@@ -693,14 +692,23 @@ final class TuningLab: ObservableObject {
     /// A Doctor finding sent here with "Test in Tuning Lab", until the page has taken it in or you dismiss it.
     @Published var asked: DoctorFinding?
     private var task: Task<Void, Never>?
-    /// The server whose counts are the lab's: while a run goes (`until` nil) and for `grace` seconds after.
-    private var excluded: (server: String, until: Date?)?
+    /// The lab's requests, so what engines count of them is taken out of Usage and the request log.
+    private var ledger = LabLedger()
+    /// Workload tests (a stretch of the replay sent again with synthetic text), kept in `lab-workloads.json`.
+    @Published private(set) var workloads: [WorkloadRun] = []
+    static let workloadLimit = 50
+    /// A workload run going now: requests answered and failed, and the first error.
+    private var workloadTally = (sent: 0, failed: 0, error: String?.none)
 
     private static var url: URL { AppPaths.support.appendingPathComponent("lab-runs.json") }
+    private static var workloadURL: URL { AppPaths.support.appendingPathComponent("lab-workloads.json") }
 
     private init() {
         if let data = try? Data(contentsOf: Self.url), let saved = try? JSONDecoder().decode([LabRun].self, from: data) {
             runs = saved.sorted { $0.started < $1.started }
+        }
+        if let data = try? Data(contentsOf: Self.workloadURL), let saved = try? JSONDecoder().decode([WorkloadRun].self, from: data) {
+            workloads = saved.sorted { $0.started < $1.started }
         }
     }
 
@@ -752,10 +760,20 @@ final class TuningLab: ObservableObject {
         return peer(for: host)?.address
     }
 
-    /// Whether what `server` counts now is the lab's own.
-    func excludes(server: String) -> Bool {
-        guard let excluded, excluded.server == server else { return false }
-        return excluded.until.map { Date() <= $0 } ?? true
+    /// What of a row an engine counted is yours, the lab's requests taken out (`LabLedger.take`); nil when it was
+    /// all the lab's.
+    func yours(_ store: LabLedger.Store, server: String, requests: Int, prompt: Int, cached: Int, output: Int,
+               at date: Date = Date()) -> (requests: Int, prompt: Int, cached: Int, output: Int, mixed: Bool)? {
+        guard ledger.owes(server) else { return (requests, prompt, cached, output, false) }
+        return ledger.take(store, server: server, requests: requests, prompt: prompt, cached: cached, output: output, at: date)
+    }
+
+    /// Sends one of the lab's requests, noted in the ledger while it runs and with what its answer said after.
+    func send(server: String, url: String, key: String, body: Data, prompt: Int, output: Int) async -> LabSample {
+        let id = ledger.begin(server: server, prompt: prompt, output: output)
+        let sample = await LabExchange.send(url: url, key: key, body: body)
+        ledger.finish(id, prompt: sample.prompt, cached: sample.cached, output: sample.output)
+        return sample
     }
 
     /// The machine a server runs on, when it is a connected machine (nil: this one, or unknown).
@@ -861,7 +879,6 @@ final class TuningLab: ObservableObject {
         progress = Progress(server: UsageStore.serverKey(host: server.host, port: server.port), engine: server.engine, model: server.model,
                             mode: mode, basis: shape.basis, step: "Warming up", done: 0, total: 1 + tests.count * repeats,
                             started: Date(), checks: checks(server))
-        excluded = (UsageStore.serverKey(host: server.host, port: server.port), nil)
         let key = DoctorNarrator.apiKey(for: server)
         task = Task { [weak self] in
             await self?.run(server, key: key, shape: shape, tests: tests, repeats: repeats, mode: mode, note: note, preview: preview,
@@ -901,6 +918,7 @@ final class TuningLab: ObservableObject {
         let started = Date()
         let url = server.apiURL + "/chat/completions"
         let model = server.model
+        let place = UsageStore.serverKey(host: server.host, port: server.port)
         let before = Self.samples(for: server)
         let idle = LabMath.idleWatts(before.samples, before: started)
         var collected = before.samples.filter { $0.time >= started }
@@ -918,14 +936,13 @@ final class TuningLab: ObservableObject {
         func finish(problem: String?) {
             progress = nil
             self.problem = problem
-            excluded = excluded.map { ($0.server, Date().addingTimeInterval(Self.grace)) }
             task = nil
         }
 
         // One request first, not counted: it loads whatever the server loads on first use.
-        let warmUp = await LabExchange.send(url: url, key: key,
-                                            body: LabPrompt.body(model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()),
-                                                                 maxTokens: 16))
+        let warmUp = await send(server: place, url: url, key: key,
+                                body: LabPrompt.body(model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()), maxTokens: 16),
+                                prompt: shape.shortPrompt, output: 16)
         if Task.isCancelled { return finish(problem: "Stopped before the end; nothing was saved.") }
         if let error = warmUp.error {
             var problem = "The first request failed, so the run stopped. " + error
@@ -949,29 +966,35 @@ final class TuningLab: ObservableObject {
                 let sample: LabSample
                 switch test {
                 case .short:
-                    sample = await LabExchange.send(url: url, key: key, body: LabPrompt.body(
-                        model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()), maxTokens: shape.shortReply))
+                    sample = await send(server: place, url: url, key: key, body: LabPrompt.body(
+                        model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()), maxTokens: shape.shortReply),
+                                        prompt: shape.shortPrompt, output: shape.shortReply)
                 case .cold, .warm:
                     // Each cold prompt is new, and the warm test sends the same one again straight after.
                     let text = LabPrompt.text(tokens: shape.longPrompt, tag: tag())
-                    sample = await LabExchange.send(url: url, key: key, body: LabPrompt.body(model: model, text: text, maxTokens: 16))
+                    sample = await send(server: place, url: url, key: key, body: LabPrompt.body(model: model, text: text, maxTokens: 16),
+                                        prompt: shape.longPrompt, output: 16)
                     if warmToo {
                         if Task.isCancelled { return finish(problem: "Stopped before the end; nothing was saved.") }
                         progress?.done += 1
                         progress?.step = "\(LabTest.warm.title), \(index + 1) of \(repeats)"
-                        warmSamples.append(await LabExchange.send(url: url, key: key,
-                                                                  body: LabPrompt.body(model: model, text: text, maxTokens: 16)))
+                        warmSamples.append(await send(server: place, url: url, key: key,
+                                                      body: LabPrompt.body(model: model, text: text, maxTokens: 16), prompt: shape.longPrompt, output: 16))
                     }
                 case .reply:
-                    sample = await LabExchange.send(url: url, key: key, body: LabPrompt.body(
-                        model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()), maxTokens: shape.longReply))
+                    sample = await send(server: place, url: url, key: key, body: LabPrompt.body(
+                        model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()), maxTokens: shape.longReply),
+                                        prompt: shape.shortPrompt, output: shape.longReply)
                 case .atOnce:
                     let at = Date()
                     let bodies = (0..<count).map { _ in
                         LabPrompt.body(model: model, text: LabPrompt.text(tokens: shape.shortPrompt, tag: tag()), maxTokens: shape.togetherReply)
                     }
                     let each = await withTaskGroup(of: LabSample.self) { group in
-                        for body in bodies { group.addTask { await LabExchange.send(url: url, key: key, body: body) } }
+                        for body in bodies {
+                            group.addTask { await self.send(server: place, url: url, key: key, body: body, prompt: shape.shortPrompt,
+                                                            output: shape.togetherReply) }
+                        }
                         var found: [LabSample] = []
                         for await sample in group { found.append(sample) }
                         return found
@@ -1048,6 +1071,177 @@ final class TuningLab: ObservableObject {
     #endif
 }
 
+// MARK: - Workload tests
+
+extension TuningLab {
+    /// How long the server must have had no requests of yours before a workload test starts, and how long the lab
+    /// waits for that before giving up. A test (`TOKENMETER_LAB_QUIET`) can shorten the first.
+    static var quietNeeded: TimeInterval {
+        ProcessInfo.processInfo.environment["TOKENMETER_LAB_QUIET"].flatMap(Double.init).map { max(0, $0) } ?? 120
+    }
+    static let quietWait: TimeInterval = 900
+    /// The clock of a workload test: 1 is real time. A test (`TOKENMETER_LAB_SCALE`) can run it faster.
+    static var workloadScale: Double {
+        ProcessInfo.processInfo.environment["TOKENMETER_LAB_SCALE"].flatMap(Double.init).map { min(max($0, 0.01), 1) } ?? 1
+    }
+
+    /// The workload a stretch makes for a server: what would be sent, and what can't be copied.
+    func workloadPlan(server place: String, from: Date, to: Date, lanes: [String]? = nil) -> (plan: WorkloadPlan, server: ServerSnapshot)? {
+        guard let server = choices.first(where: { $0.placeKey == place }) else { return nil }
+        let window = StretchSource.window(from: from, to: to)
+        let plan = WorkloadPlan.make(window, only: lanes.map(Set.init), context: server.usableContext ?? server.contextTokens)
+        return (plan, server)
+    }
+
+    /// Your requests on the server since `date`: the rows its log kept after the lab's own were taken out.
+    func yoursSince(_ server: ServerSnapshot, _ date: Date) -> Int {
+        let since = date.timeIntervalSince1970
+        if let machine = server.machine {
+            return FleetStore.shared.requests(.machine(machine)).filter { $0.server.hasSuffix(":\(server.port)") && $0.time >= since }
+                .map { max(1, $0.requests) }.reduce(0, +)
+        }
+        let key = UsageStore.serverKey(host: server.host, port: server.port)
+        return RequestLogStore.shared.rows.filter { $0.server == key && $0.time >= since }.map { max(1, $0.requests) }.reduce(0, +)
+    }
+
+    /// Starts a workload test: the stretch `from`...`to` (its lanes in `lanes`, all when nil) sent to the server
+    /// with synthetic text, the lanes in `caps` held to at most so many requests at once. It waits for two quiet
+    /// minutes first and stops when requests of yours arrive. Answers why it can't start, or nil.
+    func startWorkload(server place: String, from: Date, to: Date, lanes: [String]? = nil, caps: [String: Int] = [:], note: String = "") -> String? {
+        if ServiceLink.isClient {
+            var fields: [String: Any] = ["server": place, "from": from.timeIntervalSince1970, "to": to.timeIntervalSince1970, "note": note]
+            if let lanes { fields["lanes"] = lanes }
+            if !caps.isEmpty { fields["caps"] = caps }
+            return ServiceMirror.change("POST", "/lab/workload", json: fields, refresh: ["lab"])
+        }
+        guard task == nil else { return "A run is already going." }
+        guard let (plan, server) = workloadPlan(server: place, from: from, to: to, lanes: lanes) else { return "That server isn't up." }
+        guard !plan.calls.isEmpty else { return "The stretch holds no requests to copy." }
+        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let indexCaps = Dictionary(plan.lanes.enumerated().compactMap { index, lane in caps[lane.id].map { (index, max(1, $0)) } },
+                                   uniquingKeysWith: { first, _ in first })
+        let preview = self.preview(server)
+        problem = nil
+        workloadTally = (0, 0, nil)
+        progress = Progress(server: UsageStore.serverKey(host: server.host, port: server.port), engine: server.engine, model: server.model,
+                            mode: "workload", basis: "stretch", step: "Waiting for two quiet minutes", done: 0, total: plan.requests,
+                            started: Date(), checks: checks(server))
+        let key = DoctorNarrator.apiKey(for: server)
+        task = Task { [weak self] in
+            await self?.runWorkload(server, key: key, plan: plan, caps: indexCaps, capsByID: caps, note: note, preview: preview)
+        }
+        return nil
+    }
+
+    /// Waits until the server has had `quietNeeded` seconds with no requests of yours (and none running); false when
+    /// that didn't come within `quietWait`, or the run was cancelled.
+    private func waitForQuiet(_ server: ServerSnapshot) async -> Bool {
+        let gaveUp = Date().addingTimeInterval(Self.quietWait)
+        while Date() < gaveUp {
+            if Task.isCancelled { return false }
+            let running = choices.first { $0.placeKey == server.placeKey }?.activeRequests ?? 0
+            if running == 0, yoursSince(server, Date().addingTimeInterval(-Self.quietNeeded)) == 0 { return true }
+            try? await Task.sleep(nanoseconds: UInt64(min(5, max(0.2, Self.quietNeeded / 4)) * 1_000_000_000))
+        }
+        return false
+    }
+
+    private func noteWorkload(_ sample: LabSample) {
+        workloadTally.sent += 1
+        if sample.failed {
+            workloadTally.failed += 1
+            if workloadTally.error == nil { workloadTally.error = sample.error }
+        }
+        progress?.done = workloadTally.sent
+    }
+
+    /// Why a workload test should stop now, or nil.
+    private func workloadStop(_ server: ServerSnapshot, since started: Date) -> String? {
+        let yours = yoursSince(server, started)
+        if yours >= 2 {
+            return "\(yours) requests of your own reached the server, so the test stopped to stay out of their way."
+        }
+        let tally = workloadTally
+        if tally.sent >= 10, Double(tally.failed) > Double(tally.sent) * 0.2 {
+            return "More than a fifth of the requests failed" + (tally.error.map { ": " + $0 } ?? ".")
+        }
+        return nil
+    }
+
+    private func runWorkload(_ server: ServerSnapshot, key: String, plan: WorkloadPlan, caps: [Int: Int], capsByID: [String: Int], note: String,
+                             preview: LabPreview) async {
+        func finish(problem: String?) {
+            progress = nil
+            self.problem = problem
+            task = nil
+        }
+        guard await waitForQuiet(server) else {
+            return finish(problem: Task.isCancelled ? "Stopped before anything was sent."
+                : "The server never had \(Int(Self.quietNeeded / 60)) quiet minutes in \(Int(Self.quietWait / 60)) minutes, so nothing was sent.")
+        }
+        let started = Date()
+        progress?.started = started
+        progress?.step = "Sending the stretch again"
+        let url = server.apiURL + "/chat/completions"
+        let model = server.model
+        let place = UsageStore.serverKey(host: server.host, port: server.port)
+        let before = Self.samples(for: server)
+        let idle = LabMath.idleWatts(before.samples, before: started)
+        let runTag = String(UUID().uuidString.prefix(6))
+        let lanes = plan.lanes.map(\.id)
+        let result = await WorkloadRunner.run(plan.calls, caps: caps, scale: Self.workloadScale, send: { [weak self] call in
+            guard let self else { return LabSample(start: Date(), total: 0, error: "Stopped.") }
+            let text = WorkloadText.text(call, run: runTag, laneID: lanes[call.lane])
+            let sample = await self.send(server: place, url: url, key: key, body: LabPrompt.body(model: model, text: text, maxTokens: call.output),
+                                         prompt: call.prompt, output: call.output)
+            await self.noteWorkload(sample)
+            return sample
+        }, stop: { [weak self] in
+            await self?.workloadStop(server, since: started)
+        }, done: { _ in })
+        if Task.isCancelled, result.outcomes.isEmpty { return finish(problem: "Stopped before anything was answered; nothing was saved.") }
+        // The last power readings arrive a refresh (or, from another machine, a poll) after the last request.
+        if !Task.isCancelled { try? await Task.sleep(nanoseconds: UInt64((Self.isLocal(server.host) ? 2.5 : 6) * 1_000_000_000)) }
+        let finished = Date()
+        let collected = Self.samples(for: server).samples.filter { $0.time >= started && $0.time <= finished }
+        let energy = LabMath.power(collected, from: started, seconds: finished.timeIntervalSince(started), idle: idle).joules.map { $0 / 3600 }
+        let stopped = Task.isCancelled ? "Stopped." : result.stopped
+        let laneResults = WorkloadRun.lanes(plan, outcomes: result.outcomes)
+        var noisy: [String] = []
+        for check in (progress?.checks ?? []) + LabMath.during(collected) where !noisy.contains(check) { noisy.append(check) }
+        let run = WorkloadRun(started: started, finished: finished, server: place, engine: server.engine, model: model,
+                              machine: server.machineName, plan: plan.summary, note: note.isEmpty ? nil : note,
+                              caps: capsByID.isEmpty ? nil : capsByID, settings: preview.settings,
+                              changes: preview.last == nil ? nil : preview.changes, lanes: laneResults,
+                              fidelity: WorkloadRun.fidelity(plan, lanes: laneResults, outcomes: result.outcomes), stopped: stopped,
+                              energyWh: energy, noisy: noisy, sentence: WorkloadRun.headline(laneResults, stopped: stopped))
+        workloads.append(run)
+        if workloads.count > Self.workloadLimit { workloads.removeFirst(workloads.count - Self.workloadLimit) }
+        MarkerStore.shared.add("Lab workload test" + (run.note.map { ": " + $0 } ?? ""), server: place, at: started)
+        saveWorkloads()
+        finish(problem: stopped.map { "The workload test stopped early: " + $0 + " What ran was saved." })
+    }
+
+    func removeWorkload(_ id: String) {
+        if ServiceLink.isClient {
+            ServiceMirror.change("DELETE", "/lab/workload?id=" + (id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? id), refresh: ["lab"])
+            return
+        }
+        workloads.removeAll { $0.id == id }
+        saveWorkloads()
+    }
+
+    private func saveWorkloads() {
+        guard !ServiceLink.isClient else { return }
+        guard let data = try? JSONEncoder().encode(workloads) else { return }
+        try? data.write(to: Self.workloadURL, options: .atomic)
+    }
+
+    #if TESTING
+    func replaceWorkloadsForTesting(_ runs: [WorkloadRun]) { workloads = runs }
+    #endif
+}
+
 // MARK: - For the pages
 
 /// What the Tuning Lab page shows (`GET /lab`): the servers a run can go against, each with what could make its
@@ -1080,6 +1274,8 @@ struct LabState: Encodable {
     var runs: [LabRun]
     /// For each of this machine's runs on a server that is up: what to set to get back to it.
     var recipes: [String: [LabChange]]
+    /// Workload tests, newest first.
+    var workloads: [WorkloadRun] = []
     /// The settings you can state, as [key, title].
     var stated = LabSettings.stated.map { [$0.key, $0.title] }
     var minimumTraffic = LabShape.minimumRequests
@@ -1128,12 +1324,19 @@ enum LabSource {
             for index in run.results.indices { run.results[index].samples = [] }
             return run
         }
-        return LabState(servers: choices, progress: lab.progress, problem: lab.problem, runs: runs, recipes: recipes)
+        return LabState(servers: choices, progress: lab.progress, problem: lab.problem, runs: runs, recipes: recipes,
+                        workloads: lab.workloads.reversed())
     }
 
     @MainActor static func preview(server place: String, setting: String?, value: String?) -> LabPreview? {
         guard let server = TuningLab.shared.choices.first(where: { $0.placeKey == place }) else { return nil }
         return TuningLab.shared.preview(server, setting: setting, value: value)
+    }
+
+    @MainActor static func compareWorkloads(a: String, b: String) -> WorkloadComparison? {
+        let runs = TuningLab.shared.workloads
+        guard let left = runs.first(where: { $0.id == a }), let right = runs.first(where: { $0.id == b }) else { return nil }
+        return left.started <= right.started ? WorkloadComparison.make(left, right) : WorkloadComparison.make(right, left)
     }
 
     @MainActor static func compare(_ scope: MachineScope, a: String, b: String) -> LabComparison? {
@@ -1150,12 +1353,15 @@ extension TuningLab: MirroredStore {
         var runs: [LabRun]
         var progress: Progress?
         var problem: String?
+        /// Missing from a service older than workload tests.
+        var workloads: [WorkloadRun]?
     }
 
-    func mirror(since: Double?) -> Mirror { Mirror(runs: runs, progress: progress, problem: problem) }
+    func mirror(since: Double?) -> Mirror { Mirror(runs: runs, progress: progress, problem: problem, workloads: workloads) }
 
     func adopt(_ mirror: Mirror) -> Double? {
         if runs != mirror.runs { runs = mirror.runs }
+        if let theirs = mirror.workloads, workloads != theirs { workloads = theirs }
         if progress != mirror.progress { progress = mirror.progress }
         if problem != mirror.problem { problem = mirror.problem }
         return nil

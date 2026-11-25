@@ -147,6 +147,53 @@ extension TokenmeterService {
             TuningLab.shared.remove(id)
             return historyEncoded(LabSource.state(.all))
         }
+        // Workload tests: a stretch of the replay sent again to a server with synthetic text.
+        func seconds(_ value: Any?) -> Date? {
+            ((value as? String).flatMap(Double.init) ?? JSONValue.double(value)).flatMap { $0.isFinite && $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
+        }
+        endpoint.route("GET", "/lab/workload/preview") { request in
+            guard let server = request.value("server"), let from = seconds(request.value("from")), let to = seconds(request.value("to")),
+                  from < to else {
+                return .text("Name a server from GET /lab, and from and to (seconds since 1970, from before to).\n", code: 400)
+            }
+            let lanes = request.value("lanes").map { $0.split(separator: ",").map(String.init) }
+            guard let made = TuningLab.shared.workloadPlan(server: server, from: from, to: to, lanes: lanes) else {
+                return .text("That server isn't up.\n", code: 404)
+            }
+            return historyEncoded(WorkloadPreview(plan: made.plan.summary, checks: TuningLab.shared.checks(made.server),
+                                                  settings: TuningLab.shared.preview(made.server)))
+        }
+        endpoint.route("POST", "/lab/workload") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            guard let server = fields["server"] as? String, !server.isEmpty, let from = seconds(fields["from"]), let to = seconds(fields["to"]),
+                  from < to else {
+                return .text("Send JSON with server (an id from GET /lab), from and to (seconds since 1970: the stretch to copy), and optionally lanes (the lane ids to send, all when left out), caps (lane id to the most of its requests at once) and note.\n", code: 400)
+            }
+            var caps: [String: Int] = [:]
+            for (lane, value) in fields["caps"] as? [String: Any] ?? [:] {
+                if let most = count(value, most: LabMath.mostAtOnce), most > 0 { caps[lane] = most }
+            }
+            if let problem = TuningLab.shared.startWorkload(server: server, from: from, to: to, lanes: fields["lanes"] as? [String], caps: caps,
+                                                            note: fields["note"] as? String ?? "") {
+                return .text(problem + "\n", code: 409)
+            }
+            return historyEncoded(LabSource.state(.all))
+        }
+        endpoint.route("DELETE", "/lab/workload") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let id = request.value("id"), TuningLab.shared.workloads.contains(where: { $0.id == id }) else {
+                return .text("No workload test has that id.\n", code: 404)
+            }
+            TuningLab.shared.removeWorkload(id)
+            return historyEncoded(LabSource.state(.all))
+        }
+        endpoint.route("GET", "/lab/workload/compare") { request in
+            guard let a = request.value("a"), let b = request.value("b"), let comparison = LabSource.compareWorkloads(a: a, b: b) else {
+                return .text("Name two workload tests from GET /lab as a and b.\n", code: 404)
+            }
+            return historyEncoded(comparison)
+        }
         // How much writing speed the quietest profile may give up: a share of the fastest, from 0.5 to 1.
         endpoint.route("POST", "/lab/profiles") { request in
             if let refusal = refusal(request) { return refusal }
