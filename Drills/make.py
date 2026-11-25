@@ -194,5 +194,253 @@ def queue():
     })
 
 
+
+# MARK: Drill 2, the tool that looked like a slow model
+
+def tool():
+    folder = os.path.join(HERE, "tool")
+    os.makedirs(folder, exist_ok=True)
+    rng = random.Random(2)
+    server, model, facility = "127.0.0.1:8000", "qwen3-coder-next-80b", "here|127.0.0.1:8000|oMLX"
+    session, mcp = "drill-tool", "m:5e1a2b3c4d5e"
+
+    # Task 2's search calls: (start, seconds). The MCP server "search" runs on anvil, which indexes the whole
+    # monorepo for every call.
+    searches = [("10:20:07", 38.4), ("10:20:52", 41.2), ("10:21:42", 36.9), ("10:22:28", 44.6)]
+    searches = [(at(start), seconds) for start, seconds in searches]
+    # Every reply: (start, seconds, first token in ms, prompt, output, stop).
+    replies_plan = [
+        # Task 1, a quick one: one small search.
+        ("10:12:00", 5.2, 820.0, 9_400, 210, "toolUse"),
+        ("10:12:08", 6.1, 870.0, 10_100, 260, "toolUse"),
+        ("10:12:17", 7.4, 910.0, 11_300, 330, "stop"),
+        # Task 2.
+        ("10:20:01", 5.8, 840.0, 10_800, 240, "toolUse"),
+        ("10:20:46", 5.1, 880.0, 12_200, 210, "toolUse"),
+        ("10:21:35", 6.0, 900.0, 13_900, 250, "toolUse"),
+        ("10:22:20", 7.2, 930.0, 15_100, 300, "toolUse"),
+        ("10:23:13", 6.3, 950.0, 16_800, 280, "toolUse"),
+        ("10:23:22", 8.9, 990.0, 17_400, 420, "stop"),
+    ]
+
+    def writing_at(t):
+        return any(at(start) <= t < at(start) + seconds for start, seconds, *_ in replies_plan)
+
+    def searching_at(t):
+        return any(start <= t < start + seconds for start, seconds in searches) or at("10:12:06") <= t < at("10:12:07")
+
+    frames, served = [], 0
+    t = at("10:10:00")
+    while t <= at("10:40:00"):
+        writing, searching = writing_at(t), searching_at(t)
+        if writing:
+            served += 1
+        gpu = 88.0 + rng.random() * 6 if writing else 2.0 + rng.random() * 2
+        cpu = [round(95.0 + rng.random() * 4) if searching else round(4 + rng.random() * 6) for _ in range(16)]
+        frames.append({
+            "at": t - REFERENCE,
+            "plots": [
+                {"id": "here", "name": "kiln", "online": True, "gpu": round(gpu, 1), "watts": round(170.0 if writing else 38.0, 1),
+                 "hottest": round(61.0 if writing else 44.0, 1), "throttling": False, "memoryShare": 0.93, "memoryGB": 96,
+                 "gpuCores": 60, "gpuCoreKind": "core"},
+                {"id": "anvil", "name": "anvil", "online": True, "gpu": round(1.0 + rng.random(), 1), "watts": round(240.0 if searching else 70.0, 1),
+                 "hottest": round(84.0 if searching else 49.0, 1), "throttling": False, "memoryShare": 0.41, "memoryGB": 64,
+                 "cpu": [{"name": "", "kind": "", "loads": cpu}]},
+            ],
+            "facilities": [{
+                "id": facility, "machine": "kiln", "engine": "oMLX", "state": "online", "models": [model],
+                "active": 1 if writing else 0, "waiting": 0, "served": served,
+                "tps": round(46.0 + rng.random() * 3, 1) if writing else 0.0, "memory": 84.6,
+            }],
+            "tools": [{"plot": "anvil", "servers": [{"name": "search", "detail": "port 18931", "agents": ["oh-my-pi"], "runs": 0, "failed": 0, "seconds": 0.0,
+                                                      "running": 1 if searching else 0, "from": ["here"] if searching else []}]}],
+        })
+        t += 20
+    frames[0]["start"] = True
+    write_lines(folder, "room-history.jsonl", frames)
+
+    replies, rows = [], []
+    for start, seconds, ttft, prompt, output, stop in replies_plan:
+        end = at(start) + seconds
+        replies.append(reply(end, session, server, model, prompt, int(prompt * 0.85), output, seconds * 1000.0, ttft, stop,
+                             project="/home/dev/monorepo"))
+        rows.append({"t": end, "s": server, "e": "oMLX", "m": model, "c": "oh-my-pi", "n": 1, "p": prompt,
+                     "k": int(prompt * 0.85), "o": output, "pf": ttft - 60, "dc": seconds * 1000.0 - ttft, "ft": ttft,
+                     "tps": round(output / (seconds - ttft / 1000), 1), "f": "tool_calls" if stop == "toolUse" else "stop",
+                     "ss": session})
+
+    def call(number, name, start, seconds, proxied):
+        """A tool call as oh-my-pi's reporter timed it, and, for a search, as the MCP Proxy here saw it go by."""
+        end = start + seconds
+        replies.append(event(start, session, "tool_start", server, model, tl=name, ci=f"call-{number}"))
+        replies.append(event(end + 0.05, session, "tool_end", server, model, tl=name, ci=f"call-{number}", ok=True))
+        if proxied:
+            replies.append({"t": round(end, 3), "a": "oh-my-pi", "ss": mcp, "s": "", "m": "", "p": 0, "k": 0, "o": 0,
+                            "ev": "tool_call", "tl": name, "ci": f"mcp-proxy-{number}", "vi": "mcp-proxy",
+                            "d": round(seconds * 1000 - 20), "ok": True, "bi": 412, "bo": 18_400 + number * 731,
+                            "fm": round(seconds * 1000 - 60), "bk": 38, "rt": 1.6, "rp": str(number)})
+
+    replies.append(event(at("10:11:58"), session, "task_start", server, model, ac=160))
+    call(1, "mcp__search__find_code", at("10:12:05") + 0.3, 1.1, True)
+    call(2, "read_file", at("10:12:14") + 0.2, 0.4, False)
+    replies.append(event(at("10:12:25"), session, "task_end", server, model, st="stop", ok=True))
+
+    replies.append(event(at("10:20:00"), session, "task_start", server, model, ac=190))
+    for number, (start, seconds) in enumerate(searches, start=3):
+        call(number, "mcp__search__find_code", start, seconds, True)
+    call(7, "read_file", at("10:23:19") + 0.6, 0.5, False)
+    replies.append(event(at("10:23:31") + 0.2, session, "task_end", server, model, st="stop", ok=True))
+
+    rows.sort(key=lambda row: row["t"])
+    replies.sort(key=lambda row: row["t"])
+    write_lines(folder, "requests.jsonl", rows)
+    write_lines(folder, "agent-replies.jsonl", replies)
+
+    write_json(folder, "drill.json", {
+        "id": "tool",
+        "number": 2,
+        "title": "The tool that looked like a slow model",
+        "summary": "A big model on a Mac Studio, an agent that sits for minutes \"thinking\", and a machine whose memory is almost full.",
+        "machines": ["kiln", "anvil"],
+        "from": at("10:10:00"), "to": at("10:40:00"), "moment": at("10:21:00"),
+        "session": session, "task": 2,
+        "question": "At 10:20 oh-my-pi started a task on kiln's 80B model. It sat there for 3 and a half minutes, against 27 seconds for the task at 10:12. Where did the time go?",
+        "verdict": "tool",
+        "answer": "In a tool: the search MCP server on anvil. Task 2 made four find_code calls of 37 to 45 seconds each, 2 min 41 s of its 3 min 31 s, and the MCP Proxy saw almost all of that time in the server, not on the way there and back. The model answered each reply in under a second and wrote at its usual 47 tokens a second, and at 10:21 it was answering nothing at all.",
+        "herring": "kiln's memory at 93% with an 85 GB model in it looks like a machine that swaps, but the model answered each reply in under a second: the memory is the model, held, not a model struggling.",
+        "doctor": "Waiting on a tool host",
+        "fix": "Give the search server room on anvil (its processor was at 97% during each call), or ask it to search less at a time.",
+        "lookHere": "On your own machines: the wait strip of a slow task in Sessions, the MCP servers' workshop on each machine in the Machine Room, and the Work and Wire switch to see whether a call's time is in the server or on the way.",
+        "hints": [
+            "Open the Machine Room at 10:21 and look at what oMLX on kiln is doing, then at the workshop on anvil.",
+            "In Sessions, open task 2 and look at what its time went to.",
+        ],
+        "proofs": [
+            {"id": "server", "label": "2 min 41 s of task 2 in the search server", "page": "sessions", "anchor": "waitPart.server",
+             "source": "session", "path": ["tasks", 1, "breakdown", "parts", {"key": "server"}, "seconds"], "op": ">=", "value": 120},
+            {"id": "running", "label": "A search call running on anvil at 10:21", "page": "room", "anchor": "tools.servers.search",
+             "source": "campus", "path": ["tools", {"plot": "anvil"}, "servers", {"name": "search"}, "running"], "op": ">=", "value": 1},
+            {"id": "idle", "label": "oMLX on kiln answering nothing at 10:21", "page": "room", "anchor": "facility.activity.answering",
+             "source": "campus", "path": ["facilities", {"id": facility}, "active", "value"], "op": "==", "value": 0},
+            {"id": "firstToken", "label": "Under a second to each reply's first token", "page": "sessions", "anchor": "call.firstToken",
+             "source": "session", "path": ["calls", 4, "firstToken"], "op": "<=", "value": 1.5},
+        ],
+        "herrings": [
+            {"id": "memory", "label": "kiln's memory 93% in use", "page": "room", "anchor": "machine.resources.memory",
+             "also": ["facility.resources.machine-memory"],
+             "source": "campus", "path": ["plots", {"id": "here"}, "memoryUsedShare", "value"], "op": ">=", "value": 0.9},
+            {"id": "modelMemory", "label": "An 85 GB model", "page": "room", "anchor": "facility.resources.model-memory",
+             "source": "campus", "path": ["facilities", {"id": facility}, "memoryGB", "value"], "op": ">=", "value": 80},
+        ],
+    })
+
+
+# MARK: Drill 3, the engine that was healthy but barely observable
+
+def unseen():
+    folder = os.path.join(HERE, "unseen")
+    os.makedirs(folder, exist_ok=True)
+    rng = random.Random(3)
+    server, model, facility = "127.0.0.1:1234", "devstral-small-24b", "here|127.0.0.1:1234|LM Studio"
+    session = "drill-unseen"
+
+    replies_plan = [
+        ("16:31:00", 4.6, 610.0, 8_200, 190, "toolUse"),
+        ("16:31:07", 5.2, 640.0, 9_000, 230, "toolUse"),
+        ("16:31:15", 6.1, 660.0, 9_900, 300, "stop"),
+        ("16:40:01", 4.9, 620.0, 8_900, 210, "toolUse"),
+        ("16:41:12", 5.5, 650.0, 10_200, 250, "toolUse"),
+        ("16:42:31", 5.3, 640.0, 11_400, 240, "toolUse"),
+        ("16:43:58", 5.8, 680.0, 12_600, 270, "toolUse"),
+        ("16:44:47", 6.4, 700.0, 13_500, 330, "stop"),
+    ]
+    # Task 2's commands: (asked at, approved at, seconds it ran). oh-my-pi asks before it runs a shell command; the
+    # wait for the approval is no model request and no tool running.
+    commands = [("16:40:06", "16:41:10", 1.2, "bash"), ("16:41:18", "16:42:29", 1.4, "bash"),
+                ("16:42:37", "16:43:55", 1.9, "bash"), ("16:44:04", "16:44:44", 2.1, "bash")]
+
+    def writing_at(t):
+        return any(at(start) <= t < at(start) + seconds for start, seconds, *_ in replies_plan)
+
+    frames = []
+    t = at("16:30:00")
+    while t <= at("17:00:00"):
+        writing = writing_at(t)
+        gpu = 81.0 + rng.random() * 8 if writing else 3.0 + rng.random() * 2
+        frames.append({
+            "at": t - REFERENCE,
+            "plots": [{"id": "here", "name": "loom", "online": True, "gpu": round(gpu, 1), "watts": round(290.0 if writing else 48.0, 1),
+                       "hottest": round(68.0 if writing else 45.0, 1), "throttling": False, "memoryShare": 0.38, "memoryGB": 64,
+                       "gpus": [{"name": "RTX 3090", "vendor": "NVIDIA", "percent": round(gpu, 1), "cores": 82, "coreKind": "SM"}]}],
+            # LM Studio says which models it holds and how much memory they take: nothing of the work on them.
+            "facilities": [{"id": facility, "machine": "loom", "engine": "LM Studio", "state": "online", "models": [model],
+                            "memory": 14.3}],
+        })
+        t += 20
+    frames[0]["start"] = True
+    write_lines(folder, "room-history.jsonl", frames)
+
+    replies = []
+    for start, seconds, ttft, prompt, output, stop in replies_plan:
+        replies.append(reply(at(start) + seconds, session, server, model, prompt, int(prompt * 0.7), output, seconds * 1000.0,
+                             ttft, stop, project="/home/dev/garden-app"))
+
+    def run(number, name, start, seconds):
+        replies.append(event(start, session, "tool_start", server, model, tl=name, ci=f"call-{number}"))
+        replies.append(event(start + seconds, session, "tool_end", server, model, tl=name, ci=f"call-{number}", ok=True))
+
+    replies.append(event(at("16:30:58"), session, "task_start", server, model, ac=140))
+    run(1, "read_file", at("16:31:05") + 0.1, 0.6)
+    run(2, "read_file", at("16:31:13") + 0.1, 0.5)
+    replies.append(event(at("16:31:22"), session, "task_end", server, model, st="stop", ok=True))
+
+    replies.append(event(at("16:40:00"), session, "task_start", server, model, ac=170))
+    for number, (_, approved, seconds, name) in enumerate(commands, start=3):
+        run(number, name, at(approved), seconds)
+    replies.append(event(at("16:44:54"), session, "task_end", server, model, st="stop", ok=True))
+    replies.sort(key=lambda row: row["t"])
+    # LM Studio lists no finished requests and nothing went through an Engine Proxy: no request rows.
+    write_lines(folder, "requests.jsonl", [])
+    write_lines(folder, "agent-replies.jsonl", replies)
+
+    write_json(folder, "drill.json", {
+        "id": "unseen",
+        "number": 3,
+        "title": "The engine that was healthy but barely observable",
+        "summary": "LM Studio on loom: a bare building with no desks and no speeds, and a task that took five minutes.",
+        "machines": ["loom"],
+        "from": at("16:30:00"), "to": at("17:00:00"), "moment": at("16:42:00"),
+        "session": session, "task": 2,
+        "question": "At 16:40 oh-my-pi started a task on LM Studio. It took almost 5 minutes, against 24 seconds for the one at 16:31, and the Machine Room shows LM Studio with no desks and no speeds. Where did the time go?",
+        "verdict": "unseen",
+        "answer": "Somewhere Tokenmeter couldn't see: 4 min 19 s of task 2's 4 min 54 s had no model request and no tool call running. Each reply took about 5 seconds as oh-my-pi clocked it, and each command ran in under 2.5 seconds once it started. The time went between them: after each reply asked to run a command, a minute passed before the command started, which is oh-my-pi waiting for you to say yes. Nothing that reports to Tokenmeter watches that.",
+        "herring": "LM Studio's building with no desks, no line and no speeds looks broken or stuck, but LM Studio simply doesn't report those: it says what it holds, not the work on it. The graphics card idle at 4% isn't an engine stuck either; there was nothing to write.",
+        "doctor": "",
+        "fix": "Let oh-my-pi run the commands you always approve without asking, or stay near while it works. To see LM Studio's side of each reply, send its requests through the Engine Proxy.",
+        "lookHere": "On your own machines: \"Not seen\" in a slow task's wait strip in Sessions, and what each engine reports in its Machine Room drawer (\"What this engine reports\").",
+        "hints": [
+            "Open LM Studio's building and read what it reports. Then ask what else could have been watching.",
+            "In Sessions, open task 2: compare the replies and tools with the whole task.",
+        ],
+        "proofs": [
+            {"id": "unseen", "label": "4 min 19 s of task 2 with no request and no tool running", "page": "sessions", "anchor": "waitPart.unseen",
+             "source": "session", "path": ["tasks", 1, "breakdown", "parts", {"key": "unseen"}, "seconds"], "op": ">=", "value": 200},
+            {"id": "model", "label": "Under 30 seconds of task 2 on the model", "page": "sessions", "anchor": "waitPart.model",
+             "source": "session", "path": ["tasks", 1, "breakdown", "parts", {"key": "model"}, "seconds"], "op": "<=", "value": 30},
+            {"id": "reply", "label": "Under a second to each reply's first token, as oh-my-pi clocked it", "page": "sessions",
+             "anchor": "call.firstToken", "source": "session", "path": ["calls", 4, "firstToken"], "op": "<=", "value": 1.5},
+        ],
+        "herrings": [
+            {"id": "bare", "label": "LM Studio reports no desks and no speeds", "page": "room", "anchor": "facility.overview.the-room-can-show",
+             "source": "campus", "path": ["facilities", {"id": facility}, "active", "availability", "state"], "op": "==", "value": "notSupported"},
+            {"id": "gpu", "label": "The graphics card idle at 4%", "page": "room", "anchor": "machine.resources.graphics-card",
+             "also": ["facility.resources.graphics-card"],
+             "source": "campus", "path": ["plots", {"id": "here"}, "gpuPercent", "value"], "op": "<=", "value": 10},
+        ],
+    })
+
+
 if __name__ == "__main__":
     queue()
+    tool()
+    unseen()
