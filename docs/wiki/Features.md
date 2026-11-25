@@ -246,6 +246,8 @@ Since 0.8.40 every task also says **where its tokens went**, worked out from the
 
 The bands add up both ways: the inputs and the reads each total every prompt token, the outputs and what was thrown away every token written. Each band says who saw it (proxy-observed, reporter-confirmed, engine-reported) and is marked estimated where it is inferred. Rejected draft tokens aren't shown: engines give an acceptance share, not counts per request. `GET /xray/tokens?id=<session>&task=<n>` answers with the flow and its sentence, such as *Read 26.6k tokens, wrote 400; 30% came from the cache. 9.0k were read again because the cache was lost before call 3, about 9.0 s of reading.*
 
+Since 0.8.43 Sessions shows it under each task's receipt as **Where the Tokens Went**, on the Mac, in the KDE app and on the web dashboard: the sentence, and unfolded, the flow from what went in through how it was read to what came out (drawn larger, as a task writes far less than it reads), estimated bands hatched, then each band with its tokens, seconds and witness, opening the rows it was worked out from. The `task_receipt` tool of the [MCP server](MCP-Server.md) adds the same sentence and bands.
+
 A tool call can be seen by the agent's reporter, by an [MCP Proxy](MCP-Proxy.md) on the agent's machine, and by a second MCP Proxy on the server's machine. They are joined into one call ([how](MCP-Proxy.md#one-call-however-many-saw-it)), and the more of them saw it, the finer its split:
 
 - **Reporter only:** the call's whole time, *reporter-confirmed*. The page says which server's proxy would show more.

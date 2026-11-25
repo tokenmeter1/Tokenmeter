@@ -59,6 +59,17 @@ extension Tests {
         equal(flow.sentence, "Read 22.8k tokens, wrote 950; 45% came from the cache. 6.0k were read again because the cache was lost before call 3, about 5.6 s of reading. 1 reply cancelled, throwing away 50 written.", "the sentence")
         equal(flow.notes, [], "nothing it can't tell")
 
+        // Its drawing: inputs and reads on one scale, so their columns are as tall; ribbons fill each band exactly.
+        let drawn = flow.layout(height: 300, gap: 8)
+        let inputBottom = drawn.nodes.filter { $0.column == 0 }.map { $0.y + $0.height }.max() ?? 0
+        let readBottom = drawn.nodes.filter { $0.column == 1 }.map { $0.y + $0.height }.max() ?? 0
+        expect(abs(inputBottom - 300) < 1 && abs(readBottom - (300 - 8)) < 1, "inputs fill the height, reads (one band fewer) one gap less")
+        let lost = drawn.ribbons.first { $0.to == "lost" }
+        equal(lost.map { abs($0.y1 - (drawn.node("lost")?.y ?? -1)) < 0.01 }, true, "the lost ribbon lands on the lost band")
+        let intoNew = drawn.ribbons.filter { $0.to == "new" }.map(\.height).reduce(0, +)
+        expect(abs(intoNew - (drawn.node("new")?.height ?? 0)) < 0.01, "ribbons into a band fill it")
+        equal(drawn.outScale, 8, "what was written drawn larger")
+
         // The flow rides on the task, and survives a trip through JSON as the web viewer gets it.
         let encoded = try? JSONEncoder().encode(flow)
         equal(encoded.flatMap { try? JSONDecoder().decode(XRay.TokenFlow.self, from: $0) }, flow, "the flow survives JSON")
