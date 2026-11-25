@@ -370,6 +370,31 @@ pages.sessions = {
     },
 };
 
+// Where a task's wait went: the sentence, a strip whose parts add up to the task, who was watching, and each part
+// opening its evidence. Parts opened stay open while the page refreshes.
+const openWaits = new Set();
+document.addEventListener("toggle", (event) => {
+    const key = event.target && event.target.dataset ? event.target.dataset.wait : undefined;
+    if (!key) return;
+    if (event.target.open) openWaits.add(key); else openWaits.delete(key);
+}, true);
+function waitBlock(task) {
+    const wait = task.breakdown;
+    const whole = Math.max(0.001, wait.seconds);
+    const strip = wait.parts.map((p) => `<i class="w-${esc(p.key)}" style="flex-grow:${(p.seconds / whole).toFixed(4)}" title="${esc(p.label)}: ${esc(duration(p.seconds))}"></i>`).join("");
+    const parts = wait.parts.map((p) => {
+        const key = `${task.id}:${p.key}`;
+        return `<details class="wait-part" data-wait="${esc(key)}"${openWaits.has(key) ? " open" : ""}>
+            <summary><i class="w-${esc(p.key)}"></i>${esc(p.label)} ${esc(p.seconds < 60 ? (p.seconds < 10 ? p.seconds.toFixed(1) : Math.round(p.seconds)) + " s" : duration(p.seconds))}</summary>
+            ${(p.evidence || []).map((line) => `<div class="muted small">${esc(line)}</div>`).join("")}</details>`;
+    }).join("");
+    return `<div class="card wait">
+        <div><b>Task ${esc(task.id)}</b> · ${esc(clock(new Date(task.start)))}. ${esc(wait.sentence)}</div>
+        <div class="wait-strip">${strip}</div>
+        <div class="wait-parts">${parts}</div>
+        <div class="muted small">${esc(wait.watching + (wait.missing ? " " + wait.missing : ""))}</div></div>`;
+}
+
 // One session: its tasks, where the time went, the tools it ran and what happened along the way.
 pages.session = {
     paths: (id) => [`/xray/session?id=${encodeURIComponent(id)}`],
@@ -381,6 +406,8 @@ pages.session = {
             <span class="name" style="width:64px;flex:none">Task ${esc(t.id)}</span>
             <span class="grow muted">${esc(clock(new Date(t.start)))} · ${esc(duration(span(t)))}</span>
             <span>${t.calls} calls · ${esc(tokens(t.output))} written${t.finished ? "" : ` · <span class="tone-warn">unfinished</span>`}</span></div>`).join("");
+        const waits = (page.tasks || []).filter((t) => t.breakdown)
+            .sort((a, b) => b.breakdown.seconds - a.breakdown.seconds).slice(0, 5).map(waitBlock).join("");
         const tools = (page.toolTotals || []).map((t) => `<div class="row small">
             <span class="grow ellipsis">${esc(t.name)}</span><span class="muted">${t.runs} ${t.runs === 1 ? "run" : "runs"} · ${esc(duration(t.seconds))}</span>
             ${t.failed ? `<span class="tone-bad">${t.failed} failed</span>` : ""}</div>`).join("");
@@ -400,6 +427,7 @@ pages.session = {
               ${figure(wh(s.energyWh), "Energy")}
             </div>
             <div class="muted small" style="margin-top:10px">${esc((s.models || []).join(", "))}</div></div>
+            ${waits ? `<h2 style="margin-top:22px">Where the wait went</h2><p class="muted small" style="margin:0 0 10px">The slowest tasks first. Each second counts once: the model's, else a tool's, else not seen. Tap a part for its evidence.</p><div class="stack">${waits}</div>` : ""}
             ${tasks ? `<h2 style="margin-top:22px">Tasks</h2><div class="card rows">${tasks}</div>` : ""}
             ${tools ? `<h2 style="margin-top:22px">Tools</h2><div class="card rows">${tools}</div>` : ""}
             ${marks ? `<h2 style="margin-top:22px">Along the way</h2><div class="card rows">${marks}</div>` : ""}

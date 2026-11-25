@@ -139,3 +139,72 @@ extension Tests {
         equal(room.map(\.seenPassing), [false, true], "the proxy's own is marked as seen passing")
     }
 }
+
+/// J's one-minute test: a slow task, and where its wait went (the model, a tool, or nothing watching), with the
+/// evidence. A model that takes 20 s and 8 s, a tool of 30 s behind two MCP Proxies with 2.5 s before the call
+/// reached the first, and 10 s nobody saw.
+extension Tests {
+    static func waitBreakdown() {
+        let t0 = 1_800_000_000.0
+        func reply(_ end: Double, _ seconds: Double, stop: String) -> SavedReply {
+            SavedReply(time: t0 + end, agent: "oh-my-pi", session: "s1", server: "localhost:8080", model: "qwen3",
+                       prompt: 4000, output: 300, durationMs: seconds * 1000, stop: stop)
+        }
+        func event(_ kind: String, _ at: Double, tool: String? = nil, id: String? = nil) -> SavedReply {
+            SavedReply.event(kind, at: t0 + at, agent: "oh-my-pi", session: "s1", tool: tool, callId: id, ok: kind == "tool_end" ? true : nil)
+        }
+        func proxy(_ start: Double, _ end: Double, on: String?) -> SavedReply {
+            var line = SavedReply.event("tool_call", at: t0 + end, agent: "oh-my-pi", session: MCPReports.sessionKey("abc"), tool: "mcp__search__find", ok: true)
+            line.durationMs = (end - start) * 1000
+            line.via = "mcp-proxy"
+            line.rpc = "n:3"
+            line.bytesIn = 300
+            line.bytesOut = 52_000
+            line.seenOn = on
+            return line
+        }
+        let lines = [event("task_start", 0), reply(20, 20, stop: "toolUse"), event("tool_start", 20, tool: "mcp__search__find", id: "c1"),
+                     proxy(22.5, 49.5, on: nil), proxy(323, 348, on: "studio"), event("tool_end", 50, tool: "mcp__search__find", id: "c1"),
+                     reply(58, 8, stop: "stop"), event("task_end", 68)].sorted { $0.time < $1.time }
+        let groups = XRay.groups(replies: lines, rows: [], since: Date(timeIntervalSince1970: t0 - 60))
+        equal(groups.map(\.source), ["agent"], "one session, the agent's; the proxy's lines make no session of their own")
+        guard let group = groups.first else { return }
+        equal(group.tools.count, 1, "the tool call, once")
+        let story = XRay.story(group)
+        guard let task = story.tasks.first, let wait = task.breakdown else { expect(false, "no breakdown"); return }
+        equal(Int(wait.seconds.rounded()), 68, "the whole task")
+        equal(wait.parts.map(\.key), ["model", "server", "way", "before", "unseen"], "model, the tool's three parts, not seen")
+        equal(Int(wait.seconds("model").rounded()), 28, "the model's 28 s")
+        equal((wait.seconds("server") * 10).rounded() / 10, 25, "25 s in the server")
+        equal((wait.seconds("way") * 10).rounded() / 10, 2, "2 s on the way")
+        equal((wait.seconds("before") * 10).rounded() / 10, 3, "3 s before it reached the server")
+        equal(Int(wait.seconds("unseen").rounded()), 10, "10 s nothing saw")
+        equal((wait.parts.map(\.seconds).reduce(0, +) * 1000).rounded() / 1000, 68, "the parts add up to the task exactly")
+        equal(wait.sentence, "This task took 1 min 8 s: model 28 s, tools 30 s (25 s in the server on studio, 2.0 s on the way, 3.0 s before it reached the server), not seen 10 s.", "said in one sentence")
+        equal(wait.watching, "Seen by oh-my-pi's reporter, the MCP Proxy here and the MCP Proxy on studio.", "with who was watching")
+        expect(wait.parts.first { $0.key == "server" }?.evidence.first?.contains("MCP Proxy on studio 25 s (in the server)") == true, "the server's part shows its evidence")
+        expect(wait.parts.first { $0.key == "unseen" }?.evidence.first?.contains("no model request and no tool call running") == true, "and so does not seen")
+        equal(story.tools.first?.seenBy ?? [], ["reporter-confirmed", "proxy-observed"], "the run says who saw it")
+        equal(story.tools.first?.bytesOut, 52_000, "with the proxy's bytes")
+
+        // The reporter alone: the tool's time is the reporter's, and the hint says what would split it.
+        let alone = lines.filter { $0.via == nil }
+        let plain = XRay.story(XRay.groups(replies: alone, rows: [], since: Date(timeIntervalSince1970: t0 - 60))[0]).tasks.first?.breakdown
+        equal(plain?.parts.map(\.key) ?? [], ["model", "reporter", "unseen"], "reporter-confirmed only")
+        expect(plain?.missing?.contains("Put the MCP Proxy in front of search") == true, "and the proxy that would split it")
+
+        // A format 1 reporter: tool time is inferred from the stop reason.
+        let old = [reply(20, 20, stop: "toolUse"), reply(58, 8, stop: "stop")]
+        let inferred = XRay.story(XRay.groups(replies: old, rows: [], since: Date(timeIntervalSince1970: t0 - 60))[0]).tasks.first?.breakdown
+        equal(inferred?.parts.map(\.key) ?? [], ["model", "inferred"], "a gap after a tool stop is an inferred tool")
+
+        // An agent seen only through the MCP Proxy is a session of its own, its calls one task.
+        var only = proxy(10, 14, on: nil)
+        only.agent = "opencode"
+        let mcp = XRay.groups(replies: [only], rows: [], since: Date(timeIntervalSince1970: t0 - 60))
+        equal(mcp.map(\.source), ["mcp"], "a session seen through the proxy")
+        let mcpStory = mcp.first.map { XRay.story($0) }
+        equal(mcpStory?.tasks.first?.breakdown?.sentence, "This task took 4.0 s: tools 4.0 s (4.0 s proxy-observed).", "its calls told as one task")
+        equal(mcpStory?.session.name, "opencode", "under the client's name")
+    }
+}

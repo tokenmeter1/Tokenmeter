@@ -74,6 +74,8 @@ enum XRay {
         /// the replies don't say why they stopped.
         var finished: Bool?
         var retries: Int
+        /// Where its time went: the sentence, the strip and the evidence (see WaitBreakdown.swift).
+        var breakdown: Breakdown? = nil
         var seconds: Double { max(0, end.timeIntervalSince(start)) }
     }
 
@@ -126,7 +128,42 @@ enum XRay {
         var server: String?
         var serverTool: String?
         var place: MCPTools.Place?
+        /// Who saw it ("reporter-confirmed", "proxy-observed"), its bytes, and how its time split when proxies
+        /// timed it (`ToolCalls`).
+        var seenBy: [String]? = nil
+        var bytesIn: Int? = nil
+        var bytesOut: Int? = nil
+        var inServer: Double? = nil
+        var onTheWay: Double? = nil
+        var beforeServer: Double? = nil
         var seconds: Double { max(0, end.timeIntervalSince(start)) }
+
+        /// A joined call as a run: on the agent's clock, the agent's wait when its reporter saw it.
+        init(_ call: ToolCalls.Call) {
+            name = call.tool
+            start = Date(timeIntervalSince1970: call.start)
+            end = Date(timeIntervalSince1970: call.end ?? call.start)
+            ok = call.ok
+            var seen: [String] = []
+            if call.reporterConfirmed { seen.append("reporter-confirmed") }
+            if call.proxyObserved { seen.append("proxy-observed") }
+            seenBy = seen
+            bytesIn = call.bytesIn
+            bytesOut = call.bytesOut
+            inServer = call.inServer
+            onTheWay = call.onTheWay
+            beforeServer = call.beforeServer
+        }
+
+        init(name: String, start: Date, end: Date, ok: Bool, server: String? = nil, serverTool: String? = nil, place: MCPTools.Place? = nil) {
+            self.name = name
+            self.start = start
+            self.end = end
+            self.ok = ok
+            self.server = server
+            self.serverTool = serverTool
+            self.place = place
+        }
     }
 
     /// What tells a session's tool runs their MCP servers: the lists its agent sent (`ToolServerStore`).
@@ -183,9 +220,15 @@ enum XRay {
         var calls: [Call]
         /// What the agent reported around those calls (format 2): tasks, tools, retries, compactions.
         var events: [SavedReply] = []
+        /// Its tool calls, each once, from every witness (`ToolCalls`): the agent's reporter and the MCP Proxy.
+        var tools: [ToolCalls.Call] = []
 
         var id: String {
-            "\(source)|\(key)|\(Int((calls.first?.start ?? .distantPast).timeIntervalSince1970))"
+            "\(source)|\(key)|\(Int(calls.first?.start.timeIntervalSince1970 ?? tools.first?.start ?? Date.distantPast.timeIntervalSince1970))"
+        }
+        /// When it was last busy: its last request's or tool call's end.
+        var lastActive: Double {
+            max(calls.map(\.end.timeIntervalSince1970).max() ?? 0, tools.map { $0.end ?? $0.start }.max() ?? 0)
         }
     }
 
@@ -218,11 +261,23 @@ enum XRay {
         let rows = rows.filter { $0.time >= lookback }
         var groups: [Group] = []
 
-        // 1. The agents' own sessions, with what they reported around their requests.
-        let events = recent.filter { !$0.isReply }
+        // 1. The agents' own sessions, with what they reported around their requests, and their tool calls put
+        // together from every witness. The MCP Proxy's lines are told only through those calls.
+        let toolKinds: Set<String> = ["tool_start", "tool_end", "tool_call"]
+        let joined = ToolCalls.join(ToolCalls.sightings(recent.filter { toolKinds.contains($0.kind ?? "") }))
+        let events = recent.filter { !$0.isReply && $0.via == nil }
         let replies = recent.filter(\.isReply)
         func agentKey(_ reply: SavedReply) -> String {
             reply.agent + "|" + (reply.session ?? ("project:" + (reply.project ?? "")))
+        }
+        var toolsByAgent: [String: [ToolCalls.Call]] = [:]
+        var loose: [String: [ToolCalls.Call]] = [:]
+        for call in joined {
+            if let session = call.session {
+                toolsByAgent[call.agent + "|" + session, default: []].append(call)
+            } else if call.reporter == nil {
+                loose[call.agent + "|" + (call.mcpSession ?? ""), default: []].append(call)
+            }
         }
         var byAgent: [String: [SavedReply]] = [:]
         for reply in replies { byAgent[agentKey(reply), default: []].append(reply) }
@@ -237,8 +292,9 @@ enum XRay {
                 let from = (part.first?.start.timeIntervalSince1970 ?? 0) - 300
                 let to = index + 1 < parts.count ? (parts[index + 1].first?.start.timeIntervalSince1970 ?? .infinity) - 300 : .infinity
                 let own = (eventsByAgent[key] ?? []).filter { $0.time >= from && $0.time < to }
+                let tools = (toolsByAgent[key] ?? []).filter { $0.start >= from && $0.start < to }
                 groups.append(Group(source: "agent", name: list[0].agent, project: list.last?.projectName, key: key, calls: part,
-                                    events: own))
+                                    events: own, tools: tools))
             }
         }
 
@@ -310,7 +366,22 @@ enum XRay {
                 if let project = event.projectName { groups[index].project = project }
             }
         }
-        return groups.filter { ($0.calls.last?.end.timeIntervalSince1970 ?? 0) >= start }
+        // 5. Agents seen only through the MCP Proxy, with no reporter: their calls are a session of their own.
+        for key in loose.keys.sorted() {
+            let calls = (loose[key] ?? []).sorted { $0.start < $1.start }
+            var part: [ToolCalls.Call] = []
+            func close() {
+                guard let first = part.first else { return }
+                groups.append(Group(source: "mcp", name: first.agent, project: nil, key: "mcp|" + key, calls: [], tools: part))
+                part = []
+            }
+            for call in calls {
+                if let last = part.last, call.start - (last.end ?? last.start) > sittingBreak { close() }
+                part.append(call)
+            }
+            close()
+        }
+        return groups.filter { $0.lastActive >= start }
     }
 
     /// How long a quiet stretch must be to start a new session: four times the usual gap between requests, but
@@ -439,8 +510,10 @@ enum XRay {
         }
         closeTask()
 
-        // What the agent reported around its requests (format 2) replaces what was inferred.
+        // What the agent reported around its requests (format 2) replaces what was inferred. Tool runs are the
+        // joined calls when there are any (the reporter's and the MCP Proxy's, each once), else what was reported.
         let reported = Reported(group.events)
+        let toolRuns = group.tools.isEmpty ? reported.runs : group.tools.map { ToolRun($0) }
         if !reported.retries.isEmpty {
             marks.removeAll { $0.kind == "retry" }
             marks += reported.retries
@@ -454,7 +527,7 @@ enum XRay {
         marks.sort { $0.time < $1.time }
         if !reported.tasks.isEmpty {
             tasks = reported.tasks.enumerated().map { index, span in
-                reportedTask(index + 1, span, calls: calls, gaps: gaps, runs: reported.runs, marks: marks)
+                reportedTask(index + 1, span, calls: calls, gaps: gaps, runs: toolRuns, marks: marks)
             }
             // A gap outside every task is you; inside one, it is a tool or no telling.
             for index in gaps.indices {
@@ -462,22 +535,38 @@ enum XRay {
                 if !inside { gaps[index].kind = "idle" } else if gaps[index].kind == "idle" { gaps[index].kind = "unknown" }
             }
         }
-        if !reported.runs.isEmpty {
+        if !toolRuns.isEmpty {
             // A gap mostly spent running tools is tool time, whatever the reply before it said.
             for index in gaps.indices where gaps[index].kind != "idle" {
-                let covered = union(reported.runs.map { ($0.start, $0.end) }, within: (gaps[index].start, gaps[index].end))
+                let covered = union(toolRuns.map { ($0.start, $0.end) }, within: (gaps[index].start, gaps[index].end))
                 if covered >= gaps[index].seconds / 2 { gaps[index].kind = "tool" }
             }
             if reported.tasks.isEmpty {
                 for index in tasks.indices {
-                    tasks[index].toolSeconds = union(reported.runs.map { ($0.start, $0.end) }, within: (tasks[index].start, tasks[index].end))
+                    tasks[index].toolSeconds = union(toolRuns.map { ($0.start, $0.end) }, within: (tasks[index].start, tasks[index].end))
                 }
             }
         }
 
+        // An agent seen only through the MCP Proxy: its calls are one task.
+        if calls.isEmpty, let first = toolRuns.map(\.start).min(), let last = toolRuns.map(\.end).max() {
+            tasks = [Task(id: 1, start: first, end: last, calls: 0, modelSeconds: 0,
+                          toolSeconds: union(toolRuns.map { ($0.start, $0.end) }, within: nil), otherSeconds: 0, prompt: 0, output: 0,
+                          energyWh: nil, finished: nil, retries: 0)]
+        }
+        // Where each task's time went.
+        let joinedTools = group.tools.isEmpty ? reported.runs.map(reporterCall) : group.tools
+        let toolsReported = group.events.contains { ["tool_start", "tool_end"].contains($0.kind ?? "") } || !group.tools.isEmpty
+        for index in tasks.indices {
+            let task = tasks[index]
+            let inside = joinedTools.filter { $0.start >= task.start.timeIntervalSince1970 - 1 && $0.start <= task.end.timeIntervalSince1970 + 1 }
+            tasks[index].breakdown = breakdown(start: task.start, end: task.end, calls: calls, tools: inside, gaps: gaps,
+                                               agent: group.name, source: group.source, reported: toolsReported)
+        }
+
         // Each gap counts once, by what it was: a tool, you, or no telling. Reported tool runs are the tool time.
         func total(_ kind: String) -> Double { gaps.filter { $0.kind == kind }.map(\.seconds).reduce(0, +) }
-        let toolSeconds = reported.runs.isEmpty ? total("tool") : union(reported.runs.map { ($0.start, $0.end) }, within: nil)
+        let toolSeconds = toolRuns.isEmpty ? total("tool") : union(toolRuns.map { ($0.start, $0.end) }, within: nil)
         let idleSeconds = total("idle"), otherSeconds = total("unknown")
 
         var models: [String] = []
@@ -487,7 +576,8 @@ enum XRay {
         let energies = calls.compactMap(\.energyWh)
         let session = Session(
             id: group.id, source: group.source, name: group.name, project: group.project, servers: servers, models: models,
-            start: calls.first?.start ?? .distantPast, end: calls.map(\.end).max() ?? .distantPast, calls: calls.count,
+            start: ([calls.first?.start] + [toolRuns.map(\.start).min()]).compactMap { $0 }.min() ?? .distantPast,
+            end: (calls.map(\.end) + toolRuns.map(\.end)).max() ?? .distantPast, calls: calls.count,
             tasks: tasks.count, finishedTasks: tasks.filter { $0.finished == true }.count,
             knowsStops: calls.contains { $0.stop != nil },
             modelSeconds: tasks.map(\.modelSeconds).reduce(0, +), toolSeconds: toolSeconds, idleSeconds: idleSeconds,
@@ -495,8 +585,8 @@ enum XRay {
             output: calls.map(\.output).reduce(0, +), peakContext: calls.map(\.prompt).max() ?? 0, compactions: compactions,
             retries: retries, errors: calls.filter(failed).count, switches: switches,
             energyWh: energies.isEmpty ? nil : energies.reduce(0, +), evidence: calls.map(\.evidence).max() ?? .unknown,
-            toolsMeasured: !reported.runs.isEmpty, tasksReported: !reported.tasks.isEmpty)
-        var runs = reported.runs
+            toolsMeasured: !toolRuns.isEmpty, tasksReported: !reported.tasks.isEmpty)
+        var runs = toolRuns
         var toolServers: [MCPTools.ServerTotal] = []
         if let places {
             var located: [MCPTools.Located?] = []
@@ -510,7 +600,7 @@ enum XRay {
             toolServers = MCPTools.totals(zip(runs, located).map { (name: $0.name, seconds: $0.seconds, ok: $0.ok, located: $1) }, agentPlace: places.agent)
         }
         var totals: [String: ToolTotal] = [:]
-        for run in reported.runs {
+        for run in toolRuns {
             var total = totals[run.name] ?? ToolTotal(name: run.name, runs: 0, seconds: 0, failed: 0)
             total.runs += 1
             total.seconds += run.seconds
@@ -521,7 +611,7 @@ enum XRay {
                      toolTotals: totals.values.sorted { $0.seconds != $1.seconds ? $0.seconds > $1.seconds : $0.name < $1.name },
                      toolServers: toolServers,
                      machine: power == nil ? nil : machine, idleWatts: power?.idle,
-                     notes: notes(group, calls: calls, power: power, reported: reported))
+                     notes: notes(group, calls: calls, power: power, reported: reported, runs: toolRuns))
     }
 
     /// What a format 2 reporter said around the requests: its tasks, tool runs, retries and compactions.
@@ -627,16 +717,29 @@ enum XRay {
         return total
     }
 
-    private static func notes(_ group: Group, calls: [Call], power: Power?, reported: Reported) -> [String] {
+    /// A tool run its agent reported, as a call no proxy saw.
+    static func reporterCall(_ run: ToolRun) -> ToolCalls.Call {
+        let seen = ToolCalls.Sighting(witness: .reporter, seenOn: "", agent: "", session: "", tool: run.name, rpc: "",
+                                      start: run.start.timeIntervalSince1970, end: run.end.timeIntervalSince1970, ok: run.ok,
+                                      bytesIn: nil, bytesOut: nil, machine: "")
+        return ToolCalls.Call(agent: "", session: nil, mcpSession: nil, tool: run.name, start: seen.start, end: seen.end, ok: run.ok,
+                              reporter: seen, near: nil, far: nil, clock: "", machine: "")
+    }
+
+    private static func notes(_ group: Group, calls: [Call], power: Power?, reported: Reported, runs: [ToolRun]) -> [String] {
         var notes: [String] = []
         switch group.source {
         case "agent": notes.append("Found by \(group.name)'s own session id. Model time is each request as \(group.name) clocked it (Timed).")
         case "engine": notes.append("Found by the engine's conversation id. Model time is as the engine reports it.")
+        case "mcp": notes.append("Seen only through the MCP Proxy: \(group.name) has no reporter here, so its model requests and tasks aren't known. Each tool call is timed by the proxy.")
         default: notes.append("Guessed from quiet time: a new session starts after a stretch with no requests several times the usual gap.")
         }
-        if !reported.runs.isEmpty || !reported.tasks.isEmpty {
+        if group.tools.contains(where: \.proxyObserved) {
+            notes.append("Tool calls the MCP Proxy saw are joined with what \(group.name) reported: one call however many saw it. A call is reporter-confirmed when the agent's reporter sent it and proxy-observed when an MCP Proxy timed it; with a proxy on the server's machine too, its time splits into the server and the way there and back.")
+        }
+        if !runs.isEmpty || !reported.tasks.isEmpty {
             var parts: [String] = []
-            if !reported.runs.isEmpty { parts.append("tool time is each tool's run as \(group.name) reported it (Timed)") }
+            if !runs.isEmpty { parts.append("tool time is each tool's run as \(group.name) reported it (Timed)") }
             if !reported.tasks.isEmpty { parts.append("tasks start and end where \(group.name) said") }
             notes.append(parts.joined(separator: ", and ").capitalizedFirstLetter + ". Waiting for you is the time between tasks.")
         } else if calls.contains(where: { $0.stop != nil }) {

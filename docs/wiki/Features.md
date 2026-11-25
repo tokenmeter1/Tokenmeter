@@ -163,6 +163,21 @@ With the oh-my-pi reporter (or any agent sending [format 2 reports](../../agents
 
 When the agent's reporter also sent its [MCP servers](Coding-Agents.md#mcp-servers-and-tool-hosts), **Tool Time by Server** splits the tool time by MCP server and the machine it runs on, with the agent's own tools as one row (since 0.8.3).
 
+### Where the wait went
+
+![Where the Wait Went on Linux](../images/linux-sessions-where-the-wait-went.png)
+
+Since 0.8.18, each task, the slowest first, is told in one sentence, such as *This task took 1 min 8 s: model 28 s, tools 30 s (24 s in the server on studio, 3.0 s on the way, 3.0 s before it reached the server), not seen 10 s.* A strip under it adds up to the task exactly: each second counts once, the model's when a request was running, else a tool's when a call was running, else **not seen**. Click a part (or its name in the legend) for what it was worked out from: each request and call, with its times, bytes and which witness saw it.
+
+A tool call can be seen by the agent's reporter, by an [MCP Proxy](MCP-Proxy.md) on the agent's machine, and by a second MCP Proxy on the server's machine. They are joined into one call ([how](MCP-Proxy.md#one-call-however-many-saw-it)), and the more of them saw it, the finer its split:
+
+- **Reporter only:** the call's whole time, *reporter-confirmed*. The page says which server's proxy would show more.
+- **An MCP Proxy here too:** the time before the call reached the proxy, and the rest *proxy-observed*.
+- **And an MCP Proxy on the server's machine:** that rest splits into **in the server** and **on the way** there and back.
+- **An agent with no reporter:** its proxy's calls make a session of their own, labelled MCP Proxy, so a tool the agent never reported still shows up.
+
+Below each strip, who was watching (*Seen by claude's reporter, the MCP Proxy here and the MCP Proxy on studio*) and what was missing. The same card is on Mac, Linux and the web dashboard.
+
 Agent replies and events are kept for 30 days, and shared with connected machines along with the usage history.
 
 ## Tuning Lab

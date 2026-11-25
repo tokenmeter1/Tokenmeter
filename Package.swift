@@ -86,7 +86,7 @@ let sources = [
     "App/SetupChecklist.swift",
     "App/ServicePackage.swift",
     "App/ServiceInstallerSources.swift",
-    "App/RemoteInstall.swift", "App/Updates.swift", "App/ToolHosts.swift", "App/ToolCalls.swift",
+    "App/RemoteInstall.swift", "App/Updates.swift", "App/ToolHosts.swift", "App/ToolCalls.swift", "App/WaitBreakdown.swift",
     "App/EmptyPages.swift",
     "App/CommandPalette.swift",
     "App/SettingsIndex.swift",

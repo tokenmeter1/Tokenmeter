@@ -68,7 +68,7 @@ First token and writing speed per model, speed over time, and before and after a
 
 ### Sessions
 
-A coding agent's session as a story: model time, tool time, waiting for you, and each task's energy.
+A coding agent's session as a story: model time, tool time, waiting for you, and each task's energy. **Where the Wait Went** tells each slow task in one sentence (the model, the tool's server, the way there and back, or a part nothing saw) with the evidence one click away, from the agent's reporter and the MCP Proxies on both machines.
 
 ![Sessions](docs/images/linux-sessions.png)
 

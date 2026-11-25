@@ -26,6 +26,7 @@ struct SessionsView: View {
             if let story {
                 tiles(story.session)
                 SessionTimeline(story: story).card()
+                if story.tasks.contains(where: { $0.breakdown != nil }) { WaitBreakdownCard(tasks: story.tasks).card() }
                 if !story.tasks.isEmpty { tasksCard(story).card() }
                 if !story.toolServers.isEmpty { toolServersCard(story).card() }
                 if !story.toolTotals.isEmpty { toolsCard(story).card() }
@@ -221,12 +222,12 @@ struct SessionsView: View {
     }
 
     static func sourceLabel(_ source: String) -> String {
-        source == "agent" ? "Agent" : source == "engine" ? "Engine" : "Guessed"
+        source == "agent" ? "Agent" : source == "engine" ? "Engine" : source == "mcp" ? "MCP Proxy" : "Guessed"
     }
 
     static func sourceHelp(_ source: String) -> String {
         source == "agent" ? "Found by the agent's own session id" : source == "engine" ? "Found by the engine's conversation id"
-            : "Guessed from quiet time between requests"
+            : source == "mcp" ? "Seen only through the MCP Proxy: tool calls, no model requests" : "Guessed from quiet time between requests"
     }
 }
 

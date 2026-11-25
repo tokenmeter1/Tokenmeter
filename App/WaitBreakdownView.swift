@@ -1,0 +1,124 @@
+import SwiftUI
+
+/// "Where the Wait Went" on the Sessions page: for each task, the slowest first, one sentence, a strip whose parts
+/// add up to the task, who was watching, and each part opening the evidence it was worked out from. The same as
+/// the KDE app's card and the web dashboard's.
+struct WaitBreakdownCard: View {
+    let tasks: [XRay.Task]
+    @State private var open: String?
+    @State private var all = false
+
+    static func color(_ key: String) -> Color {
+        switch key {
+        case "model": return Tone.violet
+        case "server": return Tone.blue
+        case "way": return Tone.sky
+        case "before": return Tone.amber
+        case "proxy": return Tone.lilac
+        case "reporter": return Tone.slate
+        case "inferred": return Tone.blueSoft
+        default: return Tone.grey
+        }
+    }
+
+    private var shown: [XRay.Task] {
+        let slowest = tasks.filter { $0.breakdown != nil }.sorted { ($0.breakdown?.seconds ?? 0) > ($1.breakdown?.seconds ?? 0) }
+        return all ? slowest : Array(slowest.prefix(5))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Where the Wait Went").font(.sized(.headline))
+            ForEach(shown) { task in
+                if let wait = task.breakdown { row(task, wait) }
+            }
+            let count = tasks.filter { $0.breakdown != nil }.count
+            if count > 5 {
+                Button(all ? "Show the Five Slowest" : "Show All \(count) Tasks") { all.toggle() }
+            }
+            Text(Self.footnote).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    static let footnote = "Each second of a task counts once: the model's when a request was running, else a tool's when a call was running, else not seen. A call the agent's reporter sent is reporter-confirmed; one an MCP Proxy timed is proxy-observed, and with a proxy on the server's machine too its time splits into the server and the way there and back. Click a part for what it was worked out from."
+
+    private func heading(_ task: XRay.Task, _ wait: XRay.Breakdown) -> String {
+        "Task \(task.id) · \(SessionsView.when(task.start)). \(wait.sentence)"
+    }
+
+    private func key(_ task: XRay.Task, _ part: XRay.Breakdown.Part) -> String { "\(task.id):\(part.key)" }
+
+    @ViewBuilder
+    private func row(_ task: XRay.Task, _ wait: XRay.Breakdown) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(heading(task, wait)).font(.sized(.body)).fixedSize(horizontal: false, vertical: true)
+            strip(task, wait)
+            legend(task, wait)
+            Text(watching(wait)).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let part = wait.parts.first(where: { open == key(task, $0) }) { evidence(part) }
+        }
+    }
+
+    private func watching(_ wait: XRay.Breakdown) -> String {
+        wait.watching + (wait.missing.map { " " + $0 } ?? "")
+    }
+
+    private func strip(_ task: XRay.Task, _ wait: XRay.Breakdown) -> some View {
+        GeometryReader { geometry in
+            HStack(spacing: 1) {
+                ForEach(wait.parts, id: \.key) { part in
+                    segment(task, part, width: segmentWidth(part, wait, total: geometry.size.width))
+                }
+            }
+        }
+        .frame(height: 16)
+    }
+
+    private func segmentWidth(_ part: XRay.Breakdown.Part, _ wait: XRay.Breakdown, total: CGFloat) -> CGFloat {
+        let room = max(0, total - CGFloat(wait.parts.count - 1))
+        return max(3, room * CGFloat(part.seconds / max(0.001, wait.seconds)))
+    }
+
+    private func segment(_ task: XRay.Task, _ part: XRay.Breakdown.Part, width: CGFloat) -> some View {
+        let id = key(task, part)
+        let dimmed = (open?.hasPrefix("\(task.id):") ?? false) && open != id
+        return RoundedRectangle(cornerRadius: 3)
+            .fill(Self.color(part.key).opacity(dimmed ? 0.45 : 1))
+            .frame(width: width)
+            .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.primary, lineWidth: open == id ? 2 : 0))
+            .help("\(part.label): \(shortDuration(part.seconds)) · click for the evidence")
+            .onTapGesture { open = open == id ? nil : id }
+    }
+
+    private func legend(_ task: XRay.Task, _ wait: XRay.Breakdown) -> some View {
+        HStack(spacing: 12) {
+            ForEach(wait.parts, id: \.key) { part in
+                legendItem(task, part)
+            }
+        }
+    }
+
+    private func legendItem(_ task: XRay.Task, _ part: XRay.Breakdown.Part) -> some View {
+        let id = key(task, part)
+        return HStack(spacing: 5) {
+            RoundedRectangle(cornerRadius: 2).fill(Self.color(part.key)).frame(width: 9, height: 9)
+            Text("\(part.label) \(shortDuration(part.seconds))").font(.sized(.caption)).foregroundStyle(.secondary)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { open = open == id ? nil : id }
+    }
+
+    private func evidence(_ part: XRay.Breakdown.Part) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("\(part.label), \(shortDuration(part.seconds))").font(.sized(.caption)).bold()
+            ForEach(Array(part.evidence.enumerated()), id: \.offset) { _, line in
+                Text(line).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.03)))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.12)))
+    }
+}
