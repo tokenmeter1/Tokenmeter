@@ -41,7 +41,7 @@ A fast engine can still deliver a frustrating stream. For every streamed answer 
 - **First token.** Since 0.8.21 the proxy's time to first token is the first piece with content, not the first byte: servers such as vLLM and llama.cpp send an empty opening piece at once, which made a slow start look quick. A marker on the History graphs says when this changed.
 - **Given-up requests.** A request the client cancelled, or that failed, is kept with how it ended but stays out of writing and reading speeds.
 
-Each heartbeat is kept on its request (Dig Deeper's `GET /dig/request` returns it as `stream`) and shared with connected machines along with the rest of the request history. Nothing extra is sent anywhere: it only times the traffic your clients already send.
+Since 0.8.23 the Performance page has a **How Answers Streamed** card (the wait for the first content, how many stalled, cancelled, failed or were cut off) and Dig Deeper shows each request's stream in one line under its headline. Each heartbeat is kept on its request (Dig Deeper's `GET /dig/request` returns it as `stream` and `streamNote`, `GET /performance` the card as `streams`) and shared with connected machines along with the rest of the request history. Nothing extra is sent anywhere: it only times the traffic your clients already send.
 
 ## Tip: name your scripts
 

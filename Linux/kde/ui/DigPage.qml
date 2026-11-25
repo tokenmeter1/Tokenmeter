@@ -284,6 +284,12 @@ Flickable {
                     }
                 }
                 Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(15); text: detail.r.headline || "" }
+                // How the answer streamed, when it went through an Engine Proxy (proxy-observed).
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                    visible: !!detail.r.streamNote
+                    text: detail.r.streamNote || ""
+                }
 
                 // The timeline: each phase as long as it took, solid where measured or timed, faint where averaged
                 // or worked out. Below it, the same request at this model's usual speeds.

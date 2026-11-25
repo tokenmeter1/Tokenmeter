@@ -40,6 +40,8 @@ enum Tests {
         waitBreakdown()
         streamBeat()
         streamSplit()
+        streamSummary()
+        freezesFinding()
         doctorTasks()
         pairedSplit()
         mcpRewire()

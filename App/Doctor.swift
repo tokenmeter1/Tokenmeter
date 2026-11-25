@@ -12,7 +12,8 @@ struct DoctorFinding: Codable, Equatable, Identifiable {
     /// swap), "clock" (the processor set to save power), "disk" (the disk with the models too hot), "memoryErrors"
     /// (the computer's memory), "network" (much of what is sent has to be sent again), "toolHost" (the agents
     /// wait on an MCP server, with what its machine was doing during the calls), "toolWay" (the calls to an MCP
-    /// server spend their time between two MCP Proxies) or "slowTask" (where the slowest agent task lately waited).
+    /// server spend their time between two MCP Proxies), "slowTask" (where the slowest agent task lately waited) or
+    /// "freezes" (answers through the Engine Proxy go quiet mid-answer, with what lined up with the stalls).
     var kind: String
     /// 1 worth knowing, 2 slowing things down now, 3 serious.
     var severity: Int
@@ -77,7 +78,8 @@ enum Doctor {
     static let checks = "heat and throttling, memory and swap, graphics memory, other programs, waiting requests, "
         + "the prompt cache, prompt sizes, each model's speed against its last week, draft models, full contexts, prefill helpers, "
         + "each graphics card's power limit, slot and memory errors, the processor's clock policy, the disk's temperature, "
-        + "memory errors, network resends, the MCP servers your agents wait on and the way to them, and where the slowest agent task waited"
+        + "memory errors, network resends, the MCP servers your agents wait on and the way to them, where the slowest agent task waited, "
+        + "and answers that freeze mid-stream through the Engine Proxy"
 
     static func diagnose(_ input: Input) -> [DoctorFinding] {
         var findings: [DoctorFinding] = []
@@ -89,6 +91,7 @@ enum Doctor {
         for server in up { findings += live(server) }
         findings += toolHosts(input.toolWaits)
         findings += slowTask(input.slowTask)
+        findings += freezes(input)
         findings += history(input, pressed: findings.contains { $0.kind == "thermal" || $0.kind == "memory" || $0.kind == "gpuMemory" || $0.kind == "gpuPower" || $0.kind == "paging" })
         // Most serious first; the order found otherwise.
         return findings.enumerated().sorted { ($1.element.severity, $0.offset) < ($0.element.severity, $1.offset) }.map { item in
@@ -636,6 +639,69 @@ enum Doctor {
                         : "Check the load and the server's settings. The machine itself looks fine, but several requests at once share the speed between them, and a changed context size, quantization or draft model slows it too.",
                     subject: name))
             }
+        }
+        return findings
+    }
+
+    // MARK: Freezes mid-answer
+
+    /// A server's answers through the Engine Proxy that went quiet mid-answer in the last hour: how many, the
+    /// longest, and what lined up with the stalls: another request starting on the same server (its prompt being
+    /// read holds the model), memory pressure or swap, or the machine cooling off. Proxy-observed.
+    static func freezes(_ input: Input) -> [DoctorFinding] {
+        let now = input.now.timeIntervalSince1970
+        let recent = input.rows.filter { $0.time <= now && $0.time >= now - lately && $0.stream?.streamed == true }
+        var byServer: [String: [LoggedRequest]] = [:]
+        for row in recent { byServer[row.server, default: []].append(row) }
+        var findings: [DoctorFinding] = []
+        for server in byServer.keys.sorted() {
+            let rows = byServer[server] ?? []
+            let stalled = rows.filter { ($0.stream?.stalls ?? 0) > 0 }
+            guard rows.count >= fewLately, stalled.count >= 2, Double(stalled.count) >= Double(rows.count) * 0.2 else { continue }
+            func start(_ row: LoggedRequest) -> Double {
+                row.time - (row.outsideTotalMs ?? row.totalMs ?? 0) / 1000
+            }
+            // Every other request on this server lately, by when it started.
+            let others = input.rows.filter { $0.server == server && $0.time >= now - lately - 600 }
+            var overlapped = 0, pressed = 0, throttled = 0
+            var longest: (gap: Double, at: Double, model: String) = (0, 0, "")
+            for row in stalled {
+                guard let beat = row.stream else { continue }
+                let base = start(row)
+                let stalls = XRay.stalls(beat).map { (from: base + $0.from, to: base + $0.to) }
+                if let gap = beat.longestGapMs, gap / 1000 > longest.gap { longest = (gap / 1000, (beat.gapAtMs ?? 0) / 1000, row.model) }
+                // Another request that started just before or during a stall.
+                if stalls.contains(where: { stall in
+                    others.contains { other in other != row && start(other) >= stall.from - 1 && start(other) <= stall.to }
+                }) { overlapped += 1 }
+                let minutes = input.minutes.filter { sample in
+                    stalls.contains { sample.time.timeIntervalSince1970 >= $0.from - 60 && sample.time.timeIntervalSince1970 <= $0.to + 60 }
+                }
+                if minutes.contains(where: { ($0.pressure ?? 1) >= 2 || ($0.swap ?? 0) >= 1 }) { pressed += 1 }
+                if minutes.contains(where: { ($0.throttled ?? 0) >= 0.2 }) { throttled += 1 }
+            }
+            let name = longest.model.isEmpty ? server : longest.model
+            var evidence = "\(stalled.count) of the last hour's \(rows.count) answers through the Engine Proxy went quiet mid-answer; "
+                + "the longest for \(DigDeeper.duration(longest.gap)), \(DigDeeper.duration(longest.at)) in."
+            var lined: [String] = []
+            if overlapped > 0 { lined.append("\(overlapped) began as another request started on the same server") }
+            if pressed > 0 { lined.append("\(pressed) came with the machine short of memory") }
+            if throttled > 0 { lined.append("\(throttled) came while it was slowing down to cool off") }
+            evidence += lined.isEmpty ? " Nothing Tokenmeter watches lined up with them." : " Of those, " + lined.joined(separator: ", ") + "."
+            evidence += " Seen at the proxy: the client may have waited longer."
+            let advice: String
+            if overlapped * 2 >= stalled.count {
+                advice = "Give the server fewer requests at once (fewer parallel slots), or send long prompts to another server. While another prompt is read, the model stops writing yours."
+            } else if pressed * 2 >= stalled.count {
+                advice = "Free memory on this machine, or use a smaller context or model. The stalls come while memory is short, so the model waits on swap."
+            } else if throttled * 2 >= stalled.count {
+                advice = "Cool the machine down: the stalls come while it slows itself to cool off."
+            } else {
+                advice = "Look at the engine's own log around these times, and the network between the proxy and the server. Nothing on this machine explains them."
+            }
+            findings.append(DoctorFinding(
+                id: "freezes:\(server)", kind: "freezes", severity: longest.gap >= 5 || stalled.count * 2 >= rows.count ? 2 : 1,
+                title: "Answers freeze mid-stream", evidence: evidence, advice: advice, subject: name))
         }
         return findings
     }

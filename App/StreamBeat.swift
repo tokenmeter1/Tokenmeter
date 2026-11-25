@@ -169,3 +169,78 @@ struct StreamBeatClock {
                           medianGapMs: median.map { ($0 * 10).rounded() / 10 }, sendLagMs: lagMs >= 1 ? lagMs.rounded() : nil)
     }
 }
+
+/// How a set of streamed answers went, for the Performance page: the wait for the first content, the longest
+/// quiet stretches, and how many were cancelled or failed. Proxy-observed.
+struct StreamSummary: Codable, Equatable {
+    /// Requests with a heartbeat, and those that came in pieces.
+    var requests: Int
+    var streamed: Int
+    /// Seconds to the first content: the middle answer, and one in ten waited longer than `slowStart`.
+    var typicalStart: Double?
+    var slowStart: Double?
+    /// Answers with at least one stall, and the longest quiet stretch one in ten went over, in seconds.
+    var stalled: Int
+    var slowGap: Double?
+    var cancelled: Int
+    var failed: Int
+    var cut: Int
+    /// Answers whose client stopped reading for a second or more.
+    var clientStalled: Int
+    var sentence: String
+
+    init?(_ beats: [StreamBeat]) {
+        guard !beats.isEmpty else { return nil }
+        requests = beats.count
+        let streams = beats.filter(\.streamed)
+        streamed = streams.count
+        let starts = streams.compactMap(\.firstContentMs).map { $0 / 1000 }
+        typicalStart = Stats.percentile(starts, 0.5)
+        slowStart = starts.count >= 5 ? Stats.percentile(starts, 0.9) : nil
+        stalled = streams.filter { $0.stalls > 0 }.count
+        let gaps = streams.compactMap(\.longestGapMs).map { $0 / 1000 }
+        slowGap = gaps.count >= 5 ? Stats.percentile(gaps, 0.9) : nil
+        cancelled = beats.filter { $0.end == "cancelled" }.count
+        failed = beats.filter { $0.end == "error" || $0.end == "timeout" }.count
+        cut = beats.filter { $0.end == "cut" }.count
+        clientStalled = beats.filter { ($0.sendLagMs ?? 0) >= 1000 }.count
+        sentence = ""
+        sentence = said()
+    }
+
+    /// "Of 214 requests through the Engine Proxy (210 streamed), the first content came in 0.8 s (1 in 10 waited
+    /// over 4.2 s); 9 stalled (1 in 10 went quiet for over 3.1 s); 6 were cancelled and 1 failed. Seen at the proxy."
+    private func said() -> String {
+        func count(_ n: Int, _ one: String, _ many: String) -> String { n == 1 ? "1 \(one)" : "\(n) \(many)" }
+        var parts: [String] = []
+        if let typical = typicalStart {
+            parts.append("the first content came in \(DigDeeper.duration(typical))"
+                         + (slowStart.map { " (1 in 10 waited over \(DigDeeper.duration($0)))" } ?? ""))
+        }
+        if streamed > 0 {
+            parts.append((stalled == 0 ? "none stalled" : "\(stalled) stalled")
+                         + (slowGap.map { " (1 in 10 went quiet for over \(DigDeeper.duration($0)))" } ?? ""))
+        }
+        var ends: [String] = []
+        if cancelled > 0 { ends.append(count(cancelled, "was cancelled", "were cancelled")) }
+        if failed > 0 { ends.append(count(failed, "failed", "failed")) }
+        if cut > 0 { ends.append(count(cut, "was cut off", "were cut off")) }
+        if clientStalled > 0 { ends.append("the client stopped reading during " + count(clientStalled, "answer", "answers")) }
+        if !ends.isEmpty { parts.append(ends.count == 1 ? ends[0] : ends.dropLast().joined(separator: ", ") + " and " + ends.last!) }
+        let lead = "Of \(count(requests, "request", "requests")) through the Engine Proxy (\(streamed) streamed)"
+        return lead + (parts.isEmpty ? "." : ", " + parts.joined(separator: "; ") + ".") + " Seen at the proxy."
+    }
+}
+
+extension StreamBeat {
+    /// The Dig Deeper line: the summary, the longest quiet stretches and the end, labelled proxy-observed.
+    var note: String {
+        var text = "Through the Engine Proxy (proxy-observed): \(summary)."
+        let gaps = top.filter { $0.count == 2 && $0[1] >= 1000 }.prefix(3)
+            .map { "\(DigDeeper.duration($0[1] / 1000)) at \(DigDeeper.duration($0[0] / 1000)) in" }
+        if !gaps.isEmpty { text += " Longest quiet: " + gaps.joined(separator: ", ") + "." }
+        if streamed { text += " \(chunks) pieces; a piece is not a token." }
+        text += " Ended: \(endLabel)" + (finish.map { " (\($0))" } ?? "") + "."
+        return text
+    }
+}

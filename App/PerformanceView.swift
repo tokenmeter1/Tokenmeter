@@ -49,6 +49,7 @@ struct PerformanceView: View {
                     HistoryCards(scope: scope, server: shown.isEmpty ? nil : shown)
                 }
                 if !analysis.servers.isEmpty { serversCard(analysis).card() }
+                if let streams = analysis.streams { StreamsCard(streams: streams).card() }
                 if analysis.coverage.total > 0 { EvidenceCard(coverage: analysis.coverage).card() }
             }
         }
@@ -270,4 +271,20 @@ struct EvidenceCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+/// How the answers through an Engine Proxy streamed: the wait to start, stalls, cancelled and failed.
+private struct StreamsCard: View {
+    let streams: StreamSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("How Answers Streamed").font(.sized(.headline))
+            Text(streams.sentence).fixedSize(horizontal: false, vertical: true)
+            Text(Self.explanation).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    static let explanation = "From the Engine Proxy's heartbeat of each streamed answer. A stall is a quiet stretch over 2 s and ten times the stream's usual beat. A piece is not a token, and passing it on is not proof the client got it. Cancelled and failed requests stay out of the speeds above."
 }

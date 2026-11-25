@@ -126,6 +126,8 @@ enum DigDeeper {
         var headline: String
         /// The answer's heartbeat as the Engine Proxy saw it pass, when it went through one (proxy-observed).
         var stream: StreamBeat?
+        /// The same in one line, for the page.
+        var streamNote: String?
     }
 
     /// One request in the list to pick from.
@@ -357,7 +359,7 @@ enum DigDeeper {
                             client: row.client, session: row.session, requests: row.requests, prompt: row.prompt,
                             cached: row.cached, output: row.output, trace: trace, typical: typical, causes: [],
                             ruledOut: [], cantTell: [], machine: input.machineName, lanes: [], neighbours: [], headline: "",
-                            stream: row.stream)
+                            stream: row.stream, streamNote: row.stream?.note)
 
         // Who else was working: requests whose span overlaps this one's, on this machine.
         report.neighbours = neighbours(of: row, start: start, in: input.rows)

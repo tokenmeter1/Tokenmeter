@@ -72,6 +72,15 @@ told=
 for _ in $(seq 1 45); do check 2>"$work/check.err" && { told=1; break; }; sleep 2; done
 [ -n "$told" ] || { cat "$work/check.err" >&2; fail "the heartbeat wasn't on the requests"; }
 
+# The Performance page's card: how the answers through the proxy streamed.
+python3 - "$url" <<'PY' || fail "the Performance page has no streams card"
+import json, sys, urllib.request
+streams = json.load(urllib.request.urlopen(sys.argv[1] + "/performance?range=last7Days", timeout=10)).get("streams") or {}
+assert streams.get("requests") == 4 and streams.get("stalled") == 1 and streams.get("cancelled") == 1 and streams.get("cut") == 1, streams
+assert streams["sentence"].startswith("Of 4 requests through the Engine Proxy (") and "1 was cancelled" in streams["sentence"], streams["sentence"]
+print("Performance: " + streams["sentence"])
+PY
+
 # The one-minute test's model part: an agent reports the frozen answer as one reply of a task; Sessions splits the
 # model's time into waiting to start, writing and frozen from the proxy's heartbeat, and says who saw it.
 cat > "$work/agent" <<EOF

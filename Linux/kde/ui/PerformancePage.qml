@@ -300,6 +300,24 @@ Flickable {
             server: page.server
         }
 
+        // How the answers through an Engine Proxy streamed: the wait to start, stalls, cancelled and failed.
+        Card {
+            Layout.fillWidth: true
+            visible: !!(page.report && page.report.streams)
+            Column {
+                width: parent.width; spacing: 6
+                Label { text: "How Answers Streamed"; font.bold: true }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap
+                    text: page.report && page.report.streams ? page.report.streams.sentence : ""
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                    text: "From the Engine Proxy's heartbeat of each streamed answer. A stall is a quiet stretch over 2 s and ten times the stream's usual beat. A piece is not a token, and passing it on is not proof the client got it. Cancelled and failed requests stay out of the speeds above."
+                }
+            }
+        }
+
         Card {
             id: evidenceCard
             Layout.fillWidth: true

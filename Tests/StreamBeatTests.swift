@@ -209,3 +209,89 @@ extension Tests {
         expect(none?.missing?.contains("Engine Proxy") == true, "the hint names the Engine Proxy: \(none?.missing ?? "")")
     }
 }
+
+extension Tests {
+    /// The Performance page's streams card and Dig Deeper's stream line.
+    static func streamSummary() {
+        func beat(start: Double?, gap: Double? = nil, end: String = "done", lag: Double? = nil) -> StreamBeat {
+            let stalled = (gap ?? 0) > 2000
+            return StreamBeat(end: end, finish: end == "done" ? "stop" : nil, streamed: true, headMs: 5, firstContentMs: start,
+                              firstAnswerMs: start, lastContentMs: nil, chunks: 120, longestGapMs: gap, gapAtMs: gap.map { _ in 12_000 },
+                              gapPhase: "answer", stalls: stalled ? 1 : 0, stalledMs: stalled ? gap! : 0,
+                              top: gap.map { [[12_000, $0]] } ?? [], medianGapMs: 40, sendLagMs: lag)
+        }
+        let beats = [beat(start: 400, gap: 300), beat(start: 500, gap: 6000), beat(start: 700, gap: 200), beat(start: 900, gap: 250),
+                     beat(start: 5000, gap: 400), beat(start: nil, end: "cancelled"), beat(start: 600, end: "error"),
+                     beat(start: 800, gap: 100, lag: 1500)]
+        guard let summary = StreamSummary(beats) else { expect(false, "no summary"); return }
+        equal(summary.requests, 8, "requests")
+        equal(summary.stalled, 1, "one stalled")
+        equal(summary.cancelled, 1, "one cancelled")
+        equal(summary.failed, 1, "one failed")
+        equal(summary.sentence, "Of 8 requests through the Engine Proxy (8 streamed), the first content came in 700 ms (1 in 10 waited over 2.5 s); 1 stalled (1 in 10 went quiet for over 3.2 s); 1 was cancelled, 1 failed and the client stopped reading during 1 answer. Seen at the proxy.",
+              "the streams sentence")
+        equal(StreamSummary([]), nil, "no heartbeats, no card")
+        equal(beat(start: 500, gap: 6000).note,
+              "Through the Engine Proxy (proxy-observed): Started in 500 ms, quiet 6.0 s at 12 s in (answer). Longest quiet: 6.0 s at 12 s in. 120 pieces; a piece is not a token. Ended: completed (stop).",
+              "Dig Deeper's stream line")
+
+        // The Performance page leaves given-up requests out of its speeds.
+        var whole = LoggedRequest(server: "s", engine: "e", model: "m", requests: 1, prompt: 2000, cached: 0, output: 100, at: Date())
+        whole.prefillMs = 1000
+        whole.decodeMs = 2000
+        var gaveUp = whole
+        gaveUp.prefillMs = 100
+        gaveUp.stream = beat(start: nil, end: "cancelled")
+        let analysis = RequestAnalysis(rows: [whole, gaveUp], activity: [:], since: nil)
+        equal(analysis.all.overallRead, 2000, "a cancelled request's prompt time stays out of the reading speed")
+        equal(analysis.all.writeSpeeds, [50], "and out of the writing speeds")
+        equal(analysis.streams?.cancelled, 1, "it is counted on the streams card")
+    }
+}
+
+extension Tests {
+    /// The Doctor's "Answers freeze mid-stream": stalls through the Engine Proxy, and what lined up with them.
+    static func freezesFinding() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func row(end: Double, total: Double, stallAt: Double? = nil, stall: Double = 0, server: String = "127.0.0.1:8080",
+                 prompt: Int = 2000) -> LoggedRequest {
+            var row = LoggedRequest(server: server, engine: "Engine Proxy", model: "qwen3", requests: 1, prompt: prompt, cached: 0,
+                                    output: 200, at: now.addingTimeInterval(-end))
+            row.perRequest = true
+            row.outsideTotalMs = total * 1000
+            row.stream = StreamBeat(end: "done", finish: "stop", streamed: true, headMs: 5, firstContentMs: 500, firstAnswerMs: 500,
+                                    lastContentMs: nil, chunks: 200, longestGapMs: stallAt == nil ? 120 : stall * 1000,
+                                    gapAtMs: stallAt.map { $0 * 1000 }, gapPhase: "answer", stalls: stallAt == nil ? 0 : 1,
+                                    stalledMs: stallAt == nil ? 0 : stall * 1000, top: stallAt.map { [[$0 * 1000, stall * 1000]] } ?? [],
+                                    medianGapMs: 40, sendLagMs: nil)
+            return row
+        }
+        // Six answers in the last hour, three froze; two of those as another request started on the server.
+        // Answer at 600 s ago, 30 s long: started 630 s ago, quiet from 10 s in (620 s ago) for 6 s.
+        var rows = [row(end: 600, total: 30, stallAt: 10, stall: 6), row(end: 900, total: 30, stallAt: 12, stall: 4),
+                    row(end: 1500, total: 20, stallAt: 5, stall: 3), row(end: 2000, total: 10), row(end: 2500, total: 10),
+                    row(end: 3000, total: 10)]
+        // Another request that began 619 s ago (during the first stall) and one that began 916 s ago (during the second).
+        var other = LoggedRequest(server: "127.0.0.1:8080", engine: "llama.cpp", model: "qwen3", requests: 1, prompt: 30_000, cached: 0,
+                                  output: 10, at: now.addingTimeInterval(-590))
+        other.totalMs = 29_000
+        rows.append(other)
+        other.time = now.addingTimeInterval(-860).timeIntervalSince1970
+        other.totalMs = 56_000
+        rows.append(other)
+        let found = Doctor.freezes(Doctor.Input(rows: rows, now: now))
+        equal(found.map(\.kind), ["freezes"], "one finding for the server")
+        guard let finding = found.first else { return }
+        equal(finding.severity, 2, "a 6 s freeze slows things down")
+        equal(finding.evidence, "3 of the last hour's 6 answers through the Engine Proxy went quiet mid-answer; the longest for 6.0 s, 10 s in. Of those, 2 began as another request started on the same server. Seen at the proxy: the client may have waited longer.",
+              "with what lined up")
+        expect(finding.advice.hasPrefix("Give the server fewer requests at once"), "the advice follows the overlap")
+
+        // One stall among many is not a finding; nor are answers no proxy saw.
+        let calm = Doctor.freezes(Doctor.Input(rows: [rows[0], rows[3], rows[4], rows[5], row(end: 100, total: 5), row(end: 200, total: 5)], now: now))
+        equal(calm.count, 0, "a single stall is not a pattern")
+        var unseen = rows
+        for index in unseen.indices { unseen[index].stream = nil }
+        equal(Doctor.freezes(Doctor.Input(rows: unseen, now: now)).count, 0, "nothing without the Engine Proxy")
+    }
+}

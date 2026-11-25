@@ -405,7 +405,7 @@ struct RequestAnalysis {
             output += row.output
             if let speed = row.writeSpeed, row.output >= 8 { writeSpeeds.append(speed) }
             if let time = row.firstToken { firstTokens.append(time) }
-            if let milliseconds = row.prefillMs, milliseconds > 0, row.prompt > row.cached {
+            if let milliseconds = row.prefillMs, milliseconds > 0, row.prompt > row.cached, row.stream?.countsForSpeed != false {
                 timedPrompt += row.prompt - row.cached
                 prefillMs += milliseconds
                 // A handful of tokens is read too quickly to time.
@@ -440,6 +440,8 @@ struct RequestAnalysis {
     }
 
     var all = Group(id: "All")
+    /// How the answers that streamed through an Engine Proxy went; nil when none did.
+    var streams: StreamSummary?
     var models: [Group] = []
     var clients: [Group] = []
     var trend: [TrendPoint] = []
@@ -475,12 +477,14 @@ struct RequestAnalysis {
         var byDay: [String: [Double]] = [:], dayOf: [String: (day: Date, model: String)] = [:]
         var buckets = Self.bucketEdges.enumerated().map { Bucket(id: $0.offset, label: $0.element.label, group: Group(id: $0.element.label)) }
         let calendar = Calendar.current
+        var beats: [StreamBeat] = []
 
         for row in log where row.time >= start {
             rows += 1
             if row.requests > 1 { batchedRows += 1 }
             coverage.add(row.trace.evidence, requests: row.requests)
             all.add(row)
+            if let beat = row.stream { beats.append(beat) }
             byModel[row.model, default: Group(id: row.model)].add(row)
             let client = row.client ?? DayUsage.unidentified
             byClient[client, default: Group(id: client)].add(row)
@@ -514,6 +518,7 @@ struct RequestAnalysis {
                 }
             }
         }
+        streams = StreamSummary(beats)
         tokensPerWattHour = all.tokensPerWattHour
         servers = byServer.map { Server(id: $0.key, activity: $0.value) }.filter { $0.activity.up >= 60 }
             .sorted(by: Self.busierFirst)
