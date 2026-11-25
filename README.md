@@ -132,6 +132,10 @@ It also earns titles for working well, and your machines play each other for a w
 
 ![Gizmo specialties and Machine Cup](docs/images/linux-gizmo-specialties-cup.png)
 
+#### Incident drills
+
+Gizmo also runs incident drills: a slow agent task, recorded on made-up machines, and the question "Where did the time go?" Look around the Machine Room and Sessions as they were then, pin the figure that proves it, and answer: the model, a tool, or somewhere Tokenmeter couldn't see. Then Gizmo shows what proves it, the red herring, and what the Doctor would have said. There are three drills: the queue that looked like a slow GPU, the tool that looked like a slow model, and the engine that was healthy but barely observable. They need no hardware, so they work as a demo too, and nothing of a drill reaches your own figures: a violet striped bar stays across the window while one is played. Start one from Welcome, Gizmo's page or the command palette, on the Mac, in the KDE app and in the web dashboard.
+
 ### Engines
 
 Add servers on other ports or other machines, and see the engines the other machines of your mesh run.

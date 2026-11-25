@@ -10,6 +10,11 @@ extension AppStore {
     func perform(_ action: String) {
         let parts = action.split(separator: ":", maxSplits: 1).map(String.init)
         let kind = parts.first ?? "", rest = parts.count > 1 ? parts[1] : ""
+        // During one of Gizmo's incident drills only its pages open; another drill can be started.
+        if DrillMode.shared.active {
+            let opens = kind == "page" && DrillMode.pages.contains(Page(rawValue: rest) ?? .home)
+            guard opens || kind == "drill" || kind == "copy" else { return }
+        }
         switch kind {
         case "page":
             page = rest == "monitor" ? .home : Page(rawValue: rest) ?? .home
@@ -39,6 +44,8 @@ extension AppStore {
                 errorMessage = error.localizedDescription
             }
             setupRevision += 1
+        case "drill":
+            DrillMode.shared.start(rest)
         case "setup":
             SetupChecklist.show(true)
             welcomeShown = true

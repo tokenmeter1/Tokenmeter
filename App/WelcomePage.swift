@@ -58,6 +58,8 @@ struct WelcomePage: View {
                         }
                     }
                 }
+                // A demo that needs no hardware: one of Gizmo's incident drills.
+                DrillsCard().card()
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 28)

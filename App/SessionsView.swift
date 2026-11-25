@@ -12,13 +12,16 @@ struct SessionsView: View {
     @AppStorage("sessionsDays") private var days = 1.0
     @State private var picked: String?
     @ObservedObject private var app = AppStore.shared
+    /// During one of Gizmo's incident drills the page shows the drill's session, never this Mac's.
+    @ObservedObject private var drill = DrillMode.shared
 
     var body: some View {
         let scope = MachineScope(machine)
-        let list = XRaySource.list(scope, days: days)
-        let asked = app.taskAsked.flatMap { $0.session(in: list.sessions) }
+        let pack = drill.pack
+        let list = pack.map(Drills.list) ?? XRaySource.list(scope, days: days)
+        let asked = pack == nil ? app.taskAsked.flatMap { $0.session(in: list.sessions) } : nil
         let chosen = asked ?? list.sessions.first { $0.id == picked }?.id ?? list.sessions.first?.id
-        let story = chosen.flatMap { XRaySource.story(scope, id: $0) }
+        let story: XRay.Story? = pack != nil ? pack.flatMap { Drills.story($0) } : chosen.flatMap { XRaySource.story(scope, id: $0) }
         PageScaffold(title: "Sessions",
                      subtitle: "Each run of requests told as a story: where the time went, how the context grew, what went wrong, and what each task took from your prompt to the final answer.") {
             if let hint = list.hint {
@@ -29,7 +32,7 @@ struct SessionsView: View {
                 tiles(story.session)
                 SessionTimeline(story: story).card()
                 if story.tasks.contains(where: { $0.breakdown != nil }) { WaitBreakdownCard(tasks: story.tasks).card() }
-                CompareAlikeCard(scope: scope).card()
+                if pack == nil { CompareAlikeCard(scope: scope).card() } else { DrillReplies(story: story).card() }
                 if !story.tasks.isEmpty { tasksCard(story).card() }
                 if !story.toolServers.isEmpty { toolServersCard(story).card() }
                 if !story.toolTotals.isEmpty { toolsCard(story).card() }

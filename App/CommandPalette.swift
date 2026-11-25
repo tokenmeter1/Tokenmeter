@@ -41,6 +41,7 @@ enum CommandPalette {
         ///   "settings:agents" opens the Agents page;
         /// - "copy:<text>": copies the text;
         /// - "lab:<place>": the Tuning Lab on that server (its place key);
+        /// - "drill:<id>": plays one of Gizmo's incident drills (App/Drills.swift);
         /// - "connect-agent", "add-engine", "login" (start at login), "setup:show" (Welcome).
         let action: String
     }
@@ -118,6 +119,12 @@ enum CommandPalette {
             Item(id: "setup", group: .actions, title: "Show Welcome", detail: "what Tokenmeter is for, and getting set up",
                  keywords: "welcome getting set up setup checklist start onboarding", tone: "violet", action: "setup:show"),
         ]
+        // Gizmo's incident drills: a slow agent task on made-up machines to solve.
+        items += Drills.packs.map { pack in
+            Item(id: "drill:\(pack.drill.id)", group: .actions, title: "Play Drill \(pack.drill.number): \(pack.drill.title)",
+                 detail: "Gizmo's incident drill · where did the time go?",
+                 keywords: "drill incident practice demo tutorial gizmo slow where time went", tone: "violet", action: "drill:\(pack.drill.id)")
+        }
 
         for model in sources.models where model.status == "online" {
             items.append(Item(id: "doctor:\(model.machine)/\(model.model)", group: .actions, title: "Why is \(model.model) slow?",

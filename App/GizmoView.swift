@@ -45,6 +45,7 @@ struct GizmoView: View {
                 if !gizmo.specialties.isEmpty { specialtiesCard(gizmo.specialties).card() }
                 if let battle = gizmo.battle { battleCard(battle).card() }
                 GizmoWardrobe().card()
+                DrillsCard().card()
             }
             .frame(maxWidth: Metrics.column, alignment: .leading)
             .padding(.horizontal, Metrics.gutter)
