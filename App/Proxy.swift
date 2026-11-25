@@ -609,6 +609,8 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
                                    totalMs: note.durationMs, prefillMs: sniffer.prefillMs, decodeMs: sniffer.decodeMs,
                                    loadMs: sniffer.loadMs)
         timing.stream = stream
+        timing.reasoning = sniffer.reasoning
+        timing.cacheWritten = sniffer.cacheWritten
         let port = self.route.listenPort
         Task { @MainActor in
             if note.tokens > 0 { RequestLedger.shared.note(note) }

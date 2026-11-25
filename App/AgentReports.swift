@@ -79,6 +79,9 @@ struct AgentReport: Identifiable, Equatable, Codable {
     var rttMs: Double?
     /// On a task's start, how long your prompt was in characters (the number only, never the text).
     var askChars: Int?
+    /// On a reply: of the output, the tokens spent thinking; and prompt tokens written into the provider's cache.
+    var reasoning: Int?
+    var cacheWritten: Int?
     /// The JSON-RPC id the proxy saw ("n:7"), so two proxies' lines of one call are known as one.
     var rpc = ""
     /// `mcp_servers` only: the agent's MCP servers.
@@ -136,6 +139,8 @@ struct AgentReport: Identifiable, Equatable, Codable {
         report.prompt = max(0, JSONValue.int(object["promptTokens"]) ?? 0)
         report.cached = min(report.prompt, max(0, JSONValue.int(object["cachedTokens"]) ?? 0))
         report.output = max(0, JSONValue.int(object["outputTokens"]) ?? 0)
+        report.reasoning = JSONValue.int(object["reasoningTokens"]).flatMap { $0 >= 0 ? min($0, report.output) : nil }
+        report.cacheWritten = JSONValue.int(object["cacheWriteTokens"]).flatMap { $0 > 0 ? min($0, report.prompt) : nil }
         report.durationMs = JSONValue.double(object["durationMs"]).flatMap { $0 > 0 ? $0 : nil }
         report.ttftMs = JSONValue.double(object["ttftMs"]).flatMap { $0 > 0 ? $0 : nil }
         report.longestGapMs = JSONValue.double(object["longestGapMs"]).flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
