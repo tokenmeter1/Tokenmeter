@@ -463,6 +463,8 @@ struct PlotWire: Codable, Equatable {
     var cards: [NetworkCard]
     var resendPercent: Double?
     var links: [NetworkTimings.Link]
+    /// Its open connections to other machines, as its kernel counted them (Linux); missing elsewhere.
+    var peers: [PeerFlow]? = nil
 }
 
 /// The whole campus at one moment: the plots, their facilities, and what just happened.
@@ -732,9 +734,10 @@ enum Facility {
         plot.lastSeen = online ? now : nil
         if online, let flows = report.system.helperTraffic, !flows.isEmpty { plot.helperFlows = flows }
         if online {
-            let wire = PlotWire(cards: Array((report.system.network ?? []).prefix(3)), resendPercent: stats?.health?.retransmitPercent,
+            var wire = PlotWire(cards: Array((report.system.network ?? []).prefix(3)), resendPercent: stats?.health?.retransmitPercent,
                                 links: report.system.links ?? [])
-            if !wire.cards.isEmpty || wire.resendPercent != nil || !wire.links.isEmpty { plot.wire = wire }
+            if let peers = report.system.peerTraffic, !peers.isEmpty { wire.peers = peers }
+            if !wire.cards.isEmpty || wire.resendPercent != nil || !wire.links.isEmpty || wire.peers != nil { plot.wire = wire }
         }
         return plot
     }

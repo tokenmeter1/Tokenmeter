@@ -101,6 +101,7 @@ enum NetworkWords {
     static let linkMethod = "The fastest of the calls Tokenmeter already made to that machine in the last minute; jitter is how much slower the slower ones ran. Nothing is sent only to measure."
 
     /// "214 MB/s", "940 KB/s", "12 B/s".
+    static let peerMethod = "Counted by the kernel on this machine's open connections to that machine: every program's, over the last few seconds. Resends are the share of segments sent to it that went again. Nothing is sent only to measure."
     static let helperMethod = "What the oMLX prefill helper on this machine sends to the Mac it helps, from the byte counts the kernel keeps for its open connections (ports 8851 and 8852). Nothing is sent only to measure."
 
     static func rate(_ bytesPerSecond: Double) -> String {

@@ -496,6 +496,7 @@ Flickable {
                                 model: waitRow.wait.parts
                                 Rectangle {
                                     readonly property string partKey: waitRow.task.id + ":" + modelData.key
+                                    objectName: "waitPart_" + modelData.key
                                     width: Math.max(3, (strip.width - (waitRow.wait.parts.length - 1)) * modelData.seconds / Math.max(0.001, waitRow.wait.seconds))
                                     height: strip.height; radius: 3
                                     color: page.waitColors[modelData.key] || page.tones.grey

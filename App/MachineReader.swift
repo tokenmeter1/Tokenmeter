@@ -71,6 +71,12 @@ final class MachineReader: @unchecked Sendable {
             if let mhz = clocks.gpu, stats.gpu != nil { stats.gpu?.mhz = mhz }
         }
         stats.thermals.fans = MacSMC.shared.fans()
+        // The share of TCP sent again, from the kernel's counts (Linux reads it with the other health counts).
+        if let share = TCPResends.shared.read(now: now) {
+            var health = stats.health ?? MachineStats.Health()
+            health.retransmitPercent = share
+            stats.health = health
+        }
         #endif
         stats.headroom = Self.headroom(memory: stats.memory, gpu: gpu)
         let processes = self.processes(servers, now: now)

@@ -40,6 +40,7 @@ enum Tests {
         waitBreakdown()
         wireSplit()
         campusWire()
+        peerTraffic()
         streamBeat()
         streamSplit()
         streamSummary()

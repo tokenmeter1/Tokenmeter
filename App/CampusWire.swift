@@ -13,11 +13,11 @@ import Foundation
 /// The buildings dim: the work is on the Work side. Prefill helper tiles stay, since their bytes were counted.
 /// Nothing is sent to measure any of it.
 extension CampusScene {
-    static let wireNote = "Wire: what the network carried. A machine's line and its tower are its network cards, in and out against their link speed, never split across its models. A road is green while the round trip of the calls Tokenmeter already makes there is steady, amber when it jitters. A teal parcel is one MCP call an MCP Proxy saw lately, as big as its answer. Nothing is sent to measure any of it."
+    static let wireNote = "Wire: what the network carried. A machine's line and its tower are its network cards, in and out against their link speed, never split across its models. A road is green while the round trip of the calls Tokenmeter already makes there is steady, amber when it jitters or, where Linux counts them, its connections resend 2% or more. A teal parcel is one MCP call an MCP Proxy saw lately, as big as its answer. Nothing is sent to measure any of it."
 
     static let wireLegend = [LegendItem(tone: "teal", label: "A parcel is one MCP call through the MCP Proxy, as big as its answer"),
                              LegendItem(tone: "green", label: "A tower's bars are its network cards against their link speed"),
-                             LegendItem(tone: "green", label: "A green road: a steady round trip; amber: it jitters"),
+                             LegendItem(tone: "green", label: "A green road: a steady round trip; amber: it jitters or resends"),
                              LegendItem(tone: "lime", label: "Lime: a prefill helper's traffic, counted on its connections"),
                              LegendItem(tone: "grey", label: "Buildings are dim: the work is on the Work side")]
 
@@ -91,9 +91,12 @@ extension CampusScene {
         for index in scene.links.indices where index + 1 < scene.plots.count {
             let child = index + 1
             guard let parent = CampusScene.linkedTo(child), parent < scene.plots.count,
-                  let a = byID[scene.plots[child].id], let b = byID[scene.plots[parent].id],
-                  let trip = Self.trip(between: b, and: a) ?? Self.trip(between: a, and: b) else { continue }
-            scene.links[index].tone = Self.jittery(trip) ? "amber" : "green"
+                  let a = byID[scene.plots[child].id], let b = byID[scene.plots[parent].id] else { continue }
+            let trip = Self.trip(between: b, and: a) ?? Self.trip(between: a, and: b)
+            // Resends either kernel counted on its connections to the other end make the road amber too.
+            let resend = [Self.flow(between: b, and: a)?.resendPercent, Self.flow(between: a, and: b)?.resendPercent].compactMap { $0 }.max()
+            guard trip != nil || resend != nil else { continue }
+            scene.links[index].tone = (trip.map(Self.jittery) ?? false) || (resend ?? 0) >= 2 ? "amber" : "green"
         }
 
         scene.totals = Array(scene.totals.prefix(1)) + Self.wireTotals(campus, live: live)
@@ -146,6 +149,13 @@ extension CampusScene {
         return from.wire?.links.first { host(of: $0.host) == target }
     }
 
+    /// What `from`'s kernel counted on its connections to `to`'s machine lately (Linux).
+    static func flow(between from: PlotState, and to: PlotState) -> PeerFlow? {
+        let target = host(of: to.id)
+        guard !target.isEmpty else { return nil }
+        return from.wire?.peers?.first { host(of: $0.peer) == target }
+    }
+
     /// "studio.local" of "studio.local:7733", "fe80::1" of "[fe80::1]:7733", lowercased.
     static func host(of address: String) -> String {
         var text = address.lowercased()
@@ -187,6 +197,13 @@ extension CampusScene {
             rows.append(Meter(name: "Round trip", text: "\(NetworkWords.milliseconds(trip.roundTripMs)) ±\(NetworkWords.milliseconds(trip.jitterMs))",
                               fill: nil, tone: jittery(trip) ? "amber" : "green", known: true,
                               detail: "From \(from.isEmpty ? "this machine" : from): " + NetworkWords.linkMethod))
+        }
+        for flow in (wire?.peers ?? []).prefix(3) {
+            var text = "↑ \(NetworkWords.rate(flow.sentPerSecond)) ↓ \(NetworkWords.rate(flow.receivedPerSecond))"
+            if let resend = flow.resendPercent { text += String(format: " · resends %.1f%%", resend) }
+            rows.append(Meter(name: "To \(flow.peer)", text: text, fill: nil,
+                              tone: (flow.resendPercent ?? 0) >= 5 ? "red" : (flow.resendPercent ?? 0) >= 2 ? "amber" : "green", known: true,
+                              detail: NetworkWords.peerMethod))
         }
         if rows.isEmpty {
             rows.append(Meter(name: "Network", text: "—", fill: nil, tone: "grey", known: false,

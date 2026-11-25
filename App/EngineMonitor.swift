@@ -73,6 +73,8 @@ final class EngineMonitor: ObservableObject {
     @Published private(set) var network: [NetworkCard] = []
     /// What an oMLX prefill helper on this machine sends and receives now, per machine it helps.
     @Published private(set) var helperTraffic: [HelperFlow] = []
+    /// This machine's connections to the machines Tokenmeter calls, as the kernel counted them (Linux).
+    @Published private(set) var peerTraffic: [PeerFlow] = []
     /// The last sample's time and each server's token total then, to count up time, energy and tokens between samples.
     private var tracked: (at: Date, tokens: [String: Int])?
     private var tasks: [Task<Void, Never>] = []
@@ -219,6 +221,9 @@ final class EngineMonitor: ObservableObject {
         power = await Task.detached { PowerMeter.shared.read() }.value
         network = await Task.detached { NetworkCards.shared.read() }.value
         helperTraffic = await Task.detached { HelperTraffic.shared.read() }.value
+        let peers = NetworkTimings.shared.links().map(\.host)
+        let flows = await Task.detached { PeerTraffic.shared.read(hosts: peers) }.value
+        if flows != peerTraffic { peerTraffic = flows }
         await MachineMonitor.shared.sample(power: power, gpu: gpu, servers: servers)
         GizmoStore.shared.checkDiagnosis()
         GizmoStore.shared.checkInsights()
@@ -590,13 +595,14 @@ extension EngineMonitor: MirroredStore {
         var power: PowerMeter.Reading?
         var network: [NetworkCard]
         var helperTraffic: [HelperFlow]
+        var peerTraffic: [PeerFlow]? = nil
         var series: [String: Series]
     }
 
     func mirror(since: Double?) -> Mirror {
         Mirror(servers: servers, history: history, gpu: gpu,
                minutes: since.map { since in minutes.filter { $0.time.timeIntervalSince1970 >= since } } ?? minutes,
-               whole: since == nil, power: power, network: network, helperTraffic: helperTraffic, series: series)
+               whole: since == nil, power: power, network: network, helperTraffic: helperTraffic, peerTraffic: peerTraffic, series: series)
     }
 
     func adopt(_ mirror: Mirror) -> Double? {
@@ -613,6 +619,7 @@ extension EngineMonitor: MirroredStore {
         if power != mirror.power { power = mirror.power }
         if network != mirror.network { network = mirror.network }
         if helperTraffic != mirror.helperTraffic { helperTraffic = mirror.helperTraffic }
+        if peerTraffic != (mirror.peerTraffic ?? []) { peerTraffic = mirror.peerTraffic ?? [] }
         series = mirror.series
         revision += 1
         return minutes.last?.time.timeIntervalSince1970
