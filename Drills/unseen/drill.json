@@ -1,0 +1,119 @@
+{
+ "answer": "Somewhere Tokenmeter couldn't see: 4 min 19 s of task 2's 4 min 54 s had no model request and no tool call running. Each reply took about 5 seconds as oh-my-pi clocked it, and each command ran in under 2.5 seconds once it started. The time went between them: after each reply asked to run a command, a minute passed before the command started, which is oh-my-pi waiting for you to say yes. Nothing that reports to Tokenmeter watches that.",
+ "doctor": "",
+ "fix": "Let oh-my-pi run the commands you always approve without asking, or stay near while it works. To see LM Studio's side of each reply, send its requests through the Engine Proxy.",
+ "from": 1773246600,
+ "herring": "LM Studio's building with no desks, no line and no speeds looks broken or stuck, but LM Studio simply doesn't report those: it says what it holds, not the work on it. The graphics card idle at 4% isn't an engine stuck either; there was nothing to write.",
+ "herrings": [
+  {
+   "anchor": "facility.overview.the-room-can-show",
+   "id": "bare",
+   "label": "LM Studio reports no desks and no speeds",
+   "op": "==",
+   "page": "room",
+   "path": [
+    "facilities",
+    {
+     "id": "here|127.0.0.1:1234|LM Studio"
+    },
+    "active",
+    "availability",
+    "state"
+   ],
+   "source": "campus",
+   "value": "notSupported"
+  },
+  {
+   "also": [
+    "facility.resources.graphics-card"
+   ],
+   "anchor": "machine.resources.graphics-card",
+   "id": "gpu",
+   "label": "The graphics card idle at 4%",
+   "op": "<=",
+   "page": "room",
+   "path": [
+    "plots",
+    {
+     "id": "here"
+    },
+    "gpuPercent",
+    "value"
+   ],
+   "source": "campus",
+   "value": 10
+  }
+ ],
+ "hints": [
+  "Open LM Studio's building and read what it reports. Then ask what else could have been watching.",
+  "In Sessions, open task 2: compare the replies and tools with the whole task."
+ ],
+ "id": "unseen",
+ "lookHere": "On your own machines: \"Not seen\" in a slow task's wait strip in Sessions, and what each engine reports in its Machine Room drawer (\"What this engine reports\").",
+ "machines": [
+  "loom"
+ ],
+ "moment": 1773247320,
+ "number": 3,
+ "proofs": [
+  {
+   "anchor": "waitPart.unseen",
+   "id": "unseen",
+   "label": "4 min 19 s of task 2 with no request and no tool running",
+   "op": ">=",
+   "page": "sessions",
+   "path": [
+    "tasks",
+    1,
+    "breakdown",
+    "parts",
+    {
+     "key": "unseen"
+    },
+    "seconds"
+   ],
+   "source": "session",
+   "value": 200
+  },
+  {
+   "anchor": "waitPart.model",
+   "id": "model",
+   "label": "Under 30 seconds of task 2 on the model",
+   "op": "<=",
+   "page": "sessions",
+   "path": [
+    "tasks",
+    1,
+    "breakdown",
+    "parts",
+    {
+     "key": "model"
+    },
+    "seconds"
+   ],
+   "source": "session",
+   "value": 30
+  },
+  {
+   "anchor": "call.firstToken",
+   "id": "reply",
+   "label": "Under a second to each reply's first token, as oh-my-pi clocked it",
+   "op": "<=",
+   "page": "sessions",
+   "path": [
+    "calls",
+    4,
+    "firstToken"
+   ],
+   "source": "session",
+   "value": 1.5
+  }
+ ],
+ "question": "At 16:40 oh-my-pi started a task on LM Studio. It took almost 5 minutes, against 24 seconds for the one at 16:31, and the Machine Room shows LM Studio with no desks and no speeds. Where did the time go?",
+ "session": "drill-unseen",
+ "summary": "LM Studio on loom: a bare building with no desks and no speeds, and a task that took five minutes.",
+ "task": 2,
+ "title": "The engine that was healthy but barely observable",
+ "to": 1773248400,
+ "verdict": "unseen"
+}

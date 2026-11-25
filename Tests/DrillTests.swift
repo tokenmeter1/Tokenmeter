@@ -10,6 +10,8 @@ extension Tests {
             do { _ = try DrillPack.load(files) } catch { expect(false, "drill \(id) reads back: \(error)") }
         }
         equal(Drills.packs.map(\.drill.number), Array(1...Drills.packs.count), "drills are numbered 1, 2, 3 in order")
+        // One drill for each answer to "where did the time go?": the model, a tool, somewhere Tokenmeter couldn't see.
+        equal(Set(Drills.packs.map(\.drill.verdict)), Set(Drills.verdicts.map(\.key)), "the drills cover every verdict")
 
         for pack in Drills.packs {
             let id = pack.drill.id

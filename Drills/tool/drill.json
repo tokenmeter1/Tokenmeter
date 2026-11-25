@@ -1,0 +1,137 @@
+{
+ "answer": "In a tool: the search MCP server on anvil. Task 2 made four find_code calls of 37 to 45 seconds each, 2 min 41 s of its 3 min 31 s, and the MCP Proxy saw almost all of that time in the server, not on the way there and back. The model answered each reply in under a second and wrote at its usual 47 tokens a second, and at 10:21 it was answering nothing at all.",
+ "doctor": "Waiting on a tool host",
+ "fix": "Give the search server room on anvil (its processor was at 97% during each call), or ask it to search less at a time.",
+ "from": 1773223800,
+ "herring": "kiln's memory at 93% with an 85 GB model in it looks like a machine that swaps, but the model answered each reply in under a second: the memory is the model, held, not a model struggling.",
+ "herrings": [
+  {
+   "also": [
+    "facility.resources.machine-memory"
+   ],
+   "anchor": "machine.resources.memory",
+   "id": "memory",
+   "label": "kiln's memory 93% in use",
+   "op": ">=",
+   "page": "room",
+   "path": [
+    "plots",
+    {
+     "id": "here"
+    },
+    "memoryUsedShare",
+    "value"
+   ],
+   "source": "campus",
+   "value": 0.9
+  },
+  {
+   "anchor": "facility.resources.model-memory",
+   "id": "modelMemory",
+   "label": "An 85 GB model",
+   "op": ">=",
+   "page": "room",
+   "path": [
+    "facilities",
+    {
+     "id": "here|127.0.0.1:8000|oMLX"
+    },
+    "memoryGB",
+    "value"
+   ],
+   "source": "campus",
+   "value": 80
+  }
+ ],
+ "hints": [
+  "Open the Machine Room at 10:21 and look at what oMLX on kiln is doing, then at the workshop on anvil.",
+  "In Sessions, open task 2 and look at what its time went to."
+ ],
+ "id": "tool",
+ "lookHere": "On your own machines: the wait strip of a slow task in Sessions, the MCP servers' workshop on each machine in the Machine Room, and the Work and Wire switch to see whether a call's time is in the server or on the way.",
+ "machines": [
+  "kiln",
+  "anvil"
+ ],
+ "moment": 1773224460,
+ "number": 2,
+ "proofs": [
+  {
+   "anchor": "waitPart.server",
+   "id": "server",
+   "label": "2 min 41 s of task 2 in the search server",
+   "op": ">=",
+   "page": "sessions",
+   "path": [
+    "tasks",
+    1,
+    "breakdown",
+    "parts",
+    {
+     "key": "server"
+    },
+    "seconds"
+   ],
+   "source": "session",
+   "value": 120
+  },
+  {
+   "anchor": "tools.servers.search",
+   "id": "running",
+   "label": "A search call running on anvil at 10:21",
+   "op": ">=",
+   "page": "room",
+   "path": [
+    "tools",
+    {
+     "plot": "anvil"
+    },
+    "servers",
+    {
+     "name": "search"
+    },
+    "running"
+   ],
+   "source": "campus",
+   "value": 1
+  },
+  {
+   "anchor": "facility.activity.answering",
+   "id": "idle",
+   "label": "oMLX on kiln answering nothing at 10:21",
+   "op": "==",
+   "page": "room",
+   "path": [
+    "facilities",
+    {
+     "id": "here|127.0.0.1:8000|oMLX"
+    },
+    "active",
+    "value"
+   ],
+   "source": "campus",
+   "value": 0
+  },
+  {
+   "anchor": "call.firstToken",
+   "id": "firstToken",
+   "label": "Under a second to each reply's first token",
+   "op": "<=",
+   "page": "sessions",
+   "path": [
+    "calls",
+    4,
+    "firstToken"
+   ],
+   "source": "session",
+   "value": 1.5
+  }
+ ],
+ "question": "At 10:20 oh-my-pi started a task on kiln's 80B model. It sat there for 3 and a half minutes, against 27 seconds for the task at 10:12. Where did the time go?",
+ "session": "drill-tool",
+ "summary": "A big model on a Mac Studio, an agent that sits for minutes \"thinking\", and a machine whose memory is almost full.",
+ "task": 2,
+ "title": "The tool that looked like a slow model",
+ "to": 1773225600,
+ "verdict": "tool"
+}
