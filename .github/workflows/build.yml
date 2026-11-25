@@ -266,6 +266,10 @@ jobs:
         # Two services in one mesh: an agent's reporter and an MCP Proxy here, a second MCP Proxy on the server's
         # machine; the task's wait splits into model, server, the way there and back, before it, and not seen.
         run: sh Linux/tests/wait.sh .build/release/tokenmeter
+      - name: Stream heartbeat
+        # A stand-in server streams through the Engine Proxy: one answer freezes mid-way, one waits to start, one
+        # is cut off, one is given up on. Each request keeps its first content, its quiet stretch and its end.
+        run: sh Linux/tests/stream.sh .build/release/tokenmeter
       - name: The idle service stays within its budget
         # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
         # The stand-in engines of the steps above are stopped first: with them it has work to do.

@@ -38,6 +38,7 @@ enum Tests {
         mcpProxy()
         toolCalls()
         waitBreakdown()
+        streamBeat()
         doctorTasks()
         pairedSplit()
         mcpRewire()

@@ -108,7 +108,16 @@ final class ProxyStore: ObservableObject {
     }
 
     /// Opens every saved route's port.
-    func start() { for route in routes { listen(route) } }
+    func start() {
+        for route in routes { listen(route) }
+        // From this version the proxy's first token is the first piece with content, not the first byte: the
+        // History graphs say so where the figures change.
+        if !routes.isEmpty, !ServiceLink.isClient, !Prefs.defaults.bool(forKey: Self.firstContentKey) {
+            Prefs.defaults.set(true, forKey: Self.firstContentKey)
+            MarkerStore.shared.add("Engine Proxy first token now counts the first content, not the first byte", server: nil)
+        }
+    }
+    private static let firstContentKey = "proxyFirstContentMarker"
 
     // MARK: Shown from the background service
 
@@ -340,6 +349,13 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
     private let started = Date()
     private var firstByte: Date?
     private var sniffer = ProxySniffer()
+    /// The answer's heartbeat (Engine Proxy only), touched on the session's queue alone.
+    private lazy var beat = StreamBeatClock(started: started)
+    private var streamedType = false
+    /// Set from the client's side: it went away, and the longest it took to take our bytes. Under `lock`.
+    private let lock = NSLock()
+    private var clientGone = false
+    private var sendLagMs = 0.0
     private var clientName = DayUsage.unidentified
     private var session: URLSession?
     private var task: URLSessionDataTask?
@@ -445,7 +461,23 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
     /// A client that goes away (the user pressed stop) ends the request to the server too, so it stops writing.
     private func watchClient() {
         client.receive(maximumLength: 4096) { [self] _, ended, failed in
-            if ended || failed { task?.cancel() } else { watchClient() }
+            if ended || failed { goneAndCancel() } else { watchClient() }
+        }
+    }
+
+    /// The client went away or stopped taking bytes: the request to the server ends too.
+    private func goneAndCancel() {
+        lock.lock(); clientGone = true; lock.unlock()
+        task?.cancel()
+    }
+
+    /// Sends a piece of the answer on, timing how long the client takes it.
+    private func sendTimed(_ data: Data) {
+        let handed = Date()
+        client.send(data, last: false) { [self] failed in
+            if failed { return goneAndCancel() }
+            let lag = Date().timeIntervalSince(handed) * 1000
+            lock.lock(); sendLagMs = max(sendLagMs, lag); lock.unlock()
         }
     }
 
@@ -455,6 +487,11 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         guard let response = response as? HTTPURLResponse else { return completionHandler(.cancel) }
         status = response.statusCode
+        if mcp == nil {
+            beat.headers(at: Date())
+            let type = (response.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+            streamedType = type.contains("text/event-stream") || type.contains("ndjson")
+        }
         if mcp != nil {
             eventStream = (response.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased().contains("text/event-stream")
             if mcpSession.isEmpty { mcpSession = response.value(forHTTPHeaderField: "Mcp-Session-Id") ?? "" }
@@ -468,24 +505,28 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
         }
         head += "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
         headSent = true
-        client.send(Data(head.utf8), last: false) { [self] failed in if failed { task?.cancel() } }
+        client.send(Data(head.utf8), last: false) { [self] failed in if failed { goneAndCancel() } }
         completionHandler(.allow)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard !data.isEmpty else { return }
-        if firstByte == nil { firstByte = Date() }
+        let now = Date()
+        if firstByte == nil { firstByte = now }
         if mcp != nil {
             tools.read(response: data, eventStream: eventStream)
             // A stream can carry many answers before it ends: each call is handed on as it finishes.
             if eventStream { passOn() }
         } else {
+            let before = (sniffer.thinkingPieces, sniffer.answerPieces, sniffer.toolPieces)
             sniffer.read(response: data)
+            beat.content(at: now, thinking: sniffer.thinkingPieces - before.0, answer: sniffer.answerPieces - before.1,
+                         tool: sniffer.toolPieces - before.2)
         }
         var chunk = Data("\(String(data.count, radix: 16))\r\n".utf8)
         chunk.append(data)
         chunk.append(Data("\r\n".utf8))
-        client.send(chunk, last: false) { [self] failed in if failed { task?.cancel() } }
+        sendTimed(chunk)
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
@@ -503,8 +544,25 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
             tools.finish()
             return passOn(ended: true)
         }
+        let before = (sniffer.thinkingPieces, sniffer.answerPieces, sniffer.toolPieces)
         sniffer.finish()
-        note()
+        beat.content(at: Date(), thinking: sniffer.thinkingPieces - before.0, answer: sniffer.answerPieces - before.1,
+                     tool: sniffer.toolPieces - before.2)
+        note(error: error)
+    }
+
+    /// How the request ended, from what the client, the connection and the stream said.
+    static func ending(clientGone: Bool, error: Error?, status: Int, streamError: String?, finished: Bool, streamed: Bool) -> String {
+        if clientGone { return "cancelled" }
+        if let error = error as? URLError {
+            switch error.code {
+            case .cancelled: return "cancelled"
+            case .timedOut: return "timeout"
+            default: return "error"
+            }
+        }
+        if error != nil || status != 200 || streamError != nil { return "error" }
+        return streamed && !finished ? "cut" : "done"
     }
 
     /// Hands the MCP Proxy the calls that finished, and with the exchange's end the client's name from a handshake.
@@ -526,27 +584,45 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
     }
 
     /// Tells the ledger about a request that generated something. Listing models and the like isn't noted.
-    private func note() {
+    /// A request that was cancelled or failed is noted too, with no tokens if none came: a reply given up on
+    /// after a freeze is part of where an agent's time went.
+    private func note(error: Error?) {
         let generates = ["/chat/completions", "/completions", "/responses", "/messages", "/api/chat", "/api/generate"]
         let route = path.split(separator: "?").first.map(String.init) ?? path
-        guard status == 200, generates.contains(where: { route.hasSuffix($0) }) else { return }
+        guard generates.contains(where: { route.hasSuffix($0) }) else { return }
+        lock.lock(); let gone = clientGone; let lag = sendLagMs; lock.unlock()
+        let streamed = streamedType || sniffer.pieces > 1
+        let end = Self.ending(clientGone: gone, error: error, status: status, streamError: sniffer.streamError,
+                              finished: sniffer.finished, streamed: streamed)
         let now = Date()
         let output = sniffer.outputTokens
-        guard sniffer.prompt + output > 0 else { return }
+        guard sniffer.prompt + output > 0 || end != "done" else { return }
+        beat.sent(lagMs: lag)
+        let stream = beat.beat(end: end, finish: sniffer.finishReason, streamed: streamed)
         let note = RequestNote(server: UsageStore.serverKey(host: self.route.host, port: self.route.port), model: sniffer.model,
                                client: clientName, prompt: sniffer.prompt, cached: min(sniffer.cached, sniffer.prompt), output: output,
-                               ttftMs: firstByte.map { $0.timeIntervalSince(started) * 1000 },
+                               ttftMs: Self.firstToken(stream, firstByteMs: firstByte.map { $0.timeIntervalSince(started) * 1000 },
+                                                       pieces: sniffer.pieces),
                                durationMs: now.timeIntervalSince(started) * 1000, at: now)
-        let timing = OutsideTiming(server: note.server, model: note.model, by: "proxy", session: nil, at: now,
+        var timing = OutsideTiming(server: note.server, model: note.model, by: "proxy", session: nil, at: now,
                                    prompt: note.prompt, cached: note.cached, output: sniffer.output, firstTokenMs: note.ttftMs,
                                    totalMs: note.durationMs, prefillMs: sniffer.prefillMs, decodeMs: sniffer.decodeMs,
                                    loadMs: sniffer.loadMs)
+        timing.stream = stream
         let port = self.route.listenPort
         Task { @MainActor in
-            RequestLedger.shared.note(note)
+            if note.tokens > 0 { RequestLedger.shared.note(note) }
             RequestLogStore.shared.addOutside(timing)
             ProxyStore.shared.saw(note.client, listenPort: port, server: note.server, at: now)
         }
+    }
+
+    /// The wait for the first token: the first piece with content in a stream (a role or keep-alive piece is not
+    /// one). The first byte only for an answer in one piece, or a finished stream nothing in could be read.
+    static func firstToken(_ stream: StreamBeat, firstByteMs: Double?, pieces: Int) -> Double? {
+        guard stream.streamed else { return stream.completed ? firstByteMs : nil }
+        if let first = stream.firstContentMs { return first }
+        return stream.completed && pieces == 0 ? firstByteMs : nil
     }
 }
 

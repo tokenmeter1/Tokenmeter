@@ -98,6 +98,8 @@ struct OutsideTiming: Equatable {
     var prefillMs: Double?
     var decodeMs: Double?
     var loadMs: Double?
+    /// The answer's heartbeat, from the Engine Proxy.
+    var stream: StreamBeat?
 
     /// Whether this is about the request `row` stands for: the same server, finished within `window` seconds,
     /// one request, and the same prompt size where both know it.
@@ -179,6 +181,7 @@ extension LoggedRequest {
         outsideBy = outside.by
         outsideFirstTokenMs = outside.firstTokenMs
         outsideTotalMs = outside.totalMs
+        if let beat = outside.stream { stream = beat }
         if session == nil { session = outside.session }
         if prefillMs == nil { prefillMs = outside.prefillMs }
         if decodeMs == nil { decodeMs = outside.decodeMs }

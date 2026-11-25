@@ -17,6 +17,15 @@ struct ProxySniffer {
     private(set) var loadMs: Double?
     /// Streamed pieces that carried text, a rough count of output tokens when the answer has no usage block.
     private(set) var pieces = 0
+    /// The same pieces by kind: thinking, visible answer, and tool-call pieces, for the stream's heartbeat.
+    private(set) var thinkingPieces = 0
+    private(set) var answerPieces = 0
+    private(set) var toolPieces = 0
+    /// The engine said it finished (`[DONE]`, a finish reason, Anthropic's message_stop, Responses' completed,
+    /// Ollama's done), and why; or it put an error inside the stream.
+    private(set) var finished = false
+    private(set) var finishReason: String?
+    private(set) var streamError: String?
     private var line = Data()
     /// A line longer than this isn't a usage block (an image, say) and is skipped.
     private static let lineLimit = 4_000_000
@@ -82,11 +91,18 @@ struct ProxySniffer {
     private mutating func consume(_ raw: Data) {
         var text = Substring(String(decoding: raw, as: UTF8.self)).drop { $0 == " " || $0 == "\r" }
         if text.hasPrefix("data:") { text = text.dropFirst(5).drop { $0 == " " } }
+        if text.hasPrefix("[DONE]") { finished = true; return }
         guard text.hasPrefix("{"), let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { return }
+        readEnd(json)
         // The model is at the top, or inside Anthropic's "message" or the Responses API's "response".
         if model.isEmpty, let model = json["model"] as? String ?? (json["message"] as? [String: Any])?["model"] as? String
             ?? (json["response"] as? [String: Any])?["model"] as? String { self.model = model }
-        if Self.carriesText(json) { pieces += 1 }
+        switch Self.piece(json) {
+        case .thinking?: pieces += 1; thinkingPieces += 1
+        case .answer?: pieces += 1; answerPieces += 1
+        case .tool?: pieces += 1; toolPieces += 1
+        case nil: break
+        }
 
         // OpenAI chat and completions: usage {prompt_tokens, completion_tokens, prompt_tokens_details.cached_tokens}.
         // Responses API: response.usage {input_tokens, output_tokens, input_tokens_details.cached_tokens}.
@@ -130,19 +146,66 @@ struct ProxySniffer {
         }
     }
 
-    /// Whether a streamed piece carries some of the answer's text.
-    private static func carriesText(_ json: [String: Any]) -> Bool {
+    /// What a streamed piece carries of the answer: thinking, visible text or a tool call; nil for none (a role, a
+    /// keep-alive ping, usage).
+    static func piece(_ json: [String: Any]) -> StreamBeatClock.Phase? {
         func filled(_ value: Any?) -> Bool { (value as? String).map { !$0.isEmpty } ?? false }
         if let choice = (json["choices"] as? [[String: Any]])?.first {
             let delta = choice["delta"] as? [String: Any]
-            return filled(delta?["content"]) || filled(delta?["reasoning_content"]) || filled(delta?["reasoning"])
-                || delta?["tool_calls"] != nil || (json["object"] as? String == "text_completion" && filled(choice["text"]))
+            if delta?["tool_calls"] != nil { return .tool }
+            if filled(delta?["content"]) || (json["object"] as? String == "text_completion" && filled(choice["text"])) { return .answer }
+            if filled(delta?["reasoning_content"]) || filled(delta?["reasoning"]) { return .thinking }
+            return nil
         }
-        if let delta = json["delta"] as? [String: Any] { return filled(delta["text"]) || filled(delta["thinking"]) || filled(delta["partial_json"]) }
-        if json["type"] as? String == "response.output_text.delta" { return filled(json["delta"]) }
+        if let delta = json["delta"] as? [String: Any] {
+            if filled(delta["partial_json"]) { return .tool }
+            if filled(delta["text"]) { return .answer }
+            if filled(delta["thinking"]) { return .thinking }
+            return nil
+        }
+        switch json["type"] as? String {
+        case "response.output_text.delta": return filled(json["delta"]) ? .answer : nil
+        case "response.reasoning_text.delta", "response.reasoning_summary_text.delta": return filled(json["delta"]) ? .thinking : nil
+        case "response.function_call_arguments.delta": return filled(json["delta"]) ? .tool : nil
+        default: break
+        }
         if json["done"] as? Bool == false {
-            return filled(json["response"]) || filled((json["message"] as? [String: Any])?["content"])
+            let message = json["message"] as? [String: Any]
+            if message?["tool_calls"] != nil { return .tool }
+            if filled(json["response"]) || filled(message?["content"]) { return .answer }
+            if filled(json["thinking"]) || filled(message?["thinking"]) { return .thinking }
         }
-        return false
+        return nil
+    }
+
+    /// Whether a streamed piece carries some of the answer's text.
+    static func carriesText(_ json: [String: Any]) -> Bool { piece(json) != nil }
+
+    /// The engine's word that it finished, and why, or that it failed.
+    private mutating func readEnd(_ json: [String: Any]) {
+        func set(_ reason: Any?) { if let reason = reason as? String, !reason.isEmpty { finishReason = reason } }
+        if let error = json["error"], !(error is NSNull) {
+            streamError = (error as? [String: Any])?["message"] as? String ?? (error as? String) ?? "error"
+        }
+        if let choice = (json["choices"] as? [[String: Any]])?.first, let reason = choice["finish_reason"] as? String, !reason.isEmpty {
+            finished = true
+            set(reason)
+        }
+        switch json["type"] as? String {
+        case "message_stop": finished = true
+        case "message_delta": set((json["delta"] as? [String: Any])?["stop_reason"])
+        case "error": streamError = ((json["error"] as? [String: Any])?["message"] as? String) ?? "error"
+        case "response.completed": finished = true
+        case "response.incomplete":
+            finished = true
+            set(((json["response"] as? [String: Any])?["incomplete_details"] as? [String: Any])?["reason"])
+        case "response.failed":
+            streamError = (((json["response"] as? [String: Any])?["error"] as? [String: Any])?["message"] as? String) ?? "failed"
+        default: break
+        }
+        if json["done"] as? Bool == true {
+            finished = true
+            set(json["done_reason"])
+        }
     }
 }
