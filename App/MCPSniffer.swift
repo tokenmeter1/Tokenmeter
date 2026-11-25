@@ -5,6 +5,10 @@ import Foundation
 /// whether it failed; of the handshake only the client's name. Arguments and results are never held beyond the
 /// line they arrive on. Used by the MCP Proxy (HTTP, one exchange at a time) and by `tokenmeter mcp-wrap` (a
 /// local command's pipe, for as long as it runs).
+///
+/// It also notes when each answer began to arrive, so a call's time splits into waiting for the first byte of
+/// the answer and the answer coming in: a slow tool, or a large answer. An answer too large to read (over
+/// `lineLimit`) still ends its call, with its size counted: its id is found near its start or its end.
 struct MCPSniffer {
     /// One finished tool call.
     struct Call: Equatable {
@@ -17,6 +21,11 @@ struct MCPSniffer {
         var bytesOut: Int
         /// The call's JSON-RPC id, as "n:7" or "s:abc": the same on every MCP Proxy it passes through.
         var rpc = ""
+        /// From the call being asked to the first byte of its answer, and from that byte to the answer's last, in
+        /// milliseconds; nil for a call that ended unanswered. Progress messages before the answer count as
+        /// waiting for it.
+        var firstMs: Double? = nil
+        var backMs: Double? = nil
     }
 
     /// The client's name from its `initialize` ("claude-code"), once seen.
@@ -25,12 +34,15 @@ struct MCPSniffer {
     private var open: [String: (tool: String, start: Date, bytes: Int)] = [:]
     /// Calls answered since `take()` was last called.
     private var done: [Call] = []
-    /// What is left of a stream's last line, per direction.
-    private var requestTail = Data()
-    private var responseTail = Data()
-    /// A line longer than this isn't looked at (a large result); its call still ends when its id is found at the
-    /// line's start.
+    /// What is left of a stream's last line, per direction; an HTTP answer's body.
+    private var requestLines = Lines()
+    private var responseLines = Lines()
+    private var body = Lines()
+    /// A line or body longer than this isn't parsed (a large result); its size still counts and its call still
+    /// ends, by the id found in its first or last bytes.
     static let lineLimit = 8_000_000
+    /// How much of a line too long to parse is kept to find its id: from its start and from its end.
+    static let edge = 4096
 
     var waiting: Int { open.count }
 
@@ -49,7 +61,7 @@ struct MCPSniffer {
         open = [:]
     }
 
-    // MARK: Whole messages (an HTTP body)
+    // MARK: HTTP (the MCP Proxy)
 
     /// What the client sent: one JSON-RPC message or a batch.
     mutating func read(request body: Data, at now: Date = Date()) {
@@ -60,61 +72,154 @@ struct MCPSniffer {
 
     /// What the server answered, as it arrives: a JSON body, or an event stream of `data:` lines.
     mutating func read(response data: Data, eventStream: Bool, at now: Date = Date()) {
-        guard eventStream else { return responseTail.append(data) }
-        for line in Self.lines(data, tail: &responseTail) { event(line, at: now) }
+        guard eventStream else { return body.add(data, at: now) }
+        for line in responseLines.feed(data, at: now) { event(line, at: now) }
     }
 
     /// The end of an answer that wasn't an event stream: its body is one message or a batch.
     mutating func endResponse(at now: Date = Date()) {
-        defer { responseTail = Data() }
-        guard !responseTail.isEmpty, responseTail.count <= Self.lineLimit,
-              let json = try? JSONSerialization.jsonObject(with: responseTail) else { return }
-        let messages = (json as? [[String: Any]]) ?? (json as? [String: Any]).map { [$0] } ?? []
-        for message in messages { answered(message, bytes: messages.count == 1 ? responseTail.count : Self.size(message), at: now) }
+        guard let whole = body.close() else { return }
+        if let full = whole.full, let json = try? JSONSerialization.jsonObject(with: full) {
+            let messages = (json as? [[String: Any]]) ?? (json as? [String: Any]).map { [$0] } ?? []
+            for message in messages {
+                answered(message, bytes: messages.count == 1 ? whole.bytes : Self.size(message), from: whole.start, at: now)
+            }
+        } else {
+            unread(whole, at: now)
+        }
     }
 
     // MARK: Lines (a local command's pipe)
 
     /// Bytes on their way to the server's standard input: a JSON-RPC message a line.
     mutating func read(toServer data: Data, at now: Date = Date()) {
-        for line in Self.lines(data, tail: &requestTail) {
-            guard let message = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
-            asked(message, bytes: line.count, at: now)
+        for line in requestLines.feed(data, at: now) {
+            guard let full = line.full, let message = (try? JSONSerialization.jsonObject(with: full)) as? [String: Any] else { continue }
+            asked(message, bytes: line.bytes, at: now)
         }
     }
 
     /// Bytes from the server's standard output.
     mutating func read(fromServer data: Data, at now: Date = Date()) {
-        for line in Self.lines(data, tail: &responseTail) {
-            guard let message = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
-            answered(message, bytes: line.count, at: now)
+        for line in responseLines.feed(data, at: now) {
+            if let full = line.full, let message = (try? JSONSerialization.jsonObject(with: full)) as? [String: Any] {
+                answered(message, bytes: line.bytes, from: line.start, at: now)
+            } else {
+                unread(line, at: now)
+            }
         }
     }
 
     // MARK: Reading
 
-    /// The whole lines in `tail` followed by `data`; what is left after the last one stays in `tail`.
-    private static func lines(_ data: Data, tail: inout Data) -> [Data] {
-        var buffer = tail
-        buffer.append(data)
-        var found: [Data] = []
-        while let end = buffer.firstIndex(of: 0x0A) {
-            var line = Data(buffer[buffer.startIndex..<end])
-            if line.last == 0x0D { line.removeLast() }
-            buffer = Data(buffer[buffer.index(after: end)...])
-            if !line.isEmpty, line.count <= Self.lineLimit { found.append(line) }
-        }
-        // A line that never ends isn't kept growing.
-        tail = buffer.count > Self.lineLimit ? Data() : buffer
-        return found
+    /// One line (or HTTP body) as it arrived: the whole of it while it fits under `lineLimit`, else only its
+    /// first and last `edge` bytes; its size, and when its first byte came.
+    struct Line {
+        var full: Data?
+        var head: Data
+        var tail: Data
+        var bytes: Int
+        var start: Date
     }
 
-    private mutating func event(_ line: Data, at now: Date) {
-        guard line.starts(with: Data("data:".utf8)) else { return }
-        let payload = Data(line.dropFirst(5).drop { $0 == 0x20 })
-        guard let message = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any] else { return }
-        answered(message, bytes: payload.count, at: now)
+    /// Splits bytes into lines as they arrive, noting when each line began, never holding more than
+    /// `lineLimit` of one.
+    struct Lines {
+        private var held = Data()
+        private var tail = Data()
+        private var count = 0
+        private var start: Date?
+        private var over = false
+
+        /// The lines `data` finishes, a newline ending each.
+        mutating func feed(_ data: Data, at now: Date) -> [Line] {
+            var found: [Line] = []
+            var rest = data[...]
+            while !rest.isEmpty {
+                if let end = rest.firstIndex(of: 0x0A) {
+                    take(rest[rest.startIndex..<end], at: now)
+                    rest = rest[rest.index(after: end)...]
+                    if let line = close(trimming: true), line.bytes > 0 { found.append(line) }
+                } else {
+                    take(rest, at: now)
+                    rest = rest[rest.endIndex...]
+                }
+            }
+            return found
+        }
+
+        /// Bytes of a body with no lines (an HTTP answer): all of it is one.
+        mutating func add(_ data: Data, at now: Date) { take(data[...], at: now) }
+
+        private mutating func take(_ piece: Data.SubSequence, at now: Date) {
+            guard !piece.isEmpty else { return }
+            if start == nil { start = now }
+            count += piece.count
+            if !over {
+                if held.count + piece.count <= MCPSniffer.lineLimit {
+                    held.append(contentsOf: piece)
+                } else {
+                    over = true
+                    held.append(contentsOf: piece.prefix(max(0, MCPSniffer.edge - held.count)))
+                    held = Data(held.prefix(MCPSniffer.edge))
+                }
+            }
+            tail.append(contentsOf: piece.suffix(MCPSniffer.edge))
+            if tail.count > MCPSniffer.edge { tail = Data(tail.suffix(MCPSniffer.edge)) }
+        }
+
+        /// The line so far, and a fresh start; nil when nothing came.
+        mutating func close(trimming: Bool = false) -> Line? {
+            defer { held = Data(); tail = Data(); count = 0; start = nil; over = false }
+            guard let start else { return nil }
+            var bytes = count, full: Data? = over ? nil : held, end = tail
+            if trimming, end.last == 0x0D {
+                end.removeLast()
+                bytes -= 1
+                full?.removeLast()
+            }
+            return Line(full: full, head: over ? held : Data(held.prefix(MCPSniffer.edge)), tail: end, bytes: bytes, start: start)
+        }
     }
+
+    private mutating func event(_ line: Line, at now: Date) {
+        let prefix = Data("data:".utf8)
+        guard line.head.starts(with: prefix) else { return }
+        let skip = 5 + line.head.dropFirst(5).prefix { $0 == 0x20 }.count
+        var payload = line
+        payload.bytes = max(0, line.bytes - skip)
+        payload.head = Data(line.head.dropFirst(skip))
+        payload.full = line.full.map { Data($0.dropFirst(skip)) }
+        if let full = payload.full, let message = (try? JSONSerialization.jsonObject(with: full)) as? [String: Any] {
+            answered(message, bytes: payload.bytes, from: line.start, at: now)
+        } else {
+            unread(payload, at: now)
+        }
+    }
+
+    /// An answer too large to parse: its id from near its start (`{"jsonrpc":"2.0","id":7,…`) or its end (`…,"id":7}`,
+    /// as the TypeScript SDK writes it), else the one call waiting. Failed when an error shows at either edge.
+    private mutating func unread(_ line: Line, at now: Date) {
+        let head = String(decoding: line.head.prefix(300), as: UTF8.self)
+        let tail = String(decoding: line.tail.suffix(300), as: UTF8.self)
+        let found = [Self.id(in: head, last: false), Self.id(in: tail, last: true)].compactMap { $0 }.first { open[$0] != nil }
+        guard let id = found ?? (open.count == 1 ? open.keys.first : nil), let call = open.removeValue(forKey: id) else { return }
+        let failed = head.contains("\"error\":") && !head.contains("\"result\":") || tail.replacingOccurrences(of: " ", with: "").contains("\"isError\":true")
+        done.append(Call(tool: call.tool, start: call.start, end: max(now, call.start), ok: !failed, bytesIn: call.bytes, bytesOut: line.bytes,
+                         rpc: String(id.prefix(40)), firstMs: Self.ms(call.start, line.start), backMs: Self.ms(max(line.start, call.start), now)))
+    }
+
+    /// The first (or last) `"id": 7` or `"id": "abc"` in `text`, as a key.
+    static func id(in text: String, last: Bool) -> String? {
+        guard let pattern = try? NSRegularExpression(pattern: #""id"\s*:\s*(?:(-?\d+)|"([^"\\]{0,200})")"#) else { return nil }
+        let matches = pattern.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        guard let match = last ? matches.last : matches.first else { return nil }
+        if let range = Range(match.range(at: 1), in: text) { return "n:" + text[range] }
+        if let range = Range(match.range(at: 2), in: text) { return "s:" + text[range] }
+        return nil
+    }
+
+    private static func ms(_ from: Date, _ to: Date) -> Double { max(0, (to.timeIntervalSince(from) * 1000).rounded()) }
 
     private static func size(_ message: [String: Any]) -> Int { (try? JSONSerialization.data(withJSONObject: message))?.count ?? 0 }
 
@@ -136,11 +241,13 @@ struct MCPSniffer {
         if open.count > 500, let oldest = open.min(by: { $0.value.start < $1.value.start }) { open[oldest.key] = nil }
     }
 
-    private mutating func answered(_ message: [String: Any], bytes: Int, at now: Date) {
+    /// An answer whose first byte came at `first` and whose last came `now`.
+    private mutating func answered(_ message: [String: Any], bytes: Int, from first: Date, at now: Date) {
         guard message["method"] == nil, let id = Self.key(message["id"]), let call = open.removeValue(forKey: id) else { return }
         let failed = message["error"] != nil || ((message["result"] as? [String: Any])?["isError"] as? Bool) == true
+        let began = max(first, call.start)
         done.append(Call(tool: call.tool, start: call.start, end: max(now, call.start), ok: !failed, bytesIn: call.bytes, bytesOut: bytes,
-                         rpc: String(id.prefix(40))))
+                         rpc: String(id.prefix(40)), firstMs: Self.ms(call.start, began), backMs: Self.ms(began, now)))
     }
 }
 
@@ -163,7 +270,10 @@ enum MCPReports {
     }
 
     /// The report line of a call, ending in a newline: filed at its end, with how long it took.
-    static func lines(_ call: MCPSniffer.Call, server: String, client: String, session: String, via: String, machine: String = "") -> Data {
+    /// `roundTripMs` is the network's round trip to the server's machine as Tokenmeter knew it then (0 on this
+    /// machine), so the wait for the answer's first byte can be split into the way there and back and the server.
+    static func lines(_ call: MCPSniffer.Call, server: String, client: String, session: String, via: String, machine: String = "",
+                      roundTripMs: Double? = nil) -> Data {
         let tool = "mcp__\(server)__\(call.tool)"
         let start = Int(call.start.timeIntervalSince1970 * 1000), end = Int(call.end.timeIntervalSince1970 * 1000)
         var line: [String: Any] = ["v": 2, "event": "tool_call", "agent": agent(client), "tool": tool, "via": via,
@@ -173,6 +283,9 @@ enum MCPReports {
         if !key.isEmpty { line["session"] = key }
         if !call.rpc.isEmpty { line["rpc"] = call.rpc }
         if !machine.isEmpty { line["machine"] = machine }
+        if let first = call.firstMs { line["firstMs"] = Int(first) }
+        if let back = call.backMs { line["backMs"] = Int(back) }
+        if let trip = roundTripMs, trip.isFinite, trip >= 0 { line["rttMs"] = (trip * 10).rounded() / 10 }
         guard var data = try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys]) else { return Data() }
         data.append(0x0A)
         return data

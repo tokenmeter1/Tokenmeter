@@ -45,6 +45,10 @@ struct SavedReply: Codable, Equatable {
     var via: String?
     var bytesIn: Int?
     var bytesOut: Int?
+    /// On a proxy's call: to the answer's first byte, the answer coming in, and the round trip then, in ms.
+    var firstMs: Double?
+    var backMs: Double?
+    var rttMs: Double?
     /// On a "task_start": how long your prompt was, in characters (the number only).
     var askChars: Int?
     /// A proxy's call: its JSON-RPC id. See `ToolCalls`.
@@ -58,7 +62,8 @@ struct SavedReply: Codable, Equatable {
              cached = "k", output = "o", durationMs = "d", ttftMs = "ft", stop = "st", error = "er", kind = "ev",
              tool = "tl", callId = "ci", ok, attempt = "at", tokensBefore = "tb", tokensAfter = "ta",
              machine = "mc", via = "vi", bytesIn = "bi", bytesOut = "bo", rpc = "rp", seenOn = "on",
-             longestGapMs = "lg", gapAtMs = "lga", askChars = "ac"
+             longestGapMs = "lg", gapAtMs = "lga", askChars = "ac",
+             firstMs = "fm", backMs = "bk", rttMs = "rt"
     }
 
     var isReply: Bool { kind == nil }
@@ -106,6 +111,9 @@ struct SavedReply: Codable, Equatable {
             if via != nil, let raw = session { session = MCPReports.sessionKey(raw) }
             bytesIn = report.bytesIn
             bytesOut = report.bytesOut
+            firstMs = report.firstMs
+            backMs = report.backMs
+            rttMs = report.rttMs
             askChars = report.askChars
             rpc = report.rpc.isEmpty ? nil : report.rpc
         }

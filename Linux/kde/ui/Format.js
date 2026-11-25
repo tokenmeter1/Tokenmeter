@@ -46,12 +46,12 @@ function clock(time) {
 var darkTones = {
     violet: "#9675ff", blue: "#48b8ff", green: "#42d6a4", amber: "#ffb45c", red: "#ff6378", grey: "#6c7a94",
     pink: "#f07fd2", indigo: "#7b93ff", sky: "#a6dbff", lilac: "#c9b8ff", rose: "#f7bce6", slate: "#93a0ba",
-    lime: "#d4f24a", blueSoft: "#2f668c", greySoft: "#465066", onTone: "#101522"
+    lime: "#d4f24a", teal: "#22d3ee", blueSoft: "#2f668c", greySoft: "#465066", onTone: "#101522"
 }
 var lightTones = {
     violet: "#6b46e5", blue: "#0a76c4", green: "#0a8560", amber: "#a86200", red: "#d92d4f", grey: "#5e6b84",
     pink: "#be2e96", indigo: "#4660d6", sky: "#4d9fd6", lilac: "#9a83ee", rose: "#d873c0", slate: "#6f7b93",
-    lime: "#5e7a00", blueSoft: "#9cc8ea", greySoft: "#c9cfda", onTone: "#ffffff"
+    lime: "#5e7a00", teal: "#0e8597", blueSoft: "#9cc8ea", greySoft: "#c9cfda", onTone: "#ffffff"
 }
 
 // The Machine Room's look, which every page of the window wears: the navy ground, the panels on it, the ink and

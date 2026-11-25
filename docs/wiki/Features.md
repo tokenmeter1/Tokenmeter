@@ -188,6 +188,8 @@ Since 0.8.22, when the agent's requests go through an [Engine Proxy](Proxy-Mode.
 
 Since 0.8.24 the pi and oh-my-pi reporters also send the longest quiet stretch they saw between streamed pieces. A reply's evidence then shows both witnesses, *quiet 3.0 s at 10 s in (proxy-observed); oh-my-pi saw quiet 4.2 s at 10 s in (reporter-confirmed)*, and when the agent waited a second or more longer than the engine was quiet, it says so: that time went on the way from the proxy to the agent, or in the agent itself. Reinstall the reporter (Agents page) to get it.
 
+Since 0.8.30 an [MCP Proxy](MCP-Proxy.md) notes when each answer's first byte came, so a call through it splits into **in the server** (until the first byte, less the network's round trip to the server's machine), **answer coming back** (from the first byte to the last) and **on the way** (the round trip, from calls Tokenmeter makes there anyway). That tells a slow tool from a large answer: *tools 11 s (1.5 s in the server, 8.5 s answer coming back, 1.0 s before it reached the server)*, with the call's evidence saying *answer 40.0 MB in 8.5 s: mostly a large transfer*. When Tokenmeter never called the server's machine, its round trip stays inside the proxy-observed part. Through `tokenmeter mcp-wrap` there is no network: the evidence says *local pipe*.
+
 ### Task receipts
 
 Since 0.8.25 each task's sentence has a **receipt** under it, one line each, every line opening the rows it was worked out from:

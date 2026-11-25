@@ -218,12 +218,14 @@ final class MCPProxyStore: ObservableObject {
             return
         }
         var lines = Data()
+        // The round trip to the server's machine, from calls Tokenmeter already made there (0 on this machine).
+        let trip = MCPTools.loopback(route.host) || LocalHost.isThisMac(route.host) ? 0 : NetworkTimings.shared.roundTripMs(to: route.host)
         for call in calls {
             entry.calls += 1
             if !call.ok { entry.failed += 1 }
             entry.seconds += call.end.timeIntervalSince(call.start)
             entry.last = call.end
-            lines.append(MCPReports.lines(call, server: route.name, client: name, session: session, via: "mcp-proxy"))
+            lines.append(MCPReports.lines(call, server: route.name, client: name, session: session, via: "mcp-proxy", roundTripMs: trip))
         }
         seen[id] = entry
         // The server's place is known from the route, whether or not the agent sent its list.

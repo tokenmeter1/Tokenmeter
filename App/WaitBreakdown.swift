@@ -8,7 +8,7 @@ import Foundation
 extension XRay {
     struct Breakdown: Codable, Equatable {
         struct Part: Codable, Equatable {
-            /// "model", "server", "way", "before", "proxy", "reporter", "inferred" or "unseen".
+            /// "model", "server", "transfer", "way", "before", "proxy", "reporter", "inferred" or "unseen".
             var key: String
             var label: String
             var seconds: Double
@@ -44,9 +44,10 @@ extension XRay {
         func seconds(_ key: String) -> Double { parts.first { $0.key == key }?.seconds ?? 0 }
         var toolSeconds: Double { parts.filter { Self.toolKeys.contains($0.key) }.map(\.seconds).reduce(0, +) }
 
-        static let order = ["model", "server", "way", "before", "proxy", "reporter", "inferred", "unseen"]
-        static let toolKeys: Set<String> = ["server", "way", "before", "proxy", "reporter", "inferred"]
-        static let labels = ["model": "Model", "server": "In the server", "way": "On the way", "before": "Before it reached the server",
+        static let order = ["model", "server", "transfer", "way", "before", "proxy", "reporter", "inferred", "unseen"]
+        static let toolKeys: Set<String> = ["server", "transfer", "way", "before", "proxy", "reporter", "inferred"]
+        static let labels = ["model": "Model", "server": "In the server", "transfer": "Answer coming back", "way": "On the way",
+                             "before": "Before it reached the server",
                              "proxy": "Tool, proxy-observed", "reporter": "Tool, reporter-confirmed only",
                              "inferred": "Tool, inferred from the stop reason", "unseen": "Not seen"]
         static let evidenceLimit = 30
@@ -174,13 +175,35 @@ extension XRay {
         return "writing"
     }
 
-    /// How a call's own time splits among the parts, as shares adding up to 1.
+    /// How a call's own time splits among the parts, as shares adding up to 1. Where the proxy noted when the
+    /// answer began (`WireSplit`), its time splits further: the answer coming back, and with the round trip known,
+    /// the way there and back and the server.
     static func shares(_ call: ToolCalls.Call) -> [String: Double] {
         var parts: [String: Double] = [:]
         let waited = call.waited, near = call.near?.seconds, far = call.far?.seconds
         if let far { parts["server"] = far }
-        if let near, let far { parts["way"] = max(0, near - far) }
-        if let near, far == nil { parts["proxy"] = near }
+        if let near, let far {
+            // Between two proxies: the answer coming in at the near one, less what the server took to send it.
+            let between = max(0, near - far)
+            let coming = call.near?.backMs.map { max(0, $0 / 1000 - (call.far?.backMs ?? 0) / 1000) } ?? 0
+            let transfer = min(between, coming)
+            parts["transfer"] = transfer
+            parts["way"] = between - transfer
+        }
+        if let near, far == nil {
+            if let seen = call.near, let split = WireSplit.of(seen), split.seconds > 0 {
+                let scale = near / split.seconds
+                parts["transfer"] = split.transfer * scale
+                if split.tripKnown {
+                    parts["server"] = split.server * scale
+                    parts["way"] = split.way * scale
+                } else {
+                    parts["proxy"] = split.server * scale
+                }
+            } else {
+                parts["proxy"] = near
+            }
+        }
         if let waited {
             if let seen = near ?? far { parts["before"] = max(0, waited - seen) } else { parts["reporter"] = waited }
         }
@@ -203,6 +226,7 @@ extension XRay {
             seen.append("MCP Proxy \(far.seenOn.isEmpty ? "here" : "on " + far.seenOn) \(DigDeeper.duration(seconds)) (in the server)")
         }
         if let sent = call.bytesIn, let back = call.bytesOut { seen.append("\(bytes(sent)) sent, \(bytes(back)) back") }
+        if let near = call.near, let wire = WireSplit.line(near) { seen.append(wire) }
         if !call.ok { seen.append("failed") }
         if call.bound { seen.append("joined to the session by its MCP session") }
         return "\(DigDeeper.clock(Date(timeIntervalSince1970: call.start))) \(call.tool): " + seen.joined(separator: ", ")
@@ -222,9 +246,11 @@ extension XRay {
         if !tools.isEmpty {
             let total = tools.map(\.seconds).reduce(0, +)
             var inner: [String] = []
-            for tool in tools {
+            // A part of a twentieth of a second or less (a LAN's round trip) is in the strip but not worth a word.
+            for tool in tools where tool.seconds >= 0.05 || tools.count == 1 {
                 switch tool.key {
                 case "server": inner.append("\(DigDeeper.duration(tool.seconds)) in the server\(serverMachine.map { " on \($0)" } ?? "")")
+                case "transfer": inner.append("\(DigDeeper.duration(tool.seconds)) answer coming back")
                 case "way": inner.append("\(DigDeeper.duration(tool.seconds)) on the way")
                 case "before": inner.append("\(DigDeeper.duration(tool.seconds)) before it reached the server")
                 case "proxy": inner.append("\(DigDeeper.duration(tool.seconds)) proxy-observed")

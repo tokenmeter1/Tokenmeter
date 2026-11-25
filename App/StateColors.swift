@@ -18,6 +18,8 @@ enum Tone {
     /// A prefill helper on another machine (oMLX's Prefill Accelerator) and what it sends; nothing else is lime.
     static let lime = pair(RoomPalette.lime, "#5E7A00")
     static let indigo = pair("#7B93FF", "#4660D6")
+    /// MCP tools and what their answers carry, as on the Machine Room's workshops.
+    static let teal = pair(RoomPalette.teal, "#0E8597")
     static let sky = pair("#A6DBFF", "#4D9FD6")
     static let lilac = pair("#C9B8FF", "#9A83EE")
     static let rose = pair("#F7BCE6", "#D873C0")

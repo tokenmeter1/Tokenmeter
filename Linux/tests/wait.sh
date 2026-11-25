@@ -94,6 +94,34 @@ curl -sf $ada/tools | field '[s["split"] for s in d["servers"]][0]' \
     | grep -q "^Over the last day, 1 call timed by both MCP Proxies: it took 27 s, 24 s in the server on bo and 3.0 s on the way there and back.$" \
     || fail "the split: $(curl -sf $ada/tools | field '[s["split"] for s in d["servers"]][0]')"
 
+# Slow tool or large answer: one MCP Proxy beside the agent noted when the answer's first byte came (1.5 s) and how
+# long the 40 MB answer took to come in (8.5 s), with the round trip to the server's machine (0.5 ms). The tool's
+# time splits into the server and the answer coming back, and the call's evidence says which it mostly was.
+cat > "$work/wire" <<EOF
+{"v":2,"event":"task_start","agent":"wire-agent","session":"s3","time":$(at 100000)}
+{"v":2,"event":"reply","agent":"wire-agent","session":"s3","time":$(at 90000),"baseUrl":"http://127.0.0.1:8080/v1","model":"m","promptTokens":3000,"outputTokens":100,"durationMs":10000,"stop":"toolUse"}
+{"v":2,"event":"tool_start","agent":"wire-agent","session":"s3","time":$(at 90000),"tool":"mcp__files__read_all","callId":"w1"}
+{"v":2,"event":"tool_call","agent":"wire-agent","session":"mcp-2","time":$(at 79500),"durationMs":10000,"tool":"mcp__files__read_all","rpc":"n:9","via":"mcp-proxy","ok":true,"bytesIn":200,"bytesOut":40000000,"firstMs":1500,"backMs":8500,"rttMs":0.5}
+{"v":2,"event":"tool_end","agent":"wire-agent","session":"s3","time":$(at 79000),"tool":"mcp__files__read_all","callId":"w1","ok":true}
+{"v":2,"event":"reply","agent":"wire-agent","session":"s3","time":$(at 74000),"baseUrl":"http://127.0.0.1:8080/v1","model":"m","promptTokens":3500,"outputTokens":100,"durationMs":5000,"stop":"stop"}
+{"v":2,"event":"task_end","agent":"wire-agent","session":"s3","time":$(at 74000),"ok":true}
+EOF
+curl -sf -m 10 $ada/v1/agent-reports --data-binary @"$work/wire" >/dev/null || fail "ada didn't take the large answer's task"
+wire_session() {
+    id=$(curl -sf "$ada/xray?days=1" | field '[s["id"] for s in d["sessions"] if s["name"] == "wire-agent"][0]') || return 1
+    curl -sf -G "$ada/xray/session" --data-urlencode "id=$id"
+}
+want="This task took 26 s: model 15 s, tools 11 s (1.5 s in the server, 8.5 s answer coming back, 1.0 s before it reached the server)."
+for _ in $(seq 1 30); do
+    got=$(wire_session | field "$sentence" 2>/dev/null || true)
+    [ "$got" = "$want" ] && break
+    sleep 2
+done
+[ "$got" = "$want" ] || fail "the large answer wasn't told apart from the tool (got: $got)"
+wire_session | field '[p["evidence"][0] for p in d["tasks"][0]["breakdown"]["parts"] if p["key"] == "transfer"][0]' \
+    | grep -q "first byte after 1.5 s (0.5 ms round trip), answer 40.0 MB in 8.5 s: mostly a large transfer" \
+    || fail "the answer's part has no verdict: $(wire_session | field '[p for p in d["tasks"][0]["breakdown"]["parts"] if p["key"] == "transfer"]')"
+
 # The Doctor names the slowest task lately by its biggest part, with the same sentence and a link Sessions finds.
 cat > "$work/slow" <<EOF
 {"v":2,"event":"task_start","agent":"slow-agent","session":"s2","time":$(at 200000)}
@@ -165,4 +193,4 @@ for _ in $(seq 1 40); do
 done
 [ "$got" = "['A faster model made tasks slower']" ] || fail "the Doctor didn't name the faster model that made tasks slower (got: $got)"
 
-echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes) also through the MCP server, alike tasks compared by model with the Doctor naming the faster model that made tasks slower, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
+echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, a large answer told apart from a slow tool, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes) also through the MCP server, alike tasks compared by model with the Doctor naming the faster model that made tasks slower, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
