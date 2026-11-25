@@ -220,6 +220,26 @@ test("oh-my-pi: a streamed reply's longest quiet stretch goes with it", async ()
   assert.ok(reply.gapAtMs >= 0 && reply.gapAtMs < 1000, "and when it began");
 });
 
+test("pi and oh-my-pi: a reply names the tool calls it asked for, by id only", async () => {
+  for (const [name, module, file] of [["pi", pi, "pi.jsonl"], ["omp", omp, "oh-my-pi.jsonl"]]) {
+    const handlers = {};
+    module.default({ on: (event, handler) => (handlers[event] = handler) });
+    const ctx = { cwd: "/p", sessionManager: { getSessionId: () => "ids-" + name }, model: { provider: "local", id: "m", baseUrl: "http://127.0.0.1:1234/v1" } };
+    handlers.before_provider_request({}, ctx);
+    const content = [{ type: "text", text: "secret plan" }, { type: "toolCall", id: "call_1", name: "read", arguments: { path: "secret.txt" } },
+      { type: "toolCall", id: "call_2", name: "grep", arguments: {} }];
+    await handlers.message_end({
+      message: { role: "assistant", provider: "local", model: "m", timestamp: Date.now() - 100, durationMs: 100, completedAt: Date.now(),
+        duration: 100, usage: { input: 9, output: 4 }, stopReason: "toolUse", content },
+    }, ctx);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const lines = readFileSync(join(folder, file), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((line) => line.session === "ids-" + name);
+    const reply = lines.find((line) => line.event === "reply");
+    assert.deepEqual(reply.toolCalls, ["call_1", "call_2"], name + ": the ids");
+    assert.ok(!JSON.stringify(reply).includes("secret"), name + ": never the text or the arguments");
+  }
+});
+
 test("pi and oh-my-pi: your prompt's length and a tool answer's size, as numbers only", async () => {
   for (const [name, module, file] of [["pi", pi, "pi.jsonl"], ["omp", omp, "oh-my-pi.jsonl"]]) {
     const handlers = {};

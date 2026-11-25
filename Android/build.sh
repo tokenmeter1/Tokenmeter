@@ -20,7 +20,7 @@ platform=${ANDROID_PLATFORM:-35}
 jar=$sdk/platforms/android-$platform/android.jar
 [ -f "$jar" ] || { echo "No $jar: install the platform with sdkmanager \"platforms;android-$platform\"." >&2; exit 1; }
 tools=$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)
-version=${APP_VERSION:-0.8.38}
+version=${APP_VERSION:-0.8.39}
 IFS=. read -r major minor patch <<<"$version.0.0"
 code=$((major * 10000 + minor * 100 + ${patch%%[^0-9]*}))
 

@@ -83,6 +83,11 @@ struct AgentReport: Identifiable, Equatable, Codable {
     var rpc = ""
     /// `mcp_servers` only: the agent's MCP servers.
     var servers: [MCPTools.Server] = []
+    /// Sent by a subagent the agent started (Claude Code's Task tool, pi's sub agents), not by the agent itself.
+    var subagent = false
+    /// On a reply: the ids of the tool calls it asked for, the same ids its tools' `callId` carry, so the trace
+    /// links a step to its tools without guessing from the times.
+    var toolCalls: [String] = []
 
     /// The server's key in `UsageStore`, such as "localhost:8080".
     var server: String { UsageStore.serverKey(host: host, port: port) }
@@ -158,6 +163,10 @@ struct AgentReport: Identifiable, Equatable, Codable {
         // The agent's own reporter: how big a tool's answer was, and how long your prompt was (numbers only).
         if report.via.isEmpty, event == .toolEnd {
             report.bytesOut = JSONValue.int(object["resultBytes"]).flatMap { $0 >= 0 ? $0 : nil }
+        }
+        report.subagent = object["subagent"] as? Bool ?? false
+        if event == .reply, let ids = object["toolCalls"] as? [Any] {
+            report.toolCalls = ids.compactMap { text($0).map { String($0.prefix(80)) } }.prefix(64).map { $0 }
         }
         if event == .taskStart { report.askChars = JSONValue.int(object["askChars"]).flatMap { $0 >= 0 ? $0 : nil } }
         // A whole call is only what a proxy saw.
