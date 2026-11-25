@@ -351,9 +351,42 @@ function figure(value, title, tone) {
 }
 
 // What the coding agents did over the last week, newest first.
+// Tasks that started alike, compared by the model that answered them: the sentence, the figures side by side,
+// and the other pairs worth comparing.
+function compareBlock(answer) {
+    if (!answer) return "";
+    const c = answer.comparison;
+    const pairs = (answer.pairs || []).map((p) => {
+        const on = c && ((c.a === p.a && c.b === p.b) || (c.a === p.b && c.b === p.a));
+        return `<a class="pill${on ? " on" : ""}" title="${esc(p.alike)}" href="#/compare/${encodeURIComponent(p.a + "\n" + p.b)}">${esc(p.a)} vs ${esc(p.b)}</a>`;
+    }).join(" ");
+    if (!c) return `<h2 style="margin-top:22px">Compare alike tasks</h2><p class="muted small">No two models have answered five tasks each that started alike in the last week yet.</p>`;
+    const value = (key, v) => !num(v) ? "–" : key === "turns" || key === "retries" ? v.toFixed(1)
+        : key === "toolAnswers" ? tokens(v) : key === "energy" ? wh(v) : duration(v);
+    const rows = c.figures.map((f) => `<div class="row small"><span class="grow">${esc(f.label)}</span>
+        <span style="width:90px;text-align:right">${esc(value(f.key, f.a))}</span>
+        <span style="width:110px;text-align:right" class="${f.verdict === "better" ? "tone-good" : f.verdict === "worse" ? "tone-bad" : ""}">${esc(value(f.key, f.b))}${f.verdict === "better" || f.verdict === "worse" ? " " + esc(f.verdict) : ""}</span></div>`).join("");
+    return `<h2 style="margin-top:22px">Compare alike tasks</h2>
+        ${pairs ? `<div style="margin:0 0 10px">${pairs}</div>` : ""}
+        <div class="card"><div>${esc(c.sentence)}</div>
+        <div class="rows" style="margin-top:10px"><div class="row small muted"><span class="grow"></span>
+          <span style="width:90px;text-align:right">${esc(c.a)} (${c.aTasks})</span><span style="width:110px;text-align:right">${esc(c.b)} (${c.bTasks})</span></div>${rows}</div>
+        ${(c.notes || []).map((n) => `<p class="muted small" style="margin:6px 0 0">${esc(n)}</p>`).join("")}</div>`;
+}
+pages.compare = {
+    paths: (arg) => {
+        const [a, b] = (arg || "").split("\n");
+        return [a && b ? `/xray/compare?days=7&a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}` : "/xray/compare?days=7"];
+    },
+    render([answer]) {
+        if (!answer) return loading();
+        return `<a class="back" href="#/sessions">‹ Sessions</a>${compareBlock(answer)}`;
+    },
+};
+
 pages.sessions = {
-    paths: () => ["/xray?days=7"],
-    render([page]) {
+    paths: () => ["/xray?days=7", "/xray/compare?days=7"],
+    render([page, compare]) {
         if (!page) return loading();
         const list = (page.sessions || []).slice().sort((a, b) => new Date(b.start) - new Date(a.start));
         const cards = list.map((s) => `<a class="card" href="#/session/${encodeURIComponent(s.id)}">
@@ -367,7 +400,8 @@ pages.sessions = {
               ${s.errors ? `<span><b style="color:var(--red)">${s.errors}</b>${s.errors === 1 ? "error" : "errors"}</span>` : ""}
             </div></a>`).join("");
         return `<h1>Sessions</h1><p class="sub">What the coding agents asked the models, the last 7 days</p>
-            <div class="stack">${cards || `<p class="empty">No coding agent has reported a session this week. See Agents in the app to connect one.</p>`}</div>`;
+            ${compare && compare.comparison ? compareBlock(compare) : ""}
+            <div class="stack" style="margin-top:22px">${cards || `<p class="empty">No coding agent has reported a session this week. See Agents in the app to connect one.</p>`}</div>`;
     },
 };
 
@@ -704,6 +738,7 @@ function route() {
     if (name === "machine" && rest.length) return { page: "machine", arg: decodeURIComponent(rest.join("/")) };
     if (name === "session" && rest.length) return { page: "session", arg: decodeURIComponent(rest.join("/")) };
     if (name === "task" && rest.length) return { page: "task", arg: decodeURIComponent(rest.join("/")) };
+    if (name === "compare") return { page: "compare", arg: rest.length ? decodeURIComponent(rest.join("/")) : null };
     return { page: pages[name] ? name : "mesh", arg: null };
 }
 

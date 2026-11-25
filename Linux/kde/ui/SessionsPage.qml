@@ -18,6 +18,22 @@ Flickable {
     property var list: null
     property string picked: ""
     property var story: null
+    // Tasks that started alike, compared by the model that answered them (`GET /xray/compare`).
+    property var compare: null
+    property var comparePick: null
+    function loadCompare() {
+        var pick = page.comparePick
+        var query = "/xray/compare?machine=" + encodeURIComponent(backend.machineScope) + "&days=7"
+        if (pick) query += "&a=" + encodeURIComponent(pick.a) + "&b=" + encodeURIComponent(pick.b) + "&key=" + encodeURIComponent(pick.key || "")
+        backend.get(query, function (answer) { page.compare = answer })
+    }
+    function figure(key, value) {
+        if (!Format.has(value)) return "—"
+        if (key === "turns" || key === "retries") return value.toFixed(1)
+        if (key === "toolAnswers") return page.tokens(value)
+        if (key === "energy") return page.energy(value)
+        return page.seconds(value)
+    }
 
     // A task the Doctor linked to ({ session, start, end, number }): its session is picked once the list comes.
     property var asked: null
@@ -32,6 +48,7 @@ Flickable {
     }
 
     function load() {
+        loadCompare()
         backend.get("/xray?machine=" + encodeURIComponent(backend.machineScope) + "&days=" + days, function (answer) {
             page.list = answer
             var sessions = answer ? answer.sessions || [] : []
@@ -563,6 +580,82 @@ Flickable {
                 Label {
                     width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                     text: "Each second of a task counts once: the model's when a request was running, else a tool's when a call was running, else not seen. A call the agent's reporter sent is reporter-confirmed; one an MCP Proxy timed is proxy-observed, and with a proxy on the server's machine too its time splits into the server and the way there and back. Click a part for what it was worked out from."
+                }
+            }
+        }
+
+        // Tasks that started alike (the agent, the project, the prompt's length, the context and the first tool),
+        // compared by the model that answered them: how long you waited, and whether it was more turns or slower ones.
+        Card {
+            Layout.fillWidth: true
+            visible: page.compare !== null
+            Column {
+                width: parent.width; spacing: 10
+                Label { text: "Compare Alike Tasks"; font.bold: true }
+                Label {
+                    visible: !page.compare || !page.compare.comparison
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.75)
+                    text: "No two models have answered five tasks each that started alike in the last week yet. Tasks are alike when the same agent worked in the same project on a prompt and context of about the same size, starting with the same tool."
+                }
+                Flow {
+                    width: parent.width; spacing: 6
+                    visible: page.compare && page.compare.pairs.length > 1
+                    Repeater {
+                        model: page.compare ? page.compare.pairs : []
+                        Button {
+                            readonly property bool current: page.compare && page.compare.comparison
+                                && ((page.compare.comparison.a === modelData.a && page.compare.comparison.b === modelData.b) || (page.compare.comparison.a === modelData.b && page.compare.comparison.b === modelData.a))
+                            text: modelData.a + " vs " + modelData.b
+                            highlighted: current; checkable: true; checked: current
+                            ToolTip.text: modelData.alike; ToolTip.visible: hovered; ToolTip.delay: 300
+                            onClicked: { page.comparePick = { a: modelData.a, b: modelData.b, key: "" }; page.loadCompare() }
+                        }
+                    }
+                }
+                Label {
+                    visible: page.compare && page.compare.comparison
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(13)
+                    text: page.compare && page.compare.comparison ? page.compare.comparison.sentence : ""
+                }
+                GridLayout {
+                    visible: page.compare && page.compare.comparison
+                    width: parent.width; columns: 3; columnSpacing: 18; rowSpacing: 3
+                    Label { text: ""; Layout.fillWidth: true }
+                    Label { font.bold: true; font.pixelSize: Look.px(11); text: page.compare && page.compare.comparison ? page.compare.comparison.a + " (" + page.compare.comparison.aTasks + ")" : "" }
+                    Label { font.bold: true; font.pixelSize: Look.px(11); text: page.compare && page.compare.comparison ? page.compare.comparison.b + " (" + page.compare.comparison.bTasks + ")" : "" }
+                    Repeater {
+                        model: page.compare && page.compare.comparison ? page.compare.comparison.figures : []
+                        delegate: Label {
+                            required property var modelData
+                            required property int index
+                            Layout.row: index + 1; Layout.column: 0; Layout.fillWidth: true
+                            font.pixelSize: Look.px(12); opacity: Look.dim(0.8); text: modelData.label
+                        }
+                    }
+                    Repeater {
+                        model: page.compare && page.compare.comparison ? page.compare.comparison.figures : []
+                        delegate: Label {
+                            required property var modelData
+                            required property int index
+                            Layout.row: index + 1; Layout.column: 1
+                            font.pixelSize: Look.px(12); text: page.figure(modelData.key, modelData.a)
+                        }
+                    }
+                    Repeater {
+                        model: page.compare && page.compare.comparison ? page.compare.comparison.figures : []
+                        delegate: Label {
+                            required property var modelData
+                            required property int index
+                            Layout.row: index + 1; Layout.column: 2
+                            font.pixelSize: Look.px(12)
+                            color: modelData.verdict === "better" ? page.tones.green : modelData.verdict === "worse" ? page.tones.red : palette.text
+                            text: page.figure(modelData.key, modelData.b) + (modelData.verdict === "better" ? "  better" : modelData.verdict === "worse" ? "  worse" : "")
+                        }
+                    }
+                }
+                Repeater {
+                    model: page.compare && page.compare.comparison ? page.compare.comparison.notes : []
+                    Label { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); text: modelData }
                 }
             }
         }

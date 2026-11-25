@@ -46,6 +46,21 @@ extension TokenmeterService {
             }
             return historyEncoded(story)
         }
+        // Tasks that started alike, compared by the model (or engine) that answered them; and one task's alike ones.
+        endpoint.route("GET", "/xray/compare") { request in
+            let days = request.value("days").flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil } ?? 7
+            return historyEncoded(TaskCompareSource.compare(MachineScope(request.value("machine")), days: days,
+                                                            by: request.value("by") ?? "model", a: nonEmpty(request.value("a")),
+                                                            b: nonEmpty(request.value("b")), key: nonEmpty(request.value("key"))))
+        }
+        endpoint.route("GET", "/xray/similar") { request in
+            let days = request.value("days").flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil } ?? 7
+            guard let session = request.value("id"), let task = request.value("task").flatMap(Int.init),
+                  let similar = TaskCompareSource.similar(MachineScope(request.value("machine")), session: session, task: task, days: days) else {
+                return .text("No task has that session id and number. Pick one from GET /xray/session.\n", code: 404)
+            }
+            return historyEncoded(similar)
+        }
         endpoint.route("GET", "/performance/compare") { request in
             func date(_ key: String) -> Date? {
                 request.value(key).flatMap(Double.init).flatMap { $0.isFinite ? Date(timeIntervalSince1970: $0) : nil }

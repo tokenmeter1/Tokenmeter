@@ -120,4 +120,42 @@ held = [s for s in sessions if s["id"].startswith(link["session"] + "|") and at(
 assert link["session"] == "agent|slow-agent|s2" and link["number"] == 1 and len(held) == 1, (link, [s["id"] for s in sessions])
 PY
 
-echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes), from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
+# Compare alike tasks: six tasks of each model that started alike; "fast" answers each turn in 5 s but takes six
+# turns, "steady" takes 12 s a turn and two. Sessions and the Doctor must say the faster model made tasks slower.
+python3 - "$now" > "$work/compare" <<'PY'
+import json, sys
+now = int(sys.argv[1])
+lines = []
+for i in range(12):
+    model, turns, each = ("fast", 6, 5000) if i % 2 == 0 else ("steady", 2, 12000)
+    start = now - 3_600_000 + i * 120_000
+    session = "c%d" % i
+    def line(**fields):
+        lines.append(json.dumps(dict({"v": 2, "agent": "cmp-agent", "session": session, "project": "/work"}, **fields)))
+    line(event="task_start", time=start, askChars=300)
+    t = start
+    for turn in range(turns):
+        t += each
+        line(event="reply", time=t, baseUrl="http://127.0.0.1:8080/v1", model=model, promptTokens=9000 + turn * 500,
+             outputTokens=200, durationMs=each, stop="stop" if turn == turns - 1 else "toolUse")
+    line(event="task_end", time=t + 500, ok=True)
+print("\n".join(lines))
+PY
+curl -sf -m 10 $ada/v1/agent-reports --data-binary @"$work/compare" >/dev/null || fail "ada didn't take the alike tasks"
+want="fast answered each turn 58% faster but needed 3.0 times the turns, so you waited 24% longer than with steady (6 vs 6 tasks)."
+for _ in $(seq 1 30); do
+    got=$(curl -sf -m 10 "$ada/xray/compare?days=1" | field 'd["comparison"]["sentence"] if d.get("comparison") else ""' 2>/dev/null || true)
+    case "$got" in *"$want"*) break ;; esac
+    sleep 2
+done
+case "$got" in *"$want"*) ;; *) fail "the alike tasks weren't compared (got: $got)" ;; esac
+curl -sf "$ada/xray/compare?days=1" | field '[(f["key"], f["verdict"]) for f in d["comparison"]["figures"] if f["key"] in ("wait", "turns", "perTurn")]' \
+    | grep -q "^\[('wait', 'worse'), ('turns', 'worse'), ('perTurn', 'better')\]$" || fail "the comparison's verdicts"
+for _ in $(seq 1 40); do
+    got=$(curl -sf -m 5 $ada/status | field '[f["title"] for f in d.get("doctor") or [] if f["kind"] == "fasterSlower"]' 2>/dev/null || true)
+    [ "$got" = "['A faster model made tasks slower']" ] && break
+    sleep 3
+done
+[ "$got" = "['A faster model made tasks slower']" ] || fail "the Doctor didn't name the faster model that made tasks slower (got: $got)"
+
+echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes), alike tasks compared by model with the Doctor naming the faster model that made tasks slower, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
