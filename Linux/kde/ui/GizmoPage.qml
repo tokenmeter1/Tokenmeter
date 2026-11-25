@@ -188,7 +188,15 @@ Flickable {
             accent: Format.darkTones.violet
             Column {
                 width: parent.width; spacing: 10
-                Label { text: "Incident Drills"; font.bold: true }
+                Row {
+                    spacing: 8
+                    Label { text: "Incident Drills"; font.bold: true }
+                    Label {
+                        visible: page.backend.investigator
+                        text: "Investigator · Magnifying Glass unlocked"
+                        color: Format.darkTones.violet; font.pixelSize: Look.px(11); font.weight: Font.DemiBold
+                    }
+                }
                 Label {
                     width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.7)
                     text: "A slow agent task, recorded on made-up machines. Find out in about a minute whether the time went to the model, a tool, or somewhere Tokenmeter couldn't see, and pin the figure that proves it. No hardware needed; nothing here touches your own figures."
@@ -201,6 +209,11 @@ Flickable {
                             Layout.fillWidth: true; spacing: 2
                             Label { text: "Drill " + modelData.number + ": " + modelData.title; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
                             Label { text: modelData.summary; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); width: parent.width; wrapMode: Text.Wrap }
+                            Label {
+                                visible: text !== ""
+                                text: page.backend.drillCases[modelData.id] || ""
+                                font.pixelSize: Look.px(11); color: Format.darkTones.green; width: parent.width; wrapMode: Text.Wrap
+                            }
                         }
                         Button { objectName: "startDrill_" + modelData.id; text: "Start"; onClicked: page.backend.startDrill(modelData.id) }
                     }

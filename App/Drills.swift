@@ -458,3 +458,42 @@ enum Drills {
                       doctor: drill.doctor, fix: drill.fix, lookHere: drill.lookHere, proofs: proofs, herrings: herrings)
     }
 }
+
+// MARK: The case file
+
+/// One of the drills solved: when first, how long the best solve took, and whether the figure that proves it
+/// was pinned. Kept with Gizmo (`GizmoState.cases`), on every machine of the mesh.
+struct DrillCase: Codable, Equatable {
+    var solvedAt: Date
+    var seconds: Double
+    var pinned: Bool
+}
+
+extension Drills {
+    /// The title for solving every drill with the evidence pinned, and what it brings Gizmo.
+    static let investigator = "Investigator"
+    static let reward = "Magnifying Glass"
+
+    /// The better of two solves of one drill: with the evidence before without, then the faster; it was solved
+    /// first at the earlier date.
+    static func better(_ kept: DrillCase?, _ new: DrillCase) -> DrillCase {
+        guard let kept else { return new }
+        var best = kept.pinned != new.pinned ? (new.pinned ? new : kept) : (new.seconds < kept.seconds ? new : kept)
+        best.solvedAt = min(kept.solvedAt, new.solvedAt)
+        return best
+    }
+
+    /// Whether every drill has been solved with the evidence pinned.
+    static func isInvestigator(_ cases: [String: DrillCase]) -> Bool {
+        !packs.isEmpty && packs.allSatisfy { cases[$0.drill.id]?.pinned == true }
+    }
+
+    /// The case file's line for a drill: "Solved in 48 s, with the evidence", or nil while it isn't solved.
+    static func caseLine(_ solved: DrillCase?) -> String? {
+        guard let solved else { return nil }
+        let time = solved.seconds < 60 ? "\(Int(solved.seconds.rounded())) s"
+            : "\(Int(solved.seconds) / 60) min \(Int(solved.seconds) % 60) s"
+        return "Solved in \(time)" + (solved.pinned ? ", with the evidence" : ", without pinning the evidence")
+    }
+}
+

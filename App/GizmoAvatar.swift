@@ -165,7 +165,7 @@ enum GizmoFigure {
         }
 
         // Arms; the right one lifts when it holds something.
-        let holding = has(.lantern) || has(.wrench)
+        let holding = has(.lantern) || has(.wrench) || has(.magnifyingGlass)
         let left = pt(X(-0.27), Y(0.36) - bob)
         let right = holding ? pt(X(0.33), Y(0.46) - bob) : pt(X(0.27), Y(0.36) - bob)
         line([pt(X(-0.2), Y(0.56) - bob), left], hex(limb), s * 0.07)
@@ -340,6 +340,13 @@ enum GizmoFigure {
         if has(.wrench) {
             line([pt(right.x - s * 0.02, right.y + s * 0.06), pt(right.x + s * 0.06, right.y - s * 0.18)], hex(steel), s * 0.035)
             arc(right.x + s * 0.07, right.y - s * 0.21, s * 0.045, 0.3 * .pi, 1.6 * .pi, hex(steel), s * 0.03)
+        }
+        // The Investigator's: a handle up from the hand and a round lens, catching the light.
+        if has(.magnifyingGlass) {
+            line([pt(right.x - s * 0.01, right.y + s * 0.04), pt(right.x + s * 0.05, right.y - s * 0.08)], hex(0x8B5E34), s * 0.035)
+            let lens = pt(right.x + s * 0.09, right.y - s * 0.16)
+            oval(lens.x, lens.y, s * 0.075, s * 0.075, fill: hex(0xBFE6FF, 0.35), stroke: hex(steel), width: s * 0.022)
+            oval(lens.x - s * 0.025, lens.y - s * 0.025, s * 0.018, s * 0.012, fill: Color.white.opacity(0.7))
         }
     }
 }

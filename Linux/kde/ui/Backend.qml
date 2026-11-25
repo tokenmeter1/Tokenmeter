@@ -98,7 +98,16 @@ QtObject {
     property bool drillLookedAgain: false
     // The drills there are (GET /drills), for Gizmo's page.
     property var drills: []
-    function loadDrills() { get("/drills", function (answer) { backend.drills = answer.drills || [] }) }
+    // Gizmo's case file: a line for each drill solved, by id, and whether all were solved with the evidence.
+    property var drillCases: ({})
+    property bool investigator: false
+    function loadDrills() {
+        get("/drills", function (answer) {
+            backend.drills = answer.drills || []
+            backend.drillCases = answer.cases || {}
+            backend.investigator = answer.investigator === true
+        })
+    }
     function startDrill(id) {
         get("/drill?drill=" + encodeURIComponent(id), function (brief) {
             backend.drillPin = null
@@ -131,6 +140,8 @@ QtObject {
             backend.drillLookAgain = false
             answer.seconds = Math.round((Date.now() - backend.drillStarted) / 1000)
             backend.drillReveal = answer
+            // Solved: into Gizmo's case file (the one change a drill makes, and to Gizmo, never to the figures).
+            if (answer.right) backend.recordDrill(id, answer.seconds, answer.pinRight)
         })
     }
     // A drill's page asks the drill's routes for what it would ask the service: "/room/campus?at=…" becomes
@@ -161,6 +172,14 @@ QtObject {
     }
 
     // Asks the service to change something. `done(error, answer)` gets "" and the parsed answer when it worked.
+    // A drill solved, for Gizmo's case file; sent past the drill's lock on changes, and the list read again.
+    function recordDrill(id, seconds, pinned) {
+        if (mock) return
+        var request = new XMLHttpRequest()
+        request.onreadystatechange = function () { if (request.readyState === XMLHttpRequest.DONE) backend.loadDrills() }
+        request.open("POST", base + "/gizmo")
+        request.send(JSON.stringify({ action: "drill", value: { id: id, seconds: seconds, pinned: pinned } }))
+    }
     function send(method, path, body, done) {
         if (mock) { if (done) done("Sample data can't be changed.", null); return }
         if (drill && method !== "GET") { if (done) done("This is a drill: a sample recording, so nothing in it can be changed.", null); return }

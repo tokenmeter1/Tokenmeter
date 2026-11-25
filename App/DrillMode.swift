@@ -64,6 +64,10 @@ final class DrillMode: ObservableObject {
         } else {
             reveal = judged
             lookAgain = false
+            // Solved: into Gizmo's case file (the one thing a drill changes, and only Gizmo's).
+            if judged.right {
+                GizmoStore.shared.solveDrill(pack.drill.id, seconds: Date().timeIntervalSince(started).rounded(), pinned: judged.pinRight)
+            }
         }
     }
 }
@@ -225,10 +229,16 @@ struct DrillCard: View {
 /// The drills there are, each with a Start button: on Gizmo's page and on Welcome.
 struct DrillsCard: View {
     @ObservedObject var drill = DrillMode.shared
+    @ObservedObject var gizmo = GizmoStore.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Incident Drills").font(.sized(.headline))
+            HStack(spacing: 8) {
+                Text("Incident Drills").font(.sized(.headline))
+                if gizmo.investigator {
+                    Text("\(Drills.investigator) · \(Drills.reward) unlocked").font(.sized(.caption).weight(.semibold)).foregroundStyle(RoomColors.violet)
+                }
+            }
             Text("Gizmo replays a slow agent task on made-up machines and asks where the time went: the model, a tool, or somewhere Tokenmeter couldn't see. Find the figure that proves it, then answer. Nothing of a drill mixes with your machines.")
                 .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach(Drills.packs, id: \.drill.id) { pack in
@@ -238,6 +248,10 @@ struct DrillsCard: View {
                         Text(pack.drill.title).font(.sized(.callout).weight(.semibold))
                         Text(pack.drill.summary).font(.sized(.caption)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                        // The case file: how it was solved, if it was.
+                        if let line = Drills.caseLine(gizmo.state.cases[pack.drill.id]) {
+                            Text(line).font(.sized(.caption)).foregroundStyle(RoomColors.green)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Button("Start") { drill.start(pack.drill.id) }

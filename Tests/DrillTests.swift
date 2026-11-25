@@ -102,6 +102,33 @@ extension Tests {
         expect(Drills.find([.key("plots"), .index(5)], in: json) == nil, "a position past the end is nothing")
         expect(Drills.holds("==", false, .flag(false)), "false is false")
         expect(Drills.holds(">=", 4, .number(4)) && !Drills.holds(">=", 3, .number(4)), "at least")
+
+        // Gizmo's case file: the better solve is kept (with the evidence first, then faster), from its first date.
+        let early = Date(timeIntervalSince1970: 1_000), late = Date(timeIntervalSince1970: 2_000)
+        let quick = DrillCase(solvedAt: late, seconds: 30, pinned: false), slow = DrillCase(solvedAt: early, seconds: 90, pinned: true)
+        equal(Drills.better(slow, quick), DrillCase(solvedAt: early, seconds: 90, pinned: true), "a solve with the evidence beats a faster one without")
+        equal(Drills.better(DrillCase(solvedAt: early, seconds: 60, pinned: true), DrillCase(solvedAt: late, seconds: 40, pinned: true)).seconds, 40,
+              "between two with the evidence, the faster")
+        equal(Drills.caseLine(DrillCase(solvedAt: early, seconds: 48, pinned: true)), "Solved in 48 s, with the evidence", "the case file's line")
+        equal(Drills.caseLine(DrillCase(solvedAt: early, seconds: 75, pinned: false)), "Solved in 1 min 15 s, without pinning the evidence",
+              "and without")
+        var cases: [String: DrillCase] = [:]
+        for pack in Drills.packs.dropLast() { cases[pack.drill.id] = slow }
+        expect(!Drills.isInvestigator(cases), "not an Investigator with a drill unsolved")
+        if let last = Drills.packs.last { cases[last.drill.id] = quick }
+        expect(!Drills.isInvestigator(cases), "nor with one solved without the evidence")
+        if let last = Drills.packs.last { cases[last.drill.id] = slow }
+        expect(Drills.isInvestigator(cases), "every drill with the evidence: Investigator")
+        equal(GizmoAccessory.magnifyingGlass.slot, .hand, "the Magnifying Glass is held")
+        equal(GizmoAccessory.magnifyingGlass.unlockedBy, "Investigator", "and the Investigator title unlocks it")
+
+        // The case file goes round the mesh with Gizmo: solves on two machines add up, the better of each kept.
+        var here = GizmoState(), there = GizmoState()
+        here.cases = ["queue": quick]
+        there.cases = ["queue": slow, "tool": quick]
+        expect(here.merge(there.share, from: "bo", here: "ada"), "a case file from another machine changes this one")
+        equal(here.cases["queue"]?.pinned, true, "the better solve of a drill is kept")
+        equal(here.cases["tool"], quick, "a drill solved only there is solved here too")
     }
 }
 
