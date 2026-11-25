@@ -341,8 +341,9 @@ jobs:
           if "$files/bin/tokenmeter" status; then echo "The service still runs after --remove"; exit 1; fi
 
   android:
-    # Builds the Android app with the runner's Android SDK (Android/build.sh: no Gradle, nothing fetched), then
-    # checks its pairing, signing and address code against two real services on a plain JVM.
+    # Builds the Android app with the runner's Android SDK (Android/build.sh: no Gradle) and Go (its built-in
+    # Tailscale), then checks its pairing, signing and address code against two real services on a plain JVM,
+    # directly and through the built-in Tailscale's node.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -350,7 +351,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: Android/tailnet/go.mod
+          cache-dependency-path: Android/tailnet/go.sum
+      - name: The built-in Tailscale's node
+        # Its passing on, its key and the addresses it takes (no tailnet: requests go to stand-ins on this machine).
+        run: cd Android/tailnet && go vet -tags ts_omit_logtail,ts_omit_netlog . && go test -tags ts_omit_logtail,ts_omit_netlog .
       - name: Build the app
+        # With Go on the PATH it carries the built-in Tailscale (lib/arm64-v8a/libtailnet.so).
         run: Android/build.sh
       - name: Pairing and signing against the service
         run: |

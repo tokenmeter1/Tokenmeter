@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tokenmeter for Android: the mesh's web dashboard (/view/ on every service) in an app, read only. -->
+<!-- Tokenmeter for Android: the mesh's web dashboard (/view/ on every service) in an app, read only.
+     extractNativeLibs: the built-in Tailscale (lib/<abi>/libtailnet.so, Android/tailnet) is a program the app runs,
+     so it must be a file in the app's native library folder, the one place Android lets an app run one. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.tokenmeter1.viewer">
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -8,6 +10,7 @@
         android:icon="@drawable/icon"
         android:roundIcon="@drawable/icon"
         android:allowBackup="false"
+        android:extractNativeLibs="true"
         android:networkSecurityConfig="@xml/network"
         android:theme="@style/Room">
         <activity

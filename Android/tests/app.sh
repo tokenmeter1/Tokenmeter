@@ -16,7 +16,22 @@ trap 'for pid in $pids; do kill $pid 2>/dev/null || true; done; wait 2>/dev/null
 json=${XDG_CACHE_HOME:-$HOME/.cache}/tokenmeter/json-20250517.jar
 [ -f "$json" ] || { mkdir -p "$(dirname "$json")"; curl -sfo "$json" https://repo1.maven.org/maven2/org/json/json/20250517/json-20250517.jar; }
 
+# The built-in Tailscale's program, for this machine and with -direct (no tailnet), when Go is here: Check then also
+# asks through it, as the app does.
+helper() {
+    command -v go >/dev/null || { echo "No Go: the built-in Tailscale's program isn't checked."; return; }
+    (cd "$here/../tailnet" && go test -tags ts_omit_logtail,ts_omit_netlog -count=1 . >/dev/null && go build -tags ts_omit_logtail,ts_omit_netlog -o "$work/tailnet" .)
+    TAILNET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
+    export TAILNET_KEY
+    "$work/tailnet" -dir "$work/tailnet-state" -direct >"$work/tailnet.out" 2>"$work/tailnet.log" </dev/null &
+    pids="$pids $!"
+    for _ in $(seq 50); do grep -q listening "$work/tailnet.out" 2>/dev/null && break; sleep 0.2; done
+    TAILNET_BASE=http://127.0.0.1:$(python3 -c 'import json, sys; print(json.loads(open(sys.argv[1]).readline())["port"])' "$work/tailnet.out")
+    export TAILNET_BASE
+}
+
 check() { # base code
+    helper
     mkdir -p "$work/classes"
     javac -Xlint:-options --release 17 -classpath "$json:$jar" -d "$work/classes" "$here"/../src/io/github/tokenmeter1/viewer/Mesh.java \
         "$here"/../src/io/github/tokenmeter1/viewer/Viewer.java "$here/Check.java"

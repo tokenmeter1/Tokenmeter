@@ -36,6 +36,34 @@ public final class Check {
         expect(wrong.status == 403, "a wrong key was refused (" + wrong.status + ")");
         Mesh.Answer gone = Mesh.ask("http://127.0.0.1:9/viewer/session", "POST", "{}", viewer);
         expect(gone.status == 0, "a machine that doesn't answer");
+
+        // Through the built-in Tailscale's program (Android/tailnet), run with -direct: the same requests at
+        // 127.0.0.1 with the machine in a header, the web view's way with the cookie, and nothing without the key.
+        String helper = System.getenv("TAILNET_BASE"), key = System.getenv("TAILNET_KEY");
+        if (helper != null) {
+            java.util.Map<String, String> via = new java.util.HashMap<>();
+            via.put("X-Tailnet-Key", key);
+            via.put("X-Tailnet-Target", link[0]);
+            Mesh.Answer through = Mesh.ask(helper + "/viewer/session", "POST", "{}", viewer, via);
+            expect(through.status == 200 && through.cookie != null && through.cookie.startsWith("tm_viewer="), "a signed session through the node (" + through.status + " " + through.body + ")");
+            Mesh.Answer whoThrough = Mesh.ask(helper + "/viewer", "GET", null, viewer, via);
+            expect(whoThrough.status == 200 && new JSONObject(whoThrough.body).getString("name").equals("Test Android"), "GET /viewer through the node");
+            Mesh.Answer settingsThrough = Mesh.ask(helper + "/settings", "GET", null, viewer, via);
+            expect(settingsThrough.status == 403, "the settings refused through the node too (" + settingsThrough.status + ")");
+            java.util.Map<String, String> keyOnly = new java.util.HashMap<>();
+            keyOnly.put("X-Tailnet-Key", key);
+            Mesh.Answer chosen = Mesh.ask(helper + "/__tailnet/target", "POST", new JSONObject().put("address", link[0]).toString(), null, keyOnly);
+            expect(chosen.status == 204, "choosing the machine (" + chosen.status + ")");
+            java.util.Map<String, String> webView = new java.util.HashMap<>();
+            webView.put("Cookie", "tm_tailnet=" + key + "; " + through.cookie.split(";")[0]);
+            Mesh.Answer page = Mesh.ask(helper + "/feed?p=%2Fmonitor&h=&wait=0", "GET", null, null, webView);
+            expect(page.status == 200 || page.status == 204, "the web view's feed with its cookies (" + page.status + ")");
+            Mesh.Answer dashboard = Mesh.ask(helper + "/view/", "GET", null, null, webView);
+            expect(dashboard.status == 200 && dashboard.body.contains("app.js"), "the dashboard through the node");
+            Mesh.Answer stranger = Mesh.ask(helper + "/view/", "GET", null, null);
+            expect(stranger.status == 403, "another app without the key (" + stranger.status + ")");
+            System.out.println("android: the built-in Tailscale's program passes requests on");
+        }
         System.out.println("android: all checks passed (" + viewer.addresses.size() + " addresses)");
     }
 }
