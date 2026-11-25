@@ -66,16 +66,15 @@ extension Tests {
         let lines = MCPReports.lines(first[0], server: "search", client: "Claude Code", session: "abc", via: "mcp-proxy")
         expect(!String(decoding: lines, as: UTF8.self).contains("SECRET"), "no argument is in a report")
         let reports = lines.split(separator: 0x0A).compactMap { AgentReport.parse(Data($0), now: at(100)) }
-        equal(reports.map(\.event.rawValue), ["tool_start", "tool_end"], "a start and an end")
+        equal(reports.map(\.event.rawValue), ["tool_call"], "one line a call")
         equal(reports.last?.tool, "mcp__search__find", "named as agents name MCP tools")
         equal(reports.last?.agent, "claude-code", "under the client's name")
         equal(reports.last?.via, "mcp-proxy", "marked as seen by the MCP Proxy")
         equal(reports.last?.bytesIn, ask.count, "with the call's bytes")
         equal(reports.last?.ok, true, "and how it went")
-        equal(reports.first?.callId, reports.last?.callId, "the two share an id")
         let saved = reports.map { SavedReply($0) }
         equal(saved.last?.via, "mcp-proxy", "kept with its mark")
-        equal(saved.last.map { $0.time - (saved.first?.time ?? 0) }, 2.5, "and its times")
+        equal(saved.last?.durationMs, 2500, "and its time")
         expect(AgentReport.parse(json(#"{"v":2,"event":"tool_end","agent":"a","tool":"t","via":"something-else"}"#))?.via == "", "another mark is not taken")
 
         // The same call seen by the agent's reporter and by the proxy is one call.
@@ -88,7 +87,7 @@ extension Tests {
                     event("tool_end", "p1", ago: 80.2, via: "mcp-proxy"), event("tool_end", "r1", ago: 80),
                     event("tool_start", "p2", ago: 40, via: "mcp-proxy"), event("tool_end", "p2", ago: 30, via: "mcp-proxy")]
         let calls = MCPTools.calls(both) { _ in ("search", "here", "here") }
-        equal(calls.count, 3, "three calls were seen")
+        equal(calls.count, 2, "two calls: the one both saw is one")
         let sites = MCPTools.sites([(MCPTools.Server(name: "search", host: "127.0.0.1", port: 8931), "claude-code", "here")], calls: calls, plots: ["here"], now: t0)
         equal(sites.first?.servers.first?.runs, 2, "the one both saw counts once, the one only the proxy saw counts too")
         equal(sites.first?.servers.first.map { Int($0.seconds.rounded()) }, 30, "with the reporter's time for the shared one")

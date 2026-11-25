@@ -15,6 +15,8 @@ struct MCPSniffer {
         /// Bytes of the request and of the answer, as JSON.
         var bytesIn: Int
         var bytesOut: Int
+        /// The call's JSON-RPC id, as "n:7" or "s:abc": the same on every MCP Proxy it passes through.
+        var rpc = ""
     }
 
     /// The client's name from its `initialize` ("claude-code"), once seen.
@@ -40,8 +42,9 @@ struct MCPSniffer {
 
     /// Calls still open when the conversation ends count as failed, ending then.
     mutating func finish(at now: Date = Date()) {
-        for (_, call) in open.sorted(by: { $0.value.start < $1.value.start }) {
-            done.append(Call(tool: call.tool, start: call.start, end: max(now, call.start), ok: false, bytesIn: call.bytes, bytesOut: 0))
+        for (id, call) in open.sorted(by: { $0.value.start < $1.value.start }) {
+            done.append(Call(tool: call.tool, start: call.start, end: max(now, call.start), ok: false, bytesIn: call.bytes, bytesOut: 0,
+                             rpc: String(id.prefix(40))))
         }
         open = [:]
     }
@@ -136,12 +139,14 @@ struct MCPSniffer {
     private mutating func answered(_ message: [String: Any], bytes: Int, at now: Date) {
         guard message["method"] == nil, let id = Self.key(message["id"]), let call = open.removeValue(forKey: id) else { return }
         let failed = message["error"] != nil || ((message["result"] as? [String: Any])?["isError"] as? Bool) == true
-        done.append(Call(tool: call.tool, start: call.start, end: max(now, call.start), ok: !failed, bytesIn: call.bytes, bytesOut: bytes))
+        done.append(Call(tool: call.tool, start: call.start, end: max(now, call.start), ok: !failed, bytesIn: call.bytes, bytesOut: bytes,
+                         rpc: String(id.prefix(40))))
     }
 }
 
-/// What the MCP Proxy and `tokenmeter mcp-wrap` report about a call: ordinary `tool_start` and `tool_end` report
-/// lines (format 2), named the way agents name MCP tools, marked with how they were seen.
+/// What the MCP Proxy and `tokenmeter mcp-wrap` report about a call: one `tool_call` report line (format 2),
+/// named the way agents name MCP tools, marked with how it was seen. `ToolCalls` joins it with what the agent's
+/// reporter and a second proxy saw of the same call.
 enum MCPReports {
     /// The agent's name for a client's handshake name: lowercase, with dashes ("Claude Code" is "claude-code").
     static func agent(_ client: String) -> String {
@@ -150,27 +155,26 @@ enum MCPReports {
         return name.isEmpty ? "mcp-client" : String(name.prefix(60))
     }
 
-    /// The two report lines of a call, each ending in a newline.
+    /// An MCP session as it is kept and shared: "m:" and the first 12 hex digits of its SHA-256. The server's own
+    /// id never leaves the proxy, and both proxies of a pair still give the same key. Already hashed stays as it is.
+    static func sessionKey(_ session: String) -> String {
+        guard !session.isEmpty, !session.hasPrefix("m:") else { return session }
+        return "m:" + String(MeshCrypto.hex(MeshCrypto.sha256(Array(session.utf8))).prefix(12))
+    }
+
+    /// The report line of a call, ending in a newline: filed at its end, with how long it took.
     static func lines(_ call: MCPSniffer.Call, server: String, client: String, session: String, via: String, machine: String = "") -> Data {
         let tool = "mcp__\(server)__\(call.tool)"
-        let id = "\(via)-\(Int(call.start.timeIntervalSince1970 * 1000))-\(abs(tool.hashValue) % 100_000)"
-        var common: [String: Any] = ["v": 2, "agent": agent(client), "tool": tool, "callId": id, "via": via]
-        if !session.isEmpty { common["session"] = String(session.prefix(80)) }
-        if !machine.isEmpty { common["machine"] = machine }
-        var start = common, end = common
-        start["event"] = "tool_start"
-        start["time"] = Int(call.start.timeIntervalSince1970 * 1000)
-        end["event"] = "tool_end"
-        end["time"] = Int(call.end.timeIntervalSince1970 * 1000)
-        end["ok"] = call.ok
-        end["bytesIn"] = call.bytesIn
-        end["bytesOut"] = call.bytesOut
-        var data = Data()
-        for object in [start, end] {
-            guard let line = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { continue }
-            data.append(line)
-            data.append(0x0A)
-        }
+        let start = Int(call.start.timeIntervalSince1970 * 1000), end = Int(call.end.timeIntervalSince1970 * 1000)
+        var line: [String: Any] = ["v": 2, "event": "tool_call", "agent": agent(client), "tool": tool, "via": via,
+                                   "callId": "\(via)-\(start)-\(abs(tool.hashValue) % 100_000)", "time": end,
+                                   "durationMs": max(0, end - start), "ok": call.ok, "bytesIn": call.bytesIn, "bytesOut": call.bytesOut]
+        let key = sessionKey(String(session.prefix(200)))
+        if !key.isEmpty { line["session"] = key }
+        if !call.rpc.isEmpty { line["rpc"] = call.rpc }
+        if !machine.isEmpty { line["machine"] = machine }
+        guard var data = try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys]) else { return Data() }
+        data.append(0x0A)
         return data
     }
 }

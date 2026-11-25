@@ -41,12 +41,17 @@ struct SavedReply: Codable, Equatable {
     var via: String?
     var bytesIn: Int?
     var bytesOut: Int?
+    /// A proxy's call: its JSON-RPC id. See `ToolCalls`.
+    var rpc: String?
+    /// Set when read from another machine's shared history: that machine's name, whose clock the times are on.
+    /// Never saved.
+    var seenOn: String?
 
     enum CodingKeys: String, CodingKey {
         case time = "t", agent = "a", session = "ss", project = "pj", server = "s", model = "m", prompt = "p",
              cached = "k", output = "o", durationMs = "d", ttftMs = "ft", stop = "st", error = "er", kind = "ev",
              tool = "tl", callId = "ci", ok, attempt = "at", tokensBefore = "tb", tokensAfter = "ta",
-             machine = "mc", via = "vi", bytesIn = "bi", bytesOut = "bo"
+             machine = "mc", via = "vi", bytesIn = "bi", bytesOut = "bo", rpc = "rp", seenOn = "on"
     }
 
     var isReply: Bool { kind == nil }
@@ -90,6 +95,7 @@ struct SavedReply: Codable, Equatable {
             via = report.via.isEmpty ? nil : report.via
             bytesIn = report.bytesIn
             bytesOut = report.bytesOut
+            rpc = report.rpc.isEmpty ? nil : report.rpc
         }
     }
 
@@ -112,12 +118,14 @@ struct SavedReply: Codable, Equatable {
 }
 
 /// Every reply coding agents reported, kept in `agent-replies.jsonl` for `keepDays` days so a session can be told
-/// as a story after it ended (the report store keeps only the last 200, in memory).
+/// as a story after it ended (the report store keeps only the last 200, in memory). Tool events have their own
+/// cap, so a busy agent's tool calls never push its model replies out.
 @MainActor
 final class AgentHistoryStore: ObservableObject {
     static let shared = AgentHistoryStore()
     nonisolated static let keepDays = 30
     nonisolated static let limit = 100_000
+    nonisolated static let toolLimit = 150_000
 
     @Published private(set) var replies: [SavedReply] = []
 
@@ -142,13 +150,21 @@ final class AgentHistoryStore: ObservableObject {
         let decoder = JSONDecoder()
         var replies: [SavedReply] = []
         var lines = 0
+        var changed = false
         for line in data.split(separator: UInt8(ascii: "\n")) {
             lines += 1
-            guard let reply = try? decoder.decode(SavedReply.self, from: Data(line)), reply.time >= earliest else { continue }
+            guard var reply = try? decoder.decode(SavedReply.self, from: Data(line)), reply.time >= earliest else { continue }
+            // 0.8.16 and before kept a proxy's MCP session as the server gave it: hashed from now on.
+            if reply.via != nil, let session = reply.session, !session.hasPrefix("m:") {
+                reply.session = MCPReports.sessionKey(session)
+                changed = true
+            }
             replies.append(reply)
         }
-        if replies.count > limit { replies.removeFirst(replies.count - limit) }
-        if replies.count != lines, !ServiceLink.isClient {
+        let kept = trimmed(replies)
+        if kept.count != replies.count { changed = true }
+        replies = kept
+        if replies.count != lines || changed, !ServiceLink.isClient {
             let encoder = JSONEncoder()
             var out = Data()
             for reply in replies {
@@ -163,7 +179,7 @@ final class AgentHistoryStore: ObservableObject {
 
     func add(_ reply: SavedReply) {
         replies.append(reply)
-        if replies.count > Self.limit + 1000 { replies.removeFirst(replies.count - Self.limit) }
+        if replies.count > Self.limit + Self.toolLimit + 1000 { replies = Self.trimmed(replies) }
         if let last = replies.dropLast().last, last.time > reply.time { replies.sort { $0.time < $1.time } }
         guard let line = try? JSONEncoder().encode(reply) else { return }
         let url = Self.url
@@ -177,6 +193,24 @@ final class AgentHistoryStore: ObservableObject {
             } else {
                 try? data.write(to: url, options: .atomic)
             }
+        }
+    }
+
+    /// The newest `limit` replies and other events and the newest `toolLimit` tool events, oldest first.
+    nonisolated static func trimmed(_ replies: [SavedReply], limit: Int = limit, toolLimit: Int = toolLimit) -> [SavedReply] {
+        func isTool(_ reply: SavedReply) -> Bool { ["tool_start", "tool_end", "tool_call"].contains(reply.kind ?? "") }
+        let tools = replies.filter(isTool).count, rest = replies.count - tools
+        guard tools > toolLimit || rest > limit else { return replies }
+        var dropTools = max(0, tools - toolLimit), dropRest = max(0, rest - limit)
+        return replies.filter { reply in
+            if isTool(reply) {
+                guard dropTools > 0 else { return true }
+                dropTools -= 1
+            } else {
+                guard dropRest > 0 else { return true }
+                dropRest -= 1
+            }
+            return false
         }
     }
 
