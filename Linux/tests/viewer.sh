@@ -77,7 +77,10 @@ viewer GET "$net_ada/viewer" "$id" "$token" | tail -n +2 | field 'd["name"]' | g
 viewer GET "$net_ada/mesh" "$id" "$token" | tail -n +2 | field 'd.get("viewers"), d.get("pairing")' | grep -q "(None, None)" || fail "a viewer saw the viewers or a code"
 feed=$(code_of GET "$net_ada/feed?p=%2Fmonitor&h=&wait=0" "$id" "$token")
 [ "$feed" = 200 ] || [ "$feed" = 204 ] || fail "a viewer's feed of the Monitor ($feed)"
-for path in /settings /engines /proxies /agents /mcp-proxies /setup "/feed?p=%2Fsettings&h=&wait=0" "/feed?p=%2Fmonitor&p=%2Fengines&h=&h=&wait=0" /mesh/install; do
+[ "$(code_of GET "$net_ada/lab/workloads" "$id" "$token")" = 200 ] || fail "a viewer couldn't read the workload tests"
+now=$(date +%s)
+[ "$(code_of GET "$net_ada/room/stretch?from=$((now - 600))&to=$now" "$id" "$token")" = 200 ] || fail "a viewer couldn't read a stretch"
+for path in /settings /engines /proxies /agents /mcp-proxies /setup /lab "/feed?p=%2Fsettings&h=&wait=0" "/feed?p=%2Fmonitor&p=%2Fengines&h=&h=&wait=0" /mesh/install; do
     [ "$(code_of GET "$net_ada$path" "$id" "$token")" = 403 ] || fail "a viewer read $path"
 done
 [ "$(code_of POST $net_ada/settings "$id" "$token" '{"meshDiscovery":false}')" = 403 ] || fail "a viewer changed a setting"

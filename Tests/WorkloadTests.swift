@@ -156,6 +156,45 @@ extension Tests {
         equal(comparison.rows.first { $0.label == "All done in" }?.verdict, "worse", "the batch took longer")
         expect(comparison.headline.contains("chatty's first token, slowest 5% went from 8.0 s to 2.0 s"), "headline: \(comparison.headline)")
         expect(comparison.warnings.isEmpty, "same stretch, same server")
+        equal(comparison.answer, nil, "no slots answer when neither run capped the batch")
+
+        // MARK: The slots question
+        equal(WorkloadPlan.slotCaps(plan, asked: [:]), ["engine|nightly": 2], "the batch at half the most it ran at once")
+        equal(WorkloadPlan.slotCaps(plan, asked: ["engine|nightly": 1]), ["engine|nightly": 1], "or the cap asked for")
+        equal(WorkloadPlan.slotCaps(WorkloadPlan.make(window, only: ["engine|nightly"], context: nil), asked: [:]), nil, "no chat to protect")
+        var capped = run("b", chatHigh: 2, batchSpan: 130)
+        capped.caps = ["engine|nightly": 2]
+        let answered = WorkloadComparison.make(run("a", chatHigh: 8, batchSpan: 100), capped)
+        expect(answered.answer?.hasPrefix("Yes: capping nightly at 2 at once brought the chats' slowest first tokens down (chatty's from 8.0 s to 2.0 s)") == true,
+               "answer: \(answered.answer ?? "none")")
+        expect(answered.answer?.contains("the batch took 30 s longer") == true, "and what the batch paid: \(answered.answer ?? "none")")
+        var cappedSame = run("c", chatHigh: 8.2, batchSpan: 100)
+        cappedSame.caps = ["engine|nightly": 2]
+        expect(WorkloadComparison.make(run("a", chatHigh: 8, batchSpan: 100), cappedSame).answer?.hasPrefix("No: capping nightly") == true,
+               "a cap that didn't help says no")
+
+        // MARK: The Doctor: a batch that slowed the chats
+        var chats: [Stretch.Request] = []
+        for index in 0..<4 { chats.append(request(Double(index) * 5, 3, session: "c", prompt: 3000, cached: 0, output: 100)) }
+        for index in 0..<4 { chats.append(request(100 + Double(index) * 5, 3, session: "c", prompt: 3000, cached: 0, output: 100)) }
+        for index in 4..<8 { chats[index].firstToken = 9 }
+        let nightly = (0..<6).map { request(95 + Double($0 % 2) * 2, 40, session: "n\($0)", prompt: 2000, cached: 0, output: 300) }
+        let slowed = Stretch.Window(from: at(0), to: at(600), count: 14,
+                                    lanes: [lane("agent|chatty", kind: "interactive", chats), lane("engine|nightly", kind: "batch", nightly)],
+                                    slowest: [], busy: Stretch.Busy(recordedPeak: nil, recordedMiddle: nil, rebuiltPeak: 5, rebuiltMiddle: 1, agrees: nil, line: ""),
+                                    sentence: "", notes: [])
+        let found = Doctor.batchChats(slowed)
+        equal(found.map(\.kind), ["batchChats"], "the chat waited while the batch ran")
+        expect(found.first?.evidence.contains("chatty waited 9.0 s for its first token, against 1.0 s when it ran alone") == true,
+               "evidence: \(found.first?.evidence ?? "")")
+        equal(found.first?.stretch?.from, at(35), "the stretch starts a minute before the batch")
+        equal(found.first?.stretch?.to, at(197), "and ends a minute after it")
+        for index in 4..<8 { chats[index].firstToken = 1.5 }
+        let calm = Stretch.Window(from: at(0), to: at(600), count: 14,
+                                  lanes: [lane("agent|chatty", kind: "interactive", chats), lane("engine|nightly", kind: "batch", nightly)],
+                                  slowest: [], busy: slowed.busy, sentence: "", notes: [])
+        equal(Doctor.batchChats(calm).count, 0, "a chat barely slower during the batch is nothing to report")
+        equal(LabAdvice.setting(for: "batchChats"), "slots", "tested by the parallel slots")
     }
 }
 

@@ -557,6 +557,7 @@ ApplicationWindow {
                     onDigRequested: window.current = "dig:" + serverId
                     // The Lab is built if it wasn't yet, so it can take the finding.
                     onLabRequested: function (finding) { labSlot.active = true; labSlot.item.ask(finding); window.current = "lab" }
+                    onWorkloadRequested: function (from, to) { labSlot.active = true; labSlot.item.askWorkload(from, to); window.current = "lab" }
                     // The task's machine must be in what Sessions shows.
                     onTaskRequested: function (link) {
                         if (window.service.machine !== "all" && window.service.machine !== serverId) window.service.machine = serverId === "here" ? "here" : "all"
@@ -571,6 +572,7 @@ ApplicationWindow {
                     onPerformanceRequested: window.current = "performance"
                     onServerRequested: function (machine) { window.current = "server:" + machine }
                     onTaskRequested: function (link) { if (window.service.machine !== "all") window.service.machine = "all"; sessionsSlot.active = true; sessionsSlot.item.ask(link); window.current = "sessions" }
+                    onWorkloadRequested: function (from, to) { labSlot.active = true; labSlot.item.askWorkload(from, to); window.current = "lab" }
                 }
             }
             LazyPage {

@@ -268,7 +268,8 @@ const pages = {
             const doctor = (page.doctor || []).map((f) => `<div class="card finding s${esc(f.severity)}">
                 <div class="name">${esc(f.title)}</div><div class="small" style="margin-top:4px">${esc(f.evidence)}</div>
                 <div class="muted small" style="margin-top:6px">${esc(f.advice)}</div>
-                ${f.task ? `<a class="small" style="display:inline-block;margin-top:6px" href="#/task/${encodeURIComponent(JSON.stringify(f.task))}">Open the task ›</a>` : ""}</div>`).join("");
+                ${f.task ? `<a class="small" style="display:inline-block;margin-top:6px" href="#/task/${encodeURIComponent(JSON.stringify(f.task))}">Open the task ›</a>` : ""}
+                ${f.stretch && page.local ? `<a class="small" style="display:inline-block;margin-top:6px" href="#/stretch/${Math.floor(new Date(f.stretch.from) / 1000)}-${Math.ceil(new Date(f.stretch.to) / 1000)}">Open the stretch ›</a>` : ""}</div>`).join("");
             const cards = (page.cards || []).map((c) => `<div class="card">
                 <div class="name">${esc(c.name)}</div>
                 ${c.status ? `<div class="small ${c.status.tone ? "tone-" + esc(c.status.tone) : ""}">${esc(c.status.value)}</div>` : ""}
@@ -281,6 +282,7 @@ const pages = {
                   ${doctor ? `<h2 style="margin-top:22px">Why it might be slow</h2>${doctor}` : ""}
                   <h2 style="margin-top:22px">Servers</h2>
                   <div class="grid">${engines || `<p class="empty">No inference server on this machine.</p>`}</div>
+                  ${page.local ? `<a class="small" href="#/workloads">Workload tests ›</a>` : ""}
                   ${cards ? `<h2 style="margin-top:22px">Graphics</h2><div class="grid">${cards}</div>` : ""}
                 </div>`;
         },
@@ -654,6 +656,112 @@ pages.task = {
             return loading();
         }
         return `<a class="back" href="#/sessions">‹ Sessions</a><p class="empty">That task's session isn't in the last day's sessions any more.</p>`;
+    },
+};
+
+// MARK: Stretches and workload tests
+
+// A wait in seconds, fine enough for first tokens: "850 ms", "2.4 s", then as duration().
+function secs(v) {
+    if (!num(v)) return "–";
+    if (v < 1) return Math.round(v * 1000) + " ms";
+    if (v < 10) return v.toFixed(1) + " s";
+    return duration(v);
+}
+
+// A stretch the Doctor linked to (`from-to`, seconds since 1970): the lanes that shared it, how busy the engines
+// were, and where its slowest tasks spent their time. Read only: a test is started from the app.
+pages.stretch = {
+    paths: (arg) => {
+        const [from, to] = String(arg || "").split("-");
+        return [`/room/stretch?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`];
+    },
+    render([w]) {
+        const back = `<a class="back" href="#/room">‹ Room</a>`;
+        if (!w) return loading();
+        if (!w.lanes) return `${back}<p class="empty">That stretch couldn't be read.</p>`;
+        const lanes = w.lanes.map((lane) => {
+            const strip = lane.breakdown ? (() => {
+                const whole = Math.max(0.001, lane.breakdown.seconds);
+                return `<div class="wait-strip" style="margin-top:10px">${lane.breakdown.parts.map((p) => `<i class="w-${esc(p.key)}" style="flex-grow:${(p.seconds / whole).toFixed(4)}" title="${esc(p.label)}: ${esc(duration(p.seconds))}"></i>`).join("")}</div>`;
+            })() : "";
+            return `<div class="card">
+                <div class="row"><span class="name grow ellipsis">${esc(lane.name)}</span><span class="pill">${esc(lane.kind === "batch" ? "batch" : lane.kind === "interactive" ? "chat" : lane.kind)}</span></div>
+                <div class="small" style="margin-top:4px">${esc(lane.sentence)}</div>
+                <div class="figures">${figure(String(lane.count), "Requests")}${figure(String(lane.peak), "Most at once")}
+                  ${figure(secs(lane.firstTokenMiddle), "First token, middle")}${figure(secs(lane.firstTokenHigh), "Slowest 5%")}</div>
+                ${strip}
+                <div class="muted small" style="margin-top:6px">${esc(lane.why)}</div></div>`;
+        }).join("");
+        const slow = (w.slowest || []).map((t) => {
+            const whole = Math.max(0.001, t.breakdown.seconds);
+            const strip = t.breakdown.parts.map((p) => `<i class="w-${esc(p.key)}" style="flex-grow:${(p.seconds / whole).toFixed(4)}" title="${esc(p.label)}: ${esc(duration(p.seconds))}"></i>`).join("");
+            const parts = t.breakdown.parts.map((p) => `<span class="small"><i class="w-${esc(p.key)}" style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px"></i>${esc(p.label)} ${esc(secs(p.seconds))}</span>`).join(" · ");
+            return `<div class="card wait"><div><b>${esc(t.title)}</b></div>
+                <div class="wait-strip">${strip}</div><div>${parts}</div>
+                <div class="muted small">${esc(t.breakdown.watching + (t.breakdown.missing ? " " + t.breakdown.missing : ""))}</div>
+                <a class="small" style="display:inline-block;margin-top:6px" href="#/task/${encodeURIComponent(JSON.stringify(t.link))}">Open the task ›</a></div>`;
+        }).join("");
+        return `${back}<h1>A Stretch</h1>
+            <div class="card"><div>${esc(w.sentence)}</div><div class="muted small" style="margin-top:6px">${esc(w.busy && w.busy.line)}</div></div>
+            <h2 style="margin-top:22px">Who shared it</h2><div class="grid">${lanes || `<p class="empty">No requests in this stretch.</p>`}</div>
+            ${slow ? `<h2 style="margin-top:22px">Its slowest tasks</h2><div class="stack">${slow}</div>` : ""}
+            ${(w.notes || []).map((n) => `<p class="muted small">${esc(n)}</p>`).join("")}
+            <p class="muted small" style="margin-top:16px">To send this stretch again to a server with synthetic text, pick it on the Machine Room replay in the app and press Test a Workload Like This. <a href="#/workloads">Workload tests ›</a></p>`;
+    },
+};
+
+// The workload tests this machine ran: each against the stretch it copied, and the slots question's answer when two
+// runs make a pair. Read only.
+pages.workloads = {
+    paths: () => {
+        const runs = pages.workloads.pairs || [];
+        return ["/lab/workloads"].concat(runs.map(([a, b]) => `/lab/workload/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`));
+    },
+    render(bodies) {
+        const [list, ...compares] = bodies;
+        const back = `<a class="back" href="#/mesh">‹ Mesh</a>`;
+        if (!list) return loading();
+        const runs = (list.workloads || []).slice().reverse();
+        // Pairs of the slots question, newest first: the compare reads them on the next refresh.
+        const pairs = [];
+        for (const run of runs) {
+            if (!run.pair || run.role !== "capped") continue;
+            const plain = runs.find((r) => r.pair === run.pair && r.role === "as is");
+            if (plain) pairs.push([plain.id, run.id]);
+        }
+        const known = JSON.stringify(pages.workloads.pairs || []);
+        pages.workloads.pairs = pairs.slice(0, 3);
+        if (known !== JSON.stringify(pages.workloads.pairs)) setTimeout(show, 0);
+        const answers = compares.filter(Boolean).map((c) => `<div class="card finding s2">
+            <div class="name">Would fewer slots protect the chats?</div>
+            <div class="small" style="margin-top:4px">${esc(c.answer || c.headline)}</div>
+            <div class="row small muted" style="margin-top:8px"><span class="grow"></span><span style="width:80px;text-align:right">As is</span><span style="width:110px;text-align:right">Capped</span></div>
+            ${(c.rows || []).map((r) => `<div class="row small"><span class="grow">${esc(r.lane)}: ${esc(r.label)}</span>
+              <span style="width:80px;text-align:right">${esc(secs(r.a))}</span>
+              <span style="width:110px;text-align:right" class="${r.verdict === "better" ? "tone-good" : r.verdict === "worse" ? "tone-bad" : ""}">${esc(secs(r.b))}${r.verdict === "better" || r.verdict === "worse" ? " " + esc(r.verdict) : ""}</span></div>`).join("")}
+            ${(c.warnings || []).map((n) => `<div class="muted small tone-warn">${esc(n)}</div>`).join("")}</div>`).join("");
+        const cards = runs.map((run) => {
+            const caps = Object.entries(run.caps || {}).map(([lane, most]) => `${lane.split("|").pop()} at ${most} at once`).join(", ");
+            const fidelity = (run.fidelity || []).map((f) => `<div class="row small"><span class="grow">${esc(f.label)}</span>
+                <span style="width:110px;text-align:right">${esc(f.stretch)}</span>
+                <span style="width:90px;text-align:right" class="${f.verdict === "off" ? "tone-warn" : ""}">${esc(f.test)}</span></div>`).join("");
+            const cannot = ((run.plan && run.plan.cannot) || []).map((n) => `<div class="muted small">${esc(n)}</div>`).join("");
+            return `<div class="card">
+                <div class="row"><span class="name grow ellipsis">${esc(run.model || run.engine)}</span>
+                  ${run.role ? `<span class="pill">${esc(run.role)}</span>` : ""}<span class="pill">${esc(when(run.started))}</span></div>
+                <div class="muted small">${esc([run.engine, run.machine || "this machine", caps].filter(Boolean).join(" · "))}</div>
+                <div class="small" style="margin-top:6px">${esc(run.sentence)}</div>
+                ${run.stopped ? `<div class="small tone-warn">${esc(run.stopped)}</div>` : ""}
+                ${fidelity ? `<div class="rows" style="margin-top:10px"><div class="row small muted"><span class="grow">How close it came</span>
+                  <span style="width:110px;text-align:right">In the stretch</span><span style="width:90px;text-align:right">In the test</span></div>${fidelity}</div>` : ""}
+                ${(run.noisy || []).map((n) => `<div class="small tone-warn">${esc(n)}</div>`).join("")}
+                ${cannot ? `<details style="margin-top:8px"><summary class="small">What It Couldn't Reproduce</summary>${cannot}</details>` : ""}</div>`;
+        }).join("");
+        return `${back}<h1>Workload Tests</h1>
+            <p class="sub">Stretches of the replay sent again to a server with synthetic text. Started from the Tuning Lab in the app.</p>
+            ${answers ? `<div class="stack">${answers}</div>` : ""}
+            <div class="stack" style="margin-top:16px">${cards || `<p class="empty">No workload test yet. Pick a stretch on the Machine Room replay in the app and press Test a Workload Like This.</p>`}</div>`;
     },
 };
 
@@ -1213,6 +1321,7 @@ function route() {
     if (name === "machine" && rest.length) return { page: "machine", arg: decodeURIComponent(rest.join("/")) };
     if (name === "session" && rest.length) return { page: "session", arg: decodeURIComponent(rest.join("/")) };
     if (name === "task" && rest.length) return { page: "task", arg: decodeURIComponent(rest.join("/")) };
+    if (name === "stretch" && rest.length) return { page: "stretch", arg: decodeURIComponent(rest.join("/")) };
     if (name === "compare") return { page: "compare", arg: rest.length ? decodeURIComponent(rest.join("/")) : null };
     if (name === "drill" && rest.length) return { page: "drill", arg: decodeURIComponent(rest.join("/")) };
     return { page: pages[name] ? name : "mesh", arg: null };
@@ -1224,7 +1333,7 @@ function show() {
     if (page === "drill") { startDrill(arg); return; }
     // During a drill only its pages open.
     if (drill.id && !drillPages.includes(page)) { location.replace("#/room"); return; }
-    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions", live: "monitor" }[page] || page));
+    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions", live: "monitor", stretch: "room", workloads: "mesh" }[page] || page));
     if (feed) feed.stop();
     const spec = pages[page];
     main.innerHTML = loading();

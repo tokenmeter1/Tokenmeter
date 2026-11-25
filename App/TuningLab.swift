@@ -1107,30 +1107,55 @@ extension TuningLab {
     /// Starts a workload test: the stretch `from`...`to` (its lanes in `lanes`, all when nil) sent to the server
     /// with synthetic text, the lanes in `caps` held to at most so many requests at once. It waits for two quiet
     /// minutes first and stops when requests of yours arrive. Answers why it can't start, or nil.
-    func startWorkload(server place: String, from: Date, to: Date, lanes: [String]? = nil, caps: [String: Int] = [:], note: String = "") -> String? {
+    ///
+    /// With `slots` it answers "would fewer parallel slots protect the chats?": the stretch twice, as it is and then
+    /// with `caps` (each batch lane at half its most at once where `caps` names none), saved as a pair.
+    func startWorkload(server place: String, from: Date, to: Date, lanes: [String]? = nil, caps: [String: Int] = [:], note: String = "",
+                       slots: Bool = false) -> String? {
         if ServiceLink.isClient {
             var fields: [String: Any] = ["server": place, "from": from.timeIntervalSince1970, "to": to.timeIntervalSince1970, "note": note]
             if let lanes { fields["lanes"] = lanes }
             if !caps.isEmpty { fields["caps"] = caps }
+            if slots { fields["question"] = "slots" }
             return ServiceMirror.change("POST", "/lab/workload", json: fields, refresh: ["lab"])
         }
         guard task == nil else { return "A run is already going." }
         guard let (plan, server) = workloadPlan(server: place, from: from, to: to, lanes: lanes) else { return "That server isn't up." }
         guard !plan.calls.isEmpty else { return "The stretch holds no requests to copy." }
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        let indexCaps = Dictionary(plan.lanes.enumerated().compactMap { index, lane in caps[lane.id].map { (index, max(1, $0)) } },
-                                   uniquingKeysWith: { first, _ in first })
+        var legs: [Leg]
+        if slots {
+            guard let capped = WorkloadPlan.slotCaps(plan, asked: caps) else {
+                return "The slots question needs a chat and a batch that ran at once in the stretch, with the batch more than one at a time."
+            }
+            legs = [Leg(caps: [:], role: "as is"), Leg(caps: capped, role: "capped")]
+        } else {
+            legs = [Leg(caps: caps, role: nil)]
+        }
         let preview = self.preview(server)
         problem = nil
         workloadTally = (0, 0, nil)
         progress = Progress(server: UsageStore.serverKey(host: server.host, port: server.port), engine: server.engine, model: server.model,
-                            mode: "workload", basis: "stretch", step: "Waiting for two quiet minutes", done: 0, total: plan.requests,
+                            mode: "workload", basis: "stretch", step: "Waiting for two quiet minutes", done: 0, total: plan.requests * legs.count,
                             started: Date(), checks: checks(server))
         let key = DoctorNarrator.apiKey(for: server)
+        let pair = slots ? UUID().uuidString : nil
         task = Task { [weak self] in
-            await self?.runWorkload(server, key: key, plan: plan, caps: indexCaps, capsByID: caps, note: note, preview: preview)
+            guard let self else { return }
+            for (index, leg) in legs.enumerated() {
+                let last = index == legs.count - 1
+                guard await self.runWorkload(server, key: key, plan: plan, leg: leg, pair: pair, legs: (index + 1, legs.count), note: note,
+                                             preview: preview, last: last) else { break }
+            }
         }
         return nil
+    }
+
+    /// One pass of a workload test: the lanes held to `caps` (by lane id); `role` names it in a pair ("as is",
+    /// "capped").
+    struct Leg {
+        var caps: [String: Int]
+        var role: String?
     }
 
     /// Waits until the server has had `quietNeeded` seconds with no requests of yours (and none running); false when
@@ -1156,32 +1181,42 @@ extension TuningLab {
     }
 
     /// Why a workload test should stop now, or nil.
-    private func workloadStop(_ server: ServerSnapshot, since started: Date) -> String? {
+    private func workloadStop(_ server: ServerSnapshot, since started: Date, sentBefore: Int = 0) -> String? {
         let yours = yoursSince(server, started)
         if yours >= 2 {
             return "\(yours) requests of your own reached the server, so the test stopped to stay out of their way."
         }
         let tally = workloadTally
-        if tally.sent >= 10, Double(tally.failed) > Double(tally.sent) * 0.2 {
+        let sent = tally.sent - sentBefore
+        if sent >= 10, Double(tally.failed) > Double(sent) * 0.2 {
             return "More than a fifth of the requests failed" + (tally.error.map { ": " + $0 } ?? ".")
         }
         return nil
     }
 
-    private func runWorkload(_ server: ServerSnapshot, key: String, plan: WorkloadPlan, caps: [Int: Int], capsByID: [String: Int], note: String,
-                             preview: LabPreview) async {
-        func finish(problem: String?) {
+    /// Runs one leg and saves it; false when the test ended there (stopped, cancelled or never quiet).
+    private func runWorkload(_ server: ServerSnapshot, key: String, plan: WorkloadPlan, leg: Leg, pair: String?, legs: (Int, Int), note: String,
+                             preview: LabPreview, last: Bool) async -> Bool {
+        func finish(problem: String?) -> Bool {
             progress = nil
             self.problem = problem
             task = nil
+            return false
         }
+        let caps = Dictionary(plan.lanes.enumerated().compactMap { index, lane in leg.caps[lane.id].map { (index, max(1, $0)) } },
+                              uniquingKeysWith: { first, _ in first })
+        let named = legs.1 > 1 ? "Run \(legs.0) of \(legs.1), " + (leg.caps.isEmpty ? "as the server is now" : Self.capsSentence(leg.caps, plan: plan)) + ": " : ""
+        progress?.step = named + "Waiting for two quiet minutes"
         guard await waitForQuiet(server) else {
             return finish(problem: Task.isCancelled ? "Stopped before anything was sent."
                 : "The server never had \(Int(Self.quietNeeded / 60)) quiet minutes in \(Int(Self.quietWait / 60)) minutes, so nothing was sent.")
         }
         let started = Date()
-        progress?.started = started
-        progress?.step = "Sending the stretch again"
+        if legs.0 == 1 { progress?.started = started }
+        progress?.step = named + "Sending the stretch again"
+        workloadTally.failed = 0
+        workloadTally.error = nil
+        let sentBefore = workloadTally.sent
         let url = server.apiURL + "/chat/completions"
         let model = server.model
         let place = UsageStore.serverKey(host: server.host, port: server.port)
@@ -1197,7 +1232,7 @@ extension TuningLab {
             await self.noteWorkload(sample)
             return sample
         }, stop: { [weak self] in
-            await self?.workloadStop(server, since: started)
+            await self?.workloadStop(server, since: started, sentBefore: sentBefore)
         }, done: { _ in })
         if Task.isCancelled, result.outcomes.isEmpty { return finish(problem: "Stopped before anything was answered; nothing was saved.") }
         // The last power readings arrive a refresh (or, from another machine, a poll) after the last request.
@@ -1209,17 +1244,27 @@ extension TuningLab {
         let laneResults = WorkloadRun.lanes(plan, outcomes: result.outcomes)
         var noisy: [String] = []
         for check in (progress?.checks ?? []) + LabMath.during(collected) where !noisy.contains(check) { noisy.append(check) }
-        let run = WorkloadRun(started: started, finished: finished, server: place, engine: server.engine, model: model,
+        var run = WorkloadRun(started: started, finished: finished, server: place, engine: server.engine, model: model,
                               machine: server.machineName, plan: plan.summary, note: note.isEmpty ? nil : note,
-                              caps: capsByID.isEmpty ? nil : capsByID, settings: preview.settings,
+                              caps: leg.caps.isEmpty ? nil : leg.caps, settings: preview.settings,
                               changes: preview.last == nil ? nil : preview.changes, lanes: laneResults,
                               fidelity: WorkloadRun.fidelity(plan, lanes: laneResults, outcomes: result.outcomes), stopped: stopped,
                               energyWh: energy, noisy: noisy, sentence: WorkloadRun.headline(laneResults, stopped: stopped))
+        run.pair = pair
+        run.role = leg.role
         workloads.append(run)
         if workloads.count > Self.workloadLimit { workloads.removeFirst(workloads.count - Self.workloadLimit) }
-        MarkerStore.shared.add("Lab workload test" + (run.note.map { ": " + $0 } ?? ""), server: place, at: started)
+        if legs.0 == 1 { MarkerStore.shared.add("Lab workload test" + (run.note.map { ": " + $0 } ?? ""), server: place, at: started) }
         saveWorkloads()
-        finish(problem: stopped.map { "The workload test stopped early: " + $0 + " What ran was saved." })
+        if let stopped { return finish(problem: "The workload test stopped early: " + stopped + " What ran was saved.") }
+        if last { _ = finish(problem: nil) }
+        return true
+    }
+
+    /// "nightly capped at 2", for the progress line.
+    static func capsSentence(_ caps: [String: Int], plan: WorkloadPlan) -> String {
+        caps.sorted { $0.key < $1.key }.map { id, most in (plan.lanes.first { $0.id == id }?.name ?? id) + " capped at \(most)" }
+            .joined(separator: ", ")
     }
 
     func removeWorkload(_ id: String) {

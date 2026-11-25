@@ -74,7 +74,7 @@ A coding agent's session as a story: model time, tool time, waiting for you, and
 
 ### Tuning Lab
 
-The same batch test before and after you change a server setting, on this machine's servers or another machine's, with suggestions and best profiles.
+The same batch test before and after you change a server setting, on this machine's servers or another machine's, with suggestions and best profiles. Or a **workload test**: a stretch picked on the Machine Room replay sent again with synthetic text, with what it can't reproduce named, and the question "would fewer parallel slots protect my chats during the nightly batch?" answered.
 
 ![Tuning Lab](docs/images/linux-tuning-lab.png)
 

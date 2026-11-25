@@ -20,6 +20,8 @@ Flickable {
     signal labRequested(var finding)
     // A Doctor finding's agent task, to open on the Sessions page.
     signal taskRequested(var link)
+    // A Doctor finding's stretch, to send again in the Tuning Lab (seconds since 1970).
+    signal workloadRequested(real from, real to)
     property bool active: false
     // How far back the charts go, as on the Monitor: "minutes", "hour" or "day".
     property string span: "minutes"
@@ -330,7 +332,15 @@ Flickable {
                         }
                         Button {
                             Layout.alignment: Qt.AlignTop
-                            visible: !!modelData.lab
+                            visible: !!modelData.stretch
+                            text: "Test a Workload Like This"; font.pixelSize: Look.px(11)
+                            ToolTip.visible: hovered; ToolTip.delay: 500
+                            ToolTip.text: "Send the stretch again in the Tuning Lab with synthetic text, as it is and with the batch capped, and see whether the chats get faster."
+                            onClicked: page.workloadRequested(new Date(modelData.stretch.from).getTime() / 1000, new Date(modelData.stretch.to).getTime() / 1000)
+                        }
+                        Button {
+                            Layout.alignment: Qt.AlignTop
+                            visible: !!modelData.lab && !modelData.stretch
                             text: "Test in Tuning Lab"; font.pixelSize: Look.px(11)
                             ToolTip.visible: hovered; ToolTip.delay: 500
                             ToolTip.text: "Measure the server as it is, change the setting, and measure again."

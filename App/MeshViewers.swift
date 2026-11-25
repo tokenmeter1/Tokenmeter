@@ -52,6 +52,8 @@ enum ViewerLogic {
         "/insights", "/insights/history", "/insights/visibility",
         "/xray", "/xray/session", "/xray/compare", "/xray/similar", "/xray/tokens", "/xray/trace", "/live/streams", "/dig", "/gizmo",
         "/mesh", "/viewer", "/feed",
+        // A picked stretch and the workload tests made from it, read only.
+        "/room/stretch", "/lab/workloads", "/lab/workload/compare",
         // Gizmo's incident drills, which read only their own made-up recordings.
         "/drills", "/drill", "/drill/room/campus", "/drill/xray", "/drill/xray/session", "/drill/xray/trace", "/drill/reveal",
         "/shared/history", "/machine/history", "/shared/insights", "/shared/room",
