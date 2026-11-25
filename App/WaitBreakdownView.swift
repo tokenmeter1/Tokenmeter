@@ -65,6 +65,7 @@ struct WaitBreakdownCard: View {
             Text(watching(wait)).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let part = wait.parts.first(where: { open == key(task, $0) }) { evidence(part) }
             if let receipt = task.receipt { receiptLines(task, receipt) }
+            if let flow = task.tokens { TokenFlowFold(task: task, flow: flow) }
             if story != nil { traceToggle(task) }
             if traces.contains(task.id), let story, let trace = XRay.trace(story, task: task.id) {
                 AgentTraceView(trace: trace)

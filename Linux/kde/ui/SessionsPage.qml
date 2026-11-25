@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Format.js" as Format
+import "TokenFlow.js" as TokenFlowJs
 import "Look"
 
 // The session X-ray: sessions found lately (`GET /xray`), from a coding agent's own session id, the engine's
@@ -121,6 +122,8 @@ Flickable {
     readonly property var waitColors: ({ model: page.tones.violet, server: page.tones.blue, transfer: page.tones.teal, way: page.tones.sky, before: page.tones.amber,
                                          proxy: page.tones.lilac, reporter: page.tones.slate, inferred: page.tones.greySoft, unseen: page.tones.grey })
     property string openPart: ""
+    // Tasks whose "Where the Tokens Went" is unfolded.
+    property var openTokens: []
     property bool allWaits: false
     // The tasks whose trace is open, by number.
     property var openTraces: []
@@ -575,6 +578,72 @@ Flickable {
                                     model: page.openPart === receiptLine.lineKey ? modelData.evidence : []
                                     Label { x: 12; width: receiptLine.width - 12; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.8); text: modelData }
                                 }
+                            }
+                        }
+                        // Where the tokens went: one sentence, then (folded) the flow and each band opening its rows.
+                        Column {
+                            id: tokenFold
+                            readonly property var flow: waitRow.task.tokens || null
+                            readonly property string foldKey: waitRow.task.id + ":tokens"
+                            readonly property bool shown: page.openTokens.indexOf(foldKey) >= 0
+                            visible: flow !== null
+                            width: parent.width; spacing: 4
+                            Label {
+                                objectName: "tokenFold"
+                                font.pixelSize: Look.px(12); font.bold: true; font.underline: foldLink.hovered
+                                text: (tokenFold.shown ? "▾ " : "› ") + "Where the Tokens Went"
+                                HoverHandler { id: foldLink; cursorShape: Qt.PointingHandCursor }
+                                TapHandler {
+                                    onTapped: page.openTokens = tokenFold.shown
+                                        ? page.openTokens.filter(function (k) { return k !== tokenFold.foldKey })
+                                        : page.openTokens.concat([tokenFold.foldKey])
+                                }
+                            }
+                            Label {
+                                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                                text: tokenFold.flow ? tokenFold.flow.sentence : ""
+                            }
+                            TokenFlowChart {
+                                visible: tokenFold.shown
+                                width: parent.width; height: visible ? 230 : 0
+                                flow: tokenFold.shown ? tokenFold.flow : null
+                            }
+                            Repeater {
+                                model: tokenFold.shown && tokenFold.flow ? tokenFold.flow.inputs.concat(tokenFold.flow.reads, tokenFold.flow.outputs, tokenFold.flow.waste) : []
+                                Column {
+                                    id: bandLine
+                                    readonly property string lineKey: waitRow.task.id + ":t:" + modelData.key
+                                    readonly property bool opens: modelData.evidence.length > 0
+                                    width: tokenFold.width; spacing: 2
+                                    Row {
+                                        spacing: 6
+                                        Rectangle { width: 9; height: 9; radius: 2; anchors.verticalCenter: parent.verticalCenter; color: page.tones[TokenFlowJs.colorKey(modelData.key)] || page.tones.slate }
+                                        Label {
+                                            width: bandLine.width - 15; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                                            font.underline: bandLine.opens && bandLink.hovered
+                                            textFormat: Text.StyledText
+                                            text: "<b>" + modelData.label + "</b>  " + TokenFlowJs.tokens(modelData.tokens)
+                                                  + (modelData.seconds >= 0.05 ? ", about " + page.seconds(modelData.seconds) + " of reading" : "")
+                                                  + " · " + modelData.witness + (modelData.estimated ? " · estimated" : "")
+                                                  + (bandLine.opens ? (page.openPart === bandLine.lineKey ? "  ▾" : "  ›") : "")
+                                            HoverHandler { id: bandLink; enabled: bandLine.opens; cursorShape: Qt.PointingHandCursor }
+                                            TapHandler { enabled: bandLine.opens; onTapped: page.openPart = page.openPart === bandLine.lineKey ? "" : bandLine.lineKey }
+                                        }
+                                    }
+                                    Repeater {
+                                        model: page.openPart === bandLine.lineKey ? modelData.evidence : []
+                                        Label { x: 15; width: bandLine.width - 15; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.8); text: modelData }
+                                    }
+                                }
+                            }
+                            Repeater {
+                                model: tokenFold.shown && tokenFold.flow ? tokenFold.flow.notes : []
+                                Label { width: tokenFold.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); text: modelData }
+                            }
+                            Label {
+                                visible: tokenFold.shown
+                                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                                text: "Inputs and reads each add up to every prompt token read; outputs and what was thrown away to every token written. Estimated bands (hatched) are inferred: tool answers from how the prompt grew, a lost cache from a prompt that grew but found less than half of it cached, an output split from the streamed pieces. Seconds are each call's wait for its first token, shared over the tokens it read new."
                             }
                         }
                         // The task as its agent loop ran it: steps, the tools each asked for, subagents and the time not seen.

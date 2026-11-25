@@ -304,3 +304,65 @@ extension XRay {
         return String(format: "%.1fM", value / 1_000_000)
     }
 }
+
+extension XRay.TokenFlow {
+    /// Where each band and ribbon sits in a drawing `height` tall: inputs in column 0, reads in column 1, outputs and
+    /// what was thrown away in column 2. Columns 0 and 1 share one scale (they total the same tokens); column 2 is
+    /// drawn `outScale` times larger, as a task writes far less than it reads. The same in the KDE app and on the web.
+    struct Layout: Equatable {
+        struct Node: Equatable {
+            var key: String
+            var column: Int
+            var y: Double
+            var height: Double
+        }
+        struct Ribbon: Equatable {
+            var from: String
+            var to: String
+            /// Top of the ribbon at its source and at its target, and its thickness.
+            var y0: Double
+            var y1: Double
+            var height: Double
+        }
+        var nodes: [Node]
+        var ribbons: [Ribbon]
+        var outScale: Int
+
+        func node(_ key: String) -> Node? { nodes.first { $0.key == key } }
+    }
+
+    func layout(height: Double, gap: Double = 8, minimum: Double = 2) -> Layout {
+        let columns = [inputs, reads, outputs + waste]
+        let most = Double(max(1, columns.map(\.count).max() ?? 1) - 1)
+        let room = max(1, height - gap * most)
+        let scale = room / Double(max(1, read))
+        let outScale = written > 0 ? Swift.max(1, Swift.min(8, Int(Double(read) * 0.6 / Double(written)))) : 1
+        var nodes: [Layout.Node] = []
+        for (column, bands) in columns.enumerated() {
+            var y = 0.0
+            let factor = column == 2 ? scale * Double(outScale) : scale
+            for band in bands {
+                let h = Swift.max(minimum, Double(band.tokens) * factor)
+                nodes.append(Layout.Node(key: band.key, column: column, y: y, height: h))
+                y += h + gap
+            }
+        }
+        var used: [String: Double] = [:]
+        var ribbons: [Layout.Ribbon] = []
+        for link in links {
+            guard let source = nodes.first(where: { $0.key == link.from && $0.column == 0 }),
+                  let target = nodes.first(where: { $0.key == link.to && $0.column == 1 }) else { continue }
+            let h = Double(link.tokens) * scale
+            ribbons.append(Layout.Ribbon(from: link.from, to: link.to, y0: source.y + (used["0" + link.from] ?? 0),
+                                         y1: target.y + (used["1" + link.to] ?? 0), height: h))
+            used["0" + link.from, default: 0] += h
+            used["1" + link.to, default: 0] += h
+        }
+        return Layout(nodes: nodes, ribbons: ribbons, outScale: outScale)
+    }
+
+    /// A band's figure in words: "21.4k, about 26 s of reading".
+    static func figure(_ band: Band) -> String {
+        XRay.kTokens(band.tokens) + (band.seconds.map { $0 >= 0.05 ? ", about \(DigDeeper.duration($0)) of reading" : "" } ?? "")
+    }
+}

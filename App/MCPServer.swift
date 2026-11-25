@@ -34,7 +34,7 @@ enum MCP {
                  ["server": server]),
             tool("last_session", "The latest coding agent session: model, tool and idle time, tasks, tokens, energy.",
                  ["agent": ["type": "string", "description": "Part of the agent's name"]]),
-            tool("task_receipt", "A task's receipt: where the wait went, turns, retries, tool bytes, energy, alike tasks.",
+            tool("task_receipt", "A task's receipt: where the wait and tokens went, turns, retries, tool bytes, energy, alike tasks.",
                  ["agent": ["type": "string", "description": "Part of the agent's name"],
                   "task": ["type": "integer", "description": "Task number in the session, from 1; the last by default"]]),
             tool("tuning_lab", "Tuning Lab: latest results, or start a batch speed test (loads the server for minutes).",
@@ -426,6 +426,10 @@ enum MCP {
         if let breakdown = task.breakdown { lines.append(breakdown.sentence) }
         for line in task.receipt?.lines ?? [] {
             lines.append("\(line.label): \(line.text)" + (line.evidence.isEmpty ? "" : " [\(line.evidence.joined(separator: ", "))]"))
+        }
+        if let flow = task.tokens {
+            let bands = flow.all.map { "\($0.label.lowercased()) \(XRay.kTokens($0.tokens))" + ($0.estimated ? " (estimated)" : "") }
+            lines.append("Where the tokens went: \(flow.sentence) [\(bands.joined(separator: ", "))]")
         }
         if let similar, !similar.tasks.isEmpty {
             let finished = similar.tasks.filter { $0.finished != false }

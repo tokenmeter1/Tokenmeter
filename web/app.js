@@ -543,7 +543,7 @@ function waitBlock(task, session) {
         <div><b>Task ${esc(task.id)}</b> · ${esc(clock(new Date(task.start)))}. ${esc(wait.sentence)}</div>
         <div class="wait-strip">${strip}</div>
         <div class="wait-parts">${parts}</div>
-        <div class="muted small">${esc(wait.watching + (wait.missing ? " " + wait.missing : ""))}</div>${receiptBlock(task)}${session ? traceBlock(session, task) : ""}</div>`;
+        <div class="muted small">${esc(wait.watching + (wait.missing ? " " + wait.missing : ""))}</div>${receiptBlock(task)}${tokenBlock(task)}${session ? traceBlock(session, task) : ""}</div>`;
 }
 
 // The task's receipt: turns, retries, time on failed attempts, what ran alongside, tokens, tool bytes and energy by
@@ -558,6 +558,82 @@ function receiptBlock(task) {
         return `<details class="wait-part" data-wait="${esc(key)}"${openWaits.has(key) ? " open" : ""}><summary class="small">${head}</summary>
             ${line.evidence.map((row) => `<div class="muted small">${esc(row)}</div>`).join("")}</details>`;
     }).join("")}</div>`;
+}
+
+// Where the task's tokens went: the sentence, then (folded) the flow drawn from the same layout as the apps', and
+// each band opening the rows it was worked out from. Text never comes into it: only counts.
+const flowColors = { hit: "var(--green)", new: "var(--blue)", lost: "var(--red)", thinking: "var(--violet)", answer: "var(--teal)",
+    tool: "#a6dbff", cancelled: "var(--amber)", failed: "var(--amber)", cut: "var(--amber)" };
+function flowColor(key) { return flowColors[key] || "#8b97b0"; }
+function kTokens(n) { return n < 1000 ? String(n) : n < 100000 ? (n / 1000).toFixed(1) + "k" : n < 1000000 ? Math.round(n / 1000) + "k" : (n / 1000000).toFixed(1) + "M"; }
+function flowLayout(flow, height, gap = 8, minimum = 2) {
+    const columns = [flow.inputs, flow.reads, flow.outputs.concat(flow.waste)];
+    const most = Math.max(1, ...columns.map((c) => c.length)) - 1;
+    const scale = Math.max(1, height - gap * most) / Math.max(1, flow.read);
+    const outScale = flow.written > 0 ? Math.max(1, Math.min(8, Math.floor(flow.read * 0.6 / flow.written))) : 1;
+    const nodes = [];
+    columns.forEach((bands, column) => {
+        let y = 0;
+        for (const band of bands) {
+            const h = Math.max(minimum, band.tokens * (column === 2 ? scale * outScale : scale));
+            nodes.push({ band, column, y, height: h });
+            y += h + gap;
+        }
+    });
+    const used = {}, ribbons = [];
+    for (const link of flow.links) {
+        const source = nodes.find((n) => n.column === 0 && n.band.key === link.from), target = nodes.find((n) => n.column === 1 && n.band.key === link.to);
+        if (!source || !target) continue;
+        const h = link.tokens * scale;
+        ribbons.push({ to: link.to, y0: source.y + (used["0" + link.from] || 0), y1: target.y + (used["1" + link.to] || 0), height: h });
+        used["0" + link.from] = (used["0" + link.from] || 0) + h;
+        used["1" + link.to] = (used["1" + link.to] || 0) + h;
+    }
+    return { nodes, ribbons, outScale };
+}
+function flowSvg(flow, compact) {
+    const width = compact ? 340 : 760, height = compact ? 200 : 240, top = 20, bar = 10;
+    const layout = flowLayout(flow, height - top - 4);
+    const xs = compact ? [104, 214, 9999] : [width * 0.22, width * 0.55, width * 0.78];
+    const ribbons = layout.ribbons.map((r) => {
+        const x0 = xs[0] + bar, x1 = xs[1], mid = (x0 + x1) / 2, y0 = top + r.y0, y1 = top + r.y1, h = r.height;
+        return `<path d="M${x0} ${y0}C${mid} ${y0} ${mid} ${y1} ${x1} ${y1}L${x1} ${y1 + h}C${mid} ${y1 + h} ${mid} ${y0 + h} ${x0} ${y0 + h}Z" fill="${flowColor(r.to)}" fill-opacity="${r.to === "lost" ? 0.42 : 0.24}"/>`;
+    }).join("");
+    const nodes = layout.nodes.filter((n) => n.column < 2 || !compact).map((n) => {
+        const x = xs[n.column], y = top + n.y, left = n.column === 0, lost = n.band.key === "lost";
+        const label = `${esc(n.band.label)} ${esc(kTokens(n.band.tokens))}`;
+        return `<rect x="${x}" y="${y}" width="${bar}" height="${n.height}" rx="2" fill="${flowColor(n.band.key)}"><title>${label}</title></rect>`
+            + (n.band.estimated ? `<rect x="${x}" y="${y}" width="${bar}" height="${n.height}" fill="url(#hatch)"/>` : "")
+            + `<text x="${left ? x - 6 : x + bar + 6}" y="${y + n.height / 2 + 4}" text-anchor="${left ? "end" : "start"}" font-size="${compact ? 11 : 12}"${lost ? ' font-weight="600" fill="var(--red)"' : ' fill="currentColor"'}>${label}</text>`;
+    }).join("");
+    const heads = compact ? "" : [["What went in", xs[0]], ["How it was read", xs[1]], [layout.outScale > 1 ? `What came out (${layout.outScale}× scale)` : "What came out", xs[2]]]
+        .map(([words, x]) => `<text x="${x + 5}" y="11" text-anchor="middle" font-size="11" class="muted" fill="currentColor" opacity="0.6">${esc(words)}</text>`).join("");
+    const out = compact && flow.written > 0 ? (() => {
+        let x = 0;
+        const all = flow.outputs.concat(flow.waste);
+        return `<text x="0" y="${height + 12}" font-size="11" fill="currentColor" opacity="0.6">Wrote ${esc(kTokens(flow.written))}: ${all.map((b) => esc(b.label.toLowerCase() + " " + kTokens(b.tokens))).join(", ")}</text>`
+            + all.map((b) => { const w = b.tokens / flow.written * width; const r = `<rect x="${x}" y="${height + 20}" width="${Math.max(2, w - 2)}" height="8" rx="2" fill="${flowColor(b.key)}"/>`; x += w; return r; }).join("");
+    })() : "";
+    return `<svg class="token-flow" viewBox="0 0 ${width} ${height + (compact ? 32 : 0)}" role="img" aria-label="${esc(flow.sentence)}">
+        <defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="#fff" stroke-opacity="0.45"/></pattern></defs>
+        ${heads}${ribbons}${nodes}${out}</svg>`;
+}
+function tokenBlock(task) {
+    const flow = task.tokens;
+    if (!flow) return "";
+    const key = `${task.id}:tokens`;
+    const bands = flow.inputs.concat(flow.reads, flow.outputs, flow.waste).map((b) => {
+        const bkey = `${task.id}:t:${b.key}`;
+        const head = `<i style="background:${flowColor(b.key)}"></i><b>${esc(b.label)}</b> ${esc(kTokens(b.tokens))}${b.seconds >= 0.05 ? `, about ${esc(duration(b.seconds))} of reading` : ""} <span class="muted">· ${esc(b.witness)}${b.estimated ? " · estimated" : ""}</span>`;
+        return `<details class="wait-part" data-wait="${esc(bkey)}"${openWaits.has(bkey) ? " open" : ""}><summary class="small">${head}</summary>
+            ${(b.evidence || []).map((row) => `<div class="muted small">${esc(row)}</div>`).join("")}</details>`;
+    }).join("");
+    const compact = window.innerWidth < 700;
+    return `<details class="tokens" data-wait="${esc(key)}"${openWaits.has(key) ? " open" : ""}>
+        <summary><b>Where the Tokens Went</b><div class="small">${esc(flow.sentence)}</div></summary>
+        ${flowSvg(flow, compact)}
+        <div class="receipt">${bands}</div>
+        ${(flow.notes || []).map((n) => `<div class="muted small">${esc(n)}</div>`).join("")}</details>`;
 }
 
 // A task the Doctor linked to ({ session, start, end, number }): the session it falls in, opened in its place.

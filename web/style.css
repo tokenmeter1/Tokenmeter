@@ -128,6 +128,10 @@ body.offline #app { padding-top: 38px; }
 .wait-part summary > i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
 .receipt { display: flex; flex-direction: column; gap: 3px; border-top: 1px solid var(--line); padding-top: 6px; }
 .receipt .wait-part summary { color: inherit; display: block; }
+.tokens { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; }
+.tokens > summary { cursor: pointer; }
+.tokens .token-flow { display: block; width: 100%; height: auto; margin: 8px 0; color: var(--ink); }
+.tokens .receipt summary i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
 .receipt .wait-part summary::after { content: " ›"; color: var(--muted); }
 .receipt .wait-part[open] summary::after { content: " ▾"; }
 .w-model { background: var(--violet); } .w-server { background: var(--blue); } .w-transfer { background: #22d3ee; } .w-way { background: #a6dbff; }
