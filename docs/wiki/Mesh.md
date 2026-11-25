@@ -170,6 +170,8 @@ The dashboard's files hold no figures, so the service hands them to anyone who r
 
 ![Pairing in Safari on an iPhone, with the Add to Home Screen tip, and the home-screen app opened with no connection, showing what it read last](../images/web-iphone.png)
 
+**Alerts on the phone:** the dashboard shows what needs attention while it is open; for a notification when it isn't, set a ntfy topic under **Settings › Alerts › On Your Phone** (since 0.8.17). See [Alerts](Alerts.md#on-your-phone).
+
 #### HTTPS with `tailscale serve`
 
 Safari keeps the dashboard's files for opening offline only over HTTPS, and the status port speaks plain HTTP. Tailscale can put it on HTTPS with a certificate for the machine's Tailscale name, reachable only on your tailnet:

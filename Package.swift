@@ -50,6 +50,7 @@ let sources = [
     "App/MeshDNS.swift",
     "App/MeshViewers.swift",
     "App/QRCode.swift",
+    "App/PhoneAlerts.swift",
     "App/GizmoBattles.swift",
     "App/MachineRoom.swift",
     "App/GizmoLines.swift",

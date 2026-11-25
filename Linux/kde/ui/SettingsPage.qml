@@ -25,6 +25,7 @@ Item {
     property string mcpProxyProblem: ""
     property var gizmo: null
     property string proxyProblem: ""
+    property string phoneProblem: ""
 
     // The section showing, kept between visits.
     readonly property var kept: backend.mock === "" ? backend.keptSettings("Settings", "section") : null
@@ -141,6 +142,13 @@ Item {
     }
     function copy(text) { clipboard.text = text; clipboard.selectAll(); clipboard.copy() }
 
+    // The phone's ntfy topic or token; a refusal (an address that isn't a topic) shows under the fields.
+    function setPhone(change) {
+        backend.send("POST", "/settings", change, function (error, answer) {
+            page.phoneProblem = error
+            if (answer) page.settings = answer
+        })
+    }
     function setAlert(key, on) {
         var change = {}
         change[key] = on
@@ -471,6 +479,7 @@ Item {
             title: "Alerts"
             area: "alerts"
             part: "alerts"
+            also: ["phone"]
             note: "Tokenmeter sends a desktop notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held."
                   + (page.settings.notifications === false ? " This desktop has no notify-send command (the libnotify tools), so alerts are only written to the service's log until it is installed." : "")
             Repeater {
@@ -492,6 +501,61 @@ Item {
                         onToggled: page.setAlert(modelData.key, checked)
                     }
                 }
+            }
+            // On Your Phone: each alert also goes to a ntfy topic (App/PhoneAlerts.swift).
+            Label { text: "On Your Phone"; font.bold: true; topPadding: 12 }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; opacity: Look.dim(0.75); font.pixelSize: Look.px(12)
+                text: "Each alert above also goes to a ntfy topic, and the ntfy app on an iPhone or Android phone shows it, with a link to the web dashboard. Subscribe to the same topic in the app. A topic on ntfy.sh can be read by anyone who knows its name, so New Private Topic makes one nobody will guess; a ntfy server of your own can ask for an access token instead. Leave it empty to send nothing."
+            }
+            RowLayout {
+                width: parent.width
+                spacing: 10
+                TextField {
+                    id: ntfyAddress
+                    Layout.fillWidth: true
+                    placeholderText: "https://ntfy.sh/your-topic"
+                    text: page.settings.alertNtfyURL || ""
+                    onEditingFinished: if (text.trim() !== (page.settings.alertNtfyURL || "")) page.setPhone({ alertNtfyURL: text.trim() })
+                }
+                Button {
+                    text: "New Private Topic"
+                    enabled: backend.connected
+                    onClicked: backend.send("GET", "/alerts/new-topic", null, function (error, answer) {
+                        page.phoneProblem = error
+                        if (answer) { ntfyAddress.text = answer.address; page.setPhone({ alertNtfyURL: answer.address }) }
+                    })
+                }
+            }
+            RowLayout {
+                width: parent.width
+                spacing: 10
+                TextField {
+                    id: ntfyToken
+                    Layout.fillWidth: true
+                    echoMode: TextInput.Password
+                    placeholderText: page.settings.alertNtfyTokenSet === true ? "An access token is set" : "Access token, for a ntfy server of your own"
+                    onEditingFinished: if (text !== "") { page.setPhone({ alertNtfyToken: text }); text = "" }
+                }
+                Button { text: "Remove Token"; flat: true; visible: page.settings.alertNtfyTokenSet === true; onClicked: page.setPhone({ alertNtfyToken: "" }) }
+                Button {
+                    text: "Send a Test"
+                    enabled: backend.connected && (page.settings.alertNtfyURL || "") !== ""
+                    onClicked: backend.send("POST", "/alerts/test", {}, function (error, answer) {
+                        page.phoneProblem = error
+                        if (answer) phoneCheck.restart()
+                    })
+                }
+                // What ntfy said comes back with the settings a moment later.
+                Timer { id: phoneCheck; interval: 3000; onTriggered: page.load() }
+            }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                text: page.phoneProblem !== "" ? page.phoneProblem : (page.settings.alertNtfyStatus || "")
+                visible: text !== ""
+                readonly property bool wrong: page.phoneProblem !== "" || (page.settings.alertNtfyStatus || "").indexOf("Last try") === 0
+                color: wrong ? page.tones.red : palette.windowText
+                opacity: wrong ? 1 : Look.dim(0.75)
             }
         }
 

@@ -27,6 +27,7 @@ enum Tests {
         intelGPU()
         mesh()
         viewers()
+        phoneAlerts()
         meshDNS()
         servicePackage()
         remoteInstall()

@@ -30,7 +30,7 @@ Under that are the five things that make it useful, each ticking itself off once
 - **This computer** (or **This Mac**): the service running and starting at login, and servers found.
 - **Your other machines**: the machines in the mesh. While there are none it names the machines running Tokenmeter it heard on your network, or a machine waiting to be let in, and its button opens the Mesh page.
 - **Who is calling**: an agent or an Engine Proxy telling it who the requests come from (Connect an Agent opens [its guided setup](Coding-Agents.md)).
-- **Alerts**: what to be told about.
+- **Alerts**: what to be told about, on this desktop and on your phone (ntfy).
 
 Each open step has a button that goes there, the next one lit, and Gizmo says what to do next. **Close Welcome** takes its row out of the sidebar, and it leaves by itself once all five are done; from then on the window opens on the Monitor. Settings › General › **Show Welcome** brings it back, as does Show Welcome in the command palette. (Before 0.7.12 the checklist was a card at the top of the Monitor.)
 
@@ -336,7 +336,7 @@ Settings has six sections, the same on the Mac (buttons across the top) and on L
 | Section | What's there |
 |---|---|
 | General | Open at login (Mac), Show Welcome, speed in the menu bar (Mac), text size and contrast, how long to keep machine history, and [updates](Mesh.md#updating-the-machines) for the whole mesh |
-| Alerts | The [alerts](Alerts.md) Tokenmeter notifies about |
+| Alerts | The [alerts](Alerts.md) Tokenmeter notifies about, and the ntfy topic that takes them to your phone (On Your Phone) |
 | Network | The [status endpoint](Status-Endpoint.md) and keeping this machine to itself. Other machines and what they may read are on the [Mesh page](Mesh.md) |
 | Proxies | The [Engine Proxy](Proxy-Mode.md) in front of an inference server and, since 0.8.7, the [MCP Proxy](MCP-Proxy.md) in front of a coding agent's MCP server, and opening either to Docker, VMs and other machines |
 | Gizmo | Star economy, humor, notifications, reset, and whether Gizmo is in sync with each connected machine |
