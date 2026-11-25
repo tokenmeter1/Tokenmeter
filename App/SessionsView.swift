@@ -29,6 +29,7 @@ struct SessionsView: View {
                 tiles(story.session)
                 SessionTimeline(story: story).card()
                 if story.tasks.contains(where: { $0.breakdown != nil }) { WaitBreakdownCard(tasks: story.tasks).card() }
+                CompareAlikeCard(scope: scope).card()
                 if !story.tasks.isEmpty { tasksCard(story).card() }
                 if !story.toolServers.isEmpty { toolServersCard(story).card() }
                 if !story.toolTotals.isEmpty { toolsCard(story).card() }

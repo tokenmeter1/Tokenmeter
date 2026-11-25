@@ -50,7 +50,7 @@ enum ViewerLogic {
         "/room", "/room/campus", "/room/history", "/topology",
         "/performance", "/performance/history", "/usage", "/costs",
         "/insights", "/insights/history", "/insights/visibility",
-        "/xray", "/xray/session", "/dig", "/gizmo",
+        "/xray", "/xray/session", "/xray/compare", "/xray/similar", "/dig", "/gizmo",
         "/mesh", "/viewer", "/feed",
         "/shared/history", "/machine/history", "/shared/insights", "/shared/room",
     ]).union(webPaths)

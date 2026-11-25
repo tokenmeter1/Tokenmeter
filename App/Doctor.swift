@@ -12,7 +12,8 @@ struct DoctorFinding: Codable, Equatable, Identifiable {
     /// swap), "clock" (the processor set to save power), "disk" (the disk with the models too hot), "memoryErrors"
     /// (the computer's memory), "network" (much of what is sent has to be sent again), "toolHost" (the agents
     /// wait on an MCP server, with what its machine was doing during the calls), "toolWay" (the calls to an MCP
-    /// server spend their time between two MCP Proxies), "slowTask" (where the slowest agent task lately waited) or
+    /// server spend their time between two MCP Proxies), "slowTask" (where the slowest agent task lately waited),
+    /// "fasterSlower" (a model answers each turn faster but tasks take longer, needing more turns) or
     /// "freezes" (answers through the Engine Proxy go quiet mid-answer, with what lined up with the stalls).
     var kind: String
     /// 1 worth knowing, 2 slowing things down now, 3 serious.
@@ -63,6 +64,8 @@ enum Doctor {
         /// ended in it (`ToolServerStore.lately`).
         var toolWaits: [ToolWait] = []
         var slowTask: SlowTask?
+        /// Alike tasks where the model that answered each turn faster made you wait longer (`TaskCompareSource`).
+        var turnTraps: [TaskCompare.Comparison] = []
         var now = Date()
     }
 
@@ -79,7 +82,7 @@ enum Doctor {
         + "the prompt cache, prompt sizes, each model's speed against its last week, draft models, full contexts, prefill helpers, "
         + "each graphics card's power limit, slot and memory errors, the processor's clock policy, the disk's temperature, "
         + "memory errors, network resends, the MCP servers your agents wait on and the way to them, where the slowest agent task waited, "
-        + "and answers that freeze mid-stream through the Engine Proxy"
+        + "models that answer each turn faster but make tasks slower, and answers that freeze mid-stream through the Engine Proxy"
 
     static func diagnose(_ input: Input) -> [DoctorFinding] {
         var findings: [DoctorFinding] = []
@@ -91,6 +94,7 @@ enum Doctor {
         for server in up { findings += live(server) }
         findings += toolHosts(input.toolWaits)
         findings += slowTask(input.slowTask)
+        findings += turnTraps(input.turnTraps)
         findings += freezes(input)
         findings += history(input, pressed: findings.contains { $0.kind == "thermal" || $0.kind == "memory" || $0.kind == "gpuMemory" || $0.kind == "gpuPower" || $0.kind == "paging" })
         // Most serious first; the order found otherwise.
@@ -254,6 +258,18 @@ enum Doctor {
         var finding = DoctorFinding(id: "slowTask:\(task.agent)", kind: "slowTask", severity: 1, title: title, evidence: evidence, advice: advice, subject: task.agent)
         finding.task = task.link
         return [finding]
+    }
+
+    /// "A faster model made tasks slower": among tasks that started alike, one model answered each turn faster but
+    /// you waited longer, because it needed more turns (or more tools).
+    static func turnTraps(_ comparisons: [TaskCompare.Comparison]) -> [DoctorFinding] {
+        comparisons.prefix(2).map { comparison in
+            DoctorFinding(id: "fasterSlower:\(comparison.b)|\(comparison.a)", kind: "fasterSlower", severity: 1,
+                          title: "A faster model made tasks slower",
+                          evidence: comparison.sentence + " " + (comparison.notes.first ?? ""),
+                          advice: "Compare the two on the Sessions page: look at turns and retries per task. A model that answers each turn faster but needs more of them can be the slower choice for this kind of task.",
+                          subject: comparison.b)
+        }
     }
 
     // MARK: The machine
@@ -735,7 +751,8 @@ final class DoctorStore {
         let lately = ToolServerStore.shared.lately(now: now)
         latest = Doctor.diagnose(Doctor.Input(stats: machine.current, recent: machine.history.recent, minutes: machine.history.samples("day"),
                                               servers: EngineMonitor.shared.servers.map(StatusReport.server),
-                                              rows: Array(rows[first...]), toolWaits: lately.waits, slowTask: lately.slowest, now: now))
+                                              rows: Array(rows[first...]), toolWaits: lately.waits, slowTask: lately.slowest,
+                                              turnTraps: TaskCompareSource.turnTraps(now: now), now: now))
         DoctorLog.shared.note(latest, at: now)
         return latest
     }

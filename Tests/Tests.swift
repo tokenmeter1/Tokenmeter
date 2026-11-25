@@ -122,6 +122,7 @@ enum Tests {
         phaseHistory()
         xRay()
         receipts()
+        taskCompare()
         lab()
         labRemote()
         gpuLoad()

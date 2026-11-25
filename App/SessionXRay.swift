@@ -865,16 +865,22 @@ enum XRay {
         return (running[machine] ?? []).filter { $0.group != group.id && $0.activity.end > first && $0.activity.start < last }.map(\.activity)
     }
 
+    /// Every session active in the last `days`, told as a story (tool places left out).
+    static func stories(replies: [SavedReply], rows: [LoggedRequest], days: Double, now: Date = Date(),
+                        power: (String) -> (Power?, String?) = { _ in (nil, nil) }) -> [Story] {
+        let groups = groups(replies: replies, rows: rows, since: now.addingTimeInterval(-days * 86_400))
+        let running = activities(groups, power: power)
+        return groups.map { group in
+            let (machinePower, name) = power(group.calls.first?.server ?? "")
+            return story(group, power: machinePower, machine: name, others: others(group, name, running))
+        }
+    }
+
     /// The sessions active in the last `days`, newest first.
     static func list(replies: [SavedReply], rows: [LoggedRequest], days: Double, now: Date = Date(),
                      power: (String) -> (Power?, String?) = { _ in (nil, nil) }) -> List {
-        let groups = groups(replies: replies, rows: rows, since: now.addingTimeInterval(-days * 86_400))
-        let running = activities(groups, power: power)
-        let sessions = groups.map { group -> Session in
-            let (machinePower, name) = power(group.calls.first?.server ?? "")
-            return story(group, power: machinePower, machine: name, others: others(group, name, running)).session
-        }
-        .sorted { $0.end > $1.end }
+        let sessions = stories(replies: replies, rows: rows, days: days, now: now, power: power).map(\.session)
+            .sorted { $0.end > $1.end }
         var hint: String?
         if !sessions.contains(where: { $0.source == "agent" }) {
             hint = "Sessions here are guessed from the engine or from quiet time. Connect a coding agent on the Agents page to see tool time, waiting time and tasks as the agent saw them."
