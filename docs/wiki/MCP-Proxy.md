@@ -67,7 +67,7 @@ Where you see it:
 - **Settings › Proxies › MCP Proxy:** the calls that went through each one since Tokenmeter started, the seconds they took and the agent that made the last.
 - **Agents**, **MCP Servers:** the server under its own address, with the agent that used it.
 - **Machine Room:** the calls in the workshop of the machine the server runs on, and a tile on its way while an agent waits.
-- **Sessions** tells each task's wait part by part from the joined calls: before the server, on the way and in the server, with who saw each call ([Where the wait went](Features.md#where-the-wait-went), since 0.8.18). The **Doctor** keeps working from what the agent's reporter sends. In the Machine Room, a call that the reporter and the MCP Proxy (or two MCP Proxies) saw is counted once.
+- **Sessions** tells each task's wait part by part from the joined calls: before the server, on the way and in the server, with who saw each call ([Where the wait went](Features.md#where-the-wait-went), since 0.8.18). The **Doctor** reads the same joined calls: it names the biggest part of the slowest task lately, doesn't blame a server for the time before its calls reached the proxy or on the way to it, and says when the way to the tool host is slow ([Agents and their tools](Features.md#agents-and-their-tools), since 0.8.19). In the Machine Room, a call that the reporter and the MCP Proxy (or two MCP Proxies) saw is counted once.
 
 ## Two proxies, one server
 
@@ -77,5 +77,5 @@ When the server is on another machine of the mesh, put an MCP Proxy in front of 
 
 - An agent's request with a chunked body is refused (411); the MCP clients we know send a length.
 - A wrapped command shows as started by `mcp-wrap` on the Agents page; its own process isn't looked up.
-- The Doctor needs the agent's model requests as well. An agent seen only through the MCP Proxy shows on the Agents page, in the Machine Room, in `tokenmeter tools`, and in Sessions as a session of tool calls only, labelled MCP Proxy.
+- An agent seen only through the MCP Proxy shows on the Agents page, in the Machine Room, in `tokenmeter tools`, in Sessions as a session of tool calls only, labelled MCP Proxy, and in the Doctor's waits on tool hosts. Without its model requests, the Doctor can't say how much of its working time a tool took.
 - Don't press **Time Through the MCP Proxy** while the agent itself is writing its settings file (Claude Code rewrites `~/.claude.json` often): the later write wins. The backup is there if a change is lost.

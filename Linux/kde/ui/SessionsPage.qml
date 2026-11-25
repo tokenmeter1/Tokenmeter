@@ -19,11 +19,26 @@ Flickable {
     property string picked: ""
     property var story: null
 
+    // A task the Doctor linked to ({ session, start, end, number }): its session is picked once the list comes.
+    property var asked: null
+    function ask(link) { asked = link; load() }
+    // The session of `sessions` the linked task falls in: the link's session, its span overlapping the task's.
+    function holding(sessions, link) {
+        var from = new Date(link.start).getTime(), to = new Date(link.end).getTime()
+        var found = sessions.find(function (s) {
+            return s.id.indexOf(link.session + "|") === 0 && new Date(s.start).getTime() <= to + 1000 && new Date(s.end).getTime() >= from - 1000
+        })
+        return found ? found.id : ""
+    }
+
     function load() {
         backend.get("/xray?machine=" + encodeURIComponent(backend.machineScope) + "&days=" + days, function (answer) {
             page.list = answer
             var sessions = answer ? answer.sessions || [] : []
-            if (sessions.length > 0 && !sessions.some(function (s) { return s.id === page.picked })) page.pick(sessions[0].id)
+            var linked = page.asked ? page.holding(sessions, page.asked) : ""
+            page.asked = null
+            if (linked) page.pick(linked)
+            else if (sessions.length > 0 && !sessions.some(function (s) { return s.id === page.picked })) page.pick(sessions[0].id)
             else if (sessions.length === 0) { page.picked = ""; page.story = null }
             else if (page.picked) page.pick(page.picked)
         })

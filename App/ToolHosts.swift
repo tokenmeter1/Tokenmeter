@@ -263,15 +263,24 @@ struct ToolWait: Equatable, Sendable {
     var runs: Int
     var failed: Int
     /// Seconds its calls took, and the seconds the same sessions spent working in the same time (model requests
-    /// and every tool), so the share is of working time, not of time waiting for you.
+    /// and every tool), so the share is of working time, not of time waiting for you. Where MCP Proxies timed a
+    /// call, `seconds` is only what the server can be blamed for: the time before the call reached the proxy is
+    /// `before`, the time between two proxies there and back `way`.
     var seconds: Double
     var working: Double
     /// The host's processor use (0 to 100) and memory pressure (1 normal, 2 elevated, 4 critical) averaged over
     /// the minutes of the calls; nil when that machine's history isn't here.
     var hostCPU: Double?
     var hostPressure: Double?
+    var before = 0.0
+    var way = 0.0
+    /// The server's own time and the calls of agents seen only through an MCP Proxy, not in `seconds` or `runs`.
+    var unreported = 0.0
+    var unreportedRuns = 0
 
     var share: Double { working > 0 ? min(1, seconds / working) : 0 }
+    /// Everything the agents waited on its calls.
+    var whole: Double { seconds + unreported + before + way }
 }
 
 extension MCPTools {
@@ -281,6 +290,9 @@ extension MCPTools {
         /// Each model request's start and end.
         var calls: [(start: Date, end: Date)]
         var tools: [XRay.ToolRun]
+        /// False for an agent seen only through an MCP Proxy: its working time isn't known, so its calls count on
+        /// the way to a server and as `unreported`, but not in a share of working time.
+        var reported = true
     }
 
     /// The waits on each MCP server in the hour before `now`. `samples` gives a machine's one-a-minute history by
@@ -300,12 +312,25 @@ extension MCPTools {
                 guard seconds > 0 else { continue }
                 let key = Key(server: server, kind: place.kind, machine: place.machine)
                 var wait = found[key] ?? ToolWait(server: server, place: place, agents: [], runs: 0, failed: 0, seconds: 0, working: 0)
-                wait.runs += 1
                 if !run.ok { wait.failed += 1 }
-                wait.seconds += seconds
+                // A call's time before it reached the proxy, and on the way between two proxies, is no fault of
+                // the server's: split off in proportion to the part of the call inside the hour.
+                let length = run.seconds
+                let before = length > 0 ? min(1, max(0, run.beforeServer ?? 0) / length) : 0
+                let way = length > 0 ? min(1 - before, max(0, run.onTheWay ?? 0) / length) : 0
+                wait.before += seconds * before
+                wait.way += seconds * way
+                spans[key, default: []].append((max(run.start, from), min(run.end, now)))
+                guard session.reported else {
+                    wait.unreported += seconds * (1 - before - way)
+                    wait.unreportedRuns += 1
+                    found[key] = wait
+                    continue
+                }
+                wait.runs += 1
+                wait.seconds += seconds * (1 - before - way)
                 if !wait.agents.contains(session.agent) { wait.agents.append(session.agent) }
                 found[key] = wait
-                spans[key, default: []].append((max(run.start, from), min(run.end, now)))
                 touched.insert(key)
             }
             for key in touched { found[key]?.working += working }
@@ -380,25 +405,47 @@ final class ToolServerStore {
         return (this, members)
     }
 
-    /// The waits on MCP servers in the sessions of this machine's agents over the last hour, for the Doctor.
-    func waits(now: Date = Date()) -> [ToolWait] {
-        guard !lists.isEmpty else { return [] }
-        let since = now.addingTimeInterval(-2 * 3600)
-        // The replies are kept oldest first: only the last two hours are looked at.
+    /// What this machine's agents waited on over the last hour, for the Doctor: the waits on each MCP server, and
+    /// the slowest task that ended in that hour. An agent with no reporter counts through its MCP Proxy's calls,
+    /// placed by the proxy's route; the far side of a call that went through a second MCP Proxy comes from that
+    /// machine's shared history.
+    func lately(now: Date = Date()) -> (waits: [ToolWait], slowest: Doctor.SlowTask?) {
+        // Long enough before the hour that a task ending in it is whole.
+        let since = now.addingTimeInterval(-3 * 3600)
+        let after = since.timeIntervalSince1970
+        // The replies are kept oldest first: only the last three hours are looked at.
         let every = AgentHistoryStore.shared.replies
         var first = every.count
-        while first > 0, every[first - 1].time >= since.timeIntervalSince1970 { first -= 1 }
-        let replies = Array(every[first...])
-        guard replies.contains(where: { $0.kind == "tool_end" || $0.kind == "tool_call" }) else { return [] }
+        while first > 0, every[first - 1].time >= after { first -= 1 }
+        var replies = Array(every[first...])
+        guard !replies.isEmpty else { return ([], nil) }
+        let fleet = FleetStore.shared
+        for peer in fleet.peers {
+            guard let history = fleet.histories[peer.address] else { continue }
+            let host = peer.report?.host ?? history.host
+            for var reply in history.agents ?? [] where reply.via != nil && reply.time >= after {
+                reply.seenOn = host
+                if let session = reply.session { reply.session = MCPReports.sessionKey(session) }
+                replies.append(reply)
+            }
+        }
+        replies.sort { $0.time < $1.time }
         var sessions: [MCPTools.Work] = []
-        for group in XRay.groups(replies: replies, rows: [], since: since) where group.source == "agent" {
+        var slowest: Doctor.SlowTask?
+        for group in XRay.groups(replies: replies, rows: [], since: since) where group.source == "agent" || group.source == "mcp" {
+            // Another machine's proxy calls that met none of this machine's are that machine's to tell.
+            if group.source == "mcp", !group.tools.contains(where: { $0.clock.isEmpty }) { continue }
             let agentMachine = group.events.compactMap(\.machine).last ?? ""
             let story = XRay.story(group, places: places(agent: group.name, agentMachine: agentMachine))
-            guard story.tools.contains(where: { $0.server != nil }) else { continue }
-            sessions.append(MCPTools.Work(agent: group.name, calls: story.calls.map { ($0.start, $0.end) }, tools: story.tools))
+            if story.tools.contains(where: { $0.server != nil }) {
+                sessions.append(MCPTools.Work(agent: group.name, calls: story.calls.map { ($0.start, $0.end) }, tools: story.tools, reported: group.source == "agent"))
+            }
+            if let task = Doctor.SlowTask.slowest(story, source: group.source, key: group.key, now: now),
+               task.breakdown.seconds > slowest?.breakdown.seconds ?? 0 {
+                slowest = task
+            }
         }
-        let fleet = FleetStore.shared
-        return MCPTools.waits(sessions, now: now) { place in
+        let waits = MCPTools.waits(sessions, now: now) { place in
             switch place.kind {
             case "here": return MachineMonitor.shared.history.samples("hour")
             case "member":
@@ -407,6 +454,7 @@ final class ToolServerStore {
             default: return nil
             }
         }
+        return (waits, slowest)
     }
 
     /// Every list known, this machine's first; with `first`, the lists of the machine at that address before the
@@ -431,7 +479,16 @@ final class ToolServerStore {
     /// sessions are looked at, when it is another one of the mesh.
     func places(agent: String, agentMachine: String, address: String? = nil) -> XRay.ToolPlaces {
         let list = MCPTools.list(for: agent, machine: agentMachine, in: all(first: address))
-        let servers = list?.servers ?? []
+        var servers = list?.servers ?? []
+        // An agent's calls through an MCP Proxy here are named after its route, and placed where the route goes,
+        // whether or not the agent sent its list.
+        if address == nil {
+            let here = FleetStore.ownHostName()
+            for route in MCPProxyStore.shared.routes where !servers.contains(where: { MCPTools.fold($0.name) == MCPTools.fold(route.name) }) {
+                // The route's loopback is this machine's, wherever the agent runs.
+                servers.append(MCPTools.Server(name: route.name, host: MCPTools.loopback(route.host) ? here : route.host, port: route.port))
+            }
+        }
         let home = list?.home ?? address.flatMap { place in FleetStore.shared.peers.first { $0.address == place }?.report?.host } ?? ""
         let names = servers.map(\.name)
         let (this, members) = machines

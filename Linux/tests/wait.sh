@@ -81,4 +81,30 @@ echo "$story" | field 'len([s for s in d["notes"] if "proxy-observed" in s])' | 
 # The proxies' lines make no session of their own.
 curl -sf "$ada/xray?days=1" | field 'sorted(s["source"] for s in d["sessions"])' | grep -q "^\['agent'\]$" || fail "the proxy's call made a session of its own"
 
-echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, from the reporter and two MCP Proxies on two machines: all as expected."
+# The Doctor names the slowest task lately by its biggest part, with the same sentence and a link Sessions finds.
+cat > "$work/slow" <<EOF
+{"v":2,"event":"task_start","agent":"slow-agent","session":"s2","time":$(at 200000)}
+{"v":2,"event":"reply","agent":"slow-agent","session":"s2","time":$(at 40000),"baseUrl":"http://127.0.0.1:8080/v1","model":"m","promptTokens":9000,"outputTokens":900,"durationMs":150000,"stop":"stop"}
+{"v":2,"event":"task_end","agent":"slow-agent","session":"s2","time":$(at 30000),"ok":true}
+EOF
+curl -sf -m 10 $ada/v1/agent-reports --data-binary @"$work/slow" >/dev/null || fail "ada didn't take the slow task"
+finding='[f for f in d.get("doctor") or [] if f["kind"] == "slowTask"]'
+for _ in $(seq 1 30); do
+    got=$(curl -sf -m 5 $ada/status | field "$finding[0][\"title\"]" 2>/dev/null || true)
+    [ "$got" = "A slow task waited mostly on the model" ] && break
+    sleep 2
+done
+[ "$got" = "A slow task waited mostly on the model" ] || fail "the Doctor didn't name the slow task (got: $got)"
+curl -sf $ada/status | field "$finding[0][\"evidence\"]" | grep -q "^This task took 2 min 50 s: model 2 min 30 s, not seen 20 s\. Task 1 of slow-agent's session" \
+    || fail "the finding's sentence isn't the Sessions page's: $(curl -sf $ada/status | field "$finding[0][\"evidence\"]")"
+curl -sf $ada/status | field "$finding[0][\"task\"]" > "$work/link"
+python3 - "$work/link" "$(curl -sf "$ada/xray?days=1")" <<'PY' || fail "the finding's link finds no session"
+import datetime, json, sys
+link = eval(open(sys.argv[1]).read())
+sessions = json.loads(sys.argv[2])["sessions"]
+def at(text): return datetime.datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+held = [s for s in sessions if s["id"].startswith(link["session"] + "|") and at(s["start"]) <= at(link["end"]) + 1 and at(s["end"]) >= at(link["start"]) - 1]
+assert link["session"] == "agent|slow-agent|s2" and link["number"] == 1 and len(held) == 1, (link, [s["id"] for s in sessions])
+PY
+
+echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, from the reporter and two MCP Proxies on two machines, and the Doctor naming the slowest task with a link Sessions finds: all as expected."

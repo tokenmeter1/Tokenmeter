@@ -175,7 +175,7 @@ Always one click away, in the Mac menu bar or the Linux notification area (an ic
 
 ### Agents
 
-The **Agents** page lists the coding agents on this computer, connects one with a button, and shows the ones reporting from a Docker container, a VM or another computer. It also lists the MCP servers your agents use and the machine each runs on, and Sessions splits a session's tool time by server. The Machine Room draws them as a workshop on the machine they run on, and the Doctor says when an agent spends its time waiting on one.
+The **Agents** page lists the coding agents on this computer, connects one with a button, and shows the ones reporting from a Docker container, a VM or another computer. It also lists the MCP servers your agents use and the machine each runs on, and Sessions splits a session's tool time by server. The Machine Room draws them as a workshop on the machine they run on, and the Doctor says when an agent spends its time waiting on one, when the way to it is slow, and where the slowest task lately waited, with a button to open it in Sessions.
 
 ![Agents](docs/images/linux-agents.png)
 

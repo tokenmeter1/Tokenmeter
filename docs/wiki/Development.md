@@ -85,7 +85,7 @@ CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds 
 
 ## Releases
 
-The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.8.18 now). Pushing a tag such as `v0.7.0` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
+The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.8.19 now). Pushing a tag such as `v0.7.0` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
 
 The release also carries the service package for each platform, `tokenmeter-service-<version>-<platform>.tar.gz`, with a `.sha256` beside it: that pair is what the machines of a mesh look for when they [update](Mesh.md#updating-the-machines). To try updates without a release, build a package with a later `APP_VERSION` (`APP_VERSION=0.8.3 scripts/package-service.sh`, after setting the same version in `App/StatusJSON.swift`) and put it in `~/.tokenmeter/updates` of one machine. `TOKENMETER_RELEASES_URL` points a service at another address than GitHub's for the latest release (a file served locally, in GitHub's format).
 

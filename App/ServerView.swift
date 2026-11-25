@@ -920,6 +920,7 @@ private struct DoctorCard: View {
     @AppStorage(CollapsedCards.key, store: Prefs.defaults) private var collapsedCards = ""
     private var folded: Bool { CollapsedCards.contains(collapsedCards, foldKey) }
     @State private var digging = false
+    @AppStorage("historyMachine") private var historyMachine = "all"
 
     private func tint(_ severity: Int) -> Color { severity >= 3 ? Tone.red : severity >= 2 ? Tone.amber : .secondary }
 
@@ -951,6 +952,16 @@ private struct DoctorCard: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
+                    if let link = finding.task {
+                        Button("Open the Task") {
+                            // The task's machine must be in what Sessions shows.
+                            if historyMachine != "all" && historyMachine != machine { historyMachine = machine == "here" ? "here" : "all" }
+                            AppStore.shared.taskAsked = link
+                            AppStore.shared.page = .sessions
+                        }
+                        .controlSize(.small)
+                        .help("The task on the Sessions page: where its wait went, part by part, and each call it made.")
+                    }
                     if finding.lab != nil {
                         Button("Test in Tuning Lab") {
                             TuningLab.shared.asked = finding

@@ -265,7 +265,8 @@ const pages = {
                 </div></div>`).join("");
             const doctor = (page.doctor || []).map((f) => `<div class="card finding s${esc(f.severity)}">
                 <div class="name">${esc(f.title)}</div><div class="small" style="margin-top:4px">${esc(f.evidence)}</div>
-                <div class="muted small" style="margin-top:6px">${esc(f.advice)}</div></div>`).join("");
+                <div class="muted small" style="margin-top:6px">${esc(f.advice)}</div>
+                ${f.task ? `<a class="small" style="display:inline-block;margin-top:6px" href="#/task/${encodeURIComponent(JSON.stringify(f.task))}">Open the task ›</a>` : ""}</div>`).join("");
             const cards = (page.cards || []).map((c) => `<div class="card">
                 <div class="name">${esc(c.name)}</div>
                 ${c.status ? `<div class="small ${c.status.tone ? "tone-" + esc(c.status.tone) : ""}">${esc(c.status.value)}</div>` : ""}
@@ -394,6 +395,27 @@ function waitBlock(task) {
         <div class="wait-parts">${parts}</div>
         <div class="muted small">${esc(wait.watching + (wait.missing ? " " + wait.missing : ""))}</div></div>`;
 }
+
+// A task the Doctor linked to ({ session, start, end, number }): the session it falls in, opened in its place.
+function holding(sessions, link) {
+    const from = new Date(link.start).getTime(), to = new Date(link.end).getTime();
+    const found = sessions.find((s) => s.id.startsWith(link.session + "|") && new Date(s.start).getTime() <= to + 1000 && new Date(s.end).getTime() >= from - 1000);
+    return found ? found.id : "";
+}
+pages.task = {
+    paths: () => ["/xray?days=1"],
+    render([page], arg) {
+        if (!page) return loading();
+        let link = null;
+        try { link = JSON.parse(arg); } catch (error) { link = null; }
+        const id = link ? holding(page.sessions || [], link) : "";
+        if (id) {
+            location.replace(`#/session/${encodeURIComponent(id)}`);
+            return loading();
+        }
+        return `<a class="back" href="#/sessions">‹ Sessions</a><p class="empty">That task's session isn't in the last day's sessions any more.</p>`;
+    },
+};
 
 // One session: its tasks, where the time went, the tools it ran and what happened along the way.
 pages.session = {
@@ -667,13 +689,14 @@ function route() {
     const [name, ...rest] = hash.split("/");
     if (name === "machine" && rest.length) return { page: "machine", arg: decodeURIComponent(rest.join("/")) };
     if (name === "session" && rest.length) return { page: "session", arg: decodeURIComponent(rest.join("/")) };
+    if (name === "task" && rest.length) return { page: "task", arg: decodeURIComponent(rest.join("/")) };
     return { page: pages[name] ? name : "mesh", arg: null };
 }
 
 function show() {
     if (!who) return;
     const { page, arg } = route();
-    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions" }[page] || page));
+    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions" }[page] || page));
     if (feed) feed.stop();
     const spec = pages[page];
     main.innerHTML = loading();
@@ -690,7 +713,7 @@ function show() {
         const stop = feed.stop.bind(feed);
         feed.stop = () => { stop(); spec.unmount(); };
     } else {
-        feed = new Feed(paths, (bodies) => { main.innerHTML = spec.render(own(bodies)); }, key);
+        feed = new Feed(paths, (bodies) => { main.innerHTML = spec.render(own(bodies), arg); }, key);
     }
 }
 
