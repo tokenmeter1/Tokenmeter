@@ -83,6 +83,8 @@ enum XRay {
         var breakdown: Breakdown? = nil
         /// Turns, retries, tokens, bytes and energy, each with its evidence (see TaskReceipt.swift).
         var receipt: Receipt? = nil
+        /// How long your prompt was, in characters, when the agent's reporter said (never the text).
+        var askChars: Int? = nil
         var seconds: Double { max(0, end.timeIntervalSince(start)) }
     }
 
@@ -634,7 +636,7 @@ enum XRay {
             tasks[index].breakdown = breakdown(start: task.start, end: task.end, calls: calls, tools: inside, gaps: gaps,
                                                agent: group.name, source: group.source, reported: toolsReported)
             let receipt = receipt(start: task.start, end: task.end, calls: calls, tools: inside, marks: marks, power: power, machine: machine,
-                                  others: others)
+                                  others: others, ask: task.askChars)
             tasks[index].receipt = receipt
             // Helpers that ran at once share the machine's watts: the task's energy counts each second once.
             if power != nil { tasks[index].energyWh = receipt.energy.first?.wattHours }
@@ -700,6 +702,8 @@ enum XRay {
             var stop: String?
             var error: String?
             var ok: Bool?
+            /// How long your prompt was, in characters, when the reporter said.
+            var ask: Int?
         }
 
         var tasks: [Span] = []
@@ -716,7 +720,7 @@ enum XRay {
                 case "task_start":
                     // A start with no end before it: that task's end isn't known.
                     if let open = openTask { tasks.append(open) }
-                    openTask = Span(start: time)
+                    openTask = Span(start: time, ask: event.askChars)
                 case "task_end":
                     if var open = openTask {
                         open.end = time
@@ -771,7 +775,8 @@ enum XRay {
                     otherSeconds: runs.isEmpty ? innerGaps.filter { $0.kind == "unknown" }.map(\.seconds).reduce(0, +) : 0,
                     prompt: inside.map(\.prompt).reduce(0, +), output: inside.map(\.output).reduce(0, +),
                     energyWh: energies.isEmpty ? nil : energies.reduce(0, +), finished: finished,
-                    retries: marks.filter { $0.kind == "retry" && $0.time >= span.start && $0.time <= end }.count)
+                    retries: marks.filter { $0.kind == "retry" && $0.time >= span.start && $0.time <= end }.count,
+                    askChars: span.ask)
     }
 
     /// Seconds covered by any of `spans`, counting overlaps once, inside `window` when given.

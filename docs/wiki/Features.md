@@ -203,6 +203,8 @@ Since 0.8.25 each task's sentence has a **receipt** under it, one line each, eve
 
 Since 0.8.26 energy is a ledger. This machine keeps its power meter's counts in ten-second buckets (as long as its history, 14 days by default), so a task's energy comes from the seconds it ran rather than minute averages; another machine's still comes from its minute averages, and the line says which. Seconds when another session's requests ran on the same machine are **shared**: the receipt shows them apart and names who they were shared with, and neither task nor session counts them. A machine's energy is never given to two tasks.
 
+Since 0.8.27 the pi, oh-my-pi and Claude Code reporters also send the size of each tool's answer and the length of your prompt, as numbers only (never the text). **Tool bytes** then covers the agent's own tools too (reporter-confirmed), beside what the MCP Proxy measured, and **Tokens** shows how long your prompt was. Reinstall the reporter (Agents page) to get it.
+
 A tool call can be seen by the agent's reporter, by an [MCP Proxy](MCP-Proxy.md) on the agent's machine, and by a second MCP Proxy on the server's machine. They are joined into one call ([how](MCP-Proxy.md#one-call-however-many-saw-it)), and the more of them saw it, the finer its split:
 
 - **Reporter only:** the call's whole time, *reporter-confirmed*. The page says which server's proxy would show more.

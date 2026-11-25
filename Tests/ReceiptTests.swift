@@ -101,6 +101,20 @@ extension Tests {
         equal(again.ticks(from: t0, to: t0.addingTimeInterval(40)).count, 3, "the closed buckets come back from the file")
         try? FileManager.default.removeItem(at: file)
 
+        // The agent's own tools: answer sizes its reporter sent, for calls no proxy saw.
+        var own = XRay.reporterCall(XRay.ToolRun(name: "bash", start: t0.addingTimeInterval(12), end: t0.addingTimeInterval(14), ok: true))
+        own.reporter?.bytesOut = 18_000
+        let sized = XRay.receipt(start: t0, end: t0.addingTimeInterval(50), calls: calls, tools: tools + [own], marks: marks,
+                                 power: nil, machine: nil, ask: 120)
+        equal(sized.reportedBack, 18_000, "the reported answer size")
+        equal(sized.lines.first { $0.key == "bytes" }?.text,
+              "200 B sent, 40.0 KB back in 1 call (proxy-observed); 18.0 KB of answers from 1 call no proxy saw (reporter-confirmed)", "both kinds of bytes")
+        expect(sized.lines.first { $0.key == "tokens" }?.text.hasSuffix("your prompt 120 characters") == true, "the prompt's length")
+        let parsed = AgentReport.parse(Data(#"{"v":2,"event":"tool_end","agent":"pi","session":"s","time":1800000000000,"tool":"read","callId":"c","ok":true,"resultBytes":512}"#.utf8))
+        equal(parsed?.bytesOut, 512, "a reporter's answer size is kept")
+        let asked = AgentReport.parse(Data(#"{"v":2,"event":"task_start","agent":"pi","session":"s","time":1800000000000,"askChars":40}"#.utf8))
+        equal(asked.map { SavedReply($0).askChars } ?? nil, 40, "and the prompt's length, on the saved line")
+
         // A meter from an older Tokenmeter that didn't say.
         equal(XRay.meterLabel(""), "metered parts", "an unknown meter")
         equal(XRay.meterLabel("chip"), "chip (CPU, GPU, Neural Engine)", "a Mac's chip")

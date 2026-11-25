@@ -65,6 +65,17 @@ async function report(event: Record<string, unknown>): Promise<void> {
 	}
 }
 
+/** How big a value is in bytes, written out (a tool's answer): the number only, never sent as text. */
+function size(value: unknown): number | undefined {
+	if (value === undefined || value === null) return undefined;
+	try {
+		const text = typeof value === "string" ? value : JSON.stringify(value);
+		return typeof text === "string" ? Buffer.byteLength(text, "utf8") : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 function count(value: unknown): number {
 	return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
 }
@@ -182,11 +193,19 @@ export default function (pi: any) {
 	}
 
 	// The agent loop starts on your prompt: a task begins.
+	// How long your prompt is (the number of characters only), for the task that starts on it.
+	const asks = new Map<string, number>();
+	pi.on("before_agent_start", (event: any, ctx: any) => {
+		if (typeof event?.prompt === "string") asks.set(sessionOf(ctx), event.prompt.length);
+	});
+
 	pi.on("agent_start", (_event: any, ctx: any) => {
 		const session = sessionOf(ctx);
 		if (openTasks.has(session)) return;
 		openTasks.add(session);
-		void report({ event: "task_start", time: Date.now(), ...common(ctx) });
+		const askChars = asks.get(session);
+		asks.delete(session);
+		void report({ event: "task_start", time: Date.now(), askChars, ...common(ctx) });
 		const cwd = ctx?.cwd || process.cwd();
 		const servers = serversToSend(
 			[join(homedir(), ".omp", "agent", "mcp.json"), join(cwd, ".mcp.json"), join(cwd, ".omp", "mcp.json")],
@@ -223,6 +242,7 @@ export default function (pi: any) {
 			tool: event?.toolName,
 			callId: event?.toolCallId,
 			ok: event?.isError ? false : true,
+			resultBytes: size(event?.result),
 			...common(ctx),
 		});
 	});
@@ -429,6 +449,17 @@ def iso_ms(value):
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
     return int(moment.timestamp() * 1000)
+
+
+def size(value):
+    """How big a tool's answer is in bytes, written out: the number only, never sent as text."""
+    if value is None:
+        return None
+    try:
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        return len(text.encode("utf-8"))
+    except (TypeError, ValueError):
+        return None
 
 
 def report(agent, event):
@@ -729,7 +760,9 @@ class ClaudeCode:
             if event == "UserPromptSubmit":
                 if not state.get("task"):
                     state["task"] = True
-                    report(self.agent, dict(common, event="task_start"))
+                    prompt = data.get("prompt")
+                    report(self.agent, dict(common, event="task_start",
+                                            askChars=len(prompt) if isinstance(prompt, str) else None))
                     send_mcp_servers(self, state, common)
                 self.start(state, common)
             elif event == "PreToolUse":
@@ -737,7 +770,8 @@ class ClaudeCode:
                                         callId=data.get("tool_use_id")))
             elif event in ("PostToolUse", "PostToolUseFailure"):
                 report(self.agent, dict(common, event="tool_end", tool=data.get("tool_name"),
-                                        callId=data.get("tool_use_id"), ok=event == "PostToolUse"))
+                                        callId=data.get("tool_use_id"), ok=event == "PostToolUse",
+                                        resultBytes=size(data.get("tool_response"))))
             elif event == "PostCompact":
                 self.read(state, data.get("transcript_path"), common)
                 report(self.agent, dict(common, event="compaction", stop=data.get("trigger")))
@@ -1777,6 +1811,17 @@ async function report(event: Record<string, unknown>): Promise<void> {
 	}
 }
 
+/** How big a value is in bytes, written out (a tool's answer): the number only, never sent as text. */
+function size(value: unknown): number | undefined {
+	if (value === undefined || value === null) return undefined;
+	try {
+		const text = typeof value === "string" ? value : JSON.stringify(value);
+		return typeof text === "string" ? Buffer.byteLength(text, "utf8") : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 function count(value: unknown): number {
 	return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
 }
@@ -1945,11 +1990,19 @@ export default function (pi: any) {
 	// Around the requests (format 2). Every handler only notes the time and never waits for the report.
 
 	// A run starts on your prompt: a task begins, unless one is already open (a retry or a queued message).
+	// How long your prompt is (the number of characters only), for the task that starts on it.
+	const asks = new Map<string, number>();
+	pi.on("before_agent_start", (event: any, ctx: any) => {
+		if (typeof event?.prompt === "string") asks.set(sessionOf(ctx), event.prompt.length);
+	});
+
 	pi.on("agent_start", (_event: any, ctx: any) => {
 		const session = sessionOf(ctx);
 		if (openTasks.has(session)) return;
 		openTasks.set(session, undefined);
-		void report({ event: "task_start", time: Date.now(), ...common(ctx) });
+		const askChars = asks.get(session);
+		asks.delete(session);
+		void report({ event: "task_start", time: Date.now(), askChars, ...common(ctx) });
 		const cwd = ctx?.cwd || process.cwd();
 		const servers = serversToSend([join(homedir(), ".pi", "agent", "mcp.json"), join(cwd, ".pi", "mcp.json")], ["mcpServers", "servers"]);
 		if (servers) void report({ event: "mcp_servers", time: Date.now(), session, servers });
@@ -1982,6 +2035,7 @@ export default function (pi: any) {
 			tool: event?.toolName,
 			callId: event?.toolCallId,
 			ok: event?.isError ? false : true,
+			resultBytes: size(event?.result),
 			...common(ctx),
 		});
 	});

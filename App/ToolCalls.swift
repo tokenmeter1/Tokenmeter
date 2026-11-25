@@ -68,6 +68,8 @@ enum ToolCalls {
         var reporterConfirmed: Bool { reporter != nil }
         var bytesIn: Int? { near?.bytesIn ?? far?.bytesIn }
         var bytesOut: Int? { near?.bytesOut ?? far?.bytesOut }
+        /// The answer's size as the agent's own reporter said, for a call no proxy saw.
+        var reportedBytes: Int? { proxyObserved ? nil : reporter?.bytesOut }
         var seconds: Double? { end.map { max(0, $0 - start) } }
         /// What the agent waited, as its reporter clocked it.
         var waited: Double? { reporter?.seconds }

@@ -63,6 +63,9 @@ extension XRay {
         var bytesSent: Int
         var bytesBack: Int
         var bytesCalls: Int
+        /// Answer sizes the agent's own reporter sent for calls no proxy saw (its own tools), and how many.
+        var reportedBack: Int = 0
+        var reportedCalls: Int = 0
         var energy: [Energy]
         var lines: [Line]
     }
@@ -81,7 +84,7 @@ extension XRay {
     /// The receipt of the task from `start` to `end`: `calls` are the session's model requests, `tools` the joined
     /// tool calls inside the task, `marks` the session's marks.
     static func receipt(start: Date, end: Date, calls: [Call], tools: [ToolCalls.Call], marks: [Mark],
-                        power: Power?, machine: String?, others: [Receipt.Activity] = []) -> Receipt {
+                        power: Power?, machine: String?, others: [Receipt.Activity] = [], ask: Int? = nil) -> Receipt {
         let from = start.addingTimeInterval(-1), to = end.addingTimeInterval(1)
         let inside = calls.filter { $0.end >= from && $0.start <= to }.sorted { $0.start < $1.start }
         let timed = inside.filter { $0.evidence != .unknown && $0.end > $0.start }
@@ -122,6 +125,8 @@ extension XRay {
         // Bytes the MCP Proxy saw.
         let measured = ordered.filter { $0.bytesIn != nil || $0.bytesOut != nil }
         let sent = measured.compactMap(\.bytesIn).reduce(0, +), back = measured.compactMap(\.bytesOut).reduce(0, +)
+        let reportedSizes = ordered.filter { $0.reportedBytes != nil }
+        let reportedBack = reportedSizes.compactMap(\.reportedBytes).reduce(0, +)
 
         // Energy over the time the model ran, overlaps once.
         var energy: [Receipt.Energy] = []
@@ -169,14 +174,20 @@ extension XRay {
             var text = "\(tokens(read)) read"
             if read > 0, cached > 0 { text += " (\(Int((Double(cached) / Double(read) * 100).rounded()))% cached)" }
             text += ", \(tokens(written)) written; context \(tokens(inside.first?.prompt ?? 0)) to \(tokens((inside.last?.prompt ?? 0) + (inside.last?.output ?? 0)))"
+            if let ask { text += "; your prompt \(ask) characters" }
             add("tokens", "Tokens", text, [])
         }
         if toolAnswers > 0 {
             add("toolAnswers", "Tool answers", "about \(tokens(toolAnswers)) tokens added to the context (inferred)", answerLines)
         }
-        if !measured.isEmpty {
-            add("bytes", "Tool bytes", "\(bytes(sent)) sent, \(bytes(back)) back in \(count(measured.count, "call")) (proxy-observed)",
-                measured.map(toolLine))
+        if !measured.isEmpty || !reportedSizes.isEmpty {
+            var parts: [String] = []
+            if !measured.isEmpty { parts.append("\(bytes(sent)) sent, \(bytes(back)) back in \(count(measured.count, "call")) (proxy-observed)") }
+            if !reportedSizes.isEmpty {
+                parts.append("\(bytes(reportedBack)) of answers from \(count(reportedSizes.count, "call")) no proxy saw (reporter-confirmed)")
+            }
+            add("bytes", "Tool bytes", parts.joined(separator: "; "),
+                measured.map(toolLine) + reportedSizes.map { "\(DigDeeper.clock(date($0.start))) \($0.tool): answer \(bytes($0.reportedBytes ?? 0)), as the agent said" })
         }
         for line in energy {
             let name = line.machine.isEmpty ? "This machine" : line.machine
@@ -198,7 +209,7 @@ extension XRay {
                        alongsideSeconds: alongside, read: read, cached: cached, written: written,
                        contextStart: inside.first?.prompt ?? 0, contextEnd: (inside.last?.prompt ?? 0) + (inside.last?.output ?? 0),
                        toolAnswerTokens: toolAnswers, bytesSent: sent, bytesBack: back, bytesCalls: measured.count,
-                       energy: energy, lines: lines)
+                       reportedBack: reportedBack, reportedCalls: reportedSizes.count, energy: energy, lines: lines)
     }
 
     /// Energy of `spans` split by what else ran on the machine: seconds when only these ran are their own; seconds

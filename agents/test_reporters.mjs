@@ -220,6 +220,26 @@ test("oh-my-pi: a streamed reply's longest quiet stretch goes with it", async ()
   assert.ok(reply.gapAtMs >= 0 && reply.gapAtMs < 1000, "and when it began");
 });
 
+test("pi and oh-my-pi: your prompt's length and a tool answer's size, as numbers only", async () => {
+  for (const [name, module, file] of [["pi", pi, "pi.jsonl"], ["omp", omp, "oh-my-pi.jsonl"]]) {
+    const handlers = {};
+    module.default({ on: (event, handler) => (handlers[event] = handler) });
+    const ctx = { cwd: "/p", sessionManager: { getSessionId: () => "ask-" + name }, model: { provider: "local", id: "m", baseUrl: "http://127.0.0.1:1234/v1" } };
+    handlers.before_agent_start({ prompt: "Fix the failing test in parser.ts" }, ctx);
+    handlers.agent_start({}, ctx);
+    handlers.tool_execution_start({ toolName: "read", toolCallId: "r1" }, ctx);
+    handlers.tool_execution_end({ toolName: "read", toolCallId: "r1", result: { content: [{ type: "text", text: "x".repeat(5000) }] } }, ctx);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const lines = readFileSync(join(folder, file), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((line) => line.session === "ask-" + name);
+    const start = lines.find((line) => line.event === "task_start");
+    assert.equal(start.askChars, 33, name + ": the prompt's length");
+    assert.ok(!JSON.stringify(lines).includes("parser.ts"), name + ": never the prompt itself");
+    const end = lines.find((line) => line.event === "tool_end");
+    assert.ok(end.resultBytes > 5000 && end.resultBytes < 5100, name + ": the answer's size");
+    assert.ok(!JSON.stringify(end).includes("xxxx"), name + ": never the answer itself");
+  }
+});
+
 test("MCP servers: only a name and a host and port, or a program's name, leave the settings", async () => {
   const { writeFileSync } = await import("node:fs");
   const folder = mkdtempSync(join(tmpdir(), "tokenmeter-mcp-"));

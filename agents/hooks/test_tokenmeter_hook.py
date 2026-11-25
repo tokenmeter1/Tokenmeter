@@ -85,6 +85,9 @@ class Hooks(unittest.TestCase):
         self.assertEqual([line["event"] for line in lines],
                          ["task_start", "tool_start", "tool_end", "reply", "start", "reply", "task_end"])
         self.assertNotIn("secret", json.dumps(lines), "no prompt is written")
+        self.assertEqual(lines[0]["askChars"], 13, "only the prompt's length")
+        self.assertEqual(lines[2]["resultBytes"], 5, "and the size of the tool's answer, not the answer")
+        self.assertNotIn("files", json.dumps(lines[2]))
         first, second = lines[3], lines[5]
         self.assertEqual(first["baseUrl"], "http://127.0.0.1:8080")
         self.assertEqual(first["promptTokens"], 4312)

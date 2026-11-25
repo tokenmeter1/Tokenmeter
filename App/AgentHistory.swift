@@ -45,6 +45,8 @@ struct SavedReply: Codable, Equatable {
     var via: String?
     var bytesIn: Int?
     var bytesOut: Int?
+    /// On a "task_start": how long your prompt was, in characters (the number only).
+    var askChars: Int?
     /// A proxy's call: its JSON-RPC id. See `ToolCalls`.
     var rpc: String?
     /// Set when read from another machine's shared history: that machine's name, whose clock the times are on.
@@ -56,7 +58,7 @@ struct SavedReply: Codable, Equatable {
              cached = "k", output = "o", durationMs = "d", ttftMs = "ft", stop = "st", error = "er", kind = "ev",
              tool = "tl", callId = "ci", ok, attempt = "at", tokensBefore = "tb", tokensAfter = "ta",
              machine = "mc", via = "vi", bytesIn = "bi", bytesOut = "bo", rpc = "rp", seenOn = "on",
-             longestGapMs = "lg", gapAtMs = "lga"
+             longestGapMs = "lg", gapAtMs = "lga", askChars = "ac"
     }
 
     var isReply: Bool { kind == nil }
@@ -104,6 +106,7 @@ struct SavedReply: Codable, Equatable {
             if via != nil, let raw = session { session = MCPReports.sessionKey(raw) }
             bytesIn = report.bytesIn
             bytesOut = report.bytesOut
+            askChars = report.askChars
             rpc = report.rpc.isEmpty ? nil : report.rpc
         }
     }
