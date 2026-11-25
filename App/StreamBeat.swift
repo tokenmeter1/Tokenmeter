@@ -37,11 +37,15 @@ struct StreamBeat: Codable, Equatable {
     var medianGapMs: Double?
     /// The longest wait for the client to take bytes we handed it, in ms.
     var sendLagMs: Double?
+    /// Of the pieces, those that carried thinking and those that carried a tool call (the rest were answer text).
+    var thinkingChunks: Int? = nil
+    var toolChunks: Int? = nil
 
     enum CodingKeys: String, CodingKey {
         case end = "e", finish = "f", streamed = "s", headMs = "h", firstContentMs = "fc", firstAnswerMs = "fa",
              lastContentMs = "lc", chunks = "n", longestGapMs = "g", gapAtMs = "ga", gapPhase = "gp", stalls = "st",
-             stalledMs = "sm", top = "t", medianGapMs = "md", sendLagMs = "sl"
+             stalledMs = "sm", top = "t", medianGapMs = "md", sendLagMs = "sl",
+             thinkingChunks = "nt", toolChunks = "nx"
     }
 
     /// A quiet stretch is a stall when it is longer than 2 s and ten times the stream's usual time between pieces,
@@ -97,6 +101,8 @@ struct StreamBeatClock {
     private var lastContent: Date?
     private var lastPhase: Phase?
     private var chunks = 0
+    private var thinkingChunks = 0
+    private var toolChunks = 0
     /// Gaps between pieces by size, in buckets a quarter of a power of two wide from 1 ms: the median without
     /// keeping every gap.
     private var buckets = [Int](repeating: 0, count: 96)
@@ -125,6 +131,8 @@ struct StreamBeatClock {
         if firstAnswer == nil, answer + tool > 0 { firstAnswer = time }
         lastContent = time
         chunks += count
+        thinkingChunks += thinking
+        toolChunks += tool
         lastPhase = tool > 0 ? .tool : answer > 0 ? .answer : .thinking
     }
 
@@ -166,7 +174,8 @@ struct StreamBeatClock {
                           longestGapMs: top.map { $0.length.rounded() }, gapAtMs: top.map { $0.at.rounded() }, gapPhase: top?.phase?.rawValue,
                           stalls: stalls.count, stalledMs: stalls.map(\.length).reduce(0, +),
                           top: sorted.prefix(5).map { [($0.at).rounded(), ($0.length).rounded()] },
-                          medianGapMs: median.map { ($0 * 10).rounded() / 10 }, sendLagMs: lagMs >= 1 ? lagMs.rounded() : nil)
+                          medianGapMs: median.map { ($0 * 10).rounded() / 10 }, sendLagMs: lagMs >= 1 ? lagMs.rounded() : nil,
+                          thinkingChunks: chunks > 0 ? thinkingChunks : nil, toolChunks: chunks > 0 ? toolChunks : nil)
     }
 }
 

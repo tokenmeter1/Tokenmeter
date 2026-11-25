@@ -304,6 +304,7 @@ export default function (pi: any) {
 			promptTokens: count(usage.input) + cached + count(usage.cacheWrite),
 			cachedTokens: cached,
 			outputTokens: count(usage.output),
+			cacheWriteTokens: count(usage.cacheWrite) || undefined,
 			durationMs: count(message.duration) || undefined,
 			ttftMs: count(message.ttft) || undefined,
 			// The longest quiet stretch between two streamed pieces, as this agent saw it, and when it began.

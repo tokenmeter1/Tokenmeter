@@ -49,6 +49,7 @@ test("OpenCode: a step becomes a start and a reply on the server its request wen
     { prompt: reply.promptTokens, cached: reply.cachedTokens, output: reply.outputTokens, duration: reply.durationMs, ttft: reply.ttftMs },
     { prompt: 160, cached: 50, output: 25, duration: 2000, ttft: 300 },
   );
+  assert.deepEqual({ reasoning: reply.reasoningTokens, written: reply.cacheWriteTokens }, { reasoning: 5, written: 10 });
   assert.equal(reply.project, "/work");
   assert.deepEqual(of("tool_end")[0], { event: "tool_end", time: T + 3500, tool: "bash", callId: "c1", ok: false, session: "s1", project: "/work" });
   assert.equal(of("task_end")[0].ok, true);

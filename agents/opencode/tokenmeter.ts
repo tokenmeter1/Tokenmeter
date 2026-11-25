@@ -242,6 +242,8 @@ export function reporter(project: string | undefined, send: (event: Record<strin
             promptTokens: count(tokens.input) + cached + count(tokens.cache?.write),
             cachedTokens: cached,
             outputTokens: count(tokens.output) + count(tokens.reasoning),
+            reasoningTokens: count(tokens.reasoning) || undefined,
+            cacheWriteTokens: count(tokens.cache?.write) || undefined,
             durationMs: time > step.started ? time - step.started : undefined,
             ttftMs: step.first && step.first > step.started ? step.first - step.started : undefined,
             stop: failed ? "error" : data.finish,

@@ -42,6 +42,13 @@ enum XRay {
         /// The longest quiet stretch the agent itself saw between pieces, and when it began, in ms (reporter-confirmed).
         var clientGapMs: Double?
         var clientGapAtMs: Double?
+        /// Of the output, the tokens spent thinking, and prompt tokens written into the cache, where said.
+        var reasoning: Int? = nil
+        var cacheWritten: Int? = nil
+        /// Share of drafted tokens the model accepted (speculative decoding), where the engine says.
+        var acceptance: Double? = nil
+        /// Who told us of it: "reporter" (the agent), "proxy" (the Engine Proxy) or "engine" (the engine's own log).
+        var witness: String? = nil
         /// The tool calls it asked for, by the agent's call id, when its reporter said; and whether a subagent sent it.
         var toolCalls: [String]? = nil
         var subagent: Bool? = nil
@@ -86,6 +93,8 @@ enum XRay {
         var breakdown: Breakdown? = nil
         /// Turns, retries, tokens, bytes and energy, each with its evidence (see TaskReceipt.swift).
         var receipt: Receipt? = nil
+        /// Where its tokens went (see TokenFlow.swift).
+        var tokens: TokenFlow? = nil
         /// How long your prompt was, in characters, when the agent's reporter said (never the text).
         var askChars: Int? = nil
         var seconds: Double { max(0, end.timeIntervalSince(start)) }
@@ -264,7 +273,8 @@ enum XRay {
         return Call(start: end.addingTimeInterval(-(seconds ?? 0)), end: end, model: reply.model, server: reply.server,
                     prompt: reply.prompt, cached: reply.cached, output: reply.output, firstToken: reply.ttftMs.map { $0 / 1000 },
                     stop: reply.stop, error: reply.error, evidence: seconds == nil ? .unknown : .timed,
-                    clientGapMs: reply.longestGapMs, clientGapAtMs: reply.gapAtMs, toolCalls: reply.toolCalls,
+                    clientGapMs: reply.longestGapMs, clientGapAtMs: reply.gapAtMs, reasoning: reply.reasoning,
+                    cacheWritten: reply.cacheWritten, witness: "reporter", toolCalls: reply.toolCalls,
                     subagent: reply.subagent)
     }
 
@@ -274,7 +284,8 @@ enum XRay {
         return Call(start: row.date.addingTimeInterval(-(seconds ?? 0)), end: row.date, model: row.model, server: row.server,
                     prompt: row.prompt, cached: row.cached, output: row.output, firstToken: row.firstToken,
                     stop: row.finish ?? row.stream?.finish, error: nil, evidence: seconds == nil ? .unknown : trace.total.evidence,
-                    stream: row.stream)
+                    stream: row.stream, reasoning: row.reasoning, cacheWritten: row.cacheWritten, acceptance: row.acceptance,
+                    witness: row.outsideBy == "proxy" || row.stream != nil ? "proxy" : "engine")
     }
 
     /// The agent's replies with the Engine Proxy's heartbeat of the same request: the proxy's row that finished
@@ -306,6 +317,8 @@ enum XRay {
             if let best {
                 used.insert(best.index)
                 result[index].stream = beats[best.index].stream
+                if result[index].reasoning == nil { result[index].reasoning = beats[best.index].reasoning }
+                if result[index].acceptance == nil { result[index].acceptance = beats[best.index].acceptance }
             }
         }
         return result
@@ -657,6 +670,7 @@ enum XRay {
             let receipt = receipt(start: task.start, end: task.end, calls: calls, tools: inside, marks: marks, power: power, machine: machine,
                                   others: others, ask: task.askChars)
             tasks[index].receipt = receipt
+            tasks[index].tokens = tokenFlow(start: task.start, end: task.end, calls: calls, ask: task.askChars)
             // Helpers that ran at once share the machine's watts: the task's energy counts each second once.
             if power != nil { tasks[index].energyWh = receipt.energy.first?.wattHours }
         }

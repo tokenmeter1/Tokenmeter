@@ -50,12 +50,16 @@ struct LoggedRequest: Codable, Equatable {
     var outsideTotalMs: Double?
     /// The answer's heartbeat as the Engine Proxy saw it pass: first content, quiet stretches, how it ended.
     var stream: StreamBeat?
+    /// Of the output, the tokens spent thinking, and prompt tokens written into the cache, where the answer says.
+    var reasoning: Int?
+    var cacheWritten: Int?
 
     enum CodingKeys: String, CodingKey {
         case time = "t", server = "s", engine = "e", model = "m", client = "c", requests = "n", prompt = "p",
              cached = "k", output = "o", prefillMs = "pf", decodeMs = "dc", firstTokenMs = "ft",
              tokensPerSecond = "tps", finish = "f", acceptance = "a", toolCalls = "tc", perRequest = "pr", totalMs = "tt",
-             queueMs = "q", loadMs = "ld", session = "ss", outsideBy = "ob", outsideFirstTokenMs = "oft", outsideTotalMs = "ot", stream = "sb"
+             queueMs = "q", loadMs = "ld", session = "ss", outsideBy = "ob", outsideFirstTokenMs = "oft", outsideTotalMs = "ot", stream = "sb",
+             reasoning = "rs", cacheWritten = "cw"
     }
 
     /// A row for requests an engine reported as totals.
@@ -249,6 +253,8 @@ final class RequestLogStore: ObservableObject {
                 if rows[index].client == nil, timing.by != "proxy" { rows[index].client = timing.by }
                 if rows[index].session == nil { rows[index].session = timing.session }
                 if let beat = timing.stream { rows[index].stream = beat }
+                if rows[index].reasoning == nil { rows[index].reasoning = timing.reasoning }
+                if rows[index].cacheWritten == nil { rows[index].cacheWritten = timing.cacheWritten }
                 if let unsavedIndex = unsaved.lastIndex(where: { timing.sameRequest(as: $0) }) { unsaved[unsavedIndex] = rows[index] }
                 continue
             }

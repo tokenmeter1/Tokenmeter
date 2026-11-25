@@ -203,4 +203,34 @@ for _ in $(seq 1 40); do
 done
 [ "$got" = "['A faster model made tasks slower']" ] || fail "the Doctor didn't name the faster model that made tasks slower (got: $got)"
 
-echo "Where the wait went: a slow task traced step by step (the tool under the step that asked for it, the time not seen as its own row), told as the model, the server, the way there and back, before the server and not seen, a large answer told apart from a slow tool, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes) also through the MCP server, alike tasks compared by model with the Doctor naming the faster model that made tasks slower, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
+# Where the tokens went: the third call found nothing cached though the second had sent 9,000 of its tokens, so the
+# model read them again, about 9 s of its 9.6 s wait for the first token. The flow adds up both ways and says so.
+# Only the second reply said how much was thinking; the others' output stays unsplit.
+cat > "$work/cache" <<EOF
+{"v":2,"event":"task_start","agent":"cache-agent","session":"s4","time":$(at 300000),"askChars":800}
+{"v":2,"event":"reply","agent":"cache-agent","session":"s4","time":$(at 280000),"baseUrl":"http://127.0.0.1:8080/v1","model":"m","promptTokens":8000,"cachedTokens":0,"outputTokens":200,"durationMs":10000,"ttftMs":8000,"stop":"toolUse"}
+{"v":2,"event":"reply","agent":"cache-agent","session":"s4","time":$(at 260000),"baseUrl":"http://127.0.0.1:8080/v1","model":"m","promptTokens":9000,"cachedTokens":8000,"outputTokens":100,"reasoningTokens":40,"durationMs":3000,"ttftMs":1000,"stop":"toolUse"}
+{"v":2,"event":"reply","agent":"cache-agent","session":"s4","time":$(at 240000),"baseUrl":"http://127.0.0.1:8080/v1","model":"m","promptTokens":9600,"cachedTokens":0,"outputTokens":100,"durationMs":12000,"ttftMs":9600,"stop":"stop"}
+{"v":2,"event":"task_end","agent":"cache-agent","session":"s4","time":$(at 238000),"ok":true}
+EOF
+curl -sf -m 10 $ada/v1/agent-reports --data-binary @"$work/cache" >/dev/null || fail "ada didn't take the cache task"
+cache_id() { curl -sf "$ada/xray?days=1" | field '[s["id"] for s in d["sessions"] if s["name"] == "cache-agent"][0]'; }
+want="Read 26.6k tokens, wrote 400; 30% came from the cache. 9.0k were read again because the cache was lost before call 3, about 9.0 s of reading."
+for _ in $(seq 1 30); do
+    got=$(curl -sf -G "$ada/xray/tokens" --data-urlencode "id=$(cache_id 2>/dev/null)" -d task=1 | field 'd["sentence"]' 2>/dev/null || true)
+    [ "$got" = "$want" ] && break
+    sleep 2
+done
+[ "$got" = "$want" ] || fail "where the tokens went (got: $got)"
+flow=$(curl -sf -G "$ada/xray/tokens" --data-urlencode "id=$(cache_id)" -d task=1)
+echo "$flow" | field '[(b["key"], b["tokens"]) for b in d["inputs"]]' | grep -q "^\[('start', 7800), ('ask', 200), ('turns', 17300), ('tools', 1300)\]$" \
+    || fail "what went in: $(echo "$flow" | field 'd["inputs"]')"
+echo "$flow" | field 'sum(b["tokens"] for b in d["inputs"]) == sum(b["tokens"] for b in d["reads"]) == d["read"] == 26600' | grep -q "^True$" || fail "the flow doesn't add up"
+echo "$flow" | field '[(b["key"], b["witness"], b["estimated"]) for b in d["reads"] if b["key"] == "lost"]' \
+    | grep -q "^\[('lost', 'reporter-confirmed', True)\]$" || fail "the loss isn't labelled"
+echo "$flow" | field '[(b["key"], b["tokens"]) for b in d["outputs"]]' | grep -q "^\[('thinking', 40), ('tool', 60), ('written', 300)\]$" \
+    || fail "what came out: $(echo "$flow" | field 'd["outputs"]')"
+curl -sf -G "$ada/xray/session" --data-urlencode "id=$(cache_id)" | field 'd["tasks"][0]["tokens"]["sentence"]' | grep -q "^Read 26.6k tokens" \
+    || fail "the task in Sessions carries no token flow"
+
+echo "Where the wait went: a slow task traced step by step (the tool under the step that asked for it, the time not seen as its own row), told as the model, the server, the way there and back, before the server and not seen, a large answer told apart from a slow tool, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes) also through the MCP server, alike tasks compared by model with the Doctor naming the faster model that made tasks slower, where the tokens went with the cache lost between turns, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
