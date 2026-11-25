@@ -150,7 +150,7 @@ final class StatusEndpoint {
     nonisolated static let feedSlowEvery: TimeInterval = 10
     /// The paths answered anew at every sample: what the Monitor, the Machine Room and the charts show live.
     nonisolated static let feedLivePaths: Set<String> = [
-        "/status", "/monitor", "/servers", "/gpu", "/room/campus", "/agents",
+        "/status", "/monitor", "/servers", "/gpu", "/room/campus", "/agents", "/agents/live",
         ServiceMirror.path + "monitor", ServiceMirror.path + "machine", ServiceMirror.path + "campus",
         ServiceMirror.path + "activity", ServiceMirror.path + "reports", ServiceMirror.path + "requests",
         ServiceMirror.path + "ledger",
@@ -450,6 +450,8 @@ extension TokenmeterService {
         }
 
         endpoint.route("GET", "/agents") { _ in json(AgentsAnswer()) }
+        // What coding agents are running now: tool calls and model requests, each tool late past its usual time.
+        endpoint.route("GET", "/agents/live") { _ in json(AgentLiveSource.answer()) }
         // Connect an Agent: the model's address from where the agent runs, and the live checks.
         // ?agent=<id>&place=<here|docker|remote>&server=<id>&opened=<seconds since 1970>
         endpoint.route("GET", "/agents/connect") { request in

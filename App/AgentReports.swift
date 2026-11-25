@@ -376,6 +376,7 @@ final class AgentReportStore: ObservableObject {
             nextID += 1
             let age = now.timeIntervalSince(report.time)
             ElsewhereStore.shared.note(report)
+            AgentLiveStore.shared.note(report, now: now)
             switch report.event {
             case .hello:
                 continue

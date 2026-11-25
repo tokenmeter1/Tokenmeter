@@ -18,6 +18,7 @@ let sources = [
     "App/AgentInstaller.swift",
     "App/AgentReporterSources.swift",
     "App/AgentReports.swift",
+    "App/AgentLive.swift",
     "App/AlertRules.swift",
     "App/Alerts.swift",
     "App/CampusGuide.swift",

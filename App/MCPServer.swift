@@ -46,7 +46,7 @@ enum MCP {
                  ["event": ["type": "string", "enum": ["start", "end"]], "ok": ["type": "boolean"],
                   "project": ["type": "string", "description": "Working folder"]],
                  required: ["event"], readOnly: false),
-            tool("tool_stats", "Tool calls this week: success, median, p90, retries, tokens back.",
+            tool("tool_stats", "Tools this week: success, p90, retries, tokens back.",
                  ["tool": ["type": "string", "description": "Part of a tool's name"]]),
             tool("insights", "What Tokenmeter noticed: drifts from normal, forecasts and recent changes, with evidence.",
                  ["server": server]),
