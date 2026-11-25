@@ -146,7 +146,7 @@ QtObject {
     }
     // A drill's page asks the drill's routes for what it would ask the service: "/room/campus?at=…" becomes
     // "/drill/room/campus?drill=queue&at=…". Every other path is left as it is.
-    readonly property var drillPaths: ["/room/campus", "/xray", "/xray/session"]
+    readonly property var drillPaths: ["/room/campus", "/xray", "/xray/session", "/xray/trace"]
     function drillPath(path) {
         if (!backend.drill) return path
         var mark = path.indexOf("?"), bare = mark < 0 ? path : path.slice(0, mark), query = mark < 0 ? "" : path.slice(mark + 1)

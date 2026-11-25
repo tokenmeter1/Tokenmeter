@@ -36,6 +36,15 @@ extension TokenmeterService {
             guard let story = Drills.story(pack) else { return .text("The drill's session can't be told.\n", code: 500) }
             return drillEncoded(DrillStory(story: story, drill: Drills.brief(pack)))
         }
+        // One task of the drill's session as its agent loop (as GET /xray/trace gives it).
+        endpoint.route("GET", "/drill/xray/trace") { request in
+            guard let pack = Drills.pack(request.value("drill")) else { return noDrill }
+            guard let story = Drills.story(pack), let number = request.value("task").flatMap(Int.init),
+                  let trace = XRay.trace(story, task: number) else {
+                return .text("The drill's session has no task with that number.\n", code: 404)
+            }
+            return drillEncoded(trace)
+        }
         // The answer, once a verdict is given (`verdict`: model, tool or unseen) with the figure pinned (`pin`).
         endpoint.route("GET", "/drill/reveal") { request in
             guard let pack = Drills.pack(request.value("drill")) else { return noDrill }

@@ -5,7 +5,11 @@ import SwiftUI
 /// the KDE app's card and the web dashboard's.
 struct WaitBreakdownCard: View {
     let tasks: [XRay.Task]
+    /// The session the tasks are of, for each task's trace.
+    var story: XRay.Story? = nil
     @State private var open: String?
+    /// The tasks whose trace is open, by number.
+    @State private var traces: Set<Int> = []
     /// During one of Gizmo's incident drills a click on a part also pins it as the evidence.
     @ObservedObject private var drill = DrillMode.shared
     @State private var all = false
@@ -61,7 +65,23 @@ struct WaitBreakdownCard: View {
             Text(watching(wait)).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let part = wait.parts.first(where: { open == key(task, $0) }) { evidence(part) }
             if let receipt = task.receipt { receiptLines(task, receipt) }
+            if story != nil { traceToggle(task) }
+            if traces.contains(task.id), let story, let trace = XRay.trace(story, task: task.id) {
+                AgentTraceView(trace: trace)
+            }
         }
+    }
+
+    /// Opens the task as its agent loop ran it: steps, the tools each asked for, subagents, the time not seen.
+    private func traceToggle(_ task: XRay.Task) -> some View {
+        let shown = traces.contains(task.id)
+        return Text((shown ? "▾ " : "› ") + "Trace")
+            .font(.sized(.callout)).bold()
+            .foregroundStyle(Tone.blue)
+            .contentShape(Rectangle())
+            .onTapGesture { if shown { traces.remove(task.id) } else { traces.insert(task.id) } }
+            .accessibilityIdentifier("traceToggle_\(task.id)")
+            .padding(.top, 4)
     }
 
     // MARK: The receipt

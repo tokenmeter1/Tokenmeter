@@ -187,6 +187,30 @@ body.offline #app { padding-top: 38px; }
 .w-model { background: var(--violet); } .w-server { background: var(--blue); } .w-transfer { background: #22d3ee; } .w-way { background: #a6dbff; }
 .w-before { background: var(--amber); } .w-proxy { background: #c9b8ff; } .w-reporter { background: #93a0ba; }
 .w-inferred { background: #2f668c; } .w-unseen { background: #465066; }
+/* A task's trace: one row per step, tool or stretch not seen, a bar each on one time axis. */
+.trace { border-top: 1px solid var(--line); padding-top: 6px; }
+.trace > summary { cursor: pointer; color: var(--blue); font-weight: 600; font-size: 13px; list-style: none; }
+.trace > summary::-webkit-details-marker { display: none; }
+.trace > summary::before { content: "› "; } .trace[open] > summary::before { content: "▾ "; }
+.trace-order { margin-top: 8px; }
+.trace-axis, .trace-row > summary { display: grid; grid-template-columns: minmax(0, 46%) 1fr; align-items: center; }
+.trace-axis { font-size: 11px; color: var(--faint); height: 16px; margin-top: 6px; }
+.trace-axis .trace-lane span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.trace-row > summary { cursor: pointer; list-style: none; min-height: 26px; border-radius: 4px; }
+.trace-row > summary::-webkit-details-marker { display: none; }
+.trace-row > summary:hover, .trace-row[open] > summary { background: rgba(232, 237, 247, 0.05); }
+.trace-label { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.trace-label .muted { font-size: 11.5px; }
+.trace-lane { position: relative; height: 26px; display: block; margin-right: 54px; }
+.trace-bar { position: absolute; top: 7px; height: 12px; display: flex; border-radius: 2px; overflow: hidden; min-width: 2px; }
+.trace-bar i { display: block; height: 100%; } .trace-bar.faded { opacity: 0.4; }
+.trace-time { position: absolute; top: 6px; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.t-first { background: #5b48a8; } .t-failed { background: var(--red); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: var(--blue); }
+.dot-step { background: var(--violet); } .dot-unseen { background: #465066; } .dot.bad { background: var(--red); }
+.trace-unseen .trace-label b { font-weight: 500; color: var(--muted); }
+.tag { font-style: normal; font-size: 10.5px; border: 1px dashed var(--line); border-radius: 4px; padding: 0 4px; color: var(--muted); }
+.trace-evidence { font-size: 12px; color: var(--muted); padding: 6px 10px; margin: 2px 0 6px; border: 1px solid var(--line); border-radius: 6px; }
 
 /* Gizmo's incident drills: the striped bar, the closed pages, the pinnable figures and Gizmo's card. */
 #drillbar { position: fixed; top: 0; left: 0; right: 0; z-index: 11; display: flex; align-items: center; gap: 12px;
@@ -646,7 +670,120 @@ document.addEventListener("toggle", (event) => {
     if (!key) return;
     if (event.target.open) openWaits.add(key); else openWaits.delete(key);
 }, true);
-function waitBlock(task) {
+// A task as its agent loop ran it (`GET /xray/trace`): each step with the tools it asked for under it, a subagent's
+// steps under the call that started it, and the time nothing was seen as its own rows, a bar each on one time axis.
+// Fetched when opened, kept while the page refreshes; a row opens its evidence.
+const traces = new Map();
+function traceSeconds(seconds) {
+    if (!num(seconds)) return "–";
+    if (seconds < 1) return Math.round(seconds * 1000) + " ms";
+    if (seconds < 10) return seconds.toFixed(1) + " s";
+    return seconds < 60 ? Math.round(seconds) + " s" : duration(seconds);
+}
+const traceOrder = new Map();
+document.addEventListener("toggle", (event) => {
+    const el = event.target;
+    if (!el || !el.dataset || !el.dataset.trace || !el.open) return;
+    loadTrace(el.dataset.trace, el.dataset.session, Number(el.dataset.task));
+}, true);
+document.addEventListener("click", (event) => {
+    const button = event.target.closest ? event.target.closest("[data-trace-order]") : null;
+    if (!button) return;
+    const key = button.dataset.traceKey;
+    traceOrder.set(key, button.dataset.traceOrder);
+    paintTrace(key);
+});
+async function loadTrace(key, session, task) {
+    try {
+        traces.set(key, await get(drillPath(`/xray/trace?id=${encodeURIComponent(session)}&task=${task}`)));
+    } catch (error) {
+        traces.set(key, { failed: true });
+    }
+    paintTrace(key);
+}
+function paintTrace(key) {
+    const box = document.querySelector(`[data-trace="${CSS.escape(key)}"] .trace-body`);
+    if (box) box.innerHTML = traceBody(key);
+}
+function traceRows(trace, slowest) {
+    if (!slowest) return trace.rows;
+    const under = new Map();
+    for (const row of trace.rows) {
+        const parent = row.parent || 0;
+        if (!under.has(parent)) under.set(parent, []);
+        under.get(parent).push(row);
+    }
+    const out = [];
+    const walk = (parent) => (under.get(parent) || []).slice().sort((a, b) => b.seconds - a.seconds).forEach((row) => { out.push(row); walk(row.id); });
+    walk(0);
+    return out;
+}
+function traceMeta(row) {
+    const parts = [];
+    if (row.kind === "step") {
+        if (num(row.firstToken)) parts.push(`first token ${traceSeconds(row.firstToken)}`);
+        parts.push(`${tokens(row.prompt)} in${row.cached ? ` (${tokens(row.cached)} cached)` : ""} / ${tokens(row.output)} out`);
+        if (row.asked) parts.push(row.asked === 1 ? "1 tool" : `${row.asked} tools`);
+        if (row.final) parts.push("final answer");
+        if (row.ok === false) parts.push("failed");
+    } else if (row.kind === "tool") {
+        if (row.server) parts.push(`${row.server}${row.machine ? "@" + row.machine : ""}`);
+        if (num(row.tokensBack)) parts.push(`~${tokens(row.tokensBack)} back`);
+        if (row.running) parts.push("running");
+        if (row.ok === false) parts.push("failed");
+    } else {
+        parts.push(((row.evidence || [])[0] || "").replace(/^[0-9:]+ to [0-9:]+: /, ""));
+    }
+    return parts.join(" · ");
+}
+function traceBar(row, whole, start) {
+    const at = (t) => ((new Date(t).getTime() - start) / 1000 / whole) * 100;
+    const pieces = [];
+    if (row.kind === "unseen") pieces.push(["w-unseen", row.seconds]);
+    else if (row.kind === "step") {
+        const first = num(row.firstToken) ? Math.min(row.firstToken, row.seconds) : 0;
+        pieces.push(["t-first", first], [row.ok === false ? "t-failed" : "w-model", row.seconds - first]);
+    } else if (row.ok === false) pieces.push(["t-failed", row.seconds]);
+    else {
+        if (num(row.beforeServer)) pieces.push(["w-before", row.beforeServer]);
+        if (num(row.onTheWay)) pieces.push(["w-way", row.onTheWay]);
+        pieces.push([row.subagent || row.label === "Task" ? "w-transfer" : "w-server", Math.max(0, row.seconds - (row.beforeServer || 0) - (row.onTheWay || 0))]);
+    }
+    const total = Math.max(0.0001, pieces.reduce((sum, p) => sum + p[1], 0));
+    const width = Math.max(0.3, (row.seconds / whole) * 100);
+    return `<span class="trace-bar${row.alongside ? " faded" : ""}" style="left:${at(row.start).toFixed(2)}%;width:${width.toFixed(2)}%">${pieces
+        .map((p) => `<i class="${p[0]}" style="flex-grow:${(p[1] / total).toFixed(4)}"></i>`).join("")}</span>${row.seconds >= 0.5
+        ? `<span class="trace-time" style="left:calc(${(at(row.start) + width).toFixed(2)}% + 4px)">${esc(traceSeconds(row.seconds))}</span>` : ""}`;
+}
+function traceBody(key) {
+    const trace = traces.get(key);
+    if (!trace) return `<p class="muted small">Reading the trace…</p>`;
+    if (trace.failed) return `<p class="muted small">The trace couldn't be read.</p>`;
+    const slowest = traceOrder.get(key) === "slowest";
+    const whole = Math.max(0.001, trace.seconds), start = new Date(trace.start).getTime();
+    const step = whole > 600 ? 120 : whole > 120 ? 30 : whole > 40 ? 10 : whole > 12 ? 2 : 1;
+    const ticks = [];
+    for (let t = 0; t <= whole; t += step) ticks.push(`<span style="left:${((t / whole) * 100).toFixed(2)}%">${esc(traceSeconds(t))}</span>`);
+    const links = trace.links === "exact" ? "Each tool is under the step that asked for it (by call id)."
+        : trace.links === "none" ? "No tools ran in this task."
+        : "Tools marked inferred were placed under the last step that ended before them.";
+    const rows = traceRows(trace, slowest).map((row) => `<details class="trace-row trace-${esc(row.kind)}" data-anchor="trace.${esc(row.kind)}.${esc(row.label)}">
+        <summary><span class="trace-label" style="padding-left:${row.depth * 16}px"><i class="dot dot-${esc(row.kind)}${row.ok === false ? " bad" : ""}"></i><b>${esc(row.label)}</b>${row.kind === "step" ? ` ${esc(row.name)}` : ""}${row.link === "inferred" ? ` <em class="tag">inferred</em>` : ""} <span class="muted">${esc(traceMeta(row))}</span></span>
+        <span class="trace-lane">${traceBar(row, whole, start)}</span></summary>
+        <div class="trace-evidence" style="margin-left:${row.depth * 16 + 14}px">${(row.evidence || []).map((line) => `<div>${esc(line)}</div>`).join("")}</div></details>`).join("");
+    return `<div class="seg trace-order"><button class="chip${slowest ? "" : " on"}" data-trace-key="${esc(key)}" data-trace-order="order">In order</button><button class="chip${slowest ? " on" : ""}" data-trace-key="${esc(key)}" data-trace-order="slowest">Slowest first</button></div>
+        <p class="muted small" style="margin:6px 0">${esc(links)}</p>
+        <div class="trace-axis"><span class="trace-label"></span><span class="trace-lane">${ticks.join("")}</span></div>${rows}
+        <p class="muted small" style="margin:8px 0 0">Darker violet: waiting for the first token. Faded bars ran inside another row's time, off the critical path. Tokens back are inferred from how much the next prompt grew. Tap a row for its evidence.</p>`;
+}
+function traceBlock(session, task) {
+    const key = `${session}#${task.id}`;
+    const open = traces.has(key) && document.querySelector(`[data-trace="${CSS.escape(key)}"][open]`) !== null;
+    return `<details class="trace" data-trace="${esc(key)}" data-session="${esc(session)}" data-task="${esc(task.id)}"${open ? " open" : ""}>
+        <summary>Trace</summary><div class="trace-body">${traceBody(key)}</div></details>`;
+}
+
+function waitBlock(task, session) {
     const wait = task.breakdown;
     const whole = Math.max(0.001, wait.seconds);
     const pin = (p) => (drill.id ? pinAttributes(`waitPart.${p.key}`, `Task ${task.id}: ${p.label} ${duration(p.seconds)}`) : "");
@@ -661,7 +798,7 @@ function waitBlock(task) {
         <div><b>Task ${esc(task.id)}</b> · ${esc(clock(new Date(task.start)))}. ${esc(wait.sentence)}</div>
         <div class="wait-strip">${strip}</div>
         <div class="wait-parts">${parts}</div>
-        <div class="muted small">${esc(wait.watching + (wait.missing ? " " + wait.missing : ""))}</div>${receiptBlock(task)}</div>`;
+        <div class="muted small">${esc(wait.watching + (wait.missing ? " " + wait.missing : ""))}</div>${receiptBlock(task)}${session ? traceBlock(session, task) : ""}</div>`;
 }
 
 // The task's receipt: turns, retries, time on failed attempts, what ran alongside, tokens, tool bytes and energy by
@@ -711,7 +848,7 @@ pages.session = {
             <span class="grow muted">${esc(clock(new Date(t.start)))} · ${esc(duration(span(t)))}</span>
             <span>${t.calls} calls · ${esc(tokens(t.output))} written${t.finished ? "" : ` · <span class="tone-warn">unfinished</span>`}</span></div>`).join("");
         const waits = (page.tasks || []).filter((t) => t.breakdown)
-            .sort((a, b) => b.breakdown.seconds - a.breakdown.seconds).slice(0, 5).map(waitBlock).join("");
+            .sort((a, b) => b.breakdown.seconds - a.breakdown.seconds).slice(0, 5).map((task) => waitBlock(task, s.id)).join("");
         const tools = (page.toolTotals || []).map((t) => `<div class="row small">
             <span class="grow ellipsis">${esc(t.name)}</span><span class="muted">${t.runs} ${t.runs === 1 ? "run" : "runs"} · ${esc(duration(t.seconds))}</span>
             ${t.failed ? `<span class="tone-bad">${t.failed} failed</span>` : ""}</div>`).join("");
@@ -994,7 +1131,7 @@ const drillPages = ["room", "sessions", "session"];
 // The path a page asks for, during a drill its drill twin: /room/campus is /drill/room/campus?drill=…&at=…
 function drillPath(path) {
     if (!drill.id) return path;
-    const twin = { "/room/campus": "/drill/room/campus", "/xray": "/drill/xray", "/xray/session": "/drill/xray/session" }[path.split("?")[0]];
+    const twin = { "/room/campus": "/drill/room/campus", "/xray": "/drill/xray", "/xray/session": "/drill/xray/session", "/xray/trace": "/drill/xray/trace" }[path.split("?")[0]];
     if (!twin) return path;
     return `${twin}?drill=${encodeURIComponent(drill.id)}${twin === "/drill/room/campus" && drill.at ? `&at=${drill.at}` : ""}`;
 }

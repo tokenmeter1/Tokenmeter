@@ -133,6 +133,30 @@ body.offline #app { padding-top: 38px; }
 .w-model { background: var(--violet); } .w-server { background: var(--blue); } .w-transfer { background: #22d3ee; } .w-way { background: #a6dbff; }
 .w-before { background: var(--amber); } .w-proxy { background: #c9b8ff; } .w-reporter { background: #93a0ba; }
 .w-inferred { background: #2f668c; } .w-unseen { background: #465066; }
+/* A task's trace: one row per step, tool or stretch not seen, a bar each on one time axis. */
+.trace { border-top: 1px solid var(--line); padding-top: 6px; }
+.trace > summary { cursor: pointer; color: var(--blue); font-weight: 600; font-size: 13px; list-style: none; }
+.trace > summary::-webkit-details-marker { display: none; }
+.trace > summary::before { content: "› "; } .trace[open] > summary::before { content: "▾ "; }
+.trace-order { margin-top: 8px; }
+.trace-axis, .trace-row > summary { display: grid; grid-template-columns: minmax(0, 46%) 1fr; align-items: center; }
+.trace-axis { font-size: 11px; color: var(--faint); height: 16px; margin-top: 6px; }
+.trace-axis .trace-lane span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.trace-row > summary { cursor: pointer; list-style: none; min-height: 26px; border-radius: 4px; }
+.trace-row > summary::-webkit-details-marker { display: none; }
+.trace-row > summary:hover, .trace-row[open] > summary { background: rgba(232, 237, 247, 0.05); }
+.trace-label { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.trace-label .muted { font-size: 11.5px; }
+.trace-lane { position: relative; height: 26px; display: block; margin-right: 54px; }
+.trace-bar { position: absolute; top: 7px; height: 12px; display: flex; border-radius: 2px; overflow: hidden; min-width: 2px; }
+.trace-bar i { display: block; height: 100%; } .trace-bar.faded { opacity: 0.4; }
+.trace-time { position: absolute; top: 6px; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.t-first { background: #5b48a8; } .t-failed { background: var(--red); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: var(--blue); }
+.dot-step { background: var(--violet); } .dot-unseen { background: #465066; } .dot.bad { background: var(--red); }
+.trace-unseen .trace-label b { font-weight: 500; color: var(--muted); }
+.tag { font-style: normal; font-size: 10.5px; border: 1px dashed var(--line); border-radius: 4px; padding: 0 4px; color: var(--muted); }
+.trace-evidence { font-size: 12px; color: var(--muted); padding: 6px 10px; margin: 2px 0 6px; border: 1px solid var(--line); border-radius: 6px; }
 
 /* Gizmo's incident drills: the striped bar, the closed pages, the pinnable figures and Gizmo's card. */
 #drillbar { position: fixed; top: 0; left: 0; right: 0; z-index: 11; display: flex; align-items: center; gap: 12px;

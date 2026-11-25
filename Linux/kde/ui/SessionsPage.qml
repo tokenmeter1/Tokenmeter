@@ -64,6 +64,7 @@ Flickable {
         })
     }
     function pick(id) {
+        if (id !== picked) openTraces = []
         picked = id
         backend.get("/xray/session?machine=" + encodeURIComponent(backend.machineScope) + "&id=" + encodeURIComponent(id), function (answer) {
             if (page.picked === id) page.story = answer
@@ -73,9 +74,9 @@ Flickable {
     onDaysChanged: load()
     Connections {
         target: page.backend
-        function onMachineScopeChanged() { page.picked = ""; page.story = null; page.load() }
+        function onMachineScopeChanged() { page.picked = ""; page.story = null; page.openTraces = []; page.load() }
         // A drill's sessions are its own recording's (Backend.drillPath), and back to this machine's after it.
-        function onDrillChanged() { page.picked = ""; page.story = null; page.openPart = ""; page.load() }
+        function onDrillChanged() { page.picked = ""; page.story = null; page.openPart = ""; page.openTraces = []; page.load() }
     }
     Component.onCompleted: load()
     Timer { interval: 30000; running: page.active; repeat: true; onTriggered: page.load() }
@@ -121,6 +122,8 @@ Flickable {
                                          proxy: page.tones.lilac, reporter: page.tones.slate, inferred: page.tones.greySoft, unseen: page.tones.grey })
     property string openPart: ""
     property bool allWaits: false
+    // The tasks whose trace is open, by number.
+    property var openTraces: []
     // The tasks with a breakdown, the slowest first: the five slowest unless all are asked for.
     function waits() {
         var tasks = (page.story ? page.story.tasks : []).filter(function (t) { return t.breakdown })
@@ -572,6 +575,33 @@ Flickable {
                                     model: page.openPart === receiptLine.lineKey ? modelData.evidence : []
                                     Label { x: 12; width: receiptLine.width - 12; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.8); text: modelData }
                                 }
+                            }
+                        }
+                        // The task as its agent loop ran it: steps, the tools each asked for, subagents and the time not seen.
+                        Label {
+                            objectName: "traceToggle_" + waitRow.task.id
+                            readonly property bool open: page.openTraces.indexOf(waitRow.task.id) >= 0
+                            font.pixelSize: Look.px(12); font.bold: true; color: page.tones.blue
+                            font.underline: traceLink.hovered
+                            text: (open ? "▾ " : "› ") + "Trace"
+                            HoverHandler { id: traceLink; cursorShape: Qt.PointingHandCursor }
+                            TapHandler {
+                                onTapped: {
+                                    var open = page.openTraces.slice(), at = open.indexOf(waitRow.task.id)
+                                    if (at >= 0) open.splice(at, 1); else open.push(waitRow.task.id)
+                                    page.openTraces = open
+                                }
+                            }
+                        }
+                        Loader {
+                            width: parent.width
+                            active: page.openTraces.indexOf(waitRow.task.id) >= 0 && page.story !== null
+                            visible: active
+                            sourceComponent: AgentTrace {
+                                width: parent ? parent.width : 0
+                                backend: page.backend
+                                session: page.story ? page.story.session.id : ""
+                                task: waitRow.task.id
                             }
                         }
                         Rectangle {
