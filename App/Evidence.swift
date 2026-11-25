@@ -100,6 +100,9 @@ struct OutsideTiming: Equatable {
     var loadMs: Double?
     /// The answer's heartbeat, from the Engine Proxy.
     var stream: StreamBeat?
+    /// Thinking tokens and tokens written into the cache, where the answer's usage block says.
+    var reasoning: Int?
+    var cacheWritten: Int?
 
     /// Whether this is about the request `row` stands for: the same server, finished within `window` seconds,
     /// one request, and the same prompt size where both know it.
@@ -182,6 +185,8 @@ extension LoggedRequest {
         outsideFirstTokenMs = outside.firstTokenMs
         outsideTotalMs = outside.totalMs
         if let beat = outside.stream { stream = beat }
+        if reasoning == nil { reasoning = outside.reasoning }
+        if cacheWritten == nil { cacheWritten = outside.cacheWritten }
         if session == nil { session = outside.session }
         if prefillMs == nil { prefillMs = outside.prefillMs }
         if decodeMs == nil { decodeMs = outside.decodeMs }

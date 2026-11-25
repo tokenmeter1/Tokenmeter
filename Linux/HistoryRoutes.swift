@@ -55,6 +55,15 @@ extension TokenmeterService {
             }
             return historyEncoded(story)
         }
+        // One task's agent loop: steps, the tools each asked for, subagents, and the time nothing was seen.
+        endpoint.route("GET", "/xray/trace") { request in
+            guard let id = request.value("id"), let number = request.value("task").flatMap(Int.init),
+                  let story = XRaySource.story(MachineScope(request.value("machine")), id: id),
+                  let trace = XRay.trace(story, task: number) else {
+                return .text("No task has that session id and number. Pick one from GET /xray/session.\n", code: 404)
+            }
+            return historyEncoded(trace)
+        }
         // Tasks that started alike, compared by the model (or engine) that answered them; and one task's alike ones.
         endpoint.route("GET", "/xray/compare") { request in
             let days = request.value("days").flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil } ?? 7
@@ -69,6 +78,16 @@ extension TokenmeterService {
                 return .text("No task has that session id and number. Pick one from GET /xray/session.\n", code: 404)
             }
             return historyEncoded(similar)
+        }
+        // Where one task's tokens went: what went in, how it was read, what came out and what was thrown away.
+        endpoint.route("GET", "/xray/tokens") { request in
+            guard let id = request.value("id"), let number = request.value("task").flatMap(Int.init),
+                  let story = XRaySource.story(MachineScope(request.value("machine")), id: id),
+                  let task = story.tasks.first(where: { $0.id == number }) else {
+                return .text("No task has that session id and number. Pick one from GET /xray/session.\n", code: 404)
+            }
+            guard let flow = task.tokens else { return .text("No model call in that task gave token counts.\n", code: 404) }
+            return historyEncoded(flow)
         }
         endpoint.route("GET", "/performance/compare") { request in
             func date(_ key: String) -> Date? {

@@ -237,6 +237,7 @@ export function reporter(config: any, send: (event: Record<string, unknown>) => 
           promptTokens: count(usage.input) + cached + count(usage.cacheWrite),
           cachedTokens: cached,
           outputTokens: count(usage.output),
+          cacheWriteTokens: count(usage.cacheWrite) || undefined,
           durationMs: call?.durationMs,
           ttftMs: call?.ttftMs,
           stop: message.stopReason,

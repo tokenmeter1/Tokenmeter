@@ -139,12 +139,16 @@ agent does around its requests, for the Sessions page (see [Events around reques
 | `promptTokens` | reply | Every prompt token, cached ones included. |
 | `cachedTokens` | reply | How many prompt tokens came from the prompt cache. |
 | `outputTokens` | reply | Tokens written, reasoning included. |
+| `reasoningTokens` | reply | Of `outputTokens`, the tokens spent thinking. Optional (OpenCode, Codex and Copilot CLI send it from 0.8.40). Sessions splits a task's output into thinking, answer and tool calls with it. |
+| `cacheWriteTokens` | reply | Of `promptTokens`, the tokens written into the provider's prompt cache. Optional. |
 | `durationMs` | reply | The whole request, in milliseconds. Optional. |
 | `ttftMs` | reply | The wait for the first token, in milliseconds. Optional. |
 | `longestGapMs` | reply | The longest quiet stretch between two streamed pieces as the agent saw them, in milliseconds. Optional (pi and oh-my-pi send it from 0.8.24). Tokenmeter shows it beside the Engine Proxy's heartbeat of the same reply, as reporter-confirmed. |
 | `gapAtMs` | reply | When that stretch began, in milliseconds from the request's start. Optional. |
 | `stop` | reply | Why the reply ended, such as `"stop"` or `"toolUse"`. Optional. |
 | `error` | reply | A short error message when the request failed. Optional. |
+| `toolCalls` | reply | The ids of the tool calls this reply asked for, the same ids the tools' `callId` carry; never their names or arguments. At most 64. Optional (pi, oh-my-pi and Claude Code send it from 0.8.39). Sessions' Trace puts each tool under the step that asked for it; without it, under the last step that ended before the tool started, marked inferred. |
+| `subagent` | any | `true` on lines a subagent sent (one the agent started for part of the work). Its steps and tools are shown under the agent's own tool call that was running, and its own `task_start`/`task_end` don't split your task. Optional. |
 
 Unknown fields are ignored, and a line Tokenmeter can't read is skipped.
 

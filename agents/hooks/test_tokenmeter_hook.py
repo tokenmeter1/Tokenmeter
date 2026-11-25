@@ -60,7 +60,9 @@ class Hooks(unittest.TestCase):
             {"type": "assistant", "timestamp": "2026-11-17T10:00:03.000Z",
              "message": {"id": "msg_1", "model": "qwen3-coder", "usage": usage1, "stop_reason": None}},
             {"type": "assistant", "timestamp": "2026-11-17T10:00:05.500Z",
-             "message": {"id": "msg_1", "model": "qwen3-coder", "usage": usage1b, "stop_reason": "tool_use"}},
+             "message": {"id": "msg_1", "model": "qwen3-coder", "usage": usage1b, "stop_reason": "tool_use",
+                         "content": [{"type": "text", "text": "secret plan"},
+                                     {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "ls"}}]}},
         ])
         common = {"session_id": "s1", "transcript_path": transcript, "cwd": "/work/app"}
         url = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:8080"}
@@ -95,6 +97,8 @@ class Hooks(unittest.TestCase):
         self.assertEqual(first["outputTokens"], 180, "the largest count of the message's blocks")
         self.assertEqual(first["durationMs"], 5500)
         self.assertEqual(first["stop"], "tool_use")
+        self.assertEqual(first["toolCalls"], ["t1"], "the ids of the tool calls it asked for")
+        self.assertNotIn("toolCalls", lines[5], "none when it asked for none")
         self.assertEqual(first["project"], "/work/app")
         self.assertEqual(second["durationMs"], 2000, "from the tool result to the reply")
         self.assertEqual(lines[4]["model"], "qwen3-coder", "the next request goes to the last model")
@@ -171,6 +175,7 @@ class Hooks(unittest.TestCase):
         reply = lines[2]
         self.assertEqual(reply["baseUrl"], "http://127.0.0.1:8000/v1", "the session's provider, from its rollout")
         self.assertEqual((reply["promptTokens"], reply["cachedTokens"], reply["outputTokens"]), (9000, 8000, 300))
+        self.assertEqual(reply["reasoningTokens"], 100, "the thinking part of the output")
         self.assertIn("durationMs", reply)
         self.assertEqual(lines[3]["attempt"], 1)
         self.assertEqual((lines[5]["stop"], lines[5]["error"]), ("error", "connection refused"))
@@ -218,6 +223,8 @@ class Hooks(unittest.TestCase):
         self.assertEqual(reply["baseUrl"], "http://localhost:11434")
         self.assertEqual((reply["promptTokens"], reply["cachedTokens"], reply["outputTokens"], reply["durationMs"]),
                          (7000, 6000, 99, 3100), "a usage record, not the message's own output count")
+        self.assertEqual(reply["reasoningTokens"], 9)
+        self.assertNotIn("cacheWriteTokens", reply, "none written")
 
     def test_copilot_install(self):
         self.assertEqual(self.run_script("install", "copilot-cli").returncode, 0)

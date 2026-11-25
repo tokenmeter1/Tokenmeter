@@ -79,10 +79,18 @@ struct AgentReport: Identifiable, Equatable, Codable {
     var rttMs: Double?
     /// On a task's start, how long your prompt was in characters (the number only, never the text).
     var askChars: Int?
+    /// On a reply: of the output, the tokens spent thinking; and prompt tokens written into the provider's cache.
+    var reasoning: Int?
+    var cacheWritten: Int?
     /// The JSON-RPC id the proxy saw ("n:7"), so two proxies' lines of one call are known as one.
     var rpc = ""
     /// `mcp_servers` only: the agent's MCP servers.
     var servers: [MCPTools.Server] = []
+    /// Sent by a subagent the agent started (Claude Code's Task tool, pi's sub agents), not by the agent itself.
+    var subagent = false
+    /// On a reply: the ids of the tool calls it asked for, the same ids its tools' `callId` carry, so the trace
+    /// links a step to its tools without guessing from the times.
+    var toolCalls: [String] = []
 
     /// The server's key in `UsageStore`, such as "localhost:8080".
     var server: String { UsageStore.serverKey(host: host, port: port) }
@@ -131,6 +139,8 @@ struct AgentReport: Identifiable, Equatable, Codable {
         report.prompt = max(0, JSONValue.int(object["promptTokens"]) ?? 0)
         report.cached = min(report.prompt, max(0, JSONValue.int(object["cachedTokens"]) ?? 0))
         report.output = max(0, JSONValue.int(object["outputTokens"]) ?? 0)
+        report.reasoning = JSONValue.int(object["reasoningTokens"]).flatMap { $0 >= 0 ? min($0, report.output) : nil }
+        report.cacheWritten = JSONValue.int(object["cacheWriteTokens"]).flatMap { $0 > 0 ? min($0, report.prompt) : nil }
         report.durationMs = JSONValue.double(object["durationMs"]).flatMap { $0 > 0 ? $0 : nil }
         report.ttftMs = JSONValue.double(object["ttftMs"]).flatMap { $0 > 0 ? $0 : nil }
         report.longestGapMs = JSONValue.double(object["longestGapMs"]).flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
@@ -158,6 +168,10 @@ struct AgentReport: Identifiable, Equatable, Codable {
         // The agent's own reporter: how big a tool's answer was, and how long your prompt was (numbers only).
         if report.via.isEmpty, event == .toolEnd {
             report.bytesOut = JSONValue.int(object["resultBytes"]).flatMap { $0 >= 0 ? $0 : nil }
+        }
+        report.subagent = object["subagent"] as? Bool ?? false
+        if event == .reply, let ids = object["toolCalls"] as? [Any] {
+            report.toolCalls = ids.compactMap { text($0).map { String($0.prefix(80)) } }.prefix(64).map { $0 }
         }
         if event == .taskStart { report.askChars = JSONValue.int(object["askChars"]).flatMap { $0 >= 0 ? $0 : nil } }
         // A whole call is only what a proxy saw.

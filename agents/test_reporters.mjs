@@ -49,6 +49,7 @@ test("OpenCode: a step becomes a start and a reply on the server its request wen
     { prompt: reply.promptTokens, cached: reply.cachedTokens, output: reply.outputTokens, duration: reply.durationMs, ttft: reply.ttftMs },
     { prompt: 160, cached: 50, output: 25, duration: 2000, ttft: 300 },
   );
+  assert.deepEqual({ reasoning: reply.reasoningTokens, written: reply.cacheWriteTokens }, { reasoning: 5, written: 10 });
   assert.equal(reply.project, "/work");
   assert.deepEqual(of("tool_end")[0], { event: "tool_end", time: T + 3500, tool: "bash", callId: "c1", ok: false, session: "s1", project: "/work" });
   assert.equal(of("task_end")[0].ok, true);
@@ -218,6 +219,26 @@ test("oh-my-pi: a streamed reply's longest quiet stretch goes with it", async ()
   const reply = lines.find((line) => line.event === "reply");
   assert.ok(reply.longestGapMs >= 250 && reply.longestGapMs < 1000, "the quiet stretch between the two pieces");
   assert.ok(reply.gapAtMs >= 0 && reply.gapAtMs < 1000, "and when it began");
+});
+
+test("pi and oh-my-pi: a reply names the tool calls it asked for, by id only", async () => {
+  for (const [name, module, file] of [["pi", pi, "pi.jsonl"], ["omp", omp, "oh-my-pi.jsonl"]]) {
+    const handlers = {};
+    module.default({ on: (event, handler) => (handlers[event] = handler) });
+    const ctx = { cwd: "/p", sessionManager: { getSessionId: () => "ids-" + name }, model: { provider: "local", id: "m", baseUrl: "http://127.0.0.1:1234/v1" } };
+    handlers.before_provider_request({}, ctx);
+    const content = [{ type: "text", text: "secret plan" }, { type: "toolCall", id: "call_1", name: "read", arguments: { path: "secret.txt" } },
+      { type: "toolCall", id: "call_2", name: "grep", arguments: {} }];
+    await handlers.message_end({
+      message: { role: "assistant", provider: "local", model: "m", timestamp: Date.now() - 100, durationMs: 100, completedAt: Date.now(),
+        duration: 100, usage: { input: 9, output: 4 }, stopReason: "toolUse", content },
+    }, ctx);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const lines = readFileSync(join(folder, file), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((line) => line.session === "ids-" + name);
+    const reply = lines.find((line) => line.event === "reply");
+    assert.deepEqual(reply.toolCalls, ["call_1", "call_2"], name + ": the ids");
+    assert.ok(!JSON.stringify(reply).includes("secret"), name + ": never the text or the arguments");
+  }
 });
 
 test("pi and oh-my-pi: your prompt's length and a tool answer's size, as numbers only", async () => {
