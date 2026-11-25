@@ -222,5 +222,9 @@ echo "$flow" | field '[(b["key"], b["tokens"]) for b in d["outputs"]]' | grep -q
     || fail "what came out: $(echo "$flow" | field 'd["outputs"]')"
 curl -sf -G "$ada/xray/session" --data-urlencode "id=$(cache_id)" | field 'd["tasks"][0]["tokens"]["sentence"]' | grep -q "^Read 26.6k tokens" \
     || fail "the task in Sessions carries no token flow"
+curl -sf -m 10 -X POST $ada/mcp -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"task_receipt","arguments":{"agent":"cache-agent"}}}' \
+    | field 'd["result"]["content"][0]["text"]' | grep -q "^Where the tokens went: Read 26.6k tokens, wrote 400; 30% came from the cache. 9.0k were read again" \
+    || fail "the MCP receipt doesn't say where the tokens went"
 
 echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, a large answer told apart from a slow tool, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes) also through the MCP server, alike tasks compared by model with the Doctor naming the faster model that made tasks slower, where the tokens went with the cache lost between turns, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
