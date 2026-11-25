@@ -38,6 +38,11 @@ enum ToolCalls {
         var bytesOut: Int?
         /// The agent's machine, where it runs somewhere else (reporters only).
         var machine: String
+        /// A proxy's: to the answer's first byte, the answer coming in, and the round trip to the server's machine,
+        /// in milliseconds (`WireSplit`).
+        var firstMs: Double? = nil
+        var backMs: Double? = nil
+        var rttMs: Double? = nil
         var seconds: Double? { end.map { max(0, $0 - start) } }
         var isProxy: Bool { witness != .reporter }
     }
@@ -105,7 +110,8 @@ enum ToolCalls {
                 let seconds = (event.durationMs ?? 0) / 1000
                 found.append(Sighting(witness: witness, seenOn: seenOn, agent: event.agent, session: session, tool: event.tool ?? "",
                                       rpc: event.rpc ?? "", start: event.time - seconds, end: event.time, ok: event.ok != false,
-                                      bytesIn: event.bytesIn, bytesOut: event.bytesOut, machine: event.machine ?? ""))
+                                      bytesIn: event.bytesIn, bytesOut: event.bytesOut, machine: event.machine ?? "",
+                                      firstMs: event.firstMs, backMs: event.backMs, rttMs: event.rttMs))
             case "tool_start":
                 open[key] = found.count
                 found.append(Sighting(witness: witness, seenOn: seenOn, agent: event.agent, session: session, tool: event.tool ?? "",
@@ -117,6 +123,9 @@ enum ToolCalls {
                 found[index].ok = event.ok != false
                 found[index].bytesIn = event.bytesIn
                 found[index].bytesOut = event.bytesOut
+                found[index].firstMs = event.firstMs
+                found[index].backMs = event.backMs
+                found[index].rttMs = event.rttMs
                 if found[index].machine.isEmpty { found[index].machine = event.machine ?? "" }
             default: continue
             }

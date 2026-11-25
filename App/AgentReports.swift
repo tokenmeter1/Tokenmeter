@@ -72,6 +72,11 @@ struct AgentReport: Identifiable, Equatable, Codable {
     var via = ""
     var bytesIn: Int?
     var bytesOut: Int?
+    /// A proxy's call: milliseconds to the first byte of the answer and for the answer to come in, and the round
+    /// trip to the server's machine then (0 on the same machine). See `WireSplit`.
+    var firstMs: Double?
+    var backMs: Double?
+    var rttMs: Double?
     /// On a task's start, how long your prompt was in characters (the number only, never the text).
     var askChars: Int?
     /// The JSON-RPC id the proxy saw ("n:7"), so two proxies' lines of one call are known as one.
@@ -145,6 +150,9 @@ struct AgentReport: Identifiable, Equatable, Codable {
             report.via = via
             report.bytesIn = JSONValue.int(object["bytesIn"]).flatMap { $0 >= 0 ? $0 : nil }
             report.bytesOut = JSONValue.int(object["bytesOut"]).flatMap { $0 >= 0 ? $0 : nil }
+            report.firstMs = JSONValue.double(object["firstMs"]).flatMap { $0 >= 0 && $0.isFinite ? $0 : nil }
+            report.backMs = JSONValue.double(object["backMs"]).flatMap { $0 >= 0 && $0.isFinite ? $0 : nil }
+            report.rttMs = JSONValue.double(object["rttMs"]).flatMap { $0 >= 0 && $0.isFinite ? $0 : nil }
             report.rpc = text(object["rpc"]).map { String($0.prefix(40)) } ?? ""
         }
         // The agent's own reporter: how big a tool's answer was, and how long your prompt was (numbers only).

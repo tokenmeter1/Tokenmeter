@@ -109,7 +109,7 @@ Flickable {
     ]
     readonly property var gapColors: ({ tool: page.tones.blue, idle: page.tones.grey, unknown: page.tones.greySoft })
     // Where a task's wait went (`breakdown`): the part a colour stands for, and the part opened to its evidence.
-    readonly property var waitColors: ({ model: page.tones.violet, server: page.tones.blue, way: page.tones.sky, before: page.tones.amber,
+    readonly property var waitColors: ({ model: page.tones.violet, server: page.tones.blue, transfer: page.tones.teal, way: page.tones.sky, before: page.tones.amber,
                                          proxy: page.tones.lilac, reporter: page.tones.slate, inferred: page.tones.greySoft, unseen: page.tones.grey })
     property string openPart: ""
     property bool allWaits: false
@@ -579,7 +579,7 @@ Flickable {
                 }
                 Label {
                     width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                    text: "Each second of a task counts once: the model's when a request was running, else a tool's when a call was running, else not seen. A call the agent's reporter sent is reporter-confirmed; one an MCP Proxy timed is proxy-observed, and with a proxy on the server's machine too its time splits into the server and the way there and back. Click a part for what it was worked out from."
+                    text: "Each second of a task counts once: the model's when a request was running, else a tool's when a call was running, else not seen. A call the agent's reporter sent is reporter-confirmed; one an MCP Proxy timed is proxy-observed, and with a proxy on the server's machine too its time splits into the server and the way there and back. Where the proxy noted when the answer began, the answer coming back is its own part: a slow tool or a large answer. Click a part for what it was worked out from."
                 }
             }
         }

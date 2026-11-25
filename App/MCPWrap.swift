@@ -121,7 +121,7 @@ enum MCPWrap {
             reports.async {
                 var lines = Data()
                 for call in calls {
-                    lines.append(MCPReports.lines(call, server: asked.name, client: client, session: session, via: "mcp-wrap", machine: outlet.machine))
+                    lines.append(MCPReports.lines(call, server: asked.name, client: client, session: session, via: "mcp-wrap", machine: outlet.machine, roundTripMs: 0))
                 }
                 outlet.send(lines)
             }

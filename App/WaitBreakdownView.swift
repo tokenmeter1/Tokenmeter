@@ -12,6 +12,7 @@ struct WaitBreakdownCard: View {
         switch key {
         case "model": return Tone.violet
         case "server": return Tone.blue
+        case "transfer": return Tone.teal
         case "way": return Tone.sky
         case "before": return Tone.amber
         case "proxy": return Tone.lilac
@@ -41,7 +42,7 @@ struct WaitBreakdownCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    static let footnote = "Each second of a task counts once: the model's when a request was running, else a tool's when a call was running, else not seen. A call the agent's reporter sent is reporter-confirmed; one an MCP Proxy timed is proxy-observed, and with a proxy on the server's machine too its time splits into the server and the way there and back. Click a part for what it was worked out from."
+    static let footnote = "Each second of a task counts once: the model's when a request was running, else a tool's when a call was running, else not seen. A call the agent's reporter sent is reporter-confirmed; one an MCP Proxy timed is proxy-observed, and with a proxy on the server's machine too its time splits into the server and the way there and back. Where the proxy noted when the answer began, the answer coming back is its own part: a slow tool or a large answer. Click a part for what it was worked out from."
 
     private func heading(_ task: XRay.Task, _ wait: XRay.Breakdown) -> String {
         "Task \(task.id) · \(SessionsView.when(task.start)). \(wait.sentence)"

@@ -179,7 +179,7 @@ body.offline #app { padding-top: 38px; }
 .receipt .wait-part summary { color: inherit; display: block; }
 .receipt .wait-part summary::after { content: " ›"; color: var(--muted); }
 .receipt .wait-part[open] summary::after { content: " ▾"; }
-.w-model { background: var(--violet); } .w-server { background: var(--blue); } .w-way { background: #a6dbff; }
+.w-model { background: var(--violet); } .w-server { background: var(--blue); } .w-transfer { background: #22d3ee; } .w-way { background: #a6dbff; }
 .w-before { background: var(--amber); } .w-proxy { background: #c9b8ff; } .w-reporter { background: #93a0ba; }
 .w-inferred { background: #2f668c; } .w-unseen { background: #465066; }
 """##
