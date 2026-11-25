@@ -6,7 +6,10 @@
  "herring": "The graphics card at 98% and 78 °C looks like the bottleneck, but it was busy because four desks were writing at once, not slow: it never throttled, and each request wrote as fast as before.",
  "herrings": [
   {
-   "anchor": "plot.gpu",
+   "also": [
+    "facility.resources.graphics-card"
+   ],
+   "anchor": "machine.resources.graphics-card",
    "id": "gpu",
    "label": "The graphics card at 98%",
    "op": ">=",
@@ -23,7 +26,7 @@
    "value": 95
   },
   {
-   "anchor": "plot.throttling",
+   "anchor": "machine.resources.cooling-off",
    "id": "throttle",
    "label": "The card never slowed down to cool off",
    "op": "==",
@@ -52,7 +55,7 @@
  "number": 1,
  "proofs": [
   {
-   "anchor": "facility.desks",
+   "anchor": "facility.activity.answering",
    "id": "desks",
    "label": "All 4 desks of llama.cpp busy at 14:02",
    "op": "==",
@@ -69,7 +72,7 @@
    "value": 4
   },
   {
-   "anchor": "facility.waiting",
+   "anchor": "facility.activity.waiting",
    "id": "line",
    "label": "5 requests waiting in line at 14:02",
    "op": ">=",

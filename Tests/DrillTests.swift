@@ -17,6 +17,7 @@ extension Tests {
             expect(!proofs.isEmpty && !herrings.isEmpty, "drill \(id) has proofs and a red herring")
             for check in proofs + herrings {
                 expect(check.holds, "drill \(id): \(check.label) (\(check.anchor)) still holds, found \(check.found ?? "nothing")")
+                expect(check.shown, "drill \(id): \(check.label) is still shown where it can be pinned (\(check.anchor))")
             }
             expect(Drills.solvable(pack), "drill \(id) can be solved")
             expect(Drills.verdicts.contains { $0.key == pack.drill.verdict }, "drill \(id) has one of the three verdicts")
@@ -77,10 +78,14 @@ extension Tests {
             for index in pack.frames.indices {
                 for facility in pack.frames[index].facilities.indices { pack.frames[index].facilities[facility].waiting = nil }
             }
-            let line = Drills.check(pack).proofs.first { $0.anchor == "facility.waiting" }
+            let line = Drills.check(pack).proofs.first { $0.anchor == "facility.activity.waiting" }
             expect(line?.holds == false && line?.found == nil, "a figure taken away fails its check")
             expect(!Drills.solvable(pack), "and the drill is no longer solvable")
         }
+
+        // A page names a drawer row the same way everywhere.
+        equal(Drills.anchor("machine", "resources", "Cooling off"), "machine.resources.cooling-off", "a row's anchor")
+        equal(Drills.anchor("facility", "activity", "Serves at once"), "facility.activity.serves-at-once", "words joined by -")
 
         // The path steps read a key, a position and a matching item.
         let json: Any = ["plots": [["id": "a", "gpu": 10], ["id": "here", "gpu": 98.25, "hot": false]]]

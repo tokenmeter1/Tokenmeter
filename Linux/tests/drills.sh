@@ -29,37 +29,37 @@ ids=$(curl -sf "$base/drills" | field '" ".join(x["id"] for x in d["drills"])') 
 echo "drills: $ids"
 
 for id in $ids; do
-    brief=$(curl -sf "$base/drill?id=$id") || fail "GET /drill?id=$id"
+    brief=$(curl -sf "$base/drill?drill=$id") || fail "GET /drill?drill=$id"
     echo "$brief" | field 'd["question"] != "" and len(d["verdicts"]) == 3' | grep -qx True || fail "$id: a question and the three verdicts"
     echo "$brief" | grep -q '"answer"' && fail "$id: the question gives the answer away"
 
-    check=$(curl -sf "$base/drill/check?id=$id") || fail "GET /drill/check?id=$id"
+    check=$(curl -sf "$base/drill/check?drill=$id") || fail "GET /drill/check?drill=$id"
     if [ "$(echo "$check" | field 'd["solvable"]')" != "True" ]; then
         echo "$check" | field '"\n".join("  %s (%s): found %s" % (c["label"], c["anchor"], c.get("found")) for c in d["proofs"] + d["herrings"] if not c["holds"])' >&2
         fail "$id: a figure the drill rests on is gone, so it can't be solved"
     fi
 
-    room=$(curl -sf "$base/drill/room/campus?id=$id") || fail "GET /drill/room/campus?id=$id"
+    room=$(curl -sf "$base/drill/room/campus?drill=$id") || fail "GET /drill/room/campus?drill=$id"
     echo "$room" | field 'd["drill"]["banner"].startswith("DRILL") and d["replay"]["label"].startswith("Drill")' | grep -qx True \
         || fail "$id: the room is marked as a drill"
     echo "$room" | field 'len(d["scene"]["plots"]) > 0' | grep -qx True || fail "$id: the room has its plots"
     early=$(echo "$brief" | field 'int(d["from"]) - 3600')
-    curl -sf "$base/drill/room/campus?id=$id&at=$early" | field 'd["replay"]["recorded"]' | grep -qx True \
+    curl -sf "$base/drill/room/campus?drill=$id&at=$early" | field 'd["replay"]["recorded"]' | grep -qx True \
         || fail "$id: a moment before the recording is kept inside it"
 
-    curl -sf "$base/drill/xray?id=$id" | field 'len(d["sessions"]) > 0 and d["drill"]["id"]' | grep -qx "$id" \
+    curl -sf "$base/drill/xray?drill=$id" | field 'len(d["sessions"]) > 0 and d["drill"]["id"]' | grep -qx "$id" \
         || fail "$id: its sessions"
     task=$(echo "$brief" | field 'd["task"]')
-    curl -sf "$base/drill/xray/session?id=$id" | field 'd["tasks"]['"$task"' - 1]["breakdown"]["sentence"]' | grep -q "This task took" \
+    curl -sf "$base/drill/xray/session?drill=$id" | field 'd["tasks"]['"$task"' - 1]["breakdown"]["sentence"]' | grep -q "This task took" \
         || fail "$id: its slow task has a wait strip"
 
     for verdict in model tool unseen; do
-        curl -sf "$base/drill/reveal?id=$id&verdict=$verdict" | field 'd["gizmo"] != "" and len(d["proofs"]) > 0' | grep -qx True \
+        curl -sf "$base/drill/reveal?drill=$id&verdict=$verdict" | field 'd["gizmo"] != "" and len(d["proofs"]) > 0' | grep -qx True \
             || fail "$id: the reveal after $verdict"
     done
-    [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/drill/reveal?id=$id&verdict=guess")" = 400 ] || fail "$id: an unknown verdict is refused"
+    [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/drill/reveal?drill=$id&verdict=guess")" = 400 ] || fail "$id: an unknown verdict is refused"
 done
-[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/drill?id=nothing")" = 404 ] || fail "an unknown drill is 404"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/drill?drill=nothing")" = 404 ] || fail "an unknown drill is 404"
 
 # Nothing of a drill reaches this machine's own pages.
 curl -sf "$base/xray?days=14" | grep -q "drill-" && fail "a drill's session shows on the live Sessions page"

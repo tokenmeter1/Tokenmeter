@@ -368,7 +368,7 @@ enum RoomDrawers {
         }
         if let busiest = counted.max(by: { $0.active < $1.active }) {
             rows.append(DrawerRow(name: "Busiest", text: busiest.active == 0 ? "nothing asked"
-                                    : "\(busiest.active) at once, \(ago(busiest.at))", tone: "violet"))
+                                    : "\(busiest.active) at once, \(ago(busiest.at, now: now))", tone: "violet"))
         }
         if let queue = mine.compactMap({ $0.facility.waiting }).max() {
             rows.append(DrawerRow(name: "Longest queue", text: queue == 0 ? "never queued" : "\(queue) waiting",

@@ -91,7 +91,7 @@ def queue():
                 "gpus": [{"name": "RTX 4090", "vendor": "NVIDIA", "percent": round(gpu, 1), "cores": 128, "coreKind": "SM"}],
             }],
             "facilities": [{
-                "id": facility, "machine": "here", "engine": "llama.cpp", "state": "online", "models": [model],
+                "id": facility, "machine": "anvil", "engine": "llama.cpp", "state": "online", "models": [model],
                 "active": busy, "desks": 4, "waiting": waiting, "served": served,
                 "tps": round(busy * (38.0 + rng.random()) if crowded else (44.0 if busy else 0.0), 1), "memory": 19.4,
             }],
@@ -175,9 +175,9 @@ def queue():
             "In Sessions, open task 2 and compare each reply's first token with how long the prompt took to read.",
         ],
         "proofs": [
-            {"id": "desks", "label": "All 4 desks of llama.cpp busy at 14:02", "page": "room", "anchor": "facility.desks",
+            {"id": "desks", "label": "All 4 desks of llama.cpp busy at 14:02", "page": "room", "anchor": "facility.activity.answering",
              "source": "campus", "path": ["facilities", {"id": facility}, "active", "value"], "op": "==", "value": 4},
-            {"id": "line", "label": "5 requests waiting in line at 14:02", "page": "room", "anchor": "facility.waiting",
+            {"id": "line", "label": "5 requests waiting in line at 14:02", "page": "room", "anchor": "facility.activity.waiting",
              "source": "campus", "path": ["facilities", {"id": facility}, "waiting", "value"], "op": ">=", "value": 4},
             {"id": "firstToken", "label": "11.8 s to the first token of task 2's first reply", "page": "sessions",
              "anchor": "call.firstToken", "source": "session", "path": ["calls", 3, "firstToken"], "op": ">=", "value": 8},
@@ -186,9 +186,9 @@ def queue():
              "path": ["tasks", 1, "breakdown", "parts", {"key": "model"}, "seconds"], "op": ">=", "value": 200},
         ],
         "herrings": [
-            {"id": "gpu", "label": "The graphics card at 98%", "page": "room", "anchor": "plot.gpu",
+            {"id": "gpu", "label": "The graphics card at 98%", "page": "room", "anchor": "machine.resources.graphics-card", "also": ["facility.resources.graphics-card"],
              "source": "campus", "path": ["plots", {"id": "here"}, "gpuPercent", "value"], "op": ">=", "value": 95},
-            {"id": "throttle", "label": "The card never slowed down to cool off", "page": "room", "anchor": "plot.throttling",
+            {"id": "throttle", "label": "The card never slowed down to cool off", "page": "room", "anchor": "machine.resources.cooling-off",
              "source": "campus", "path": ["plots", {"id": "here"}, "throttling"], "op": "==", "value": False},
         ],
     })

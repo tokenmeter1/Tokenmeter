@@ -50,10 +50,14 @@ struct Drill: Codable, Equatable {
         var label: String
         var page: String
         var anchor: String
+        /// Other places the same figure shows, where pinning it counts the same.
+        var also: [String]? = nil
         var source: String
         var path: [Step]
         var op: String
         var value: Value
+
+        var anchors: [String] { [anchor] + (also ?? []) }
     }
 
     /// One step into an answer's JSON: a key, a position in a list, or the item of a list whose field has a value
@@ -271,6 +275,36 @@ enum Drills {
         return XRay.story(group)
     }
 
+    // MARK: Where a page shows a figure
+
+    /// The name a page gives a figure so it can be pinned, and found by a test. A Machine Room drawer row is
+    /// "<drawer kind>.<section id>.<row name in lower case, a to z and 0 to 9 only, words joined by ->" ("facility.activity.waiting",
+    /// "machine.resources.graphics-card"); on Sessions a part of the wait strip is "waitPart.<key>" and a reply's
+    /// figures are "call.firstToken" and "call.seconds". The KDE and web pages name them the same way.
+    static func anchor(_ kind: String, _ section: String, _ row: String) -> String {
+        let words = row.lowercased().unicodeScalars.map { ("a"..."z").contains($0) || ("0"..."9").contains($0) ? String($0) : " " }.joined()
+        return "\(kind).\(section)." + words.split(separator: " ").joined(separator: "-")
+    }
+
+    /// Every figure the drill's pages offer to pin at its moment: the rows of each drawer that show a value, the
+    /// parts of the slow task's wait strip, and the replies' timings.
+    static func anchors(_ pack: DrillPack) -> Set<String> {
+        let then = moment(pack)
+        var found = Set<String>()
+        let traffic = traffic(pack, until: then.at)
+        for drawer in RoomDrawers.all(then.state, requests: traffic.requests, frames: then.frames, now: then.at) {
+            for section in drawer.sections {
+                for row in section.rows where row.known { found.insert(anchor(drawer.kind, section.id, row.name)) }
+            }
+        }
+        if let story = story(pack) {
+            for task in story.tasks { for part in task.breakdown?.parts ?? [] { found.insert("waitPart." + part.key) } }
+            if story.calls.contains(where: { $0.firstToken != nil }) { found.insert("call.firstToken") }
+            if !story.calls.isEmpty { found.insert("call.seconds") }
+        }
+        return found
+    }
+
     // MARK: The figures that prove it
 
     /// One figure checked: what the page is given and whether it still says what the drill needs.
@@ -281,7 +315,10 @@ enum Drills {
         var anchor: String
         /// The value found, as text ("4", "98.2", "false"), or nil when the page isn't given it any more.
         var found: String?
+        /// Whether the value still says what the drill needs, and whether a page still shows it where it can be
+        /// pinned (its anchor is among the page's figures).
         var holds: Bool
+        var shown: Bool = true
     }
 
     /// Every proof and red herring of a drill, checked against the answers its pages are given.
@@ -291,18 +328,21 @@ enum Drills {
         if let story = story(pack), let data = try? StatusReport.encode(story) {
             sources["session"] = try? JSONSerialization.jsonObject(with: data)
         }
+        let offered = anchors(pack)
         func one(_ proof: Drill.Proof) -> Check {
             let value = sources[proof.source].flatMap { find(proof.path, in: $0) }
             return Check(id: proof.id, label: proof.label, page: proof.page, anchor: proof.anchor, found: value.map(text),
-                         holds: value.map { holds(proof.op, $0, proof.value) } ?? false)
+                         holds: value.map { holds(proof.op, $0, proof.value) } ?? false,
+                         shown: proof.anchors.allSatisfy(offered.contains))
         }
         return (pack.drill.proofs.map(one), pack.drill.herrings.map(one))
     }
 
-    /// Whether a drill can still be solved: every proof and every red herring is where it was and says what it did.
+    /// Whether a drill can still be solved: every proof and every red herring is still shown where it can be pinned,
+    /// and says what it did.
     static func solvable(_ pack: DrillPack) -> Bool {
         let (proofs, herrings) = check(pack)
-        return !proofs.isEmpty && (proofs + herrings).allSatisfy(\.holds)
+        return !proofs.isEmpty && (proofs + herrings).allSatisfy { $0.holds && $0.shown }
     }
 
     static func find(_ path: [Drill.Step], in json: Any) -> Any? {
@@ -397,8 +437,8 @@ enum Drills {
         let drill = pack.drill
         let (proofs, herrings) = check(pack)
         let right = chosen == drill.verdict
-        let pinned = pin.flatMap { anchor in drill.proofs.first { $0.anchor == anchor } }
-        let misled = pin.flatMap { anchor in drill.herrings.first { $0.anchor == anchor } }
+        let pinned = pin.flatMap { anchor in drill.proofs.first { $0.anchors.contains(anchor) } }
+        let misled = pin.flatMap { anchor in drill.herrings.first { $0.anchors.contains(anchor) } }
         let pinNote: String
         if let pinned {
             pinNote = "\(pinned.label): that figure proves it."
