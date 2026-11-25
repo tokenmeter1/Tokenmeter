@@ -191,6 +191,12 @@ Since 0.8.24 the pi and oh-my-pi reporters also send the longest quiet stretch t
 
 Since 0.8.30 an [MCP Proxy](MCP-Proxy.md) notes when each answer's first byte came, so a call through it splits into **in the server** (until the first byte, less the network's round trip to the server's machine), **answer coming back** (from the first byte to the last) and **on the way** (the round trip, from calls Tokenmeter makes there anyway). That tells a slow tool from a large answer: *tools 11 s (1.5 s in the server, 8.5 s answer coming back, 1.0 s before it reached the server)*, with the call's evidence saying *answer 40.0 MB in 8.5 s: mostly a large transfer*. When Tokenmeter never called the server's machine, its round trip stays inside the proxy-observed part. Through `tokenmeter mcp-wrap` there is no network: the evidence says *local pipe*.
 
+### Trace
+
+Since 0.8.50 each task's **Trace** (under its sentence and receipt) shows the task as the agent's loop ran it, like a LangSmith or Langfuse trace: each model request is a **step** with its first-token time and tokens, the tools a step asked for sit under it, a subagent's own steps and tools sit under the tool call that started it, and every stretch nothing was seen running is its own **Not seen** row, saying what ended before it and what started after. Each row has a bar on one time axis (darker violet while a step waited for its first token; a tool's time before the server, on the way and in the server when MCP Proxies timed it), and a row that ran wholly inside another, off the critical path, is faded. **Slowest first** sorts each level by its time. Click a row for its evidence: which step asked for the tool (by call id, or *placed by timing*), who saw it, the answer's size, about how many tokens it added to the next prompt and how many later steps sent them again.
+
+A tool goes under the step that asked for it by the call ids the reply named: the pi, oh-my-pi and Claude Code reporters send them since 0.8.39 (reinstall the reporter on the Agents page). For other agents a tool goes under the last step that ended before it started, marked *inferred*. `GET /xray/trace?id=<session>&task=<n>` answers the same.
+
 ### Task receipts
 
 Since 0.8.25 each task's sentence has a **receipt** under it, one line each, every line opening the rows it was worked out from:

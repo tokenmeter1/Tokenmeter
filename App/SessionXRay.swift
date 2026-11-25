@@ -564,27 +564,31 @@ enum XRay {
         for (index, current) in calls.enumerated() {
             if index > 0 {
                 let previous = calls[index - 1]
+                // A subagent's requests carry their own, smaller context: they are compared with each other, and the
+                // agent's own with the agent's own, so one starting is no compaction or retry.
+                let peer = calls[..<index].last { ($0.subagent == true) == (current.subagent == true) }
                 // The time since the last request ended, said by why that one stopped.
                 if current.start > furthest.addingTimeInterval(0.5) {
-                    let kind = isTool(previous.stop) ? "tool" : final(previous) ? "idle" : "unknown"
+                    let kind = isTool(previous.stop) ? "tool" : final(previous) && previous.subagent != true ? "idle" : "unknown"
                     gaps.append(Gap(start: furthest, end: current.start, kind: kind))
                 }
-                if previous.model != current.model {
+                if let peer, peer.model != current.model {
                     switches += 1
-                    marks.append(Mark(time: current.start, kind: "switch", detail: "Switched from \(previous.model) to \(current.model)"))
+                    marks.append(Mark(time: current.start, kind: "switch", detail: "Switched from \(peer.model) to \(current.model)"))
                 }
-                if previous.prompt >= 8000, Double(current.prompt) < Double(previous.prompt) * 0.6 {
+                if let peer, peer.prompt >= 8000, Double(current.prompt) < Double(peer.prompt) * 0.6 {
                     compactions += 1
                     marks.append(Mark(time: current.start, kind: "compaction",
-                                      detail: "Context compacted: \(tokens(previous.prompt)) to \(tokens(current.prompt)) tokens"))
+                                      detail: "Context compacted: \(tokens(peer.prompt)) to \(tokens(current.prompt)) tokens"))
                 }
-                if failed(previous), abs(current.prompt - previous.prompt) <= max(64, previous.prompt / 10) {
+                if let peer, failed(peer), abs(current.prompt - peer.prompt) <= max(64, peer.prompt / 10) {
                     retries += 1
                     task?.retries += 1
-                    marks.append(Mark(time: current.start, kind: "retry", detail: "Retried after \(previous.error ?? previous.stop ?? "a failed reply")"))
+                    marks.append(Mark(time: current.start, kind: "retry", detail: "Retried after \(peer.error ?? peer.stop ?? "a failed reply")"))
                 }
                 // A new task after a reply that ended the turn, or, when replies don't say, after a quiet minute.
-                if final(previous) || (previous.stop == nil && current.start.timeIntervalSince(furthest) > 60) { closeTask() }
+                // A subagent's final answer ends its own work, not your task.
+                if (final(previous) && previous.subagent != true) || (previous.stop == nil && current.start.timeIntervalSince(furthest) > 60) { closeTask() }
             }
             if failed(current) {
                 marks.append(Mark(time: current.end, kind: "error", detail: current.error ?? "Stopped: \(current.stop ?? "error")"))

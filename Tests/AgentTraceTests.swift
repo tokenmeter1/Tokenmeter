@@ -38,6 +38,11 @@ extension Tests {
         equal(groups.count, 1, "the subagent's lines stay in the agent's session")
         let story = XRay.story(group)
         equal(story.tasks.count, 1, "a subagent's own task start doesn't split the task")
+        equal(story.marks.filter { $0.kind == "compaction" }.count, 0, "a subagent's smaller context is no compaction")
+        // Without task events, a subagent's final answer doesn't end your task either.
+        let untold = XRay.story(XRay.groups(replies: lines.filter { !["task_start", "task_end"].contains($0.kind ?? "") }, rows: [],
+                                            since: Date(timeIntervalSince1970: t0 - 60))[0])
+        equal(untold.tasks.count, 1, "one task when the replies alone tell it")
         guard let trace = XRay.trace(story, task: 1) else { expect(false, "no trace"); return }
         equal(trace.rows.map(\.label), ["Step 1", "web_search", "read_file", "Not seen", "Step 2", "Task", "Step 1", "grep",
                                         "Step 2", "Not seen", "Step 3"], "the rows in reading order")
