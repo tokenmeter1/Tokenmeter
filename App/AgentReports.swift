@@ -49,6 +49,10 @@ struct AgentReport: Identifiable, Equatable, Codable {
     /// The whole request, and the wait for the first token, in milliseconds.
     var durationMs: Double?
     var ttftMs: Double?
+    /// The longest quiet stretch between two streamed pieces as the agent saw them, and when it began (ms from the
+    /// request's start). Reported by agents that see each piece (pi, oh-my-pi).
+    var longestGapMs: Double?
+    var gapAtMs: Double?
     var stop = ""
     var error = ""
     /// Format 2: the tool's name and the agent's id for that call, whether it (or a task) went well, which
@@ -122,6 +126,8 @@ struct AgentReport: Identifiable, Equatable, Codable {
         report.output = max(0, JSONValue.int(object["outputTokens"]) ?? 0)
         report.durationMs = JSONValue.double(object["durationMs"]).flatMap { $0 > 0 ? $0 : nil }
         report.ttftMs = JSONValue.double(object["ttftMs"]).flatMap { $0 > 0 ? $0 : nil }
+        report.longestGapMs = JSONValue.double(object["longestGapMs"]).flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
+        report.gapAtMs = JSONValue.double(object["gapAtMs"]).flatMap { $0 >= 0 && $0.isFinite ? $0 : nil }
         report.stop = text(object["stop"]) ?? ""
         report.error = text(object["error"]) ?? ""
         report.tool = text(object["tool"]).map { String($0.prefix(80)) } ?? ""

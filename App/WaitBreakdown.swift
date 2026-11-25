@@ -97,7 +97,7 @@ extension XRay {
         for call in calls where call.end > start && call.start < end {
             let timing = call.evidence == .unknown ? "end only" : "\(DigDeeper.duration(call.seconds)), \(call.evidence.rawValue)"
             let stream = call.stream.map { ". \($0.summary) (proxy-observed)" } ?? ""
-            note("model", "\(DigDeeper.clock(call.start)) \(call.model) on \(call.server): \(timing)\(stream)")
+            note("model", "\(DigDeeper.clock(call.start)) \(call.model) on \(call.server): \(timing)\(stream)" + clientLine(call, agent: agent))
         }
         let inTask = calls.filter { $0.end > start && $0.start < end }
         let modelSplit: Breakdown.ModelSplit? = inTask.contains { $0.stream != nil } && model > 0.0005
@@ -132,6 +132,18 @@ extension XRay {
                          watching: watching(tools, agent: agent, source: source, calls: calls),
                          missing: missing(parts, tools: tools, agent: agent, source: source, model: modelSplit),
                          modelSplit: modelSplit)
+    }
+
+    /// What the agent itself saw of the reply's quiet stretches, against the proxy: "; oh-my-pi saw quiet 6.3 s at
+    /// 12 s in (reporter-confirmed)", and when the agent saw a second or more longer than the proxy, where that went.
+    static func clientLine(_ call: Call, agent: String) -> String {
+        guard let gap = call.clientGapMs, gap >= 1000 || (call.stream?.stalls ?? 0) > 0 else { return "" }
+        var line = "; \(agent) saw quiet \(DigDeeper.duration(gap / 1000))"
+            + (call.clientGapAtMs.map { " at \(DigDeeper.duration($0 / 1000)) in" } ?? "") + " (reporter-confirmed)"
+        if let seen = call.stream?.longestGapMs, gap - seen >= 1000 {
+            line += ", \(DigDeeper.duration((gap - seen) / 1000)) longer than the engine was quiet: the way from the proxy to \(agent), or \(agent) itself"
+        }
+        return line
     }
 
     /// Where a reply's stream changes what it was doing: the first content and each stall's start and end, as

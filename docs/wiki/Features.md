@@ -186,6 +186,8 @@ Since 0.8.18, each task, the slowest first, is told in one sentence, such as *Th
 
 Since 0.8.22, when the agent's requests go through an [Engine Proxy](Proxy-Mode.md#stream-heartbeat), the model's part is split too, from each reply's stream heartbeat: *model 28 s (6.0 s waiting to start, 19 s writing, 3.0 s frozen)*. Waiting to start runs until the first content (thinking counts as content), frozen is the stalls, and writing is the rest. A reply the client gave up on, or that failed, is counted (*1 reply cancelled*). The split is proxy-observed and adds up to the model's part exactly; replies no proxy saw are *not split*, and the page says that an Engine Proxy would split them.
 
+Since 0.8.24 the pi and oh-my-pi reporters also send the longest quiet stretch they saw between streamed pieces. A reply's evidence then shows both witnesses, *quiet 3.0 s at 10 s in (proxy-observed); oh-my-pi saw quiet 4.2 s at 10 s in (reporter-confirmed)*, and when the agent waited a second or more longer than the engine was quiet, it says so: that time went on the way from the proxy to the agent, or in the agent itself. Reinstall the reporter (Agents page) to get it.
+
 A tool call can be seen by the agent's reporter, by an [MCP Proxy](MCP-Proxy.md) on the agent's machine, and by a second MCP Proxy on the server's machine. They are joined into one call ([how](MCP-Proxy.md#one-call-however-many-saw-it)), and the more of them saw it, the finer its split:
 
 - **Reporter only:** the call's whole time, *reporter-confirmed*. The page says which server's proxy would show more.

@@ -39,6 +39,9 @@ enum XRay {
         var energyWh: Double?
         /// How its answer streamed, when it went through an Engine Proxy (proxy-observed).
         var stream: StreamBeat?
+        /// The longest quiet stretch the agent itself saw between pieces, and when it began, in ms (reporter-confirmed).
+        var clientGapMs: Double?
+        var clientGapAtMs: Double?
 
         var seconds: Double { max(0, end.timeIntervalSince(start)) }
     }
@@ -242,7 +245,8 @@ enum XRay {
         let seconds = reply.durationMs.map { $0 / 1000 }
         return Call(start: end.addingTimeInterval(-(seconds ?? 0)), end: end, model: reply.model, server: reply.server,
                     prompt: reply.prompt, cached: reply.cached, output: reply.output, firstToken: reply.ttftMs.map { $0 / 1000 },
-                    stop: reply.stop, error: reply.error, evidence: seconds == nil ? .unknown : .timed)
+                    stop: reply.stop, error: reply.error, evidence: seconds == nil ? .unknown : .timed,
+                    clientGapMs: reply.longestGapMs, clientGapAtMs: reply.gapAtMs)
     }
 
     static func call(_ row: LoggedRequest) -> Call {

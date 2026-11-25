@@ -21,6 +21,10 @@ struct SavedReply: Codable, Equatable {
     /// The whole request and the wait for its first token, in milliseconds, as the agent clocked them.
     var durationMs: Double?
     var ttftMs: Double?
+    /// The longest quiet stretch between streamed pieces as the agent saw them, and when it began (ms from the
+    /// start): what confirms, or not, the Engine Proxy's heartbeat of the same reply.
+    var longestGapMs: Double?
+    var gapAtMs: Double?
     /// Why the reply stopped ("stop", "toolUse", "length", "error", …) and the error, if any.
     var stop: String?
     var error: String?
@@ -51,7 +55,8 @@ struct SavedReply: Codable, Equatable {
         case time = "t", agent = "a", session = "ss", project = "pj", server = "s", model = "m", prompt = "p",
              cached = "k", output = "o", durationMs = "d", ttftMs = "ft", stop = "st", error = "er", kind = "ev",
              tool = "tl", callId = "ci", ok, attempt = "at", tokensBefore = "tb", tokensAfter = "ta",
-             machine = "mc", via = "vi", bytesIn = "bi", bytesOut = "bo", rpc = "rp", seenOn = "on"
+             machine = "mc", via = "vi", bytesIn = "bi", bytesOut = "bo", rpc = "rp", seenOn = "on",
+             longestGapMs = "lg", gapAtMs = "lga"
     }
 
     var isReply: Bool { kind == nil }
@@ -81,6 +86,8 @@ struct SavedReply: Codable, Equatable {
                   prompt: report.prompt, cached: report.cached, output: report.output, durationMs: report.durationMs,
                   ttftMs: report.ttftMs, stop: report.stop.isEmpty ? nil : report.stop,
                   error: report.error.isEmpty ? nil : String(report.error.prefix(200)))
+        longestGapMs = report.longestGapMs
+        gapAtMs = report.gapAtMs
         if !report.event.isRequest {
             server = ""
             model = ""

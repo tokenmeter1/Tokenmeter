@@ -42,6 +42,7 @@ enum Tests {
         streamSplit()
         streamSummary()
         freezesFinding()
+        clientConfirm()
         doctorTasks()
         pairedSplit()
         mcpRewire()

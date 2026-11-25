@@ -15,6 +15,7 @@ const opencode = await import("./opencode/tokenmeter.ts");
 const openclaw = await import("./openclaw/index.ts");
 const deepseek = await import("./deepseek-harness/tokenmeter.mjs");
 const pi = await import("./pi/tokenmeter.ts");
+const omp = await import("./oh-my-pi/tokenmeter.ts");
 
 function collector() {
   const lines = [];
@@ -183,6 +184,8 @@ test("Pi: a request, a streamed reply and a task end up in the report file", asy
   handlers.before_provider_request({}, ctx);
   const started = Date.now() - 50;
   handlers.message_update({ message: { role: "assistant" } }, ctx);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  handlers.message_update({ message: { role: "assistant" } }, ctx);
   await handlers.message_end({
     message: { role: "assistant", provider: "local", model: "m", timestamp: started, durationMs: 1500, usage: { input: 9, output: 4, cacheRead: 1 }, stopReason: "stop" },
   }, ctx);
@@ -193,7 +196,28 @@ test("Pi: a request, a streamed reply and a task end up in the report file", asy
   const reply = lines.find((line) => line.event === "reply");
   assert.deepEqual([reply.promptTokens, reply.durationMs, reply.time, reply.agent, reply.v], [10, 1500, started + 1500, "pi", 2]);
   assert.ok(reply.ttftMs >= 0 && reply.ttftMs < 1000);
+  assert.ok(reply.longestGapMs >= 250 && reply.longestGapMs < 1000, "the quiet stretch between the two pieces");
+  assert.ok(reply.gapAtMs >= 0 && reply.gapAtMs < 1000, "and when it began");
   assert.equal(lines.find((line) => line.event === "task_end").ok, true);
+});
+
+test("oh-my-pi: a streamed reply's longest quiet stretch goes with it", async () => {
+  const handlers = {};
+  omp.default({ on: (name, handler) => (handlers[name] = handler) });
+  const ctx = { cwd: "/p", sessionManager: { getSessionId: () => "o" }, model: { provider: "local", id: "m", baseUrl: "http://127.0.0.1:1234/v1" } };
+  handlers.before_provider_request({}, ctx);
+  const started = Date.now() - 50;
+  handlers.message_update({ message: { role: "assistant" } }, ctx);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  handlers.message_update({ message: { role: "assistant" } }, ctx);
+  await handlers.message_end({
+    message: { role: "assistant", provider: "local", model: "m", completedAt: started + 1500, duration: 1500, usage: { input: 9, output: 4 }, stopReason: "stop" },
+  }, ctx);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const lines = readFileSync(join(folder, "oh-my-pi.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+  const reply = lines.find((line) => line.event === "reply");
+  assert.ok(reply.longestGapMs >= 250 && reply.longestGapMs < 1000, "the quiet stretch between the two pieces");
+  assert.ok(reply.gapAtMs >= 0 && reply.gapAtMs < 1000, "and when it began");
 });
 
 test("MCP servers: only a name and a host and port, or a program's name, leave the settings", async () => {
