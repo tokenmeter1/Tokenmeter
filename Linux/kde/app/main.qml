@@ -207,6 +207,7 @@ ApplicationWindow {
         case "login":
             if (control && control.canStartAtLogin) { control.start(true); toast.say("The service now starts when you log in.") }
             break
+        case "drill": backend.startDrill(rest); break
         case "setup":
             backend.send("POST", "/setup", { shown: true }, function () { window.welcome = true; if (welcomeSlot.item) welcomeSlot.item.load() })
             current = "welcome"
@@ -263,6 +264,9 @@ ApplicationWindow {
 
     component SidebarRow: ItemDelegate {
         property string page
+        // During a drill only the pages it has a recording for can be opened.
+        enabled: backend.drill === null || window.drillPages.indexOf(page) >= 0
+        opacity: enabled ? 1 : 0.35
         width: ListView.view ? ListView.view.width : parent.width
         highlighted: window.current === page
         onClicked: window.current = page
@@ -288,8 +292,43 @@ ApplicationWindow {
         }
     }
 
+    // Gizmo's incident drills (App/Drills.swift): while one is played, the striped bar across the top, Gizmo's card
+    // over the pages, and only the pages the drill has a recording for. `--drill queue` opens on one.
+    readonly property var drillPages: ["room", "sessions"]
+    DrillBar {
+        id: drillBar
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        backend: window.service
+        z: 3
+    }
+    Connections {
+        target: window.service
+        function onDrillChanged() {
+            if (backend.drill !== null && window.drillPages.indexOf(window.current) < 0) window.current = "room"
+        }
+        function onConnectedChanged() { if (backend.connected) window.askedDrill() }
+    }
+    onCurrentChanged: if (backend.drill !== null && window.drillPages.indexOf(current) < 0) current = "room"
+    property bool drillAsked: false
+    function askedDrill() {
+        var index = Qt.application.arguments.indexOf("--drill")
+        if (drillAsked || index < 0 || index + 1 >= Qt.application.arguments.length) return
+        drillAsked = true
+        backend.startDrill(Qt.application.arguments[index + 1])
+    }
+
+    // `--drill-check` (Linux/tests/drill-screens.sh): lists every figure the drill's pages offer to pin, then quits.
+    Loader {
+        active: Qt.application.arguments.indexOf("--drill-check") >= 0
+        sourceComponent: DrillCheck {
+            app: window; backend: window.service
+            room: roomSlot.item
+            sessions: function () { sessionsSlot.active = true; return sessionsSlot.item }
+        }
+    }
+
     RowLayout {
-        anchors.fill: parent
+        anchors { left: parent.left; right: parent.right; top: drillBar.bottom; bottom: parent.bottom }
         spacing: 0
 
         Rectangle {
@@ -559,6 +598,14 @@ ApplicationWindow {
                     onClosed: window.current = "monitor"
                 }
             }
+        }
+
+        DrillPanel {
+            objectName: "drillPanel"
+            backend: window.service
+            // Bottom right, over the activity feed rather than the campus or the drawer.
+            anchors { right: parent.right; bottom: parent.bottom; margins: 16; bottomMargin: 86 }
+            z: 4
         }
 
         // In place of the pages while the service isn't running: they would all be empty. Shown once the service

@@ -84,7 +84,71 @@ QtObject {
     }
     property var kinds: []
 
+    // Gizmo's incident drills (App/Drills.swift): the drill being played (GET /drill's brief), or null. While one is,
+    // the Machine Room and Sessions read the drill's own recording on the /drill/ routes instead of this machine's,
+    // nothing can be changed, and the window shows the drill bar.
+    property var drill: null
+    // When it started (ms), the figure pinned as the evidence ({ anchor, label }), how many hints were shown, and the
+    // reveal once a verdict is given.
+    property real drillStarted: 0
+    property var drillPin: null
+    property int drillHints: 0
+    property var drillReveal: null
+    property bool drillLookAgain: false
+    property bool drillLookedAgain: false
+    // The drills there are (GET /drills), for Gizmo's page.
+    property var drills: []
+    function loadDrills() { get("/drills", function (answer) { backend.drills = answer.drills || [] }) }
+    function startDrill(id) {
+        get("/drill?drill=" + encodeURIComponent(id), function (brief) {
+            backend.drillPin = null
+            backend.drillHints = 0
+            backend.drillReveal = null
+            backend.drillLookAgain = false
+            backend.drillLookedAgain = false
+            backend.drillStarted = Date.now()
+            backend.drill = brief
+        })
+    }
+    function leaveDrill() {
+        backend.drill = null
+        backend.drillPin = null
+        backend.drillReveal = null
+    }
+    function pin(anchor, label) {
+        if (!backend.drill || backend.drillReveal) return
+        backend.drillPin = backend.drillPin && backend.drillPin.anchor === anchor ? null : { anchor: anchor, label: label }
+    }
+    function pinned(anchor) { return backend.drill !== null && backend.drillPin !== null && backend.drillPin.anchor === anchor }
+    function answerDrill(verdict) {
+        if (!backend.drill) return
+        var id = backend.drill.id
+        get("/drill/reveal?drill=" + encodeURIComponent(id) + "&verdict=" + verdict
+            + (backend.drillPin ? "&pin=" + encodeURIComponent(backend.drillPin.anchor) : ""), function (answer) {
+            if (!backend.drill || backend.drill.id !== id) return
+            // A wrong verdict is answered "look again" once; the second gives the answer whatever it is.
+            if (!answer.right && !backend.drillLookedAgain) { backend.drillLookedAgain = true; backend.drillLookAgain = true; return }
+            backend.drillLookAgain = false
+            answer.seconds = Math.round((Date.now() - backend.drillStarted) / 1000)
+            backend.drillReveal = answer
+        })
+    }
+    // A drill's page asks the drill's routes for what it would ask the service: "/room/campus?at=…" becomes
+    // "/drill/room/campus?drill=queue&at=…". Every other path is left as it is.
+    readonly property var drillPaths: ["/room/campus", "/xray", "/xray/session"]
+    function drillPath(path) {
+        if (!backend.drill) return path
+        var mark = path.indexOf("?"), bare = mark < 0 ? path : path.slice(0, mark), query = mark < 0 ? "" : path.slice(mark + 1)
+        if (backend.drillPaths.indexOf(bare) < 0) return path
+        return "/drill" + bare + "?drill=" + encodeURIComponent(backend.drill.id) + (query !== "" ? "&" + query : "")
+    }
+    // A drill's figure as a drawer row names it (Drills.anchor): "facility.activity.waiting".
+    function drillAnchor(kind, section, row) {
+        return kind + "." + section + "." + String(row).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").join("-")
+    }
+
     function get(path, done) {
+        path = drillPath(path)
         var request = new XMLHttpRequest()
         request.onreadystatechange = function () {
             if (request.readyState !== XMLHttpRequest.DONE) return
@@ -99,6 +163,7 @@ QtObject {
     // Asks the service to change something. `done(error, answer)` gets "" and the parsed answer when it worked.
     function send(method, path, body, done) {
         if (mock) { if (done) done("Sample data can't be changed.", null); return }
+        if (drill && method !== "GET") { if (done) done("This is a drill: a sample recording, so nothing in it can be changed.", null); return }
         var request = new XMLHttpRequest()
         request.onreadystatechange = function () {
             if (request.readyState !== XMLHttpRequest.DONE) return

@@ -55,6 +55,9 @@ Flickable {
             var linked = page.asked ? page.holding(sessions, page.asked) : ""
             page.asked = null
             if (linked) page.pick(linked)
+            // In a drill, its slow task's session.
+            else if (page.backend.drill && sessions.some(function (s) { return s.id.indexOf(page.backend.drill.session) >= 0 }))
+                page.pick(sessions.filter(function (s) { return s.id.indexOf(page.backend.drill.session) >= 0 })[0].id)
             else if (sessions.length > 0 && !sessions.some(function (s) { return s.id === page.picked })) page.pick(sessions[0].id)
             else if (sessions.length === 0) { page.picked = ""; page.story = null }
             else if (page.picked) page.pick(page.picked)
@@ -68,7 +71,12 @@ Flickable {
     }
     onActiveChanged: if (active) load()
     onDaysChanged: load()
-    Connections { target: page.backend; function onMachineScopeChanged() { page.picked = ""; page.story = null; page.load() } }
+    Connections {
+        target: page.backend
+        function onMachineScopeChanged() { page.picked = ""; page.story = null; page.load() }
+        // A drill's sessions are its own recording's (Backend.drillPath), and back to this machine's after it.
+        function onDrillChanged() { page.picked = ""; page.story = null; page.openPart = ""; page.load() }
+    }
     Component.onCompleted: load()
     Timer { interval: 30000; running: page.active; repeat: true; onTriggered: page.load() }
 
@@ -381,6 +389,10 @@ Flickable {
                             call = found
                         }
                         onExited: call = null
+                        // In a drill, a reply's first token can be pinned as the evidence.
+                        cursorShape: page.backend.drill !== null && call !== null ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: if (page.backend.drill !== null && call !== null && Format.has(call.firstToken))
+                            page.backend.pin("call.firstToken", "The reply at " + page.clock(call.start) + ": first token after " + page.seconds(call.firstToken))
                     }
                     ToolTip {
                         visible: hoverArea.call !== null
@@ -497,16 +509,25 @@ Flickable {
                                 Rectangle {
                                     readonly property string partKey: waitRow.task.id + ":" + modelData.key
                                     objectName: "waitPart_" + modelData.key
+                                    // In a drill a part is also a figure to pin as the evidence (Drills.anchor).
+                                    readonly property bool pinnedHere: page.backend.pinned("waitPart." + modelData.key) && page.backend.drillPin.label.indexOf("Task " + waitRow.task.id + ":") === 0
                                     width: Math.max(3, (strip.width - (waitRow.wait.parts.length - 1)) * modelData.seconds / Math.max(0.001, waitRow.wait.seconds))
                                     height: strip.height; radius: 3
                                     color: page.waitColors[modelData.key] || page.tones.grey
                                     opacity: page.openPart.indexOf(waitRow.task.id + ":") !== 0 || page.openPart === partKey ? 1 : 0.45
-                                    border.width: page.openPart === partKey ? 2 : 0
-                                    border.color: palette.text
-                                    ToolTip.text: modelData.label + ": " + page.seconds(modelData.seconds) + " · click for the evidence"
+                                    border.width: pinnedHere ? 3 : page.openPart === partKey ? 2 : 0
+                                    border.color: pinnedHere ? page.tones.violet : palette.text
+                                    ToolTip.text: modelData.label + ": " + page.seconds(modelData.seconds)
+                                                  + (page.backend.drill !== null ? " · click for the evidence and to pin it" : " · click for the evidence")
                                     ToolTip.visible: partHover.hovered; ToolTip.delay: 300
                                     HoverHandler { id: partHover; cursorShape: Qt.PointingHandCursor }
-                                    TapHandler { onTapped: page.openPart = page.openPart === parent.partKey ? "" : parent.partKey }
+                                    TapHandler {
+                                        onTapped: {
+                                            page.openPart = page.openPart === parent.partKey ? "" : parent.partKey
+                                            if (page.backend.drill !== null)
+                                                page.backend.pin("waitPart." + modelData.key, "Task " + waitRow.task.id + ": " + modelData.label + " " + page.seconds(modelData.seconds))
+                                        }
+                                    }
                                 }
                             }
                         }

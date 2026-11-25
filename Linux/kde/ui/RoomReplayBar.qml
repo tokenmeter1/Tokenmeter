@@ -18,6 +18,8 @@ Rectangle {
     property string note: ""
     // Asks for a moment; 0 asks for the live room.
     signal moved(real at)
+    // In a drill the track is the drill's recording: no live room at its end, and its clock says drill.
+    property bool drill: false
 
     readonly property var colors: Painter.C
     function alpha(hex, amount) { var c = Qt.color(hex); return Qt.rgba(c.r, c.g, c.b, amount) }
@@ -60,7 +62,7 @@ Rectangle {
                 color: bar.replaying ? bar.colors.amber : bar.colors.green
             }
             Label {
-                text: bar.replaying ? "Replaying " + bar.clock(bar.moment) : "Live"
+                text: bar.drill ? "Drill " + bar.clock(bar.moment) : bar.replaying ? "Replaying " + bar.clock(bar.moment) : "Live"
                 color: bar.colors.ink; font.pixelSize: Look.px(13); font.weight: Font.Bold
             }
         }
@@ -86,7 +88,10 @@ Rectangle {
                 return best
             }
             // The end of the track is now: letting go there goes back to the live room.
-            function ask(share) { bar.moved(share >= 0.997 || !bar.known ? 0 : bar.timeline.from + (bar.timeline.to - bar.timeline.from) * share) }
+            function ask(share) {
+                if (bar.drill) { if (bar.known) bar.moved(bar.timeline.from + (bar.timeline.to - bar.timeline.from) * Math.min(1, Math.max(0, share))); return }
+                bar.moved(share >= 0.997 || !bar.known ? 0 : bar.timeline.from + (bar.timeline.to - bar.timeline.from) * share)
+            }
 
             // The rail: dim where nothing was recorded, violet from where the recording starts to the handle.
             Rectangle {
@@ -170,8 +175,8 @@ Rectangle {
 
         // Keeps its place while the room is live, so the line is as tall live as replaying.
         Rectangle {
-            opacity: bar.at > 0 ? 1 : 0
-            enabled: bar.at > 0
+            opacity: bar.at > 0 && !bar.drill ? 1 : 0
+            enabled: bar.at > 0 && !bar.drill
             Layout.alignment: Qt.AlignVCenter
             implicitWidth: liveLabel.implicitWidth + 24; implicitHeight: 28; radius: 8
             color: liveArea.containsMouse ? Qt.lighter(bar.colors.blue, 1.12) : bar.colors.blue
