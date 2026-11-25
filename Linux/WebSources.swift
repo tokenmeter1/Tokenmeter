@@ -606,7 +606,7 @@ document.addEventListener("toggle", (event) => {
 function waitBlock(task) {
     const wait = task.breakdown;
     const whole = Math.max(0.001, wait.seconds);
-    const strip = wait.parts.map((p) => `<i class="w-${esc(p.key)}" style="flex-grow:${(p.seconds / whole).toFixed(4)}" title="${esc(p.label)}: ${esc(duration(p.seconds))}"></i>`).join("");
+    const strip = wait.parts.map((p) => `<i class="w-${esc(p.key)}" data-part="${esc(p.key)}" style="flex-grow:${(p.seconds / whole).toFixed(4)}" title="${esc(p.label)}: ${esc(duration(p.seconds))}"></i>`).join("");
     const parts = wait.parts.map((p) => {
         const key = `${task.id}:${p.key}`;
         return `<details class="wait-part" data-wait="${esc(key)}"${openWaits.has(key) ? " open" : ""}>

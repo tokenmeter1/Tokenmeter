@@ -4,7 +4,7 @@
 # and install.sh. Needs the Swift toolchain; run it on Linux.
 set -eu
 project_dir=$(cd "$(dirname "$0")/.." && pwd)
-version=${APP_VERSION:-0.8.31}
+version=${APP_VERSION:-0.8.32}
 arch=$(uname -m)
 name="Tokenmeter-$version-linux-$arch"
 

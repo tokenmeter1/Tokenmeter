@@ -373,11 +373,13 @@ Flickable {
                 color: page.colors.surface
                 Row {
                     id: sides
+                    objectName: "workWireSwitch"
                     x: 4; y: 4; spacing: 2
                     Repeater {
                         model: [{ wire: false, name: "Work", tip: "Requests, prompt reading, writing and tool waits" },
                                 { wire: true, name: "Wire", tip: "What the network carried: cards, round trips and MCP calls by size" }]
                         Rectangle {
+                            objectName: modelData.wire ? "wireButton" : "workButton"
                             width: sideLabel.implicitWidth + 24; height: 26; radius: 7
                             color: page.wire === modelData.wire ? page.alpha(page.colors.ink, 0.12) : "transparent"
                             Label {

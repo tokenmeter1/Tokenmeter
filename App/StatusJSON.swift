@@ -47,6 +47,9 @@ struct StatusReport: Codable, Equatable {
         /// What an oMLX prefill helper on this machine sends and receives now, per machine it helps; left out
         /// when none runs here.
         var helperTraffic: [HelperFlow]?
+        /// This machine's open connections to the machines in `links`, as the kernel counted them: bytes each way
+        /// and resends (Linux, since 0.8.32).
+        var peerTraffic: [PeerFlow]?
     }
 
     /// Tokens counted so far today, in the machine's time zone.
@@ -355,6 +358,7 @@ extension StatusReport {
         let links = NetworkTimings.shared.links()
         if !links.isEmpty { report.system.links = links }
         if !monitor.helperTraffic.isEmpty { report.system.helperTraffic = monitor.helperTraffic }
+        if !monitor.peerTraffic.isEmpty { report.system.peerTraffic = monitor.peerTraffic }
         if let power = monitor.power {
             report.system.powerWatts = power.watts
             report.system.cpuWatts = power.cpu
@@ -428,7 +432,7 @@ struct LocalResponse {
 extension StatusReport {
     /// Tokenmeter's version. The Mac app reads it from its Info.plist, which build-library-app.sh writes; the
     /// Linux service has no Info.plist, so it uses `releaseVersion`. Keep that in step with the build scripts.
-    static let releaseVersion = "0.8.31"
+    static let releaseVersion = "0.8.32"
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? releaseVersion
     }
