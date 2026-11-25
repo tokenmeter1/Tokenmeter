@@ -36,7 +36,11 @@ extension TokenmeterService {
         return json(snapshot)
     }
 
-    private static func isLocal(_ request: LocalRequest) -> Bool { request.headers[LocalServer.peerHeader] == "local" }
+    /// Whether the text may go to this caller: a program on this machine, and not a web page (a browser names the
+    /// page's origin), so the web dashboard, even opened on this machine, gets the ticks only.
+    static func isLocal(_ request: LocalRequest) -> Bool {
+        request.headers[LocalServer.peerHeader] == "local" && request.headers["origin"] == nil && request.headers["sec-fetch-mode"] == nil
+    }
 
     struct LiveSwitch: Codable {
         var on: Bool
