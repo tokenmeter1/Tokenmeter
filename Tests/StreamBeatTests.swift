@@ -295,3 +295,32 @@ extension Tests {
         equal(Doctor.freezes(Doctor.Input(rows: unseen, now: now)).count, 0, "nothing without the Engine Proxy")
     }
 }
+
+extension Tests {
+    /// pi and oh-my-pi report the longest quiet stretch they saw; Sessions puts it beside the proxy's, reporter-confirmed.
+    static func clientConfirm() {
+        let line = #"{"v":2,"event":"reply","agent":"oh-my-pi","baseUrl":"http://127.0.0.1:9099/v1","model":"m","outputTokens":300,"durationMs":20000,"longestGapMs":4200,"gapAtMs":10000}"#
+        guard let report = AgentReport.parse(Data(line.utf8), now: Date(timeIntervalSince1970: 1_800_000_100)) else { expect(false, "not parsed"); return }
+        equal([report.longestGapMs, report.gapAtMs], [4200, 10000], "the agent's quiet stretch is read")
+        let saved = SavedReply(report)
+        let coded = try? JSONDecoder().decode(SavedReply.self, from: JSONEncoder().encode(saved))
+        equal(coded?.longestGapMs, 4200, "and kept")
+
+        let t0 = 1_800_000_000.0
+        var reply = SavedReply(time: t0 + 20, agent: "oh-my-pi", session: "s1", server: "localhost:9099", model: "m", prompt: 4000,
+                               output: 300, durationMs: 20_000, stop: "stop")
+        reply.longestGapMs = 4200
+        reply.gapAtMs = 10_000
+        var row = LoggedRequest(server: "127.0.0.1:8080", engine: "Engine Proxy", model: "m", requests: 1, prompt: 4000, cached: 0,
+                                output: 300, at: Date(timeIntervalSince1970: t0 + 20.2))
+        row.stream = StreamBeat(end: "done", finish: "stop", streamed: true, headMs: 5, firstContentMs: 500, firstAnswerMs: 500,
+                                lastContentMs: nil, chunks: 300, longestGapMs: 3000, gapAtMs: 10_000, gapPhase: "answer", stalls: 1,
+                                stalledMs: 3000, top: [[10_000, 3000]], medianGapMs: 40, sendLagMs: nil)
+        let lines = [SavedReply.event("task_start", at: t0, agent: "oh-my-pi", session: "s1"), reply,
+                     SavedReply.event("task_end", at: t0 + 21, agent: "oh-my-pi", session: "s1")]
+        let group = XRay.groups(replies: lines, rows: [row], since: Date(timeIntervalSince1970: t0 - 60))[0]
+        let evidence = XRay.story(group).tasks.first?.breakdown?.parts.first { $0.key == "model" }?.evidence.first ?? ""
+        expect(evidence.contains("(proxy-observed); oh-my-pi saw quiet 4.2 s at 10 s in (reporter-confirmed), 1.2 s longer than the engine was quiet"),
+               "both witnesses, and the difference: \(evidence)")
+    }
+}

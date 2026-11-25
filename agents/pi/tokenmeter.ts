@@ -127,6 +127,9 @@ export default function (pi: any) {
 	const servers = new Map<string, string>();
 	/** When the reply now streaming in each session showed its first token. */
 	const firstTokens = new Map<string, number>();
+	/** The reply now streaming in each session: when its last piece came, its longest quiet stretch so far and when
+	 * that began. Tokenmeter compares it with what its Engine Proxy saw pass. */
+	const beats = new Map<string, { last: number; gap: number; at: number }>();
 	/** Whether a task is open, by session, and the stop reason of its latest reply. */
 	const openTasks = new Map<string, string | undefined>();
 
@@ -159,6 +162,7 @@ export default function (pi: any) {
 	pi.on("before_provider_request", (_event: any, ctx: any) => {
 		const model = ctx?.model;
 		firstTokens.delete(sessionOf(ctx));
+		beats.delete(sessionOf(ctx));
 		if (!model?.baseUrl || !model?.id) return;
 		servers.set(`${model.provider}/${model.id}`, model.baseUrl);
 		// Not awaited: the request must not wait for the report.
@@ -169,7 +173,18 @@ export default function (pi: any) {
 	pi.on("message_update", (event: any, ctx: any) => {
 		if (event?.message?.role !== "assistant") return;
 		const session = sessionOf(ctx);
-		if (!firstTokens.has(session)) firstTokens.set(session, Date.now());
+		const now = Date.now();
+		if (!firstTokens.has(session)) firstTokens.set(session, now);
+		const beat = beats.get(session);
+		if (!beat) {
+			beats.set(session, { last: now, gap: 0, at: 0 });
+		} else {
+			if (now - beat.last > beat.gap) {
+				beat.gap = now - beat.last;
+				beat.at = beat.last;
+			}
+			beat.last = now;
+		}
 	});
 
 	// A reply finished (or failed): its tokens and timing. Pi stamps each reply with when its request started and
@@ -180,6 +195,8 @@ export default function (pi: any) {
 		const session = sessionOf(ctx);
 		const first = firstTokens.get(session);
 		firstTokens.delete(session);
+		const beat = beats.get(session);
+		beats.delete(session);
 		if (openTasks.has(session)) openTasks.set(session, message.stopReason);
 		const baseUrl = baseUrlFor(message.provider, message.model, ctx);
 		if (!baseUrl) return;
@@ -198,6 +215,9 @@ export default function (pi: any) {
 			outputTokens: count(usage.output),
 			durationMs: duration || undefined,
 			ttftMs: started && first && first > started ? first - started : undefined,
+			// The longest quiet stretch between two streamed pieces, as this agent saw it, and when it began.
+			longestGapMs: beat && beat.gap >= 250 ? beat.gap : undefined,
+			gapAtMs: beat && beat.gap >= 250 && started && beat.at >= started ? beat.at - started : undefined,
 			stop: message.stopReason,
 			error: message.errorMessage ? String(message.errorMessage).slice(0, 200) : undefined,
 			...common(ctx),

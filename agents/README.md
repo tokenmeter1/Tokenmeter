@@ -141,6 +141,8 @@ agent does around its requests, for the Sessions page (see [Events around reques
 | `outputTokens` | reply | Tokens written, reasoning included. |
 | `durationMs` | reply | The whole request, in milliseconds. Optional. |
 | `ttftMs` | reply | The wait for the first token, in milliseconds. Optional. |
+| `longestGapMs` | reply | The longest quiet stretch between two streamed pieces as the agent saw them, in milliseconds. Optional (pi and oh-my-pi send it from 0.8.24). Tokenmeter shows it beside the Engine Proxy's heartbeat of the same reply, as reporter-confirmed. |
+| `gapAtMs` | reply | When that stretch began, in milliseconds from the request's start. Optional. |
 | `stop` | reply | Why the reply ended, such as `"stop"` or `"toolUse"`. Optional. |
 | `error` | reply | A short error message when the request failed. Optional. |
 

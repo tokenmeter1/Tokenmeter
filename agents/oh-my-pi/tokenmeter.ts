@@ -149,6 +149,7 @@ export default function (pi: any) {
 	// A request is about to go to the provider: lets Tokenmeter show this agent as waiting on that server.
 	pi.on("before_provider_request", (_event: any, ctx: any) => {
 		const model = ctx?.model;
+		beats.delete(sessionOf(ctx));
 		if (!model?.baseUrl || !model?.id) return;
 		servers.set(`${model.provider}/${model.id}`, model.baseUrl);
 		// Not awaited: the request must not wait for the report.
@@ -166,6 +167,9 @@ export default function (pi: any) {
 
 	/** Whether a task is open, by session, so a loop that continues by itself stays one task. */
 	const openTasks = new Set<string>();
+	/** The reply now streaming in each session: when its last piece came, its longest quiet stretch so far and when
+	 * that began. */
+	const beats = new Map<string, { last: number; gap: number; at: number }>();
 	function sessionOf(ctx: any): string {
 		const id = common(ctx).session;
 		return typeof id === "string" ? id : "";
@@ -240,10 +244,33 @@ export default function (pi: any) {
 		});
 	});
 
+	// Each streamed piece of a reply: its longest quiet stretch, which Tokenmeter compares with what its Engine
+	// Proxy saw pass.
+	pi.on("message_update", (event: any, ctx: any) => {
+		if (event?.message?.role !== "assistant") return;
+		const session = sessionOf(ctx);
+		const now = Date.now();
+		const beat = beats.get(session);
+		if (!beat) {
+			beats.set(session, { last: now, gap: 0, at: 0 });
+		} else {
+			if (now - beat.last > beat.gap) {
+				beat.gap = now - beat.last;
+				beat.at = beat.last;
+			}
+			beat.last = now;
+		}
+	});
+
 	// A reply finished (or failed): its tokens and timing.
 	pi.on("message_end", async (event: any, ctx: any) => {
 		const message = event?.message;
 		if (message?.role !== "assistant" || !message.model) return;
+		const session = sessionOf(ctx);
+		const beat = beats.get(session);
+		beats.delete(session);
+		const completed = count(message.completedAt), duration = count(message.duration);
+		const started = completed && duration ? completed - duration : 0;
 		const baseUrl = baseUrlFor(message.provider, message.model, ctx);
 		if (!baseUrl) return;
 		const usage = message.usage ?? {};
@@ -259,6 +286,9 @@ export default function (pi: any) {
 			outputTokens: count(usage.output),
 			durationMs: count(message.duration) || undefined,
 			ttftMs: count(message.ttft) || undefined,
+			// The longest quiet stretch between two streamed pieces, as this agent saw it, and when it began.
+			longestGapMs: beat && beat.gap >= 250 ? beat.gap : undefined,
+			gapAtMs: beat && beat.gap >= 250 && started && beat.at >= started ? beat.at - started : undefined,
 			stop: message.stopReason,
 			error: message.errorMessage ? String(message.errorMessage).slice(0, 200) : undefined,
 			...common(ctx),
