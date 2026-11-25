@@ -133,3 +133,41 @@ body.offline #app { padding-top: 38px; }
 .w-model { background: var(--violet); } .w-server { background: var(--blue); } .w-transfer { background: #22d3ee; } .w-way { background: #a6dbff; }
 .w-before { background: var(--amber); } .w-proxy { background: #c9b8ff; } .w-reporter { background: #93a0ba; }
 .w-inferred { background: #2f668c; } .w-unseen { background: #465066; }
+
+/* Gizmo's incident drills: the striped bar, the closed pages, the pinnable figures and Gizmo's card. */
+#drillbar { position: fixed; top: 0; left: 0; right: 0; z-index: 11; display: flex; align-items: center; gap: 12px;
+            padding: 8px 16px; padding-top: calc(8px + env(safe-area-inset-top)); font-size: 13px; color: #fff;
+            background: repeating-linear-gradient(135deg, #5b45b8 0 14px, #6b52d6 14px 28px); }
+#drillbar b { letter-spacing: 0.12em; }
+.drill-clock { font-variant-numeric: tabular-nums; opacity: 0.85; }
+body.drilling #app { padding-top: 44px; }
+body.drilling nav { top: 44px; height: calc(100vh - 44px); }
+nav a.closed { opacity: 0.35; cursor: not-allowed; }
+.pinnable, [data-anchor] { cursor: pointer; border-radius: 6px; }
+.pinnable:hover, [data-anchor]:hover { background: rgba(150, 117, 255, 0.12); }
+[data-pinned] { outline: 2px solid var(--violet); background: rgba(150, 117, 255, 0.18); }
+.wait-strip i[data-pinned] { outline-offset: 1px; }
+#drillcard { position: fixed; right: 16px; bottom: 16px; z-index: 9; width: 320px; max-height: calc(100vh - 90px); overflow: auto;
+             background: var(--raised); border: 2px solid var(--violet); border-radius: var(--radius); padding: 12px 14px;
+             box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+#drillcard p { margin: 8px 0; }
+#drillcard .evidence { margin-top: 8px; padding: 8px; border-radius: 8px; background: rgba(150, 117, 255, 0.12); }
+#drillcard .verdict { display: block; width: 100%; margin-top: 6px; }
+#drillcard .label { margin-top: 10px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+#drillcard .row { gap: 8px; margin-top: 4px; }
+.gizmo-face { width: 22px; height: 22px; border-radius: 50%; flex: none; background: radial-gradient(circle at 50% 40%, #e8edf7 0 35%, var(--violet) 36%); }
+.tone-hint { color: var(--blue); }
+.drill-invite { margin-top: 22px; border-color: var(--violet); }
+.small-btn { width: auto; margin-top: 0; padding: 6px 14px; text-decoration: none; }
+#drillcard .row .btn { width: auto; margin-top: 0; padding: 6px 14px; }
+.scrub { margin-bottom: 12px; }
+.scrub input { width: 100%; accent-color: var(--violet); margin: 8px 0 4px; }
+@media (max-width: 720px) {
+  #drillbar { font-size: 11.5px; gap: 8px; }
+  #drillbar .chip { white-space: nowrap; padding: 4px 10px; }
+  body.drilling main { padding-top: calc(72px + env(safe-area-inset-top)); }
+  body.drilling #app { padding-top: 0; }
+  body.drilling nav { top: auto; height: auto; }
+  #drillcard { left: 8px; right: 8px; width: auto; bottom: calc(72px + env(safe-area-inset-bottom)); max-height: 40vh; }
+  #drillcard .verdict { padding: 9px; }
+}
