@@ -6,6 +6,8 @@ grow, so `tokenmeter serve` finds it on its port and reads speed, tokens and slo
 POST /v1/chat/completions with a few words and a usage block, streamed when asked, for trying the proxy.
 
     python3 fake_llama.py [port]      (default 8080)
+    python3 fake_llama.py port quiet  (no work of its own: idle slots, still counters, and each answer's usage
+                                       as big as what was asked, for the Tuning Lab's workload test)
 """
 import json
 import sys
@@ -13,6 +15,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 START = time.time()
+QUIET = len(sys.argv) > 2 and sys.argv[2] == "quiet"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -31,7 +34,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0]
-        elapsed = time.time() - START
+        elapsed = 0.0 if QUIET else time.time() - START
         generated = int(elapsed * 42)
         if path == "/health":
             self.answer({"status": "ok"})
@@ -39,6 +42,8 @@ class Handler(BaseHTTPRequestHandler):
             self.answer({"build_info": "b6123-fake", "total_slots": 4, "model_alias": "test-model-q4",
                          "model_path": "/models/test-model-q4.gguf",
                          "default_generation_settings": {"n_ctx": 8192}})
+        elif path == "/slots" and QUIET:
+            self.answer([{"id": i, "id_task": -1, "is_processing": False, "n_ctx": 8192} for i in range(4)])
         elif path == "/slots":
             # A new task every few seconds, so requests finish and are counted as usage.
             self.answer([{"id": 0, "id_task": 7 + int(elapsed // 4), "is_processing": True, "n_ctx": 8192, "n_prompt_tokens": 2048,
@@ -53,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
                 f"llamacpp:prompt_seconds_total {elapsed / 4:.2f}",
                 "llamacpp:predicted_tokens_seconds 42.0",
                 "llamacpp:prompt_tokens_seconds 1600.0",
-                "llamacpp:requests_processing 1",
+                f"llamacpp:requests_processing {0 if QUIET else 1}",
                 "llamacpp:requests_deferred 0",
                 "llamacpp:n_tokens_max 4096",
             ]
@@ -72,6 +77,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         words = ["Hello", " from", " the", " stand-in."]
         usage = {"prompt_tokens": 12, "completion_tokens": len(words), "total_tokens": 12 + len(words)}
+        if QUIET:
+            # About a token for every four characters asked, and as many written as allowed.
+            text = "".join(m.get("content", "") for m in request.get("messages", []))
+            prompt, written = max(1, len(text) // 4), int(request.get("max_tokens") or len(words))
+            usage = {"prompt_tokens": prompt, "completion_tokens": written, "total_tokens": prompt + written}
         model = request.get("model", "test-model-q4")
         if not request.get("stream"):
             return self.answer({"model": model, "usage": usage,
