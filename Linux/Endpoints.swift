@@ -451,7 +451,7 @@ extension TokenmeterService {
 
         endpoint.route("GET", "/agents") { _ in json(AgentsAnswer()) }
         // What coding agents are running now: tool calls and model requests, each tool late past its usual time.
-        endpoint.route("GET", "/agents/live") { _ in json(AgentLiveSource.answer()) }
+        endpoint.route("GET", "/agents/live") { _ in LocalResponse(body: (try? StatusReport.encode(AgentLiveSource.answer())) ?? Data("{}".utf8)) }
         // Connect an Agent: the model's address from where the agent runs, and the live checks.
         // ?agent=<id>&place=<here|docker|remote>&server=<id>&opened=<seconds since 1970>
         endpoint.route("GET", "/agents/connect") { request in

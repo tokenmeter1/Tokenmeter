@@ -230,6 +230,9 @@ QtObject {
     // What coding agents reported lately, and the agents that can be taught to report; see `GET /agents`.
     property var agents: ({ reporters: [], folder: "", waiting: [], replies: [] })
     function refreshAgents() { get("/agents", function (answer) { backend.agents = answer }) }
+    // What agents are running now and what ended lately (`GET /agents/live`): the Monitor's Agents Live card.
+    property var live: null
+    function refreshLive() { get("/agents/live", function (answer) { backend.live = answer }) }
 
     // What each page says when it is empty, and its buttons; see `GET /empty` and EmptyState.qml.
     property var emptyPages: ({})
@@ -574,6 +577,7 @@ QtObject {
     Component.onCompleted: {
         if (detailed) {
             feedSlots["agents"] = { path: "/agents", hash: "", done: function (answer) { backend.agents = answer } }
+            feedSlots["live"] = { path: "/agents/live", hash: "", done: function (answer) { backend.live = answer } }
             feedSlots["details"] = { path: "/monitor", hash: "", done: function (answer) { backend.details = answer } }
             feedSlots["machines"] = { path: "/machines", hash: "", done: function (answer) { backend.machines = answer.machines || [] } }
             feedSlots["mesh"] = { path: "/mesh", hash: "", done: function (answer) { backend.mesh = answer } }
@@ -599,7 +603,7 @@ QtObject {
         running: backend.running && backend.detailed && !backend.feeding
         repeat: true
         triggeredOnStart: true
-        onTriggered: { backend.refreshAgents(); backend.refreshDetails(); backend.refreshMachines(); backend.refreshServers(); backend.refreshInsights() }
+        onTriggered: { backend.refreshAgents(); backend.refreshLive(); backend.refreshDetails(); backend.refreshMachines(); backend.refreshServers(); backend.refreshInsights() }
     }
 
     property Timer timer: Timer {

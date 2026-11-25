@@ -15,13 +15,15 @@ extension Tests {
                      #"{"v":2,"event":"tool_end","agent":"pi","session":"s","tool":"read_file","callId":"b","ok":true,"time":\#(ms - 38_500)}"#] {
             if let parsed = report(line) { store.note(parsed, now: now) }
         }
-        var answer = store.answer(now: now, usual: ["web_search|search": (p90: 12, calls: 30)])
+        var answer = store.answer(now: now, usual: ["web_search|search": (p90: 12, median: 5, calls: 30)])
         equal(answer.running.map(\.name), ["Task", "web_search"], "the task and the search running, longest first")
         let search = answer.running.first { $0.name == "web_search" }
         equal(search?.server, "search", "its MCP server")
         equal(search?.late, true, "40 s is past its p90 of 12 s")
         equal(search?.lateBasis, "p90 of 30 calls this week", "and says against what")
         expect(abs((search?.seconds ?? 0) - 40) < 0.01, "running 40 s")
+        equal(search?.usual, 5, "usually 5 s")
+        equal(search?.link?.session, "agent|pi|s", "its task on the Sessions page")
         equal(answer.recent.map(\.name), ["read_file"], "read_file ended")
         expect(abs((answer.recent.first?.seconds ?? 0) - 0.5) < 0.01, "in half a second")
         // Without a week of calls, 30 s is late.

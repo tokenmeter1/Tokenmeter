@@ -5,7 +5,7 @@ import "Format.js" as Format
 import "Look"
 
 // The live monitor: totals across every server, GPU and throughput over time, a card per server, each server's
-// latest requests, named requests, coding agents, then the machines, this one first. The same
+// latest requests, named requests, what agents are running now, then the machines, this one first. The same
 // layout as the Mac app's Monitor page.
 Flickable {
     id: page
@@ -16,6 +16,8 @@ Flickable {
     property bool active: true
     signal usageRequested()
     signal insightsRequested()
+    // A row of Agents Live: its task's trace on the Sessions page.
+    signal taskRequested(var link)
 
     contentWidth: width
     contentHeight: column.height + 48
@@ -463,46 +465,10 @@ Flickable {
             }
         }
 
-        Card {
-            id: agents
+        AgentsLive {
             Layout.fillWidth: true
-            // What coding agents reported about the servers watched here (Settings has how to set one up).
-            readonly property var waiting: backend.agents.waiting || []
-            readonly property var replies: backend.agents.replies || []
-            visible: waiting.length > 0 || replies.length > 0
-            function caller(report) { return report.project ? report.agent + " in " + report.project : report.agent }
-            Column {
-                width: parent.width; spacing: 12
-                RowLayout {
-                    width: parent.width
-                    Label { text: "Coding Agents"; font.bold: true }
-                    Item { Layout.fillWidth: true }
-                    Label { text: "Requests as the agents that sent them saw them"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
-                }
-                Repeater {
-                    model: agents.waiting
-                    Row {
-                        spacing: 8
-                        Waiting { height: 16; anchors.verticalCenter: parent.verticalCenter }
-                        Label { text: agents.caller(modelData) + " is waiting on " + modelData.model + " at " + modelData.place }
-                    }
-                }
-                Table {
-                    width: parent.width
-                    visible: agents.replies.length > 0
-                    columns: [
-                        { title: "Time", weight: 1.1 }, { title: "Agent", weight: 1.4 }, { title: "Project", weight: 1.4 },
-                        { title: "Model", weight: 2.6 }, { title: "Server", weight: 1 }, { title: "First", weight: 1, right: true },
-                        { title: "Tok/s", weight: 1, right: true, bold: true }, { title: "Finish", weight: 1 }
-                    ]
-                    rows: agents.replies.map(function (r) {
-                        return [Format.clock(r.time), r.agent, r.project || "—", r.model, r.place,
-                                Format.has(r.firstTokenMs) ? (r.firstTokenMs >= 1000 ? (r.firstTokenMs / 1000).toFixed(1) + "s" : r.firstTokenMs.toFixed(0) + "ms") : "—",
-                                Format.has(r.tokensPerSecond) ? r.tokensPerSecond.toFixed(1) : "—",
-                                r.error ? { text: "error", color: page.tones.red } : (r.finish || "—")]
-                    })
-                }
-            }
+            backend: page.backend
+            onTaskRequested: function (link) { page.taskRequested(link) }
         }
 
         RowLayout {

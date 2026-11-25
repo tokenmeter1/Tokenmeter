@@ -38,7 +38,13 @@ Flickable {
 
     // A task the Doctor linked to ({ session, start, end, number }): its session is picked once the list comes.
     property var asked: null
-    function ask(link) { asked = link; load() }
+    function ask(link) {
+        asked = link
+        // From Agents Live: open the trace of the task holding that call.
+        if (link.trace) { traceAsked = link.number || 0; traceAskedAt = link.start; view = "sessions" }
+        load()
+    }
+    property string traceAskedAt: ""
     // The session of `sessions` the linked task falls in: the link's session, its span overlapping the task's.
     function holding(sessions, link) {
         var from = new Date(link.start).getTime(), to = new Date(link.end).getTime()
@@ -70,6 +76,12 @@ Flickable {
         backend.get("/xray/session?machine=" + encodeURIComponent(backend.machineScope) + "&id=" + encodeURIComponent(id), function (answer) {
             if (page.picked !== id) return
             page.story = answer
+            if (page.traceAsked <= 0 && page.traceAskedAt) {
+                var at = new Date(page.traceAskedAt).getTime()
+                var holding = (answer.tasks || []).filter(function (t) { return new Date(t.start).getTime() - 1000 <= at && at <= new Date(t.end).getTime() + 2000 })
+                if (holding.length) page.traceAsked = holding[holding.length - 1].id
+                page.traceAskedAt = ""
+            }
             if (page.traceAsked > 0) {
                 var asked = page.traceAsked
                 page.openTraces = [asked]

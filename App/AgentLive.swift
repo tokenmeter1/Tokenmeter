@@ -11,6 +11,8 @@ enum AgentLive {
         var kind: String
         var agent: String
         var session: String
+        /// The folder the agent works in, by its last part.
+        var project: String? = nil
         /// The tool's name (its own name at its MCP server), the model, or "Task".
         var name: String
         /// A tool's MCP server, or a request's server ("localhost:8080").
@@ -25,9 +27,16 @@ enum AgentLive {
         var subagent: Bool? = nil
         /// Running longer than this tool usually takes: its p90 with 10 calls or more this week, else 30 s.
         var late: Bool? = nil
-        /// The time `late` is measured against, and what it is ("p90 of 24 calls" or "30 s").
+        /// The time `late` is measured against, and what it is ("p90 of 24 calls" or "30 s"); the tool's median.
         var lateAfter: Double? = nil
         var lateBasis: String? = nil
+        var usual: Double? = nil
+        /// A model request: how many tool calls it asked for, and its wait for the first token.
+        var asked: Int? = nil
+        var firstToken: Double? = nil
+        /// Its task on the Sessions page, where its trace opens: the session by its key, and the time of the call
+        /// (the task number is the one holding it, 0 here).
+        var link: DoctorFinding.TaskLink? = nil
         /// What joins a call's start to its end: the agent, session and call id, or the proxy's route and JSON-RPC id.
         var key: String = ""
     }
@@ -97,6 +106,28 @@ final class AgentLiveStore {
 
     /// One report, as `AgentReportStore` takes it in.
     func note(_ report: AgentReport, now: Date = Date()) {
+        let before = (running.count, recent.count, recent.last?.key)
+        take(report, now: now)
+        // What only the report knows: the project, and of a reply its tools asked for and its first token.
+        func fill(_ item: inout AgentLive.Item) {
+            if item.project == nil, !report.projectName.isEmpty { item.project = report.projectName }
+            if report.event == .reply {
+                item.asked = report.toolCalls.isEmpty ? nil : report.toolCalls.count
+                item.firstToken = report.ttftMs.map { $0 / 1000 }
+            }
+        }
+        if recent.count != before.1 || recent.last?.key != before.2, var last = recent.popLast() {
+            fill(&last)
+            recent.append(last)
+        }
+        if running.count != before.0 {
+            for key in running.keys where running[key]?.project == nil && running[key]?.agent == report.agent && running[key]?.session == report.session {
+                fill(&running[key]!)
+            }
+        }
+    }
+
+    private func take(_ report: AgentReport, now: Date) {
         guard now.timeIntervalSince(report.time) < Self.openLimit else { return }
         let session = report.session
         let sub: Bool? = report.subagent ? true : nil
@@ -141,7 +172,7 @@ final class AgentLiveStore {
     }
 
     /// What is running and what ended, with each running tool call marked late past its usual time.
-    func answer(now: Date = Date(), usual: [String: (p90: Double, calls: Int)] = [:]) -> AgentLive.Answer {
+    func answer(now: Date = Date(), usual: [String: (p90: Double, median: Double, calls: Int)] = [:]) -> AgentLive.Answer {
         running = running.filter { now.timeIntervalSince($0.value.start) < Self.openLimit }
         // A call the agent's reporter and the MCP Proxy both saw start: shown once, from the reporter's start.
         let reporterTools = running.values.filter { $0.kind == "tool" && $0.via == "reporter" }
@@ -154,6 +185,7 @@ final class AgentLiveStore {
             item.seconds = max(0, now.timeIntervalSince(item.start))
             if item.kind == "tool" {
                 if let known = usual[item.name + "|" + (item.server ?? "")] ?? usual[item.name + "|"], known.calls >= AgentLive.lateCalls, known.p90 > 0 {
+                    item.usual = known.median
                     item.lateAfter = known.p90
                     item.lateBasis = "p90 of \(known.calls) calls this week"
                 } else {
@@ -164,8 +196,16 @@ final class AgentLiveStore {
             }
             return item
         }
-        return AgentLive.Answer(now: now, running: live.sorted { $0.seconds != $1.seconds ? $0.seconds > $1.seconds : $0.name < $1.name },
-                                recent: recent.reversed())
+        return AgentLive.Answer(now: now, running: live.map(Self.linked).sorted { $0.seconds != $1.seconds ? $0.seconds > $1.seconds : $0.name < $1.name },
+                                recent: recent.reversed().map(Self.linked))
+    }
+
+    /// An item of an agent's own session (its reporter's) links to its task on the Sessions page.
+    static func linked(_ item: AgentLive.Item) -> AgentLive.Item {
+        guard item.via.hasPrefix("reporter"), !item.session.isEmpty else { return item }
+        var item = item
+        item.link = DoctorFinding.TaskLink(session: "agent|\(item.agent)|\(item.session)", start: item.start, end: item.end ?? item.start, number: 0)
+        return item
     }
 
     /// The tool's own name and its MCP server, from the agent's name for it ("mcp__search__find").
@@ -187,9 +227,9 @@ final class AgentLiveStore {
 @MainActor
 enum AgentLiveSource {
     static func answer(now: Date = Date()) -> AgentLive.Answer {
-        var usual: [String: (p90: Double, calls: Int)] = [:]
+        var usual: [String: (p90: Double, median: Double, calls: Int)] = [:]
         for tool in ToolStatsSource.lately(now: now).tools {
-            usual[tool.name + "|" + (tool.server ?? "")] = (tool.p90, tool.calls - tool.running)
+            usual[tool.name + "|" + (tool.server ?? "")] = (tool.p90, tool.median, tool.calls - tool.running)
         }
         return AgentLiveStore.shared.answer(now: now, usual: usual)
     }
