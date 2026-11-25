@@ -124,6 +124,7 @@ enum Tests {
         digDeeper()
         phaseHistory()
         xRay()
+        drills()
         receipts()
         taskCompare()
         lab()

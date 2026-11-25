@@ -1,0 +1,132 @@
+{
+ "answer": "In the model's server, but not in the graphics card: the requests were waiting in line. llama.cpp on anvil has 4 desks (slots) and six agents shared them from 13:58, so 5 requests stood in line at 14:02. Each reply waited about 11 seconds for its first token, though llama.cpp read the prompt in 0.6 s, and once a desk was free it wrote at the usual 38 tokens a second.",
+ "doctor": "Requests are waiting in line",
+ "fix": "Give llama.cpp more slots (--parallel) if memory allows, or let fewer agents run at once.",
+ "from": 1773236400,
+ "herring": "The graphics card at 98% and 78 °C looks like the bottleneck, but it was busy because four desks were writing at once, not slow: it never throttled, and each request wrote as fast as before.",
+ "herrings": [
+  {
+   "also": [
+    "facility.resources.graphics-card"
+   ],
+   "anchor": "machine.resources.graphics-card",
+   "id": "gpu",
+   "label": "The graphics card at 98%",
+   "op": ">=",
+   "page": "room",
+   "path": [
+    "plots",
+    {
+     "id": "here"
+    },
+    "gpuPercent",
+    "value"
+   ],
+   "source": "campus",
+   "value": 95
+  },
+  {
+   "anchor": "machine.resources.cooling-off",
+   "id": "throttle",
+   "label": "The card never slowed down to cool off",
+   "op": "==",
+   "page": "room",
+   "path": [
+    "plots",
+    {
+     "id": "here"
+    },
+    "throttling"
+   ],
+   "source": "campus",
+   "value": false
+  }
+ ],
+ "hints": [
+  "Open the Machine Room at 14:02 and look at the llama.cpp building.",
+  "In Sessions, open task 2 and compare each reply's first token with how long the prompt took to read."
+ ],
+ "id": "queue",
+ "lookHere": "On your own machines: the desks and the line on each building in the Machine Room, and the first-token wait against the prompt time on the Performance page.",
+ "machines": [
+  "anvil"
+ ],
+ "moment": 1773237720,
+ "number": 1,
+ "proofs": [
+  {
+   "anchor": "facility.activity.answering",
+   "id": "desks",
+   "label": "All 4 desks of llama.cpp busy at 14:02",
+   "op": "==",
+   "page": "room",
+   "path": [
+    "facilities",
+    {
+     "id": "here|127.0.0.1:8080|llama.cpp"
+    },
+    "active",
+    "value"
+   ],
+   "source": "campus",
+   "value": 4
+  },
+  {
+   "anchor": "facility.activity.waiting",
+   "id": "line",
+   "label": "5 requests waiting in line at 14:02",
+   "op": ">=",
+   "page": "room",
+   "path": [
+    "facilities",
+    {
+     "id": "here|127.0.0.1:8080|llama.cpp"
+    },
+    "waiting",
+    "value"
+   ],
+   "source": "campus",
+   "value": 4
+  },
+  {
+   "anchor": "call.firstToken",
+   "id": "firstToken",
+   "label": "11.8 s to the first token of task 2's first reply",
+   "op": ">=",
+   "page": "sessions",
+   "path": [
+    "calls",
+    3,
+    "firstToken"
+   ],
+   "source": "session",
+   "value": 8
+  },
+  {
+   "anchor": "waitPart.model",
+   "id": "model",
+   "label": "Task 2 spent almost all its time on model requests, not tools",
+   "op": ">=",
+   "page": "sessions",
+   "path": [
+    "tasks",
+    1,
+    "breakdown",
+    "parts",
+    {
+     "key": "model"
+    },
+    "seconds"
+   ],
+   "source": "session",
+   "value": 200
+  }
+ ],
+ "question": "At 14:00 oh-my-pi started the same kind of task that took 39 seconds at 13:42. This time it took 4 minutes 9 seconds. Where did the time go?",
+ "session": "drill-queue",
+ "summary": "An agent's task that took 40 seconds takes over four minutes, and the graphics card is flat out.",
+ "task": 2,
+ "title": "The queue that looked like a slow GPU",
+ "to": 1773238200,
+ "verdict": "model"
+}

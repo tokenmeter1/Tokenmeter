@@ -1143,7 +1143,7 @@ extension TokenmeterService {
 
     /// `GET /room/campus`: the campus as the redesigned Machine Room draws it. Every figure carries whether it
     /// may be drawn and where it came from, so the KDE app leaves a part out rather than inventing it.
-    private struct CampusAnswer: Encodable {
+    struct CampusAnswer: Encodable {
         /// Where every plot and building stands and which of its parts may be drawn, so the KDE painter only
         /// has to paint it.
         let scene: CampusScene
@@ -1177,6 +1177,8 @@ extension TokenmeterService {
         let replay: Replay?
         /// Whether the campus was arranged by hand (`POST /room/layout`), so the page can offer to put it back.
         let arranged: Bool
+        /// Set on a drill's room (`GET /drill/room/campus`): the drill, for the bar every page shows over it.
+        var drill: Drills.Brief? = nil
 
         struct Replay: Encodable {
             let at: Double
@@ -1223,6 +1225,30 @@ extension TokenmeterService {
             clock = then.at.timeIntervalSince1970
             replay = Replay(at: then.at.timeIntervalSince1970, label: RoomReplay.label(then.at, now: now),
                             note: RoomReplay.note(then, now: now), recorded: then.recorded)
+        }
+
+        /// A drill's room at a moment of its recording: the same scene, drawers, rooms and lenses as a replay,
+        /// from the drill's own frames and requests, never this machine's, and never arranged by hand.
+        @MainActor init(drill pack: DrillPack, at moment: Date?) {
+            let then = Drills.moment(pack, at: moment)
+            arranged = false
+            timeline = Drills.timeline(pack)
+            recordedFrom = pack.frames.first?.at
+            campus = then.state
+            scene = CampusScene.of(campus, mechanic: Drills.words(pack, then))
+            wire = scene.wired(campus, live: false)
+            feed = then.feed
+            entries = RoomEvents.entries(feed)
+            let traffic = Drills.traffic(pack, until: then.at)
+            drawers = RoomDrawers.all(campus, requests: traffic.requests, frames: then.frames, now: then.at)
+            insides = RoomInside.all(campus, scene: scene, events: feed, frames: then.frames, now: then.at)
+            lanes = RoomLane.all(campus, scene: scene)
+            measures = RoomMeasures.of(campus, scene: scene, traffic: traffic, now: then.at)
+            clock = then.at.timeIntervalSince1970
+            replay = Replay(at: then.at.timeIntervalSince1970, label: Drills.label(then.at),
+                            note: "A drill: a sample recording on made-up machines, not yours. The figures are the ones its engines reported then.",
+                            recorded: then.recorded)
+            drill = Drills.brief(pack)
         }
     }
 
