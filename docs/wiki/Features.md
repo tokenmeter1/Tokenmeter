@@ -180,6 +180,8 @@ When the agent's reporter also sent its [MCP servers](Coding-Agents.md#mcp-serve
 
 Since 0.8.18, each task, the slowest first, is told in one sentence, such as *This task took 1 min 8 s: model 28 s, tools 30 s (24 s in the server on studio, 3.0 s on the way, 3.0 s before it reached the server), not seen 10 s.* A strip under it adds up to the task exactly: each second counts once, the model's when a request was running, else a tool's when a call was running, else **not seen**. Click a part (or its name in the legend) for what it was worked out from: each request and call, with its times, bytes and which witness saw it.
 
+Since 0.8.22, when the agent's requests go through an [Engine Proxy](Proxy-Mode.md#stream-heartbeat), the model's part is split too, from each reply's stream heartbeat: *model 28 s (6.0 s waiting to start, 19 s writing, 3.0 s frozen)*. Waiting to start runs until the first content (thinking counts as content), frozen is the stalls, and writing is the rest. A reply the client gave up on, or that failed, is counted (*1 reply cancelled*). The split is proxy-observed and adds up to the model's part exactly; replies no proxy saw are *not split*, and the page says that an Engine Proxy would split them.
+
 A tool call can be seen by the agent's reporter, by an [MCP Proxy](MCP-Proxy.md) on the agent's machine, and by a second MCP Proxy on the server's machine. They are joined into one call ([how](MCP-Proxy.md#one-call-however-many-saw-it)), and the more of them saw it, the finer its split:
 
 - **Reporter only:** the call's whole time, *reporter-confirmed*. The page says which server's proxy would show more.

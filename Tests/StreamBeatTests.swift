@@ -153,3 +153,59 @@ extension Tests {
         expect(row.writeSpeed != nil, "a cut-off stream keeps its speed (some servers send no finish)")
     }
 }
+
+extension Tests {
+    /// The one-minute test's model part: an agent's replies matched to the Engine Proxy's heartbeats, the model's
+    /// time split into waiting to start, writing and frozen, adding up to the model part exactly.
+    static func streamSplit() {
+        let t0 = 1_800_000_000.0
+        func reply(_ end: Double, _ seconds: Double, stop: String) -> SavedReply {
+            SavedReply(time: t0 + end, agent: "oh-my-pi", session: "s1", server: "localhost:9099", model: "qwen3",
+                       prompt: 4000, output: 300, durationMs: seconds * 1000, stop: stop)
+        }
+        func row(_ end: Double, _ beat: StreamBeat) -> LoggedRequest {
+            var row = LoggedRequest(server: "127.0.0.1:8080", engine: "Engine Proxy", model: "qwen3", requests: 1, prompt: 4000,
+                                    cached: 0, output: 300, at: Date(timeIntervalSince1970: t0 + end))
+            row.perRequest = true
+            row.stream = beat
+            return row
+        }
+        func beat(first: Double?, gaps: [[Double]] = [], end: String = "done") -> StreamBeat {
+            StreamBeat(end: end, finish: "stop", streamed: true, headMs: 10, firstContentMs: first, firstAnswerMs: first,
+                       lastContentMs: nil, chunks: 100, longestGapMs: gaps.first?[1], gapAtMs: gaps.first?[0], gapPhase: "answer",
+                       stalls: gaps.filter { $0[1] > 2000 }.count, stalledMs: gaps.filter { $0[1] > 2000 }.map { $0[1] }.reduce(0, +),
+                       top: gaps, medianGapMs: 50, sendLagMs: nil)
+        }
+        let lines = [SavedReply.event("task_start", at: t0, agent: "oh-my-pi", session: "s1"), reply(20, 20, stop: "toolUse"),
+                     reply(58, 8, stop: "stop"), SavedReply.event("task_end", at: t0 + 60, agent: "oh-my-pi", session: "s1")]
+        // Reply 1: content after 5 s, quiet 3 s at 10 s in (a 400 ms hiccup too, under the threshold). Reply 2: content after 1 s.
+        let rows = [row(20.4, beat(first: 5000, gaps: [[10_000, 3000], [15_000, 400]])), row(57.8, beat(first: 1000))]
+        let groups = XRay.groups(replies: lines, rows: rows, since: Date(timeIntervalSince1970: t0 - 60))
+        equal(groups.map(\.source), ["agent"], "the proxy's rows are the agent's replies, not a session of their own")
+        guard let group = groups.first else { return }
+        expect(group.calls.allSatisfy { $0.stream != nil }, "each reply has its heartbeat")
+        guard let wait = XRay.story(group).tasks.first?.breakdown, let split = wait.modelSplit else { expect(false, "no model split"); return }
+        equal(Int(wait.seconds("model").rounded()), 28, "the model's 28 s")
+        equal([split.start, split.writing, split.frozen, split.unsplit].map { ($0 * 10).rounded() / 10 }, [6, 19, 3, 0],
+              "6 s waiting to start, 19 s writing, 3 s frozen")
+        equal(((split.start + split.writing + split.frozen + split.unsplit) * 1000).rounded() / 1000,
+              (wait.seconds("model") * 1000).rounded() / 1000, "the split adds up to the model part exactly")
+        equal(wait.sentence, "This task took 1 min 0 s: model 28 s (6.0 s waiting to start, 19 s writing, 3.0 s frozen), tools 30 s (30 s inferred), not seen 2.0 s.",
+              "said in the sentence")
+        expect(wait.parts.first { $0.key == "model" }?.evidence.first?.contains("Waited 5.0 s to start, quiet 3.0 s at 10 s in (answer) (proxy-observed)") == true,
+               "each reply's heartbeat is its evidence")
+        expect(wait.watching.contains("the Engine Proxy"), "the Engine Proxy was watching")
+
+        // A reply given up on before any content: all of it is waiting to start, and it is counted.
+        let given = [row(20.4, beat(first: nil, end: "cancelled")), row(57.8, beat(first: 1000))]
+        let cancelled = XRay.story(XRay.groups(replies: lines, rows: given, since: Date(timeIntervalSince1970: t0 - 60))[0]).tasks.first?.breakdown
+        equal(cancelled?.modelSplit?.start, 21, "20 s waiting, never started, plus 1 s")
+        expect(cancelled?.sentence.contains("1 reply cancelled") == true, "the cancelled reply is said")
+
+        // No Engine Proxy: no split, and the hint says what would split it.
+        let none = XRay.story(XRay.groups(replies: lines, rows: [], since: Date(timeIntervalSince1970: t0 - 60))[0]).tasks.first?.breakdown
+        equal(none?.modelSplit, nil, "no split without a heartbeat")
+        expect(none?.sentence.contains("waiting to start") == false, "and the sentence says nothing of it")
+        expect(none?.missing?.contains("Engine Proxy") == true, "the hint names the Engine Proxy: \(none?.missing ?? "")")
+    }
+}
