@@ -188,6 +188,10 @@ extension TokenmeterService {
             TuningLab.shared.removeWorkload(id)
             return historyEncoded(LabSource.state(.all))
         }
+        // The workload tests alone, for read-only viewers (GET /lab also carries the lab's settings and runs).
+        endpoint.route("GET", "/lab/workloads") { _ in
+            historyEncoded(WorkloadList(workloads: LabSource.state(.all).workloads))
+        }
         endpoint.route("GET", "/lab/workload/compare") { request in
             guard let a = request.value("a"), let b = request.value("b"), let comparison = LabSource.compareWorkloads(a: a, b: b) else {
                 return .text("Name two workload tests from GET /lab as a and b.\n", code: 404)

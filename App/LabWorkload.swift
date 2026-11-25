@@ -477,6 +477,11 @@ struct WorkloadRun: Codable, Equatable, Identifiable {
 
 /// The figures that matter for the question "did the batch slow the chats": the chats' slowest first tokens and
 /// the batch's span, run against run. `a` is the earlier.
+/// GET /lab/workloads: the workload tests, for viewers that may read them but not the rest of the lab.
+struct WorkloadList: Codable, Equatable {
+    var workloads: [WorkloadRun]
+}
+
 struct WorkloadComparison: Codable, Equatable {
     struct Row: Codable, Equatable {
         var lane: String
