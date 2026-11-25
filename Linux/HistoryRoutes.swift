@@ -35,6 +35,15 @@ extension TokenmeterService {
             return historyEncoded(PhaseHistorySource.chart(MachineScope(request.value("machine")), server: nonEmpty(request.value("server")),
                                                     model: nonEmpty(request.value("model")), days: days.isFinite ? days : 7))
         }
+        // A stretch picked on the replay scrubber (`from` and `to`, seconds since 1970): its lanes, how each request
+        // was timed, how busy the engines were, and where the tasks that ran in it spent their time.
+        endpoint.route("GET", "/room/stretch") { request in
+            guard let from = request.value("from").flatMap(Double.init), let to = request.value("to").flatMap(Double.init),
+                  from.isFinite, to.isFinite, to > from else {
+                return .text("Name the stretch as from and to, in seconds since 1970, from before to.\n", code: 400)
+            }
+            return historyEncoded(StretchSource.window(from: Date(timeIntervalSince1970: from), to: Date(timeIntervalSince1970: to)).summary)
+        }
         // The session X-ray: sessions found lately, and one told as a story.
         endpoint.route("GET", "/xray") { request in
             let days = request.value("days").flatMap(Double.init) ?? 1

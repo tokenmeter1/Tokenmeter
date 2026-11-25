@@ -158,6 +158,27 @@ held = [s for s in sessions if s["id"].startswith(link["session"] + "|") and at(
 assert link["session"] == "agent|slow-agent|s2" and link["number"] == 1 and len(held) == 1, (link, [s["id"] for s in sessions])
 PY
 
+# A stretch picked on the Machine Room's replay over the last ten minutes names the same slow task with the same
+# sentence, its parts adding up, a link Sessions finds, and the agent's turns as a chat lane.
+stretchNow=$(python3 -c 'import time; print(int(time.time()))')
+curl -sf "$ada/room/stretch?from=$((stretchNow - 600))&to=$((stretchNow + 5))" > "$work/stretch" || fail "no stretch answer"
+python3 - "$work/stretch" "$(curl -sf "$ada/xray?days=1")" <<'PY' || fail "the stretch: $(head -c 600 "$work/stretch")"
+import json, sys
+d = json.load(open(sys.argv[1]))
+sessions = json.loads(sys.argv[2])["sessions"]
+slow = [t for t in d["slowest"] if t["lane"] == "slow-agent"]
+assert slow, [t["lane"] for t in d["slowest"]]
+task = slow[0]
+assert task["breakdown"]["sentence"].startswith("This task took 2 min 50 s: model 2 min 30 s, not seen 20 s"), task["breakdown"]["sentence"]
+assert abs(sum(p["seconds"] for p in task["breakdown"]["parts"]) - task["breakdown"]["seconds"]) < 0.01
+assert task["link"]["session"] == "agent|slow-agent|s2" and task["link"]["number"] == 1, task["link"]
+assert any(s["id"].startswith(task["link"]["session"] + "|") for s in sessions)
+lane = [l for l in d["lanes"] if l["name"] == "slow-agent"][0]
+assert lane["kind"] == "interactive" and lane["grades"]["timed"] == 1 and lane["requests"] == [], lane
+assert "Slowest task:" in d["sentence"] and d["notes"], d
+PY
+curl -s -o /dev/null -w '%{http_code}' "$ada/room/stretch?from=5&to=1" | grep -q "^400$" || fail "a stretch that ends before it starts isn't refused"
+
 # The same task's receipt, as an agent asks Tokenmeter's MCP server for it.
 curl -sf -m 10 -X POST $ada/mcp -H 'Content-Type: application/json' \
     -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"task_receipt","arguments":{"agent":"slow-agent"}}}' \
@@ -233,4 +254,4 @@ echo "$flow" | field '[(b["key"], b["tokens"]) for b in d["outputs"]]' | grep -q
 curl -sf -G "$ada/xray/session" --data-urlencode "id=$(cache_id)" | field 'd["tasks"][0]["tokens"]["sentence"]' | grep -q "^Read 26.6k tokens" \
     || fail "the task in Sessions carries no token flow"
 
-echo "Where the wait went: a slow task traced step by step (the tool under the step that asked for it, the time not seen as its own row), told as the model, the server, the way there and back, before the server and not seen, a large answer told apart from a slow tool, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes) also through the MCP server, alike tasks compared by model with the Doctor naming the faster model that made tasks slower, where the tokens went with the cache lost between turns, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
+echo "Where the wait went: a slow task traced step by step (the tool under the step that asked for it, the time not seen as its own row), told as the model, the server, the way there and back, before the server and not seen, a large answer told apart from a slow tool, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes) also through the MCP server, alike tasks compared by model with the Doctor naming the faster model that made tasks slower, where the tokens went with the cache lost between turns, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, the Doctor naming the slowest task with a link Sessions finds, and a stretch picked on the replay naming it the same way: all as expected."

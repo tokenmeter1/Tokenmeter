@@ -25,7 +25,7 @@ let sources = [
     "App/RoomInside.swift",
     "App/RoomInsidePainter.swift",
     "App/RoomLenses.swift",
-    "App/RoomReplay.swift",
+    "App/RoomReplay.swift", "App/Stretch.swift",
     "App/RoomBackfill.swift",
     "App/RoomLayout.swift",
     "App/CampusScene.swift", "App/CampusWire.swift",

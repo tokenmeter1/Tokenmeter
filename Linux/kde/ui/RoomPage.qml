@@ -52,6 +52,25 @@ Flickable {
     signal performanceRequested()
     // A machine's page, asked for by clicking an engine in the Topology lens: "here" or the machine's address.
     signal serverRequested(string machine)
+    // A task on the Sessions page, asked for from a picked stretch: { session, start, end, number }.
+    signal taskRequested(var link)
+    // A stretch picked on the replay scrubber (seconds since 1970) and the service's answer about it
+    // (`GET /room/stretch`); 0 and null while none is picked.
+    property real stretchFrom: 0
+    property real stretchTo: 0
+    property var stretch: null
+    property bool stretchLoading: false
+    function pickStretch(from, to) {
+        page.stretchFrom = from; page.stretchTo = to
+        page.stretch = null
+        if (to <= from) { page.stretchLoading = false; return }
+        page.stretchLoading = true
+        backend.get("/room/stretch?from=" + Math.floor(from) + "&to=" + Math.ceil(to), function (answer) {
+            if (page.stretchFrom !== from || page.stretchTo !== to) return
+            page.stretch = answer
+            page.stretchLoading = false
+        })
+    }
     // The building whose inside is showing; "" for the campus.
     property string inside: ""
     readonly property var room: {
@@ -335,18 +354,39 @@ Flickable {
         parent: page
         z: 2
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: replayBar.height + 24
+        height: replayBar.height + 24 + (stretchBox.visible ? stretchBox.height + 10 : 0)
         color: page.colors.background
         Rectangle { width: parent.width; height: 1; color: page.alpha(page.colors.ink, 0.06) }
+        // The stretch picked on the bar, above it, scrolling on its own past two fifths of the page.
+        Flickable {
+            id: stretchBox
+            visible: page.stretchTo > page.stretchFrom
+            x: (page.width - width) / 2; y: 12
+            width: page.columnWidth
+            height: Math.min(stretchCard.implicitHeight, Math.max(160, page.height * 0.4))
+            contentHeight: stretchCard.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+            StretchCard {
+                id: stretchCard
+                width: stretchBox.width
+                stretch: page.stretch
+                loading: page.stretchLoading
+                onClosed: { replayBar.pickFrom = 0; replayBar.pickTo = 0; page.pickStretch(0, 0) }
+                onTaskRequested: function (link) { page.taskRequested(link) }
+            }
+        }
         RoomReplayBar {
             id: replayBar
-            x: (page.width - width) / 2; y: 12
+            x: (page.width - width) / 2; y: 12 + (stretchBox.visible ? stretchBox.height + 10 : 0)
             width: page.columnWidth
             timeline: page.timeline
             at: page.replayAt
             note: page.replay && page.replay.note !== undefined ? page.replay.note : ""
             drill: page.backend.drill !== null
             onMoved: function (at) { page.seek(at) }
+            onPicked: function (from, to) { page.pickStretch(from, to) }
         }
     }
 
