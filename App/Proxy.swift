@@ -369,6 +369,8 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
     private var tools = MCPSniffer()
     private var eventStream = false
     private var mcpSession = ""
+    /// This request's number in the waterfall, while Watch live is on (`LiveTap`); touched on the session's queue.
+    private var live: Int?
 
     init(client: any ProxyClient, route: ProxyRoute) {
         self.client = client
@@ -439,6 +441,13 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
             if method == "POST" { tools.read(request: body) }
         } else {
             sniffer.read(request: body)
+            let generates = ["/chat/completions", "/completions", "/responses", "/messages", "/api/chat", "/api/generate"]
+            let route = target.split(separator: "?").first.map(String.init) ?? target
+            if generates.contains(where: { route.hasSuffix($0) }) {
+                live = LiveTap.shared.begin(server: UsageStore.serverKey(host: self.route.host, port: self.route.port),
+                                            model: sniffer.model, client: clientName, listenPort: self.route.listenPort, started: started)
+                sniffer.tapping = live != nil
+            }
         }
 
         let configuration = URLSessionConfiguration.ephemeral
@@ -489,6 +498,7 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
         status = response.statusCode
         if mcp == nil {
             beat.headers(at: Date())
+            if let live { LiveTap.shared.head(live, at: Date()) }
             let type = (response.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
             streamedType = type.contains("text/event-stream") || type.contains("ndjson")
         }
@@ -522,6 +532,7 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
             sniffer.read(response: data)
             beat.content(at: now, thinking: sniffer.thinkingPieces - before.0, answer: sniffer.answerPieces - before.1,
                          tool: sniffer.toolPieces - before.2)
+            if let live { LiveTap.shared.pieces(live, sniffer.takeTapped(), at: now) }
         }
         var chunk = Data("\(String(data.count, radix: 16))\r\n".utf8)
         chunk.append(data)
@@ -548,6 +559,7 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
         sniffer.finish()
         beat.content(at: Date(), thinking: sniffer.thinkingPieces - before.0, answer: sniffer.answerPieces - before.1,
                      tool: sniffer.toolPieces - before.2)
+        if let live { LiveTap.shared.pieces(live, sniffer.takeTapped(), at: Date()) }
         note(error: error)
     }
 
@@ -596,6 +608,9 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
                               finished: sniffer.finished, streamed: streamed)
         let now = Date()
         let output = sniffer.outputTokens
+        if let live {
+            LiveTap.shared.end(live, end: end, model: sniffer.model, prompt: sniffer.prompt, cached: min(sniffer.cached, sniffer.prompt), output: sniffer.output, at: now)
+        }
         guard sniffer.prompt + output > 0 || end != "done" else { return }
         beat.sent(lagMs: lag)
         let stream = beat.beat(end: end, finish: sniffer.finishReason, streamed: streamed)

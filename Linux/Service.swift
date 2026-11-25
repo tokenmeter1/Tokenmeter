@@ -158,6 +158,8 @@ enum TokenmeterService {
             if request.path == "/feed", request.method.uppercased() == "GET" { return await StatusEndpoint.shared.feed(request) }
             // Passing a member's question on to another member waits for that one's answer.
             if request.path == MeshRoutes.relayPath, request.method.uppercased() == "GET" { return await MeshRoutes.relay(request) }
+            // The waterfall's streams may wait for the next piece too (App/LiveTap.swift).
+            if request.path == liveStreamsPath, request.method.uppercased() == "GET" { return await liveStreams(request) }
             return await StatusEndpoint.shared.respond(to: request)
         }
         do {
@@ -251,6 +253,7 @@ enum TokenmeterService {
             let history = FleetStore.shared.usage(MachineScope(request.value("machine")))
             return json(UsageAnswer(days: history.days, servers: UsageStore.shared.servers, streak: history.currentStreak))
         }
+        registerLiveRoutes()
         SharedHistory.register()
         SharedRoom.register()
         MachineMonitor.register()
