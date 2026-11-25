@@ -12,6 +12,12 @@ extension Tests {
         equal(Drills.packs.map(\.drill.number), Array(1...Drills.packs.count), "drills are numbered 1, 2, 3 in order")
         // One drill for each answer to "where did the time go?": the model, a tool, somewhere Tokenmeter couldn't see.
         equal(Set(Drills.packs.map(\.drill.verdict)), Set(Drills.verdicts.map(\.key)), "the drills cover every verdict")
+        // The command palette plays each one, on the Mac and in the KDE window.
+        let palette = CommandPalette.items(CommandPalette.Sources(platform: .linux))
+        for pack in Drills.packs {
+            expect(palette.contains { $0.action == "drill:\(pack.drill.id)" }, "the palette plays drill \(pack.drill.id)")
+        }
+        equal(CommandPalette.search("drill", in: palette).first?.action.hasPrefix("drill:"), true, "\"drill\" finds the drills first")
 
         for pack in Drills.packs {
             let id = pack.drill.id

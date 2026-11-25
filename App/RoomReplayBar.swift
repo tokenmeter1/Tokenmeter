@@ -12,6 +12,9 @@ struct RoomReplayBar: View {
     let at: Date?
     /// The line beside the track while a moment is replayed.
     let note: String
+    /// One of Gizmo's incident drills: the track is its recording alone, the label says drill, and there is no
+    /// live room to go back to.
+    var drill = false
     /// Asks for a moment; nil asks for the live room.
     var move: (Date?) -> Void
 
@@ -22,12 +25,13 @@ struct RoomReplayBar: View {
     @State private var asked = Date.distantPast
 
     private var known: Bool { timeline.to > timeline.from }
-    private var replaying: Bool { at != nil || dragged != nil }
+    private var replaying: Bool { drill || at != nil || dragged != nil }
     /// Where the handle is: under the pointer while dragged, else at the replayed moment, else now.
     private var share: Double { dragged ?? at.map { timeline.share($0.timeIntervalSince1970) } ?? 1 }
 
     private var label: String {
         guard replaying, known else { return "Live" }
+        if drill { return "Drill " + RoomReplay.time(Date(timeIntervalSince1970: timeline.moment(share)), now: Date(timeIntervalSince1970: timeline.to)) }
         return RoomReplay.label(Date(timeIntervalSince1970: timeline.moment(share)), now: Date(timeIntervalSince1970: timeline.to))
     }
 
@@ -64,8 +68,8 @@ struct RoomReplayBar: View {
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(RoomColors.blue, in: RoundedRectangle(cornerRadius: 8))
                     .foregroundStyle(RoomColors.color("#0B111E"))
-                    .opacity(at != nil ? 1 : 0)
-                    .disabled(at == nil)
+                    .opacity(at != nil && !drill ? 1 : 0)
+                    .disabled(at == nil || drill)
             }
             .padding(.leading, Self.labelWidth + 14 + 7)
         }
@@ -126,6 +130,11 @@ struct RoomReplayBar: View {
 
     /// The end of the track is now: letting go there goes back to the live room.
     private func ask(_ share: Double) {
+        if drill {
+            // A drill stays inside its recording: its end is its end, not the live room.
+            if known { move(Date(timeIntervalSince1970: timeline.moment(min(1, max(0, share))))) }
+            return
+        }
         move(share >= 0.997 || !known ? nil : Date(timeIntervalSince1970: timeline.moment(share)))
     }
 }

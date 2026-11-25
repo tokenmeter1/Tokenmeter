@@ -248,5 +248,33 @@ Flickable {
                 font.pixelSize: Look.px(11); color: page.room.muted
             }
         }
+
+        // A demo that needs no hardware: one of Gizmo's incident drills (App/Drills.swift), the same list as on
+        // Gizmo's page.
+        Card {
+            objectName: "welcomeDrills"
+            Layout.fillWidth: true
+            visible: page.backend !== null && page.backend.drills.length > 0
+            Component.onCompleted: if (page.backend) page.backend.loadDrills()
+            Column {
+                width: parent.width; spacing: 10
+                Label { text: "Try an Incident Drill"; font.bold: true; color: page.room.ink }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); color: page.room.soft
+                    text: "No hardware needed: Gizmo replays a slow agent task on made-up machines and asks where the time went. Nothing of a drill touches your own figures."
+                }
+                Repeater {
+                    model: page.backend ? page.backend.drills : []
+                    RowLayout {
+                        width: parent.width; spacing: 10
+                        Label {
+                            Layout.fillWidth: true; elide: Text.ElideRight; color: page.room.ink
+                            text: "Drill " + modelData.number + ": " + modelData.title
+                        }
+                        Button { text: "Start"; onClicked: page.actionRequested("drill:" + modelData.id) }
+                    }
+                }
+            }
+        }
     }
 }

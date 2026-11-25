@@ -6,6 +6,8 @@ import SwiftUI
 struct WaitBreakdownCard: View {
     let tasks: [XRay.Task]
     @State private var open: String?
+    /// During one of Gizmo's incident drills a click on a part also pins it as the evidence.
+    @ObservedObject private var drill = DrillMode.shared
     @State private var all = false
 
     static func color(_ key: String) -> Color {
@@ -119,12 +121,20 @@ struct WaitBreakdownCard: View {
     private func segment(_ task: XRay.Task, _ part: XRay.Breakdown.Part, width: CGFloat) -> some View {
         let id = key(task, part)
         let dimmed = (open?.hasPrefix("\(task.id):") ?? false) && open != id
+        let anchor = "waitPart." + part.key
         return RoundedRectangle(cornerRadius: 3)
             .fill(Self.color(part.key).opacity(dimmed ? 0.45 : 1))
             .frame(width: width)
             .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.primary, lineWidth: open == id ? 2 : 0))
+            .overlay(RoundedRectangle(cornerRadius: 3).stroke(RoomColors.violet, lineWidth: drill.pinned(anchor) ? 2.5 : 0))
             .help("\(part.label): \(shortDuration(part.seconds)) · click for the evidence")
-            .onTapGesture { open = open == id ? nil : id }
+            .onTapGesture { tapped(task, part, id) }
+            .accessibilityIdentifier(drill.active ? "anchor:" + anchor : "")
+    }
+
+    private func tapped(_ task: XRay.Task, _ part: XRay.Breakdown.Part, _ id: String) {
+        open = open == id ? nil : id
+        drill.toggle("waitPart." + part.key, "Task \(task.id): \(part.label) \(shortDuration(part.seconds))")
     }
 
     private func legend(_ task: XRay.Task, _ wait: XRay.Breakdown) -> some View {
@@ -142,7 +152,7 @@ struct WaitBreakdownCard: View {
             Text("\(part.label) \(shortDuration(part.seconds))").font(.sized(.caption)).foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())
-        .onTapGesture { open = open == id ? nil : id }
+        .onTapGesture { tapped(task, part, id) }
     }
 
     private func evidence(_ part: XRay.Breakdown.Part) -> some View {

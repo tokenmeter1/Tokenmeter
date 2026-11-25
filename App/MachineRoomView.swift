@@ -61,6 +61,8 @@ struct MachineRoomView: View {
     /// The feed lines already seen, so only a new one launches a parcel. Nil until the first look.
     @State private var heard: Set<String>?
     @ObservedObject private var gizmo = GizmoStore.shared
+    /// One of Gizmo's incident drills, when one is played: the room is its recording, never this Mac's.
+    @ObservedObject private var drill = DrillMode.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How closely the campus is looked at (`CampusZoom`): the whole campus, or closer and moved about. While
     /// the ground is dragged or pinched, what it was when that began.
@@ -143,7 +145,7 @@ struct MachineRoomView: View {
             // While a moment is replayed, an orange bar pinned across the top says at a glance that what is shown
             // isn't live, on every lens and inside a building alike. Like the scrubber, it never moves.
             .safeAreaInset(edge: .top, spacing: 0) {
-                if let at = replayAt {
+                if let at = replayAt, !drill.active {
                     replayFlag(at)
                         .frame(width: column)
                         .padding(.vertical, 12)
@@ -154,7 +156,7 @@ struct MachineRoomView: View {
             // The replay scrubber is docked to the bottom of the window rather than laid out with the page, so it
             // never moves while its handle is dragged, however much a replayed moment changes what is above it.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                RoomReplayBar(timeline: timeline, at: replayAt, note: replayNote) { seek($0) }
+                RoomReplayBar(timeline: timeline, at: replayAt, note: replayNote, drill: drill.active) { seek($0) }
                     .frame(width: column)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity)
@@ -164,7 +166,19 @@ struct MachineRoomView: View {
         }
         .background(RoomColors.background)
         .onReceive(refresh) { _ in if showing { look() } }
-        .onAppear { showing = true; look() }
+        .onAppear {
+            showing = true
+            // Opened during a drill: at the drill's moment.
+            if let pack = drill.pack, replayAt == nil { seek(pack.moment) } else { look() }
+        }
+        // A drill started or left: its moment, or back to this Mac's live room.
+        .onChange(of: drill.pack?.drill.id) {
+            opened = ""
+            inside = ""
+            seek(drill.pack?.moment)
+        }
+        // Play It Again: back to the drill's moment.
+        .onChange(of: drill.started) { if let pack = drill.pack { seek(pack.moment) } }
         .onDisappear { showing = false }
     }
 
@@ -597,7 +611,7 @@ struct MachineRoomView: View {
                 legendShown.toggle()
                 Prefs.defaults.set(legendShown, forKey: Self.legendKey)
             }
-            if arranged {
+            if arranged && !drill.active {
                 stageButton("Reset layout", help: "Put the campus back as the Monitor lists it") {
                     RoomLayoutStore.shared.reset()
                     look()
@@ -689,6 +703,8 @@ struct MachineRoomView: View {
     /// What could be picked up at a point of the stage: a building with another on its machine to trade places
     /// with, or a connected machine with another connected machine. This machine stays in front.
     private func liftable(at point: CGPoint, size: CGSize) -> Lifted? {
+        // A drill's made-up machines aren't the owner's to arrange.
+        guard !drill.active else { return nil }
         let view = campusView(size)
         let at = (x: Double(point.x), y: Double(point.y))
         if let building = view.building(at: at, in: scene) {
@@ -903,14 +919,29 @@ struct MachineRoomView: View {
     /// scene, drawers, rooms and lenses either way, so a replay shows what the live room showed.
     private func show(_ moment: Date?) {
         let now = Date()
-        let track = RoomReplayStore.shared.timeline(now: now)
+        let pack = drill.pack
+        let track = pack.map(Drills.timeline) ?? RoomReplayStore.shared.timeline(now: now)
         if track != timeline { timeline = track }
         let campus: CampusState, next: CampusScene, events: [RoomEvent], frames: [RoomFrame], found: [RoomDrawer]
         let traffic: RoomTraffic, at: Date
         // The campus stands as its owner arranged it, now and in a replay.
         let layout = RoomLayoutStore.shared
         if layout.isArranged != arranged { arranged = layout.isArranged }
-        if let moment {
+        if let pack {
+            // A drill: its recording at the moment asked for, kept inside it, as GET /drill/room/campus gives it.
+            let then = Drills.moment(pack, at: moment)
+            if then.state != plain { plain = then.state }
+            campus = then.state
+            next = CampusScene.of(campus, mechanic: Drills.words(pack, then))
+            events = then.feed
+            frames = then.frames
+            at = then.at
+            traffic = Drills.traffic(pack, until: at)
+            found = RoomDrawers.all(campus, requests: traffic.requests, frames: frames, now: at)
+            let note = "A drill: a sample recording on made-up machines, not yours. The figures are the ones its engines reported then."
+            if note != replayNote { replayNote = note }
+            if then.recorded != replayRecorded { replayRecorded = then.recorded }
+        } else if let moment {
             let then = RoomReplayStore.shared.moment(at: moment, now: now)
             if then.state != plain { plain = then.state }
             campus = layout.arranged(then.state)
@@ -935,7 +966,7 @@ struct MachineRoomView: View {
             found = RoomDrawers.current(campus)
         }
         // Wire is painted from the same campus; the rooms, lanes and measures below stay Work's.
-        let painted = wire ? next.wired(campus, live: moment == nil) : next
+        let painted = wire ? next.wired(campus, live: moment == nil && pack == nil) : next
         if painted != scene { scene = painted }
         if found != drawers { drawers = found }
         let lines = RoomEvents.entries(events)
@@ -1011,7 +1042,7 @@ struct MachineRoomView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 14) {
                             ForEach(drawer.sections) { section in
-                                drawerSection(section)
+                                drawerSection(section, kind: drawer.kind)
                             }
                         }
                         .padding(.horizontal, 14)
@@ -1081,7 +1112,7 @@ struct MachineRoomView: View {
         .padding(14)
     }
 
-    private func drawerSection(_ section: DrawerSection) -> some View {
+    private func drawerSection(_ section: DrawerSection, kind: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(section.title.uppercased()).font(.caption2.weight(.bold))
                 .foregroundStyle(RoomColors.ink.opacity(0.45))
@@ -1094,12 +1125,14 @@ struct MachineRoomView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(section.rows.enumerated()), id: \.offset) { _, row in
-                drawerRow(row)
+                drawerRow(row, anchor: Drills.anchor(kind, section.id, row.name))
             }
         }
     }
 
-    private func drawerRow(_ row: DrawerRow) -> some View {
+    /// A row of a drawer. During a drill a row with a figure is pinned as the evidence when clicked, by the name
+    /// the drill gives it (`anchor`).
+    private func drawerRow(_ row: DrawerRow, anchor: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(row.name).font(.caption).foregroundStyle(RoomColors.ink.opacity(0.6))
                 .frame(width: 128, alignment: .leading)
@@ -1122,8 +1155,19 @@ struct MachineRoomView: View {
             }
             Spacer(minLength: 0)
         }
+        .padding(drill.active ? 3 : 0)
+        .background(RoomColors.violet.opacity(drill.pinned(anchor) ? 0.18 : 0), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(RoomColors.violet, lineWidth: drill.pinned(anchor) ? 1.5 : 0))
         .contentShape(Rectangle())
-        .onTapGesture { if !row.opens.isEmpty { opened = row.opens } }
+        .onTapGesture {
+            if drill.active, row.known {
+                drill.toggle(anchor, "\(row.name): \(row.text)")
+            } else if !row.opens.isEmpty {
+                opened = row.opens
+            }
+        }
+        .help(drill.active && row.known ? "Pin as your evidence" : "")
+        .accessibilityIdentifier(drill.active && row.known ? "anchor:" + anchor : "")
     }
 
     // MARK: The activity feed

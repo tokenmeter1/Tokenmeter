@@ -8,6 +8,7 @@ struct MainWindow: View {
     @ObservedObject var engines = EngineConfigStore.shared
     @ObservedObject var fleet = FleetStore.shared
     @ObservedObject var client = ServiceClient.shared
+    @ObservedObject var drill = DrillMode.shared
 
     /// The sidebar's selection: a page, a saved engine, whose row opens that engine's Usage, or an engine saved
     /// on another machine, whose row opens what that machine says about it.
@@ -18,6 +19,10 @@ struct MainWindow: View {
                     return store.engine.map { .engine($0) } ?? .page(store.page)
                 },
                 set: { item in
+                    // During a drill only the pages it has a recording for open.
+                    if drill.active {
+                        guard case .page(let page) = item, DrillMode.pages.contains(page) else { return }
+                    }
                     switch item {
                     case .page(let page): store.page = page
                     case .engine(let id): store.engine = id
@@ -54,6 +59,8 @@ struct MainWindow: View {
             .navigationSplitViewColumnWidth(min: 200, ideal: 215, max: 260)
         } detail: {
             VStack(spacing: 0) {
+                // While one of Gizmo's incident drills is played, the striped bar that says it isn't your machines.
+                DrillBar()
                 // The service does the watching; while it doesn't answer, the pages show what it last said.
                 if client.failing {
                     HStack(spacing: 10) {
@@ -93,6 +100,8 @@ struct MainWindow: View {
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 // Every page on the Machine Room's navy ground.
                 .background(RoomColors.background)
+                // Gizmo's card while a drill is played, over the bottom right of the page.
+                .overlay(alignment: .bottomTrailing) { DrillCard() }
                 if !store.notice.isEmpty {
                     Divider()
                     HStack {
@@ -114,7 +123,9 @@ struct MainWindow: View {
     /// The tag must be the outermost modifier: a list matches rows to its selection by it, and a modifier
     /// applied after it (such as a badge) hides it, which leaves every row unclickable.
     private func row(_ page: Page) -> some View {
-        Label(page.title, systemImage: page.symbol).tag(SidebarItem.page(page))
+        Label(page.title, systemImage: page.symbol)
+            .opacity(drill.active && !DrillMode.pages.contains(page) ? 0.35 : 1)
+            .tag(SidebarItem.page(page))
     }
 
     /// This Mac's servers that are up, then those of the connected machines (their Monitor cards), so a model
