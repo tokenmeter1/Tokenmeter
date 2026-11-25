@@ -124,6 +124,17 @@ def iso_ms(value):
     return int(moment.timestamp() * 1000)
 
 
+def size(value):
+    """How big a tool's answer is in bytes, written out: the number only, never sent as text."""
+    if value is None:
+        return None
+    try:
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        return len(text.encode("utf-8"))
+    except (TypeError, ValueError):
+        return None
+
+
 def report(agent, event):
     """Appends one line for `agent`. Fields that are None are left out."""
     line = {"v": VERSION, "agent": agent}
@@ -422,7 +433,9 @@ class ClaudeCode:
             if event == "UserPromptSubmit":
                 if not state.get("task"):
                     state["task"] = True
-                    report(self.agent, dict(common, event="task_start"))
+                    prompt = data.get("prompt")
+                    report(self.agent, dict(common, event="task_start",
+                                            askChars=len(prompt) if isinstance(prompt, str) else None))
                     send_mcp_servers(self, state, common)
                 self.start(state, common)
             elif event == "PreToolUse":
@@ -430,7 +443,8 @@ class ClaudeCode:
                                         callId=data.get("tool_use_id")))
             elif event in ("PostToolUse", "PostToolUseFailure"):
                 report(self.agent, dict(common, event="tool_end", tool=data.get("tool_name"),
-                                        callId=data.get("tool_use_id"), ok=event == "PostToolUse"))
+                                        callId=data.get("tool_use_id"), ok=event == "PostToolUse",
+                                        resultBytes=size(data.get("tool_response"))))
             elif event == "PostCompact":
                 self.read(state, data.get("transcript_path"), common)
                 report(self.agent, dict(common, event="compaction", stop=data.get("trigger")))

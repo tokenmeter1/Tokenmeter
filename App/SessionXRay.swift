@@ -83,6 +83,8 @@ enum XRay {
         var breakdown: Breakdown? = nil
         /// Turns, retries, tokens, bytes and energy, each with its evidence (see TaskReceipt.swift).
         var receipt: Receipt? = nil
+        /// How long your prompt was, in characters, when the agent's reporter said (never the text).
+        var askChars: Int? = nil
         var seconds: Double { max(0, end.timeIntervalSince(start)) }
     }
 
@@ -479,16 +481,26 @@ enum XRay {
             self.meter = meter
         }
 
+        /// The machine's ten-second energy buckets (`EnergyTicks`), where they are kept: this machine's.
+        var ticks: ((Date, Date) -> [EnergyTicks.Tick])? = nil
+
         /// Watt-hours above idle over several spans, each second once; nil when none could be told.
         func energy(spans: [(Date, Date)]) -> Double? {
             let values = XRay.merged(spans).compactMap { energy(from: $0.0, to: $0.1) }
             return values.isEmpty ? nil : values.reduce(0, +)
         }
 
+        /// Whether `start` to `end` is told from ten-second buckets rather than minute averages.
+        func fine(from start: Date, to end: Date) -> Bool {
+            guard let ticks else { return false }
+            return EnergyTicks.energy(ticks(start, end), from: start, to: end, idle: idle) != nil
+        }
+
         /// Watt-hours above idle from `start` to `end`, from the minutes around it.
         func energy(from start: Date, to end: Date) -> Double? {
             let seconds = end.timeIntervalSince(start)
             guard seconds > 0 else { return nil }
+            if let ticks, let joules = EnergyTicks.energy(ticks(start, end), from: start, to: end, idle: idle) { return joules / 3600 }
             let near = minutes.filter { $0.time >= start.addingTimeInterval(-60) && $0.time <= end.addingTimeInterval(60) }
             let watts = near.compactMap(\.watts)
             guard !watts.isEmpty else { return nil }
@@ -497,7 +509,8 @@ enum XRay {
         }
     }
 
-    static func story(_ group: Group, power: Power? = nil, machine: String? = nil, places: ToolPlaces? = nil) -> Story {
+    static func story(_ group: Group, power: Power? = nil, machine: String? = nil, places: ToolPlaces? = nil,
+                      others: [Receipt.Activity] = []) -> Story {
         var calls = group.calls.sorted { $0.start < $1.start }
         if let power {
             for index in calls.indices where calls[index].evidence != .unknown {
@@ -622,7 +635,8 @@ enum XRay {
             let inside = joinedTools.filter { $0.start >= task.start.timeIntervalSince1970 - 1 && $0.start <= task.end.timeIntervalSince1970 + 1 }
             tasks[index].breakdown = breakdown(start: task.start, end: task.end, calls: calls, tools: inside, gaps: gaps,
                                                agent: group.name, source: group.source, reported: toolsReported)
-            let receipt = receipt(start: task.start, end: task.end, calls: calls, tools: inside, marks: marks, power: power, machine: machine)
+            let receipt = receipt(start: task.start, end: task.end, calls: calls, tools: inside, marks: marks, power: power, machine: machine,
+                                  others: others, ask: task.askChars)
             tasks[index].receipt = receipt
             // Helpers that ran at once share the machine's watts: the task's energy counts each second once.
             if power != nil { tasks[index].energyWh = receipt.energy.first?.wattHours }
@@ -637,7 +651,9 @@ enum XRay {
         for call in calls where !models.contains(call.model) { models.append(call.model) }
         var servers: [String] = []
         for call in calls where !servers.contains(call.server) { servers.append(call.server) }
-        let sessionEnergy = power?.energy(spans: calls.filter { $0.evidence != .unknown && $0.end > $0.start }.map { ($0.start, $0.end) })
+        // The session's own energy: seconds another session's requests shared are left out (see `ledger`).
+        let timedSpans = calls.filter { $0.evidence != .unknown && $0.end > $0.start }.map { ($0.start, $0.end) }
+        let sessionEnergy = power.flatMap { ledger(spans: timedSpans, others: others, power: $0)?.own }
         let session = Session(
             id: group.id, source: group.source, name: group.name, project: group.project, servers: servers, models: models,
             start: ([calls.first?.start] + [toolRuns.map(\.start).min()]).compactMap { $0 }.min() ?? .distantPast,
@@ -686,6 +702,8 @@ enum XRay {
             var stop: String?
             var error: String?
             var ok: Bool?
+            /// How long your prompt was, in characters, when the reporter said.
+            var ask: Int?
         }
 
         var tasks: [Span] = []
@@ -702,7 +720,7 @@ enum XRay {
                 case "task_start":
                     // A start with no end before it: that task's end isn't known.
                     if let open = openTask { tasks.append(open) }
-                    openTask = Span(start: time)
+                    openTask = Span(start: time, ask: event.askChars)
                 case "task_end":
                     if var open = openTask {
                         open.end = time
@@ -757,7 +775,8 @@ enum XRay {
                     otherSeconds: runs.isEmpty ? innerGaps.filter { $0.kind == "unknown" }.map(\.seconds).reduce(0, +) : 0,
                     prompt: inside.map(\.prompt).reduce(0, +), output: inside.map(\.output).reduce(0, +),
                     energyWh: energies.isEmpty ? nil : energies.reduce(0, +), finished: finished,
-                    retries: marks.filter { $0.kind == "retry" && $0.time >= span.start && $0.time <= end }.count)
+                    retries: marks.filter { $0.kind == "retry" && $0.time >= span.start && $0.time <= end }.count,
+                    askChars: span.ask)
     }
 
     /// Seconds covered by any of `spans`, counting overlaps once, inside `window` when given.
@@ -815,7 +834,7 @@ enum XRay {
             notes.append("Some requests have no timing, only when they ended; they are drawn as an instant.")
         }
         if let power {
-            notes.append(String(format: "Energy is what the machine's meter (%@) drew above its idle %.0f W while the model ran, each second once, not this program's alone and not the whole machine. Tool time isn't counted.", meterLabel(power.meter), power.idle))
+            notes.append(String(format: "Energy is what the machine's meter (%@) drew above its idle %.0f W while the model ran, each second once, not this program's alone and not the whole machine. Seconds when another session's requests ran on that machine too are shared: shown on the task, counted for neither. Tool time isn't counted.", meterLabel(power.meter), power.idle))
         } else {
             notes.append("No energy: that machine's power history isn't here.")
         }
@@ -826,13 +845,34 @@ enum XRay {
         count >= 1000 ? String(format: "%.0fk", Double(count) / 1000) : "\(count)"
     }
 
+    /// Every session's timed requests by the machine they ran on (named as `power` names it), for telling which
+    /// seconds a machine's energy was shared.
+    static func activities(_ groups: [Group], power: (String) -> (Power?, String?)) -> [String: [(group: String, activity: Receipt.Activity)]] {
+        var found: [String: [(group: String, activity: Receipt.Activity)]] = [:]
+        for group in groups {
+            let who = group.source == "agent" ? "\(group.name)'s other session" : group.source == "mcp" ? group.name : "\(group.name) requests"
+            for call in group.calls where call.evidence != .unknown && call.end > call.start {
+                guard let machine = power(call.server).1 else { continue }
+                found[machine, default: []].append((group.id, Receipt.Activity(start: call.start, end: call.end, who: who)))
+            }
+        }
+        return found
+    }
+
+    /// What else ran on `machine` while `group` did.
+    static func others(_ group: Group, _ machine: String?, _ running: [String: [(group: String, activity: Receipt.Activity)]]) -> [Receipt.Activity] {
+        guard let machine, let first = group.calls.map(\.start).min(), let last = group.calls.map(\.end).max() else { return [] }
+        return (running[machine] ?? []).filter { $0.group != group.id && $0.activity.end > first && $0.activity.start < last }.map(\.activity)
+    }
+
     /// The sessions active in the last `days`, newest first.
     static func list(replies: [SavedReply], rows: [LoggedRequest], days: Double, now: Date = Date(),
                      power: (String) -> (Power?, String?) = { _ in (nil, nil) }) -> List {
         let groups = groups(replies: replies, rows: rows, since: now.addingTimeInterval(-days * 86_400))
+        let running = activities(groups, power: power)
         let sessions = groups.map { group -> Session in
             let (machinePower, name) = power(group.calls.first?.server ?? "")
-            return story(group, power: machinePower, machine: name).session
+            return story(group, power: machinePower, machine: name, others: others(group, name, running)).session
         }
         .sorted { $0.end > $1.end }
         var hint: String?
@@ -851,7 +891,12 @@ enum XRaySource {
         return { server in
             if let known = cache[server] { return known }
             let machine = PhaseHistorySource.machine(scope, server: server.isEmpty ? nil : server)
-            let found = (XRay.Power(machine.history), machine.name)
+            var power = XRay.Power(machine.history)
+            // This machine keeps its energy in ten-second buckets too.
+            if machine.name == StatusReport.machineName {
+                power?.ticks = { EnergyTicks.shared.ticks(from: $0, to: $1) }
+            }
+            let found = (power, machine.name)
             cache[server] = found
             return found
         }
@@ -867,13 +912,15 @@ enum XRaySource {
         let groups = XRay.groups(replies: FleetStore.shared.agentReplies(scope), rows: FleetStore.shared.requests(scope),
                                  since: Date().addingTimeInterval(-Double(AgentHistoryStore.keepDays) * 86_400))
         guard let group = groups.first(where: { $0.id == id }) else { return nil }
-        let (power, machine) = power(scope)(group.calls.first?.server ?? "")
+        let namer = power(scope)
+        let (power, machine) = namer(group.calls.first?.server ?? "")
+        let others = XRay.others(group, machine, XRay.activities(groups, power: namer))
         // The agent's machine, where it runs somewhere else, is on the events it sent.
         let agentMachine = group.events.compactMap(\.machine).last ?? ""
         var address: String?
         if case .machine(let place) = scope { address = place }
         let places = ToolServerStore.shared.places(agent: group.name, agentMachine: agentMachine, address: address)
-        return XRay.story(group, power: power, machine: machine, places: places)
+        return XRay.story(group, power: power, machine: machine, places: places, others: others)
     }
 }
 

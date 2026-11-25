@@ -72,6 +72,8 @@ struct AgentReport: Identifiable, Equatable, Codable {
     var via = ""
     var bytesIn: Int?
     var bytesOut: Int?
+    /// On a task's start, how long your prompt was in characters (the number only, never the text).
+    var askChars: Int?
     /// The JSON-RPC id the proxy saw ("n:7"), so two proxies' lines of one call are known as one.
     var rpc = ""
     /// `mcp_servers` only: the agent's MCP servers.
@@ -145,6 +147,11 @@ struct AgentReport: Identifiable, Equatable, Codable {
             report.bytesOut = JSONValue.int(object["bytesOut"]).flatMap { $0 >= 0 ? $0 : nil }
             report.rpc = text(object["rpc"]).map { String($0.prefix(40)) } ?? ""
         }
+        // The agent's own reporter: how big a tool's answer was, and how long your prompt was (numbers only).
+        if report.via.isEmpty, event == .toolEnd {
+            report.bytesOut = JSONValue.int(object["resultBytes"]).flatMap { $0 >= 0 ? $0 : nil }
+        }
+        if event == .taskStart { report.askChars = JSONValue.int(object["askChars"]).flatMap { $0 >= 0 ? $0 : nil } }
         // A whole call is only what a proxy saw.
         if event == .toolCall, report.via.isEmpty { return nil }
         return report

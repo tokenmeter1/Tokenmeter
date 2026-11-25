@@ -163,10 +163,10 @@ tasks start and end where the agent says.
 
 | Event | Fields | Meaning |
 | --- | --- | --- |
-| `task_start` | | You sent a prompt: the agent started working on it. |
+| `task_start` | `askChars` | You sent a prompt: the agent started working on it. `askChars` (optional) is the prompt's length in characters, the number only, never the text; Sessions uses it to compare tasks of a similar size. |
 | `task_end` | `stop`, `error`, `ok` | The agent finished with its final answer (`ok: true`), or stopped on an error or an abort (`ok: false`). |
 | `tool_start` | `tool`, `callId` | A tool started. `tool` is its name only; never send its arguments. `callId` pairs it with its end. |
-| `tool_end` | `tool`, `callId`, `ok` | The tool finished; `ok: false` when it failed. |
+| `tool_end` | `tool`, `callId`, `ok`, `resultBytes` | The tool finished; `ok: false` when it failed. `resultBytes` (optional) is the size of its answer in bytes, the number only, never the answer. |
 | `retry` | `attempt`, `error` | The agent is retrying a failed request by itself. |
 | `compaction` | `tokensBefore`, `tokensAfter`, `stop` | The context was compacted; `stop` may say how. |
 
@@ -190,7 +190,7 @@ runs, as on every event. A tool's name is split into server and tool as `mcp__<s
 
 Tokenmeter's own [MCP Proxy](../docs/wiki/MCP-Proxy.md) and `tokenmeter mcp-wrap` write the same two tool events for
 the calls they pass on, with three more fields: `via` (`mcp-proxy` or `mcp-wrap`), and `bytesIn` and `bytesOut` on
-`tool_end`, the size of the call and of its answer. A reporter doesn't send these.
+`tool_end`, the size of the call and of its answer. A reporter doesn't send these; it may send `resultBytes`, which Sessions shows for calls no proxy saw (the pi, oh-my-pi and Claude Code reporters do, since 0.8.27).
 
 A shell script or hook can report with one line:
 

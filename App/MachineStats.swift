@@ -705,6 +705,11 @@ final class MachineMonitor: ObservableObject {
                 let kept = energyDays.keys.sorted().suffix(31)
                 energyDays = energyDays.filter { kept.contains($0.key) }
             }
+            if power.watts > 0 {
+                let partial = MachineStats.Power(watts: power.watts, cpu: power.cpu, gpu: power.gpu)
+                EnergyTicks.shared.add(joules: power.joules, seconds: power.joules / power.watts, at: now,
+                                       meter: MachineSample.meter(partial))
+            }
             stats.power = MachineStats.Power(watts: power.watts, cpu: power.cpu, gpu: power.gpu,
                                              neuralEngine: power.neuralEngine > 0 ? power.neuralEngine : nil, days: energyDays)
             #if os(macOS)

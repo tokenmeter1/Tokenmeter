@@ -59,6 +59,17 @@ async function report(event: Record<string, unknown>): Promise<void> {
 	}
 }
 
+/** How big a value is in bytes, written out (a tool's answer): the number only, never sent as text. */
+function size(value: unknown): number | undefined {
+	if (value === undefined || value === null) return undefined;
+	try {
+		const text = typeof value === "string" ? value : JSON.stringify(value);
+		return typeof text === "string" ? Buffer.byteLength(text, "utf8") : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 function count(value: unknown): number {
 	return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
 }
@@ -227,11 +238,19 @@ export default function (pi: any) {
 	// Around the requests (format 2). Every handler only notes the time and never waits for the report.
 
 	// A run starts on your prompt: a task begins, unless one is already open (a retry or a queued message).
+	// How long your prompt is (the number of characters only), for the task that starts on it.
+	const asks = new Map<string, number>();
+	pi.on("before_agent_start", (event: any, ctx: any) => {
+		if (typeof event?.prompt === "string") asks.set(sessionOf(ctx), event.prompt.length);
+	});
+
 	pi.on("agent_start", (_event: any, ctx: any) => {
 		const session = sessionOf(ctx);
 		if (openTasks.has(session)) return;
 		openTasks.set(session, undefined);
-		void report({ event: "task_start", time: Date.now(), ...common(ctx) });
+		const askChars = asks.get(session);
+		asks.delete(session);
+		void report({ event: "task_start", time: Date.now(), askChars, ...common(ctx) });
 		const cwd = ctx?.cwd || process.cwd();
 		const servers = serversToSend([join(homedir(), ".pi", "agent", "mcp.json"), join(cwd, ".pi", "mcp.json")], ["mcpServers", "servers"]);
 		if (servers) void report({ event: "mcp_servers", time: Date.now(), session, servers });
@@ -264,6 +283,7 @@ export default function (pi: any) {
 			tool: event?.toolName,
 			callId: event?.toolCallId,
 			ok: event?.isError ? false : true,
+			resultBytes: size(event?.result),
 			...common(ctx),
 		});
 	});
