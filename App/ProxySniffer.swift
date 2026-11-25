@@ -31,6 +31,9 @@ struct ProxySniffer {
     private(set) var finished = false
     private(set) var finishReason: String?
     private(set) var streamError: String?
+    /// While Watch live is on (`LiveTap`), the pieces read since the proxy last took them, as (kind, text).
+    var tapping = false
+    private(set) var tapped: [(kind: String, text: String)] = []
     private var line = Data()
     /// A line longer than this isn't a usage block (an image, say) and is skipped.
     private static let lineLimit = 4_000_000
@@ -87,6 +90,12 @@ struct ProxySniffer {
         }
     }
 
+    /// The pieces read since the last time, for the waterfall.
+    mutating func takeTapped() -> [(kind: String, text: String)] {
+        defer { tapped.removeAll() }
+        return tapped
+    }
+
     /// The answer is over: an unstreamed answer is one JSON object with no newline after it.
     mutating func finish() {
         if !skipping, !line.isEmpty { consume(line) }
@@ -108,6 +117,7 @@ struct ProxySniffer {
         case .tool?: pieces += 1; toolPieces += 1
         case nil: break
         }
+        if tapping, let piece = Self.pieceText(json) { tapped.append(piece) }
 
         // OpenAI chat and completions: usage {prompt_tokens, completion_tokens, prompt_tokens_details.cached_tokens}.
         // Responses API: response.usage {input_tokens, output_tokens, input_tokens_details.cached_tokens}.
