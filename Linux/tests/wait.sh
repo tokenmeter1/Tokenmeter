@@ -120,6 +120,13 @@ held = [s for s in sessions if s["id"].startswith(link["session"] + "|") and at(
 assert link["session"] == "agent|slow-agent|s2" and link["number"] == 1 and len(held) == 1, (link, [s["id"] for s in sessions])
 PY
 
+# The same task's receipt, as an agent asks Tokenmeter's MCP server for it.
+curl -sf -m 10 -X POST $ada/mcp -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"task_receipt","arguments":{"agent":"slow-agent"}}}' \
+    | field 'd["result"]["content"][0]["text"]' > "$work/receipt" || fail "the MCP server gave no receipt"
+grep -q "^slow-agent, task 1 of 1, " "$work/receipt" && grep -q "^This task took 2 min 50 s: model 2 min 30 s, not seen 20 s" "$work/receipt" \
+    && grep -q "^Turns: 1 model request" "$work/receipt" || fail "the MCP receipt: $(cat "$work/receipt")"
+
 # Compare alike tasks: six tasks of each model that started alike; "fast" answers each turn in 5 s but takes six
 # turns, "steady" takes 12 s a turn and two. Sessions and the Doctor must say the faster model made tasks slower.
 python3 - "$now" > "$work/compare" <<'PY'
@@ -158,4 +165,4 @@ for _ in $(seq 1 40); do
 done
 [ "$got" = "['A faster model made tasks slower']" ] || fail "the Doctor didn't name the faster model that made tasks slower (got: $got)"
 
-echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes), alike tasks compared by model with the Doctor naming the faster model that made tasks slower, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
+echo "Where the wait went: a slow task told as the model, the server, the way there and back, before the server and not seen, adding up to the task, with the evidence and who was watching, its receipt (turns, tokens from the tool answer, bytes) also through the MCP server, alike tasks compared by model with the Doctor naming the faster model that made tasks slower, from the reporter and two MCP Proxies on two machines, the server's calls split call by call on the Agents page, and the Doctor naming the slowest task with a link Sessions finds: all as expected."
