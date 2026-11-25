@@ -92,12 +92,23 @@ The charts use the Monitor's spans (5 minutes, 1 hour, 24 hours). Another machin
 
 ![Why Is It Slow? on Linux](../images/linux-doctor.png)
 
-The Doctor is a card on each machine's Servers page: a set of plain rules over the machine's figures and the request log. It names what is slowing inference down (throttling, memory full and swapping, a full graphics card, another program on the processor, requests waiting in line, a prompt cache that stopped helping, prompts that got longer, a model slower than its own last week, a draft model that keeps missing, a full context, an oMLX prefill helper that ran out of memory, stopped helping or is on Wi-Fi, a coding agent that spends its time waiting on an MCP server (and whether the machine that server runs on was busy during those calls), a graphics card that says it is slowed for heat, held at a power limit someone lowered or by the power supply, on fewer PCIe lanes than fit, or counting memory errors, a server whose memory is coming back from swap, a processor set to save power, a disk past the temperature its maker calls too hot, memory errors in the computer's own memory, or a network that keeps resending), shows the figures it rests on and one thing to try. The findings come from rules, not from a model. Gizmo brings up the most serious finding, from this machine or a connected one.
+The Doctor is a card on each machine's Servers page: a set of plain rules over the machine's figures and the request log. It names what is slowing inference down (throttling, memory full and swapping, a full graphics card, another program on the processor, requests waiting in line, a prompt cache that stopped helping, prompts that got longer, a model slower than its own last week, a draft model that keeps missing, a full context, an oMLX prefill helper that ran out of memory, stopped helping or is on Wi-Fi, a coding agent that spends its time waiting on an MCP server (and whether the machine that server runs on was busy during those calls), a slow way to an MCP server between two MCP Proxies, the slowest agent task of the last hour, a graphics card that says it is slowed for heat, held at a power limit someone lowered or by the power supply, on fewer PCIe lanes than fit, or counting memory errors, a server whose memory is coming back from swap, a processor set to save power, a disk past the temperature its maker calls too hot, memory errors in the computer's own memory, or a network that keeps resending), shows the figures it rests on and one thing to try. The findings come from rules, not from a model. Gizmo brings up the most serious finding, from this machine or a connected one.
 
 - **Fold:** − in the card's header folds it to one line with the count of findings, and + opens it again. The fold is remembered per machine.
 - **Test in Tuning Lab:** beside a finding that a server setting can fix (memory, a queue, the context, the prompt cache, a draft model, a slowdown). It opens the [Tuning Lab](#tuning-lab) on that server with the setting to change already picked.
 - **Explain:** with a model running, pick a server and press Explain to have that model put the findings into plain words. Only the findings and the machine's chip and memory are sent, to the server you pick, and only when you press the button. The request counts in that server's usage like any other, and the answer says it is the model's reading of the figures and can be wrong.
 - **Dig Deeper:** opens [Dig Deeper](#dig-deeper) for this machine (a sheet on the Mac, a page on Linux).
+
+### Agents and their tools
+
+![The Doctor on a slow agent task, on Linux](../images/linux-doctor-slow-task.png)
+
+Since 0.8.19 the Doctor reads the same joined tool calls as [Where the wait went](#where-the-wait-went):
+
+- **The slowest task:** the slowest coding agent task of at least 2 minutes that ended in the last hour, named by its biggest part (*A slow task waited mostly on the way to search*, *…on the model*, *Most of a slow task went unseen*), with the same sentence as the Sessions page and what to look at. **Open the Task** takes you to its session on the Sessions page (on the web dashboard, *Open the task ›*).
+- **Waiting on a tool host:** a server is only blamed for its own time. Where an [MCP Proxy](MCP-Proxy.md) timed the calls, the time before they reached the proxy and, with a second MCP Proxy on the server's machine, the time on the way there and back are left out, and the finding says how much.
+- **The way to the tool host is slow:** with an MCP Proxy here and another on the server's machine, when 40% or more of the agents' wait on a server, and at least a minute in the last hour, went between the two.
+- **Agents with no reporter** count too: their calls through an MCP Proxy here are placed where the proxy's route goes.
 
 ## Dig Deeper
 

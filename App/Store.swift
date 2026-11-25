@@ -77,6 +77,8 @@ final class AppStore: ObservableObject {
     @Published var paletteOpen = false
     /// Connect an Agent was asked for from the Monitor or the palette: the Agents settings open its sheet.
     @Published var connectAgentAsked = false
+    /// A task the Doctor linked to: the Sessions page opens its session, then clears it.
+    @Published var taskAsked: DoctorFinding.TaskLink?
     /// The part of Settings to scroll to once it opens ("alerts", "machines"…, see SettingsIndex); nil once there.
     @Published var settingsPart: String?
     /// Bumped when Welcome is closed or brought back, so it is read again at once.

@@ -18,6 +18,8 @@ Flickable {
     signal digRequested()
     // A Doctor finding to test in the Tuning Lab.
     signal labRequested(var finding)
+    // A Doctor finding's agent task, to open on the Sessions page.
+    signal taskRequested(var link)
     property bool active: false
     // How far back the charts go, as on the Monitor: "minutes", "hour" or "day".
     property string span: "minutes"
@@ -317,6 +319,14 @@ Flickable {
                             }
                             Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); text: modelData.evidence }
                             Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.65); text: modelData.advice }
+                        }
+                        Button {
+                            Layout.alignment: Qt.AlignTop
+                            visible: !!modelData.task
+                            text: "Open the Task"; font.pixelSize: Look.px(11)
+                            ToolTip.visible: hovered; ToolTip.delay: 500
+                            ToolTip.text: "The task on the Sessions page: where its wait went, part by part, and each call it made."
+                            onClicked: page.taskRequested(modelData.task)
                         }
                         Button {
                             Layout.alignment: Qt.AlignTop

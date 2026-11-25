@@ -11,11 +11,13 @@ struct SessionsView: View {
     @AppStorage("historyMachine") private var machine = "all"
     @AppStorage("sessionsDays") private var days = 1.0
     @State private var picked: String?
+    @ObservedObject private var app = AppStore.shared
 
     var body: some View {
         let scope = MachineScope(machine)
         let list = XRaySource.list(scope, days: days)
-        let chosen = list.sessions.first { $0.id == picked }?.id ?? list.sessions.first?.id
+        let asked = app.taskAsked.flatMap { $0.session(in: list.sessions) }
+        let chosen = asked ?? list.sessions.first { $0.id == picked }?.id ?? list.sessions.first?.id
         let story = chosen.flatMap { XRaySource.story(scope, id: $0) }
         PageScaffold(title: "Sessions",
                      subtitle: "Each run of requests told as a story: where the time went, how the context grew, what went wrong, and what each task took from your prompt to the final answer.") {
@@ -37,6 +39,15 @@ struct SessionsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading).card()
             }
         }
+        // A task the Doctor linked to is picked once, then the list is the person's again.
+        .onAppear { takeAsked(list) }
+        .onChange(of: app.taskAsked) { takeAsked(list) }
+    }
+
+    private func takeAsked(_ list: XRay.List) {
+        guard let link = app.taskAsked else { return }
+        if let id = link.session(in: list.sessions) { picked = id }
+        DispatchQueue.main.async { app.taskAsked = nil }
     }
 
     private func sessionList(_ list: XRay.List, chosen: String?) -> some View {

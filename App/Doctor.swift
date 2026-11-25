@@ -10,8 +10,9 @@ struct DoctorFinding: Codable, Equatable, Identifiable {
     /// "gpuPower" (a card held at a power limit someone lowered, or by the power supply), "gpuSlot" (a card on
     /// fewer lanes than fit), "gpuErrors" (a card's memory errors), "paging" (a server's memory coming back from
     /// swap), "clock" (the processor set to save power), "disk" (the disk with the models too hot), "memoryErrors"
-    /// (the computer's memory), "network" (much of what is sent has to be sent again) or "toolHost" (the agents
-    /// wait on an MCP server, with what its machine was doing during the calls).
+    /// (the computer's memory), "network" (much of what is sent has to be sent again), "toolHost" (the agents
+    /// wait on an MCP server, with what its machine was doing during the calls), "toolWay" (the calls to an MCP
+    /// server spend their time between two MCP Proxies) or "slowTask" (where the slowest agent task lately waited).
     var kind: String
     /// 1 worth knowing, 2 slowing things down now, 3 serious.
     var severity: Int
@@ -22,6 +23,23 @@ struct DoctorFinding: Codable, Equatable, Identifiable {
     var subject: String?
     /// The Tuning Lab setting to test this against (`LabSettings.stated`'s keys), where an experiment can tell.
     var lab: String?
+    /// The agent task it is about, for a link to it on the Sessions page.
+    var task: TaskLink?
+
+    /// A task on the Sessions page: its session by source and key (a session's id without its start, which depends
+    /// on how far back the page looks), when the task ran, and its number in the session.
+    struct TaskLink: Codable, Equatable {
+        var session: String
+        var start: Date
+        var end: Date
+        var number: Int
+
+        /// The id of the session of `sessions` that the task falls in, or nil. A session's own span runs from its
+        /// first request to its last, so the task only has to overlap it; sittings are hours apart.
+        func session(in sessions: [XRay.Session]) -> String? {
+            sessions.first { $0.id.hasPrefix(session + "|") && $0.start <= end.addingTimeInterval(1) && $0.end >= start.addingTimeInterval(-1) }?.id
+        }
+    }
 
     /// What to try, without the explanation after it: the advice's first sentence.
     var fix: String {
@@ -40,8 +58,10 @@ enum Doctor {
         var servers: [StatusReport.Server] = []
         /// Finished requests of the last `baselineDays` days.
         var rows: [LoggedRequest] = []
-        /// What this machine's coding agents waited on MCP servers in the last hour (`ToolServerStore.waits`).
+        /// What this machine's coding agents waited on MCP servers in the last hour, and their slowest task that
+        /// ended in it (`ToolServerStore.lately`).
         var toolWaits: [ToolWait] = []
+        var slowTask: SlowTask?
         var now = Date()
     }
 
@@ -57,7 +77,7 @@ enum Doctor {
     static let checks = "heat and throttling, memory and swap, graphics memory, other programs, waiting requests, "
         + "the prompt cache, prompt sizes, each model's speed against its last week, draft models, full contexts, prefill helpers, "
         + "each graphics card's power limit, slot and memory errors, the processor's clock policy, the disk's temperature, "
-        + "memory errors, network resends and the MCP servers your agents wait on"
+        + "memory errors, network resends, the MCP servers your agents wait on and the way to them, and where the slowest agent task waited"
 
     static func diagnose(_ input: Input) -> [DoctorFinding] {
         var findings: [DoctorFinding] = []
@@ -68,6 +88,7 @@ enum Doctor {
         }
         for server in up { findings += live(server) }
         findings += toolHosts(input.toolWaits)
+        findings += slowTask(input.slowTask)
         findings += history(input, pressed: findings.contains { $0.kind == "thermal" || $0.kind == "memory" || $0.kind == "gpuMemory" || $0.kind == "gpuPower" || $0.kind == "paging" })
         // Most serious first; the order found otherwise.
         return findings.enumerated().sorted { ($1.element.severity, $0.offset) < ($0.element.severity, $1.offset) }.map { item in
@@ -103,6 +124,10 @@ enum Doctor {
             var evidence = "\(share)% of \(agents.isEmpty ? "the agents" : agents)'s working time in the last hour, \(DigDeeper.duration(wait.seconds)) of \(DigDeeper.duration(wait.working)) in \(wait.runs) call\(wait.runs == 1 ? "" : "s"), waited on \(wait.server)"
             evidence += on.isEmpty ? "." : ", which runs on \(on)."
             if wait.failed > 0 { evidence += " \(wait.failed) of the calls failed." }
+            if wait.unreportedRuns > 0 {
+                evidence += " Agents with no reporter waited on it another \(DigDeeper.duration(wait.unreported)) in \(wait.unreportedRuns) call\(wait.unreportedRuns == 1 ? "" : "s") through the MCP Proxy."
+            }
+            evidence += leftOut(wait)
             let id = "toolHost:\(wait.server)@\(machine)"
             let squeezed = (wait.hostPressure ?? 0) >= 2
             if let cpu = wait.hostCPU, cpu >= hostBusy || squeezed {
@@ -126,7 +151,106 @@ enum Doctor {
                     subject: wait.server))
             }
         }
+        findings += toolWays(waits)
         return findings
+    }
+
+    /// What MCP Proxies took off a server's time, so it isn't blamed for it: " Left out: 25 s before the calls
+    /// reached the MCP Proxy here and 2 min 10 s on the way there and back."
+    static func leftOut(_ wait: ToolWait) -> String {
+        var parts: [String] = []
+        if wait.before >= 1 { parts.append("\(DigDeeper.duration(wait.before)) before the calls reached the MCP Proxy here") }
+        if wait.way >= 1 { parts.append("\(DigDeeper.duration(wait.way)) on the way there and back") }
+        return parts.isEmpty ? "" : " Left out: " + parts.joined(separator: " and ") + "."
+    }
+
+    /// "The way to the tool host is slow": with an MCP Proxy here and another on the server's machine, much of the
+    /// calls' time went between the two, there and back, not in the server.
+    static func toolWays(_ waits: [ToolWait]) -> [DoctorFinding] {
+        waits.filter { $0.way >= toolSeconds && $0.way >= toolShare * $0.whole }.map { wait in
+            let share = Int((wait.way / max(wait.whole, 0.001) * 100).rounded())
+            let machine = wait.place.machine
+            let to = wait.place.kind == "here" || machine.isEmpty ? "the MCP Proxy in front of it" : "the MCP Proxy on \(machine)"
+            let runs = wait.runs + wait.unreportedRuns
+            var evidence = "\(share)% of the time the agents waited on \(wait.server) in the last hour, \(DigDeeper.duration(wait.way)) of \(DigDeeper.duration(wait.whole)) in \(runs) call\(runs == 1 ? "" : "s"), went between the MCP Proxy here and \(to), there and back."
+            evidence += " The server itself took \(DigDeeper.duration(wait.seconds + wait.unreported))."
+            return DoctorFinding(
+                id: "toolWay:\(wait.server)@\(machine)", kind: "toolWay", severity: 1, title: "The way to the tool host is slow", evidence: evidence,
+                advice: "Look at the network between this machine and \(machine.isEmpty ? "the server's" : machine): Wi-Fi, a VPN or a busy link. Big answers take longer too; ask \(wait.server) for less at a time.",
+                subject: wait.server)
+        }
+    }
+
+    // MARK: The slowest task
+
+    /// An agent task this long that ended in the last hour is told: where its wait went, part by part, as on the
+    /// Sessions page, with a link to it there.
+    static let slowTaskSeconds = 120.0
+
+    /// The slowest agent task lately, with where its wait went.
+    struct SlowTask: Equatable {
+        var agent: String
+        var link: DoctorFinding.TaskLink
+        var end: Date
+        var breakdown: XRay.Breakdown
+        /// The MCP server that took most of the task's tool time, and the machine it runs on, if any.
+        var server: String?
+        var serverMachine: String?
+
+        /// The slowest task of a story that ended in the hour before `now` and took at least `slowTaskSeconds`.
+        static func slowest(_ story: XRay.Story, source: String, key: String, now: Date) -> SlowTask? {
+            let from = now.addingTimeInterval(-Doctor.lately)
+            let tasks = story.tasks.filter { $0.end >= from && $0.end <= now.addingTimeInterval(60) && ($0.breakdown?.seconds ?? 0) >= Doctor.slowTaskSeconds }
+            guard let task = tasks.max(by: { ($0.breakdown?.seconds ?? 0) < ($1.breakdown?.seconds ?? 0) }), let breakdown = task.breakdown else { return nil }
+            var byServer: [String: (seconds: Double, machine: String)] = [:]
+            for run in story.tools {
+                guard let server = run.server else { continue }
+                let seconds = max(0, min(run.end, task.end).timeIntervalSince(max(run.start, task.start)))
+                guard seconds > 0 else { continue }
+                byServer[server, default: (0, run.place?.machine ?? "")].seconds += seconds
+            }
+            let top = byServer.max { $0.value.seconds != $1.value.seconds ? $0.value.seconds < $1.value.seconds : $0.key > $1.key }
+            return SlowTask(agent: story.session.name, link: DoctorFinding.TaskLink(session: "\(source)|\(key)", start: task.start, end: task.end, number: task.id),
+                            end: task.end, breakdown: breakdown, server: top?.key, serverMachine: top.map { $0.value.machine }.flatMap { $0.isEmpty ? nil : $0 })
+        }
+    }
+
+    /// "A slow task waited mostly on search": the slowest task lately named by its biggest part, with the same
+    /// sentence as the Sessions page and a link to it.
+    static func slowTask(_ task: SlowTask?) -> [DoctorFinding] {
+        guard let task, let biggest = task.breakdown.parts.max(by: { $0.seconds != $1.seconds ? $0.seconds < $1.seconds
+            : (XRay.Breakdown.order.firstIndex(of: $0.key) ?? 0) > (XRay.Breakdown.order.firstIndex(of: $1.key) ?? 0) }) else { return [] }
+        let server = task.server ?? "its tool"
+        let machine = task.serverMachine.map { " on \($0)" } ?? ""
+        let inServer = task.breakdown.seconds("server")
+        let title: String
+        let advice: String
+        switch biggest.key {
+        case "model":
+            title = "A slow task waited mostly on the model"
+            advice = "Look at the model's server: its findings here, or a smaller or faster model. The tools weren't what took the time."
+        case "server", "proxy", "reporter":
+            title = "A slow task waited mostly on \(server)"
+            advice = "Look at what \(server)\(machine) does with each call, or ask it for less at a time. The task on the Sessions page lists each call with its time and bytes."
+        case "way":
+            title = "A slow task waited mostly on the way to \(server)"
+            advice = "Look at the network between this machine and \(task.serverMachine ?? "the server's"): Wi-Fi, a VPN or a busy link. The server itself took \(DigDeeper.duration(inServer)) of it."
+        case "before":
+            title = "A slow task waited mostly before its tool calls went out"
+            advice = "Look at what holds a call before it reaches the server: an approval prompt, the agent's own queue or the MCP Proxy. The server itself took \(DigDeeper.duration(inServer))."
+        case "inferred":
+            title = "A slow task waited mostly on its tools"
+            advice = "Connect the agent's reporter on the Agents page to see which tools took the time."
+        default:
+            title = "Most of a slow task went unseen"
+            advice = task.breakdown.missing ?? "Connect the agent's reporter on the Agents page, or put an MCP Proxy in front of its servers, to see where this time went."
+        }
+        let clock = DateFormatter()
+        clock.dateFormat = "HH:mm"
+        let evidence = "\(task.breakdown.sentence) Task \(task.link.number) of \(task.agent)'s session, ended at \(clock.string(from: task.end)). \(task.breakdown.watching)"
+        var finding = DoctorFinding(id: "slowTask:\(task.agent)", kind: "slowTask", severity: 1, title: title, evidence: evidence, advice: advice, subject: task.agent)
+        finding.task = task.link
+        return [finding]
     }
 
     // MARK: The machine
@@ -542,9 +666,10 @@ final class DoctorStore {
         // The log is oldest first, so the last week is at its end.
         let rows = RequestLogStore.shared.rows
         let first = rows.lastIndex { $0.time < earliest }.map { $0 + 1 } ?? 0
+        let lately = ToolServerStore.shared.lately(now: now)
         latest = Doctor.diagnose(Doctor.Input(stats: machine.current, recent: machine.history.recent, minutes: machine.history.samples("day"),
                                               servers: EngineMonitor.shared.servers.map(StatusReport.server),
-                                              rows: Array(rows[first...]), toolWaits: ToolServerStore.shared.waits(now: now), now: now))
+                                              rows: Array(rows[first...]), toolWaits: lately.waits, slowTask: lately.slowest, now: now))
         DoctorLog.shared.note(latest, at: now)
         return latest
     }
