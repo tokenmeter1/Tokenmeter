@@ -39,6 +39,7 @@ enum Tests {
         toolCalls()
         waitBreakdown()
         wireSplit()
+        campusWire()
         streamBeat()
         streamSplit()
         streamSummary()

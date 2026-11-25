@@ -410,8 +410,9 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, cl
         var points = []
         for (var i = 0; i < link.points.length; i++) points.push(P(link.points[i].x, link.points[i].y, -0.4))
         if (points.length < 2) return
-        line(points, link.ok ? rgba(C.blue, 0.13) : white(0.05), U * 0.3)
-        line(points, link.ok ? rgba(C.blue, 0.85) : rgba(C.grey, 0.7), 2, link.ok ? [6, 9] : [3, 7], link.ok ? -clock * 14 : 0)
+        var tint = link.tone && C[link.tone] ? C[link.tone] : C.blue
+        line(points, link.ok ? rgba(tint, 0.13) : white(0.05), U * 0.3)
+        line(points, link.ok ? rgba(tint, 0.85) : rgba(C.grey, 0.7), 2, link.ok ? [6, 9] : [3, 7], link.ok ? -clock * 14 : 0)
         if (!link.ok) {
             var half = Math.floor((points.length - 1) / 2)
             var mx = (points[half][0] + points[half + 1][0]) / 2, my = (points[half][1] + points[half + 1][1]) / 2
@@ -676,6 +677,14 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, cl
         for (i = 0; i + 1 < path.length; i++) {
             var z0 = onGround((path[i].x + path[i + 1].x) / 2, (path[i].y + path[i + 1].y) / 2) ? 0.02 : -0.38
             line([P(path[i].x, path[i].y, z0), P(path[i + 1].x, path[i + 1].y, z0)], rgba(tint, 0.12), U * 0.1)
+        }
+        // The Wire view's parcels stand still, spread along the way, each as big as its call's answer.
+        if (k.sizes && k.sizes.length) {
+            for (i = 0; i < k.sizes.length; i++) {
+                var at = along(path, whole * (0.2 + 0.6 * (i + 0.5) / k.sizes.length))
+                parcel(at[0], at[1], onGround(at[0], at[1]) ? 0.05 : -0.35, tint, 0.16 + 0.5 * k.sizes[i])
+            }
+            return
         }
         for (i = 0; i < k.dots; i++) {
             var travelled = (clock * k.speed + i * whole / k.dots) % whole

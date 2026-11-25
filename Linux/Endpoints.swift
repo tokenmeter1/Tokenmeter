@@ -1147,6 +1147,8 @@ extension TokenmeterService {
         /// Where every plot and building stands and which of its parts may be drawn, so the KDE painter only
         /// has to paint it.
         let scene: CampusScene
+        /// The same campus for the Wire view: what the network carried (`CampusScene.wired`).
+        let wire: CampusScene
         let campus: CampusState
         /// The latest events, newest last, for anything that wants them raw.
         let feed: [RoomEvent]
@@ -1194,6 +1196,7 @@ extension TokenmeterService {
                 let campus = RoomLayoutStore.shared.arranged(CampusStore.shared.current())
                 self.campus = campus
                 scene = CampusScene.withMechanic(campus)
+                wire = scene.wired(campus)
                 feed = CampusStore.shared.feed
                 entries = RoomEvents.entries(feed)
                 drawers = RoomDrawers.current(campus)
@@ -1209,6 +1212,7 @@ extension TokenmeterService {
             let then = RoomReplayStore.shared.moment(at: moment, now: now)
             campus = RoomLayoutStore.shared.arranged(then.state)
             scene = CampusScene.of(campus, mechanic: RoomReplay.words(then, now: now))
+            wire = scene.wired(campus, live: false)
             feed = then.feed
             entries = RoomEvents.entries(feed)
             let traffic = RoomTraffic.replayed(at: then.at, now: now)

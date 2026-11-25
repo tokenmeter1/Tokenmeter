@@ -17,6 +17,17 @@ Flickable {
     property bool active: false
     // The service's answer: the laid-out scene, and Gizmo's looks for the bubble. Null until they come.
     property var scene: null
+    // The campus as the Work view and the Wire view draw it (what the network carried); `scene` is the one
+    // showing.
+    property var workScene: null
+    property var wireScene: null
+    property bool wire: false
+    function showWire(on) {
+        page.wire = on
+        page.scene = on && page.wireScene !== null ? page.wireScene : page.workScene
+        canvas.requestPaint()
+        writing.requestPaint()
+    }
     property var gizmo: null
     // Everything there is to say about each building and plot, and the activity feed, as the service built them.
     property var drawers: []
@@ -173,7 +184,9 @@ Flickable {
             page.timeline = answer.timeline !== undefined ? answer.timeline : null
             page.replay = asked > 0 && answer.replay !== undefined ? answer.replay : null
             page.arranged = answer.arranged === true
-            page.scene = answer.scene
+            page.workScene = answer.scene
+            page.wireScene = answer.wire !== undefined ? answer.wire : null
+            page.scene = page.wire && page.wireScene !== null ? page.wireScene : answer.scene
             page.drawers = answer.drawers !== undefined ? answer.drawers : []
             page.entries = answer.entries !== undefined ? answer.entries : []
             page.insides = answer.insides !== undefined ? answer.insides : []
@@ -351,6 +364,37 @@ Flickable {
                     visible: page.scene === null
                     text: backend.connected ? "Opening the doors…" : "The Tokenmeter service isn't running, so there is nothing to show."
                     color: page.colors.muted; font.pixelSize: Look.px(13)
+                }
+            }
+            // Work or Wire: the same campus, telling the work or what the network carried.
+            Rectangle {
+                visible: page.lens === "campus" && page.inside === "" && page.wireScene !== null
+                implicitWidth: sides.width + 8; implicitHeight: 34; radius: 10
+                color: page.colors.surface
+                Row {
+                    id: sides
+                    x: 4; y: 4; spacing: 2
+                    Repeater {
+                        model: [{ wire: false, name: "Work", tip: "Requests, prompt reading, writing and tool waits" },
+                                { wire: true, name: "Wire", tip: "What the network carried: cards, round trips and MCP calls by size" }]
+                        Rectangle {
+                            width: sideLabel.implicitWidth + 24; height: 26; radius: 7
+                            color: page.wire === modelData.wire ? page.alpha(page.colors.ink, 0.12) : "transparent"
+                            Label {
+                                id: sideLabel
+                                anchors.centerIn: parent
+                                text: modelData.name; font.pixelSize: Look.px(12)
+                                color: page.wire === modelData.wire ? page.colors.ink : page.colors.muted
+                            }
+                            MouseArea {
+                                id: sideArea
+                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
+                                onClicked: page.showWire(modelData.wire)
+                            }
+                            ToolTip.visible: sideArea.containsMouse
+                            ToolTip.text: modelData.tip
+                        }
+                    }
                 }
             }
             // The lenses: the same campus, looked at another way.

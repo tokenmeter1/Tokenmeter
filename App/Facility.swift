@@ -425,6 +425,9 @@ struct PlotState: Codable, Equatable, Identifiable {
     var gpus: [GPU]? = nil
     /// What an oMLX prefill helper on this machine sends and receives now, measured on it.
     var helperFlows: [HelperFlow]? = nil
+    /// What the machine's network carries now, for the Wire view: its busiest cards, the share of TCP it sent
+    /// again (Linux), and the round trip to each machine it called lately. Missing from older recordings.
+    var wire: PlotWire? = nil
 
     /// One graphics card on a machine.
     struct GPU: Codable, Hashable {
@@ -453,6 +456,13 @@ struct PlotState: Codable, Equatable, Identifiable {
         var cacheMB: Double? = nil
         var loads: [Double]
     }
+}
+
+/// What a machine's network carries, as its own figures: nothing here is split across models or roads.
+struct PlotWire: Codable, Equatable {
+    var cards: [NetworkCard]
+    var resendPercent: Double?
+    var links: [NetworkTimings.Link]
 }
 
 /// The whole campus at one moment: the plots, their facilities, and what just happened.
@@ -721,6 +731,11 @@ enum Facility {
         }
         plot.lastSeen = online ? now : nil
         if online, let flows = report.system.helperTraffic, !flows.isEmpty { plot.helperFlows = flows }
+        if online {
+            let wire = PlotWire(cards: Array((report.system.network ?? []).prefix(3)), resendPercent: stats?.health?.retransmitPercent,
+                                links: report.system.links ?? [])
+            if !wire.cards.isEmpty || wire.resendPercent != nil || !wire.links.isEmpty { plot.wire = wire }
+        }
         return plot
     }
 }

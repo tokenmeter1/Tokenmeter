@@ -273,6 +273,9 @@ struct CampusScene: Encodable, Equatable {
     struct Link: Encodable, Equatable {
         var points: [Spot]
         var ok: Bool
+        /// The Wire view's colour for the dashes: "green" for a steady round trip, "amber" for a jittery one;
+        /// nil draws them as always.
+        var tone: String? = nil
     }
 
     /// A prefill helper at work: lime tiles along the roads from the machine reading the first layers of a
@@ -295,6 +298,9 @@ struct CampusScene: Encodable, Equatable {
         var foot: String
         /// "lime" for a prefill helper's tiles, "teal" for an agent's calls to an MCP server.
         var tone = "lime"
+        /// The Wire view's parcels: one box per call, its size from 0 to 1 (the bytes on a log scale), standing
+        /// still along the path from its start; nil for tiles that move.
+        var sizes: [Double]? = nil
         /// The drawer a click on the tiles opens, when it isn't the helper's or the model's.
         var opens = ""
     }

@@ -589,6 +589,9 @@ extension MCPTools {
             /// Calls an agent is waiting on now, and the plots of the machines those agents are on.
             var running = 0
             var from: [String] = []
+            /// Its calls an MCP Proxy saw end in the last `wireWindow`, newest last, at most `wireMost`: what the
+            /// campus's Wire view carries as parcels. Missing when there were none.
+            var wire: [WireCall]? = nil
         }
         /// The plot of the machine the servers run on.
         var plot: String
@@ -596,6 +599,34 @@ extension MCPTools {
 
         var running: Int { servers.map(\.running).reduce(0, +) }
     }
+
+    /// One call an MCP Proxy (or `mcp-wrap`) saw go by, as the Wire view shows it: its size and, where the proxy
+    /// noted when the answer began, where its time went (`WireSplit`).
+    struct WireCall: Codable, Equatable, Sendable {
+        var tool: String
+        /// The plot of the agent's machine, "" when it isn't on the campus.
+        var from: String
+        /// When it ended, seconds since 1970, and how long it took.
+        var end: Double
+        var seconds: Double
+        var ok: Bool
+        var bytesIn: Int?
+        var bytesOut: Int?
+        /// Seconds in the server, coming back and on the way; nil when the proxy didn't note when the answer began.
+        var server: Double?
+        var transfer: Double?
+        var way: Double?
+        /// Whether the round trip was known, so the way is apart from the server.
+        var tripKnown: Bool?
+        /// `WireSplit.Verdict`'s raw value, or nil without a split.
+        var verdict: String?
+        /// "mcp-proxy" or "mcp-wrap".
+        var via: String
+    }
+
+    /// How long a call stays on the Wire view after it ended, and how many of one server's are kept.
+    static let wireWindow: TimeInterval = 120
+    static let wireMost = 6
 
     /// One call of an MCP server's tool, placed on the campus.
     struct Call: Equatable {
@@ -610,6 +641,8 @@ extension MCPTools {
         /// The tool, and whether only the MCP Proxy or `tokenmeter mcp-wrap` saw the call, not the agent's reporter.
         var tool = ""
         var seenPassing = false
+        /// What the proxy nearest the agent saw of it, when one did.
+        var passing: ToolCalls.Sighting? = nil
     }
 
     /// A call with no end after this long is taken as lost (the agent stopped), not as still running.
@@ -626,7 +659,21 @@ extension MCPTools {
             guard let place = locate(event) else { continue }
             let tool = MCPTools.split(tool: call.tool, servers: [place.server])?.tool ?? ""
             found.append(Call(server: place.server, plot: place.plot, from: place.from, start: call.start, end: call.end, ok: call.ok,
-                              tool: tool, seenPassing: !call.reporterConfirmed))
+                              tool: tool, seenPassing: !call.reporterConfirmed, passing: call.near ?? call.far))
+        }
+        return found
+    }
+
+    /// A call as the Wire view keeps it.
+    static func wireCall(_ call: Call, _ seen: ToolCalls.Sighting, end: Double) -> WireCall {
+        var found = WireCall(tool: call.tool, from: call.from, end: end, seconds: max(0, end - call.start), ok: call.ok,
+                             bytesIn: seen.bytesIn, bytesOut: seen.bytesOut, via: seen.witness == .wrap ? "mcp-wrap" : "mcp-proxy")
+        if let split = WireSplit.of(seen) {
+            found.server = split.server
+            found.transfer = split.transfer
+            found.way = split.way
+            found.tripKnown = split.tripKnown
+            found.verdict = WireSplit.verdict(split, bytes: seen.bytesOut).rawValue
         }
         return found
     }
@@ -660,6 +707,13 @@ extension MCPTools {
                 sites[site].servers[server].runs += 1
                 sites[site].servers[server].seconds += max(0, seconds)
                 if !call.ok { sites[site].servers[server].failed += 1 }
+                if let seen = call.passing, end >= now - wireWindow, end <= now + 1 {
+                    var list = sites[site].servers[server].wire ?? []
+                    list.append(wireCall(call, seen, end: end))
+                    list.sort { $0.end < $1.end }
+                    if list.count > wireMost { list.removeFirst(list.count - wireMost) }
+                    sites[site].servers[server].wire = list
+                }
             } else if now - call.start <= lostAfter, call.start <= now {
                 sites[site].servers[server].running += 1
                 if !call.from.isEmpty, !sites[site].servers[server].from.contains(call.from) { sites[site].servers[server].from.append(call.from) }

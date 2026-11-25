@@ -10582,5 +10582,3046 @@
     ],
     "recordedShare" : 0,
     "to" : 1763410935
+  },
+  "wire" : {
+    "buildings" : [
+      {
+        "activityUnknown" : false,
+        "art" : "desks",
+        "badges" : [],
+        "block" : {
+          "d" : 2.9,
+          "h" : 0.55,
+          "w" : 4.4,
+          "x" : 7.8999999999999995,
+          "y" : 17.86
+        },
+        "busy" : 0,
+        "caption" : "4 of 4 desks busy · 6 waiting · 64 tok\/s",
+        "deskColumns" : 4,
+        "desks" : 4,
+        "engine" : "llama.cpp",
+        "entry" : {
+          "x" : 10.1,
+          "y" : 20.759999999999998
+        },
+        "entryFront" : true,
+        "id" : "here|127.0.0.1:8080|llama.cpp",
+        "inPath" : [
+          {
+            "x" : -1.4,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 9.84,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 9.84,
+            "y" : 20.759999999999998
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 2.7,
+        "labelBelow" : false,
+        "lane" : 21.36,
+        "limitKnown" : true,
+        "line" : "llama.cpp",
+        "lit" : 0.22,
+        "meters" : [
+          {
+            "detail" : "From llama.cpp \/slots.",
+            "known" : true,
+            "name" : "Answering",
+            "text" : "4",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From llama.cpp \/props.",
+            "known" : true,
+            "name" : "Serves at once",
+            "text" : "4",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From llama.cpp \/metrics.",
+            "known" : true,
+            "name" : "Waiting",
+            "text" : "6",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From llama.cpp \/metrics.",
+            "known" : true,
+            "name" : "Writing",
+            "text" : "64 tok\/s",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "",
+            "known" : true,
+            "name" : "Finished",
+            "text" : "1286",
+            "tone" : "green"
+          },
+          {
+            "detail" : "",
+            "known" : true,
+            "name" : "Memory",
+            "text" : "21.4 GB",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From llama.cpp \/slots.",
+            "fill" : 0.42,
+            "known" : true,
+            "name" : "Context used",
+            "text" : "42%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From llama.cpp \/metrics.",
+            "fill" : 0.64,
+            "known" : true,
+            "name" : "From the cache",
+            "text" : "64% of the prompt",
+            "tone" : "blue"
+          }
+        ],
+        "mode" : "full",
+        "model" : "Qwen3-Coder-30B",
+        "path" : [
+          {
+            "x" : 10.1,
+            "y" : 20.759999999999998
+          },
+          {
+            "x" : 10.1,
+            "y" : 21.36
+          },
+          {
+            "x" : 18.099999999999998,
+            "y" : 21.36
+          }
+        ],
+        "plot" : "here",
+        "queue" : 0,
+        "state" : "working",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 1.7000000000000002,
+        "tone" : "grey",
+        "trouble" : "",
+        "x" : 10.1,
+        "y" : 19.31
+      },
+      {
+        "activityUnknown" : true,
+        "art" : "windows",
+        "badges" : [],
+        "block" : {
+          "d" : 2.4,
+          "h" : 1.5,
+          "w" : 2.6,
+          "x" : 13.2,
+          "y" : 18.36
+        },
+        "busy" : 0,
+        "caption" : "Loaded · activity not reported",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "LM Studio",
+        "entry" : {
+          "x" : 14.5,
+          "y" : 20.759999999999998
+        },
+        "entryFront" : true,
+        "id" : "here|127.0.0.1:1234|LM Studio",
+        "inPath" : [
+          {
+            "x" : -1.4,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 14.24,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 14.24,
+            "y" : 20.759999999999998
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
+        "labelBelow" : false,
+        "lane" : 21.36,
+        "limitKnown" : false,
+        "line" : "LM Studio",
+        "lit" : 0.22,
+        "meters" : [
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Answering",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Waiting",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Writing",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Finished",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "From LM Studio \/api\/v1\/models.",
+            "known" : true,
+            "name" : "Memory",
+            "text" : "3.1 GB",
+            "tone" : "violet"
+          }
+        ],
+        "mode" : "loaded",
+        "model" : "Phi-4-mini",
+        "path" : [
+          {
+            "x" : 14.5,
+            "y" : 20.759999999999998
+          },
+          {
+            "x" : 14.5,
+            "y" : 21.36
+          },
+          {
+            "x" : 18.099999999999998,
+            "y" : 21.36
+          }
+        ],
+        "plot" : "here",
+        "queue" : -1,
+        "state" : "idle",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "grey",
+        "trouble" : "",
+        "x" : 14.5,
+        "y" : 19.56
+      },
+      {
+        "activityUnknown" : false,
+        "art" : "desks",
+        "badges" : [],
+        "block" : {
+          "d" : 2.7,
+          "h" : 0.55,
+          "w" : 4.4,
+          "x" : 0.8,
+          "y" : 22.56
+        },
+        "busy" : 0,
+        "caption" : "3 of 8 desks busy · 143 tok\/s",
+        "deskColumns" : 4,
+        "desks" : 8,
+        "engine" : "vLLM",
+        "entry" : {
+          "x" : 3,
+          "y" : 22.56
+        },
+        "entryFront" : false,
+        "id" : "here|127.0.0.1:8000|vLLM",
+        "inPath" : [
+          {
+            "x" : -1.4,
+            "y" : 21.959999999999997
+          },
+          {
+            "x" : 2.74,
+            "y" : 21.959999999999997
+          },
+          {
+            "x" : 2.74,
+            "y" : 22.56
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0.9,
+        "labelBelow" : true,
+        "lane" : 21.759999999999998,
+        "limitKnown" : true,
+        "line" : "vLLM",
+        "lit" : 0.22,
+        "meters" : [
+          {
+            "detail" : "From vLLM \/metrics.",
+            "known" : true,
+            "name" : "Answering",
+            "text" : "3",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From the engine's slot limit.",
+            "known" : true,
+            "name" : "Serves at once",
+            "text" : "8",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "known" : true,
+            "name" : "Waiting",
+            "text" : "0",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "known" : true,
+            "name" : "Writing",
+            "text" : "143 tok\/s",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "known" : true,
+            "name" : "Finished",
+            "text" : "5310",
+            "tone" : "green"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "known" : true,
+            "name" : "Memory",
+            "text" : "13.2 GB",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "fill" : 0.21,
+            "known" : true,
+            "name" : "Context used",
+            "text" : "21%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From vLLM \/metrics.",
+            "fill" : 0.33,
+            "known" : true,
+            "name" : "From the cache",
+            "text" : "33% of the prompt",
+            "tone" : "blue"
+          }
+        ],
+        "mode" : "full",
+        "model" : "Gemma-3-12B",
+        "path" : [
+          {
+            "x" : 3,
+            "y" : 22.56
+          },
+          {
+            "x" : 3,
+            "y" : 21.759999999999998
+          },
+          {
+            "x" : 18.099999999999998,
+            "y" : 21.759999999999998
+          }
+        ],
+        "plot" : "here",
+        "queue" : 0,
+        "state" : "working",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 2.6875,
+        "tone" : "grey",
+        "trouble" : "",
+        "x" : 3,
+        "y" : 23.909999999999997
+      },
+      {
+        "activityUnknown" : false,
+        "art" : "tools",
+        "badges" : [],
+        "block" : {
+          "d" : 2,
+          "h" : 1.1,
+          "w" : 2.4,
+          "x" : 7.200000000000001,
+          "y" : 22.56
+        },
+        "busy" : 0,
+        "caption" : "2 MCP servers coding agents use on Forge",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "MCP servers",
+        "entry" : {
+          "x" : 8.4,
+          "y" : 22.56
+        },
+        "entryFront" : false,
+        "id" : "tools|here",
+        "inPath" : [],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
+        "labelBelow" : true,
+        "lane" : 21.759999999999998,
+        "limitKnown" : false,
+        "line" : "MCP servers",
+        "lit" : 0.22,
+        "meters" : [
+          {
+            "detail" : "npx, started by the agent · used by claude-code, oh-my-pi · 1 failed. Calls in the last hour, as the agents reporting to this machine timed them.",
+            "known" : true,
+            "name" : "files",
+            "text" : "41 calls · 38 s",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "port 9000 · used by oh-my-pi. Calls in the last hour, as the agents reporting to this machine timed them.",
+            "known" : true,
+            "name" : "wiki",
+            "text" : "6 calls · 9.2 s",
+            "tone" : "ink"
+          }
+        ],
+        "mode" : "loaded",
+        "model" : "files, wiki",
+        "path" : [],
+        "plot" : "here",
+        "queue" : -1,
+        "state" : "idle",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "grey",
+        "trouble" : "",
+        "x" : 8.4,
+        "y" : 23.56
+      },
+      {
+        "activityUnknown" : false,
+        "art" : "core",
+        "badges" : [],
+        "block" : {
+          "d" : 2.2,
+          "h" : 2,
+          "w" : 3.6,
+          "x" : 9.599999999999996,
+          "y" : 0.6000000000000001
+        },
+        "busy" : 0,
+        "caption" : "Answering · 40 tok\/s",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "Kapitsa",
+        "entry" : {
+          "x" : 11.399999999999997,
+          "y" : 2.8000000000000003
+        },
+        "entryFront" : true,
+        "id" : "studio.local|studio.local:8000|Kapitsa",
+        "inPath" : [
+          {
+            "x" : 7.4999999999999964,
+            "y" : 3.2
+          },
+          {
+            "x" : 11.139999999999997,
+            "y" : 3.2
+          },
+          {
+            "x" : 11.139999999999997,
+            "y" : 2.8000000000000003
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0.9,
+        "labelBelow" : false,
+        "lane" : 3.4000000000000004,
+        "limitKnown" : false,
+        "line" : "Kapitsa",
+        "lit" : 0.22,
+        "meters" : [
+          {
+            "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "known" : false,
+            "name" : "Answering",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "known" : false,
+            "name" : "Waiting",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "From Kapitsa's control socket, or its log.",
+            "known" : true,
+            "name" : "Writing",
+            "text" : "40 tok\/s",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "Kapitsa reports this over its control socket, which Kapitsa main has after v0.2.33. Without it, its log gives totals only.",
+            "known" : false,
+            "name" : "Finished",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "From Kapitsa's control socket.",
+            "known" : true,
+            "name" : "Memory",
+            "text" : "44.1 GB",
+            "tone" : "violet"
+          }
+        ],
+        "mode" : "flow",
+        "model" : "DeepSeek-R2-70B",
+        "path" : [
+          {
+            "x" : 11.399999999999997,
+            "y" : 2.8000000000000003
+          },
+          {
+            "x" : 11.399999999999997,
+            "y" : 3.4000000000000004
+          },
+          {
+            "x" : 21.749999999999996,
+            "y" : 3.4000000000000004
+          }
+        ],
+        "plot" : "studio.local",
+        "queue" : -1,
+        "state" : "working",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 1.39375,
+        "tone" : "grey",
+        "trouble" : "",
+        "x" : 11.399999999999997,
+        "y" : 1.7000000000000002
+      },
+      {
+        "activityUnknown" : false,
+        "art" : "gauge",
+        "badges" : [],
+        "block" : {
+          "d" : 2.1,
+          "h" : 1.7,
+          "w" : 2.7,
+          "x" : 9.399999999999997,
+          "y" : 4.6
+        },
+        "busy" : 0,
+        "caption" : "Loading the model",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "oMLX",
+        "entry" : {
+          "x" : 10.749999999999996,
+          "y" : 4.6
+        },
+        "entryFront" : false,
+        "id" : "studio.local|studio.local:8010|oMLX",
+        "inPath" : [
+          {
+            "x" : 7.4999999999999964,
+            "y" : 4
+          },
+          {
+            "x" : 10.489999999999997,
+            "y" : 4
+          },
+          {
+            "x" : 10.489999999999997,
+            "y" : 4.6
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
+        "labelBelow" : true,
+        "lane" : 3.8000000000000003,
+        "limitKnown" : false,
+        "line" : "oMLX",
+        "lit" : 0.22,
+        "meters" : [
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Answering",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Waiting",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Writing",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Finished",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Memory",
+            "text" : "—",
+            "tone" : "grey"
+          }
+        ],
+        "mode" : "loading",
+        "model" : "Qwen3.8-Flash-Next",
+        "path" : [
+          {
+            "x" : 10.749999999999996,
+            "y" : 4.6
+          },
+          {
+            "x" : 10.749999999999996,
+            "y" : 3.8000000000000003
+          },
+          {
+            "x" : 21.749999999999996,
+            "y" : 3.8000000000000003
+          }
+        ],
+        "plot" : "studio.local",
+        "queue" : -1,
+        "state" : "loading",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "grey",
+        "trouble" : "",
+        "x" : 10.749999999999996,
+        "y" : 5.6499999999999995
+      },
+      {
+        "activityUnknown" : true,
+        "art" : "windows",
+        "badges" : [],
+        "block" : {
+          "d" : 2.4,
+          "h" : 1.5,
+          "w" : 2.6,
+          "x" : 12.999999999999996,
+          "y" : 4.6
+        },
+        "busy" : 0,
+        "caption" : "Loaded · activity not reported",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "oMLX",
+        "entry" : {
+          "x" : 14.299999999999997,
+          "y" : 4.6
+        },
+        "entryFront" : false,
+        "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+        "inPath" : [
+          {
+            "x" : 7.4999999999999964,
+            "y" : 4
+          },
+          {
+            "x" : 14.039999999999996,
+            "y" : 4
+          },
+          {
+            "x" : 14.039999999999996,
+            "y" : 4.6
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
+        "labelBelow" : true,
+        "lane" : 3.8000000000000003,
+        "limitKnown" : false,
+        "line" : "oMLX",
+        "lit" : 0.22,
+        "meters" : [
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Answering",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "This engine never reports it.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Waiting",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Writing",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "From oMLX \/api\/status.",
+            "known" : true,
+            "name" : "Finished",
+            "text" : "42",
+            "tone" : "green"
+          },
+          {
+            "detail" : "From oMLX \/api\/status.",
+            "known" : true,
+            "name" : "Memory",
+            "text" : "1.2 GB",
+            "tone" : "violet"
+          }
+        ],
+        "mode" : "loaded",
+        "model" : "bge-m3-mlx-8bit",
+        "path" : [
+          {
+            "x" : 14.299999999999997,
+            "y" : 4.6
+          },
+          {
+            "x" : 14.299999999999997,
+            "y" : 3.8000000000000003
+          },
+          {
+            "x" : 21.749999999999996,
+            "y" : 3.8000000000000003
+          }
+        ],
+        "plot" : "studio.local",
+        "queue" : -1,
+        "state" : "idle",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "grey",
+        "trouble" : "",
+        "x" : 14.299999999999997,
+        "y" : 5.8
+      },
+      {
+        "activityUnknown" : false,
+        "art" : "tools",
+        "badges" : [],
+        "block" : {
+          "d" : 2,
+          "h" : 1.1,
+          "w" : 2.4,
+          "x" : 17.599999999999994,
+          "y" : 4.6
+        },
+        "busy" : 0,
+        "caption" : "An agent is waiting on search",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "MCP servers",
+        "entry" : {
+          "x" : 18.799999999999997,
+          "y" : 4.6
+        },
+        "entryFront" : false,
+        "id" : "tools|studio.local",
+        "inPath" : [],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
+        "labelBelow" : true,
+        "lane" : 3.8000000000000003,
+        "limitKnown" : false,
+        "line" : "MCP servers",
+        "lit" : 0.22,
+        "meters" : [
+          {
+            "detail" : "port 8931 · used by claude-code, oh-my-pi. Calls in the last hour, as the agents reporting to this machine timed them.",
+            "known" : true,
+            "name" : "search",
+            "text" : "1 running",
+            "tone" : "teal"
+          }
+        ],
+        "mode" : "loaded",
+        "model" : "search",
+        "path" : [],
+        "plot" : "studio.local",
+        "queue" : -1,
+        "state" : "working",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "grey",
+        "trouble" : "",
+        "x" : 18.799999999999997,
+        "y" : 5.6
+      },
+      {
+        "activityUnknown" : false,
+        "art" : "dark",
+        "badges" : [],
+        "block" : {
+          "d" : 1.3,
+          "h" : 1.3,
+          "w" : 2.4,
+          "x" : 23.9,
+          "y" : 19.459999999999997
+        },
+        "busy" : 0,
+        "caption" : "Not running · last seen 536512 min ago",
+        "deskColumns" : 1,
+        "desks" : 0,
+        "engine" : "llama.cpp",
+        "entry" : {
+          "x" : 25.099999999999998,
+          "y" : 20.759999999999998
+        },
+        "entryFront" : true,
+        "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+        "inPath" : [
+          {
+            "x" : 19.2,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 24.839999999999996,
+            "y" : 21.159999999999997
+          },
+          {
+            "x" : 24.839999999999996,
+            "y" : 20.759999999999998
+          }
+        ],
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
+        "labelBelow" : false,
+        "lane" : 21.36,
+        "limitKnown" : false,
+        "line" : "llama.cpp",
+        "lit" : 0.12,
+        "meters" : [
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Answering",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The engine usually reports it, but didn't answer with it this time.",
+            "known" : false,
+            "name" : "Serves at once",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Waiting",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Writing",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Finished",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Memory",
+            "text" : "—",
+            "tone" : "grey"
+          }
+        ],
+        "mode" : "dark",
+        "model" : "Coder",
+        "path" : [
+          {
+            "x" : 25.099999999999998,
+            "y" : 20.759999999999998
+          },
+          {
+            "x" : 25.099999999999998,
+            "y" : 21.36
+          },
+          {
+            "x" : 26.999999999999996,
+            "y" : 21.36
+          }
+        ],
+        "plot" : "192.168.1.40",
+        "queue" : -1,
+        "state" : "dark",
+        "stream" : 0,
+        "streamDots" : 0,
+        "streamSpeed" : 0,
+        "tone" : "grey",
+        "trouble" : "",
+        "x" : 25.099999999999998,
+        "y" : 20.11
+      }
+    ],
+    "couriers" : [
+      {
+        "dots" : 1,
+        "foot" : "Calls an MCP Proxy saw end in the last two minutes, each a parcel as big as its answer. Sizes are the messages as JSON, not what the network added around them. Where the proxy noted when the answer began, each says whether it was mostly the tool or mostly the answer coming back.",
+        "from" : "here|127.0.0.1:8080|llama.cpp",
+        "id" : "tools|here|here|wire",
+        "opens" : "tools|here",
+        "path" : [
+          {
+            "x" : 10.36,
+            "y" : 20.759999999999998
+          },
+          {
+            "x" : 10.36,
+            "y" : 21.56
+          },
+          {
+            "x" : 8.66,
+            "y" : 21.56
+          },
+          {
+            "x" : 8.66,
+            "y" : 22.56
+          }
+        ],
+        "rows" : [
+          [
+            "240.0 KB",
+            "read_file · 300 ms · no part stands out"
+          ]
+        ],
+        "sizes" : [
+          0.4760422483423213
+        ],
+        "speed" : 0,
+        "sub" : "On Forge",
+        "title" : "read_file · 240.0 KB",
+        "tone" : "teal"
+      },
+      {
+        "dots" : 2,
+        "foot" : "Calls an MCP Proxy saw end in the last two minutes, each a parcel as big as its answer. Sizes are the messages as JSON, not what the network added around them. Where the proxy noted when the answer began, each says whether it was mostly the tool or mostly the answer coming back.",
+        "from" : "here|127.0.0.1:8080|llama.cpp",
+        "id" : "tools|studio.local|here|wire",
+        "opens" : "tools|studio.local",
+        "path" : [
+          {
+            "x" : 10.36,
+            "y" : 20.759999999999998
+          },
+          {
+            "x" : 10.36,
+            "y" : 21.56
+          },
+          {
+            "x" : 16.499999999999996,
+            "y" : 21.56
+          },
+          {
+            "x" : 16.499999999999996,
+            "y" : 17.259999999999998
+          },
+          {
+            "x" : 16.499999999999996,
+            "y" : 14.76
+          },
+          {
+            "x" : 16.499999999999996,
+            "y" : 3.6
+          },
+          {
+            "x" : 19.06,
+            "y" : 3.6
+          },
+          {
+            "x" : 19.06,
+            "y" : 4.6
+          }
+        ],
+        "rows" : [
+          [
+            "40.0 MB",
+            "read_all · 10 s · mostly a large transfer"
+          ],
+          [
+            "18.0 KB",
+            "search_code · 5.1 s · mostly the tool"
+          ]
+        ],
+        "sizes" : [
+          0.2510545010206613,
+          0.9204119982655925
+        ],
+        "speed" : 0,
+        "sub" : "Forge → Studio",
+        "title" : "2 MCP calls · 40.0 MB back",
+        "tone" : "teal"
+      }
+    ],
+    "guide" : {
+      "route" : []
+    },
+    "legend" : [
+      {
+        "label" : "A parcel is one MCP call through the MCP Proxy, as big as its answer",
+        "tone" : "teal"
+      },
+      {
+        "label" : "A tower's bars are its network cards against their link speed",
+        "tone" : "green"
+      },
+      {
+        "label" : "A green road: a steady round trip; amber: it jitters",
+        "tone" : "green"
+      },
+      {
+        "label" : "Buildings are dim: the work is on the Work side",
+        "tone" : "grey"
+      }
+    ],
+    "links" : [
+      {
+        "ok" : true,
+        "points" : [
+          {
+            "x" : 16.499999999999996,
+            "y" : 17.259999999999998
+          },
+          {
+            "x" : 16.499999999999996,
+            "y" : 14.76
+          }
+        ],
+        "tone" : "green"
+      },
+      {
+        "ok" : false,
+        "points" : [
+          {
+            "x" : 18.099999999999998,
+            "y" : 21.559999999999995
+          },
+          {
+            "x" : 20.599999999999998,
+            "y" : 21.559999999999995
+          }
+        ]
+      }
+    ],
+    "mechanic" : "",
+    "moving" : true,
+    "note" : "Wire: what the network carried. A machine's line and its tower are its network cards, in and out against their link speed, never split across its models. A road is green while the round trip of the calls Tokenmeter already makes there is steady, amber when it jitters. A teal parcel is one MCP call an MCP Proxy saw lately, as big as its answer. Nothing is sent to measure any of it.",
+    "plots" : [
+      {
+        "caches" : [
+          {
+            "block" : {
+              "d" : 1.7999999999999998,
+              "h" : 0.62,
+              "w" : 0.46,
+              "x" : 2.1,
+              "y" : 26.409999999999997
+            },
+            "label" : "96 MB"
+          }
+        ],
+        "chip" : "",
+        "depth" : 16.9,
+        "detail" : "RTX 5090 · 64 GB",
+        "fan" : 1.5983999999999998,
+        "hot" : false,
+        "id" : "here",
+        "label" : "left",
+        "lamps" : [
+          {
+            "x" : 2.9,
+            "y" : 21.009999999999998
+          },
+          {
+            "x" : 15.849999999999998,
+            "y" : 21.009999999999998
+          },
+          {
+            "x" : 17.7,
+            "y" : 22.11
+          }
+        ],
+        "load" : 0.2496,
+        "meters" : [
+          {
+            "detail" : "10 GbE link. Counted by the system for the whole card: every program's traffic, not one model's.",
+            "fill" : 0.2496,
+            "known" : true,
+            "name" : "enp5s0",
+            "text" : "↓ 61.0 MB\/s ↑ 312 MB\/s",
+            "tone" : "green"
+          },
+          {
+            "detail" : "Share of what this machine sent over TCP lately that it had to send again, counted by the system.",
+            "fill" : 0.01,
+            "known" : true,
+            "name" : "Resends",
+            "text" : "0.1%",
+            "tone" : "green"
+          },
+          {
+            "detail" : "16 cores · 8 on 3D V-Cache",
+            "fill" : 0.5046322356522992,
+            "known" : true,
+            "name" : "CPU",
+            "text" : "50%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "NVIDIA GeForce RTX 4090",
+            "fill" : 0.92,
+            "known" : true,
+            "name" : "NVIDIA GPU 1",
+            "text" : "92%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "NVIDIA GeForce RTX 4090",
+            "fill" : 0.3,
+            "known" : true,
+            "name" : "NVIDIA GPU 2",
+            "text" : "30%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "AMD Radeon PRO W7900",
+            "fill" : 0.61,
+            "known" : true,
+            "name" : "AMD GPU 3",
+            "text" : "61%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From the machine's memory.",
+            "fill" : 0.640625,
+            "known" : true,
+            "name" : "Memory",
+            "text" : "64% in use",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From the machine's power sensors.",
+            "known" : true,
+            "name" : "Power",
+            "text" : "412 W",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From the machine's temperature sensors.",
+            "known" : true,
+            "name" : "Hottest",
+            "text" : "61°C",
+            "tone" : "red"
+          }
+        ],
+        "name" : "This machine · Forge",
+        "online" : true,
+        "pads" : [],
+        "panels" : [
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "V",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 0 · 66%",
+            "w" : 0.62,
+            "x" : 0.62,
+            "y" : 26.11
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "V",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 1 · 72%",
+            "w" : 0.62,
+            "x" : 0.62,
+            "y" : 26.709999999999997
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "V",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 2 · 67%",
+            "w" : 0.62,
+            "x" : 0.62,
+            "y" : 27.309999999999995
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "V",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 3 · 91%",
+            "w" : 0.62,
+            "x" : 0.62,
+            "y" : 27.909999999999997
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "V",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 4 · 80%",
+            "w" : 0.62,
+            "x" : 1.3599999999999999,
+            "y" : 26.11
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "V",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 5 · 91%",
+            "w" : 0.62,
+            "x" : 1.3599999999999999,
+            "y" : 26.709999999999997
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "V",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 6 · 83%",
+            "w" : 0.62,
+            "x" : 1.3599999999999999,
+            "y" : 27.309999999999995
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "V",
+            "sub" : "CCD 0 · on the 3D V-Cache (96 MB of L3)",
+            "title" : "Core 7 · 60%",
+            "w" : 0.62,
+            "x" : 1.3599999999999999,
+            "y" : 27.909999999999997
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 8 · 17%",
+            "w" : 0.62,
+            "x" : 3.0300000000000002,
+            "y" : 26.11
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 9 · 39%",
+            "w" : 0.62,
+            "x" : 3.0300000000000002,
+            "y" : 26.709999999999997
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 10 · 29%",
+            "w" : 0.62,
+            "x" : 3.0300000000000002,
+            "y" : 27.309999999999995
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 11 · 11%",
+            "w" : 0.62,
+            "x" : 3.0300000000000002,
+            "y" : 27.909999999999997
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 12 · 14%",
+            "w" : 0.62,
+            "x" : 3.7700000000000005,
+            "y" : 26.11
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 13 · 19%",
+            "w" : 0.62,
+            "x" : 3.7700000000000005,
+            "y" : 26.709999999999997
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 14 · 44%",
+            "w" : 0.62,
+            "x" : 3.7700000000000005,
+            "y" : 27.309999999999995
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "CCD 1 · 32 MB of L3",
+            "title" : "Core 15 · 25%",
+            "w" : 0.62,
+            "x" : 3.7700000000000005,
+            "y" : 27.909999999999997
+          }
+        ],
+        "remote" : false,
+        "roads" : [
+          {
+            "d" : 0.8,
+            "w" : 18.099999999999998,
+            "x" : 0,
+            "y" : 21.159999999999997
+          },
+          {
+            "d" : 3.9,
+            "w" : 0.8,
+            "x" : 16.099999999999998,
+            "y" : 17.259999999999998
+          },
+          {
+            "d" : 12.199999999999998,
+            "w" : 0.8,
+            "x" : 5.7,
+            "y" : 21.959999999999997
+          }
+        ],
+        "state" : "healthy",
+        "sub" : "10 GbE · ↓ 61.0 MB\/s ↑ 312 MB\/s · resends 0.1%",
+        "tags" : [
+          {
+            "second" : "",
+            "text" : "CCD 0 · 3D V-Cache",
+            "tone" : "pink",
+            "x" : 0.6,
+            "y" : 28.659999999999997
+          },
+          {
+            "second" : "",
+            "text" : "CCD 1",
+            "tone" : "",
+            "x" : 3.0100000000000002,
+            "y" : 28.659999999999997
+          },
+          {
+            "second" : "1 turbine = 16 SMs \/ CUs",
+            "text" : "GPU 1–3",
+            "tone" : "",
+            "x" : 6.8500000000000005,
+            "y" : 33.76
+          }
+        ],
+        "title" : "FORGE",
+        "tone" : "green",
+        "tower" : {
+          "d" : 1.8,
+          "h" : 3.2,
+          "w" : 1.8,
+          "x" : 0.4,
+          "y" : 17.759999999999998
+        },
+        "towers" : [
+          {
+            "block" : {
+              "d" : 1.8,
+              "h" : 3.2,
+              "w" : 1.8,
+              "x" : 0.4,
+              "y" : 17.759999999999998
+            },
+            "fan" : 1.5983999999999998,
+            "load" : 0.2496,
+            "name" : "NVIDIA GeForce RTX 4090",
+            "vendor" : "NVIDIA"
+          },
+          {
+            "block" : {
+              "d" : 1.8,
+              "h" : 3.2,
+              "w" : 1.8,
+              "x" : 2.6999999999999997,
+              "y" : 17.759999999999998
+            },
+            "fan" : 1.5983999999999998,
+            "load" : 0.2496,
+            "name" : "NVIDIA GeForce RTX 4090",
+            "vendor" : "NVIDIA"
+          },
+          {
+            "block" : {
+              "d" : 1.8,
+              "h" : 3.2,
+              "w" : 1.8,
+              "x" : 5,
+              "y" : 17.759999999999998
+            },
+            "fan" : 1.5983999999999998,
+            "load" : 0.2496,
+            "name" : "AMD Radeon PRO W7900",
+            "vendor" : "AMD"
+          }
+        ],
+        "trees" : [
+          {
+            "x" : 17.45,
+            "y" : 18.159999999999997
+          },
+          {
+            "x" : 17.499999999999996,
+            "y" : 19.259999999999998
+          },
+          {
+            "x" : 17.299999999999997,
+            "y" : 20.259999999999998
+          },
+          {
+            "x" : 10.5,
+            "y" : 23.06
+          },
+          {
+            "x" : 11.5,
+            "y" : 23.759999999999998
+          },
+          {
+            "x" : 12.1,
+            "y" : 22.86
+          },
+          {
+            "x" : 10.9,
+            "y" : 24.36
+          },
+          {
+            "x" : 13.741929084903093,
+            "y" : 33.82292426537926
+          }
+        ],
+        "trouble" : "",
+        "turbines" : [
+          {
+            "load" : 0,
+            "phase" : 0,
+            "spin" : 0,
+            "sub" : "Turbine 1 of 8 · SMs 1–16. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 7.300000000000001,
+            "y" : 26.559999999999995
+          },
+          {
+            "load" : 0,
+            "phase" : 0.9,
+            "spin" : 0,
+            "sub" : "Turbine 2 of 8 · SMs 17–32. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 8.3,
+            "y" : 26.559999999999995
+          },
+          {
+            "load" : 0,
+            "phase" : 1.8,
+            "spin" : 0,
+            "sub" : "Turbine 3 of 8 · SMs 33–48. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 9.3,
+            "y" : 26.559999999999995
+          },
+          {
+            "load" : 0,
+            "phase" : 2.7,
+            "spin" : 0,
+            "sub" : "Turbine 4 of 8 · SMs 49–64. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 10.3,
+            "y" : 26.559999999999995
+          },
+          {
+            "load" : 0,
+            "phase" : 3.6,
+            "spin" : 0,
+            "sub" : "Turbine 5 of 8 · SMs 65–80. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 7.300000000000001,
+            "y" : 27.559999999999995
+          },
+          {
+            "load" : 0,
+            "phase" : 4.5,
+            "spin" : 0,
+            "sub" : "Turbine 6 of 8 · SMs 81–96. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 8.3,
+            "y" : 27.559999999999995
+          },
+          {
+            "load" : 0,
+            "phase" : 5.4,
+            "spin" : 0,
+            "sub" : "Turbine 7 of 8 · SMs 97–112. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 9.3,
+            "y" : 27.559999999999995
+          },
+          {
+            "load" : 0,
+            "phase" : 6.3,
+            "spin" : 0,
+            "sub" : "Turbine 8 of 8 · SMs 113–128. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
+            "x" : 10.3,
+            "y" : 27.559999999999995
+          },
+          {
+            "load" : 0,
+            "phase" : 1.7,
+            "spin" : 0,
+            "sub" : "Turbine 1 of 8 · SMs 1–16. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 7.300000000000001,
+            "y" : 29.31
+          },
+          {
+            "load" : 0,
+            "phase" : 2.6,
+            "spin" : 0,
+            "sub" : "Turbine 2 of 8 · SMs 17–32. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 8.3,
+            "y" : 29.31
+          },
+          {
+            "load" : 0,
+            "phase" : 3.5,
+            "spin" : 0,
+            "sub" : "Turbine 3 of 8 · SMs 33–48. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 9.3,
+            "y" : 29.31
+          },
+          {
+            "load" : 0,
+            "phase" : 4.4,
+            "spin" : 0,
+            "sub" : "Turbine 4 of 8 · SMs 49–64. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 10.3,
+            "y" : 29.31
+          },
+          {
+            "load" : 0,
+            "phase" : 5.3,
+            "spin" : 0,
+            "sub" : "Turbine 5 of 8 · SMs 65–80. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 7.300000000000001,
+            "y" : 30.31
+          },
+          {
+            "load" : 0,
+            "phase" : 6.2,
+            "spin" : 0,
+            "sub" : "Turbine 6 of 8 · SMs 81–96. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 8.3,
+            "y" : 30.31
+          },
+          {
+            "load" : 0,
+            "phase" : 7.1000000000000005,
+            "spin" : 0,
+            "sub" : "Turbine 7 of 8 · SMs 97–112. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 9.3,
+            "y" : 30.31
+          },
+          {
+            "load" : 0,
+            "phase" : 8,
+            "spin" : 0,
+            "sub" : "Turbine 8 of 8 · SMs 113–128. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
+            "x" : 10.3,
+            "y" : 30.31
+          },
+          {
+            "load" : 0,
+            "phase" : 3.4,
+            "spin" : 0,
+            "sub" : "Turbine 1 of 6 · CUs 1–16. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 7.300000000000001,
+            "y" : 32.06
+          },
+          {
+            "load" : 0,
+            "phase" : 4.3,
+            "spin" : 0,
+            "sub" : "Turbine 2 of 6 · CUs 17–32. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 8.3,
+            "y" : 32.06
+          },
+          {
+            "load" : 0,
+            "phase" : 5.2,
+            "spin" : 0,
+            "sub" : "Turbine 3 of 6 · CUs 33–48. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 9.3,
+            "y" : 32.06
+          },
+          {
+            "load" : 0,
+            "phase" : 6.1,
+            "spin" : 0,
+            "sub" : "Turbine 4 of 6 · CUs 49–64. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 10.3,
+            "y" : 32.06
+          },
+          {
+            "load" : 0,
+            "phase" : 7,
+            "spin" : 0,
+            "sub" : "Turbine 5 of 6 · CUs 65–80. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 7.300000000000001,
+            "y" : 33.06
+          },
+          {
+            "load" : 0,
+            "phase" : 7.9,
+            "spin" : 0,
+            "sub" : "Turbine 6 of 6 · CUs 81–96. A card reports one load, so its turbines turn together.",
+            "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
+            "x" : 8.3,
+            "y" : 33.06
+          }
+        ],
+        "width" : 18.099999999999998,
+        "x" : 0,
+        "y" : 17.259999999999998
+      },
+      {
+        "caches" : [],
+        "chip" : "Resending 2%",
+        "depth" : 14.76,
+        "detail" : "Apple M4 Ultra",
+        "fan" : 1.6176,
+        "hot" : false,
+        "id" : "studio.local",
+        "label" : "right",
+        "lamps" : [
+          {
+            "x" : 11.799999999999997,
+            "y" : 3.0500000000000003
+          },
+          {
+            "x" : 19.499999999999996,
+            "y" : 3.0500000000000003
+          },
+          {
+            "x" : 21.349999999999994,
+            "y" : 4.15
+          }
+        ],
+        "load" : 0.2544,
+        "meters" : [
+          {
+            "detail" : "10 GbE link. Counted by the system for the whole card: every program's traffic, not one model's.",
+            "fill" : 0.2544,
+            "known" : true,
+            "name" : "en0",
+            "text" : "↓ 318 MB\/s ↑ 58.0 MB\/s",
+            "tone" : "green"
+          },
+          {
+            "detail" : "Share of what this machine sent over TCP lately that it had to send again, counted by the system.",
+            "fill" : 0.24,
+            "known" : true,
+            "name" : "Resends",
+            "text" : "2.4%",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From Forge: The fastest of the calls Tokenmeter already made to that machine in the last minute; jitter is how much slower the slower ones ran. Nothing is sent only to measure.",
+            "known" : true,
+            "name" : "Round trip",
+            "text" : "0.6 ms ±0.3 ms",
+            "tone" : "green"
+          },
+          {
+            "detail" : "32 cores · 24 P · 8 E",
+            "fill" : 0.543566258682586,
+            "known" : true,
+            "name" : "CPU",
+            "text" : "54%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From the machine's graphics card.",
+            "fill" : 0.93,
+            "known" : true,
+            "name" : "GPU",
+            "text" : "93%",
+            "tone" : "blue"
+          },
+          {
+            "detail" : "From the machine's memory.",
+            "fill" : 0.640625,
+            "known" : true,
+            "name" : "Memory",
+            "text" : "64% in use",
+            "tone" : "violet"
+          },
+          {
+            "detail" : "From the machine's power sensors.",
+            "known" : true,
+            "name" : "Power",
+            "text" : "148 W",
+            "tone" : "amber"
+          },
+          {
+            "detail" : "From the machine's temperature sensors.",
+            "known" : true,
+            "name" : "Hottest",
+            "text" : "97°C",
+            "tone" : "red"
+          }
+        ],
+        "name" : "Studio",
+        "online" : true,
+        "pads" : [
+          {
+            "d" : 2.8400000000000003,
+            "w" : 6.64,
+            "x" : 9.179999999999996,
+            "y" : 4.38
+          }
+        ],
+        "panels" : [
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 0 · 46%",
+            "w" : 0.62,
+            "x" : 9.519999999999996,
+            "y" : 7.85
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 1 · 79%",
+            "w" : 0.62,
+            "x" : 9.519999999999996,
+            "y" : 8.45
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 2 · 69%",
+            "w" : 0.62,
+            "x" : 9.519999999999996,
+            "y" : 9.049999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 3 · 62%",
+            "w" : 0.62,
+            "x" : 9.519999999999996,
+            "y" : 9.649999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 4 · 51%",
+            "w" : 0.62,
+            "x" : 10.259999999999996,
+            "y" : 7.85
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 5 · 84%",
+            "w" : 0.62,
+            "x" : 10.259999999999996,
+            "y" : 8.45
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 6 · 80%",
+            "w" : 0.62,
+            "x" : 10.259999999999996,
+            "y" : 9.049999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 7 · 65%",
+            "w" : 0.62,
+            "x" : 10.259999999999996,
+            "y" : 9.649999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 8 · 66%",
+            "w" : 0.62,
+            "x" : 10.999999999999996,
+            "y" : 7.85
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 9 · 66%",
+            "w" : 0.62,
+            "x" : 10.999999999999996,
+            "y" : 8.45
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 10 · 36%",
+            "w" : 0.62,
+            "x" : 10.999999999999996,
+            "y" : 9.049999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 11 · 71%",
+            "w" : 0.62,
+            "x" : 10.999999999999996,
+            "y" : 9.649999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 12 · 72%",
+            "w" : 0.62,
+            "x" : 11.739999999999997,
+            "y" : 7.85
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 13 · 59%",
+            "w" : 0.62,
+            "x" : 11.739999999999997,
+            "y" : 8.45
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 14 · 86%",
+            "w" : 0.62,
+            "x" : 11.739999999999997,
+            "y" : 9.049999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 15 · 55%",
+            "w" : 0.62,
+            "x" : 11.739999999999997,
+            "y" : 9.649999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 16 · 60%",
+            "w" : 0.62,
+            "x" : 12.479999999999997,
+            "y" : 7.85
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 17 · 49%",
+            "w" : 0.62,
+            "x" : 12.479999999999997,
+            "y" : 8.45
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 18 · 94%",
+            "w" : 0.62,
+            "x" : 12.479999999999997,
+            "y" : 9.049999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 19 · 78%",
+            "w" : 0.62,
+            "x" : 12.479999999999997,
+            "y" : 9.649999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 20 · 87%",
+            "w" : 0.62,
+            "x" : 13.219999999999997,
+            "y" : 7.85
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 21 · 86%",
+            "w" : 0.62,
+            "x" : 13.219999999999997,
+            "y" : 8.45
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 22 · 38%",
+            "w" : 0.62,
+            "x" : 13.219999999999997,
+            "y" : 9.049999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "P",
+            "sub" : "Performance core",
+            "title" : "Core 23 · 73%",
+            "w" : 0.62,
+            "x" : 13.219999999999997,
+            "y" : 9.649999999999999
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.36,
+            "kind" : "E",
+            "sub" : "Efficiency core",
+            "title" : "Core 24 · 6%",
+            "w" : 0.5,
+            "x" : 14.389999999999997,
+            "y" : 7.89
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.36,
+            "kind" : "E",
+            "sub" : "Efficiency core",
+            "title" : "Core 25 · 7%",
+            "w" : 0.5,
+            "x" : 14.389999999999997,
+            "y" : 8.49
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.36,
+            "kind" : "E",
+            "sub" : "Efficiency core",
+            "title" : "Core 26 · 14%",
+            "w" : 0.5,
+            "x" : 14.389999999999997,
+            "y" : 9.09
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.36,
+            "kind" : "E",
+            "sub" : "Efficiency core",
+            "title" : "Core 27 · 13%",
+            "w" : 0.5,
+            "x" : 14.389999999999997,
+            "y" : 9.69
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.36,
+            "kind" : "E",
+            "sub" : "Efficiency core",
+            "title" : "Core 28 · 29%",
+            "w" : 0.5,
+            "x" : 15.129999999999995,
+            "y" : 7.89
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.36,
+            "kind" : "E",
+            "sub" : "Efficiency core",
+            "title" : "Core 29 · 18%",
+            "w" : 0.5,
+            "x" : 15.129999999999995,
+            "y" : 8.49
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.36,
+            "kind" : "E",
+            "sub" : "Efficiency core",
+            "title" : "Core 30 · 19%",
+            "w" : 0.5,
+            "x" : 15.129999999999995,
+            "y" : 9.09
+          },
+          {
+            "cells" : [
+              0
+            ],
+            "d" : 0.36,
+            "kind" : "E",
+            "sub" : "Efficiency core",
+            "title" : "Core 31 · 19%",
+            "w" : 0.5,
+            "x" : 15.129999999999995,
+            "y" : 9.69
+          }
+        ],
+        "remote" : true,
+        "roads" : [
+          {
+            "d" : 0.8,
+            "w" : 12.85,
+            "x" : 8.899999999999997,
+            "y" : 3.2
+          },
+          {
+            "d" : 10.759999999999998,
+            "w" : 0.8,
+            "x" : 16.099999999999994,
+            "y" : 4
+          }
+        ],
+        "state" : "critical",
+        "sub" : "10 GbE · ↓ 318 MB\/s ↑ 58.0 MB\/s · resends 2.4% · 0.6 ms from Forge",
+        "tags" : [
+          {
+            "second" : "",
+            "text" : "P cores",
+            "tone" : "",
+            "x" : 9.499999999999996,
+            "y" : 10.399999999999999
+          },
+          {
+            "second" : "",
+            "text" : "E cores",
+            "tone" : "",
+            "x" : 14.309999999999995,
+            "y" : 10.399999999999999
+          },
+          {
+            "second" : "1 turbine = 8 GPU cores",
+            "text" : "GPU",
+            "tone" : "",
+            "x" : 17.249999999999996,
+            "y" : 11
+          }
+        ],
+        "title" : "STUDIO",
+        "tone" : "red",
+        "tower" : {
+          "d" : 1.8,
+          "h" : 3.2,
+          "w" : 1.8,
+          "x" : 14.199999999999996,
+          "y" : 0.5
+        },
+        "towers" : [
+          {
+            "block" : {
+              "d" : 1.8,
+              "h" : 3.2,
+              "w" : 1.8,
+              "x" : 14.199999999999996,
+              "y" : 0.5
+            },
+            "fan" : 1.6176,
+            "load" : 0.2544,
+            "name" : "",
+            "vendor" : ""
+          }
+        ],
+        "trees" : [
+          {
+            "x" : 9.999999999999996,
+            "y" : 14.26
+          },
+          {
+            "x" : 11.199999999999996,
+            "y" : 14.31
+          },
+          {
+            "x" : 17.499999999999996,
+            "y" : 14.36
+          },
+          {
+            "x" : 20.9,
+            "y" : 5.1
+          },
+          {
+            "x" : 21.299999999999997,
+            "y" : 6.4
+          },
+          {
+            "x" : 9.21750513417646,
+            "y" : 12.11001583322417
+          },
+          {
+            "x" : 14.804564278188625,
+            "y" : 14.429548082075199
+          },
+          {
+            "x" : 21.39651854307623,
+            "y" : 13.131144611894271
+          },
+          {
+            "x" : 12.1376988154673,
+            "y" : 14.403339454305824
+          },
+          {
+            "x" : 15.73666624499019,
+            "y" : 14.401119721803116
+          },
+          {
+            "x" : 9.26022252418599,
+            "y" : 14.21272717890748
+          },
+          {
+            "x" : 12.838976964759638,
+            "y" : 14.332812060458819
+          },
+          {
+            "x" : 18.30203142340993,
+            "y" : 14.318713717606443
+          },
+          {
+            "x" : 9.356849764578508,
+            "y" : 4.225153118769522
+          },
+          {
+            "x" : 21.218403068222102,
+            "y" : 14.294842334063143
+          },
+          {
+            "x" : 19.970235196780408,
+            "y" : 14.260630101509742
+          },
+          {
+            "x" : 19.04163137828465,
+            "y" : 14.22422873861622
+          },
+          {
+            "x" : 13.426742829298597,
+            "y" : 14.195606388479938
+          },
+          {
+            "x" : 9.495519307728388,
+            "y" : 13.228383101981018
+          },
+          {
+            "x" : 21.144669928866783,
+            "y" : 12.058481846717768
+          },
+          {
+            "x" : 20.939030117994403,
+            "y" : 12.67348702642863
+          },
+          {
+            "x" : 20.891047612640534,
+            "y" : 6.920344367405633
+          },
+          {
+            "x" : 15.189993038573299,
+            "y" : 13.868865737678133
+          },
+          {
+            "x" : 20.829547896594736,
+            "y" : 13.731311711460002
+          },
+          {
+            "x" : 9.822266463048287,
+            "y" : 12.648076392748626
+          },
+          {
+            "x" : 20.769768402264447,
+            "y" : 5.969693638552562
+          },
+          {
+            "x" : 10.380058786313453,
+            "y" : 13.747711673587183
+          },
+          {
+            "x" : 11.756560204817212,
+            "y" : 13.716488148903881
+          },
+          {
+            "x" : 11.01543483635614,
+            "y" : 13.709460366504427
+          },
+          {
+            "x" : 12.64239850820624,
+            "y" : 13.698439098640229
+          },
+          {
+            "x" : 17.536251551633462,
+            "y" : 13.686768256225477
+          },
+          {
+            "x" : 19.5006678376242,
+            "y" : 13.680596840592044
+          },
+          {
+            "x" : 18.806906431912207,
+            "y" : 13.674667396267468
+          },
+          {
+            "x" : 15.85439646354876,
+            "y" : 13.65594775139878
+          },
+          {
+            "x" : 10.098521174411285,
+            "y" : 11.975496754107299
+          },
+          {
+            "x" : 10.113305469707116,
+            "y" : 4.214467404233292
+          },
+          {
+            "x" : 13.654873180708378,
+            "y" : 13.294879955058569
+          },
+          {
+            "x" : 20.273731623196504,
+            "y" : 7.143375522479182
+          },
+          {
+            "x" : 15.035867250652515,
+            "y" : 13.223310230763747
+          },
+          {
+            "x" : 14.249571461030278,
+            "y" : 13.191748435396004
+          },
+          {
+            "x" : 11.54473554161828,
+            "y" : 13.157987902159514
+          },
+          {
+            "x" : 10.597417780949032,
+            "y" : 13.153507647158404
+          },
+          {
+            "x" : 20.133756943871262,
+            "y" : 12.597829847000467
+          },
+          {
+            "x" : 12.234010074947143,
+            "y" : 13.092037655876922
+          },
+          {
+            "x" : 17.136270244538316,
+            "y" : 13.089805103448453
+          },
+          {
+            "x" : 17.757334911093928,
+            "y" : 13.085503992923332
+          },
+          {
+            "x" : 12.988435744156593,
+            "y" : 13.080105341704039
+          },
+          {
+            "x" : 10.718673463058655,
+            "y" : 12.055349332693732
+          },
+          {
+            "x" : 10.781275314470982,
+            "y" : 4.239183598621167
+          },
+          {
+            "x" : 19.754875779545976,
+            "y" : 12.085342266187071
+          },
+          {
+            "x" : 18.757793665339697,
+            "y" : 12.705832336338354
+          },
+          {
+            "x" : 14.664041778154202,
+            "y" : 12.694836269952358
+          },
+          {
+            "x" : 19.627980700409964,
+            "y" : 7.004279941907735
+          },
+          {
+            "x" : 11.035842006537129,
+            "y" : 12.612593651862117
+          },
+          {
+            "x" : 19.47343969859386,
+            "y" : 12.617843360699336
+          },
+          {
+            "x" : 13.755702114687297,
+            "y" : 12.541818413686997
+          },
+          {
+            "x" : 11.755509714492943,
+            "y" : 12.52750778928632
+          },
+          {
+            "x" : 14.387035530016288,
+            "y" : 12.13862269332487
+          },
+          {
+            "x" : 12.824304606060611,
+            "y" : 12.125431357292547
+          },
+          {
+            "x" : 15.77939536926802,
+            "y" : 12.119861556348624
+          },
+          {
+            "x" : 17.731217658193778,
+            "y" : 12.101492939388264
+          },
+          {
+            "x" : 18.41613451915327,
+            "y" : 11.99968801778683
+          },
+          {
+            "x" : 18.691230927717402,
+            "y" : 7.0085417367401535
+          },
+          {
+            "x" : 18.555682279175375,
+            "y" : 4.2236701820441525
+          }
+        ],
+        "trouble" : "",
+        "turbines" : [
+          {
+            "load" : 0,
+            "phase" : 0,
+            "spin" : 0,
+            "sub" : "Turbine 1 of 10 · GPU cores 1–8. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 17.699999999999996,
+            "y" : 8.299999999999999
+          },
+          {
+            "load" : 0,
+            "phase" : 0.9,
+            "spin" : 0,
+            "sub" : "Turbine 2 of 10 · GPU cores 9–16. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 18.699999999999996,
+            "y" : 8.299999999999999
+          },
+          {
+            "load" : 0,
+            "phase" : 1.8,
+            "spin" : 0,
+            "sub" : "Turbine 3 of 10 · GPU cores 17–24. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 19.699999999999996,
+            "y" : 8.299999999999999
+          },
+          {
+            "load" : 0,
+            "phase" : 2.7,
+            "spin" : 0,
+            "sub" : "Turbine 4 of 10 · GPU cores 25–32. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 20.699999999999996,
+            "y" : 8.299999999999999
+          },
+          {
+            "load" : 0,
+            "phase" : 3.6,
+            "spin" : 0,
+            "sub" : "Turbine 5 of 10 · GPU cores 33–40. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 17.699999999999996,
+            "y" : 9.299999999999999
+          },
+          {
+            "load" : 0,
+            "phase" : 4.5,
+            "spin" : 0,
+            "sub" : "Turbine 6 of 10 · GPU cores 41–48. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 18.699999999999996,
+            "y" : 9.299999999999999
+          },
+          {
+            "load" : 0,
+            "phase" : 5.4,
+            "spin" : 0,
+            "sub" : "Turbine 7 of 10 · GPU cores 49–56. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 19.699999999999996,
+            "y" : 9.299999999999999
+          },
+          {
+            "load" : 0,
+            "phase" : 6.3,
+            "spin" : 0,
+            "sub" : "Turbine 8 of 10 · GPU cores 57–64. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 20.699999999999996,
+            "y" : 9.299999999999999
+          },
+          {
+            "load" : 0,
+            "phase" : 7.2,
+            "spin" : 0,
+            "sub" : "Turbine 9 of 10 · GPU cores 65–72. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 17.699999999999996,
+            "y" : 10.3
+          },
+          {
+            "load" : 0,
+            "phase" : 8.1,
+            "spin" : 0,
+            "sub" : "Turbine 10 of 10 · GPU cores 73–80. A card reports one load, so its turbines turn together.",
+            "title" : "GPU · 93%",
+            "x" : 18.699999999999996,
+            "y" : 10.3
+          }
+        ],
+        "width" : 12.85,
+        "x" : 8.899999999999997,
+        "y" : 0
+      },
+      {
+        "caches" : [],
+        "chip" : "",
+        "depth" : 8.8,
+        "detail" : "",
+        "fan" : 0,
+        "hot" : false,
+        "id" : "192.168.1.40",
+        "label" : "front",
+        "lamps" : [],
+        "load" : 0,
+        "meters" : [
+          {
+            "detail" : "This machine's Tokenmeter doesn't report its network cards (an older version).",
+            "known" : false,
+            "name" : "Network",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "The machine isn't answering.",
+            "known" : false,
+            "name" : "CPU",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "GPU",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Memory",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Power",
+            "text" : "—",
+            "tone" : "grey"
+          },
+          {
+            "detail" : "There is nothing to report here.",
+            "known" : false,
+            "name" : "Hottest",
+            "text" : "—",
+            "tone" : "grey"
+          }
+        ],
+        "name" : "Rack box",
+        "online" : false,
+        "pads" : [],
+        "panels" : [
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 0–3 · 0% on average",
+            "w" : 0.66,
+            "x" : 21.2,
+            "y" : 24.309999999999995
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 4–7 · 0% on average",
+            "w" : 0.66,
+            "x" : 21.2,
+            "y" : 24.909999999999997
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 8–11 · 0% on average",
+            "w" : 0.66,
+            "x" : 21.2,
+            "y" : 25.509999999999998
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 12–15 · 0% on average",
+            "w" : 0.66,
+            "x" : 21.2,
+            "y" : 26.109999999999996
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 16–19 · 0% on average",
+            "w" : 0.66,
+            "x" : 21.939999999999998,
+            "y" : 24.309999999999995
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 20–23 · 0% on average",
+            "w" : 0.66,
+            "x" : 21.939999999999998,
+            "y" : 24.909999999999997
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 24–27 · 0% on average",
+            "w" : 0.66,
+            "x" : 21.939999999999998,
+            "y" : 25.509999999999998
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 28–31 · 0% on average",
+            "w" : 0.66,
+            "x" : 21.939999999999998,
+            "y" : 26.109999999999996
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 32–35 · 0% on average",
+            "w" : 0.66,
+            "x" : 22.68,
+            "y" : 24.309999999999995
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 36–39 · 0% on average",
+            "w" : 0.66,
+            "x" : 22.68,
+            "y" : 24.909999999999997
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 40–43 · 0% on average",
+            "w" : 0.66,
+            "x" : 22.68,
+            "y" : 25.509999999999998
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 44–47 · 0% on average",
+            "w" : 0.66,
+            "x" : 22.68,
+            "y" : 26.109999999999996
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 48–51 · 0% on average",
+            "w" : 0.66,
+            "x" : 23.419999999999998,
+            "y" : 24.309999999999995
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 52–55 · 0% on average",
+            "w" : 0.66,
+            "x" : 23.419999999999998,
+            "y" : 24.909999999999997
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 56–59 · 0% on average",
+            "w" : 0.66,
+            "x" : 23.419999999999998,
+            "y" : 25.509999999999998
+          },
+          {
+            "cells" : [
+              0,
+              0,
+              0,
+              0
+            ],
+            "d" : 0.44,
+            "kind" : "",
+            "sub" : "The machine isn't answering.",
+            "title" : "Cores 60–63 · 0% on average",
+            "w" : 0.66,
+            "x" : 23.419999999999998,
+            "y" : 26.109999999999996
+          }
+        ],
+        "remote" : true,
+        "roads" : [
+          {
+            "d" : 0.8,
+            "w" : 6.3999999999999995,
+            "x" : 20.599999999999998,
+            "y" : 21.159999999999997
+          }
+        ],
+        "state" : "dark",
+        "sub" : "192.168.1.40 · not answering, last seen 2 h ago",
+        "tags" : [
+          {
+            "second" : "",
+            "text" : "1 panel = 4 cores",
+            "tone" : "",
+            "x" : 21.2,
+            "y" : 26.859999999999996
+          }
+        ],
+        "title" : "RACK BOX",
+        "tone" : "grey",
+        "tower" : {
+          "d" : 1.8,
+          "h" : 3.2,
+          "w" : 1.8,
+          "x" : 20.999999999999996,
+          "y" : 18.959999999999997
+        },
+        "towers" : [
+          {
+            "block" : {
+              "d" : 1.8,
+              "h" : 3.2,
+              "w" : 1.8,
+              "x" : 20.999999999999996,
+              "y" : 18.959999999999997
+            },
+            "fan" : 0,
+            "load" : 0,
+            "name" : "",
+            "vendor" : ""
+          }
+        ],
+        "trees" : [
+          {
+            "x" : 21.599999999999998,
+            "y" : 22.86
+          },
+          {
+            "x" : 25.9,
+            "y" : 22.659999999999997
+          }
+        ],
+        "trouble" : "",
+        "turbines" : [],
+        "width" : 6.3999999999999995,
+        "x" : 20.599999999999998,
+        "y" : 18.459999999999997
+      }
+    ],
+    "reach" : {
+      "bottom" : 27.129999999999995,
+      "left" : -34.16,
+      "right" : 21.749999999999996,
+      "top" : 3.459999999999998
+    },
+    "tilesDeep" : 34.16,
+    "tilesWide" : 26.999999999999996,
+    "totals" : [
+      {
+        "figure" : "2",
+        "text" : "machines online, 1 not answering",
+        "tone" : "green"
+      },
+      {
+        "figure" : "3",
+        "text" : "MCP calls, 40.3 MB back in 2 min",
+        "tone" : "teal"
+      },
+      {
+        "figure" : "318 MB\/s",
+        "text" : "in on Studio, the busiest card",
+        "tone" : "green"
+      },
+      {
+        "figure" : "2.4%",
+        "text" : "resent on Studio",
+        "tone" : "amber"
+      }
+    ]
   }
 }

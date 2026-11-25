@@ -151,6 +151,8 @@ nav a { position: relative; }
 .badge { margin-left: auto; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--amber); color: #101522; font-size: 11px; line-height: 18px; text-align: center; font-weight: 700; }
 .badge.urgent { background: var(--red); }
 .chip { border: 1px solid var(--line); background: var(--raised); color: var(--ink); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+.chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.seg { display: flex; gap: 6px; }
 .back { display: inline-block; margin-bottom: 12px; color: var(--muted); text-decoration: none; }
 .empty { color: var(--muted); padding: 24px 0; }
 
@@ -754,6 +756,8 @@ pages.usage = {
 // The campus as the apps draw it (Campus and Inside are the KDE app's painters, Linux/kde/ui), live: a tap on a
 // building opens its drawer, and Go Inside shows its room.
 pages.room = (() => {
+    // Work is the campus as it is; Wire is the same campus with what was seen on the network (the service builds both).
+    let work = null, wired = null, wireOn = false;
     let scene = null, drawers = [], insides = [], heard = null, leaving = {}, serviceClock = 0, fetchedAt = 0;
     let opened = "", inside = "", clockNow = 0, frame = 0, last = 0, sceneCanvas, labelCanvas, stage, scroller, sized = "";
     const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -856,7 +860,10 @@ pages.room = (() => {
         const r = room();
         document.getElementById("room-head").innerHTML = r
             ? `<button class="chip" data-campus>‹ Campus</button> <span class="name">${esc(r.machine ? `${r.machine} · ` : "")}${esc(r.model || r.engine)}</span>`
-            : `<div class="tally">${figures()}</div>`;
+            : `${wired ? `<div class="seg" style="margin-bottom:8px">
+                 <button class="chip${wireOn ? "" : " on"}" data-wire="0" title="Requests, prompt processing, generation and tool waits">Work</button>
+                 <button class="chip${wireOn ? " on" : ""}" data-wire="1" title="Bytes, round trips, jitter and resends Tokenmeter already saw">Wire</button></div>` : ""}
+               <div class="tally">${figures()}</div>`;
         document.getElementById("room-drawer").innerHTML = drawer();
     }
     function tap(event) {
@@ -873,6 +880,7 @@ pages.room = (() => {
         if (target.dataset.inside !== undefined) { inside = target.dataset.inside; opened = ""; window.scrollTo(0, 0); }
         else if (target.dataset.campus !== undefined) inside = "";
         else if (target.dataset.close !== undefined) opened = "";
+        else if (target.dataset.wire !== undefined) { wireOn = target.dataset.wire === "1"; scene = wireOn && wired ? wired : work; }
         sized = "";
         refresh();
         paintLabels();
@@ -880,7 +888,7 @@ pages.room = (() => {
     return {
         paths: () => ["/room/campus"],
         mount() {
-            scene = null; heard = null; leaving = {}; opened = ""; inside = ""; sized = "";
+            scene = null; work = null; wired = null; heard = null; leaving = {}; opened = ""; inside = ""; sized = "";
             main.innerHTML = `<h1>Machine Room</h1><p class="sub">Every machine as a plot, every model as a building, live.</p>
                 <div id="room-head"></div>
                 <div class="stage-scroll" id="stage-scroll"><div class="stage" id="stage"><canvas></canvas><canvas></canvas></div></div>
@@ -895,7 +903,9 @@ pages.room = (() => {
         update([answer]) {
             if (!answer || !answer.scene) return;
             const first = !scene;
-            scene = answer.scene;
+            work = answer.scene;
+            wired = answer.wire || null;
+            scene = wireOn && wired ? wired : work;
             drawers = answer.drawers || [];
             insides = answer.insides || [];
             serviceClock = answer.clock || Date.now() / 1000;
@@ -1541,8 +1551,9 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, cl
         var points = []
         for (var i = 0; i < link.points.length; i++) points.push(P(link.points[i].x, link.points[i].y, -0.4))
         if (points.length < 2) return
-        line(points, link.ok ? rgba(C.blue, 0.13) : white(0.05), U * 0.3)
-        line(points, link.ok ? rgba(C.blue, 0.85) : rgba(C.grey, 0.7), 2, link.ok ? [6, 9] : [3, 7], link.ok ? -clock * 14 : 0)
+        var tint = link.tone && C[link.tone] ? C[link.tone] : C.blue
+        line(points, link.ok ? rgba(tint, 0.13) : white(0.05), U * 0.3)
+        line(points, link.ok ? rgba(tint, 0.85) : rgba(C.grey, 0.7), 2, link.ok ? [6, 9] : [3, 7], link.ok ? -clock * 14 : 0)
         if (!link.ok) {
             var half = Math.floor((points.length - 1) / 2)
             var mx = (points[half][0] + points[half + 1][0]) / 2, my = (points[half][1] + points[half + 1][1]) / 2
@@ -1807,6 +1818,14 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, cl
         for (i = 0; i + 1 < path.length; i++) {
             var z0 = onGround((path[i].x + path[i + 1].x) / 2, (path[i].y + path[i + 1].y) / 2) ? 0.02 : -0.38
             line([P(path[i].x, path[i].y, z0), P(path[i + 1].x, path[i + 1].y, z0)], rgba(tint, 0.12), U * 0.1)
+        }
+        // The Wire view's parcels stand still, spread along the way, each as big as its call's answer.
+        if (k.sizes && k.sizes.length) {
+            for (i = 0; i < k.sizes.length; i++) {
+                var at = along(path, whole * (0.2 + 0.6 * (i + 0.5) / k.sizes.length))
+                parcel(at[0], at[1], onGround(at[0], at[1]) ? 0.05 : -0.35, tint, 0.16 + 0.5 * k.sizes[i])
+            }
+            return
         }
         for (i = 0; i < k.dots; i++) {
             var travelled = (clock * k.speed + i * whole / k.dots) % whole

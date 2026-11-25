@@ -28,7 +28,7 @@ let sources = [
     "App/RoomReplay.swift",
     "App/RoomBackfill.swift",
     "App/RoomLayout.swift",
-    "App/CampusScene.swift",
+    "App/CampusScene.swift", "App/CampusWire.swift",
     "App/CloudPricing.swift",
     "App/CommandLine.swift",
     "App/Doctor.swift",

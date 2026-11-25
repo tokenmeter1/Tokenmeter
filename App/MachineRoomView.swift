@@ -23,6 +23,8 @@ struct MachineRoomView: View {
     @State private var measures = RoomMeasures()
     /// Which lens is showing: "campus", "activity", "topology" or "performance".
     @State private var lens = "campus"
+    /// The campus as Work (requests, prompts, generation, tool waits) or as Wire (what the network carried).
+    @State private var wire = false
     /// The building whose inside is showing; empty for the campus.
     @State private var inside = ""
     /// The desk Gizmo was sent to inside a building; nil while it makes its own rounds.
@@ -184,6 +186,7 @@ struct MachineRoomView: View {
                 }
             }
             Spacer(minLength: 0)
+            if lens == "campus" && room == nil { workOrWire }
             lenses
             Button(motion ? "Motion: on" : "Motion: off") {
                 motion.toggle()
@@ -196,6 +199,28 @@ struct MachineRoomView: View {
             .foregroundStyle(RoomColors.ink.opacity(motion ? 0.85 : 0.55))
             .help(reduceMotion ? "Reduce Motion is on in System Settings, so the campus is still." : "Stop everything moving.")
         }
+    }
+
+    /// Work or Wire: the same campus, its buildings' work or the network's figures.
+    private var workOrWire: some View {
+        HStack(spacing: 2) {
+            ForEach([(false, "Work", "Requests, prompt processing, generation and tool waits."),
+                     (true, "Wire", "Bytes, round trips, jitter and resends Tokenmeter already saw. Nothing is sent to measure them.")],
+                    id: \.1) { item in
+                Button(item.1) {
+                    wire = item.0
+                    show(replayAt)
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 12))
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(RoomColors.ink.opacity(wire == item.0 ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 7))
+                .foregroundStyle(wire == item.0 ? RoomColors.ink : RoomColors.muted)
+                .help(item.2)
+            }
+        }
+        .padding(4)
+        .background(RoomColors.surface, in: RoundedRectangle(cornerRadius: 10))
     }
 
     /// The lenses: the same campus, looked at another way.
@@ -909,7 +934,9 @@ struct MachineRoomView: View {
             traffic = RoomTraffic.current()
             found = RoomDrawers.current(campus)
         }
-        if next != scene { scene = next }
+        // Wire is painted from the same campus; the rooms, lanes and measures below stay Work's.
+        let painted = wire ? next.wired(campus, live: moment == nil) : next
+        if painted != scene { scene = painted }
         if found != drawers { drawers = found }
         let lines = RoomEvents.entries(events)
         depart(lines)
