@@ -558,6 +558,9 @@ enum XRay {
                         tasks.append(open)
                         openTask = nil
                     }
+                case "tool_call":
+                    let seconds = (event.durationMs ?? 0) / 1000
+                    runs.append(ToolRun(name: event.tool ?? "tool", start: time.addingTimeInterval(-seconds), end: time, ok: event.ok != false))
                 case "tool_start":
                     openTools[event.callId ?? "\(event.tool ?? "")@\(event.time)"] = event
                 case "tool_end":

@@ -14,6 +14,8 @@ struct AgentReport: Identifiable, Equatable, Codable {
     enum Event: String, Codable {
         case start, reply
         case taskStart = "task_start", taskEnd = "task_end", toolStart = "tool_start", toolEnd = "tool_end", retry, compaction
+        /// A tool call the MCP Proxy or `tokenmeter mcp-wrap` saw whole: filed at its end, with `durationMs`.
+        case toolCall = "tool_call"
         /// Tokenmeter's setup script installed the agent's reporter on another machine (a container, a VM or
         /// another computer) named by `machine`.
         case hello
@@ -66,6 +68,8 @@ struct AgentReport: Identifiable, Equatable, Codable {
     var via = ""
     var bytesIn: Int?
     var bytesOut: Int?
+    /// The JSON-RPC id the proxy saw ("n:7"), so two proxies' lines of one call are known as one.
+    var rpc = ""
     /// `mcp_servers` only: the agent's MCP servers.
     var servers: [MCPTools.Server] = []
 
@@ -133,7 +137,10 @@ struct AgentReport: Identifiable, Equatable, Codable {
             report.via = via
             report.bytesIn = JSONValue.int(object["bytesIn"]).flatMap { $0 >= 0 ? $0 : nil }
             report.bytesOut = JSONValue.int(object["bytesOut"]).flatMap { $0 >= 0 ? $0 : nil }
+            report.rpc = text(object["rpc"]).map { String($0.prefix(40)) } ?? ""
         }
+        // A whole call is only what a proxy saw.
+        if event == .toolCall, report.via.isEmpty { return nil }
         return report
     }
 
@@ -339,9 +346,9 @@ final class AgentReportStore: ObservableObject {
                 continue
             case .mcpServers:
                 ToolServerStore.shared.note(agent: report.agent, machine: report.machine, servers: report.servers, at: report.time)
-            case .taskStart, .taskEnd, .toolStart, .toolEnd, .retry, .compaction:
+            case .taskStart, .taskEnd, .toolStart, .toolEnd, .toolCall, .retry, .compaction:
                 // A local command wrapped by `tokenmeter mcp-wrap` runs on its agent's machine, list or no list.
-                if report.via == "mcp-wrap", report.event == .toolStart, let split = MCPTools.split(tool: report.tool, servers: []) {
+                if report.via == "mcp-wrap", report.event == .toolStart || report.event == .toolCall, let split = MCPTools.split(tool: report.tool, servers: []) {
                     ToolServerStore.shared.noteSeen(agent: report.agent, machine: report.machine,
                                                     server: MCPTools.Server(name: split.server, command: "mcp-wrap"))
                 }

@@ -389,7 +389,7 @@ final class ToolServerStore {
         var first = every.count
         while first > 0, every[first - 1].time >= since.timeIntervalSince1970 { first -= 1 }
         let replies = Array(every[first...])
-        guard replies.contains(where: { $0.kind == "tool_end" }) else { return [] }
+        guard replies.contains(where: { $0.kind == "tool_end" || $0.kind == "tool_call" }) else { return [] }
         var sessions: [MCPTools.Work] = []
         for group in XRay.groups(replies: replies, rows: [], since: since) where group.source == "agent" {
             let agentMachine = group.events.compactMap(\.machine).last ?? ""
@@ -481,7 +481,7 @@ extension MCPTools {
         var start: Double
         var end: Double?
         var ok = true
-        /// The tool, and whether the MCP Proxy or `tokenmeter mcp-wrap` saw the call rather than the agent's reporter.
+        /// The tool, and whether only the MCP Proxy or `tokenmeter mcp-wrap` saw the call, not the agent's reporter.
         var tool = ""
         var seenPassing = false
     }
@@ -489,26 +489,18 @@ extension MCPTools {
     /// A call with no end after this long is taken as lost (the agent stopped), not as still running.
     static let lostAfter: TimeInterval = 900
 
-    /// The calls among `events` (a session's `tool_start` and `tool_end`, oldest first) that `locate` puts on
-    /// the campus.
+    /// The calls among `events` (tool events of the agents' reporters, the MCP Proxy and `mcp-wrap`) that
+    /// `locate` puts on the campus, each call once however many saw it (`ToolCalls`). `locate` is handed the
+    /// call's start as an event: its agent, its agent's machine and its tool.
     static func calls(_ events: [SavedReply], locate: (SavedReply) -> (server: String, plot: String, from: String)?) -> [Call] {
-        var open: [String: (index: Int, tool: String)] = [:]
         var found: [Call] = []
-        for event in events {
-            let session = "\(event.agent)|\(event.session ?? "")|"
-            switch event.kind {
-            case "tool_start":
-                guard let place = locate(event) else { continue }
-                open[session + (event.callId ?? event.tool ?? "")] = (found.count, event.tool ?? "")
-                let tool = MCPTools.split(tool: event.tool ?? "", servers: [place.server])?.tool ?? ""
-                found.append(Call(server: place.server, plot: place.plot, from: place.from, start: event.time, tool: tool, seenPassing: event.via != nil))
-            case "tool_end":
-                let key = session + (event.callId ?? event.tool ?? "")
-                guard let started = open.removeValue(forKey: key) else { continue }
-                found[started.index].end = max(event.time, found[started.index].start)
-                found[started.index].ok = event.ok != false
-            default: break
-            }
+        for call in ToolCalls.join(ToolCalls.sightings(events)) {
+            var event = SavedReply.event("tool_start", at: call.start, agent: call.agent, session: call.session, tool: call.tool)
+            event.machine = call.machine.isEmpty ? nil : call.machine
+            guard let place = locate(event) else { continue }
+            let tool = MCPTools.split(tool: call.tool, servers: [place.server])?.tool ?? ""
+            found.append(Call(server: place.server, plot: place.plot, from: place.from, start: call.start, end: call.end, ok: call.ok,
+                              tool: tool, seenPassing: !call.reporterConfirmed))
         }
         return found
     }
@@ -532,15 +524,6 @@ extension MCPTools {
             let detail = server.local ? (server.command.isEmpty ? "a program the agent starts" : "\(server.command), started by the agent")
                 : server.port > 0 ? "port \(server.port)" : ""
             sites[index].servers.append(Site.Server(name: server.name, detail: detail, agents: [entry.agent]))
-        }
-        // A call both the agent's reporter and a proxy saw is one call: the reporter's stands.
-        let reported = calls.filter { !$0.seenPassing }
-        let calls = calls.filter { call in
-            guard call.seenPassing else { return true }
-            return !reported.contains { other in
-                other.server == call.server && other.tool == call.tool
-                    && other.start <= (call.end ?? now) + 2 && (other.end ?? now) >= call.start - 2
-            }
         }
         for call in calls {
             guard let site = sites.firstIndex(where: { $0.plot == call.plot }),
@@ -595,7 +578,7 @@ extension ToolServerStore {
             let replies = AgentHistoryStore.shared.replies
             var first = replies.count
             while first > 0, replies[first - 1].time >= since { first -= 1 }
-            let events = replies[first...].filter { $0.kind == "tool_start" || $0.kind == "tool_end" }
+            let events = replies[first...].filter { ["tool_start", "tool_end", "tool_call"].contains($0.kind ?? "") }
             var known: [String: XRay.ToolPlaces] = [:]
             let calls = MCPTools.calls(events) { event in
                 let machine = event.machine ?? ""

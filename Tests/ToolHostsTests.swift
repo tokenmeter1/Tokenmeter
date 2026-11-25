@@ -207,7 +207,8 @@ extension Tests {
             return (split.server, split.server == "search" ? "10.0.0.2:7733" : "here", "here")
         }
         equal(calls.count, 4, "the agent's own tool is no MCP call")
-        equal(calls.first?.end.map { $0 - calls[0].start }, 20, "a call's start and end are paired by its id")
+        let finished = calls.first { $0.end != nil }
+        equal(finished.flatMap { call in call.end.map { $0 - call.start } }, 20, "a call's start and end are paired by its id")
         let placed: [(server: MCPTools.Server, agent: String, plot: String)] = [
             (MCPTools.Server(name: "search", host: "bo", port: 18931), "claude-code", "10.0.0.2:7733"),
             (MCPTools.Server(name: "files", command: "npx"), "claude-code", "here"),

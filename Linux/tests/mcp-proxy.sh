@@ -125,13 +125,15 @@ until_is $tm/tools '[(s["name"], s["kind"], s["port"], s["agents"]) for s in d["
 until_is $tm/room/campus '[r["text"][:7] for w in d["drawers"] if w["kind"] == "tools" for s in w["sections"] if s["id"] == "time" for r in s["rows"]]' "['3 calls']" "the calls aren't in the Machine Room"
 # Nothing of the calls themselves is kept anywhere.
 ! grep -rqs "SECRET-ARG\|RESULT-TEXT\|TOKEN-1" "$work/home" || fail "an argument, a result or a key was written down"
+# Each call is kept as one line with its JSON-RPC id, so a second proxy's line of it is known as the same call.
+grep -rqs '"ev":"tool_call".*"rp":"n:1"' "$work/home" || grep -rqs '"rp":"n:1".*"ev":"tool_call"' "$work/home" || fail "a call wasn't kept as one line with its JSON-RPC id"
 
 # A local command, wrapped: the conversation is untouched, and the call is reported like an agent's reporter does.
 out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"pipe-agent"}}}' \
     '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"grep","arguments":{"q":"SECRET-ARG"}}}' \
     | env HOME="$work/home" "$tokenmeter" mcp-wrap --name files -- python3 "$work/server.py" stdio) || fail "the wrapped command failed"
 [ "$(echo "$out" | wc -l)" = 2 ] && echo "$out" | tail -1 | grep -q '"id": 2.*RESULT-TEXT' || fail "the wrapped command's answers didn't come through: $out"
-grep -q '"event":"tool_end".*"tool":"mcp__files__grep".*"via":"mcp-wrap"' "$work/home/.tokenmeter/reports/mcp-wrap.jsonl" || fail "the wrapper didn't report the call"
+grep -q '"event":"tool_call".*"tool":"mcp__files__grep".*"via":"mcp-wrap"' "$work/home/.tokenmeter/reports/mcp-wrap.jsonl" || fail "the wrapper didn't report the call"
 ! grep -q "SECRET-ARG\|RESULT-TEXT" "$work/home/.tokenmeter/reports/mcp-wrap.jsonl" || fail "the wrapper wrote down an argument or a result"
 env HOME="$work/home" "$tokenmeter" mcp-wrap --name files -- sh -c 'exit 7' </dev/null >/dev/null 2>&1 && fail "a command's failure wasn't passed on" || [ $? = 7 ] || fail "a command's exit code wasn't passed on"
 "$tokenmeter" mcp-wrap -- python3 2>&1 | grep -q "usage: tokenmeter mcp-wrap" || fail "no usage without a name"

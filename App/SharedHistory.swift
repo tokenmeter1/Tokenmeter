@@ -475,6 +475,9 @@ extension FleetStore {
                     names[reply.server] = name
                     reply.server = name
                 }
+                // On that machine's clock; a proxy's session hashed as here, whatever version sent it.
+                reply.seenOn = host
+                if reply.via != nil, let session = reply.session { reply.session = MCPReports.sessionKey(session) }
                 found.append(reply)
             }
         }

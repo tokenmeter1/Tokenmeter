@@ -46,16 +46,28 @@ As with the Engine Proxy, a new MCP Proxy answers this computer only. **Open to 
 
 ## What it records
 
-For each tool call (`tools/call`): the tool's name, when it started and ended, whether it failed, and how many bytes the call and its answer were. The agent is named by its own handshake (`clientInfo`), so no setup is needed on the agent's side.
+For each tool call (`tools/call`): the tool's name, when it started and how long it took, whether it failed, how many bytes the call and its answer were, and its JSON-RPC id (the number the agent gave the call). The agent is named by its own handshake (`clientInfo`), so no setup is needed on the agent's side. The MCP session the call belongs to is kept only as a short hash of its id (since 0.8.17; older lines are hashed when Tokenmeter next reads them), so the server's own session id is never written down or shared.
 
 It keeps nothing else. No arguments, no results, no headers, no sign-in tokens and no query strings are written down or shown; a server's address is kept without its query. Sign-in (OAuth), sessions and streamed answers pass through as they are.
+
+Each call is one line in the agents' history, kept 30 days like the agents' replies. Tool calls have their own limit (150,000 lines), so a busy agent's tools never push its model replies out.
+
+### One call, however many saw it
+
+The agent's reporter, the MCP Proxy on the agent's machine and a second MCP Proxy on the server's machine can all see the same call. Tokenmeter puts what they saw together into one call and counts it once:
+
+- **Two MCP Proxies in a row** see the same session and the same JSON-RPC id, so their lines of one call are known as one, whatever each machine's clock says. The longer of the two is the one nearer the agent.
+- **The reporter and the MCP Proxy** saw the same call when the tool is the same, the agents' names agree and the proxy's call lies inside the reporter's (within half a second, or a second and a half when they are on different machines, after the other machine's clock is set from calls that match without doubt).
+- **Once two calls of an MCP session have matched calls of one agent session**, and none of another, the proxy's other calls in that session belong to the agent's session too.
+
+Nothing saved is changed: the matching is done each time a page reads the calls.
 
 Where you see it:
 
 - **Settings › Proxies › MCP Proxy:** the calls that went through each one since Tokenmeter started, the seconds they took and the agent that made the last.
 - **Agents**, **MCP Servers:** the server under its own address, with the agent that used it.
 - **Machine Room:** the calls in the workshop of the machine the server runs on, and a tile on its way while an agent waits.
-- **Sessions** and the **Doctor** keep working from what the agent's reporter sends. In the Machine Room, a call that both the reporter and the MCP Proxy saw is counted once.
+- **Sessions** and the **Doctor** keep working from what the agent's reporter sends. In the Machine Room, a call that the reporter and the MCP Proxy (or two MCP Proxies) saw is counted once.
 
 ## Two proxies, one server
 
