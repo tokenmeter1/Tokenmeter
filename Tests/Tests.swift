@@ -39,6 +39,7 @@ enum Tests {
         toolCalls()
         waitBreakdown()
         streamBeat()
+        streamSplit()
         doctorTasks()
         pairedSplit()
         mcpRewire()

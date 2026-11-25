@@ -30,7 +30,10 @@ ask() { # shape [curl options]
     curl -s -N "$@" http://127.0.0.1:18961/v1/chat/completions -H 'Content-Type: application/json' \
         -d "{\"model\":\"stream-model\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"$shape\"}]}" >"$work/$shape.out" || true
 }
+ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
+began=$(ms)
 ask freeze
+ended=$(ms)
 grep -q '\[DONE\]' "$work/freeze.out" || fail "the stream didn't come through the proxy whole"
 ask slow
 ask cut
@@ -65,6 +68,38 @@ assert "fc" not in cancelled, ("gave up before any content", cancelled)
 print("stream heartbeat: freeze, slow start, cut and cancel all told")
 PY
 }
-for _ in $(seq 1 45); do check 2>"$work/check.err" && exit 0; sleep 2; done
-cat "$work/check.err" >&2
-fail "the heartbeat wasn't on the requests"
+told=
+for _ in $(seq 1 45); do check 2>"$work/check.err" && { told=1; break; }; sleep 2; done
+[ -n "$told" ] || { cat "$work/check.err" >&2; fail "the heartbeat wasn't on the requests"; }
+
+# The one-minute test's model part: an agent reports the frozen answer as one reply of a task; Sessions splits the
+# model's time into waiting to start, writing and frozen from the proxy's heartbeat, and says who saw it.
+cat > "$work/agent" <<EOF
+{"v":2,"event":"task_start","agent":"stream-agent","session":"s1","time":$((began - 1000))}
+{"v":2,"event":"reply","agent":"stream-agent","session":"s1","time":$ended,"baseUrl":"http://127.0.0.1:18961/v1","model":"stream-model","promptTokens":30,"outputTokens":20,"durationMs":$((ended - began)),"stop":"stop"}
+{"v":2,"event":"task_end","agent":"stream-agent","session":"s1","time":$((ended + 500)),"ok":true}
+EOF
+curl -sf -m 10 $url/v1/agent-reports --data-binary @"$work/agent" >/dev/null || fail "the agent's report wasn't taken"
+python3 - "$url" <<'PY' || fail "Sessions didn't split the model's time"
+import json, re, sys, time, urllib.parse, urllib.request
+url = sys.argv[1]
+def get(path):
+    return json.load(urllib.request.urlopen(url + path, timeout=10))
+for _ in range(20):
+    ids = [s["id"] for s in get("/xray?days=1")["sessions"] if s["name"] == "stream-agent"]
+    if ids:
+        task = get("/xray/session?id=" + urllib.parse.quote(ids[0]))["tasks"][0]["breakdown"]
+        if task.get("modelSplit"):
+            break
+    time.sleep(2)
+else:
+    sys.exit("no model split")
+sentence, split = task["sentence"], task["modelSplit"]
+assert re.search(r"model [0-9.]+ s \([0-9]+ ms waiting to start, [0-9.]+ m?s writing, 3\.[0-9] s frozen\)", sentence), sentence
+model = [p for p in task["parts"] if p["key"] == "model"][0]
+assert abs(split["start"] + split["writing"] + split["frozen"] + split["unsplit"] - model["seconds"]) < 0.01, split
+assert "the Engine Proxy" in task["watching"], task["watching"]
+assert any("(proxy-observed)" in line and "quiet 3." in line for line in model["evidence"]), model["evidence"]
+print("Sessions: " + sentence)
+PY
+echo "stream heartbeat: told on each request, and in Sessions as waiting to start, writing and frozen"

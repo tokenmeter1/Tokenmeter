@@ -37,6 +37,8 @@ enum XRay {
         var evidence: Evidence
         /// Watt-hours the machine drew above idle while it ran, when that machine's history is here.
         var energyWh: Double?
+        /// How its answer streamed, when it went through an Engine Proxy (proxy-observed).
+        var stream: StreamBeat?
 
         var seconds: Double { max(0, end.timeIntervalSince(start)) }
     }
@@ -248,7 +250,42 @@ enum XRay {
         let seconds = trace.total.seconds
         return Call(start: row.date.addingTimeInterval(-(seconds ?? 0)), end: row.date, model: row.model, server: row.server,
                     prompt: row.prompt, cached: row.cached, output: row.output, firstToken: row.firstToken,
-                    stop: row.finish, error: nil, evidence: seconds == nil ? .unknown : trace.total.evidence)
+                    stop: row.finish ?? row.stream?.finish, error: nil, evidence: seconds == nil ? .unknown : trace.total.evidence,
+                    stream: row.stream)
+    }
+
+    /// The agent's replies with the Engine Proxy's heartbeat of the same request: the proxy's row that finished
+    /// within 5 s of the reply, on the same server, or with the same tokens written, or the same prompt. Each
+    /// row goes to one reply at most.
+    static func withStreams(_ calls: [Call], rows: [LoggedRequest]) -> [Call] {
+        let beats = rows.filter { $0.stream != nil && $0.requests == 1 }.sorted { $0.time < $1.time }
+        guard !beats.isEmpty else { return calls }
+        var used = Set<Int>()
+        var result = calls
+        for index in result.indices where result[index].stream == nil {
+            let call = result[index], end = call.end.timeIntervalSince1970
+            func score(_ row: LoggedRequest) -> Int? {
+                guard abs(row.time - end) <= 5 else { return nil }
+                if row.server == call.server { return 3 }
+                if call.output > 0, row.output == call.output { return 2 }
+                if call.prompt > 0, row.prompt > 0,
+                   abs(Double(call.prompt - row.prompt)) <= max(16, Double(max(call.prompt, row.prompt)) * 0.05) { return 1 }
+                return nil
+            }
+            var best: (index: Int, score: Int, distance: Double)?
+            for (rowIndex, row) in beats.enumerated() where !used.contains(rowIndex) {
+                guard let value = score(row) else { continue }
+                let distance = abs(row.time - end)
+                if best == nil || value > best!.score || (value == best!.score && distance < best!.distance) {
+                    best = (rowIndex, value, distance)
+                }
+            }
+            if let best {
+                used.insert(best.index)
+                result[index].stream = beats[best.index].stream
+            }
+        }
+        return result
     }
 
     /// The sessions in `replies` and `rows` that were active after `since`. Engine rows that an agent also
@@ -284,7 +321,7 @@ enum XRay {
         var eventsByAgent: [String: [SavedReply]] = [:]
         for event in events { eventsByAgent[agentKey(event), default: []].append(event) }
         for (key, list) in byAgent {
-            let calls = list.map(call).sorted { $0.start < $1.start }
+            let calls = withStreams(list.map(call), rows: rows).sorted { $0.start < $1.start }
             let hasSession = list.first?.session != nil
             let parts = split(calls, after: hasSession ? sittingBreak : quietBreak(calls))
             for (index, part) in parts.enumerated() {
