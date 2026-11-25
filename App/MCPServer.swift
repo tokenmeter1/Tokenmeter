@@ -34,6 +34,9 @@ enum MCP {
                  ["server": server]),
             tool("last_session", "The latest coding agent session: model, tool and idle time, tasks, tokens, energy.",
                  ["agent": ["type": "string", "description": "Part of the agent's name"]]),
+            tool("task_receipt", "A task's receipt: where the wait went, turns, retries, tool bytes, energy, alike tasks.",
+                 ["agent": ["type": "string", "description": "Part of the agent's name"],
+                  "task": ["type": "integer", "description": "Task number in the session, from 1; the last by default"]]),
             tool("tuning_lab", "Tuning Lab: latest results, or start a batch speed test (loads the server for minutes).",
                  ["action": ["type": "string", "enum": ["status", "start", "cancel"]], "server": server,
                   "quick": ["type": "boolean", "description": "Shorter run"],
@@ -177,6 +180,20 @@ enum MCP {
                 return (wanted.isEmpty ? "No session in the last two days." : "No session of \(wanted) in the last two days.", false)
             }
             return (sessionText(story, now: now), false)
+        case "task_receipt":
+            let wanted = (arguments["agent"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+            let list = XRaySource.list(.all, days: 2)
+            guard let session = list.sessions.first(where: { wanted.isEmpty || matches(wanted, $0.name) }),
+                  let story = XRaySource.story(.all, id: session.id), !story.tasks.isEmpty else {
+                return (wanted.isEmpty ? "No task in the last two days." : "No task of \(wanted) in the last two days.", false)
+            }
+            let number = (arguments["task"] as? Int) ?? (arguments["task"] as? Double).map { Int($0) } ?? story.tasks.count
+            guard (1...story.tasks.count).contains(number) else {
+                return ("That session has tasks 1 to \(story.tasks.count).", true)
+            }
+            let task = story.tasks[number - 1]
+            let similar = TaskCompareSource.similar(.all, session: story.session.id, task: task.id, days: 7)
+            return (receiptText(story, task: number, similar: similar, now: now), false)
         case "tuning_lab":
             return lab(action: arguments["action"] as? String ?? "status", server: server, quick: arguments["quick"] as? Bool ?? false,
                        note: arguments["note"] as? String ?? "", now: now)
@@ -394,6 +411,36 @@ enum MCP {
             if let energy = task.energyWh { text += String(format: ", %.2f Wh", energy) }
             if let finished = task.finished { text += finished ? ", finished" : ", not finished" }
             lines.append(text)
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// A task's receipt in words: the sentence of where the wait went, the receipt's lines with how each is known, and
+    /// how alike tasks went, model by model.
+    static func receiptText(_ story: XRay.Story, task number: Int, similar: TaskCompare.Similar?, now: Date) -> String {
+        let task = story.tasks[number - 1]
+        var head = "\(story.session.name)" + (story.session.project.map { " in \(($0 as NSString).lastPathComponent)" } ?? "")
+        head += ", task \(number) of \(story.tasks.count), \(ago(task.end, now: now)), \(DigDeeper.duration(task.seconds))"
+        if let finished = task.finished { head += finished ? ", finished" : ", not finished" }
+        var lines = [head]
+        if let breakdown = task.breakdown { lines.append(breakdown.sentence) }
+        for line in task.receipt?.lines ?? [] {
+            lines.append("\(line.label): \(line.text)" + (line.evidence.isEmpty ? "" : " [\(line.evidence.joined(separator: ", "))]"))
+        }
+        if let similar, !similar.tasks.isEmpty {
+            let finished = similar.tasks.filter { $0.finished != false }
+            var byModel: [(String, [TaskCompare.Summary])] = Dictionary(grouping: finished, by: \.model).map { ($0.key, $0.value) }
+            byModel.sort { $0.1.count != $1.1.count ? $0.1.count > $1.1.count : $0.0 < $1.0 }
+            let parts = byModel.prefix(3).map { model, tasks -> String in
+                let wait = TaskCompare.median(tasks.map(\.seconds)).map(DigDeeper.duration) ?? "?"
+                let turns = TaskCompare.median(tasks.map { Double($0.turns) }).map { String(format: "%.0f", $0) } ?? "?"
+                return "\(model.isEmpty ? "unknown model" : model): \(tasks.count) took \(wait) and \(turns) turns (medians)"
+            }
+            var text = "Alike tasks of the last week (\(similar.alike)): "
+            text += parts.isEmpty ? "\(similar.tasks.count), none finished" : parts.joined(separator: "; ")
+            lines.append(text + ".")
+        } else {
+            lines.append("No alike task in the last week to compare with.")
         }
         return lines.joined(separator: "\n")
     }
