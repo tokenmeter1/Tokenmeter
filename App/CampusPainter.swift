@@ -281,8 +281,9 @@ struct CampusPainter {
     private mutating func draw(_ link: CampusScene.Link) {
         let points = link.points.map { at($0.x, $0.y, -0.4) }
         guard points.count > 1 else { return }
-        line(points, link.ok ? RoomColor(RoomPalette.blue, 0.13) : .white(0.05), width: unit * 0.3)
-        line(points, link.ok ? RoomColor(RoomPalette.blue, 0.85) : RoomColor(RoomPalette.grey, 0.7), width: 2,
+        let tint = link.tone.map { RoomPalette.color($0) } ?? RoomPalette.blue
+        line(points, link.ok ? RoomColor(tint, 0.13) : .white(0.05), width: unit * 0.3)
+        line(points, link.ok ? RoomColor(tint, 0.85) : RoomColor(RoomPalette.grey, 0.7), width: 2,
              dash: link.ok ? [6, 9] : [3, 7], phase: link.ok ? -clock * 14 : 0)
         if !link.ok {
             let from = points[(points.count - 1) / 2], to = points[(points.count - 1) / 2 + 1]
@@ -718,6 +719,15 @@ struct CampusPainter {
             let middle = CampusScene.Spot(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2)
             let z = onGround(middle) ? 0.02 : -0.38
             line([at(from.x, from.y, z), at(to.x, to.y, z)], RoomColor(tint, 0.12), width: unit * 0.1)
+        }
+        // The Wire view's parcels stand still, spread along the way, each as big as its call's answer.
+        if let sizes = courier.sizes, !sizes.isEmpty {
+            for (index, share) in sizes.enumerated() {
+                let spot = Self.along(path, whole * (0.2 + 0.6 * (Double(index) + 0.5) / Double(sizes.count)))
+                let size = 0.16 + 0.5 * share
+                parcel(spot.x, spot.y, onGround(spot) ? 0.05 : -0.35, tint, size: size)
+            }
+            return
         }
         for index in 0..<courier.dots {
             let travelled = (clock * courier.speed + Double(index) * whole / Double(courier.dots))

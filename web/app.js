@@ -566,6 +566,8 @@ pages.usage = {
 // The campus as the apps draw it (Campus and Inside are the KDE app's painters, Linux/kde/ui), live: a tap on a
 // building opens its drawer, and Go Inside shows its room.
 pages.room = (() => {
+    // Work is the campus as it is; Wire is the same campus with what was seen on the network (the service builds both).
+    let work = null, wired = null, wireOn = false;
     let scene = null, drawers = [], insides = [], heard = null, leaving = {}, serviceClock = 0, fetchedAt = 0;
     let opened = "", inside = "", clockNow = 0, frame = 0, last = 0, sceneCanvas, labelCanvas, stage, scroller, sized = "";
     const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -668,7 +670,10 @@ pages.room = (() => {
         const r = room();
         document.getElementById("room-head").innerHTML = r
             ? `<button class="chip" data-campus>‹ Campus</button> <span class="name">${esc(r.machine ? `${r.machine} · ` : "")}${esc(r.model || r.engine)}</span>`
-            : `<div class="tally">${figures()}</div>`;
+            : `${wired ? `<div class="seg" style="margin-bottom:8px">
+                 <button class="chip${wireOn ? "" : " on"}" data-wire="0" title="Requests, prompt processing, generation and tool waits">Work</button>
+                 <button class="chip${wireOn ? " on" : ""}" data-wire="1" title="Bytes, round trips, jitter and resends Tokenmeter already saw">Wire</button></div>` : ""}
+               <div class="tally">${figures()}</div>`;
         document.getElementById("room-drawer").innerHTML = drawer();
     }
     function tap(event) {
@@ -685,6 +690,7 @@ pages.room = (() => {
         if (target.dataset.inside !== undefined) { inside = target.dataset.inside; opened = ""; window.scrollTo(0, 0); }
         else if (target.dataset.campus !== undefined) inside = "";
         else if (target.dataset.close !== undefined) opened = "";
+        else if (target.dataset.wire !== undefined) { wireOn = target.dataset.wire === "1"; scene = wireOn && wired ? wired : work; }
         sized = "";
         refresh();
         paintLabels();
@@ -692,7 +698,7 @@ pages.room = (() => {
     return {
         paths: () => ["/room/campus"],
         mount() {
-            scene = null; heard = null; leaving = {}; opened = ""; inside = ""; sized = "";
+            scene = null; work = null; wired = null; heard = null; leaving = {}; opened = ""; inside = ""; sized = "";
             main.innerHTML = `<h1>Machine Room</h1><p class="sub">Every machine as a plot, every model as a building, live.</p>
                 <div id="room-head"></div>
                 <div class="stage-scroll" id="stage-scroll"><div class="stage" id="stage"><canvas></canvas><canvas></canvas></div></div>
@@ -707,7 +713,9 @@ pages.room = (() => {
         update([answer]) {
             if (!answer || !answer.scene) return;
             const first = !scene;
-            scene = answer.scene;
+            work = answer.scene;
+            wired = answer.wire || null;
+            scene = wireOn && wired ? wired : work;
             drawers = answer.drawers || [];
             insides = answer.insides || [];
             serviceClock = answer.clock || Date.now() / 1000;

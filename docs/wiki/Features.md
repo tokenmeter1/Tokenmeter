@@ -322,6 +322,16 @@ Gizmo walks from one busy desk to the next and says what is happening at each. C
 
 The room claims no more than the engine reports. Engines say how many requests are running, not how far along each one is, so a desk says "Answering" and never a percentage. An engine that reports only its speed has its desks marked "not visible" and its couriers parked, and Gizmo says which part can't be seen and why. With Motion off the room is a still picture of the same state.
 
+### Work and Wire
+
+Above the campus, **Work | Wire** switches what the same plots, buildings and roads tell. **Work** is the campus as described above: requests, prompt processing, generation and tool waits. **Wire** (since 0.8.31) shows what the network carried, each figure where it was measured:
+
+- **A machine**: its line is its busiest network card, in and out against its link speed, with the share of TCP it had to send again and the round trip from this machine. Its tower fills with the card. These are the system's counts for the whole card, every program's traffic, so they are never split across its models or roads. A machine resending 2% or more gets a *Resending N%* chip, hot from 5%.
+- **A road between two machines** is green while the round trip of the calls Tokenmeter already makes there is steady, and amber when it jitters (jitter past 2 ms and three times the round trip).
+- **An MCP call** an [MCP Proxy](MCP-Proxy.md) saw end in the last two minutes is a teal parcel on the way from the agent's building to the workshop, as big as its answer. Point at the parcels for each call's size, time and verdict: *mostly a large transfer*, *mostly the tool*, *mostly the way there and back* or *no part stands out*.
+
+The buildings dim on the Wire side, since the work is on the Work side. A replay shows Wire without network figures and says so: the recording keeps none. Nothing is sent to measure any of it.
+
 ### The Activity lens
 
 ![The Activity lens](../images/linux-machine-room-activity.png)

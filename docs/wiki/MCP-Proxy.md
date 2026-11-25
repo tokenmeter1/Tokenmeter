@@ -50,6 +50,8 @@ For each tool call (`tools/call`): the tool's name, when it started and how long
 
 Since 0.8.30 it also notes when the first byte of each answer came and how long the rest took (for a streamed answer, only the answer's own message: progress before it counts as the server's time), with the network's round trip to the server's machine at the time, from calls Tokenmeter already makes there (0 on the same machine). Sessions uses them to tell a slow tool from a large answer coming back. An answer too large to read (over 8 MB) still ends its call with its size: its id is found in its first or last bytes. Before 0.8.30 such a call was saved as failed with nothing back.
 
+Since 0.8.31 the calls it saw in the last two minutes are also teal parcels on the Machine Room's **Wire** side, each as big as its answer, with its verdict (see [Work and Wire](Features.md#work-and-wire)).
+
 It keeps nothing else. No arguments, no results, no headers, no sign-in tokens and no query strings are written down or shown; a server's address is kept without its query. Sign-in (OAuth), sessions and streamed answers pass through as they are.
 
 Each call is one line in the agents' history, kept 30 days like the agents' replies. Tool calls have their own limit (150,000 lines), so a busy agent's tools never push its model replies out.

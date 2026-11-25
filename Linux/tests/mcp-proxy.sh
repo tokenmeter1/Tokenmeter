@@ -123,6 +123,8 @@ until_is $tm/mcp-proxies '[(p["calls"], p["failed"], p["client"], p["seconds"] >
 until_is $tm/tools '[(s["name"], s["kind"], s["port"], s["agents"]) for s in d["servers"]]' "[('search', 'here', 18941, ['test-agent'])]" "the server the proxy stands in front of isn't listed"
 # The Machine Room's workshop has the calls.
 until_is $tm/room/campus '[r["text"][:7] for w in d["drawers"] if w["kind"] == "tools" for s in w["sections"] if s["id"] == "time" for r in s["rows"]]' "['3 calls']" "the calls aren't in the Machine Room"
+# The campus's Wire side has them as teal parcels as big as their answers; the Work side has no parcels.
+until_is $tm/room/campus '[sum(len(c["sizes"]) for c in d["wire"]["couriers"] if c.get("sizes")) > 0, any(c.get("sizes") for c in d["scene"]["couriers"])]' "[True, False]" "the calls aren't parcels on the campus's Wire side"
 # Nothing of the calls themselves is kept anywhere.
 ! grep -rqs "SECRET-ARG\|RESULT-TEXT\|TOKEN-1" "$work/home" || fail "an argument, a result or a key was written down"
 # Each call is kept as one line with its JSON-RPC id, so a second proxy's line of it is known as the same call.

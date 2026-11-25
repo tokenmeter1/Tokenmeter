@@ -100,6 +100,8 @@ nav a { position: relative; }
 .badge { margin-left: auto; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--amber); color: #101522; font-size: 11px; line-height: 18px; text-align: center; font-weight: 700; }
 .badge.urgent { background: var(--red); }
 .chip { border: 1px solid var(--line); background: var(--raised); color: var(--ink); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+.chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.seg { display: flex; gap: 6px; }
 .back { display: inline-block; margin-bottom: 12px; color: var(--muted); text-decoration: none; }
 .empty { color: var(--muted); padding: 24px 0; }
 
