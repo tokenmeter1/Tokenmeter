@@ -76,6 +76,8 @@ QtObject {
                                       backend, "KeptSettings")
         }
     }
+    // The Share sheet's size and each kind of card's boxes, as JSON ({ size, boxes: { kind: { off, on } } }).
+    property var shareKept: keptSettings("Share", "kept")
     function gpuLineShown(id) { return gpuChart.hidden.split("\n").indexOf(id) < 0 }
     function setGPULineShown(id, shown) {
         var ids = gpuChart.hidden.split("\n").filter(function (k) { return k !== "" && k !== id })
@@ -239,6 +241,9 @@ QtObject {
     function refreshEmpty() { get("/empty", function (answer) { backend.emptyPages = answer }) }
     // A page's button asking the window to do a command palette action ("connect-agent", "settings:proxy"…).
     signal actionRequested(string action)
+    // A Share button: the window opens the Share sheet (ShareSheet.qml) for a card of this `kind` (`GET /share/card`).
+    signal shareRequested(string kind, var params)
+    function share(kind, params) { shareRequested(kind, params || {}) }
 
     // What the status report leaves out about the Monitor's servers: each one's extra figures and latest
     // requests, named requests, and the order the cards were arranged in; see `GET /monitor`.

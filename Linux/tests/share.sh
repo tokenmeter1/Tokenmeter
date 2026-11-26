@@ -64,6 +64,9 @@ curl -sf "$url/share/card?kind=server&server=$server&off=date,modelNames&size=sq
 curl -sf "$url/share/card?kind=machine" | field 'd["card"]["subject"]' | grep -qv sharebox || fail "machine name shown unticked"
 curl -sf "$url/share/card?kind=machine&on=machineNames" | field '(d["card"]["subject"], d["card"]["leaks"])' \
     | grep -q "sharebox', \[\]" || fail "machine name when ticked"
+# The web viewer's sheet draws with the same painter as the Linux app.
+curl -sf "$url/view/share.js" | grep -q "function paint" || fail "the web viewer's card painter"
+curl -sf "$url/view/" | grep -q 'src="share.js"' || fail "the web viewer loads the card painter"
 # An unknown kind is refused.
 curl -s -o /dev/null -w '%{http_code}' "$url/share/card?kind=selfie" | grep -q 400 || fail "an unknown kind"
 echo "share cards: ok"

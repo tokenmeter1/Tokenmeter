@@ -2,7 +2,35 @@
 
 Share a snapshot, not a stream. A share card is a frozen picture of one thing Tokenmeter shows, made to post on X, Bluesky, Mastodon, Discord or anywhere else. Tokenmeter never posts or uploads it: you copy the image, save it, or hand it to your system's share sheet.
 
-Since 0.8.55 the service makes the cards; the buttons that open the Share sheet on Linux, the web viewer and the Mac come in the next versions.
+Since 0.8.55 the service makes the cards. Since 0.8.57 the Linux app and the web viewer have **Share** buttons; the Mac comes next.
+
+## The Share sheet
+
+![The Share sheet with a Machine Room card](../images/share-sheet.png)
+
+A **Share** button opens the sheet with the picture as it will be posted, and beside it:
+
+- the size: **Wide 16:9** (1600×900, for X, Bluesky and Mastodon), **Square** (1080×1080) or **Tall 4:5** (1080×1350, for Instagram)
+- the span of days, for cards that cover one (Speed): All, This Month, Last 30 Days, Last 7 Days, Last 3 Days, Today
+- a box for each field on the card, with what it holds now. Untick one and it leaves the picture. Each kind of card remembers its boxes and the size, so the next machine card starts the way you left the last one
+- what never goes on a card, and the result of the leak check. A card that holds a private name can't be saved until the field that holds it is unticked
+
+Then:
+
+- **Save PNG** keeps the picture, at twice the preview's size. On Linux it goes to `Pictures/Tokenmeter`; in a browser, to your downloads
+- **Copy Image** puts it on the clipboard, to paste into a post (Linux, and browsers that allow it)
+- **Share…** hands it to the phone's share sheet (the web viewer on a phone, or the Android app)
+
+A saved picture carries the card's own fields inside it, as a PNG text chunk named `tokenmeter-share`, so a friend's Tokenmeter can read the figures back. It holds exactly what the picture shows and nothing else.
+
+Where the buttons are:
+
+| Card | Linux app | Web viewer |
+| --- | --- | --- |
+| Machine Room | beside **Motion**, the campus now or at the replayed moment | the Machine Room's title |
+| Speed | **Share Speed** on Performance, over the range picked there | **Share Speed** on Usage |
+| Machine | each machine card on Monitor | each machine on Monitor, and a machine's own page |
+| Inference server | each server card on Monitor that this computer watches, while it is online | each server of this machine on Monitor |
 
 ## What a card can hold
 

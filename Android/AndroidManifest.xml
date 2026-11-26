@@ -34,5 +34,11 @@
                 <data android:pathPrefix="/view" />
             </intent-filter>
         </activity>
+        <!-- A Share card picture handed to Android's share sheet: read only, the one picture just made. -->
+        <provider
+            android:name=".SharedPictures"
+            android:authorities="io.github.tokenmeter1.viewer.pictures"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>
