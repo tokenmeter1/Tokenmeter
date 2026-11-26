@@ -462,11 +462,7 @@ enum Stretch {
         value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
     }
 
-    static func clock(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
-    }
+    static func clock(_ date: Date) -> String { ChangeWatch.clock(date) }
 }
 
 /// Where a picked stretch's sessions, requests and recording come from: every machine this one can see.

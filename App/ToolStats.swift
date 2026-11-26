@@ -118,28 +118,59 @@ enum ToolStats {
         var link: String?
     }
 
+    /// One session's tool calls, task by task, traced once from its story: what the stats are made of. Kept per
+    /// session by `XRaySource`, so a session that hasn't changed isn't traced again.
+    struct SessionTools {
+        struct Traced {
+            /// The task's start, its key ("session#task") and length, and its tool calls.
+            var start: Date
+            var key: String
+            var seconds: Double
+            var samples: [Sample]
+        }
+        var agent: String
+        var end: Date
+        var tasks: [Traced]
+    }
+
+    /// The tool calls of `story`'s tasks; nil for a session that isn't an agent's or ran no tools.
+    static func tools(_ story: XRay.Story) -> SessionTools? {
+        guard story.session.source == "agent", !story.tools.isEmpty else { return nil }
+        var tasks: [SessionTools.Traced] = []
+        for task in story.tasks {
+            guard let trace = XRay.trace(story, task: task.id) else { continue }
+            var out: [Sample] = []
+            let hosts = Set(trace.rows.compactMap(\.parent))
+            var failedLast: Set<String> = []
+            for row in trace.rows.filter({ $0.kind == "tool" }).sorted(by: { $0.start < $1.start }) {
+                let key = row.label + "|" + (row.server ?? "")
+                let retry = failedLast.contains(key)
+                if row.ok == false { failedLast.insert(key) } else if row.running != true { failedLast.remove(key) }
+                out.append(Sample(key: key, name: row.label, server: row.server, machine: row.machine,
+                                  subagent: hosts.contains(row.id) && trace.rows.contains { $0.parent == row.id && $0.kind == "step" },
+                                  agent: story.session.name, session: trace.session,
+                                  task: trace.task, start: row.start, seconds: row.seconds, ok: row.running == true ? nil : row.ok,
+                                  running: row.running == true, alongside: row.alongside == true, retry: retry,
+                                  tokensBack: row.tokensBack, rereads: row.rereads, bytesBack: row.bytesBack,
+                                  beforeServer: row.beforeServer, onTheWay: row.onTheWay, inServer: row.inServer, link: row.link))
+            }
+            tasks.append(SessionTools.Traced(start: task.start, key: "\(trace.session)#\(trace.task)", seconds: trace.seconds, samples: out))
+        }
+        return SessionTools(agent: story.session.name, end: story.session.end, tasks: tasks)
+    }
+
     /// The tool calls of every task of `stories` that started on or after `since`.
     static func samples(_ stories: [XRay.Story], since: Date) -> (samples: [Sample], tasks: [String: Double]) {
+        samples(stories.compactMap(tools), since: since)
+    }
+
+    static func samples(_ sessions: [SessionTools], since: Date) -> (samples: [Sample], tasks: [String: Double]) {
         var out: [Sample] = []
         var tasks: [String: Double] = [:]
-        for story in stories where story.session.source == "agent" && !story.tools.isEmpty {
-            for task in story.tasks where task.start >= since {
-                guard let trace = XRay.trace(story, task: task.id) else { continue }
-                tasks["\(trace.session)#\(trace.task)"] = trace.seconds
-                let hosts = Set(trace.rows.compactMap(\.parent))
-                var failedLast: Set<String> = []
-                for row in trace.rows.filter({ $0.kind == "tool" }).sorted(by: { $0.start < $1.start }) {
-                    let key = row.label + "|" + (row.server ?? "")
-                    let retry = failedLast.contains(key)
-                    if row.ok == false { failedLast.insert(key) } else if row.running != true { failedLast.remove(key) }
-                    out.append(Sample(key: key, name: row.label, server: row.server, machine: row.machine,
-                                      subagent: hosts.contains(row.id) && trace.rows.contains { $0.parent == row.id && $0.kind == "step" },
-                                      agent: story.session.name, session: trace.session,
-                                      task: trace.task, start: row.start, seconds: row.seconds, ok: row.running == true ? nil : row.ok,
-                                      running: row.running == true, alongside: row.alongside == true, retry: retry,
-                                      tokensBack: row.tokensBack, rereads: row.rereads, bytesBack: row.bytesBack,
-                                      beforeServer: row.beforeServer, onTheWay: row.onTheWay, inServer: row.inServer, link: row.link))
-            }
+        for session in sessions {
+            for task in session.tasks where task.start >= since {
+                tasks[task.key] = task.seconds
+                out += task.samples
             }
         }
         return (out, tasks)
@@ -147,9 +178,13 @@ enum ToolStats {
 
     /// The stats of the last `days` before `now`, from stories that reach back twice that far (for `before`).
     static func answer(_ stories: [XRay.Story], days: Double, agent: String? = nil, now: Date = Date()) -> Answer {
+        answer(stories.compactMap(tools), days: days, agent: agent, now: now)
+    }
+
+    static func answer(_ sessions: [SessionTools], days: Double, agent: String? = nil, now: Date = Date()) -> Answer {
         let since = now.addingTimeInterval(-days * 86_400)
-        let agents = Set(stories.filter { $0.session.source == "agent" && !$0.tools.isEmpty && $0.session.end >= since }.map(\.session.name)).sorted()
-        let all = samples(stories.filter { agent == nil || $0.session.name == agent }, since: since.addingTimeInterval(-days * 86_400))
+        let agents = Set(sessions.filter { $0.end >= since }.map(\.agent)).sorted()
+        let all = samples(sessions.filter { agent == nil || $0.agent == agent }, since: since.addingTimeInterval(-days * 86_400))
         let current = all.samples.filter { $0.start >= since }
         let earlier = Dictionary(grouping: all.samples.filter { $0.start < since }, by: \.key)
         let held = Set(current.map { "\($0.session)#\($0.task)" })
@@ -223,8 +258,8 @@ enum ToolStatsSource {
         let key = "\(scope)|\(days)|\(agent ?? "")"
         if let kept = cache[key], now.timeIntervalSince(kept.time) < keep, now >= kept.time { return kept.answer }
         let reach = min(2 * days, Double(AgentHistoryStore.keepDays))
-        let stories = XRaySource.stories(scope, days: reach, now: now)
-        let answer = ToolStats.answer(stories, days: days, agent: agent, now: now)
+        let sessions = XRaySource.digests(scope, days: reach, now: now).compactMap(\.tools)
+        let answer = ToolStats.answer(sessions, days: days, agent: agent, now: now)
         cache = cache.filter { now.timeIntervalSince($0.value.time) < keep }
         cache[key] = (now, answer)
         return answer
@@ -237,7 +272,7 @@ enum ToolStatsSource {
     static func lately(now: Date = Date()) -> ToolStats.Answer {
         let replies = AgentHistoryStore.shared.replies.count
         if let weekly, now.timeIntervalSince(weekly.at) < (weekly.replies == replies ? 600 : 60), now >= weekly.at { return weekly.answer }
-        let answer = ToolStats.answer(XRaySource.stories(.here, days: 14, now: now), days: 7, now: now)
+        let answer = ToolStats.answer(XRaySource.digests(.here, days: 14, now: now).compactMap(\.tools), days: 7, now: now)
         weekly = (now, replies, answer)
         return answer
     }

@@ -268,9 +268,7 @@ enum Doctor {
             title = "Most of a slow task went unseen"
             advice = task.breakdown.missing ?? "Connect the agent's reporter on the Agents page, or put an MCP Proxy in front of its servers, to see where this time went."
         }
-        let clock = DateFormatter()
-        clock.dateFormat = "HH:mm"
-        let evidence = "\(task.breakdown.sentence) Task \(task.link.number) of \(task.agent)'s session, ended at \(clock.string(from: task.end)). \(task.breakdown.watching)"
+        let evidence = "\(task.breakdown.sentence) Task \(task.link.number) of \(task.agent)'s session, ended at \(ChangeWatch.clock(task.end)). \(task.breakdown.watching)"
         var finding = DoctorFinding(id: "slowTask:\(task.agent)", kind: "slowTask", severity: 1, title: title, evidence: evidence, advice: advice, subject: task.agent)
         finding.task = task.link
         return [finding]

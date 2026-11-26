@@ -190,10 +190,18 @@ struct ChangeWatch: Codable, Equatable {
                               server: server.key, engine: server.engine, model: model, grade: .calculated))
     }
 
-    static func clock(_ date: Date) -> String {
+    /// Made once: a new DateFormatter takes about a millisecond, and receipts and the Doctor tell many times.
+    /// Used under the lock, since sessions are told on several threads.
+    private static let clockLock = NSLock()
+    nonisolated(unsafe) private static let clockFormat: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
+        return formatter
+    }()
+
+    static func clock(_ date: Date) -> String {
+        clockLock.lock(); defer { clockLock.unlock() }
+        return clockFormat.string(from: date)
     }
 
     static func duration(_ seconds: TimeInterval) -> String {

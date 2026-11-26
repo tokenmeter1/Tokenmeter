@@ -922,7 +922,9 @@ enum XRay {
     /// What else ran on `machine` while `group` did.
     static func others(_ group: Group, _ machine: String?, _ running: [String: [(group: String, activity: Receipt.Activity)]]) -> [Receipt.Activity] {
         guard let machine, let first = group.calls.map(\.start).min(), let last = group.calls.map(\.end).max() else { return [] }
-        return (running[machine] ?? []).filter { $0.group != group.id && $0.activity.end > first && $0.activity.start < last }.map(\.activity)
+        // The id is put together each time it is read: once here, and the times compared first.
+        let id = group.id
+        return (running[machine] ?? []).filter { $0.activity.end > first && $0.activity.start < last && $0.group != id }.map(\.activity)
     }
 
     /// Every session active in the last `days`, told as a story (tool places left out).
@@ -939,8 +941,14 @@ enum XRay {
     /// The sessions active in the last `days`, newest first.
     static func list(replies: [SavedReply], rows: [LoggedRequest], days: Double, now: Date = Date(),
                      power: (String) -> (Power?, String?) = { _ in (nil, nil) }) -> List {
-        let sessions = stories(replies: replies, rows: rows, days: days, now: now, power: power).map(\.session)
-            .sorted { $0.end > $1.end }
+        list(stories(replies: replies, rows: rows, days: days, now: now, power: power), days: days)
+    }
+
+    /// The sessions of `stories`, newest first.
+    static func list(_ stories: [Story], days: Double) -> List { list(sessions: stories.map(\.session), days: days) }
+
+    static func list(sessions: [Session], days: Double) -> List {
+        let sessions = sessions.sorted { $0.end > $1.end }
         var hint: String?
         if !sessions.contains(where: { $0.source == "agent" }) {
             hint = "Sessions here are guessed from the engine or from quiet time. Connect a coding agent on the Agents page to see tool time, waiting time and tasks as the agent saw them."
@@ -972,7 +980,7 @@ enum XRaySource {
         let days = min(max(days, 0.25), Double(AgentHistoryStore.keepDays))
         let replies = FleetStore.shared.agentReplies(scope), rows = FleetStore.shared.requests(scope)
         return remembered("list|\(scope)|\(days)", replies, rows) {
-            XRay.list(replies: replies, rows: rows, days: days, power: power(scope))
+            XRay.list(sessions: digests(scope, days: days, agentsOnly: false).map(\.session), days: days)
         }
     }
 
@@ -1018,14 +1026,73 @@ enum XRaySource {
         return value
     }
 
-    /// The agent sessions active in the last `days`, each told with its tools' MCP servers (for the tool stats).
-    static func stories(_ scope: MachineScope, days: Double, now: Date = Date()) -> [XRay.Story] {
+    /// What the session list, the task comparison and the tool stats need of one session, kept from its story.
+    struct Digest {
+        var session: XRay.Session
+        var summaries: [TaskCompare.Summary]
+        /// Its tasks' tool calls; nil for a session that isn't an agent's or ran no tools.
+        var tools: ToolStats.SessionTools?
+    }
+
+    /// The sessions active in the last `days` (only the agents' with `agentsOnly`), each told with its tools' MCP
+    /// servers and digested. Sessions told before and not changed since are not told again (see `told`).
+    static func digests(_ scope: MachineScope, days: Double, now: Date = Date(), agentsOnly: Bool = true) -> [Digest] {
         let groups = XRay.groups(replies: FleetStore.shared.agentReplies(scope), rows: FleetStore.shared.requests(scope),
                                  since: now.addingTimeInterval(-days * 86_400))
-            .filter { $0.source == "agent" }
         let namer = power(scope)
         let running = XRay.activities(groups, power: namer)
-        return groups.map { story($0, scope: scope, namer: namer, running: running) }
+        return groups.filter { !agentsOnly || $0.source == "agent" }.map { digest($0, scope: scope, namer: namer, running: running) }
+    }
+
+    // MARK: Sessions told before
+
+    /// What a story was told from: when any of it changes, the session is told again.
+    private struct Fingerprint: Equatable {
+        var calls: Int
+        var events: Int
+        var tools: Int
+        var streams: Int
+        var lastActive: Double
+        var machine: String?
+        var others: [XRay.Receipt.Activity]
+    }
+
+    /// Digests of sessions told lately, by machine and session id. Telling a week of sessions takes seconds (every
+    /// task's receipt, wait breakdown, token flow and trace), and the Sessions page, the task comparison, the tool
+    /// stats and the Doctor (every minute while an agent reports) each ask for them; a session that ended a while
+    /// ago doesn't change. Only the digest is kept, not the story, which is many times its size. A session active
+    /// in the last `settled` seconds when it was told is told again (its machine's minutes and tool lists may
+    /// still come in), and every one at least once an `hour` (the machine's idle watts move a little with every
+    /// minute kept, so they aren't in the fingerprint: they would tell every session again).
+    private static var told: [String: (fingerprint: Fingerprint, digest: Digest, at: Date)] = [:]
+    private static let settled: TimeInterval = 900
+    private static let hour: TimeInterval = 3600
+    private static var prunedAt = Date.distantPast
+
+    private static func digest(_ group: XRay.Group, scope: MachineScope, namer: (String) -> (XRay.Power?, String?),
+                               running: [String: [(group: String, activity: XRay.Receipt.Activity)]]) -> Digest {
+        let (_, machine) = namer(group.calls.first?.server ?? "")
+        let others = XRay.others(group, machine, running)
+        let now = Date()
+        // This machine's sessions are told the same in .here and .all (what differs, the fingerprint holds).
+        var key = "local|" + group.id
+        if case .machine(let place) = scope { key = place + "|" + group.id }
+        let print = Fingerprint(calls: group.calls.count, events: group.events.count, tools: group.tools.count,
+                                streams: group.calls.reduce(0) { $0 + ($1.stream == nil ? 0 : 1) }, lastActive: group.lastActive,
+                                machine: machine, others: others)
+        if let kept = told[key], kept.fingerprint == print, now.timeIntervalSince(kept.at) < hour, now >= kept.at,
+           kept.at.timeIntervalSince1970 - print.lastActive > settled {
+            return kept.digest
+        }
+        let story = story(group, scope: scope, namer: namer, running: running)
+        let digest = Digest(session: story.session, summaries: story.session.source == "agent" ? TaskCompare.summaries(story) : [],
+                            tools: ToolStats.tools(story))
+        if now.timeIntervalSince(prunedAt) > 300 {
+            prunedAt = now
+            told = told.filter { now.timeIntervalSince($0.value.at) < hour }
+        }
+        told[key] = (print, digest, now)
+        return digest
     }
 
     private static func story(_ group: XRay.Group, scope: MachineScope, namer: (String) -> (XRay.Power?, String?),
