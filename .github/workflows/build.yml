@@ -260,6 +260,9 @@ jobs:
         # Each drill answered from its own recording, marked as a drill, kept off this machine's pages, and still
         # solvable: every figure that proves it and its red herring are where they were.
         run: sh Linux/tests/drills.sh .build/release/tokenmeter
+      - name: Gizmo as a guide
+        # A first visit pops up once, the presence levels and mutes stick, the glossary explains and finds figures.
+        run: sh Linux/tests/gizmo-guide.sh .build/release/tokenmeter
       - name: MCP servers and tool hosts
         # Two services in one mesh: an agent's server list, each server on its machine, the process behind a
         # port on the other machine, and a session's tool time by server.

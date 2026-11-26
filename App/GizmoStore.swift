@@ -56,6 +56,8 @@ struct GizmoState: Codable, Equatable {
     var kept: Set<String> = []
     /// Gizmo's incident drills solved, by drill id: the case file (see `DrillCase`).
     var cases: [String: DrillCase] = [:]
+    /// Gizmo as a guide on the pages: how often he speaks up, what was muted, what he said lately.
+    var guide = GizmoGuideState()
 
     static let sizesKept = 200
     static let boardsKept = 90
@@ -65,7 +67,7 @@ struct GizmoState: Codable, Equatable {
     // Tolerates missing fields, so a file from an older or newer version still loads.
     private enum CodingKeys: String, CodingKey {
         case economy, seen, backfilledAt, humor, recentLines, speech, promptSizes, outputSizes, lastActivity, lastStreak
-        case notedStarDay, notedCapDay, notedLateNight, boards, weeksDone, outfit, notify, changed, kept, cases
+        case notedStarDay, notedCapDay, notedLateNight, boards, weeksDone, outfit, notify, changed, kept, cases, guide
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -89,6 +91,7 @@ struct GizmoState: Codable, Equatable {
         changed = (try? c.decodeIfPresent([String: Date].self, forKey: .changed)) ?? [:]
         kept = (try? c.decodeIfPresent(Set<String>.self, forKey: .kept)) ?? []
         cases = (try? c.decodeIfPresent([String: DrillCase].self, forKey: .cases)) ?? [:]
+        guide = (try? c.decodeIfPresent(GizmoGuideState.self, forKey: .guide)) ?? GizmoGuideState()
     }
 }
 
@@ -382,6 +385,68 @@ final class GizmoStore: ObservableObject {
         // Accessories once earned stay earned.
         state.kept = kept.kept
         backfill(history)
+    }
+
+    // MARK: Guiding
+
+    /// `page` just opened: the note Gizmo pops up with there, if any (see `GizmoGuide.open`).
+    func guideOpened(_ page: String, now: Date = Date()) -> GizmoNote? {
+        let page = GizmoGuide.page(page)
+        let facts = GizmoGuide.Facts.current(now: now)
+        let notes = guideNotes(page, facts: facts)
+        var context = GizmoPersonality.Context()
+        context.tokens = today.total
+        let smallTalk = GizmoPersonality.line(for: .pageOpen, mode: mode, context: context, recent: state.guide.said.keys.sorted())?.text
+        let (pop, next) = GizmoGuide.open(page, notes: notes, state: state.guide, mode: mode, smallTalk: smallTalk, now: now)
+        if next != state.guide {
+            state.guide = next
+            saveLater()
+        }
+        return pop
+    }
+
+    /// What Gizmo could say on `page`, without the kinds muted lately.
+    func guideNotes(_ page: String, facts: GizmoGuide.Facts? = nil) -> [GizmoNote] {
+        let facts = facts ?? GizmoGuide.Facts.current()
+        let guide = state.guide
+        guard !guide.mutedPages.contains(GizmoGuide.page(page)) else { return [] }
+        return GizmoGuide.notes(GizmoGuide.page(page), facts).filter { !guide.kindMuted($0.kind, facts.now) }
+    }
+
+    func setPresence(_ presence: GizmoPresence) {
+        if forwarded("presence", presence.rawValue) { return }
+        changeGuide { $0.presence = presence; $0.snoozedUntil = nil }
+    }
+
+    /// One of the guide's buttons: "mutePage" or "unmutePage" (a page id), "snooze" or "unsnooze", "dismiss" (a
+    /// note's kind), "explained" (a figure id) or "tour" (a page id whose tour was taken or turned down).
+    @discardableResult
+    func guide(_ action: String, _ value: String = "", now: Date = Date()) -> Bool {
+        if forwarded(action, value) { return true }
+        switch action {
+        case "mutePage": changeGuide { $0.mutedPages.insert(GizmoGuide.page(value)) }
+        case "unmutePage": changeGuide { $0.mutedPages.remove(GizmoGuide.page(value)) }
+        case "unmuteAll": changeGuide { $0.mutedPages = []; $0.mutedKinds = [:] }
+        case "snooze": changeGuide { $0.snoozedUntil = GizmoGuide.tomorrow(now) }
+        case "unsnooze": changeGuide { $0.snoozedUntil = nil }
+        case "dismiss":
+            let next = GizmoGuide.dismiss(value, state: state.guide, now: now)
+            // A kind going quiet is a choice the other machines should know; a single wave is this machine's.
+            if next.mutedKinds != state.guide.mutedKinds { changeGuide { $0 = next } } else { state.guide = next; saveLater() }
+        case "explained":
+            guard GizmoGlossary.figure(value) != nil else { return false }
+            if state.guide.explained.insert(GizmoGlossary.figure(value)!.id).inserted { saveLater() }
+        case "tour":
+            if state.guide.toursDone.insert(GizmoGuide.page(value)).inserted { saveLater() }
+        default: return false
+        }
+        return true
+    }
+
+    private func changeGuide(_ change: (inout GizmoGuideState) -> Void) {
+        change(&state.guide)
+        state.changed["guide"] = Date()
+        save()
     }
 
     // MARK: Rewards

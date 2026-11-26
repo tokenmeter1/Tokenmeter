@@ -604,9 +604,39 @@ extension TokenmeterService {
                 }
                 gizmo.solveDrill(id, seconds: seconds, pinned: solved["pinned"] as? Bool ?? false)
             case "reset": gizmo.reset()
-            default: return .text("The action is open, close, seen, wear, preset, recalibrate, humor, notify, drill or reset.\n", code: 400)
+            case "presence":
+                guard let presence = GizmoPresence(rawValue: value) else { return .text("Presence is chatty, helpful, quiet or off.\n", code: 400) }
+                gizmo.setPresence(presence)
+            case let action? where gizmo.guide(action, value): break
+            default: return .text("The action is open, close, seen, wear, preset, recalibrate, humor, notify, drill, reset, presence, mutePage, unmutePage, unmuteAll, snooze, unsnooze, dismiss, explained or tour.\n", code: 400)
             }
             return json(GizmoAnswer())
+        }
+        // Gizmo as a guide on every page. A page that opens asks once (`{"page": "monitor"}`): the answer says
+        // whether Gizmo pops up there and with what, and remembers that he did. Clicking him, Quiet's count and
+        // the web viewer read the notes without popping up.
+        endpoint.route("POST", "/gizmo/guide") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let page = request.fields["page"] as? String else { return .text("Send the page that opened: {\"page\": \"monitor\"}.\n", code: 400) }
+            let pop = GizmoStore.shared.guideOpened(page)
+            return json(GuideAnswer(page: page, pop: pop))
+        }
+        endpoint.route("GET", "/gizmo/notes") { request in
+            json(GuideAnswer(page: request.value("page") ?? "monitor", pop: nil))
+        }
+        // Explain mode: what a figure is, and what Gizmo knows about it now (`?figure=monitor.gpu`).
+        endpoint.route("GET", "/gizmo/explain") { request in
+            guard let id = request.value("figure"), let figure = GizmoGlossary.figure(id) else {
+                return .text("No such figure. GET /gizmo/glossary lists them.\n", code: 404)
+            }
+            let notes = GizmoStore.shared.guideNotes(figure.page)
+            return json(GizmoGuide.explain(id, notes: notes))
+        }
+        // Every figure Gizmo explains (`?page=` for one page's), or those matching `?q=` ("where is first token").
+        endpoint.route("GET", "/gizmo/glossary") { request in
+            if let query = request.value("q") { return json(GizmoGlossary.search(query)) }
+            if let page = request.value("page") { return json(GizmoGlossary.figures(on: GizmoGuide.page(page))) }
+            return json(GizmoGlossary.all)
         }
     }
 
@@ -1277,6 +1307,53 @@ extension TokenmeterService {
 
     /// `GET /gizmo`: the Gizmo page, with its sentences already written, since the rewards, missions and voice
     /// are worked out here by the same code as on the Mac. The KDE app draws Gizmo and lays the cards out.
+    /// What a page needs to show Gizmo in its corner: whether he is there at all, what he wears, and what he says.
+    private struct GuideAnswer: Encodable {
+        let page: String
+        /// "chatty", "helpful", "quiet" or "off", and the choices with their explanations for Settings.
+        let presence: String
+        let presences: [Choice]
+        /// Whether he stands on this page: not when Off, not on the Machine Room or his own page.
+        let shown: Bool
+        let muted: Bool
+        let snoozed: Bool
+        /// The note he pops up with, if this was a page opening and he does.
+        let pop: GizmoNote?
+        let notes: [GizmoNote]
+        /// The count on him in Quiet.
+        let badge: Int
+        let stage: Int
+        let mood: String
+        let wearing: [String]
+        /// Whether this page's tour was taken or turned down.
+        let toured: Bool
+
+        struct Choice: Encodable { let id: String, title: String, detail: String }
+
+        @MainActor init(page: String, pop: GizmoNote?) {
+            let gizmo = GizmoStore.shared, guide = gizmo.state.guide, id = GizmoGuide.page(page), now = Date()
+            self.page = id
+            presence = guide.presence.rawValue
+            presences = GizmoPresence.allCases.map { Choice(id: $0.rawValue, title: $0.title, detail: $0.detail) }
+            shown = guide.presence != .off && GizmoGuide.pages.contains(id)
+            muted = guide.mutedPages.contains(id)
+            snoozed = guide.snoozed(now)
+            self.pop = pop
+            notes = gizmo.guideNotes(id)
+            badge = shown ? notes.count : 0
+            stage = gizmo.ledger.stage
+            switch GizmoMood(today: gizmo.today.total, typical: gizmo.typicalDay) {
+            case .asleep, .bored: mood = notes.contains { $0.weight >= 3 } ? "concerned" : "bored"
+            case .content: mood = notes.contains { $0.weight >= 3 } ? "concerned" : "content"
+            case .busy: mood = notes.contains { $0.weight >= 3 } ? "concerned" : "busy"
+            case .concerned: mood = "concerned"
+            case .overwhelmed: mood = "overwhelmed"
+            }
+            wearing = gizmo.outfit.map(\.rawValue)
+            toured = guide.toursDone.contains(id)
+        }
+    }
+
     private struct GizmoAnswer: Encodable {
         struct Award: Encodable {
             let id: String
@@ -1343,6 +1420,13 @@ extension TokenmeterService {
             let notify: Bool
             /// A line per connected machine on whether its Gizmo is in step with this one.
             let sync: [String]
+            /// Gizmo on the pages: how often he speaks up, the choices, and the pages and kinds muted.
+            let presence: String
+            let presences: [Choice]
+            let presenceNote: String
+            let mutedPages: [String]
+            let mutedKinds: Int
+            let snoozed: Bool
         }
 
         // The hero card.
@@ -1524,7 +1608,13 @@ extension TokenmeterService {
                 humors: GizmoPersonality.HumorSetting.allCases.map { Choice(id: $0.rawValue, title: $0.title) },
                 humorNote: "Rotate daily switches between Sarcastic, Wholesome, Unhinged and Corporate parody each day. Gizmo doesn’t repeat any of the last \(GizmoPersonality.memory) lines it said.",
                 notify: gizmo.state.notify,
-                sync: gizmo.syncStatus)
+                sync: gizmo.syncStatus,
+                presence: gizmo.state.guide.presence.rawValue,
+                presences: GizmoPresence.allCases.map { Choice(id: $0.rawValue, title: $0.title) },
+                presenceNote: gizmo.state.guide.presence.detail,
+                mutedPages: gizmo.state.guide.mutedPages.sorted().map { GizmoGuide.title($0) },
+                mutedKinds: gizmo.state.guide.mutedKinds.values.filter { $0 > Date() }.count,
+                snoozed: gizmo.state.guide.snoozed(Date()))
         }
     }
 }

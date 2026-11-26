@@ -404,6 +404,47 @@ private struct LockedRow: View {
 
 // MARK: - Settings
 
+/// "Gizmo on Pages": how often Gizmo speaks up in the corner of the pages, and what was muted.
+struct GizmoPresenceSettings: View {
+    @ObservedObject var gizmo: GizmoStore
+
+    var body: some View {
+        let guide = gizmo.state.guide
+        Section {
+            Picker("Gizmo on Pages", selection: Binding(get: { guide.presence }, set: { gizmo.setPresence($0) })) {
+                ForEach(GizmoPresence.allCases) { Text($0.title).tag($0) }
+            }
+            .accessibilityIdentifier("figure:settings.gizmoPresence")
+            Text(guide.presence.detail).font(.sized(.caption)).foregroundStyle(.secondary)
+            if !muted(guide).isEmpty {
+                HStack {
+                    Text(muted(guide)).font(.sized(.callout))
+                    Spacer()
+                    Button("Unmute All") {
+                        gizmo.guide("unmuteAll")
+                        gizmo.guide("unsnooze")
+                    }
+                }
+            }
+        } header: {
+            Text("Gizmo on Pages")
+        } footer: {
+            Text(Self.footer)
+        }
+    }
+
+    static let footer = "Gizmo stands in the corner of every page except the Machine Room and his own, wearing what you picked in his wardrobe. Press ? on any page, or choose Explain This Page in the command palette, and he explains whatever the pointer rests on. The level, muted pages and tours taken sync with your other machines like the humor does."
+
+    private func muted(_ guide: GizmoGuideState) -> String {
+        var parts: [String] = []
+        if !guide.mutedPages.isEmpty { parts.append("Not on " + guide.mutedPages.sorted().map(GizmoGuide.title).joined(separator: ", ")) }
+        let kinds = guide.mutedKinds.values.filter { $0 > Date() }.count
+        if kinds > 0 { parts.append("\(kinds) \(kinds == 1 ? "kind" : "kinds") of note quiet for a week") }
+        if guide.snoozed(Date()) { parts.append("quiet until tomorrow") }
+        return parts.joined(separator: " · ")
+    }
+}
+
 struct GizmoSettings: View {
     @ObservedObject private var gizmo = GizmoStore.shared
     @State private var confirmingReset = false
@@ -444,6 +485,8 @@ struct GizmoSettings: View {
                 Text("Rotate daily switches between Sarcastic, Wholesome, Unhinged and Corporate parody each day. Gizmo doesn’t repeat any of the last \(GizmoPersonality.memory) lines it said.")
             }
             .id("humor")
+            GizmoPresenceSettings(gizmo: gizmo)
+                .id("gizmoPresence")
             Section {
                 Toggle("Notify Me of Trophies, Levels and Evolutions", isOn: Binding(get: { gizmo.state.notify }, set: { gizmo.setNotify($0) }))
             } footer: {

@@ -860,6 +860,43 @@ Item {
         }
 
         Section {
+            title: "Gizmo on Pages"
+            area: "gizmo"
+            part: "gizmoPresence"
+            shown: page.gizmo !== null && page.gizmo.settings.presence !== undefined
+            note: "Gizmo stands in the corner of every page except the Machine Room and his own, wearing what you picked in his wardrobe. "
+                  + "Press ? on any page (or Explain This Page in the command palette) and he explains whatever the pointer rests on, at every level. "
+                  + "The level, muted pages and tours taken sync with your other machines like the humor does."
+            RowLayout {
+                width: parent.width
+                Label { text: "Gizmo on Pages"; Layout.fillWidth: true }
+                ComboBox {
+                    objectName: "figure:settings.gizmoPresence"
+                    Layout.preferredWidth: 280
+                    model: page.gizmo ? (page.gizmo.settings.presences || []) : []
+                    textRole: "title"; valueRole: "id"
+                    currentIndex: page.gizmo ? indexOfValue(page.gizmo.settings.presence) : -1
+                    onActivated: page.tellGizmo("presence", currentValue)
+                }
+            }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
+                text: page.gizmo ? (page.gizmo.settings.presenceNote || "") : ""
+            }
+            RowLayout {
+                width: parent.width
+                visible: page.gizmo !== null && ((page.gizmo.settings.mutedPages || []).length > 0 || page.gizmo.settings.mutedKinds > 0 || page.gizmo.settings.snoozed)
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                    text: !page.gizmo ? "" : [((page.gizmo.settings.mutedPages || []).length > 0 ? "Not on " + page.gizmo.settings.mutedPages.join(", ") : ""),
+                                             (page.gizmo.settings.mutedKinds > 0 ? page.gizmo.settings.mutedKinds + (page.gizmo.settings.mutedKinds === 1 ? " kind of note" : " kinds of note") + " quiet for a week" : ""),
+                                             (page.gizmo.settings.snoozed ? "quiet until tomorrow" : "")].filter(function (x) { return x !== "" }).join(" · ")
+                }
+                Button { text: "Unmute All"; onClicked: { page.tellGizmo("unmuteAll", ""); page.tellGizmo("unsnooze", "") } }
+            }
+        }
+
+        Section {
             title: "Gizmo on Other Machines"
             area: "gizmo"
             part: "gizmoSync"
