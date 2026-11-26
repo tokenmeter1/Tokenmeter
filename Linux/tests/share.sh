@@ -1,0 +1,69 @@
+#!/bin/sh
+# Share cards, end to end: a service watching a stand-in llama.cpp server answers a card for the machine, the
+# server, the Machine Room and the speed, and none of them holds the machine's name, an address, a port or a
+# folder. Ticked boxes and unticked ones change the card; a viewer can't tick machine names.
+#
+#   Linux/tests/share.sh [path to the tokenmeter binary]
+set -eu
+
+tokenmeter=$(realpath "${1:-.build/release/tokenmeter}")
+here=$(dirname "$(realpath "$0")")
+work=$(mktemp -d)
+pids=
+trap 'for pid in $pids; do kill $pid 2>/dev/null || true; done; wait 2>/dev/null; rm -rf "${work:?}" || true' EXIT
+fail() {
+    echo "FAILED: $1" >&2
+    [ -f "$work/service.log" ] && { echo "--- service" >&2; tail -5 "$work/service.log" >&2; }
+    exit 1
+}
+field() { python3 -c 'import json, sys; d = json.load(sys.stdin); print(('"$1"'))'; }
+url=http://127.0.0.1:7798
+until_is() { # url expression expected what
+    for _ in $(seq 1 40); do
+        got=$(curl -sf -m 5 "$1" | field "$2" 2>/dev/null || true)
+        [ "$got" = "$3" ] && return 0
+        sleep 2
+    done
+    fail "$4 (got: $got)"
+}
+# Nothing private in a card's whole answer: the machine's name, the folder, an address or a port.
+clean() { # url what
+    body=$(curl -sf -m 10 "$1") || fail "$2: no answer"
+    echo "$body" | field 'd["card"]["leaks"]' | grep -qx '\[\]' || fail "$2: the card found its own leaks: $(echo "$body" | field 'd["card"]["leaks"]')"
+    for word in sharebox "$work" 127.0.0.1 localhost 18091; do
+        if echo "$body" | grep -qi -- "$word"; then fail "$2 holds $word"; fi
+    done
+}
+
+python3 "$here/fake_llama.py" 18091 quiet &
+pids="$pids $!"
+mkdir -p "$work/home"
+env HOME="$work/home" XDG_DATA_HOME="$work/home/share" XDG_CONFIG_HOME="$work/home/config" TOKENMETER_NAME=sharebox \
+    "$tokenmeter" serve --port 7798 >"$work/service.log" 2>&1 &
+pids="$pids $!"
+until_is $url/mesh 'len(d["members"])' 1 "the service didn't start"
+curl -sf -m 10 -X POST $url/engines -d '{"kind":"llamacpp","name":"Stand-in","port":18091}' >/dev/null || fail "the stand-in wasn't added"
+until_is $url/status '[s["status"] for s in d["servers"]]' "['online']" "the stand-in isn't online"
+server=$(curl -sf $url/status | field 'd["servers"][0]["id"]')
+
+# Each kind answers, with nothing private in it.
+clean "$url/share/card?kind=machine" "machine card"
+clean "$url/share/card?kind=server&server=$server" "server card"
+clean "$url/share/card?kind=room" "room card"
+clean "$url/share/card?kind=speed&range=all" "speed card"
+curl -sf "$url/share/card?kind=room" | field '"plots" in d["scene"] and "couriers" not in d["scene"]' | grep -qx True \
+    || fail "the room card's scene"
+curl -sf "$url/share/card?kind=server&server=$server" | field 'd["card"]["chips"][0].startswith("llama.cpp")' | grep -qx True \
+    || fail "the server card's engine"
+
+# Boxes: the date and the model name left out, a size picked.
+curl -sf "$url/share/card?kind=server&server=$server&off=date,modelNames&size=square" \
+    | field '(d["card"].get("date"), d["card"]["width"], d["card"]["subject"].startswith("a "))' | grep -qx "(None, 1080, True)" \
+    || fail "unticked date and model name, square size"
+# The machine's own name only when ticked, and then it isn't a leak.
+curl -sf "$url/share/card?kind=machine" | field 'd["card"]["subject"]' | grep -qv sharebox || fail "machine name shown unticked"
+curl -sf "$url/share/card?kind=machine&on=machineNames" | field '(d["card"]["subject"], d["card"]["leaks"])' \
+    | grep -q "sharebox', \[\]" || fail "machine name when ticked"
+# An unknown kind is refused.
+curl -s -o /dev/null -w '%{http_code}' "$url/share/card?kind=selfie" | grep -q 400 || fail "an unknown kind"
+echo "share cards: ok"
