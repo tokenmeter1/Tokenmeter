@@ -79,6 +79,16 @@ Every figure keeps its grade (measured, timed, averaged, calculated, declared, i
 
 A Speed card shows how your own traffic ran, which no one else's machine can repeat. **Standard Run v1** in the Tuning Lab is the same test on anyone's machine: the Lab's full test at its fixed sizes (200 and 8,000 prompt tokens, 64 and 512 written), five repeats of each, then two and four requests at once, to the server you pick. Its card says `standard-v1`, so two cards with it can be set side by side. A run where anything was changed (Quick, a longer prompt, sizes from your traffic, more at once) is an ordinary run and has no Standard Run card. It is the only card that sends requests: the Lab's own made-up ones, to one server, when you press it.
 
+## Comparing with a friend's card
+
+Since 0.8.72 the Tuning Lab (Linux and the Mac) has **Compare With a Card**: pick a friend's Tokenmeter PNG, or drop it anywhere on the Lab. Tokenmeter reads only the card inside it and sets it beside your own card of the same kind, made from your figures now, figure by figure, with how far apart they are ("1.6× slower", "about the same", "can't compare" where one side doesn't have it).
+
+- **Like for like:** two Standard Run v1 cards are comparable, and the comparison says so. Other kinds compare too, but the machines and the work behind them differ, so the comparison says it is rough. A different model is named.
+- **Not verified:** a card is a file anyone can edit, so its figures are what someone says, never checked. Only the card's own fields are read (numbers and short labels, cut short and capped in size); nothing in the file is run or opened, and the apps send the service only the start of the file, where the card sits.
+- **Keep Beside My Runs** keeps the card (the newest 30, in `friend-cards.json`), listed under **Kept beside your runs** to compare again later. Nothing is kept until you press it.
+
+From the command line: `POST /share/compare` with `{"data": "<base64 of the file's first 256 KB>", "keep": true}`, `GET /share/friends` (and `?id=` to compare a kept card again), `DELETE /share/friends?id=`. Only programs on the same machine may send or keep one.
+
 ## What a card never holds
 
 There is no box for these:

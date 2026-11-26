@@ -61,7 +61,35 @@ Flickable {
     readonly property var runs: lab ? lab.runs || [] : []
     readonly property var progress: lab ? lab.progress || null : null
 
+    // A friend's card beside yours (`POST /share/compare`): picked, dropped on the page, or kept before.
+    readonly property var cardHelper: typeof sharePicture !== "undefined" ? sharePicture : null
+    property var friend: null
+    property string friendData: ""
+    property string friendError: ""
+    property var friends: []
+    function loadFriends() { backend.get("/share/friends", function (answer) { page.friends = answer.cards || [] }) }
+    function compareCard(data, keep) {
+        if (!data) return
+        friendError = ""
+        backend.send("POST", "/share/compare", { data: data, keep: keep }, function (problem, answer) {
+            page.friendError = problem
+            if (!problem && answer) { page.friend = answer; page.friendData = data; if (keep) page.loadFriends() }
+        })
+    }
+    function openKept(id) {
+        friendError = ""
+        backend.get("/share/friends?id=" + encodeURIComponent(id), function (answer) { page.friend = answer; page.friendData = "" })
+    }
+    function removeKept(id) {
+        backend.send("DELETE", "/share/friends?id=" + encodeURIComponent(id), "", function () {
+            if (page.friend && page.friend.kept === id) page.friend = null
+            page.loadFriends()
+        })
+    }
+    readonly property var differenceTint: ({ better: tones.green, worse: tones.amber })
+
     function load() {
+        loadFriends()
         backend.get("/lab?machine=" + encodeURIComponent(backend.machineScope), function (answer) {
             page.lab = answer
             var ids = (answer.runs || []).map(function (run) { return run.id })
@@ -193,6 +221,13 @@ Flickable {
     clip: true
     ScrollBar.vertical: ScrollBar {}
     readonly property real columnWidth: Math.min(1100, width - 48)
+
+    // A Tokenmeter PNG or page dropped anywhere on the Lab is set beside yours.
+    DropArea {
+        width: page.width; height: Math.max(page.height, page.contentHeight)
+        enabled: page.cardHelper !== null
+        onDropped: function (drop) { if (drop.hasUrls) page.compareCard(page.cardHelper.readCard(drop.urls[0].toString()), false) }
+    }
 
     ColumnLayout {
         id: column
@@ -500,6 +535,97 @@ Flickable {
                                 onClicked: page.remove(modelData.id)
                                 ToolTip.visible: hovered; ToolTip.text: "Delete this run"
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // A friend's card beside yours. Their figures are a file anyone can edit, so they are never verified.
+        Card {
+            Layout.fillWidth: true
+            visible: !page.progress
+            ColumnLayout {
+                width: parent.width; spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: "Compare With a Card"; font.bold: true; Layout.fillWidth: true }
+                    Button {
+                        text: "Compare With a Card…"; font.pixelSize: Look.px(12); visible: page.cardHelper !== null
+                        onClicked: page.compareCard(page.cardHelper.pickCard(), false)
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.6)
+                    visible: page.friend === null
+                    text: "Drop a friend's Tokenmeter PNG or page on the Tuning Lab, or pick one. Tokenmeter reads only the figures inside it and sets them beside yours; a Standard Run v1 card beside your own Standard Run compares like for like."
+                }
+                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: page.tones.red; text: page.friendError; visible: text !== "" }
+                ColumnLayout {
+                    id: friendView
+                    Layout.fillWidth: true; spacing: 6
+                    visible: page.friend !== null
+                    readonly property var result: page.friend ? page.friend.comparison : null
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: friendView.result ? friendView.result.title : ""; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Label {
+                            text: friendView.result ? friendView.result.verdict : ""; font.pixelSize: Look.px(12)
+                            color: friendView.result && friendView.result.comparable ? page.tones.green : page.tones.amber
+                            Layout.maximumWidth: column.width * 0.55; elide: Text.ElideRight
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 12
+                        Label { text: "Test"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.preferredWidth: column.width * 0.28 }
+                        Label { text: friendView.result ? friendView.result.mine : ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); elide: Text.ElideRight; Layout.preferredWidth: column.width * 0.24 }
+                        Label { text: friendView.result ? friendView.result.theirs : ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); elide: Text.ElideRight; Layout.preferredWidth: column.width * 0.24 }
+                        Label { text: "Difference"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
+                    }
+                    Repeater {
+                        model: page.friend ? page.friend.comparison.rows : []
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 12
+                            Label { text: modelData.label; font.pixelSize: Look.px(12); elide: Text.ElideRight; Layout.preferredWidth: column.width * 0.28 }
+                            Label { text: modelData.mine; font.pixelSize: Look.px(12); elide: Text.ElideRight; Layout.preferredWidth: column.width * 0.24 }
+                            Label { text: modelData.theirs; font.pixelSize: Look.px(12); elide: Text.ElideRight; Layout.preferredWidth: column.width * 0.24 }
+                            Label {
+                                text: modelData.difference; font.pixelSize: Look.px(12); Layout.fillWidth: true; horizontalAlignment: Text.AlignRight
+                                color: page.differenceTint[modelData.tone] || palette.text; opacity: modelData.tone === "none" ? 0.5 : 1
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: page.friend ? page.friend.comparison.notes : []
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.7); text: modelData }
+                    }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); textFormat: Text.StyledText
+                        text: "<b><font color='" + page.tones.amber + "'>Not verified:</font></b> a card is a file anyone can edit, so treat its figures as what someone says. Nothing from it is kept unless you press Keep Beside My Runs."
+                    }
+                    RowLayout {
+                        Button {
+                            text: "Keep Beside My Runs"; highlighted: true; font.pixelSize: Look.px(12)
+                            visible: page.friend !== null && !page.friend.kept && page.friendData !== ""
+                            onClicked: page.compareCard(page.friendData, true)
+                        }
+                        Button { text: "Close"; font.pixelSize: Look.px(12); onClicked: { page.friend = null; page.friendData = "" } }
+                    }
+                }
+                Label { text: "Kept beside your runs"; font.pixelSize: Look.px(11); opacity: Look.dim(0.55); visible: page.friends.length > 0; topPadding: 4 }
+                Repeater {
+                    model: page.friends
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 10
+                        Label {
+                            Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(12)
+                            text: [modelData.title, modelData.subject].concat(modelData.chips || []).filter(function (part) { return part }).join(" · ")
+                        }
+                        Label { text: modelData.date || ""; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                        Button { text: "Compare"; font.pixelSize: Look.px(12); onClicked: page.openKept(modelData.id) }
+                        ToolButton {
+                            text: "✕"; font.pixelSize: Look.px(11); opacity: 0.6; onClicked: page.removeKept(modelData.id)
+                            ToolTip.visible: hovered; ToolTip.text: "Stop keeping this card"
                         }
                     }
                 }
