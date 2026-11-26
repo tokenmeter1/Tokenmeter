@@ -80,6 +80,10 @@ extension Tests {
         expect(nothing([], asked: 2, answered: 0).contains("none of the 2 other machines answered"), "nobody answered")
         expect(nothing([], release: "0.8.40").contains("latest release is 0.8.40") && nothing([]).contains("couldn't be read"), "the releases")
 
+        equal(AppVersions.serviceText(running: "0.8.56", installed: "0.8.56"), "version 0.8.56", "the service answering")
+        equal(AppVersions.serviceText(running: nil, installed: "0.8.56"), "version 0.8.56, not answering", "installed, not answering")
+        equal(AppVersions.serviceText(running: nil, installed: nil), "not installed", "none")
+        expect(AppVersions.serviceText(running: "0.8.55", installed: "0.8.56").contains("0.8.56 installed"), "a later one waiting for a restart")
         equal(AppVersions.label(app: "0.8.1", service: "0.8.53"), "App 0.8.1 · Service 0.8.53", "the sidebar names both when they differ")
         expect(AppVersions.explanation(app: "0.8.1", service: "0.8.53").contains("Install Tokenmeter.app 0.8.53"), "a later service: install the app")
         expect(AppVersions.explanation(app: "0.8.53", service: "0.8.1").contains("Restart the service"), "an earlier service: restart it")
