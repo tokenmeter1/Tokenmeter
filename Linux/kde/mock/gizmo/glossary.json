@@ -182,6 +182,13 @@
     "what" : "The last alerts: how loud each was, which machine it was about, and where it went or why it didn't."
   },
   {
+    "id" : "insights.targets",
+    "keywords" : "targets slo error budget burn rate objective ttft tok\/s uptime",
+    "page" : "insights",
+    "title" : "Targets",
+    "what" : "What you declared good for a model, such as first token under 2 s for 95% of requests, with its error budget left and how fast it burns. Alerts when it burns too fast."
+  },
+  {
     "id" : "insights.visibility",
     "keywords" : "visibility telemetry blind spots",
     "page" : "insights",

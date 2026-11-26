@@ -77,6 +77,7 @@ enum GizmoGlossary {
         add("insights.forecasts", "Forecasts", "Where a figure ends up if the trend continues, with a range and how it will be scored.", "forecast predict trend deadline memory disk")
         add("insights.history", "History", "What was found and what changed, day by day.", "history changes timeline log")
         add("insights.alerts", "Alerts", "The last alerts: how loud each was, which machine it was about, and where it went or why it didn't.", "alerts notifications sent held rate limit email webhook pushover gotify ntfy")
+        add("insights.targets", "Targets", "What you declared good for a model, such as first token under 2 s for 95% of requests, with its error budget left and how fast it burns. Alerts when it burns too fast.", "targets slo error budget burn rate objective ttft tok/s uptime")
         add("insights.visibility", "Visibility", "What Tokenmeter can and can't see on each server, and what would let it see more.", "visibility telemetry blind spots")
         add("insights.sensitivity", "Sensitivity", "How far from normal something must move before it is flagged.", "sensitivity conservative aggressive threshold")
         // Usage

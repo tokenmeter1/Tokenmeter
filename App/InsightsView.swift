@@ -6,13 +6,14 @@ import SwiftUI
 /// models loaded for the first time, machines that stopped answering). Insights notice; the Doctor investigates.
 struct InsightsView: View {
     enum Tab: String, CaseIterable, Identifiable {
-        case overview, anomalies, forecasts, history, visibility
+        case overview, anomalies, forecasts, targets, history, visibility
         var id: String { rawValue }
         var title: String {
             switch self {
             case .overview: return "Overview"
             case .anomalies: return "Anomalies"
             case .forecasts: return "Forecasts"
+            case .targets: return "Targets"
             case .history: return "History"
             case .visibility: return "Visibility"
             }
@@ -37,7 +38,7 @@ struct InsightsView: View {
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
                 // Gizmo points at a tab when its content isn't showing.
                 .gizmoFigure("insights.anomalies").gizmoFigure("insights.forecasts")
-                .gizmoFigure("insights.history").gizmoFigure("insights.visibility")
+                .gizmoFigure("insights.history").gizmoFigure("insights.visibility").gizmoFigure("insights.targets")
                 Spacer(minLength: 0)
                 Picker("Sensitivity", selection: $sensitivity) {
                     ForEach(InsightSensitivity.allCases) { Text($0.label).tag($0) }
@@ -52,6 +53,7 @@ struct InsightsView: View {
                     case .overview: overview(report)
                     case .anomalies: anomalies(report)
                     case .forecasts: forecastsTab(report.forecasts)
+                    case .targets: TargetsTab()
                     case .history: historyTab()
                     case .visibility: visibilityTab()
                     }

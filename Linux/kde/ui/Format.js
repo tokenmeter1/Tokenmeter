@@ -25,6 +25,9 @@ function fixed(value, digits) {
 
 function has(value) { return value !== undefined && value !== null }
 
+// A burn rate: "2.4×", "16×", or a dash when there is none.
+function burn(value) { return has(value) ? (value >= 10 ? value.toFixed(0) : value.toFixed(1)) + "×" : "–" }
+
 // "3h 12m" since a Unix time in seconds.
 function uptime(startedAt) {
     if (!has(startedAt)) return "—"

@@ -360,6 +360,79 @@ enum TargetJudge {
         return MonitorAlert(id: "target:\(target.id)", title: title, body: body, severity: severity, machine: machine)
     }
 
+    /// Check Against Last Week: the target replayed over each of the last `days` days of logged requests (or
+    /// uptime), before it is saved. Only reads the log.
+    struct Replay: Codable, Equatable, Sendable {
+        struct Day: Codable, Equatable, Sendable {
+            /// The day's start, in seconds since 1970 (this machine's midnight).
+            var day: Double
+            var judged: Int
+            var met: Int
+            /// Whether the day met the target; nil with nothing to judge.
+            var ok: Bool?
+        }
+        var days: [Day]
+        /// The hour with the most misses, and how many of how many missed.
+        var worstHour: Double?
+        var worstMissed: Int
+        var worstOf: Int
+        var sentence: String
+    }
+
+    static func replay(_ target: ServiceTarget, rows: [LoggedRequest], uptime: UptimeRuns?, now: Date, days count: Int = 7,
+                       calendar: Calendar = .current) -> Replay {
+        let today = calendar.startOfDay(for: now)
+        var days: [Replay.Day] = []
+        var hours: [Double: (missed: Int, of: Int)] = [:]
+        for back in stride(from: count - 1, through: 0, by: -1) {
+            guard let start = calendar.date(byAdding: .day, value: -back, to: today),
+                  let end = calendar.date(byAdding: .day, value: 1, to: start) else { continue }
+            let from = start.timeIntervalSince1970, to = min(end, now).timeIntervalSince1970
+            var judged = 0, met = 0
+            if target.figure == .up {
+                let part = (uptime ?? UptimeRuns()).seconds(from: from, to: to)
+                judged = Int(part.watched / 60)
+                met = Int(part.up / 60)
+                for run in (uptime?.runs ?? []) where !run.up && run.to > from && run.from < to {
+                    let hour = floor(run.from / 3600) * 3600
+                    hours[hour, default: (0, 60)].missed += Int(((min(run.to, to) - max(run.from, from)) / 60).rounded())
+                }
+            } else {
+                for row in rows where row.time >= from && row.time < to && inScope(row, target) && judgeable(row) {
+                    guard let value = value(row, target.figure) else { continue }
+                    judged += 1
+                    let good = meets(value, target)
+                    if good { met += 1 }
+                    let hour = floor(row.time / 3600) * 3600
+                    hours[hour, default: (0, 0)].of += 1
+                    if !good { hours[hour, default: (0, 0)].missed += 1 }
+                }
+            }
+            let ok: Bool? = judged == 0 ? nil : Double(met) / Double(judged) >= target.percent / 100
+            days.append(Replay.Day(day: from, judged: judged, met: met, ok: ok))
+        }
+        let worst = hours.filter { $0.value.missed > 0 }.max { ($0.value.missed, $1.key) < ($1.value.missed, $0.key) }
+        let judgedDays = days.filter { $0.ok != nil }
+        var sentence: String
+        if judgedDays.isEmpty {
+            sentence = "Nothing in the last \(count) days to check it against."
+        } else {
+            let good = judgedDays.filter { $0.ok == true }.count
+            sentence = "Would have met it on \(good) of \(judgedDays.count) day\(judgedDays.count == 1 ? "" : "s") with " + (target.figure == .up ? "watching" : "requests")
+            if let worst {
+                let format = DateFormatter()
+                format.calendar = calendar
+                format.timeZone = calendar.timeZone
+                format.locale = Locale(identifier: "en_US_POSIX")
+                format.dateFormat = "EEEE HH:00"
+                let what = target.figure == .up ? "down \(worst.value.missed) min" : "\(worst.value.missed) of \(worst.value.of) missed"
+                sentence += "; missed most on \(format.string(from: Date(timeIntervalSince1970: worst.key))) (\(what))"
+            }
+            sentence += "."
+        }
+        return Replay(days: days, worstHour: worst?.key, worstMissed: worst?.value.missed ?? 0, worstOf: worst?.value.of ?? 0, sentence: sentence)
+    }
+
     /// Start From Normal: the 95th percentile of what the requests had over the window, plus 25% (minus, for a
     /// speed), rounded to a number one would write; nil with fewer than `fewest` requests.
     static func suggestion(_ figure: ServiceTarget.Figure, server: String, model: String?, rows: [LoggedRequest], now: Date, days: Double = 7) -> Double? {

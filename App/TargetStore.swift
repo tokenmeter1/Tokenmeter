@@ -86,6 +86,13 @@ final class TargetStore {
         return nil
     }
 
+    /// Check Against Last Week: the target as it would be added, replayed over the last 7 days. Changes nothing.
+    func check(_ input: ServiceTarget.Input, now: Date = Date()) -> Result<TargetJudge.Replay, TargetProblem> {
+        ServiceTarget.make(input, id: "check", now: now).map { target in
+            TargetJudge.replay(target, rows: RequestLogStore.shared.rows, uptime: uptime[target.server], now: now)
+        }
+    }
+
     /// Called every few seconds by the alerts' loop: notes which servers answer, and judges the targets once a minute.
     func tick(now: Date = Date()) {
         if now.timeIntervalSince(noted) >= Self.noteEvery {
@@ -172,5 +179,79 @@ final class TargetStore {
             }
         }
         return lines.joined(separator: "\n") + "\n"
+    }
+}
+
+/// The targets as `GET /targets` answers them, for the apps and the web dashboard: each with its sentence and how it
+/// stands, and the servers here a target can be about.
+struct TargetsAnswer: Codable, Equatable {
+    /// One target: what it is, its sentence, and how it stands.
+    struct Row: Codable, Equatable, Identifiable {
+        let target: ServiceTarget
+        let sentence: String
+        let scope: String
+        let status: TargetStatus?
+        let text: String
+        var id: String { target.id }
+
+        @MainActor init(_ target: ServiceTarget) {
+            self.target = target
+            sentence = target.sentence
+            scope = target.scope
+            status = TargetStore.shared.statuses[target.id]
+            text = status?.text(target) ?? "Not judged yet."
+        }
+
+        enum Keys: String, CodingKey { case sentence, scope, status, text }
+
+        init(from decoder: Decoder) throws {
+            target = try ServiceTarget(from: decoder)
+            let container = try decoder.container(keyedBy: Keys.self)
+            sentence = try container.decode(String.self, forKey: .sentence)
+            scope = try container.decode(String.self, forKey: .scope)
+            status = try container.decodeIfPresent(TargetStatus.self, forKey: .status)
+            text = try container.decode(String.self, forKey: .text)
+        }
+
+        func encode(to encoder: Encoder) throws {
+            try target.encode(to: encoder)
+            var container = encoder.container(keyedBy: Keys.self)
+            try container.encode(sentence, forKey: .sentence)
+            try container.encode(scope, forKey: .scope)
+            try container.encodeIfPresent(status, forKey: .status)
+            try container.encode(text, forKey: .text)
+        }
+    }
+
+    /// A server here, as the request log names it, with the models seen on it.
+    struct Server: Codable, Equatable { let server: String; let models: [String] }
+
+    let machine: String
+    let targets: [Row]
+    let servers: [Server]
+
+    @MainActor init() {
+        machine = StatusReport.machineName
+        targets = TargetStore.shared.targets.map(Row.init)
+        var models: [String: Set<String>] = [:]
+        let since = Date().timeIntervalSince1970 - 7 * 86_400
+        for row in RequestLogStore.shared.rows where row.time >= since { models[row.server, default: []].insert(row.model) }
+        for server in EngineMonitor.shared.servers where server.machine == nil {
+            models[UsageStore.serverKey(host: server.host, port: server.port), default: []].formUnion(server.model.isEmpty ? [] : [server.model])
+        }
+        servers = models.keys.sorted().map { Server(server: $0, models: models[$0, default: []].sorted()) }
+    }
+
+    /// Start From Normal (`GET /targets/normal`): the value the last 7 days' requests suggest, and why.
+    struct Normal: Codable, Equatable {
+        let value: Double?
+        let why: String
+
+        @MainActor init(_ figure: ServiceTarget.Figure, server: String, model: String?) {
+            value = TargetJudge.suggestion(figure, server: server, model: model, rows: RequestLogStore.shared.rows, now: Date())
+            why = value == nil
+                ? "Fewer than \(TargetJudge.fewest) requests with their own \(figure.title.lowercased()) in the last 7 days, so there is no normal to start from."
+                : figure == .writeSpeed ? "The slowest 5% of the last 7 days' requests, less 25%." : "The slowest 5% of the last 7 days' requests, plus 25%."
+        }
     }
 }

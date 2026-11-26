@@ -45,6 +45,11 @@ targets add up --server localhost:18095 | grep -q "Server answering 99.5% of the
 targets | grep -q "Nothing to judge yet" || fail "a target with no requests isn't green"
 targets normal first-token --server localhost:18095 --model test-model-q4 | grep -q "Fewer than 20 requests" || fail "Start From Normal with too few"
 
+curl -sf -X POST $tm/targets/check -d '{"server":"localhost:18095","model":"test-model-q4","figure":"firstToken","threshold":2,"percent":95}' \
+    | field 'd["sentence"]' | grep -q "Nothing in the last 7 days" || fail "Check Against Last Week with nothing"
+curl -s -X POST $tm/targets/check -d '{"server":"localhost:18095","figure":"firstToken","percent":95}' | grep -q "seconds" || fail "Check Against Last Week took a time with no seconds"
+curl -sf $tm/targets | field 'len(d["targets"])' | grep -qx 2 || fail "Check Against Last Week added a target"
+
 # The server answering is noted, and judged within a minute; the Grafana lines follow.
 until_is $tm/targets '[t["status"]["state"] for t in d["targets"] if t["figure"] == "up"]' "['tooFew']" "uptime wasn't noted" 100
 curl -sf $tm/metrics | grep -q 'tokenmeter_target_burn_rate{target=".*",server="localhost:18095",model="",figure="up",window="5m"} 0' || fail "/metrics burn rate"
