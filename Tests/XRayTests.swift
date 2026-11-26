@@ -233,5 +233,20 @@ extension Tests {
         expect(list.sessions.allSatisfy { $0.energyWh != nil }, "each with its energy")
         expect(took < 2, "the list of 4,000 replies takes \(String(format: "%.2f", took)) s")
         print("xRayPowerSpeed: list of 4,000 replies in \(String(format: "%.3f", took)) s")
+
+        // Told again: the sessions that ended are kept, only the last (still going) is told anew.
+        let again = Date()
+        let second = XRay.list(replies: replies, rows: [], days: 1, now: now, power: { _ in (power, "studio") })
+        let tookAgain = Date().timeIntervalSince(again)
+        equal(second.sessions.map(\.energyWh), list.sessions.map(\.energyWh), "the kept stories tell the same")
+        expect(tookAgain < took / 3, "told again from the kept stories in \(String(format: "%.3f", tookAgain)) s")
+        print("xRayPowerSpeed: told again in \(String(format: "%.3f", tookAgain)) s")
+        // A session that gained a reply is told anew.
+        var more = replies
+        more.insert(SavedReply(time: now.addingTimeInterval(-86_000 + 30).timeIntervalSince1970, agent: "pi", session: "s0", project: "/p",
+                               server: "localhost:8000", model: "qwen3", prompt: 50_000, cached: 0, output: 300, durationMs: 4000,
+                               ttftMs: 900, stop: "toolUse"), at: 2)
+        let changed = XRay.list(replies: more, rows: [], days: 1, now: now, power: { _ in (power, "studio") })
+        expect(changed.sessions.map(\.calls).contains(101), "a session with a new reply is told again")
     }
 }
