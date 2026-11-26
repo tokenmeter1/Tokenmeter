@@ -41,6 +41,9 @@ enum ServicePackage {
         var arch: String
         /// The SHA-256 of the `tokenmeter` program, in hex.
         var sha256: String
+        /// On a Mac, the SHA-256 of the program of the Tokenmeter.app the package carries beside the service
+        /// (`MacAppUpdate`); nil when it carries none.
+        var app: String? = nil
 
         var platform: String { os + "-" + arch }
     }

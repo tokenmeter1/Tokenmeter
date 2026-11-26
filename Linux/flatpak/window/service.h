@@ -37,6 +37,9 @@ public:
     Q_INVOKABLE QString portHolder(int port) const;
     // Reads again how the service is set up (after it was installed or removed while the window is open).
     Q_INVOKABLE void reload();
+    // Closes this window and opens it again from the program and pages on disk now: after an update, so the window
+    // is the installed version. The tray icon, a separate process, stays.
+    Q_INVOKABLE void restartWindow();
 
 signals:
     void changed();

@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import "../ui"
 import "../ui/Format.js" as Format
 import "../ui/Look"
+import "AppVersion.js" as AppVersion
 
 // The Tokenmeter window: a sidebar of pages and saved engines, like the Mac app's. It shows what the tokenmeter
 // service reports, so the service must be running (see Linux/README.md).
@@ -461,16 +462,36 @@ ApplicationWindow {
                         }
                     }
                 }
-                // The version the service reports (StatusReport.releaseVersion, the same one Settings shows), and
-                // beside it the search glass that opens the command palette (Ctrl K).
+                // The window's own version (AppVersion.js, read when it opened). When the service runs another one
+                // (an update replaced it, or install.sh ran while this window was open), both show in amber, and
+                // a click opens the window again as the installed version. Beside it, the search glass that opens
+                // the command palette (Ctrl K).
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: 14; Layout.rightMargin: 10; Layout.bottomMargin: 8; Layout.topMargin: -8
                     spacing: 6
                     Label {
+                        id: versionLabel
+                        readonly property string service: backend.snapshot && backend.snapshot.version ? backend.snapshot.version : ""
+                        readonly property bool differs: service !== "" && service !== AppVersion.version
                         Layout.fillWidth: true
-                        font.pixelSize: Look.px(10); color: window.room.muted
-                        text: backend.snapshot && backend.snapshot.version ? "Tokenmeter " + backend.snapshot.version : ""
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Look.px(10)
+                        color: differs ? Format.tones(palette.window).amber : window.room.muted
+                        text: differs ? "Window " + AppVersion.version + " · Service " + service : "Tokenmeter " + AppVersion.version
+                        ToolTip.visible: differs && versionArea.containsMouse
+                        ToolTip.delay: 300
+                        ToolTip.text: window.control && window.control.restartWindow
+                            ? "This window is an earlier or other version than the service.\nClick to open it again as the installed version."
+                            : "This window is an earlier or other version than the service.\nClose Tokenmeter and open it again to use the installed version."
+                        MouseArea {
+                            id: versionArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: versionLabel.differs
+                            cursorShape: versionLabel.differs && window.control && window.control.restartWindow ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: if (window.control && window.control.restartWindow) window.control.restartWindow()
+                        }
                     }
                     ToolButton {
                         id: searchGlass

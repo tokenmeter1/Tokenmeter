@@ -161,7 +161,16 @@ final class MeshInstall {
         guard let program = ownProgram, let tar = tarPath else { return nil }
         // Made again when the program is newer than the package (a rebuilt service of the same version).
         func changed(_ path: String) -> Date { ((try? files.attributesOfItem(atPath: path))?[.modificationDate] as? Date) ?? .distantPast }
-        if files.fileExists(atPath: archive.path), changed(archive.path) >= changed(program) { return archive }
+        #if os(macOS)
+        // This Mac's Tokenmeter.app goes along when it is of the same version, so a Mac that takes the package
+        // gets its window updated too (`MacAppUpdate`).
+        let app = MacAppUpdate.installed().flatMap { $0.version == StatusReport.appVersion ? $0.path : nil }
+        let appChanged = app.map { changed($0 + "/" + MacAppUpdate.executable) } ?? .distantPast
+        #else
+        let app: String? = nil
+        let appChanged = Date.distantPast
+        #endif
+        if files.fileExists(atPath: archive.path), changed(archive.path) >= max(changed(program), appChanged) { return archive }
         let stage = madeFolder.appendingPathComponent(name)
         do {
             try? files.removeItem(at: stage)
@@ -176,8 +185,16 @@ final class MeshInstall {
             #endif
             try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stage.appendingPathComponent("install.sh").path)
             try (StatusReport.appVersion + "\n").write(to: stage.appendingPathComponent("version"), atomically: true, encoding: .utf8)
-            let manifest = ServicePackage.Manifest(name: "tokenmeter-service", version: StatusReport.appVersion, os: ServicePackage.os,
+            var manifest = ServicePackage.Manifest(name: "tokenmeter-service", version: StatusReport.appVersion, os: ServicePackage.os,
                                                    arch: ServicePackage.arch, sha256: checksum(program))
+            if let app {
+                let copy = stage.appendingPathComponent(MacAppUpdate.bundleName).path
+                if let copied = try? Kapitsa.runSync("/usr/bin/ditto", [app, copy], timeout: 120), copied.code == 0 {
+                    manifest.app = checksum(copy + "/" + MacAppUpdate.executable)
+                } else {
+                    try? files.removeItem(atPath: copy)
+                }
+            }
             try JSONEncoder().encode(manifest).write(to: stage.appendingPathComponent("manifest.json"))
             let packed = try Kapitsa.runSync(tar, ["-C", madeFolder.path, "-czf", archive.path, name], timeout: 120)
             try? files.removeItem(at: stage)

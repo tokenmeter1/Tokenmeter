@@ -7,7 +7,7 @@
 # Needs flatpak and flatpak-builder; the KDE runtime and SDK are fetched from Flathub.
 set -eu
 project_dir=$(cd "$(dirname "$0")/.." && pwd)
-version=${APP_VERSION:-0.8.55}
+version=${APP_VERSION:-0.8.56}
 arch=$(uname -m)
 id=io.github.tokenmeter1.tokenmeter
 name="Tokenmeter-$version-linux-$arch"
@@ -25,6 +25,7 @@ sed "s/@VERSION@/$version/" Linux/flatpak/tokenmeter-app > "$stage/tokenmeter-ap
 sed -e "s/@VERSION@/$version/" -e "s/@DATE@/$(date -u +%Y-%m-%d)/" Linux/flatpak/$id.metainfo.xml > "$stage/$id.metainfo.xml"
 cp -R Linux/kde "$stage/kde"
 rm -rf "$stage/kde/mock"
+printf '.pragma library\nvar version = "%s"\n' "$version" > "$stage/kde/app/AppVersion.js"
 
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak-builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse \

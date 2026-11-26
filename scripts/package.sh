@@ -16,7 +16,7 @@ set -euo pipefail
 project_dir=${0:A:h:h}
 app="$project_dir/Tokenmeter.app"
 dist="$project_dir/dist"
-export APP_VERSION=${APP_VERSION:-0.8.55}
+export APP_VERSION=${APP_VERSION:-0.8.56}
 identity=${SIGN_IDENTITY:-}
 profile=${NOTARY_PROFILE:-}
 
@@ -45,8 +45,9 @@ if [[ -n "$profile" ]]; then
   rm -f "$zip"
 fi
 
-# The service package, from the app's own copy: the same file, for a Mac without the app and for updates.
-TOKENMETER_BINARY="$app/Contents/MacOS/tokenmeter-service" SIGN_IDENTITY="$identity" "$project_dir/scripts/package-service.sh"
+# The service package, from the app's own copy and carrying the app: for a Mac without the app, and for updates
+# through the mesh, which replace the service and Tokenmeter.app.
+TOKENMETER_BINARY="$app/Contents/MacOS/tokenmeter-service" TOKENMETER_APP="$app" SIGN_IDENTITY="$identity" "$project_dir/scripts/package-service.sh"
 
 dmg="$dist/Tokenmeter-$APP_VERSION.dmg"
 staging=$(/usr/bin/mktemp -d)

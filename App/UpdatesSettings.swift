@@ -90,7 +90,7 @@ struct UpdatesSettings: View {
         } header: {
             Text("Updates")
         } footer: {
-            Text("These three settings are the mesh's: changed here, they reach every machine, and with Install It each machine installs a later version when it finds one. Besides where you say, a machine always asks the others of the mesh, so one without a way out gets its update from one that has it. Your own builds and downloaded service packages go in \(updates?.folder ?? "~/.tokenmeter/updates"). Updating replaces the background service; Tokenmeter.app itself is updated with its own download.")
+            Text("These three settings are the mesh's: changed here, they reach every machine, and with Install It each machine installs a later version when it finds one. Besides where you say, a machine always asks the others of the mesh, so one without a way out gets its update from one that has it. Your own builds and downloaded service packages go in \(updates?.folder ?? "~/.tokenmeter/updates"). Updating replaces the background service, and Tokenmeter.app too when the package carries it (scripts/package.sh packs it in); the window then opens again as the new version.")
         }
         // Read again every few seconds while Settings shows, for the service starting again and the other machines.
         .task {
