@@ -201,10 +201,10 @@ struct GeneralSettings: View {
                 }))
                 .disabled(MacService.installedVersion == nil || FileManager.default.fileExists(atPath: MacService.systemPlist))
                 LabeledContent("Now", value: client.connected ? "Running" : "Not answering")
-                LabeledContent("Installed", value: MacService.installedVersion.map { $0.isEmpty ? "version unknown" : "version " + $0 } ?? "not installed")
-                if let installed = MacService.installedVersion, !installed.isEmpty, installed != StatusReport.appVersion {
-                    LabeledContent("This Window", value: "Tokenmeter.app version " + StatusReport.appVersion)
-                    Text(AppVersions.explanation(app: StatusReport.appVersion, service: installed))
+                LabeledContent("App", value: "version " + StatusReport.appVersion)
+                LabeledContent("Service", value: AppVersions.serviceText(running: client.serviceVersion, installed: MacService.installedVersion))
+                if let service = client.serviceVersion ?? MacService.installedVersion, !service.isEmpty, service != StatusReport.appVersion {
+                    Text(AppVersions.explanation(app: StatusReport.appVersion, service: service))
                         .font(.callout).foregroundStyle(Tone.amber)
                 }
                 Button("Restart the Service") {
@@ -509,6 +509,7 @@ struct PortProblemRow: View {
 }
 
 struct AboutSettings: View {
+    @ObservedObject private var client = ServiceClient.shared
     /// What Tokenmeter itself costs this Mac, read when the tab opens and every ten seconds after.
     @State private var footprint: Footprint?
 
@@ -520,7 +521,8 @@ struct AboutSettings: View {
 
     var body: some View {
         Form {
-            LabeledContent("Tokenmeter", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))").id("about")
+            LabeledContent("App", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))").id("about")
+            LabeledContent("Service", value: AppVersions.serviceText(running: client.serviceVersion, installed: MacService.installedVersion))
             LabeledContent("Its Own Footprint", value: footprintText).id("footprint")
             if let footprint, let slowest = footprint.slowestRefreshMs {
                 LabeledContent("Slowest Refresh, Last 5 Minutes",
