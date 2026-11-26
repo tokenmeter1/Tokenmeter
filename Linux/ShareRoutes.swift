@@ -86,6 +86,41 @@ extension TokenmeterService {
                 ? ShareCards.usage(ownAnswer("/usage", query: machine) ?? [:], range: range, report: report, options: options, now: now, names: names)
                 : ShareCards.cloud(ownAnswer("/costs", query: "range=\(range)&\(machine)") ?? [:], range: range, report: report,
                                    options: options, now: now, names: names)
+        case .doctor:
+            // The machine's findings: "here" (the default) or a connected machine's address; one by id, else the
+            // most serious.
+            let address = request.value("machine") ?? "here"
+            var report = status
+            var shown: String? = status["host"] as? String
+            if address != "here" {
+                let entry = (machines?["machines"] as? [[String: Any]] ?? []).first { ($0["address"] as? String) == address }
+                guard let found = entry?["report"] as? [String: Any] else { return .text("No report from that machine yet.\n", code: 404) }
+                report = found
+                shown = (entry?["name"] as? String) ?? (found["host"] as? String)
+            }
+            let findings = report["doctor"] as? [[String: Any]] ?? []
+            guard let finding = findings.first(where: { ($0["id"] as? String) == request.value("finding") })
+                    ?? findings.max(by: { ($0["severity"] as? Int ?? 0) < ($1["severity"] as? Int ?? 0) }) else {
+                return .text("The Doctor found nothing on that machine.\n", code: 404)
+            }
+            if options.shows("machineNames"), let shown { names.removeAll { $0.caseInsensitiveCompare(shown) == .orderedSame } }
+            card = ShareCards.doctor(finding, report: report, machineName: shown, options: options, now: now, names: names)
+        case .cup:
+            guard let battle = (ownAnswer("/gizmo") ?? [:])["battle"] as? [String: Any] else {
+                return .text("There is no Machine Cup on this machine.\n", code: 404)
+            }
+            var hardware: [String: String] = [:]
+            if let host = status["host"] as? String, let chip = status["chip"] as? String { hardware[host] = chip }
+            for entry in machines?["machines"] as? [[String: Any]] ?? [] {
+                guard let report = entry["report"] as? [String: Any], let chip = report["chip"] as? String else { continue }
+                if let name = entry["name"] as? String { hardware[name] = chip }
+                if let host = report["host"] as? String { hardware[host] = chip }
+            }
+            if options.shows("machineNames") {
+                let shown = Set((battle["machines"] as? [String] ?? []).map { $0.lowercased() })
+                names.removeAll { shown.contains($0.lowercased()) }
+            }
+            card = ShareCards.cup(battle, hardware: hardware, options: options, now: now, names: names)
         case .topology:
             let map = topology ?? [:]
             if options.shows("clientNames") {
