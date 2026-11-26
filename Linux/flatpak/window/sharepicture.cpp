@@ -298,7 +298,7 @@ QString SharePicture::save(const QString &dataUrl, const QString &card, const QS
     QByteArray text;
     for (const QChar ch : card) {
         if (ch.unicode() < 0x80) text += char(ch.unicode());
-        else text += QStringLiteral("\\u%1").arg(ch.unicode(), 4, 16, QLatin1Char('0')).toLatin1();
+        else text += QStringLiteral("\\u%1").arg(uint(ch.unicode()), 4, 16, QLatin1Char('0')).toLatin1();
     }
     const QString path = picturesFile(name);
     QFile file(path);
