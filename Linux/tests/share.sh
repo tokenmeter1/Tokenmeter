@@ -71,6 +71,8 @@ curl -sf "$url/share/card?kind=machine&on=machineNames" | field '(d["card"]["sub
 # The web viewer's sheet draws with the same painter as the Linux app.
 curl -sf "$url/view/share.js" | grep -q "function paint" || fail "the web viewer's card painter"
 curl -sf "$url/view/" | grep -q 'src="share.js"' || fail "the web viewer loads the card painter"
+curl -sf "$url/view/loop.js" | grep -q "function gif" || fail "the web viewer's loop maker"
+curl -sf "$url/view/" | grep -q 'src="loop.js"' || fail "the web viewer loads the loop maker"
 # An unknown kind is refused.
 curl -s -o /dev/null -w '%{http_code}' "$url/share/card?kind=selfie" | grep -q 400 || fail "an unknown kind"
 echo "share cards: ok"

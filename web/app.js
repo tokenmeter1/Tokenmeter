@@ -1775,7 +1775,11 @@ start();
 // The Share sheet: a frozen, redacted card (`GET /share/card`, docs/wiki/Sharing.md) drawn by share.js, with a
 // box for each field, the sizes, and what never goes on a card. The picture is saved, copied, or handed to the
 // phone's own share sheet; nothing is posted or uploaded from here.
-const sharing = { kind: "", params: {}, off: new Set(), on: new Set(), size: "wide", answer: null };
+const sharing = { kind: "", params: {}, off: new Set(), on: new Set(), size: "wide", answer: null, format: "png" };
+
+// What a card is saved as: a picture, or for the cards that move (the Machine Room, Gizmo; loop.js) a six-second
+// loop as a GIF or, where the browser can make H.264 video, an MP4.
+const shareFormats = { png: ["Picture", "image/png"], gif: ["GIF", "image/gif"], mp4: ["Video", "video/mp4"] };
 
 // Cards over a span of days, and the spans the Usage page offers.
 const shareRanged = new Set(["speed", "usage", "cloud"]);
@@ -1838,6 +1842,11 @@ function shareCanvas(scale) {
 }
 
 async function shareBlob() {
+    if (sharing.format === "gif") return new Blob([Loop.gifOf(Share, sharing.answer)], { type: "image/gif" });
+    if (sharing.format === "mp4") {
+        const video = await Loop.videoOf(Share, sharing.answer);
+        return video ? new Blob([video], { type: "video/mp4" }) : null;
+    }
     const canvas = shareCanvas(2);
     if (!canvas) return null;
     const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
@@ -1847,7 +1856,7 @@ async function shareBlob() {
 
 function shareFileName() {
     const card = sharing.answer.card;
-    return `tokenmeter-${card.kind}${card.date ? "-" + card.date.replace(/\s+/g, "-").toLowerCase() : ""}.png`;
+    return `tokenmeter-${card.kind}${card.date ? "-" + card.date.replace(/\s+/g, "-").toLowerCase() : ""}.${sharing.format}`;
 }
 
 function shareSheet() {
@@ -1879,7 +1888,10 @@ function renderShare(note) {
         <span class="muted small ellipsis">${esc(f.on ? f.detail : "not shared")}</span></label>`).join("") : "";
     const leaks = card && card.leaks && card.leaks.length;
     const canShare = !!(window.TokenmeterApp || (navigator.canShare && window.File));
-    const canCopy = !!(navigator.clipboard && window.ClipboardItem);
+    const canCopy = !!(navigator.clipboard && window.ClipboardItem) && sharing.format === "png";
+    const formats = card && Loop.moving(card) ? ["png", "gif"].concat(Loop.canVideo() ? ["mp4"] : []) : ["png"];
+    if (!formats.includes(sharing.format)) sharing.format = "png";
+    const saveLabel = { png: "Save PNG", gif: "Save GIF", mp4: "Save MP4" }[sharing.format];
     sheet.innerHTML = `<div class="sheet" role="dialog" aria-label="Share a snapshot">
         <div class="row"><span class="name grow">Share ${esc(card ? card.title : "")}</span><button class="chip" data-share-close>Close</button></div>
         <div class="share-body">
@@ -1887,6 +1899,7 @@ function renderShare(note) {
           <div class="share-side">
             <div class="seg">${["wide", "square", "tall"].map((s) => `<button class="chip${sharing.size === s ? " on" : ""}" data-share-size="${s}">${{ wide: "Wide 16:9", square: "Square", tall: "Tall 4:5" }[s]}</button>`).join("")}</div>
             ${shareRanged.has(sharing.kind) ? `<div class="seg wrap">${shareRanges.map(([id, label]) => `<button class="chip${(sharing.params.range || "last30Days") === id ? " on" : ""}" data-share-range="${id}">${label}</button>`).join("")}</div>` : ""}
+            ${formats.length > 1 ? `<div class="seg">${formats.map((f) => `<button class="chip${sharing.format === f ? " on" : ""}" data-share-format="${f}" title="${f === "png" ? "A still picture" : "Six seconds that start over"}">${shareFormats[f][0]}</button>`).join("")}</div>` : ""}
             <div class="lbl">On the card (untick what you don't want to share)</div>
             <div class="share-fields">${fields}</div>
             <div class="never small"><b>Never on a card:</b> ${esc(((card && card.never) || []).join(", ").toLowerCase())}.</div>
@@ -1894,7 +1907,7 @@ function renderShare(note) {
                             : `<div class="small" style="color:var(--green)">✓ Checked for your machines' names and addresses: none found.</div>`) : ""}
             ${note && card ? `<div class="small muted">${esc(note)}</div>` : ""}
             <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:auto">
-              <button class="chip" data-share-save${!card || leaks ? " disabled" : ""}>Save PNG</button>
+              <button class="chip" data-share-save${!card || leaks ? " disabled" : ""}>${saveLabel}</button>
               ${canCopy ? `<button class="chip" data-share-copy${!card || leaks ? " disabled" : ""}>Copy Image</button>` : ""}
               ${canShare ? `<button class="chip on" data-share-send${!card || leaks ? " disabled" : ""}>Share…</button>` : ""}
             </div>
@@ -1924,7 +1937,7 @@ async function loadShare() {
 }
 
 function openShare(kind, params) {
-    Object.assign(sharing, { kind, params: params || {}, off: new Set(), on: new Set(), answer: null });
+    Object.assign(sharing, { kind, params: params || {}, off: new Set(), on: new Set(), answer: null, format: "png" });
     try { sharing.size = localStorage.getItem("tm-share-size") || "wide"; } catch (e) { sharing.size = "wide"; }
     try {
         const kept = JSON.parse(localStorage.getItem("tm-share-boxes-" + kind) || "{}");
@@ -1948,13 +1961,24 @@ async function shareClick(event) {
         loadShare();
         return;
     }
+    if (target.dataset.shareFormat) {
+        sharing.format = target.dataset.shareFormat;
+        renderShare();
+        return;
+    }
     if (target.dataset.shareRange) {
         sharing.params = { ...sharing.params, range: target.dataset.shareRange };
         loadShare();
         return;
     }
-    const blob = await shareBlob();
-    if (!blob) return;
+    if (sharing.format !== "png") {
+        renderShare(sharing.format === "gif" ? "Making the GIF…" : "Making the video…");
+        await new Promise((done) => setTimeout(done, 30));
+    }
+    let blob = null;
+    try { blob = await shareBlob(); } catch (e) { blob = null; }
+    if (!blob) { renderShare(sharing.format === "png" ? "" : "This browser couldn't make the loop. Save a picture instead."); return; }
+    if (sharing.format !== "png") renderShare();
     // In the Android app the page hands the picture to the app (Android/…/SharedPictures.java), which has the
     // share sheet and the Pictures folder a WebView lacks.
     if (window.TokenmeterApp && (target.dataset.shareSave !== undefined || target.dataset.shareSend !== undefined)) {
@@ -1981,7 +2005,7 @@ async function shareClick(event) {
         try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); renderShare("Copied. Paste it into a post."); }
         catch (e) { renderShare("This browser didn't let the picture be copied. Save it instead."); }
     } else if (target.dataset.shareSend !== undefined) {
-        const file = new File([blob], shareFileName(), { type: "image/png" });
+        const file = new File([blob], shareFileName(), { type: shareFormats[sharing.format][1] });
         if (navigator.canShare({ files: [file] })) {
             try { await navigator.share({ files: [file] }); } catch (e) { /* closed without sharing */ }
         } else renderShare("This browser can't hand a picture to other apps. Save it instead.");

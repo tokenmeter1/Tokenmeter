@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtCore
 import "Format.js" as Format
 import "ShareCard.js" as ShareCard
+import "ShareLoop.js" as ShareLoop
 import "Usage.js" as Usage
 import "Look"
 
@@ -31,6 +32,13 @@ Popup {
     readonly property var card: answer ? answer.card : null
     readonly property bool leaking: card !== null && (card.leaks || []).length > 0
     readonly property var ranged: ["speed", "usage", "cloud"]
+    // "png", or "gif" for a card that moves (the Machine Room, Gizmo): six seconds that start over, made by the
+    // window's helper from frames painted here (ShareLoop.js says how many and how long).
+    property string format: "png"
+    readonly property bool canLoop: helper !== null && card !== null && ShareLoop.moving(card)
+    readonly property string shownFormat: canLoop ? format : "png"
+    property int frame: -1
+    readonly property bool making: frame >= 0
 
     modal: true
     focus: true
@@ -61,6 +69,9 @@ Popup {
         off = boxes.off || []
         on = boxes.on || []
         size = all.size || "wide"
+        format = "png"
+        if (helper) helper.loopReset()
+        frame = -1
         answer = null
         note = ""
         open()
@@ -73,7 +84,14 @@ Popup {
         if (on.length) parts.push("on=" + on.join(","))
         return "/share/card?" + parts.join("&")
     }
+    // Closing the sheet or changing the card stops a GIF being made.
+    onClosed: stopLoop()
+    function stopLoop() {
+        if (frame >= 0 && helper) helper.loopReset()
+        frame = -1
+    }
     function load() {
+        stopLoop()
         var ticket = ++asked
         backend.get(query(), function (got) {
             if (ticket !== sheet.asked) return
@@ -91,11 +109,36 @@ Popup {
     }
     function fileName() {
         var date = card.date ? "-" + card.date.replace(/\s+/g, "-").toLowerCase() : ""
-        return "tokenmeter-" + card.kind + date + ".png"
+        return "tokenmeter-" + card.kind + date + "." + shownFormat
     }
     // The whole-size picture is drawn, then saved or copied once it has been.
     property string pending: ""
-    function make(action) { pending = action; full.requestPaint() }
+    function make(action) {
+        if (action === "save" && shownFormat === "gif") {
+            if (!card || leaking || making) return
+            helper.loopReset()
+            note = "Making the GIF…"
+            frame = 0
+            loop.requestPaint()
+            return
+        }
+        pending = action
+        full.requestPaint()
+    }
+    // Hands the frame just painted to the helper, then paints the next one or writes the GIF.
+    function nextFrame() {
+        if (frame < 0) return
+        helper.loopFrame(loop.toDataURL("image/png"))
+        frame += 1
+        if (frame < ShareLoop.gifFrames) {
+            note = "Making the GIF… " + Math.round(100 * frame / ShareLoop.gifFrames) + "%"
+            loop.requestPaint()
+            return
+        }
+        frame = -1
+        var path = helper.saveLoop(fileName(), ShareLoop.gifDelay)
+        note = path ? "Saved as " + path : "The GIF couldn't be saved."
+    }
     function finish() {
         var action = pending
         pending = ""
@@ -112,6 +155,24 @@ Popup {
             if (!full.save(path)) path = ""
         }
         note = path ? "Saved as " + path : "The picture couldn't be saved."
+    }
+
+    // The loop's frames at the card's layout size, out of sight, one at a time.
+    Item {
+        width: 0; height: 0; clip: true
+        Canvas {
+            id: loop
+            readonly property var logical: sheet.card ? ShareCard.logical(sheet.card) : { width: 800, height: 450 }
+            width: logical.width; height: logical.height
+            renderStrategy: Canvas.Immediate
+            onPaint: {
+                if (sheet.frame < 0 || !sheet.answer) return
+                var c = getContext("2d")
+                c.reset()
+                ShareCard.paint(c, sheet.answer, 1, ShareLoop.clockAt(sheet.frame, ShareLoop.gifFrames))
+                Qt.callLater(sheet.nextFrame)
+            }
+        }
     }
 
     // The picture at its whole size, out of sight, for saving and copying.
@@ -215,6 +276,22 @@ Popup {
                         }
                     }
                 }
+                RowLayout {
+                    visible: sheet.canLoop
+                    spacing: 0
+                    Repeater {
+                        model: [{ id: "png", title: "Picture" }, { id: "gif", title: "GIF" }]
+                        Button {
+                            text: modelData.title
+                            checkable: true; autoExclusive: true
+                            checked: sheet.format === modelData.id
+                            flat: !checked
+                            onClicked: sheet.format = modelData.id
+                            ToolTip.visible: hovered
+                            ToolTip.text: modelData.id === "png" ? "A still picture" : "Six seconds of the card moving, that start over"
+                        }
+                    }
+                }
                 Label {
                     text: "ON THE CARD  ·  UNTICK WHAT YOU DON'T WANT TO SHARE"
                     font.pixelSize: Look.px(10); font.weight: Font.DemiBold; font.letterSpacing: 0.6; opacity: Look.dim(0.55)
@@ -270,8 +347,18 @@ Popup {
                 }
                 RowLayout {
                     spacing: 8
-                    Button { text: "Save PNG"; enabled: sheet.card !== null && !sheet.leaking; highlighted: true; onClicked: sheet.make("save") }
-                    Button { text: "Copy Image"; visible: sheet.helper !== null; enabled: sheet.card !== null && !sheet.leaking; onClicked: sheet.make("copy") }
+                    Button {
+                        text: sheet.shownFormat === "gif" ? "Save GIF" : "Save PNG"
+                        enabled: sheet.card !== null && !sheet.leaking && !sheet.making
+                        highlighted: true
+                        onClicked: sheet.make("save")
+                    }
+                    Button {
+                        text: "Copy Image"
+                        visible: sheet.helper !== null && sheet.shownFormat === "png"
+                        enabled: sheet.card !== null && !sheet.leaking
+                        onClicked: sheet.make("copy")
+                    }
                 }
             }
         }

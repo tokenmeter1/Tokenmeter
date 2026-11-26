@@ -120,10 +120,17 @@ private struct ShareSheet: View {
     @State private var note = ""
     @State private var saved: URL?
     @State private var asked = 0
+    /// "png", or for a card that moves (the Machine Room, Gizmo) "gif" or "mp4": six seconds that start over.
+    @State private var format = "png"
+    @State private var making = false
 
     private static let sizes = [("wide", "Wide 16:9"), ("square", "Square"), ("tall", "Tall 4:5")]
     private static let ranged: Set<String> = ["speed", "usage", "cloud"]
     private var leaking: Bool { !(card?.leaks.isEmpty ?? true) }
+    private var moving: Bool { card?.kind == "room" || card?.kind == "gizmo" }
+    private var formats: [(String, String)] {
+        [("png", "Picture"), ("gif", "GIF")] + (painter.canVideo ? [("mp4", "Video")] : [])
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -180,6 +187,13 @@ private struct ShareSheet: View {
                     }
                     .labelsHidden()
                 }
+                if moving {
+                    Picker("Save As", selection: Binding(get: { format }, set: { format = $0; saved = nil })) {
+                        ForEach(formats, id: \.0) { Text($0.1).tag($0.0) }
+                    }
+                    .pickerStyle(.segmented).labelsHidden()
+                    .help("A still picture, or six seconds of the card moving that start over.")
+                }
                 Text("ON THE CARD  ·  UNTICK WHAT YOU DON'T WANT TO SHARE")
                     .font(.system(size: TextLook.pt(10), weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
                 ForEach(card?.fields ?? []) { field in
@@ -209,18 +223,22 @@ private struct ShareSheet: View {
                         .textSelection(.enabled)
                 }
                 HStack(spacing: 8) {
-                    Button("Save PNG") { Task { await save() } }.keyboardShortcut(.defaultAction)
-                    Button("Copy Image") { Task { await copy() } }
+                    Button(shownFormat == "gif" ? "Save GIF" : shownFormat == "mp4" ? "Save MP4" : "Save PNG") { Task { await save() } }
+                        .keyboardShortcut(.defaultAction)
+                    if shownFormat == "png" { Button("Copy Image") { Task { await copy() } } }
                     if let saved {
                         ShareLink(item: saved) { Label("Share…", systemImage: "square.and.arrow.up") }
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([saved]) }
                     }
                 }
-                .disabled(card == nil || leaking)
+                .disabled(card == nil || leaking || making)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+
+    /// The format a save makes now: a still picture for a card that doesn't move.
+    private var shownFormat: String { moving ? format : "png" }
 
     // MARK: Asking and drawing
 
@@ -290,11 +308,27 @@ private struct ShareSheet: View {
 
     private func fileName(_ card: SheetCard) -> String {
         let date = card.date.map { "-" + $0.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: "-") } ?? ""
-        return "tokenmeter-\(card.kind)\(date).png"
+        return "tokenmeter-\(card.kind)\(date).\(shownFormat)"
+    }
+
+    /// The loop, made by the same file the web viewer makes it with (loop.js).
+    private func loop() async -> Data? {
+        guard let answer, let card, card.leaks.isEmpty else { return nil }
+        making = true
+        note = shownFormat == "gif" ? "Making the GIF…" : "Making the video…"
+        defer { making = false }
+        guard let data = await painter.loop(answer: answer, format: shownFormat) else {
+            note = painter.problem ?? "The loop couldn't be made."
+            return nil
+        }
+        note = ""
+        return data
     }
 
     private func save() async {
-        guard let card, let png = await full() else { return }
+        let made: Data?
+        if shownFormat == "png" { made = await full() } else { made = await loop() }
+        guard let card, let png = made else { return }
         let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures")
         let folder = pictures.appendingPathComponent("Tokenmeter", isDirectory: true)
@@ -303,7 +337,7 @@ private struct ShareSheet: View {
             var url = folder.appendingPathComponent(fileName(card))
             var number = 2
             while FileManager.default.fileExists(atPath: url.path) {
-                url = folder.appendingPathComponent(fileName(card).replacingOccurrences(of: ".png", with: "-\(number).png"))
+                url = folder.appendingPathComponent(fileName(card).replacingOccurrences(of: ".\(shownFormat)", with: "-\(number).\(shownFormat)"))
                 number += 1
             }
             try png.write(to: url)
@@ -330,6 +364,8 @@ private struct ShareSheet: View {
 private final class SharePainter: NSObject, ObservableObject, WKNavigationDelegate {
     let web: WKWebView
     private(set) var problem: String?
+    /// Whether this Mac's web engine can make H.264 video, known once the painter has loaded.
+    @Published private(set) var canVideo = false
     private var ready: Task<Bool, Never>?
     private var loaded: CheckedContinuation<Void, Never>?
 
@@ -360,13 +396,35 @@ private final class SharePainter: NSObject, ObservableObject, WKNavigationDelega
         }
     }
 
+    /// The card's six-second loop as a GIF or an MP4, or nil (and why, in `problem`). The page makes it while this
+    /// waits, a look every tenth of a second.
+    func loop(answer: Data, format: String) async -> Data? {
+        guard await start() else { return nil }
+        let text = String(decoding: answer, as: UTF8.self)
+        do {
+            _ = try await web.evaluateJavaScript("tokenmeterLoop(\(text), \"\(format == "mp4" ? "mp4" : "gif")\")")
+            for _ in 0..<1200 {
+                try await Task.sleep(nanoseconds: 100_000_000)
+                guard let made = try await web.evaluateJavaScript("JSON.stringify(tokenmeterMade)") as? String,
+                      let object = try? JSONSerialization.jsonObject(with: Data(made.utf8)) as? [String: Any] else { continue }
+                if let base64 = object["data"] as? String, let data = Data(base64Encoded: base64) { return data }
+                problem = object["problem"] as? String ?? "The loop couldn't be made."
+                return nil
+            }
+            problem = "The loop took too long to make."
+        } catch {
+            problem = "The loop couldn't be made: \(error.localizedDescription)"
+        }
+        return nil
+    }
+
     /// Loads the empty page and the painters into it, once.
     private func start() async -> Bool {
         if let ready { return await ready.value }
         let task = Task { @MainActor () -> Bool in
             let sources = await Task.detached { () -> [String]? in
                 var got: [String] = []
-                for path in ["/view/campus.js", "/view/figure.js", "/view/share.js"] {
+                for path in ["/view/campus.js", "/view/figure.js", "/view/share.js", "/view/loop.js"] {
                     guard let answer = ServiceLink.request("GET", path, timeout: 5), answer.code == 200 else { return nil }
                     got.append(String(decoding: answer.body, as: UTF8.self))
                 }
@@ -378,12 +436,15 @@ private final class SharePainter: NSObject, ObservableObject, WKNavigationDelega
             }
             await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
                 loaded = done
-                web.loadHTMLString("<!doctype html><html><body style=\"margin:0\"><canvas id=\"card\"></canvas></body></html>", baseURL: nil)
+                // A localhost address, which browsers count as secure, so the video encoder is there.
+                web.loadHTMLString("<!doctype html><html><body style=\"margin:0\"><canvas id=\"card\"></canvas></body></html>",
+                                   baseURL: URL(string: "http://localhost/"))
             }
             do {
                 // Each ends in a value, since WebKit's async call can't hand back undefined.
                 for source in sources { _ = try await web.evaluateJavaScript(source + "\n;true") }
                 _ = try await web.evaluateJavaScript(Self.entry)
+                canVideo = (try? await web.evaluateJavaScript("Loop.canVideo()")) as? Bool ?? false
                 return true
             } catch {
                 problem = "The card painter didn't load: \(error.localizedDescription)"
@@ -405,6 +466,26 @@ private final class SharePainter: NSObject, ObservableObject, WKNavigationDelega
         canvas.height = Math.round(size.height * scale);
         Share.paint(canvas.getContext("2d"), answer, scale, 0);
         return canvas.toDataURL("image/png");
+    };
+    var tokenmeterMade = null;
+    var tokenmeterLoop = function (answer, format) {
+        tokenmeterMade = null;
+        var base64 = function (bytes) {
+            var text = "";
+            for (var i = 0; i < bytes.length; i += 32768) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+            return btoa(text);
+        };
+        setTimeout(function () {
+            try {
+                if (format === "gif") { tokenmeterMade = { data: base64(Loop.gifOf(Share, answer)) }; return; }
+                var made = Loop.videoOf(Share, answer);
+                if (!made) { tokenmeterMade = { problem: "This Mac can't make the video. Save a GIF instead." }; return; }
+                made.then(function (bytes) {
+                    tokenmeterMade = bytes ? { data: base64(bytes) } : { problem: "This Mac can't make the video. Save a GIF instead." };
+                }, function (error) { tokenmeterMade = { problem: "The video couldn't be made: " + error }; });
+            } catch (error) { tokenmeterMade = { problem: "The loop couldn't be made: " + error }; }
+        }, 0);
+        return true;
     };
     true;
     """
