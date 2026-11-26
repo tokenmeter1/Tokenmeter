@@ -84,6 +84,24 @@ extension Tests {
         expect(AppVersions.explanation(app: "0.8.1", service: "0.8.53").contains("Install Tokenmeter.app 0.8.53"), "a later service: install the app")
         expect(AppVersions.explanation(app: "0.8.53", service: "0.8.1").contains("Restart the service"), "an earlier service: restart it")
 
+        let plist = Data(#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>io.github.tokenmeter1.tokenmeter</string><key>CFBundleShortVersionString</key><string>0.8.55</string></dict></plist>"#.utf8)
+        let info = MacAppUpdate.info(plist: plist)
+        expect(info?.id == MacService.appDomain && info?.version == "0.8.55", "the app's Info.plist reads")
+        expect(MacAppUpdate.problem(info: info, executableSum: "AB", expectedSum: "ab", version: "0.8.55") == nil, "a carried app that is what the manifest says fits")
+        expect(MacAppUpdate.problem(info: info, executableSum: "ab", expectedSum: nil, version: "0.8.55") != nil, "an app the manifest doesn't name doesn't")
+        expect(MacAppUpdate.problem(info: info, executableSum: "cd", expectedSum: "ab", version: "0.8.55") != nil, "nor a changed one")
+        expect(MacAppUpdate.problem(info: info, executableSum: "ab", expectedSum: "ab", version: "0.8.56") != nil, "nor one of another version")
+        expect(MacAppUpdate.problem(info: ("other.app", "0.8.55"), executableSum: "ab", expectedSum: "ab", version: "0.8.55") != nil, "nor another app")
+        equal(MacAppUpdate.candidates(recorded: "/Users/j/src/Tokenmeter/Tokenmeter.app\n", home: "/Users/j"),
+              ["/Users/j/src/Tokenmeter/Tokenmeter.app", "/Applications/Tokenmeter.app", "/Users/j/Applications/Tokenmeter.app"], "the copy that last opened first")
+        equal(MacAppUpdate.candidates(recorded: nil, home: "/Users/j"), ["/Applications/Tokenmeter.app", "/Users/j/Applications/Tokenmeter.app"], "else the usual places")
+        expect(MacAppUpdate.replaces(installed: "0.8.1", path: "/Applications/Tokenmeter.app", with: "0.8.55"), "an earlier app is replaced")
+        expect(!MacAppUpdate.replaces(installed: "0.8.55", path: "/Applications/Tokenmeter.app", with: "0.8.55"), "the same version isn't")
+        expect(!MacAppUpdate.replaces(installed: "0.8.1", path: "/Volumes/Tokenmeter/Tokenmeter.app", with: "0.8.55"), "nor one on a disk image")
+        let carried = try? JSONDecoder().decode(ServicePackage.Manifest.self, from: Data(#"{"name": "tokenmeter-service", "version": "0.8.55", "os": "macos", "arch": "arm64", "sha256": "aa", "app": "bb"}"#.utf8))
+        let plain = try? JSONDecoder().decode(ServicePackage.Manifest.self, from: Data(#"{"name": "tokenmeter-service", "version": "0.8.55", "os": "linux", "arch": "x86_64", "sha256": "aa"}"#.utf8))
+        expect(carried?.app == "bb" && plain != nil && plain?.app == nil, "a manifest with and without the app reads")
+
         let sync = try? JSONDecoder().decode(MeshSync.self, from: Data(#"{"members": [], "requests": [], "reach": {}}"#.utf8))
         expect(sync != nil && sync?.settings == nil, "the lists of a Tokenmeter from before updates still read")
     }

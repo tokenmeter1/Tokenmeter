@@ -12,6 +12,7 @@ let sources = [
     "App/AgentElsewhere.swift",
     "App/HostCalls.swift",
     "App/MacService.swift",
+    "App/MacAppUpdate.swift",
     "App/ServiceMirror.swift",
     "App/PortCheck.swift",
     "App/AgentHistory.swift",

@@ -73,6 +73,10 @@ final class UpdateStore {
     private static let tellKey = "updateTellMembers"
     private static let notifiedKey = "updateNotified"
     private static let refusedKey = "updateRefused"
+    /// What went wrong putting Tokenmeter.app in place, said once the new service runs; and the app to open then.
+    private nonisolated static let appProblemKey = "updateAppProblem"
+    private nonisolated static let reopenKey = "updateReopenApp"
+    private nonisolated static let appTriedKey = "updateAppTried"
 
     private init() {
         settings = (Prefs.defaults.data(forKey: Updates.settingsKey).flatMap { try? JSONDecoder().decode(Updates.Settings.self, from: $0) }) ?? Updates.Settings()
@@ -153,6 +157,29 @@ final class UpdateStore {
                                          body: "The service on \(StatusReport.machineName) went from \(from) to \(StatusReport.appVersion).", id: "update-installed")
             }
         }
+        #if os(macOS)
+        if let said = defaults.string(forKey: Self.appProblemKey), !said.isEmpty {
+            defaults.removeObject(forKey: Self.appProblemKey)
+            problem = said
+        } else {
+            Task.detached {
+                Self.catchUpApp()
+                if let said = Prefs.defaults.string(forKey: Self.appProblemKey), !said.isEmpty {
+                    Prefs.defaults.removeObject(forKey: Self.appProblemKey)
+                    await MainActor.run { UpdateStore.shared.problem = said }
+                }
+            }
+        }
+        if let place = defaults.string(forKey: Self.reopenKey), !place.isEmpty {
+            defaults.removeObject(forKey: Self.reopenKey)
+            // The window the update quit, opened again as the new app; a moment after the start, so the app
+            // finds this service answering.
+            Task.detached {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                _ = try? Kapitsa.runSync("/usr/bin/open", [place], timeout: 20)
+            }
+        }
+        #endif
         if defaults.string(forKey: Self.tellKey) == StatusReport.appVersion {
             Task { @MainActor in
                 // The members are reached a little after the start.
@@ -647,7 +674,7 @@ final class UpdateStore {
 
     /// Unpacks a package into `stage` and checks it is the service package it was offered as. Returns what is
     /// wrong with it, or nil.
-    private nonisolated static func unpack(package: URL, version: String, into stage: URL) -> String? {
+    private nonisolated static func unpack(package: URL, version: String, into stage: URL, sameVersion: Bool = false) -> String? {
         let files = FileManager.default
         guard let tar = MeshInstall.tarPath else { return "This machine has no tar to unpack it with." }
         try? files.removeItem(at: stage)
@@ -662,7 +689,7 @@ final class UpdateStore {
         let new = stage.appendingPathComponent("tokenmeter").path
         let manifest = (try? Data(contentsOf: stage.appendingPathComponent("manifest.json"))).flatMap { try? JSONDecoder().decode(ServicePackage.Manifest.self, from: $0) }
         return Updates.problem(manifest: manifest, programSum: files.fileExists(atPath: new) ? MeshInstall.checksum(new) : "", expected: version,
-                               platform: ServicePackage.platform, current: StatusReport.appVersion)
+                               platform: ServicePackage.platform, current: StatusReport.appVersion, goingBack: sameVersion)
     }
 
     /// Unpacks a package, checks it and puts its program over the running one, keeping that as `.previous`.
@@ -679,8 +706,118 @@ final class UpdateStore {
               said.output.trimmingCharacters(in: .whitespacesAndNewlines) == "Tokenmeter \(version) (\(ServicePackage.platform))" else {
             return "Its program doesn't run on this machine."
         }
-        return swap(new, over: program, version: version, keepPrevious: true)
+        if let failed = swap(new, over: program, version: version, keepPrevious: true) { return failed }
+        #if os(macOS)
+        // The window too, when the package carries it. The service is in place either way; what went wrong
+        // with the app is said once the new service runs.
+        let problem = placeApp(from: stage, version: version)
+        if let problem { Prefs.defaults.set(problem, forKey: appProblemKey) } else { Prefs.defaults.removeObject(forKey: appProblemKey) }
+        #endif
+        return nil
     }
+
+    #if os(macOS)
+    /// Puts the Tokenmeter.app a package carries in the place of the one on this Mac, keeping that one for Go
+    /// Back, and quits the running window (opened again by the new service, see `afterRestart`). Returns what
+    /// went wrong, or nil (also when the package carries no app, or this Mac has none to replace).
+    private nonisolated static func placeApp(from stage: URL, version: String) -> String? {
+        let files = FileManager.default
+        let new = stage.appendingPathComponent(MacAppUpdate.bundleName).path
+        guard files.fileExists(atPath: new + "/Contents/Info.plist") else { return nil }
+        guard let installed = MacAppUpdate.installed(), MacAppUpdate.replaces(installed: installed.version, path: installed.path, with: version) else { return nil }
+        let manifest = (try? Data(contentsOf: stage.appendingPathComponent("manifest.json"))).flatMap { try? JSONDecoder().decode(ServicePackage.Manifest.self, from: $0) }
+        let info = files.contents(atPath: new + "/Contents/Info.plist").flatMap { MacAppUpdate.info(plist: $0) }
+        let executable = new + "/" + MacAppUpdate.executable
+        if let wrong = MacAppUpdate.problem(info: info, executableSum: files.fileExists(atPath: executable) ? MeshInstall.checksum(executable) : "",
+                                             expectedSum: manifest?.app, version: version) {
+            return "Tokenmeter.app wasn't updated. " + wrong
+        }
+        let place = installed.path
+        let parent = (place as NSString).deletingLastPathComponent
+        guard files.isWritableFile(atPath: parent) else {
+            return "Tokenmeter.app wasn't updated: \(parent) can't be written to by this user. Install Tokenmeter.app \(version) by hand."
+        }
+        let incoming = parent + "/.Tokenmeter-\(version).app"
+        try? files.removeItem(atPath: incoming)
+        guard let copied = try? Kapitsa.runSync("/usr/bin/ditto", [new, incoming], timeout: 120), copied.code == 0 else {
+            try? files.removeItem(atPath: incoming)
+            return "Tokenmeter.app wasn't updated: it couldn't be copied next to \(place)."
+        }
+        _ = try? Kapitsa.runSync("/usr/bin/xattr", ["-dr", "com.apple.quarantine", incoming], timeout: 30)
+        let kept = MacAppUpdate.previous.path
+        try? files.removeItem(atPath: kept)
+        do {
+            try files.moveItem(atPath: place, toPath: kept)
+        } catch {
+            try? files.removeItem(atPath: incoming)
+            return "Tokenmeter.app wasn't updated: \(place) couldn't be moved aside (\(error.localizedDescription))."
+        }
+        do {
+            try files.moveItem(atPath: incoming, toPath: place)
+        } catch {
+            try? files.moveItem(atPath: kept, toPath: place)
+            try? files.removeItem(atPath: incoming)
+            return "Tokenmeter.app wasn't updated: the new one couldn't be put at \(place)."
+        }
+        quitWindow(reopening: place)
+        return nil
+    }
+
+    /// Quits the running window, if there is one, so the app opened next is the new one; the new service
+    /// opens it (`afterRestart`). The window only shows the service, so nothing is lost by stopping it.
+    private nonisolated static func quitWindow(reopening place: String) {
+        guard let found = try? Kapitsa.runSync("/usr/bin/pgrep", ["-x", "-U", String(getuid()), MacAppUpdate.processName], timeout: 5), found.code == 0 else { return }
+        let pids = found.output.split(whereSeparator: \.isNewline).compactMap { Int32($0.trimmingCharacters(in: .whitespaces)) }
+        guard !pids.isEmpty else { return }
+        Prefs.defaults.set(place, forKey: reopenKey)
+        for pid in pids { kill(pid, SIGTERM) }
+    }
+
+    /// The app of this service's own version, when this Mac's is earlier and a package of this version that
+    /// carries it is here. A service before 0.8.55 installed packages without looking at the app they carry, so
+    /// the first service that knows about it puts the app in place once it runs. Tried once for each version.
+    private nonisolated static func catchUpApp() {
+        let version = StatusReport.appVersion
+        let defaults = Prefs.defaults
+        guard defaults.string(forKey: appTriedKey) != version, let installed = MacAppUpdate.installed(),
+              MacAppUpdate.replaces(installed: installed.version, path: installed.path, with: version) else { return }
+        defaults.set(version, forKey: appTriedKey)
+        let name = ServicePackage.name(version: version, platform: ServicePackage.platform)
+        let package = [MeshInstall.updatesFolder, keptFolder].map { $0.appendingPathComponent(name + ".tar.gz") }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+        guard let package else { return }
+        let stage = keptFolder.appendingPathComponent("unpacked-app")
+        defer { try? FileManager.default.removeItem(at: stage) }
+        guard unpack(package: package, version: version, into: stage, sameVersion: true) == nil else { return }
+        if let problem = placeApp(from: stage, version: version) {
+            defaults.set(problem, forKey: appProblemKey)
+            return
+        }
+        // Quit by `placeApp`: opened again at once, this service already runs.
+        if let place = defaults.string(forKey: reopenKey), !place.isEmpty {
+            defaults.removeObject(forKey: reopenKey)
+            usleep(1_000_000)
+            _ = try? Kapitsa.runSync("/usr/bin/open", [place], timeout: 20)
+        }
+    }
+
+    /// Back to the app kept by the last update, with the service going back to the version before.
+    private nonisolated static func appGoBack() {
+        let files = FileManager.default
+        let kept = MacAppUpdate.previous.path
+        guard files.fileExists(atPath: kept + "/Contents/Info.plist"), let installed = MacAppUpdate.installed() else { return }
+        let place = installed.path
+        let aside = (place as NSString).deletingLastPathComponent + "/.Tokenmeter-undone.app"
+        try? files.removeItem(atPath: aside)
+        guard (try? files.moveItem(atPath: place, toPath: aside)) != nil else { return }
+        if (try? files.moveItem(atPath: kept, toPath: place)) != nil {
+            try? files.removeItem(atPath: aside)
+            quitWindow(reopening: place)
+        } else {
+            try? files.moveItem(atPath: aside, toPath: place)
+        }
+    }
+    #endif
 
     /// Puts `new` where `program` is, in one step, so there is never a moment without a whole program there.
     private nonisolated static func swap(_ new: String, over program: String, version: String, keepPrevious: Bool) -> String? {
@@ -739,6 +876,9 @@ final class UpdateStore {
         defaults.set(StatusReport.appVersion, forKey: Self.skipKey)
         defaults.set(StatusReport.appVersion, forKey: Self.cameFromKey)
         defaults.removeObject(forKey: Self.previousKey)
+        #if os(macOS)
+        Self.appGoBack()
+        #endif
         defaults.synchronize()
         print("Tokenmeter's service goes back to \(earlier.isEmpty ? "the version before" : earlier) and starts again.")
         Self.restart(program)

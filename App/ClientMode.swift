@@ -13,6 +13,8 @@ enum ClientMode {
     @MainActor static func decide() {
         ServiceLink.port = StatusEndpoint.port
         ServiceLink.isClient = true
+        // The service updates this app too, and has to know which copy is the one in use.
+        MacAppUpdate.record(bundlePath: Bundle.main.bundlePath)
         _ = ensureRunning()
     }
 

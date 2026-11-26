@@ -243,7 +243,7 @@ enum AppVersions {
 
     static func explanation(app: String, service: String) -> String {
         if MacService.newer(service, than: app) {
-            return "The background service was updated to \(service), and this window is still Tokenmeter.app \(app): updates through the mesh replace the service only. Install Tokenmeter.app \(service) on this Mac to update the window too."
+            return "The background service was updated to \(service), and this window is still Tokenmeter.app \(app): the package it came in didn't carry the app (scripts/package.sh packs it in). Install Tokenmeter.app \(service) on this Mac to update the window too."
         }
         return "This window is Tokenmeter.app \(app) and the background service is the earlier \(service). Restart the service in Settings › General › Background Service to run the app's own copy."
     }
