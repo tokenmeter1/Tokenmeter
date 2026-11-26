@@ -30,6 +30,7 @@ enum WebRoutes {
         endpoint.route("GET", "/view/live.js") { _ in file(WebSources.live, type: "text/javascript; charset=utf-8") }
         endpoint.route("GET", "/view/campus.js") { _ in file(WebSources.campus, type: "text/javascript; charset=utf-8") }
         endpoint.route("GET", "/view/inside.js") { _ in file(WebSources.inside, type: "text/javascript; charset=utf-8") }
+        endpoint.route("GET", "/view/share.js") { _ in file(WebSources.share, type: "text/javascript; charset=utf-8") }
         // What makes it an app on a phone's home screen: the manifest, the icons and the service worker that keeps
         // the dashboard's files for when the mesh can't be reached (web/sw.js).
         endpoint.route("GET", "/view/manifest.webmanifest") { _ in file(WebSources.manifest, type: "application/manifest+json") }

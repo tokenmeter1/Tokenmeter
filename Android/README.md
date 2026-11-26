@@ -5,6 +5,9 @@ a machine's Mesh page shows, then opens the dashboard of whichever machine of th
 last, then every member's other addresses (Tailscale name, Tailscale address, address at home). It asks nothing else
 of the network and can change nothing; every service checks that on every request.
 
+A **Share** button's sheet ([Sharing](../docs/wiki/Sharing.md)) saves its picture in Pictures/Tokenmeter and hands it to
+Android's share sheet, which a web view can't do on its own.
+
 ## Install
 
 Build it (below), or take `tokenmeter-android` from a CI run's artifacts, copy `Tokenmeter.apk` to the phone and open
@@ -61,6 +64,7 @@ another run has to be installed over an uninstall.
 | `src/…/MainActivity.java` | Pairing, finding a machine that answers, and the web view |
 | `src/…/Mesh.java` | Asking a machine as the viewer: the signature (an HMAC-SHA256 of the method, path, time and viewer id, as members sign), the addresses, the pairing link |
 | `src/…/Viewer.java` | The viewer's id, key and the mesh's addresses, kept in the app's private storage |
+| `src/…/SharedPictures.java` | The Share sheet's Save and Share…: the page hands its picture over, and a read-only provider gives it to the share sheet |
 | `src/…/Tailnet.java` | The built-in Tailscale: starting its node, its state and sign-in link, the key and the machine it passes requests to |
 | `tailnet/` | The built-in Tailscale's node (Go, `tsnet`), with `go test` for its passing on and its key |
 | `tests/app.sh` | Checks `Mesh.java` against two real services on a plain JVM, and with Go also through the node run with `-direct` (CI's android job) |

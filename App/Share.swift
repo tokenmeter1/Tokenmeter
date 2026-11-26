@@ -438,7 +438,8 @@ enum ShareCards {
         let hardware = SharePrivacy.hardware(report["chip"] as? String)
         var card = ShareCard(kind: .machine, title: ShareKind.machine.title)
         card.subject = options.shows("machineNames") ? (name ?? hardware) : hardware
-        card.chips = (report["chip"] as? String ?? "").components(separatedBy: " · ").map(SharePrivacy.shortPart).filter { !$0.isEmpty }
+        card.chips = (report["chip"] as? String ?? "").components(separatedBy: " · ").map(SharePrivacy.shortPart)
+            .filter { !$0.isEmpty && $0 != card.subject }
         if let total = number(system["memoryTotalGB"]), total > 0 { card.chips.append("\(Int(total.rounded())) GB memory") }
         var bars: [SharePanel.Row] = []
         if let gpu = number(system["gpuPercent"]) {
@@ -472,9 +473,10 @@ enum ShareCards {
             ShareField(id: "load", label: "GPU and memory bars", detail: bars.map { "\($0.label) \($0.value ?? "")" }.joined(separator: ", "), on: true),
             ShareField(id: "power", label: "Power", detail: watts.map { "\(grouped($0)) W" } ?? "not reported", on: true),
             ShareField(id: "throughput", label: "Throughput", detail: throughput.map { "\(fixed($0)) tok/s" } ?? "not reported", on: true),
-            ShareField(id: "perWattHour", label: "Tokens per watt-hour", detail: "worked out from the two above", on: true),
+            ShareField(id: "perWattHour", label: "Tokens per watt-hour", detail: watts == nil ? "needs the power" : "worked out from the two above", on: true),
             ShareField(id: "models", label: "Models running", detail: "\(running.count)", on: true),
-            ShareField(id: "modelNames", label: "Model names", detail: "Off: “a 30B model”", on: true),
+            ShareField(id: "modelNames", label: "Model names",
+                       detail: "Off: “\(SharePrivacy.modelAlias(running.first.flatMap { string($0["model"]) } ?? "Qwen3-30B"))”", on: true),
             ShareField(id: "date", label: "Date", detail: "The day only", on: true),
         ]
         return finish(card, options, now: now, names: names)
@@ -616,7 +618,7 @@ enum ShareCards {
         card.footer = "A frozen snapshot, not live"
         card.fields = [
             ShareField(id: "machineNames", label: "Machine names", detail: "Off: shown by their hardware", on: true),
-            ShareField(id: "modelNames", label: "Model names", detail: "\(facilities.count) engines", on: true),
+            ShareField(id: "modelNames", label: "Model names", detail: "\(facilities.count) \(facilities.count == 1 ? "engine" : "engines")", on: true),
             ShareField(id: "throughput", label: "Tokens a second", detail: fixed(throughput), on: true),
             ShareField(id: "busy", label: "Requests being answered", detail: grouped(active), on: true),
             ShareField(id: "waiting", label: "Requests waiting", detail: grouped(waiting), on: true),
@@ -633,8 +635,9 @@ enum ShareCards {
 enum RoomScrub {
     /// Keys whose text is an id: replaced by "m1", "b2"…, the same token wherever the same id appears.
     static let idKeys: Set<String> = ["id", "plot", "from", "to", "opens", "group", "facility", "machineID", "about"]
-    /// Parts of the scene that name requests, tools, agents or MCP servers, or that only the live page uses.
-    static let dropKeys: Set<String> = ["couriers", "guide", "mechanic", "links", "tips", "say", "trips", "foot"]
+    /// Parts of the scene that name requests, tools, agents or MCP servers, or that only the live page uses. The
+    /// roads between machines (`links`) stay, their ends turned into tokens like every other id.
+    static let dropKeys: Set<String> = ["couriers", "guide", "mechanic", "tips", "say", "trips", "foot"]
 
     /// `replacements` maps each private name (machine names, addresses) to what stands for it.
     static func scene(_ campus: [String: Any], options: ShareOptions, replacements: [String: String]) -> [String: Any] {
@@ -706,5 +709,65 @@ enum RoomScrub {
             map[name] = stand
         }
         return map
+    }
+}
+
+// MARK: The picture's own copy of the card
+
+/// A saved share picture carries its card as a PNG text chunk ("tokenmeter-share"), so a friend's Tokenmeter can
+/// read the figures back. Only the card goes in: the same fields the picture shows. The web sheet and the KDE
+/// window (Linux/flatpak/window/sharepicture.cpp) write the same chunk.
+enum SharePNG {
+    static let keyword = "tokenmeter-share"
+
+    /// The PNG with the card's JSON after its header; the bytes unchanged when they aren't a PNG.
+    static func embed(_ png: Data, card: Data) -> Data {
+        let bytes = [UInt8](png)
+        guard bytes.count >= 33, bytes.starts(with: signature) else { return png }
+        // PNG text is Latin-1: anything past ASCII goes as \uXXXX, which JSON reads back the same.
+        var text = ""
+        for unit in (String(data: card, encoding: .utf8) ?? "{}").utf16 {
+            text += unit < 0x80 ? String(UnicodeScalar(UInt8(unit))) : String(format: "\\u%04x", unit)
+        }
+        let data = [UInt8](keyword.utf8) + [0] + [UInt8](text.utf8)
+        let typed = [UInt8]("tEXt".utf8) + data
+        let chunk = bigEndian(UInt32(data.count)) + typed + bigEndian(crc32(typed))
+        return Data(Array(bytes[0..<33]) + chunk + Array(bytes[33...]))
+    }
+
+    /// The card a picture carries, as JSON, or nil when it carries none.
+    static func card(in png: Data) -> Data? {
+        let bytes = [UInt8](png)
+        guard bytes.starts(with: signature) else { return nil }
+        var at = 8
+        while at + 12 <= bytes.count {
+            let length = Int(bytes[at]) << 24 | Int(bytes[at + 1]) << 16 | Int(bytes[at + 2]) << 8 | Int(bytes[at + 3])
+            guard at + 12 + length <= bytes.count else { return nil }
+            let type = String(decoding: bytes[(at + 4)..<(at + 8)], as: UTF8.self)
+            if type == "tEXt" {
+                let body = bytes[(at + 8)..<(at + 8 + length)]
+                if let zero = body.firstIndex(of: 0), String(decoding: body[body.startIndex..<zero], as: UTF8.self) == keyword {
+                    return Data(body[(zero + 1)...])
+                }
+            }
+            if type == "IDAT" || type == "IEND" { return nil }
+            at += 12 + length
+        }
+        return nil
+    }
+
+    static let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+
+    static func bigEndian(_ value: UInt32) -> [UInt8] {
+        [UInt8(value >> 24 & 0xff), UInt8(value >> 16 & 0xff), UInt8(value >> 8 & 0xff), UInt8(value & 0xff)]
+    }
+
+    static func crc32(_ bytes: [UInt8]) -> UInt32 {
+        var c: UInt32 = 0xffff_ffff
+        for byte in bytes {
+            c ^= UInt32(byte)
+            for _ in 0..<8 { c = c & 1 != 0 ? 0xedb8_8320 ^ (c >> 1) : c >> 1 }
+        }
+        return c ^ 0xffff_ffff
     }
 }

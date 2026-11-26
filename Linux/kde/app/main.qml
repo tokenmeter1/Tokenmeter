@@ -247,6 +247,17 @@ ApplicationWindow {
         onChosen: function (item) { window.perform(item.action) }
     }
 
+    // The Share buttons' sheet: a picture of a card with names and addresses taken out.
+    ShareSheet {
+        id: shareSheet
+        parent: Overlay.overlay
+        backend: window.service
+    }
+    Connections {
+        target: window.service
+        function onShareRequested(kind, params) { shareSheet.show(kind, params) }
+    }
+
     // For "Copy the API address of …".
     TextEdit { id: clipboard; visible: false }
 

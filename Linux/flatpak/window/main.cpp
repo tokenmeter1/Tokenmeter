@@ -18,6 +18,7 @@
 
 #include "onewindow.h"
 #include "service.h"
+#include "sharepicture.h"
 #include "tray.h"
 
 int main(int argc, char *argv[])
@@ -77,6 +78,9 @@ int main(int argc, char *argv[])
     // The "service isn't running" screen starts the service and reads its log through this.
     ServiceControl service;
     engine.rootContext()->setContextProperty(QStringLiteral("serviceControl"), &service);
+    // The Share sheet saves and copies its picture through this.
+    SharePicture sharePicture;
+    engine.rootContext()->setContextProperty(QStringLiteral("sharePicture"), &sharePicture);
 
     // main.qml reads --page and --mock from the arguments, which it gets as they were given.
     engine.load(QUrl::fromLocalFile(page));
