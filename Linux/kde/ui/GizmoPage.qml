@@ -430,6 +430,7 @@ Flickable {
                     width: parent.width
                     Label { text: "Machine Cup"; font.bold: true; Layout.fillWidth: true }
                     Label { text: cup.battle ? cup.battle.headline : ""; font.pixelSize: Look.px(12); font.weight: Font.DemiBold; color: page.colors.gold }
+                    ShareButton { visible: cup.battle !== null && cup.battle.machines.length > 0 && page.backend.drill === null; onClicked: page.backend.share("cup", {}) }
                 }
                 Label { text: cup.battle ? cup.battle.waiting : ""; visible: text !== ""; font.pixelSize: Look.px(12); opacity: Look.dim(0.7); width: parent.width; wrapMode: Text.Wrap }
                 RowLayout {

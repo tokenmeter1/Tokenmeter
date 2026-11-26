@@ -289,6 +289,7 @@ Flickable {
                         ToolTip.visible: hovered
                         onClicked: page.digRequested()
                     }
+                    ShareButton { visible: page.findings !== null && page.findings.length > 0; onClicked: backend.share("doctor", { machine: page.serverId }) }
                     Label {
                         font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
                         text: page.findings === null || page.findings.length === 0 ? "Nothing found"

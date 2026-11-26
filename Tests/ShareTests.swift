@@ -221,6 +221,31 @@ extension Tests {
         equal(performanceCard.panels.last?.rows.first?.label, "Ryzen 9 7950X", "machine by its hardware")
         expect(performanceCard.leaks.isEmpty, "performance card has no private names: \(performanceCard.leaks)")
 
+        // The Doctor's verdict: the finding's own words with the address, port and machine put plainly.
+        let finding: [String: Any] = ["id": "thermal", "kind": "thermal", "severity": 2, "subject": "Qwen3-Coder-30B-A3B-Q4_K_M",
+                                      "title": "tower is too hot and slowing itself down",
+                                      "evidence": "97° on tower, llama.cpp on localhost:8080 fell from 64 to 41 tok/s; logs in /home/jay/llama.",
+                                      "advice": "Give it more room to breathe. Hot machines clock down."]
+        let doctorCard = ShareCards.doctor(finding, report: status, machineName: "tower", options: ShareOptions(query: { $0 == "off" ? "modelNames" : nil }),
+                                           now: now, names: privateNames)
+        equal(doctorCard.subject, "Ryzen 9 7950X + RTX 4090 is too hot and slowing itself down", "machine by its hardware")
+        equal(doctorCard.lines, ["97° on Ryzen 9 7950X + RTX 4090, llama.cpp on a server fell from 64 to 41 tok/s; logs in a folder.",
+                                 "What to try: Give it more room to breathe."], "evidence and the fix, scrubbed")
+        expect(doctorCard.chips.contains("a 30B model"), "model by size")
+        expect(doctorCard.leaks.isEmpty, "doctor card has no private names: \(doctorCard.leaks)")
+
+        // The Machine Cup: the score from the rounds, machines by their hardware, the winner ticked.
+        let battle: [String: Any] = ["machines": ["tower", "studio"], "headline": "tower leads 2 to 1",
+                                     "rounds": [["title": "Cache", "values": ["71%", "54%"], "winner": 0],
+                                                ["title": "Writing Speed", "values": ["38.0 tok/s", "143.0 tok/s"], "winner": 1],
+                                                ["title": "Idle Time", "values": ["1.0 h a day", "4.0 h a day"], "winner": 0]]]
+        let cupCard = ShareCards.cup(battle, hardware: ["tower": "AMD Ryzen 9 7950X", "studio": "Apple M3 Ultra"], options: plain, now: now,
+                                     names: privateNames + ["studio"])
+        equal(cupCard.headline?.value, "2 – 1", "score from the rounds")
+        equal(cupCard.subject, "Ryzen 9 7950X vs M3 Ultra", "machines by their hardware")
+        equal(cupCard.table?.rows[1], ["Cache", "71% ✓", "54%"], "the round's winner ticked")
+        expect(cupCard.leaks.isEmpty, "cup card has no private names: \(cupCard.leaks)")
+
         // The picture carries its card, and a friend's Tokenmeter reads it back.
         let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
         let withCard = SharePNG.embed(png, card: Data(#"{"subject":"M3 Ultra · 97°"}"#.utf8))
