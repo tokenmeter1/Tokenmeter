@@ -331,3 +331,13 @@ QString SharePicture::pickCard() const
                                                       QStringLiteral("Tokenmeter cards (*.png *.html *.htm)"));
     return path.isEmpty() ? QString() : readCard(path);
 }
+
+QString SharePicture::savePage(const QString &html, const QString &name) const
+{
+    if (html.isEmpty()) return QString();
+    const QString path = picturesFile(name);
+    QFile file(path);
+    const QByteArray bytes = html.toUtf8();
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) return QString();
+    return path;
+}

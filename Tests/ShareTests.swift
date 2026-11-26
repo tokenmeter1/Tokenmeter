@@ -328,6 +328,10 @@ extension Tests {
         let page = Data(("<html><head><script type=\"application/json\" id=\"tokenmeter-share\">" + String(decoding: friendJSON, as: UTF8.self)
                          + "</script></head><body></body></html>").utf8)
         equal(try? ShareReader.card(from: page).get().subject, "gemma-3-27b", "card read from a page")
+        let escaped = String(decoding: friendJSON, as: UTF8.self).replacingOccurrences(of: "gemma-3-27b", with: "gemma\\u003c/script\\u003e")
+        let escapedPage = Data(("<!doctype html><html><head><meta charset=utf-8><script type=\"application/json\" id=\"tokenmeter-share\">"
+                                + escaped + "</script></head><body><img src=\"data:image/png;base64,AAAA\"></body></html>").utf8)
+        equal(try? ShareReader.card(from: escapedPage).get().subject, "gemma</script>", "a page's escaped JSON read back whole")
         expect((try? ShareReader.card(from: png).get()) == nil, "a plain picture has no card")
         var flood = friendCard
         flood.subject = String(repeating: "x", count: 5000)

@@ -68,7 +68,7 @@ painter() { # swift name, path, object, the object it imports, the names it hand
     painter inside Linux/kde/ui/InsidePainter.js Inside Campus "projection focus hitAt paint"
     painter live Linux/kde/ui/LiveWaterfall.js Live "" "empty merge lanes switchLine x colorKey windowMs seconds"
     painter figure Linux/kde/ui/GizmoFigure.js Figure "" "draw"
-    painter share Linux/kde/ui/ShareCard.js Share "Campus, Figure" "logical paint"
+    painter share Linux/kde/ui/ShareCard.js Share "Campus, Figure" "logical paint page"
     painter loop Linux/kde/ui/ShareLoop.js Loop "" "moving canVideo gifOf videoOf"
     echo '}'
 } > "$out"

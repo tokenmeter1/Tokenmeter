@@ -18,6 +18,9 @@ public:
     // is taken), with `card` (the card's JSON, the same fields the picture shows) as a "tokenmeter-share" text
     // chunk. Returns the path, or "" when it couldn't be saved.
     Q_INVOKABLE QString save(const QString &dataUrl, const QString &card, const QString &name) const;
+    // Saves the card's page (ui/ShareCard.js page(): HTML with the picture and the card inside it) in
+    // Pictures/Tokenmeter as `name`. Returns the path, or "" when it couldn't be saved.
+    Q_INVOKABLE QString savePage(const QString &html, const QString &name) const;
     // Puts the picture on the clipboard. Returns whether it could be read.
     Q_INVOKABLE bool copy(const QString &dataUrl) const;
 
