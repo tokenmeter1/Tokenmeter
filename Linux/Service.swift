@@ -188,6 +188,7 @@ enum TokenmeterService {
         // The mesh: this service's place among the other Tokenmeter services, kept from here on.
         MeshRoutes.start(port: port)
         AlertRoutes.start()
+        TargetRoutes.start()
         // Insights watch from the start, so changes and findings are kept while no app is open.
         InsightStore.shared.start()
         // Gizmo listens from the start, so it can react to requests while its page is closed.
@@ -246,7 +247,8 @@ enum TokenmeterService {
                                                             since: since).json())
         }
         endpoint.route("GET", "/metrics") { _ in
-            LocalResponse(type: "text/plain; version=0.0.4; charset=utf-8", body: Data(StatusReport.current(history: false).prometheus().utf8))
+            LocalResponse(type: "text/plain; version=0.0.4; charset=utf-8",
+                          body: Data((StatusReport.current(history: false).prometheus() + TargetStore.shared.prometheus()).utf8))
         }
         endpoint.route("GET", "/") { _ in
             .text("Tokenmeter status endpoint. GET /status for JSON (add ?history=1 for the last five minutes), GET /metrics for Prometheus.\n")

@@ -79,6 +79,7 @@ final class AlertCenter {
     private func check() {
         sendHeld()
         AlertHeartbeat.tick()
+        TargetStore.shared.tick()
         checkInsights()
         let options = self.options
         // With every alert off there is nothing to remember either.

@@ -16,7 +16,7 @@ import FoundationNetworking
 ///
 /// `--host <name>` asks another machine's Tokenmeter and `--port <n>` another port.
 enum CommandLineTool {
-    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "alerts", "tools", "mcp-wrap", "version", "--version", "help", "--help", "-h"]
+    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "alerts", "targets", "tools", "mcp-wrap", "version", "--version", "help", "--help", "-h"]
 
     /// Whether these arguments are a command rather than a normal launch of the app.
     static func handles(_ arguments: [String]) -> Bool {
@@ -57,6 +57,10 @@ enum CommandLineTool {
       alerts heartbeat <address|off>   call a monitoring service's address (healthchecks.io …) every 5 minutes
       alerts … --machine <name>   the same for another machine of the mesh (but log)
       alerts copy            use this machine's channels, ntfy topic and rate limit on every machine of the mesh
+      targets                the targets set here (first token, writing speed, whole request, success, up) and how each stands
+      targets add <first-token|speed|whole|success|up> [<seconds or tok/s>] --server <host:port> [--model <name>]
+                             [--percent 95] [--days 1|7|30]   targets normal <figure> --server … [--model …]
+      targets remove <id>    targets alert <id> on|off
       mesh viewer            a code and QR code to pair a phone, tablet or browser that only reads
       mesh remove-viewer <name>   shut a viewer out of every machine of the mesh
 
@@ -74,10 +78,10 @@ enum CommandLineTool {
         var words: [String] = []
         while index < arguments.count {
             switch arguments[index] {
-            case let word where (command == "mesh" || command == "join" || command == "update" || command == "alerts") && !word.hasPrefix("--"): words.append(word)
+            case let word where (command == "mesh" || command == "join" || command == "update" || command == "alerts" || command == "targets") && !word.hasPrefix("--"): words.append(word)
             case "--all" where command == "update": words.append("--all")
             // `alerts add …` takes its own options, each with a value (--server smtp.example.com).
-            case let option where command == "alerts" && option.hasPrefix("--") && !["--json", "--host", "--port"].contains(option):
+            case let option where (command == "alerts" || command == "targets") && option.hasPrefix("--") && !["--json", "--host", "--port"].contains(option):
                 guard index + 1 < arguments.count else { return fail("\(option) takes a value.") }
                 words += [option, arguments[index + 1]]
                 index += 1
@@ -95,6 +99,7 @@ enum CommandLineTool {
         if command == "mesh" || command == "join" { return mesh(command == "join" ? ["join"] + words : words, host: host, port: port, json: json) }
         if command == "update" { return update(words, host: host, port: port, json: json) }
         if command == "alerts" { return alerts(words, host: host, port: port, json: json) }
+        if command == "targets" { return targets(words, host: host, port: port, json: json) }
         if command == "tools" {
             let (code, data) = send(host: host, port: port, path: "/tools", body: nil)
             guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
@@ -645,6 +650,104 @@ enum CommandLineTool {
         }
         print(alertsText(answer), terminator: "")
         return 0
+    }
+
+    // MARK: Targets
+
+    /// `tokenmeter targets …`: lists the targets and how each stands, adds, removes, or suggests a value.
+    private static func targets(_ words: [String], host: String, port: Int, json: Bool) -> Int32 {
+        var options: [String: String] = [:]
+        var plain: [String] = []
+        var index = 0
+        while index < words.count {
+            if words[index].hasPrefix("--"), index + 1 < words.count {
+                options[String(words[index].dropFirst(2))] = words[index + 1]
+                index += 2
+            } else {
+                plain.append(words[index])
+                index += 1
+            }
+        }
+        let figures: [String: ServiceTarget.Figure] = ["first-token": .firstToken, "ttft": .firstToken, "speed": .writeSpeed, "tps": .writeSpeed,
+                                                       "whole": .wholeRequest, "total": .wholeRequest, "success": .success, "up": .up]
+        func post(_ body: [String: Any]) -> Int32 {
+            let (code, data) = send(host: host, port: port, path: "/targets", body: try? JSONSerialization.data(withJSONObject: body))
+            guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
+            guard code == 200, let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                return fail(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            print(targetsText(answer), terminator: "")
+            return 0
+        }
+        switch plain.first ?? "list" {
+        case "list":
+            guard let data = fetch(host: host, port: port, path: "/targets") else {
+                return fail("No answer from Tokenmeter at \(host):\(port), or it is from before targets.")
+            }
+            if json { print(String(decoding: data, as: UTF8.self)); return 0 }
+            guard let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return fail("The answer couldn't be read.") }
+            print(targetsText(answer), terminator: "")
+            return 0
+        case "add":
+            guard plain.count >= 2, let figure = figures[plain[1].lowercased()] else {
+                return fail("Say the figure: tokenmeter targets add first-token 2 --server localhost:8080 --model qwen3 (or speed, whole, success, up).")
+            }
+            guard let server = options["server"] else { return fail("Say the server: --server localhost:8080 (tokenmeter targets lists the ones seen).") }
+            var body: [String: Any] = ["action": "add", "server": server, "figure": figure.rawValue,
+                                       "percent": Double(options["percent"] ?? "") ?? (figure == .up ? 99.5 : figure == .success ? 99 : 95)]
+            if let model = options["model"] { body["model"] = model }
+            if let days = options["days"].flatMap(Double.init) { body["days"] = days }
+            if figure.hasThreshold {
+                guard plain.count >= 3, let value = Double(plain[2]) else {
+                    return fail(figure == .writeSpeed ? "Say the speed: tokenmeter targets add speed 25 …" : "Say the seconds: tokenmeter targets add \(plain[1]) 2 …")
+                }
+                body["threshold"] = value
+            }
+            return post(body)
+        case "remove":
+            guard plain.count == 2 else { return fail("Say which: tokenmeter targets remove <id> (tokenmeter targets lists them).") }
+            return post(["action": "remove", "id": plain[1]])
+        case "alert":
+            guard plain.count == 3, ["on", "off"].contains(plain[2]) else { return fail("Say tokenmeter targets alert <id> on, or off.") }
+            return post(["action": "update", "id": plain[1], "alert": plain[2] == "on"])
+        case "normal":
+            guard plain.count == 2, let figure = figures[plain[1].lowercased()], let server = options["server"] else {
+                return fail("Say tokenmeter targets normal first-token --server localhost:8080 [--model qwen3].")
+            }
+            var allowed = CharacterSet.alphanumerics
+            allowed.insert(charactersIn: "-._~:")
+            let query = "server=\(server.addingPercentEncoding(withAllowedCharacters: allowed) ?? server)&figure=\(figure.rawValue)"
+                + (options["model"].map { "&model=" + ($0.addingPercentEncoding(withAllowedCharacters: allowed) ?? $0) } ?? "")
+            guard let data = fetch(host: host, port: port, path: "/targets/normal?" + query),
+                  let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return fail("No answer.") }
+            if let value = answer["value"] as? Double { print("\(ServiceTarget.number(value)) \(figure.unit). \(answer["why"] as? String ?? "")") }
+            else { print(answer["why"] as? String ?? "No normal yet.") }
+            return 0
+        default:
+            return fail("Unknown: targets \(plain[0]). Say tokenmeter targets, targets add, remove, alert or normal.")
+        }
+    }
+
+    /// The targets as `tokenmeter targets` prints them.
+    static func targetsText(_ answer: [String: Any]) -> String {
+        let rows = answer["targets"] as? [[String: Any]] ?? []
+        var lines = ["Targets on \(answer["machine"] as? String ?? "this machine"):"]
+        if rows.isEmpty { lines.append("  None yet. Add one: tokenmeter targets add first-token 2 --server localhost:8080 --model <name>") }
+        for row in rows {
+            let state = (row["status"] as? [String: Any])?["state"] as? String ?? "nothing"
+            let mark = ["burningFast": "BURNING FAST", "burningSteadily": "burning", "usedUp": "used up", "ok": "ok", "tooFew": "too few", "nothing": "–"][state] ?? state
+            lines.append("  \(row["id"] as? String ?? "")  \(mark.padding(toLength: 12, withPad: " ", startingAt: 0))  \(row["sentence"] as? String ?? "") (\(row["scope"] as? String ?? ""))"
+                         + (row["alert"] as? Bool == false ? ", no alert" : ""))
+            lines.append("      " + (row["text"] as? String ?? ""))
+        }
+        let servers = answer["servers"] as? [[String: Any]] ?? []
+        if !servers.isEmpty {
+            lines.append("Servers seen here: " + servers.map { server in
+                let models = server["models"] as? [String] ?? []
+                return (server["server"] as? String ?? "") + (models.isEmpty ? "" : " (" + models.joined(separator: ", ") + ")")
+            }.joined(separator: "; "))
+        }
+        return lines.joined(separator: "\n") + "\n"
     }
 
     /// "23:00-07:00" as two times, or nil.

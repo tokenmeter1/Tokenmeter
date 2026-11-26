@@ -30,6 +30,7 @@ enum Tests {
         phoneAlerts()
         alertDelivery()
         alertChannels()
+        targets()
         meshDNS()
         servicePackage()
         remoteInstall()

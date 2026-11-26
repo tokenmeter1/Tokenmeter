@@ -268,6 +268,10 @@ jobs:
         # Two members: one reads and changes the other's switches, rate limit and channels (secrets sealed, never
         # read back), then copies its own channels to it, which sends with them.
         run: sh Linux/tests/alerts-remote.sh .build/release/tokenmeter
+      - name: Targets
+        # A stand-in llama.cpp: targets added and refused from the command line, Start From Normal with too few
+        # requests, a server-answering target noting uptime, the Grafana lines on /metrics, removing one.
+        run: sh Linux/tests/targets.sh .build/release/tokenmeter
       - name: Gizmo's incident drills
         # Each drill answered from its own recording, marked as a drill, kept off this machine's pages, and still
         # solvable: every figure that proves it and its red herring are where they were.

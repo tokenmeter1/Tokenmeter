@@ -23,6 +23,7 @@ Tokenmeter watches the LLM inference servers on your computer, shows how fast th
 - [the Engine Proxy](Proxy-Mode.md): name the app behind each request, and count tokens for servers that report none
 - [The MCP Proxy](MCP-Proxy.md): time every tool call of a coding agent's MCP server, for any agent
 - [Alerts](Alerts.md): a notification when a server stops or memory runs out
+- [Targets](Targets.md): say what good is per model (first token under 2 s for 95% of requests) and get told when it burns its budget
 - [Coding agents](Coding-Agents.md): count an agent's requests under its own name
 - [MCP server](MCP-Server.md): let a coding agent ask which server is free, why one is slow, and what its last session cost
 - [Sharing a snapshot](Sharing.md): share cards of the Machine Room, a model's speed, a machine or a server, with what never goes on one
