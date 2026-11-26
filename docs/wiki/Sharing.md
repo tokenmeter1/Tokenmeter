@@ -2,7 +2,7 @@
 
 Share a snapshot, not a stream. A share card is a frozen picture of one thing Tokenmeter shows, made to post on X, Bluesky, Mastodon, Discord or anywhere else. Tokenmeter never posts or uploads it: you copy the image, save it, or hand it to your system's share sheet.
 
-Since 0.8.55 the service makes the cards. Since 0.8.57 the Linux app and the web viewer have **Share** buttons; the Mac comes next.
+Since 0.8.55 the service makes the cards. Since 0.8.58 the Linux app and the web viewer have **Share** buttons; the Mac comes next.
 
 ## The Share sheet
 
