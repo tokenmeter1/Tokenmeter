@@ -31,5 +31,51 @@
   "alertRateCount": 1,
   "alertRateMinutes": 2,
   "alertSender": "ada",
-  "alertSenderIsHere": true
+  "alertSenderIsHere": true,
+  "alertNtfyMinSeverity": "warning",
+  "alertNtfyQuietFrom": "23:00",
+  "alertNtfyQuietTo": "07:00",
+  "alertChannels": [
+    {
+      "id": "a1",
+      "kind": "email",
+      "name": "Email",
+      "minSeverity": "critical",
+      "server": "smtp.fastmail.com",
+      "port": 587,
+      "security": "starttls",
+      "user": "j",
+      "from": "spark@example.com",
+      "to": [
+        "oncall@example.com"
+      ],
+      "secretSet": true,
+      "summary": "smtp.fastmail.com:587 \u2192 oncall@example.com",
+      "status": "Last sent at 14:05."
+    },
+    {
+      "id": "b2",
+      "kind": "webhook",
+      "name": "Slack #gpu",
+      "minSeverity": "warning",
+      "url": "https://hooks.slack.com/services/T0/B0/x",
+      "format": "slack",
+      "secretSet": false,
+      "summary": "hooks.slack.com \u00b7 Slack",
+      "status": "Last try at 13:52: It answered HTTP 404 (no_service)."
+    },
+    {
+      "id": "c3",
+      "kind": "pushover",
+      "name": "Pushover",
+      "minSeverity": "info",
+      "quietFrom": "22:00",
+      "quietTo": "08:00",
+      "user": "uQiRzpo4DXghDmr9QzzfQu27cmVRsG",
+      "secretSet": true,
+      "summary": "user key \u2026VRsG"
+    }
+  ],
+  "alertHeartbeatURL": "https://hc-ping.com/5f1d9a2e",
+  "alertHeartbeatStatus": "Last call at 14:10."
 }

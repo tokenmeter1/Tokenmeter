@@ -45,7 +45,18 @@ tokenmeter alerts rate 1 2                at most 1 alert every 2 minutes (alert
 tokenmeter alerts ntfy https://ntfy.sh/your-topic     (alerts ntfy off: stop)
 tokenmeter alerts test                    send a test alert to the topic
 tokenmeter alerts log                     the last alerts and what each channel answered
+tokenmeter alerts add email --server smtp.gmail.com --from spark@example.com --to you@example.com --user you@gmail.com
+tokenmeter alerts add webhook --url https://hooks.slack.com/services/… --format slack
+tokenmeter alerts add pushover --user <your user key>
+tokenmeter alerts add gotify --url https://gotify.example.com
+                                          each also takes --name, --min critical|warning|info, --quiet 23:00-07:00
+tokenmeter alerts test Email              test one channel (alerts test alone tests ntfy)
+tokenmeter alerts min ntfy warning        a channel's lowest severity; alerts quiet ntfy 23:00-07:00 (or off)
+tokenmeter alerts remove Email
+tokenmeter alerts heartbeat https://hc-ping.com/your-check   (alerts heartbeat off: stop)
 ```
+
+`alerts add` asks for the password or token without showing it; a script can set `TOKENMETER_SECRET` instead. It is never put on the command line, where other users of the machine could see it.
 
 ## On your phone
 
@@ -63,5 +74,24 @@ In a mesh the machine that sends for the mesh needs the topic (see [One machine 
 **Privacy:** anyone who knows a topic's name on ntfy.sh can read what is sent to it, which is why New Private Topic makes a long random one. The alerts say which model, server and machine they are about. To keep them to yourself entirely, run your own ntfy server (it can be on a machine of the mesh), put its address and topic in the field instead, such as `https://ntfy.example.com/tokenmeter`, and add an **Access Token** if the server asks for one. The token is sent as `Authorization: Bearer` and is never shown again or sent to another machine. Leave the address empty to send nothing.
 
 The service sends the alerts, so they arrive whether a window is open or not. Nothing is sent to ntfy until a topic is set.
+
+## Email, webhooks, Pushover and Gotify
+
+Since 0.8.82 alerts can also go, under **Settings › Alerts › Where Alerts Go** or with `tokenmeter alerts add`, to:
+
+| Channel | What it needs | What is sent |
+| --- | --- | --- |
+| Email | The mail server (such as `smtp.gmail.com`), STARTTLS on 587, TLS on 465 or neither, the address it is from and the addresses it goes to, and a user name and password if the server asks (for Gmail or iCloud, an app password) | Subject `[Critical] spark-1234: vLLM stopped`, the alert's text and the dashboard's link, in plain text. Sent with the system's `curl`, which is on macOS, Windows and nearly every Linux. |
+| Webhook | An address | Tokenmeter's JSON (`status` `firing` or `resolved`, `id`, `severity`, `title`, `body`, `machine`, `sentBy`, `time`, `link`), or the message Slack's or Discord's incoming webhooks take. With a signing secret, `X-Tokenmeter-Signature: sha256=` the HMAC-SHA-256 of the body in hex, so your receiver can check it came from Tokenmeter. |
+| [Pushover](https://pushover.net) | Your user key and an application's API token | Critical as an emergency, repeated every 5 minutes for an hour until you acknowledge it; Warning as normal; Info and every all clear quietly. |
+| [Gotify](https://gotify.net) | Your server's address and an application's token | Priority 8 for Critical, 5 for Warning, 2 for Info and every all clear. |
+
+Each channel, and ntfy too, has a **lowest severity** (only alerts at it or above go there) and **quiet hours** such as 23:00 to 07:00 in the machine's time, when only Critical alerts go. An all clear goes wherever its alert went. Recent Alerts and `tokenmeter alerts log` say, for each alert, which channels took it, which refused it and why, and which skipped it for quiet hours or severity. **Send a Test** sends one channel an Info alert whatever its rules.
+
+Passwords and tokens are kept by the service on that machine and are never shown again, sent to another machine, or written to the alert log. In a mesh, set the channels on the machine that sends for the mesh (see [One machine sends for the mesh](#one-machine-sends-for-the-mesh)); a machine with no channel at all hands its alerts on.
+
+## Heartbeat
+
+No alert can say that a machine lost power or that its service died. For that, make a check at a monitoring service of your own ([healthchecks.io](https://healthchecks.io), Uptime Kuma's push monitor, Better Stack's heartbeats) and put its address under **Settings › Alerts › Heartbeat**, or run `tokenmeter alerts heartbeat <address>`. The service calls it every 5 minutes, and when the calls stop, that service tells you. Each machine calls its own address. It is the only call Tokenmeter makes on a timer, and it goes to nothing but that address.
 
 Gizmo has its own notifications (trophies, levels, evolutions), set under Settings › Gizmo. See [Gizmo](Gizmo.md).

@@ -47,6 +47,14 @@ enum CommandLineTool {
       alerts rate <n> <minutes>   at most n alerts every so many minutes (alerts rate off: no limit)
       alerts ntfy <address>  send alerts to a ntfy topic (alerts ntfy off: stop)    alerts test   send a test alert
       alerts log             the last alerts and what each channel answered
+      alerts add email --server <smtp host> --from <address> --to <address,…> [--user <name>] [--smtp-port <n>]
+                             [--security starttls|tls|none]   send alerts by email (asks for the password)
+      alerts add webhook --url <address> [--format generic|slack|discord] [--sign yes]
+      alerts add pushover --user <user key>    alerts add gotify --url <server>   (each asks for its token)
+                             every add takes --name <name>, --min <critical|warning|info>, --quiet 23:00-07:00
+      alerts remove <channel>     alerts test [<channel>]   test one channel, or ntfy
+      alerts min <channel|ntfy> <critical|warning|info>     alerts quiet <channel|ntfy> <23:00-07:00|off>
+      alerts heartbeat <address|off>   call a monitoring service's address (healthchecks.io …) every 5 minutes
       mesh viewer            a code and QR code to pair a phone, tablet or browser that only reads
       mesh remove-viewer <name>   shut a viewer out of every machine of the mesh
 
@@ -66,6 +74,11 @@ enum CommandLineTool {
             switch arguments[index] {
             case let word where (command == "mesh" || command == "join" || command == "update" || command == "alerts") && !word.hasPrefix("--"): words.append(word)
             case "--all" where command == "update": words.append("--all")
+            // `alerts add …` takes its own options, each with a value (--server smtp.example.com).
+            case let option where command == "alerts" && option.hasPrefix("--") && !["--json", "--host", "--port"].contains(option):
+                guard index + 1 < arguments.count else { return fail("\(option) takes a value.") }
+                words += [option, arguments[index + 1]]
+                index += 1
             case "--json": json = true
             case "--host" where index + 1 < arguments.count: index += 1; host = arguments[index]
             case "--port" where index + 1 < arguments.count:
@@ -500,19 +513,78 @@ enum CommandLineTool {
             guard words.count == 2 else { return fail("Say the topic's address: tokenmeter alerts ntfy https://ntfy.sh/your-topic, or tokenmeter alerts ntfy off.") }
             change = ["alertNtfyURL": words[1] == "off" ? "" : words[1]]
         case "test":
-            let (code, data) = send(host: host, port: port, path: "/alerts/test", body: Data("{}".utf8))
+            let channel = words.count > 1 ? words[1] : "ntfy"
+            func status(_ answer: [String: Any]?) -> String? {
+                if channel.lowercased() == "ntfy" { return answer?["alertNtfyStatus"] as? String }
+                let rows = answer?["alertChannels"] as? [[String: Any]] ?? []
+                return rows.first { $0["id"] as? String == channel || ($0["name"] as? String)?.lowercased() == channel.lowercased() }?["status"] as? String
+            }
+            let before = status(settings(nil).answer)
+            let body = try? JSONSerialization.data(withJSONObject: channel.lowercased() == "ntfy" ? [:] : ["channel": channel])
+            let (code, data) = send(host: host, port: port, path: "/alerts/test", body: body)
             guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
             guard code == 200 else { return fail(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) }
-            // What ntfy said comes back with the settings a moment later.
-            for _ in 0..<10 {
+            // What the channel said comes back with the settings a moment later (mail can take a while).
+            for _ in 0..<(channel.lowercased() == "ntfy" ? 10 : 70) {
                 Thread.sleep(forTimeInterval: 0.5)
-                if let status = settings(nil).answer?["alertNtfyStatus"] as? String {
-                    print(status)
-                    return status.hasPrefix("Last try") ? 1 : 0
+                if let now = status(settings(nil).answer), now != before || channel.lowercased() == "ntfy" {
+                    print(now)
+                    return now.hasPrefix("Last try") ? 1 : 0
                 }
             }
-            print("Sent; no answer from ntfy yet.")
+            print("Sent; no answer from \(channel) yet.")
             return 0
+        case "add":
+            guard words.count >= 2, let kind = AlertChannel.Kind(rawValue: words[1].lowercased()) else {
+                return fail("Say which: tokenmeter alerts add email, webhook, pushover or gotify, with its options (tokenmeter help).")
+            }
+            var options: [String: String] = [:]
+            var rest = words.dropFirst(2)
+            while let option = rest.first {
+                guard option.hasPrefix("--"), rest.count >= 2 else { return fail("Unknown: \(option). Options come as --name value.") }
+                options[String(option.dropFirst(2))] = rest.dropFirst().first
+                rest = rest.dropFirst(2)
+            }
+            let known: Set<String> = ["name", "min", "quiet", "url", "format", "user", "server", "smtp-port", "security", "from", "to", "sign"]
+            if let unknown = options.keys.first(where: { !known.contains($0) }) { return fail("Unknown option --\(unknown).") }
+            let quiet = options["quiet"].map(quietHours)
+            if let quiet, quiet == nil { return fail("Quiet hours are two times: --quiet 23:00-07:00.") }
+            var body: [String: Any] = ["action": "add", "kind": kind.rawValue]
+            for (option, field) in [("name", "name"), ("min", "minSeverity"), ("url", "url"), ("format", "format"), ("user", "user"),
+                                    ("server", "server"), ("security", "security"), ("from", "from")] {
+                if let value = options[option] { body[field] = value }
+            }
+            if let quiet = quiet ?? nil { body["quietFrom"] = quiet.from; body["quietTo"] = quiet.to }
+            if let to = options["to"] { body["to"] = to.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } }
+            if let text = options["smtp-port"] {
+                guard let number = Int(text) else { return fail("--smtp-port takes a number.") }
+                body["port"] = number
+            }
+            // The secret is asked for (or read from TOKENMETER_SECRET), never taken on the command line.
+            switch kind {
+            case .pushover: body["secret"] = secretInput("Pushover application API token: ")
+            case .gotify: body["secret"] = secretInput("Gotify application token: ")
+            case .email where options["user"] != nil: body["secret"] = secretInput("Password for \(options["user"] ?? "") at \(options["server"] ?? "the mail server"): ")
+            case .webhook where ["yes", "true", "on"].contains(options["sign"]?.lowercased() ?? ""): body["secret"] = secretInput("Signing secret: ")
+            default: break
+            }
+            return channelChange(body)
+        case "remove":
+            guard words.count == 2 else { return fail("Say which: tokenmeter alerts remove <channel>.") }
+            return channelChange(["action": "remove", "id": words[1]])
+        case "min":
+            guard words.count == 3, AlertSeverity(rawValue: words[2].lowercased()) != nil else {
+                return fail("Say the channel and its lowest severity: tokenmeter alerts min ntfy warning (critical, warning or info).")
+            }
+            return channelChange(["action": "update", "id": words[1], "minSeverity": words[2].lowercased()])
+        case "quiet":
+            guard words.count == 3 else { return fail("Say the channel and its quiet hours: tokenmeter alerts quiet ntfy 23:00-07:00, or off.") }
+            if words[2] == "off" { return channelChange(["action": "update", "id": words[1], "quietFrom": "", "quietTo": ""]) }
+            guard let quiet = quietHours(words[2]) else { return fail("Quiet hours are two times: 23:00-07:00.") }
+            return channelChange(["action": "update", "id": words[1], "quietFrom": quiet.from, "quietTo": quiet.to])
+        case "heartbeat":
+            guard words.count == 2 else { return fail("Say the address: tokenmeter alerts heartbeat https://hc-ping.com/your-check, or off.") }
+            change = [AlertHeartbeat.key: words[1] == "off" ? "" : words[1]]
         case "log":
             guard let data = fetch(host: host, port: port, path: "/alerts/log?limit=40") else {
                 return fail("No answer from Tokenmeter at \(host):\(port), or it is from before the alert log.")
@@ -522,7 +594,16 @@ enum CommandLineTool {
             print(alertLogText(answer), terminator: "")
             return 0
         default:
-            return fail("Unknown: alerts \(verb). Say tokenmeter alerts, alerts on|off <alert>, alerts rate <n> <minutes>, alerts ntfy <address>, alerts test or alerts log.")
+            return fail("Unknown: alerts \(verb). Say tokenmeter alerts, alerts on|off <alert>, rate, ntfy, add, remove, min, quiet, heartbeat, test or log.")
+        }
+        func channelChange(_ body: [String: Any]) -> Int32 {
+            let (code, data) = send(host: host, port: port, path: "/alerts/channels", body: try? JSONSerialization.data(withJSONObject: body))
+            guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
+            guard code == 200, let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                return fail(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            print(alertsText(answer), terminator: "")
+            return 0
         }
         let (answer, problem) = settings(change)
         guard let answer else { return fail(problem ?? "No answer.") }
@@ -534,6 +615,26 @@ enum CommandLineTool {
         return 0
     }
 
+    /// "23:00-07:00" as two times, or nil.
+    static func quietHours(_ text: String) -> (from: String, to: String)? {
+        let parts = text.split(separator: "-").map(String.init)
+        guard parts.count == 2, AlertChannel.minutes(parts[0]) != nil, AlertChannel.minutes(parts[1]) != nil else { return nil }
+        return (parts[0], parts[1])
+    }
+
+    /// A secret: TOKENMETER_SECRET when it is set (for scripts), else asked for without showing what is typed.
+    private static func secretInput(_ prompt: String) -> String {
+        if let secret = ProcessInfo.processInfo.environment["TOKENMETER_SECRET"], !secret.isEmpty { return secret }
+        guard isatty(0) != 0 else { return readLine() ?? "" }
+        #if os(Windows)
+        print(prompt, terminator: "")
+        return readLine() ?? ""
+        #else
+        guard let typed = getpass(prompt) else { return "" }
+        return String(cString: typed)
+        #endif
+    }
+
     /// The alerts as `tokenmeter alerts` prints them.
     static func alertsText(_ answer: [String: Any]) -> String {
         var lines: [String] = []
@@ -543,9 +644,28 @@ enum CommandLineTool {
             lines.append("  " + (answer[key] as? Bool == true ? "on " : "off") + "  " + name.padding(toLength: width, withPad: " ", startingAt: 0) + "  " + severity)
         }
         let ntfy = answer["alertNtfyURL"] as? String ?? ""
+        let channels = answer["alertChannels"] as? [[String: Any]] ?? []
+        func rules(min: String?, from: String?, to: String?) -> String {
+            var parts: [String] = []
+            if let min, min != "info", let severity = AlertSeverity(rawValue: min) { parts.append(severity.label + " and up") }
+            if let from, let to, !from.isEmpty, !to.isEmpty { parts.append("quiet \(from)-\(to) except Critical") }
+            return parts.isEmpty ? "" : " (" + parts.joined(separator: ", ") + ")"
+        }
         lines.append("")
-        lines.append("Where they go: this machine's desktop" + (ntfy.isEmpty ? "" : ", and ntfy at \(ntfy)"))
-        if let status = answer["alertNtfyStatus"] as? String { lines.append("  ntfy: \(status)") }
+        lines.append("Where they go: this machine's desktop" + (ntfy.isEmpty && channels.isEmpty ? " only" : ", and:"))
+        if !ntfy.isEmpty {
+            lines.append("  ntfy  \(ntfy)" + rules(min: answer["alertNtfyMinSeverity"] as? String, from: answer["alertNtfyQuietFrom"] as? String, to: answer["alertNtfyQuietTo"] as? String))
+            if let status = answer["alertNtfyStatus"] as? String { lines.append("        \(status)") }
+        }
+        for channel in channels {
+            let kind = AlertChannel.Kind(rawValue: channel["kind"] as? String ?? "")?.title ?? ""
+            lines.append("  \(channel["name"] as? String ?? "")  \(kind): \(channel["summary"] as? String ?? "")"
+                         + rules(min: channel["minSeverity"] as? String, from: channel["quietFrom"] as? String, to: channel["quietTo"] as? String))
+            if let status = channel["status"] as? String { lines.append("        \(status)") }
+        }
+        if let heartbeat = answer["alertHeartbeatURL"] as? String, !heartbeat.isEmpty {
+            lines.append("Heartbeat: \(URL(string: heartbeat)?.host ?? heartbeat) every 5 minutes" + ((answer["alertHeartbeatStatus"] as? String).map { ". \($0)" } ?? "."))
+        }
         let count = answer["alertRateCount"] as? Int ?? AlertThrottle.defaultCount
         let minutes = (answer["alertRateMinutes"] as? NSNumber)?.doubleValue ?? AlertThrottle.defaultMinutes
         lines.append("Rate limit: " + AlertThrottle.Limit.clamped(count: count, minutes: minutes).text + ". Held alerts go out together as one summary.")

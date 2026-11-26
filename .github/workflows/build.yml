@@ -260,6 +260,10 @@ jobs:
         # Two services in one mesh and a stand-in ntfy: a member hands its alert to the sender, the all clear is
         # held by the rate limit until it is lifted, the log on both, and with the sender gone the member sends its own.
         run: sh Linux/tests/alerts.sh .build/release/tokenmeter
+      - name: Alert channels
+        # Email, webhook and Gotify stand-ins: set up from the command line, secrets never read back, a test reaches
+        # one channel, a stopped server reaches all three (signed, keyed, with its subject), refusals say why.
+        run: sh Linux/tests/alert-channels.sh .build/release/tokenmeter
       - name: Gizmo's incident drills
         # Each drill answered from its own recording, marked as a drill, kept off this machine's pages, and still
         # solvable: every figure that proves it and its red herring are where they were.

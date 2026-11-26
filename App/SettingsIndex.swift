@@ -68,6 +68,8 @@ enum SettingsIndex {
         add("alerts", .alerts, "Alerts", "notifications notify server stops memory pressure swap hot throttles disk full machine offline insights forecasts")
         add("rate", .alerts, "Alert Rate Limit and Recent Alerts", "rate limit throttle how many alerts per minute summary held log recent sent sender mesh")
         add("phone", .alerts, "Alerts on Your Phone", "phone ntfy iphone android push topic notification mobile")
+        add("channels", .alerts, "Where Alerts Go", "email mail smtp webhook slack discord pushover gotify channel quiet hours lowest severity unattended headless")
+        add("heartbeat", .alerts, "Heartbeat", "heartbeat healthchecks uptime kuma better stack dead man switch power lost machine down ping")
         add("status", .machines, "Status Endpoint", "keep this machine to itself metrics prometheus json let other machines read address port network")
         add("machines", .machines, "Other Machines", "add machine fleet remote computer mesh page")
         add("proxy", .proxy, "Engine Proxy", "proxy clients docker vm port forward listen open to network inference model requests")

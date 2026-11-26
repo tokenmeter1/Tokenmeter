@@ -175,6 +175,13 @@
     "what" : "What was found and what changed, day by day."
   },
   {
+    "id" : "insights.alerts",
+    "keywords" : "alerts notifications sent held rate limit email webhook pushover gotify ntfy",
+    "page" : "insights",
+    "title" : "Alerts",
+    "what" : "The last alerts: how loud each was, which machine it was about, and where it went or why it didn't."
+  },
+  {
     "id" : "insights.visibility",
     "keywords" : "visibility telemetry blind spots",
     "page" : "insights",

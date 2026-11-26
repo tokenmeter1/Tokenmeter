@@ -306,3 +306,7 @@ body.gizmo-explaining #main [data-figure] { cursor: help; }
 .token-river { width: 100%; height: auto; display: block; margin-top: 10px; color: var(--ink); }
 .river-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; color: var(--muted); }
 .river-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+/* An alert's severity in the Insights page's alert log: an outlined word in its colour. */
+.sev { font-size: 10.5px; font-weight: 600; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.tone-info { color: var(--blue, #5aa9ff); }
+.alert-row { gap: 8px; }

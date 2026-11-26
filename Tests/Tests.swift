@@ -29,6 +29,7 @@ enum Tests {
         viewers()
         phoneAlerts()
         alertDelivery()
+        alertChannels()
         meshDNS()
         servicePackage()
         remoteInstall()

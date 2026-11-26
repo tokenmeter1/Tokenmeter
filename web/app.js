@@ -422,9 +422,21 @@ function insight(item, machine) {
       </div>`;
 }
 
+// One alert as the log keeps it: when, how loud (or the all clear), what, about which machine, and where it went.
+function alertRow(e) {
+    const tag = e.resolved ? "Clear" : e.severity === "critical" ? "Critical" : e.severity === "info" ? "Info" : "Warning";
+    const tone = { Critical: "bad", Warning: "warn", Info: "info", Clear: "good" }[tag];
+    const failed = (e.channels || []).some((c) => c.problem);
+    return `<div class="row small alert-row" title="${esc([e.title, e.body, e.outcomeText].filter(Boolean).join("\n"))}">
+        <span class="muted" style="white-space:nowrap">${esc(when(new Date(e.time * 1000)))}</span>
+        <span class="sev tone-${tone}">${tag}</span>
+        <span class="grow ellipsis">${esc(e.title)}${e.machine ? ` <span class="muted">(${esc(e.machine)})</span>` : ""}</span>
+        <span class="ellipsis ${failed ? "tone-bad" : "muted"}" style="max-width:45%">${esc(e.outcomeText)}</span></div>`;
+}
+
 pages.insights = {
-    paths: () => ["/insights"],
-    render([page]) {
+    paths: () => ["/insights", "/alerts/log?limit=12"],
+    render([page, log]) {
         if (!page) return loading();
         const open = (page.open || []).map((item) => insight(item, ""));
         for (const machine of page.fleet || []) for (const item of machine.open || []) open.push(insight(item, machine.name));
@@ -442,6 +454,8 @@ pages.insights = {
             <div class="stack" data-figure="insights.attention">${open.join("") || `<p class="empty">Every model is running as it normally does.</p>`}</div>
             ${forecasts ? `<h2 style="margin-top:26px">Forecasts</h2><div class="stack" data-figure="insights.forecasts">${forecasts}</div>` : ""}
             ${recent ? `<h2 style="margin-top:26px">Recently</h2><div class="stack" data-figure="insights.history">${recent}</div>` : ""}
+            ${log && (log.entries || []).length ? `<h2 style="margin-top:26px">Alerts</h2><div class="card stack" data-figure="insights.alerts">${log.entries.map(alertRow).join("")}
+              <p class="muted small" style="margin:6px 0 0">${esc([log.sender ? `${log.sender} sends the mesh's alerts` : "", log.limit ? `at most ${log.limit.toLowerCase()}` : ""].filter(Boolean).join(", "))}.</p></div>` : ""}
             ${learning ? `<h2 style="margin-top:26px">Still learning what is normal</h2><div class="card stack" data-figure="insights.learning">${learning}</div>` : ""}
             ${quiet}`;
     },
