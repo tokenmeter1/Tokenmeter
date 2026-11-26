@@ -46,6 +46,8 @@ Where the buttons are:
 | Usage | **Share** beside the ranges on Usage, for the range and machines picked there (since 0.8.62) | **Share** beside the machine picker on Usage | **Share** on Usage |
 | The cloud | beside **On a Cloud API** on Usage (since 0.8.62) | beside **On a Cloud API** on Usage | the cloud heading on Usage |
 | Gizmo | beside Gizmo's name on its page (since 0.8.62) | beside **GIZMO** on its page | **Share Gizmo** on Usage |
+| Topology | the Machine Room's **Share** while the Topology lens shows (since 0.8.68) | the same | not yet |
+| Performance | the Machine Room's **Share** while the Performance lens shows, now or at the replayed moment (since 0.8.68) | the same | not yet |
 
 ## What a card can hold
 
@@ -60,6 +62,8 @@ Each card lists its fields with a box. Untick one and it leaves the picture and 
 | Usage | the Usage page's top tiles over a range | tokens, requests, prompt cache, streak (now and longest), busiest day, tokens by day, the top models. Clients are never named |
 | What the cloud would have charged | the Usage page's cloud costs over a range | the cost on a cloud API (the model picked on the Usage page), your models on their cloud twins, model by model |
 | Gizmo | the Gizmo page | input today, output today, lifetime tokens, gold today (off by default), what Gizmo says, and Gizmo itself in its outfit |
+| Topology | the Machine Room's Topology lens, the last 24 hours | clients, the Engine Proxy, engines and models, the lines as they were seen (reported, timed or declared). Known apps and agents (Claude Code, Open WebUI, Zed, Codex…) keep their names; a client name you typed yourself is "Client 1" unless you tick **Your own client names**. Machines are "Machine 1", "Machine 2" unless you tick their names. Request counts are off by default; ports never show |
+| Performance | the Machine Room's Performance lens | one box per panel: output, time to first token, power and tokens per watt-hour on; memory and temperature off by default. Up to six rows a panel. A figure an engine doesn't report says so ("not reported", "none timed"), never zero |
 
 Every figure keeps its grade (measured, timed, averaged, calculated, declared, inferred), and the card's footer names the grades on it.
 
