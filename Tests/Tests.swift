@@ -106,6 +106,7 @@ enum Tests {
         systemFiles()
         doctor()
         specialties()
+        gizmoGuide()
         narrator()
         battles()
         machineRoom()

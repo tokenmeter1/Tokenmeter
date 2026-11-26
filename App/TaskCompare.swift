@@ -237,10 +237,7 @@ enum TaskCompareSource {
 
     static func summaries(_ scope: MachineScope, days: Double) -> [TaskCompare.Summary] {
         let days = min(max(days, 0.25), Double(AgentHistoryStore.keepDays))
-        return XRay.stories(replies: FleetStore.shared.agentReplies(scope), rows: FleetStore.shared.requests(scope), days: days,
-                            power: XRaySource.power(scope))
-            .filter { $0.session.source == "agent" }
-            .flatMap(TaskCompare.summaries)
+        return XRaySource.digests(scope, days: days).flatMap(\.summaries)
     }
 
     static func compare(_ scope: MachineScope, days: Double, by: String, a: String?, b: String?, key: String?) -> Answer {

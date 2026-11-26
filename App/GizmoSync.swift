@@ -18,6 +18,8 @@ struct GizmoShare: Codable, Equatable {
     var kept: Set<String>?
     /// The incident drills solved, on any machine. Missing from older versions.
     var cases: [String: DrillCase]?
+    /// Gizmo as a guide: how often he speaks up, muted pages, tours taken. Missing from older versions.
+    var guide: GizmoGuideState?
 }
 
 extension GizmoStore {
@@ -60,7 +62,7 @@ extension GizmoStore {
 extension GizmoState {
     var share: GizmoShare {
         GizmoShare(economy: economy, humor: humor, outfit: outfit, changed: changed, seen: seen, boards: boards, weeksDone: weeksDone,
-                   kept: kept, cases: cases)
+                   kept: kept, cases: cases, guide: guide.shared)
     }
 
     /// Takes in what `host` sent. Two machines that merge each other's end up the same, whichever goes first:
@@ -91,6 +93,12 @@ extension GizmoState {
         if theirs("outfit", differs: other.outfit != outfit, tie: { nil }) {
             outfit = other.outfit
             changed["outfit"] = other.changed["outfit"]
+        }
+        if let theirs = other.guide {
+            let mine = changed["guide"] ?? .distantPast, their = other.changed["guide"] ?? .distantPast
+            let newer = their > mine || (their == mine && host > here && theirs.shared != guide.shared)
+            guide.merge(theirs, newer: newer && their > .distantPast)
+            if newer, their > .distantPast { changed["guide"] = their }
         }
         seen.formUnion(other.seen)
         kept.formUnion(other.kept ?? [])

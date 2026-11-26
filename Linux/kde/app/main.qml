@@ -213,6 +213,11 @@ ApplicationWindow {
             if (control && control.canStartAtLogin) { control.start(true); toast.say("The service now starts when you log in.") }
             break
         case "drill": backend.startDrill(rest); break
+        case "gizmo-presence":
+            backend.send("POST", "/gizmo", { action: "presence", value: rest }, function (error) {
+                if (!error) toast.say("Gizmo on pages: " + rest.charAt(0).toUpperCase() + rest.slice(1))
+            })
+            break
         case "setup":
             backend.send("POST", "/setup", { shown: true }, function () { window.welcome = true; if (welcomeSlot.item) welcomeSlot.item.load() })
             current = "welcome"
