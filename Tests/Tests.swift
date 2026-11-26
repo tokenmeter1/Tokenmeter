@@ -130,6 +130,7 @@ enum Tests {
         digDeeper()
         phaseHistory()
         xRay()
+        xRayPowerSpeed()
         drills()
         receipts()
         tokenFlows()
