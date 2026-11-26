@@ -88,6 +88,7 @@ curl -sf "$url/share/card?kind=machine&on=machineNames" | field '(d["card"]["sub
 # The web viewer's sheet draws with the same painter as the Linux app.
 curl -sf "$url/view/share.js" | grep -q "function paint" || fail "the web viewer's card painter"
 curl -sf "$url/view/share.js" | grep -q "function page" || fail "the web viewer's card page"
+curl -sf "$url/view/share.js" | grep -q "function shrink" || fail "the web viewer's card fitting"
 curl -sf "$url/view/" | grep -q 'src="share.js"' || fail "the web viewer loads the card painter"
 curl -sf "$url/view/loop.js" | grep -q "function gif" || fail "the web viewer's loop maker"
 curl -sf "$url/view/" | grep -q 'src="loop.js"' || fail "the web viewer loads the loop maker"

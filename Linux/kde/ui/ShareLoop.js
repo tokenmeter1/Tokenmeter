@@ -288,6 +288,7 @@ function canvasFor(width, height) {
 
 // The GIF, at the card's layout size (800 by 450 for a wide card), as bytes.
 function gifOf(Share, answer, onProgress) {
+    Share.shrink(answer)
     var size = Share.logical(answer.card)
     var width = Math.round(size.width), height = Math.round(size.height)
     var canvas = canvasFor(width, height), c = canvas.getContext("2d", { willReadFrequently: true })
@@ -305,6 +306,7 @@ function gifOf(Share, answer, onProgress) {
 // browser can't make H.264 video.
 function videoOf(Share, answer, onProgress) {
     if (!canVideo()) return null
+    Share.shrink(answer)
     var size = Share.logical(answer.card)
     var width = Math.round(size.width * 2), height = Math.round(size.height * 2)
     var canvas = canvasFor(width, height), c = canvas.getContext("2d")

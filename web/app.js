@@ -2013,7 +2013,8 @@ function renderShare(note) {
 
 async function loadShare() {
     try {
-        sharing.answer = await get(shareQuery());
+        // Cut to what it shows, so boxes left unticked leave no empty band at the bottom.
+        sharing.answer = Share.shrink(await get(shareQuery()));
         renderShare();
     } catch (error) {
         renderShare(error instanceof SignedOut ? "Sign in again to share." : "This Tokenmeter can't make that card yet.");
