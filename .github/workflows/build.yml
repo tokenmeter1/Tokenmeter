@@ -256,6 +256,10 @@ jobs:
         # A stand-in ntfy server: a topic set in Settings, Send a Test arriving with the token and the machine's
         # name, a refused topic said in words, the token never read back, and the network changing none of it.
         run: sh Linux/tests/phone-alerts.sh .build/release/tokenmeter
+      - name: Alerts across the mesh
+        # Two services in one mesh and a stand-in ntfy: a member hands its alert to the sender, the all clear is
+        # held by the rate limit until it is lifted, the log on both, and with the sender gone the member sends its own.
+        run: sh Linux/tests/alerts.sh .build/release/tokenmeter
       - name: Gizmo's incident drills
         # Each drill answered from its own recording, marked as a drill, kept off this machine's pages, and still
         # solvable: every figure that proves it and its red herring are where they were.

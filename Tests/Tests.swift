@@ -28,6 +28,7 @@ enum Tests {
         mesh()
         viewers()
         phoneAlerts()
+        alertDelivery()
         meshDNS()
         servicePackage()
         remoteInstall()
@@ -362,7 +363,12 @@ enum Tests {
         let down = check(&rules, [], at: 73)
         equal(down.count, 1, "one alert once gone ten seconds")
         equal(down.first?.title, "qwen stopped", "alert names the model")
+        equal(down.first?.severity, .critical, "a server stopping is critical")
         expect(check(&rules, [], at: 90).isEmpty, "not repeated")
+        let back = check(&rules, [server("qwen")], at: 120)
+        equal(back.map(\.resolved), [true], "coming back is the all clear")
+        equal(back.first?.id, down.first?.id, "with the same id as the alert")
+        expect(check(&rules, [server("qwen")], at: 130).isEmpty, "said once")
 
         // A restart inside ten seconds, and a server that never settled, stay quiet.
         var restart = AlertRules()
@@ -380,7 +386,8 @@ enum Tests {
         var memory = AlertRules()
         equal(check(&memory, [], pressure: 4, at: 0).count, 1, "critical alerts")
         expect(check(&memory, [], pressure: 4, at: 5).isEmpty, "not repeated while critical")
-        _ = check(&memory, [], pressure: 1, at: 10)
+        equal(check(&memory, [], pressure: 1, at: 10).map(\.title), ["Memory pressure has eased"], "the all clear once it eases")
+        expect(check(&memory, [], pressure: 1, at: 12).isEmpty, "said once")
         equal(check(&memory, [], pressure: 4, at: 15).count, 1, "alerts again after easing")
 
         // Swap: a gigabyte within a minute while a model works.
@@ -407,12 +414,20 @@ enum Tests {
         expect(machines.check(machines: [machine("here"), machine("studio")], options: machineOptions).isEmpty, "all well")
         equal(machines.check(machines: [machine("here", cpu: 97)], options: machineOptions).map(\.id), ["hot:here"], "too hot")
         expect(machines.check(machines: [machine("here", cpu: 90)], options: machineOptions).isEmpty, "still warm: quiet")
-        expect(machines.check(machines: [machine("here", cpu: 70)], options: machineOptions).isEmpty, "cooled")
+        let cooled = machines.check(machines: [machine("here", cpu: 70)], options: machineOptions)
+        equal(cooled.map(\.id), ["hot:here"], "cooled: the all clear")
+        equal(cooled.first?.resolved, true, "marked as the all clear")
         equal(machines.check(machines: [machine("here", throttling: true)], options: machineOptions).count, 1, "throttling after cooling")
-        equal(machines.check(machines: [machine("here", freeGB: 20)], options: machineOptions).map(\.id), ["disk:here"], "disk nearly full")
+        // The throttling eased on the same reading: its all clear comes with the disk alert.
+        equal(machines.check(machines: [machine("here", freeGB: 20)], options: machineOptions).map(\.id), ["hot:here", "disk:here"], "cooled, and the disk nearly full")
         expect(machines.check(machines: [machine("here", freeGB: 30)], options: machineOptions).isEmpty, "said once")
         equal(machines.check(machines: [machine("studio", online: false)], options: machineOptions).map(\.id), ["offline:studio"], "stopped answering")
         expect(machines.check(machines: [machine("studio", online: false)], options: machineOptions).isEmpty, "said once")
+        equal(machines.check(machines: [machine("studio")], options: machineOptions).map(\.resolved), [true], "answering again: the all clear")
+        // With the alert off, nothing was said, so there is no all clear either.
+        var quiet = AlertRules()
+        _ = quiet.check(machines: [machine("here", cpu: 97)], options: AlertRules.Options(diskFull: true))
+        expect(quiet.check(machines: [machine("here", cpu: 70)], options: AlertRules.Options(diskFull: true)).isEmpty, "no all clear for an alert not said")
         expect(machines.check(machines: [machine("never", online: false)], options: machineOptions).isEmpty, "never answered: quiet")
     }
 

@@ -8,6 +8,7 @@ import FoundationNetworking
 ///
 /// - `POST /mesh/hello`: a machine asks to join, or adds this one. Answered to any machine.
 /// - `POST /mesh/sync`: two members exchange their lists. Members only.
+/// - `POST /mesh/alert`: a member hands an alert to this machine, the mesh's sender. Members only.
 /// - `GET /mesh/relay?to=<id>&p=<path>`: a member reads another member through this one. Members only.
 /// - `GET /mesh`, `POST /mesh`: what the window and `tokenmeter mesh` show and decide. This machine only.
 enum MeshRoutes {
@@ -37,6 +38,15 @@ enum MeshRoutes {
             guard let sync = try? JSONDecoder().decode(MeshSync.self, from: request.body) else { return .text("Send the lists as JSON.\n", code: 400) }
             mesh.take(sync, from: member.id)
             return TokenmeterService.json(mesh.outgoingSync())
+        }
+        // An alert another member saw, handed to this one as the mesh's sender (App/Alerts.swift). It answers how
+        // many it took: none when no channel is set here, so the member sends it itself.
+        endpoint.route("POST", AlertCenter.meshPath) { request in
+            guard let member = mesh.member(signing: request) else { return .text("Members of this mesh only.\n", code: 403) }
+            guard let handed = try? JSONDecoder().decode(AlertCenter.Handed.self, from: request.body) else {
+                return .text("Send the alerts as JSON.\n", code: 400)
+            }
+            return TokenmeterService.json(AlertCenter.shared.receive(handed.alerts, from: member.name))
         }
         // A viewer reads the mesh too, without the viewers' list and the pairing code.
         endpoint.route("GET", "/mesh") { request in

@@ -1,0 +1,93 @@
+{
+  "sender": "ada",
+  "limit": "1 alert every 2 minutes",
+  "channels": [
+    "ntfy"
+  ],
+  "entries": [
+    {
+      "id": 6,
+      "time": 1795670000,
+      "title": "qwen3.6-27b is answering again",
+      "body": "vLLM on spark-1234:8000 answers again.",
+      "severity": "critical",
+      "resolved": true,
+      "machine": "spark-1234",
+      "outcome": "sent",
+      "outcomeText": "Sent to ntfy",
+      "channels": [
+        {
+          "channel": "ntfy"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "time": 1795669760,
+      "title": "2 alerts held back by the rate limit",
+      "body": "\u2022 studio is running hot (studio)\n\u2022 studio's disk is nearly full (studio)",
+      "severity": "warning",
+      "resolved": false,
+      "machine": "studio",
+      "outcome": "sent",
+      "outcomeText": "Sent to ntfy",
+      "channels": [
+        {
+          "channel": "ntfy"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "time": 1795669700,
+      "title": "studio's disk is nearly full",
+      "body": "",
+      "severity": "warning",
+      "resolved": false,
+      "machine": "studio",
+      "outcome": "summed",
+      "outcomeText": "Sent in a summary",
+      "channels": []
+    },
+    {
+      "id": 3,
+      "time": 1795669690,
+      "title": "studio is running hot",
+      "body": "",
+      "severity": "warning",
+      "resolved": false,
+      "machine": "studio",
+      "outcome": "summed",
+      "outcomeText": "Sent in a summary",
+      "channels": []
+    },
+    {
+      "id": 2,
+      "time": 1795669670,
+      "title": "qwen3.6-27b stopped",
+      "body": "vLLM on spark-1234:8000 is no longer answering.",
+      "severity": "critical",
+      "resolved": false,
+      "machine": "spark-1234",
+      "outcome": "sent",
+      "outcomeText": "Sent to ntfy",
+      "channels": [
+        {
+          "channel": "ntfy"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "time": 1795666400,
+      "title": "spark-1234 stopped answering",
+      "body": "",
+      "severity": "critical",
+      "resolved": false,
+      "machine": "spark-1234",
+      "outcome": "duplicate",
+      "outcomeText": "Already told",
+      "channels": []
+    }
+  ]
+}

@@ -25,5 +25,11 @@
     "slowestRefreshMs": 212,
     "slowestEngine": "llama.cpp",
     "notes": []
-  }
+  },
+  "alertNtfyURL": "https://ntfy.sh/tokenmeter-4k2q9x7m1c8v3b6nqz5w",
+  "alertNtfyStatus": "Last sent at 05:02.",
+  "alertRateCount": 1,
+  "alertRateMinutes": 2,
+  "alertSender": "ada",
+  "alertSenderIsHere": true
 }
