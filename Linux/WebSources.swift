@@ -46,6 +46,7 @@ enum WebSources {
 <script src="campus.js"></script>
 <script src="live.js"></script>
 <script src="inside.js"></script>
+<script src="share.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
@@ -303,6 +304,29 @@ table.tools.live tr.live-link:hover td { background: rgba(255,255,255,.05); }
 .kind { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: rgba(147,160,186,.18); }
 .kind-tool { background: rgba(72,184,255,.18); }
 .kind-step { background: rgba(150,117,255,.2); }
+
+/* The Share sheet. */
+.sheet-back { position: fixed; inset: 0; background: rgba(5, 8, 14, 0.72); z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; width: min(1180px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+.share-body { display: flex; gap: 18px; margin-top: 12px; align-items: stretch; }
+.share-preview { flex: 1; min-width: 0; }
+.share-preview canvas { display: block; border-radius: 10px; max-width: 100%; height: auto !important; }
+.share-side { width: 360px; flex: none; display: flex; flex-direction: column; gap: 10px; }
+.share-side .lbl { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); font-weight: 600; margin-top: 4px; }
+.share-field { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13.5px; cursor: pointer; }
+.share-field .muted { max-width: 45%; }
+.share-field.off .grow { color: var(--faint); text-decoration: line-through; }
+.share-field input { accent-color: var(--violet); }
+.never { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; color: var(--muted); }
+.never b { color: var(--ink); }
+.chip[disabled] { opacity: 0.4; cursor: default; }
+button.share-open { font-size: 12px; padding: 3px 10px; }
+@media (max-width: 760px) {
+  .share-body { flex-direction: column; }
+  .share-side { width: auto; }
+}
+.seg.wrap { flex-wrap: wrap; }
+h1.row, h2.row { gap: 8px; }
 """##
 
     /// web/app.js
@@ -513,7 +537,7 @@ const pages = {
         render([status, machines, live]) {
             if (!status) return loading();
             const reports = [{ name: status.host, report: status, here: true }]
-                .concat(((machines && machines.machines) || []).filter((m) => m.online && m.report).map((m) => ({ name: m.report.host || m.address, report: m.report })));
+                .concat(((machines && machines.machines) || []).filter((m) => m.online && m.report).map((m) => ({ name: m.report.host || m.address, report: m.report, address: m.address })));
             let throughput = 0, active = 0, online = 0, total = 0;
             for (const { report } of reports) {
                 const t = report.totals || {};
@@ -522,7 +546,7 @@ const pages = {
                 if (num(t.online)) online += t.online;
                 if (num(t.servers)) total += t.servers;
             }
-            const sections = reports.map(({ name, report, here }) => {
+            const sections = reports.map(({ name, report, here, address }) => {
                 const servers = report.servers || [];
                 const list = servers.map((s) => `<div class="card">
                     <div class="row"><span class="dot ${statusDot(s.status)}"></span><span class="name grow ellipsis">${esc(s.model || s.engine)}</span><span class="pill">${esc(s.engine)}</span></div>
@@ -532,9 +556,10 @@ const pages = {
                       <div class="figure"><div class="v">${esc(tokens(s.tokensGenerated))}</div><div class="t">Tokens written</div></div>
                       ${num(s.memoryUsedGB) ? `<div class="figure"><div class="v">${esc(gb(s.memoryUsedGB))}</div><div class="t">Memory</div></div>` : ""}
                     </div>
-                    <div class="muted small ellipsis" style="margin-top:8px">${esc(s.processDetail || [s.host, s.port].filter(Boolean).join(":"))}</div>
+                    <div class="row" style="margin-top:8px"><span class="muted small ellipsis grow">${esc(s.processDetail || [s.host, s.port].filter(Boolean).join(":"))}</span>
+                      ${here && s.status === "online" ? shareButton("server", { server: s.id }) : ""}</div>
                   </div>`).join("");
-                return `<h2>${esc(name)}${here ? ` <span class="pill">this machine</span>` : ""}</h2>
+                return `<h2 class="row">${esc(name)}${here ? ` <span class="pill">this machine</span>` : ""}<span class="grow"></span>${shareButton("machine", here ? {} : { machine: address })}</h2>
                     <div class="grid">${list || `<p class="empty">No inference server here.</p>`}</div>`;
             }).join(`<div style="height:22px"></div>`);
             return `<h1>Monitor</h1><p class="sub">${online} of ${total} servers online · <a href="#/live">Watch live ›</a></p>
@@ -584,7 +609,7 @@ const pages = {
                 ${c.status ? `<div class="small ${c.status.tone ? "tone-" + esc(c.status.tone) : ""}">${esc(c.status.value)}</div>` : ""}
                 <div class="figures">${(c.figures || []).map((f) => `<div class="figure"><div class="v ${f.tone ? "tone-" + esc(f.tone) : ""}" style="font-size:16px">${esc(f.value)}</div><div class="t">${esc(f.title)}</div></div>`).join("")}</div>
               </div>`).join("");
-            return `${back}<h1>${esc(page.name)}</h1>
+            return `${back}<h1 class="row">${esc(page.name)}<span class="grow"></span>${page.local ? shareButton("machine", {}) : ""}</h1>
                 <p class="sub">${esc([info.chip, info.os].filter(Boolean).join(" · "))}</p>
                 <div class="stack">
                   <div class="card">${meters}${figures ? `<div class="figures">${figures}</div>` : ""}</div>
@@ -1355,7 +1380,7 @@ pages.usage = {
                   ${num(costs.twinsCost) ? figure("$" + costs.twinsCost.toFixed(2), "on each model's cloud twin") : ""}
                 </div>${twins ? `<div class="rows" style="margin-top:12px">${twins}</div>` : ""}</div>`;
         }
-        return `<h1>Usage</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
+        return `<h1 class="row">Usage<span class="grow"></span>${shareButton("speed", { range: "last30Days" }, "Share Speed")}</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
             <div class="card"><div class="figures" style="margin-top:0">
               ${figure(tokens(today.output), "Written today")}
               ${figure(tokens(today.prompt), "Read today")}
@@ -1514,7 +1539,7 @@ pages.room = (() => {
             scene = null; work = null; wired = null; heard = null; leaving = {}; inside = ""; sized = "";
             // A drill's room keeps the drawer that was open when the player moves along its recording.
             opened = drill.id ? drill.opened || "" : "";
-            main.innerHTML = `<h1>Machine Room</h1><p class="sub">${drill.id ? "The drill's machines, as they were recorded." : "Every machine as a plot, every model as a building, live."}</p>
+            main.innerHTML = `<h1 class="row">Machine Room<span class="grow"></span>${drill.id ? "" : shareButton("room", {})}</h1><p class="sub">${drill.id ? "The drill's machines, as they were recorded." : "Every machine as a plot, every model as a building, live."}</p>
                 <div id="room-scrub"></div>
                 <div id="room-head"></div>
                 <div class="stage-scroll" id="stage-scroll"><div class="stage" id="stage"><canvas></canvas><canvas></canvas></div></div>
@@ -1960,6 +1985,234 @@ window.addEventListener("hashchange", () => { if (who) show(); });
 // Keeps the dashboard's files for when the mesh can't be reached (web/sw.js). Browsers allow it over HTTPS only.
 if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
 start();
+
+// MARK: Sharing
+
+// The Share sheet: a frozen, redacted card (`GET /share/card`, docs/wiki/Sharing.md) drawn by share.js, with a
+// box for each field, the sizes, and what never goes on a card. The picture is saved, copied, or handed to the
+// phone's own share sheet; nothing is posted or uploaded from here.
+const sharing = { kind: "", params: {}, off: new Set(), on: new Set(), size: "wide", answer: null };
+
+// Cards over a span of days, and the spans the Usage page offers.
+const shareRanged = new Set(["speed", "usage", "cloud"]);
+const shareRanges = [["all", "All"], ["thisMonth", "This Month"], ["last30Days", "Last 30 Days"], ["last7Days", "Last 7 Days"],
+                     ["last3Days", "Last 3 Days"], ["today", "Today"]];
+
+function shareQuery() {
+    const q = new URLSearchParams({ kind: sharing.kind, size: sharing.size, ...sharing.params });
+    if (sharing.off.size) q.set("off", [...sharing.off].join(","));
+    if (sharing.on.size) q.set("on", [...sharing.on].join(","));
+    return "/share/card?" + q.toString();
+}
+
+function shareButton(kind, params, label) {
+    return `<button class="chip share-open" data-share="${esc(kind)}" data-params="${esc(JSON.stringify(params || {}))}" title="Make a picture to share">${esc(label || "Share")}</button>`;
+}
+
+// The picture's bytes with the card itself inside it, as a PNG text chunk ("tokenmeter-share"), so a friend's
+// Tokenmeter can read the figures back. Only the card goes in: the same fields the picture shows.
+const crcTable = (() => {
+    const table = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        table[n] = c >>> 0;
+    }
+    return table;
+})();
+function crc32(bytes) {
+    let c = 0xffffffff;
+    for (const b of bytes) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+}
+function pngWithCard(png, card) {
+    const json = JSON.stringify(card).replace(/[\u0080-￿]/g, (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
+    const data = new TextEncoder().encode("tokenmeter-share\0" + json);
+    const chunk = new Uint8Array(12 + data.length);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, data.length);
+    chunk.set([116, 69, 88, 116], 4); // tEXt
+    chunk.set(data, 8);
+    view.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)));
+    // After the signature (8) and IHDR (25).
+    const out = new Uint8Array(png.length + chunk.length);
+    out.set(png.subarray(0, 33), 0);
+    out.set(chunk, 33);
+    out.set(png.subarray(33), 33 + chunk.length);
+    return out;
+}
+
+function shareCanvas(scale) {
+    const card = sharing.answer && sharing.answer.card;
+    if (!card) return null;
+    const canvas = document.createElement("canvas");
+    const size = Share.logical(card);
+    canvas.width = Math.round(size.width * scale);
+    canvas.height = Math.round(size.height * scale);
+    Share.paint(canvas.getContext("2d"), sharing.answer, scale, 0);
+    return canvas;
+}
+
+async function shareBlob() {
+    const canvas = shareCanvas(2);
+    if (!canvas) return null;
+    const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    return new Blob([pngWithCard(bytes, sharing.answer.card)], { type: "image/png" });
+}
+
+function shareFileName() {
+    const card = sharing.answer.card;
+    return `tokenmeter-${card.kind}${card.date ? "-" + card.date.replace(/\s+/g, "-").toLowerCase() : ""}.png`;
+}
+
+function shareSheet() {
+    let sheet = document.getElementById("sharesheet");
+    if (!sheet) {
+        sheet = document.createElement("div");
+        sheet.id = "sharesheet";
+        sheet.className = "sheet-back";
+        document.body.appendChild(sheet);
+        sheet.addEventListener("click", shareClick);
+        sheet.addEventListener("change", (event) => {
+            const box = event.target.closest("input[data-field]");
+            if (!box) return;
+            const id = box.dataset.field;
+            if (box.checked) { sharing.off.delete(id); sharing.on.add(id); } else { sharing.on.delete(id); sharing.off.add(id); }
+            // Each kind of card remembers its boxes on this device.
+            try { localStorage.setItem("tm-share-boxes-" + sharing.kind, JSON.stringify({ off: [...sharing.off], on: [...sharing.on] })); } catch (e) { /* this visit only */ }
+            loadShare();
+        });
+    }
+    return sheet;
+}
+
+function renderShare(note) {
+    const sheet = shareSheet();
+    const answer = sharing.answer, card = answer && answer.card;
+    const fields = card ? (card.fields || []).map((f) => `<label class="share-field${f.on ? "" : " off"}">
+        <input type="checkbox" data-field="${esc(f.id)}"${f.on ? " checked" : ""}> <span class="grow">${esc(f.label)}</span>
+        <span class="muted small ellipsis">${esc(f.on ? f.detail : "not shared")}</span></label>`).join("") : "";
+    const leaks = card && card.leaks && card.leaks.length;
+    const canShare = !!(window.TokenmeterApp || (navigator.canShare && window.File));
+    const canCopy = !!(navigator.clipboard && window.ClipboardItem);
+    sheet.innerHTML = `<div class="sheet" role="dialog" aria-label="Share a snapshot">
+        <div class="row"><span class="name grow">Share ${esc(card ? card.title : "")}</span><button class="chip" data-share-close>Close</button></div>
+        <div class="share-body">
+          <div class="share-preview">${card ? "" : `<p class="empty">${esc(note || "Making the card…")}</p>`}</div>
+          <div class="share-side">
+            <div class="seg">${["wide", "square", "tall"].map((s) => `<button class="chip${sharing.size === s ? " on" : ""}" data-share-size="${s}">${{ wide: "Wide 16:9", square: "Square", tall: "Tall 4:5" }[s]}</button>`).join("")}</div>
+            ${shareRanged.has(sharing.kind) ? `<div class="seg wrap">${shareRanges.map(([id, label]) => `<button class="chip${(sharing.params.range || "last30Days") === id ? " on" : ""}" data-share-range="${id}">${label}</button>`).join("")}</div>` : ""}
+            <div class="lbl">On the card (untick what you don't want to share)</div>
+            <div class="share-fields">${fields}</div>
+            <div class="never small"><b>Never on a card:</b> ${esc(((card && card.never) || []).join(", ").toLowerCase())}.</div>
+            ${card ? (leaks ? `<div class="small tone-bad">Holds ${esc(card.leaks.join(", "))}: this card can't be saved. Untick what holds it.</div>`
+                            : `<div class="small" style="color:var(--green)">✓ Checked for your machines' names and addresses: none found.</div>`) : ""}
+            ${note && card ? `<div class="small muted">${esc(note)}</div>` : ""}
+            <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:auto">
+              <button class="chip" data-share-save${!card || leaks ? " disabled" : ""}>Save PNG</button>
+              ${canCopy ? `<button class="chip" data-share-copy${!card || leaks ? " disabled" : ""}>Copy Image</button>` : ""}
+              ${canShare ? `<button class="chip on" data-share-send${!card || leaks ? " disabled" : ""}>Share…</button>` : ""}
+            </div>
+          </div>
+        </div></div>`;
+    if (card) {
+        const box = sheet.querySelector(".share-preview");
+        const size = Share.logical(card), width = Math.min(box.clientWidth || 640, 760);
+        const scale = width / size.width, dpr = window.devicePixelRatio || 1;
+        const canvas = document.createElement("canvas");
+        canvas.style.width = width + "px";
+        canvas.style.height = Math.round(size.height * scale) + "px";
+        canvas.width = Math.round(size.width * scale * dpr);
+        canvas.height = Math.round(size.height * scale * dpr);
+        Share.paint(canvas.getContext("2d"), answer, scale * dpr, 0);
+        box.appendChild(canvas);
+    }
+}
+
+async function loadShare() {
+    try {
+        sharing.answer = await get(shareQuery());
+        renderShare();
+    } catch (error) {
+        renderShare(error instanceof SignedOut ? "Sign in again to share." : "This Tokenmeter can't make that card yet.");
+    }
+}
+
+function openShare(kind, params) {
+    Object.assign(sharing, { kind, params: params || {}, off: new Set(), on: new Set(), answer: null });
+    try { sharing.size = localStorage.getItem("tm-share-size") || "wide"; } catch (e) { sharing.size = "wide"; }
+    try {
+        const kept = JSON.parse(localStorage.getItem("tm-share-boxes-" + kind) || "{}");
+        sharing.off = new Set(kept.off || []);
+        sharing.on = new Set(kept.on || []);
+    } catch (e) { /* fresh boxes */ }
+    renderShare();
+    loadShare();
+}
+
+async function shareClick(event) {
+    const target = event.target.closest("button");
+    if (event.target.id === "sharesheet" || (target && target.dataset.shareClose !== undefined)) {
+        document.getElementById("sharesheet").remove();
+        return;
+    }
+    if (!target) return;
+    if (target.dataset.shareSize) {
+        sharing.size = target.dataset.shareSize;
+        try { localStorage.setItem("tm-share-size", sharing.size); } catch (e) { /* kept for this visit only */ }
+        loadShare();
+        return;
+    }
+    if (target.dataset.shareRange) {
+        sharing.params = { ...sharing.params, range: target.dataset.shareRange };
+        loadShare();
+        return;
+    }
+    const blob = await shareBlob();
+    if (!blob) return;
+    // In the Android app the page hands the picture to the app (Android/…/SharedPictures.java), which has the
+    // share sheet and the Pictures folder a WebView lacks.
+    if (window.TokenmeterApp && (target.dataset.shareSave !== undefined || target.dataset.shareSend !== undefined)) {
+        const base64 = await new Promise((done) => {
+            const reader = new FileReader();
+            reader.onload = () => done(String(reader.result).split(",")[1] || "");
+            reader.readAsDataURL(blob);
+        });
+        if (target.dataset.shareSend !== undefined) {
+            if (!window.TokenmeterApp.share(base64, shareFileName(), "Share " + sharing.answer.card.title)) renderShare("The picture couldn't be handed over.");
+        } else {
+            const where = window.TokenmeterApp.save(base64, shareFileName());
+            renderShare(where ? "Saved in " + where + "." : "The picture couldn't be saved.");
+        }
+        return;
+    }
+    if (target.dataset.shareSave !== undefined) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = shareFileName();
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    } else if (target.dataset.shareCopy !== undefined) {
+        try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); renderShare("Copied. Paste it into a post."); }
+        catch (e) { renderShare("This browser didn't let the picture be copied. Save it instead."); }
+    } else if (target.dataset.shareSend !== undefined) {
+        const file = new File([blob], shareFileName(), { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) {
+            try { await navigator.share({ files: [file] }); } catch (e) { /* closed without sharing */ }
+        } else renderShare("This browser can't hand a picture to other apps. Save it instead.");
+    }
+}
+
+document.addEventListener("click", (event) => {
+    const button = event.target.closest("button.share-open");
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    let params = {};
+    try { params = JSON.parse(button.dataset.params || "{}"); } catch (e) { params = {}; }
+    openShare(button.dataset.share, params);
+});
 """##
 
     /// web/manifest.webmanifest
@@ -1993,7 +2246,7 @@ start();
 "use strict";
 
 const SHELF = "tokenmeter-view";
-const FILES = ["./", "style.css", "app.js", "campus.js", "inside.js", "live.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
+const FILES = ["./", "style.css", "app.js", "campus.js", "inside.js", "live.js", "share.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
     event.waitUntil(caches.open(SHELF).then((shelf) => shelf.addAll(FILES)).then(() => self.skipWaiting()));
@@ -3894,5 +4147,303 @@ function x(lane, ms, now, width) { return (lane.started + ms - now + windowMs) /
 function colorKey(kind) { return kind === "t" ? "violet" : kind === "x" ? "sky" : "teal" }
 return { empty: empty, merge: merge, lanes: lanes, switchLine: switchLine, x: x, colorKey: colorKey, windowMs: windowMs, seconds: seconds };
 })();
+"""##
+
+    /// Linux/kde/ui/ShareCard.js, for the browser
+    static let share = ##"""
+// Made by scripts/embed-web.sh from Linux/kde/ui/ShareCard.js, which the KDE app draws with too.
+var Share = (function (Campus) {
+"use strict";
+
+// A share card (`GET /share/card`, App/Share.swift) painted on a canvas: the KDE app's Share sheet draws its
+// preview and the saved picture with it, and the web viewer the same (scripts/embed-web.sh). The card is laid
+// out at half its pixel size (800 by 450 for a wide one) and drawn at `scale` 2, so the Machine Room's labels
+// keep the size they have on the page. Everything drawn comes from the card: it holds plain text only.
+
+var C = { ink: "#E8EDF7", muted: "#93A0BA", faint: "#6C7A94", violet: "#9675FF", blue: "#48B8FF", green: "#42D6A4",
+          amber: "#FFB45C", red: "#FF6378", teal: "#22D3EE", line: "rgba(232,237,247,0.10)", box: "rgba(255,255,255,0.04)" }
+var font = "Inter, 'Noto Sans', sans-serif"
+
+// The card's size in layout points: half its pixels.
+function logical(card) { return { width: (card.width || 1600) / 2, height: (card.height || 900) / 2 } }
+
+function f(c, size, weight) { c.font = (weight || "normal") + " " + Math.round(size) + "px " + font }
+
+function rounded(c, x, y, w, h, r) {
+    c.beginPath()
+    c.moveTo(x + r, y)
+    c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r)
+    c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r)
+    c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r)
+    c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r)
+    c.closePath()
+}
+
+// A grade's mark, as on the app's cards: a dot measured, a ring averaged, blue for timed and calculated, a
+// square declared, a dotted violet ring inferred.
+function mark(c, grade, x, y, r) {
+    c.save()
+    c.setLineDash([])
+    c.lineWidth = 1.6
+    if (grade === "measured" || grade === "timed") {
+        c.fillStyle = grade === "timed" ? C.blue : C.ink
+        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill()
+    } else if (grade === "averaged" || grade === "calculated") {
+        c.strokeStyle = grade === "calculated" ? C.blue : C.ink
+        c.beginPath(); c.arc(x, y, r - 0.8, 0, Math.PI * 2); c.stroke()
+    } else if (grade === "declared") {
+        c.fillStyle = C.ink; c.fillRect(x - r + 0.5, y - r + 0.5, r * 2 - 1, r * 2 - 1)
+    } else if (grade === "inferred") {
+        c.strokeStyle = C.violet; c.setLineDash([1.5, 1.8])
+        c.beginPath(); c.arc(x, y, r - 0.8, 0, Math.PI * 2); c.stroke()
+    }
+    c.restore()
+}
+
+var gradeWords = { measured: "measured", timed: "timed", averaged: "averaged", calculated: "calculated", declared: "you said", inferred: "inferred" }
+
+// Text cut to fit `width`, with an ellipsis.
+function fit(c, text, width) {
+    text = String(text || "")
+    if (c.measureText(text).width <= width) return text
+    while (text.length > 1 && c.measureText(text + "…").width > width) text = text.slice(0, -1)
+    return text + "…"
+}
+
+function text(c, value, x, y, color, size, weight, width, align) {
+    f(c, size, weight)
+    c.fillStyle = color
+    c.textAlign = align || "left"
+    c.textBaseline = "alphabetic"
+    var shown = width ? fit(c, value, width) : String(value)
+    c.fillText(shown, x, y)
+    return c.measureText(shown).width
+}
+
+// The frame every card shares: the lit background, the brand and title, the footer with the day and the legend.
+function frame(c, card, W, H, pad) {
+    var light = c.createRadialGradient(W * 0.7, H * 0.2, 0, W * 0.7, H * 0.2, W * 0.9)
+    light.addColorStop(0, "#1B2440"); light.addColorStop(0.55, "#11172A"); light.addColorStop(1, "#0C111D")
+    c.fillStyle = light; c.fillRect(0, 0, W, H)
+    var markGrad = c.createLinearGradient(pad, pad, pad + 14, pad + 14)
+    markGrad.addColorStop(0, C.violet); markGrad.addColorStop(1, C.blue)
+    c.fillStyle = markGrad; rounded(c, pad, pad, 14, 14, 4); c.fill()
+    text(c, "Tokenmeter · " + card.title, pad + 22, pad + 12, C.ink, 13, "bold", W * 0.6)
+
+    var footH = 30
+    c.fillStyle = "rgba(10,14,24,0.8)"; c.fillRect(0, H - footH, W, footH)
+    c.fillStyle = C.line; c.fillRect(0, H - footH, W, 1)
+    var left = [card.footer, card.span !== card.footer ? card.span : "", card.date].filter(function (s) { return s }).join(" · ")
+    var legendW = 0, marks = card.marks || []
+    f(c, 10.5)
+    for (var i = 0; i < marks.length; i++) legendW += c.measureText(gradeWords[marks[i]] || marks[i]).width + 22
+    text(c, left, pad, H - 11, C.faint, 10.5, "normal", W - pad * 2 - legendW - 12)
+    var x = W - pad
+    for (var j = marks.length - 1; j >= 0; j--) {
+        f(c, 10.5)
+        var word = gradeWords[marks[j]] || marks[j], w = c.measureText(word).width
+        x -= w
+        text(c, word, x, H - 11, C.faint, 10.5)
+        mark(c, marks[j], x - 8, H - 14.5, 3.6)
+        x -= 22
+    }
+    return { top: pad + 26, bottom: H - footH - pad * 0.6 }
+}
+
+// A row of chips ("RTX 4090 · 24 GB", "llama.cpp b6120"); returns the height used.
+function chips(c, list, x, y, width) {
+    var cx = x, cy = y, h = 22
+    for (var i = 0; i < (list || []).length; i++) {
+        f(c, 11.5)
+        var label = fit(c, list[i], width - 20), w = c.measureText(label).width + 20
+        if (cx + w > x + width && cx > x) { cx = x; cy += h + 6 }
+        c.fillStyle = C.box; rounded(c, cx, cy, w, h, 11); c.fill()
+        c.strokeStyle = "rgba(255,255,255,0.10)"; c.lineWidth = 1; c.stroke()
+        text(c, label, cx + 10, cy + 15, C.ink, 11.5)
+        cx += w + 6
+    }
+    return list && list.length ? cy - y + h : 0
+}
+
+// A figure as `value unit •`, returns its width.
+function valueWithMark(c, figure, x, y, size, align) {
+    f(c, size, "bold")
+    var vw = c.measureText(figure.value).width
+    f(c, size * 0.5)
+    var uw = figure.unit ? c.measureText(" " + figure.unit).width : 0
+    var mw = figure.grade ? size * 0.4 + 6 : 0
+    var total = vw + uw + mw
+    var left = align === "right" ? x - total : x
+    text(c, figure.value, left, y, C.ink, size, "bold")
+    if (figure.unit) text(c, " " + figure.unit, left + vw, y, C.muted, size * 0.5)
+    if (figure.grade) mark(c, figure.grade, left + vw + uw + 4 + size * 0.2, y - size * 0.32, Math.max(3, size * 0.14))
+    return total
+}
+
+function tiles(c, list, x, y, width, height) {
+    if (!list || !list.length) return 0
+    var gap = 10, n = list.length, w = (width - gap * (n - 1)) / n
+    for (var i = 0; i < n; i++) {
+        var tx = x + i * (w + gap)
+        c.fillStyle = C.box; rounded(c, tx, y, w, height, 10); c.fill()
+        c.strokeStyle = "rgba(255,255,255,0.08)"; c.lineWidth = 1; c.stroke()
+        text(c, String(list[i].label).toUpperCase(), tx + 12, y + 20, C.muted, 9.5, "bold", w - 24)
+        valueWithMark(c, list[i], tx + 12, y + 20 + height * 0.42, Math.min(26, height * 0.34))
+        if (list[i].detail) text(c, list[i].detail, tx + 12, y + height - 12, C.faint, 10.5, "normal", w - 24)
+    }
+    return height
+}
+
+// Label on the left, value and its mark on the right, one line each.
+function rows(c, list, x, y, width, lineH) {
+    for (var i = 0; i < (list || []).length; i++) {
+        var ry = y + i * lineH + lineH * 0.7
+        text(c, list[i].label, x, ry, C.muted, 13, "normal", width * 0.6)
+        valueWithMark(c, list[i], x + width, ry, 14, "right")
+    }
+    return (list || []).length * lineH
+}
+
+// Bars on a shared scale: a panel's title, then a row per item.
+function panels(c, list, x, y, width, columns) {
+    if (!list || !list.length) return 0
+    columns = Math.max(1, columns || 1)
+    var gap = 22, colW = (width - gap * (columns - 1)) / columns, lineH = 19, used = 0, rowY = y, tallest = 0
+    for (var i = 0; i < list.length; i++) {
+        var col = i % columns, px = x + col * (colW + gap)
+        if (col === 0 && i > 0) { rowY += tallest + 12; tallest = 0 }
+        var p = list[i], py = rowY
+        text(c, String(p.title).toUpperCase(), px, py + 11, C.muted, 9.5, "bold", colW)
+        for (var r = 0; r < p.rows.length; r++) {
+            var row = p.rows[r], ly = py + 18 + r * lineH + 12, labelW = colW * 0.36, valueW = 50
+            text(c, row.label, px, ly, C.ink, 11.5, "normal", labelW - 6)
+            if (typeof row.fraction === "number") {
+                var bx = px + labelW, bw = colW - labelW - valueW - 6
+                c.fillStyle = "rgba(255,255,255,0.08)"; rounded(c, bx, ly - 7, bw, 6, 3); c.fill()
+                c.fillStyle = C.violet; rounded(c, bx, ly - 7, Math.max(6, bw * Math.max(0, Math.min(1, row.fraction))), 6, 3); c.fill()
+                text(c, row.value || "", px + colW, ly, C.ink, 11.5, "normal", valueW, "right")
+            } else {
+                text(c, row.note || row.value || "", px + labelW, ly, C.faint, 11.5, "normal", colW - labelW)
+            }
+        }
+        tallest = Math.max(tallest, 18 + p.rows.length * lineH + 4)
+        used = rowY + tallest - y
+    }
+    return used
+}
+
+// A line (a speed by day) or bars (tokens by day) filling the box.
+function series(c, s, x, y, width, height) {
+    if (!s || !s.points || s.points.length < 2) return 0
+    text(c, s.label, x, y + 12, C.muted, 11)
+    var top = y + 20, h = height - 20, pts = s.points, most = Math.max.apply(null, pts), least = Math.min.apply(null, pts)
+    if (s.style === "bars") {
+        var n = pts.length, gap = Math.max(2, width / n * 0.22), bw = (width - gap * (n - 1)) / n
+        for (var i = 0; i < n; i++) {
+            var bh = most > 0 ? Math.max(2, h * pts[i] / most) : 2
+            c.fillStyle = s.highlight === i ? C.violet : "rgba(150,117,255,0.55)"
+            rounded(c, x + i * (bw + gap), top + h - bh, bw, bh, Math.min(3, bw / 2)); c.fill()
+        }
+        return height
+    }
+    var low = least - (most - least) * 0.25, span = Math.max(1e-9, most - low)
+    function px(i) { return x + i * width / (pts.length - 1) }
+    function py(v) { return top + h - (v - low) / span * h * 0.9 }
+    var fill = c.createLinearGradient(0, top, 0, top + h)
+    fill.addColorStop(0, "rgba(150,117,255,0.45)"); fill.addColorStop(1, "rgba(150,117,255,0)")
+    c.beginPath(); c.moveTo(px(0), top + h)
+    for (var j = 0; j < pts.length; j++) c.lineTo(px(j), py(pts[j]))
+    c.lineTo(px(pts.length - 1), top + h); c.closePath(); c.fillStyle = fill; c.fill()
+    c.beginPath()
+    for (var k = 0; k < pts.length; k++) { if (k === 0) c.moveTo(px(k), py(pts[k])); else c.lineTo(px(k), py(pts[k])) }
+    c.strokeStyle = C.violet; c.lineWidth = 2; c.setLineDash([]); c.stroke()
+    return height
+}
+
+function table(c, t, x, y, width) {
+    if (!t || !t.rows || !t.rows.length) return 0
+    var n = t.columns.length, colW = width / n, lineH = 20
+    for (var r = 0; r < t.rows.length; r++) {
+        var ry = y + r * lineH + 14
+        for (var i = 0; i < n; i++) {
+            var last = i === n - 1
+            text(c, t.rows[r][i] || "", last ? x + width : x + i * colW, ry, i === 0 ? C.ink : C.muted, 12, "normal", colW - 8, last ? "right" : "left")
+        }
+    }
+    return t.rows.length * lineH
+}
+
+// The Machine Room: the figures across the top, the campus in the rest.
+function room(c, card, scene, W, H, pad, area, clock) {
+    var x = W - pad, figs = card.figures || []
+    for (var i = figs.length - 1; i >= 0; i--) {
+        f(c, 11.5)
+        var label = " " + figs[i].label, lw = c.measureText(label).width
+        x -= lw
+        text(c, label, x, pad + 12, C.muted, 11.5)
+        x -= valueWithMark(c, figs[i], x, pad + 12, 12.5, "right") + 14
+    }
+    if (!scene || !scene.reach) { text(c, "Nothing to draw yet.", pad, area.top + 30, C.faint, 13); return }
+    var w = W - pad * 2, h = area.bottom - area.top
+    c.save()
+    c.translate(pad, area.top)
+    c.beginPath(); c.rect(0, 0, w, h); c.clip()
+    // The parts the card leaves out (parcels of tool calls) are drawn as none.
+    scene = Object.assign({ links: [], couriers: [], buildings: [], plots: [] }, scene)
+    var view = Campus.projection(scene, w, h, 8)
+    Campus.paint(c, scene, view, clock || 0, "", "", {}, undefined, "scene")
+    Campus.paint(c, scene, view, 0, "", "", {}, undefined, "writing", [])
+    c.restore()
+}
+
+// Paints `answer` ({ card, scene }) at `scale` (2 for the saved picture), `clock` moving the room's parts.
+function paint(c, answer, scale, clock) {
+    var card = answer && answer.card
+    if (!card) return
+    var size = logical(card), W = size.width, H = size.height, pad = 22
+    c.save()
+    c.setTransform(scale, 0, 0, scale, 0, 0)
+    var area = frame(c, card, W, H, pad)
+    if (card.kind === "room") { room(c, card, answer.scene, W, H, pad, area, clock); c.restore(); return }
+
+    var wide = W > H * 1.2, y = area.top + 10, colW = wide ? (W - pad * 2) * 0.52 : W - pad * 2, rightX = pad + colW + 26
+    var rightW = W - pad - rightX
+    if (card.subject) { text(c, card.subject, pad, y + 20, C.ink, 20, "bold", colW); y += 30 }
+    y += chips(c, card.chips, pad, y, colW) + 12
+    if (card.headline) {
+        var hx = pad + valueWithMark(c, card.headline, pad, y + 54, 56)
+        text(c, " " + card.headline.label, hx, y + 54, C.muted, 15, "normal", colW - hx)
+        y += 70
+    }
+    var lines = card.lines || []
+    for (var i = 0; i < lines.length; i++) { text(c, lines[i], pad, y + 16, i === 0 && !card.headline ? C.ink : C.muted, 15, i === 0 ? "bold" : "normal", W - pad * 2); y += 24 }
+
+    // What's left: a wide card puts the chart, bars and table on the right; a square or tall one stacks them.
+    var bottom = area.bottom
+    if (card.tiles && card.tiles.length) {
+        var tileH = Math.min(92, (bottom - y) * 0.45)
+        y += tiles(c, card.tiles, pad, y, wide && (card.series || card.panels.length || card.table) ? colW : W - pad * 2, tileH) + 14
+    }
+    var ry = wide ? area.top + 10 : y
+    var sideX = wide ? rightX : pad, sideW = wide ? rightW : W - pad * 2
+    if (card.series && !wide) { y += series(c, card.series, pad, y, W - pad * 2, Math.min(110, (bottom - y) * 0.5)) + 12; ry = y }
+    else if (card.series) ry += series(c, card.series, sideX, ry, sideW, Math.min(120, (bottom - ry) * 0.5)) + 14
+    if (card.panels && card.panels.length) {
+        var used = panels(c, card.panels, wide ? sideX : pad, wide ? ry : y, wide ? sideW : W - pad * 2, card.kind === "performance" ? 2 : 1)
+        if (wide) ry += used + 12; else y += used + 12
+    }
+    if (card.table) {
+        var tu = table(c, card.table, wide ? sideX : pad, wide ? ry : y, wide ? sideW : W - pad * 2)
+        if (wide) ry += tu + 12; else y += tu + 12
+    }
+    var figs = card.figures || []
+    if (figs.length) rows(c, figs, pad, wide ? Math.max(y, bottom - figs.length * 24 - 4) : y, colW, 24)
+    // A card with nothing measured says so rather than showing an empty frame.
+    if (!card.headline && !figs.length && !(card.tiles || []).length && !card.series && !(card.panels || []).length && !card.table && !lines.length)
+        text(c, "Nothing measured " + (card.span ? card.span.charAt(0).toLowerCase() + card.span.slice(1) : "") + " yet.", pad, y + 30, C.faint, 15)
+    c.restore()
+}
+return { logical: logical, paint: paint };
+})(Campus);
 """##
 }
