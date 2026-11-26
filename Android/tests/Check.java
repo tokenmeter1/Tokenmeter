@@ -37,6 +37,29 @@ public final class Check {
         Mesh.Answer gone = Mesh.ask("http://127.0.0.1:9/viewer/session", "POST", "{}", viewer);
         expect(gone.status == 0, "a machine that doesn't answer");
 
+        // Moving on when a machine stops answering: its own addresses go last, and the next machine takes the viewer.
+        JSONObject whoBody = new JSONObject(who.body);
+        java.util.List<String> machine = Mesh.own(whoBody, link[0]);
+        expect(machine.get(0).equals(link[0]) && !machine.isEmpty(), "the answering machine's own addresses " + machine);
+        java.util.List<String> next = Mesh.after(viewer.addresses, machine);
+        expect(next.size() == viewer.addresses.size() && !machine.contains(next.get(0)) && machine.contains(next.get(next.size() - 1)),
+               "the other machine first " + next);
+        expect(Mesh.after(java.util.Arrays.asList("a", "b", "c", "d"), java.util.Arrays.asList("a", "c")).equals(java.util.Arrays.asList("b", "d", "a", "c")),
+               "the stopped machine's addresses last, in order");
+        String other = null;
+        // The other machine learns of the viewer through the mesh's lists within seconds.
+        for (int round = 0; round < 20 && other == null; round++) {
+            if (round > 0) Thread.sleep(2000);
+            for (String address : next) {
+                Mesh.Answer moved = Mesh.ask(Viewer.base(address) + "/viewer/session", "POST", "{}", viewer);
+                if (moved.status == 200 && moved.cookie != null) { other = address; break; }
+            }
+        }
+        expect(other != null && !machine.contains(other), "the next machine gave a session (" + other + ")");
+        Mesh.Answer otherWho = Mesh.ask(Viewer.base(other) + "/viewer", "GET", null, viewer);
+        expect(otherWho.status == 200 && !new JSONObject(otherWho.body).getString("machineID").equals(whoBody.getString("machineID")),
+               "the next machine is another one");
+
         // Through the built-in Tailscale's program (Android/tailnet), run with -direct: the same requests at
         // 127.0.0.1 with the machine in a header, the web view's way with the cookie, and nothing without the key.
         String helper = System.getenv("TAILNET_BASE"), key = System.getenv("TAILNET_KEY");

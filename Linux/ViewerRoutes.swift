@@ -7,6 +7,9 @@ import Foundation
 /// - `POST /viewer/session`: a paired app, signing as its viewer, gets a cookie for its web view.
 /// - `POST /viewer/signout`: takes a browser's cookie away.
 /// - `GET /viewer`: the viewer asking, and the mesh's machines with their addresses. Viewers and this machine.
+/// - `GET /viewer/pass`: a pass the web dashboard keeps, for a viewer only (`ViewerLogic.pass`).
+/// - `POST /viewer/pass`: another member's dashboard trades that pass for a cookie of this machine's, so a browser
+///   whose machine stopped answering carries on with the next one. Answered to any machine; the pass is checked.
 ///
 /// "Add a Viewer", the code and removing a viewer go through `POST /mesh` (`viewerCode`, `cancelViewerCode`,
 /// `removeViewer`), from this machine only.
@@ -48,6 +51,26 @@ enum ViewerRoutes {
             response.headers["Set-Cookie"] = ViewerLogic.setCookie("", until: 0, secure: ViewerLogic.overHTTPS(request.headers))
             return response
         }
+        endpoint.route("GET", "/viewer/pass") { request in
+            guard request.headers[LocalServer.peerHeader] == "viewer", let id = request.headers[ViewerLogic.viewerIDHeader],
+                  let viewer = mesh.viewers.first(where: { $0.id == id && !$0.removed }) else {
+                return .text("Viewers of this mesh only.\n", code: 403)
+            }
+            let until = Date().timeIntervalSince1970 + ViewerLogic.passLife
+            return TokenmeterService.json(Pass(pass: ViewerLogic.pass(id: viewer.id, token: viewer.token, until: until), until: until))
+        }
+        endpoint.route("POST", "/viewer/pass") { request in
+            guard let pass = request.fields["pass"] as? String, let parts = ViewerLogic.cookieParts(pass),
+                  let viewer = mesh.viewers.first(where: { $0.id == parts.id && !$0.removed }),
+                  ViewerLogic.passHolds(pass, token: viewer.token) else {
+                return .text("That pass doesn't work (any more). Pair again with a code from a Mesh page.\n", code: 403)
+            }
+            let until = Date().timeIntervalSince1970 + ViewerLogic.cookieLife
+            var response = TokenmeterService.json(["until": until])
+            response.headers["Set-Cookie"] = ViewerLogic.setCookie(ViewerLogic.cookie(id: viewer.id, token: viewer.token, until: until), until: until,
+                                                                    secure: ViewerLogic.overHTTPS(request.headers))
+            return response
+        }
         endpoint.route("GET", "/viewer") { request in
             let local = request.headers[LocalServer.peerHeader] == "local"
             let id = request.headers[ViewerLogic.viewerIDHeader]
@@ -84,11 +107,15 @@ enum ViewerRoutes {
     /// The mesh's machines as a viewer needs them: where to reach each.
     @MainActor static func members() -> [Member] {
         let mesh = MeshStore.shared
-        var list = [Member(id: mesh.state.machineID, name: StatusReport.machineName, addresses: ownAddresses(), me: true)]
+        let own = ownAddresses()
+        let https = TailscaleSelf.cached()?.served[TokenmeterService.statusPort]
+        var list = [Member(id: mesh.state.machineID, name: StatusReport.machineName, addresses: own, me: true,
+                           dashboards: ViewerLogic.dashboards(https: https, addresses: own))]
         for member in mesh.others.sorted(by: { $0.name.lowercased() < $1.name.lowercased() }) {
             var addresses = member.addresses
             if let key = mesh.state.keys[member.id], !addresses.contains(where: { MeshLogic.same($0, key) }) { addresses.insert(key, at: 0) }
-            list.append(Member(id: member.id, name: member.name, addresses: addresses, me: false))
+            list.append(Member(id: member.id, name: member.name, addresses: addresses, me: false,
+                               dashboards: ViewerLogic.dashboards(https: member.dashboard, addresses: addresses)))
         }
         return list
     }
@@ -110,6 +137,13 @@ enum ViewerRoutes {
         let name: String
         let addresses: [String]
         let me: Bool
+        /// Where its web dashboard answers, the likeliest first (`ViewerLogic.dashboards`), without "/view/".
+        let dashboards: [String]
+    }
+
+    struct Pass: Encodable {
+        let pass: String
+        let until: Double
     }
 
     struct Paired: Encodable {

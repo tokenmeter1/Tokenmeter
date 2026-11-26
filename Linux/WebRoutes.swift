@@ -10,7 +10,7 @@ enum WebRoutes {
     /// Headers every file is sent with: only this service's own files run, no page may frame the dashboard, and
     /// nothing is guessed from the content.
     static let headers = [
-        "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        "Content-Security-Policy": policy(connect: []),
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
     ]
@@ -22,7 +22,14 @@ enum WebRoutes {
             response.headers["Location"] = "/view/"
             return response
         }
-        endpoint.route("GET", "/view/") { _ in file(WebSources.index, type: "text/html; charset=utf-8") }
+        endpoint.route("GET", "/view/") { _ in
+            // The page may also ask the other members' dashboards whether they answer, to move to one when this
+            // machine stops answering (web/app.js, `moving`); nothing else beyond this service.
+            var response = file(WebSources.index, type: "text/html; charset=utf-8")
+            let others = ViewerRoutes.members().filter { !$0.me }.flatMap(\.dashboards)
+            response.headers["Content-Security-Policy"] = policy(connect: ViewerLogic.origins(others))
+            return response
+        }
         endpoint.route("GET", "/view/style.css") { _ in file(WebSources.style, type: "text/css; charset=utf-8") }
         endpoint.route("GET", "/view/app.js") { _ in file(WebSources.app, type: "text/javascript; charset=utf-8") }
         // The Machine Room's painters, the same files the KDE app draws with.
@@ -37,6 +44,12 @@ enum WebRoutes {
         for (size, icon) in Self.icons {
             endpoint.route("GET", "/view/icons/icon-\(size).png") { _ in file(icon, type: "image/png") }
         }
+    }
+
+    /// The policy, with the other places the page may ask (`connect-src`) besides this service.
+    static func policy(connect: [String]) -> String {
+        "default-src 'self'; " + (connect.isEmpty ? "" : "connect-src 'self' \(connect.joined(separator: " ")); ")
+            + "style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     }
 
     /// The home-screen icons by their size in pixels.

@@ -152,16 +152,123 @@ class Feed {
 
 let lastHeard = null;
 function connected(yes) {
+    banner.classList.remove("moved");
     if (yes) {
         lastHeard = new Date();
-        banner.hidden = true;
+        // Just moved here from a machine that stopped answering: said for a few seconds.
+        const note = moving.note;
+        if (note && Date.now() < note.until && who) {
+            banner.textContent = `${note.from} stopped answering, so this is ${who.machine} now.`;
+            banner.classList.add("moved");
+            banner.hidden = false;
+            setTimeout(() => { if (banner.classList.contains("moved")) connected(true); }, note.until - Date.now());
+        } else {
+            banner.hidden = true;
+        }
     } else {
         banner.textContent = lastHeard ? `Not connected. Showing what was read at ${when(lastHeard)}.` : "Can't reach Tokenmeter. Is the Tailscale app on, or are you on the same network?";
         banner.hidden = false;
+        moving.look();
     }
     // The page moves down under the banner, so it hides no heading.
     document.body.classList.toggle("offline", !banner.hidden);
 }
+
+// MARK: Moving to another machine
+
+// The dashboard reads the whole mesh through the machine it was opened on. When that machine stops answering, it
+// moves to the next machine of the mesh whose dashboard answers, on the same page. A browser's cookie belongs to
+// the machine that set it, so the dashboard keeps a pass (GET /viewer/pass, a week long, asked for again every hour)
+// that any member trades for a cookie of its own. It asks only the mesh's own machines, and only while its own
+// doesn't answer. The Android app moves by itself (it signs its own requests), so its web view leaves this to it.
+const moving = {
+    passKey: "tokenmeter.pass",
+    inApp: /TokenmeterAndroid/.test(navigator.userAgent),
+    looked: 0,
+    busy: false,
+    note: null,
+    async refresh() {
+        try {
+            const answer = await get("/viewer/pass");
+            localStorage.setItem(this.passKey, JSON.stringify({ pass: answer.pass, until: answer.until }));
+        } catch (error) { /* the one kept from before stays */ }
+    },
+    pass() {
+        try {
+            const kept = JSON.parse(localStorage.getItem(this.passKey));
+            return kept && kept.pass && kept.until * 1000 > Date.now() ? kept.pass : null;
+        } catch (error) { return null; }
+    },
+    forget() {
+        try { localStorage.removeItem(this.passKey); } catch (error) { /* storage is off */ }
+    },
+    // The other machines' dashboards in the mesh's order, the likeliest address of each first. A page on HTTPS
+    // can't ask a plain HTTP address, so it moves only to another HTTPS one (`tailscale serve` on that machine).
+    candidates() {
+        if (!who || !Array.isArray(who.members)) return [];
+        const list = [];
+        for (const member of who.members) {
+            if (member.me || member.id === who.machineID) continue;
+            const bases = Array.isArray(member.dashboards) ? member.dashboards : (member.addresses || []).map((a) => "http://" + a);
+            for (const base of bases) {
+                if (base === location.origin || (location.protocol === "https:" && !base.startsWith("https:"))) continue;
+                list.push({ base, name: member.name });
+            }
+        }
+        return list;
+    },
+    async answers(base) {
+        const stop = new AbortController();
+        const timer = setTimeout(() => stop.abort(), 4000);
+        try {
+            await fetch(base + "/view/manifest.webmanifest", { mode: "no-cors", cache: "no-store", credentials: "omit", signal: stop.signal });
+            return true;
+        } catch (error) {
+            return false;
+        } finally {
+            clearTimeout(timer);
+        }
+    },
+    // While the page's feed fails: once this machine has missed a while, the first other machine that answers.
+    async look() {
+        if (this.inApp || this.busy || !who || Date.now() - this.looked < 30000 || !feed || feed.failures < 3) return;
+        const pass = this.pass();
+        if (!pass) return;
+        this.busy = true;
+        this.looked = Date.now();
+        try {
+            // This machine once more first, so a blip doesn't move the dashboard.
+            try {
+                await get("/viewer");
+                return;
+            } catch (error) {
+                if (error instanceof SignedOut) return;
+            }
+            for (const { base } of this.candidates()) {
+                if (!(await this.answers(base))) continue;
+                const then = location.hash.replace(/^#/, "") || "/mesh";
+                location.replace(`${base}/view/#handoff=${encodeURIComponent(pass)}&from=${encodeURIComponent(who.machine)}&then=${encodeURIComponent(then)}`);
+                return;
+            }
+        } finally {
+            this.busy = false;
+        }
+    },
+    // Arrived from another machine: the pass becomes this machine's cookie, then the page that was open opens.
+    async arrive() {
+        const match = location.hash.match(/^#handoff=([^&]+)&from=([^&]*)&then=(.*)$/);
+        if (!match) return;
+        const then = decodeURIComponent(match[3]).replace(/^#/, "");
+        history.replaceState(null, "", "#" + then);
+        try {
+            const answer = await fetch("/viewer/pass", {
+                method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ pass: decodeURIComponent(match[1]) }),
+            });
+            if (answer.ok) this.note = { from: decodeURIComponent(match[2]), until: Date.now() + 15000 };
+        } catch (error) { /* start() says what is wrong */ }
+    },
+};
 
 // MARK: Pages
 
@@ -1582,6 +1689,7 @@ function signedOut() {
     if (feed) feed.stop();
     // This device may no longer read the mesh: what it kept goes too.
     kept.forget();
+    moving.forget();
     try { localStorage.removeItem("tokenmeter.who"); } catch (error) { /* storage is off */ }
     nav.hidden = true;
     banner.hidden = true;
@@ -1620,10 +1728,19 @@ function signedOut() {
     if (!pairCode()) document.getElementById("code").focus();
 }
 
+// Who this viewer is and where the mesh's machines are, read again every hour with a new pass, so the dashboard
+// knows where to move to when its machine stops answering.
+async function remember() {
+    who = await get("/viewer");
+    try { localStorage.setItem("tokenmeter.who", JSON.stringify(who)); } catch (error) { /* storage is off */ }
+    await moving.refresh();
+}
+setInterval(() => { if (who && who.id) remember().catch(() => {}); }, 3600000);
+
 async function start() {
+    await moving.arrive();
     try {
-        who = await get("/viewer");
-        try { localStorage.setItem("tokenmeter.who", JSON.stringify(who)); } catch (error) { /* storage is off */ }
+        await remember();
     } catch (error) {
         if (error instanceof SignedOut) return signedOut();
         // Paired before and nothing answers: open on what was kept; the page's feed keeps trying.

@@ -36,8 +36,9 @@ import java.util.concurrent.Executors;
  * The mesh's web dashboard (/view/ on every service), full screen. Pairing happens here, natively, so the app keeps
  * the viewer's key and can sign: each time it opens it asks a machine of the mesh for a fresh cookie for the web
  * view, trying the machine that answered last and then every member's other addresses (its Tailscale name and
- * address, its address at home) until one answers, so the dashboard opens on whichever member is reachable. It asks
- * nothing else of the network. With the built-in Tailscale switched on (Tailnet), every request goes through the
+ * address, its address at home) until one answers, so the dashboard opens on whichever member is reachable. While the
+ * dashboard shows, it asks that machine who this viewer is every 15 seconds; when it misses twice in a row, the
+ * dashboard moves to the next machine of the mesh that answers, on the same page. It asks nothing else of the network. With the built-in Tailscale switched on (Tailnet), every request goes through the
  * app's own node on the tailnet instead of the phone's network.
  */
 public final class MainActivity extends Activity {
@@ -45,6 +46,17 @@ public final class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private WebView web;
     private long connectedAt;
+    /** The address the dashboard reads through, and how many checks of it in a row went unanswered. */
+    private String current;
+    /** All the addresses of the machine at `current`, so a machine that stops answering is tried last as a whole. */
+    private List<String> currentMachine = new ArrayList<>();
+    private int misses;
+    private boolean resumed;
+    /** While the app looks for another machine; the dashboard keeps showing what it read meanwhile. */
+    private boolean trying;
+    /** Set while moving to another machine, to say so on the dashboard: the machine that stopped answering. */
+    private String movedFrom;
+    private static final long CHECK_EVERY = 15000;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -62,9 +74,51 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         // Back after a while (the phone may have changed networks): ask for a cookie again, from whoever answers.
         if (web != null && System.currentTimeMillis() - connectedAt > 30 * 60 * 1000) start();
+        main.removeCallbacks(check);
+        main.postDelayed(check, CHECK_EVERY);
     }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        resumed = false;
+        main.removeCallbacks(check);
+    }
+
+    /**
+     * Every 15 seconds while the dashboard shows: whether its machine still answers. After two misses in a row the
+     * app starts again with that machine tried last, so the dashboard moves to the next one that answers.
+     */
+    private final Runnable check = new Runnable() {
+        @Override
+        public void run() {
+            if (!resumed) return;
+            main.postDelayed(this, CHECK_EVERY);
+            final String address = current;
+            final Viewer viewer = Viewer.load(MainActivity.this);
+            if (web == null || address == null || viewer == null) return;
+            work.execute(() -> {
+                boolean tailnet = Tailnet.wanted(MainActivity.this);
+                String base = tailnet ? Tailnet.base() : Viewer.base(address);
+                Mesh.Answer who = Mesh.ask(base + "/viewer", "GET", null, viewer, tailnet ? Tailnet.headers(address) : null);
+                main.post(() -> {
+                    if (!address.equals(current) || web == null || trying) return;
+                    if (who.status == 200) { misses = 0; return; }
+                    if (who.status == 403) { start(); return; }
+                    misses += 1;
+                    if (misses < 2) return;
+                    misses = 0;
+                    Viewer.save(MainActivity.this, viewer.with(Mesh.after(viewer.addresses, currentMachine)));
+                    movedFrom = address;
+                    trying = true;
+                    start(true);
+                });
+            });
+        }
+    };
 
     @Override
     @SuppressWarnings("deprecation")
@@ -94,19 +148,23 @@ public final class MainActivity extends Activity {
         return false;
     }
 
-    private void start() {
+    private void start() { start(false); }
+
+    /** `quiet`: the dashboard is showing and stays when no machine answers (its own banner says so), checked again later. */
+    private void start(boolean quiet) {
         final Viewer viewer = Viewer.load(this);
         if (viewer == null) { pairing("", "", ""); return; }
         if (web == null) status(Tailnet.wanted(this) ? "Joining the tailnet…" : "Connecting…");
         work.execute(() -> {
             boolean tailnet = Tailnet.wanted(this);
-            if (tailnet && !tailnetReady()) return;
+            if (tailnet && !tailnetReady()) { main.post(() -> trying = false); return; }
             for (String address : viewer.addresses) {
                 // Through the built-in node every machine is asked at 127.0.0.1, with the machine in a header.
                 String base = tailnet ? Tailnet.base() : Viewer.base(address);
                 java.util.Map<String, String> via = tailnet ? Tailnet.headers(address) : null;
                 Mesh.Answer answer = Mesh.ask(base + "/viewer/session", "POST", "{}", viewer, via);
                 if (answer.status == 403) {
+                    main.post(() -> trying = false);
                     main.post(() -> pairing(address, "", "This phone isn't paired with the mesh any more. Pair it again with a new code."));
                     return;
                 }
@@ -114,11 +172,14 @@ public final class MainActivity extends Activity {
                 // Where the machines are now, the one that answered first.
                 Mesh.Answer who = Mesh.ask(base + "/viewer", "GET", null, viewer, via);
                 List<String> known;
+                JSONObject whoAnswer;
                 try {
-                    known = who.status == 200 ? Mesh.addresses(new JSONObject(who.body), address) : null;
+                    whoAnswer = who.status == 200 ? new JSONObject(who.body) : null;
                 } catch (Exception e) {
-                    known = null;
+                    whoAnswer = null;
                 }
+                known = whoAnswer != null ? Mesh.addresses(whoAnswer, address) : null;
+                List<String> machine = Mesh.own(whoAnswer, address);
                 if (known == null) {
                     known = new ArrayList<>();
                     known.add(address);
@@ -128,14 +189,24 @@ public final class MainActivity extends Activity {
                 // The web view's own requests carry no headers: the node sends them to the machine chosen here.
                 if (tailnet && !Tailnet.choose(address)) continue;
                 String cookie = answer.cookie;
-                main.post(() -> show(base, cookie, tailnet ? Tailnet.cookie() : null));
+                main.post(() -> {
+                    trying = false;
+                    String before = current;
+                    current = address;
+                    currentMachine = machine;
+                    misses = 0;
+                    show(base, cookie, tailnet ? Tailnet.cookie() : null, before == null || !before.equals(address));
+                });
                 return;
             }
-            main.post(() -> unreachable(viewer));
+            main.post(() -> {
+                trying = false;
+                if (quiet && web != null) movedFrom = null; else unreachable(viewer);
+            });
         });
     }
 
-    private void show(String base, String cookie, String tailnetCookie) {
+    private void show(String base, String cookie, String tailnetCookie, boolean moved) {
         connectedAt = System.currentTimeMillis();
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
@@ -147,6 +218,8 @@ public final class MainActivity extends Activity {
             web.setBackgroundColor(Color.parseColor("#101522"));
             web.getSettings().setJavaScriptEnabled(true);
             web.getSettings().setDomStorageEnabled(true);
+            // The dashboard leaves moving to another machine to the app (`check`), which signs its own requests.
+            web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " TokenmeterAndroid");
             web.setWebViewClient(new WebViewClient() {
                 // The dashboard stays in the app; any other link opens in the browser.
                 @Override
@@ -161,8 +234,18 @@ public final class MainActivity extends Activity {
         }
         setContentView(web);
         String now = web.getUrl();
-        // Through the built-in node the address stays 127.0.0.1 while the machine behind it may change: load again.
-        if (now == null || !now.startsWith(base) || tailnetCookie != null) web.loadUrl(base + "/view/");
+        // Through the built-in node the address stays 127.0.0.1 while the machine behind it may change: load again,
+        // on the page that was open.
+        if (now == null || !now.startsWith(base) || (tailnetCookie != null && moved)) {
+            String page = now == null ? null : Uri.parse(now).getFragment();
+            web.loadUrl(base + "/view/" + (page != null && page.startsWith("/") ? "#" + page : ""));
+        }
+        if (movedFrom != null) {
+            String from = movedFrom;
+            movedFrom = null;
+            android.widget.Toast.makeText(this, from + " stopped answering, so the dashboard reads through " + current + " now.",
+                                          android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     // MARK: Its own screens: pairing, connecting, and no machine answering.

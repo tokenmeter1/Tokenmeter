@@ -148,7 +148,7 @@ How it signs in:
 - An app keeps the viewer's key and signs each request with it, as members do (`x-tokenmeter-viewer`, `x-tokenmeter-time`, `x-tokenmeter-sign`: an HMAC-SHA256 of the method, path, time and viewer id). The key itself never crosses the network after pairing.
 - A browser can't sign over plain `http://` (its crypto needs https), so pairing gives it a cookie instead: HttpOnly, SameSite=Strict, good for 30 days, made from the viewer's key so every member can check it and removing the viewer voids it.
 
-The routes, for an app: `POST /viewer/pair` with `{"code": "123456", "name": "J's phone"}` answers the viewer's id and key and the mesh's machines with their addresses (`"browser": true` leaves the key out and sets the cookie only); `POST /viewer/session`, signed, sets the cookie for an app's web view; `GET /viewer` says who the viewer is and where the machines are; `POST /viewer/signout` takes the cookie away.
+The routes, for an app: `POST /viewer/pair` with `{"code": "123456", "name": "J's phone"}` answers the viewer's id and key and the mesh's machines with their addresses (`"browser": true` leaves the key out and sets the cookie only); `POST /viewer/session`, signed, sets the cookie for an app's web view; `GET /viewer` says who the viewer is and where the machines are (each with `dashboards`, where its web dashboard answers); `POST /viewer/signout` takes the cookie away. `GET /viewer/pass` (a viewer only) and `POST /viewer/pass` with `{"pass": "…"}` move a browser to another machine (see [When the viewer's machine stops answering](#when-the-viewers-machine-stops-answering)).
 
 ### The web dashboard
 
@@ -183,6 +183,16 @@ Safari keeps the dashboard's files for opening offline only over HTTPS, and the 
 3. The dashboard is then at `https://studio.tail1234.ts.net/view/` (that machine's name). **Add a Viewer** on that machine notices and puts this address in its link and QR code.
 
 `tailscale serve status` shows it and `tailscale serve --https=443 off` stops it. Use `serve`, not `funnel`, which would put the address on the public internet. Requests that come through `tailscale serve` (or any proxy on the machine, told apart by the X-Forwarded-For, Forwarded or Tailscale-User-Login headers it adds) are answered as another machine's, never as this machine's own, so they read only what a viewer may, and the cookie is marked Secure. The plain `http://…:7733/view/` address keeps working, as a dashboard without the offline copy.
+
+
+### When the viewer's machine stops answering
+
+Since @VERSION@ a viewer carries on with the next machine of the mesh when the one it reads through goes down (switched off, asleep, restarting). Every member knows every viewer, so any of them can let it in.
+
+- **Android:** while the dashboard shows, the app asks its machine who the viewer is every 15 seconds. After two misses in a row it moves to the next machine that answers, trying the one that stopped last (with all its addresses), and opens the same page there. A message says which machine stopped answering. When none answers, the dashboard stays with what it read last under its banner, and the app keeps trying.
+- **Web dashboard and iPhone:** a browser's cookie belongs to the machine that set it, so the dashboard also keeps a **pass**: signed with the viewer's key like the cookie, good for a week and fetched again every hour while the dashboard is open. When its machine misses a few times in a row (and doesn't answer once more), the dashboard asks the other members' dashboards whether they answer, in the mesh's order, and opens the first that does, on the same page. That machine trades the pass for a cookie of its own (`POST /viewer/pass`), and a blue banner says which machine stopped answering. Removing the viewer voids its pass on every member, as it does the cookie.
+
+The dashboard asks only the mesh's own machines, and only while its machine doesn't answer; the page's security policy lets it ask those and nothing else. A page opened over HTTPS can't ask a plain `http://` address, so on HTTPS it moves only to machines that run `tailscale serve` too ([above](#https-with-tailscale-serve)): for an iPhone, run it on two or more machines. Each member tells the others its HTTPS address as it changes. On an iPhone the Home Screen app opens the other machine's dashboard in a sheet inside the app (iOS keeps a Home Screen app to its own address); it reads live there, and the next time the app opens on its own machine while that is still down, it moves again.
 
 
 ## Coming from an earlier version
