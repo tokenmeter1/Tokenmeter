@@ -165,7 +165,7 @@ Alerts can reach the phone too: set a [ntfy](https://ntfy.sh) topic under **Sett
 
 ### Share a snapshot
 
-**Share** on a machine card, a server card, the Machine Room, the speed, Usage, the cloud costs or Gizmo makes a picture to post: a frozen card with every machine name, address, port, folder and agent name taken out, checked for them before it can be saved. Untick any field you'd rather not share, pick wide, square or tall, then save it, copy it, or hand it to the phone's share sheet. Tokenmeter never posts anything. Mac app, Linux app and web dashboard (the Android app too). [More →](docs/wiki/Sharing.md)
+**Share** on a machine card, a server card, the Machine Room, the speed, Usage, the cloud costs or Gizmo makes a picture to post: a frozen card with every machine name, address, port, folder and agent name taken out, checked for them before it can be saved. Untick any field you'd rather not share, pick wide, square or tall (the Machine Room and Gizmo also as a six-second GIF or video), then save it, copy it, or hand it to the phone's share sheet. Tokenmeter never posts anything. Mac app, Linux app and web dashboard (the Android app too). [More →](docs/wiki/Sharing.md)
 
 ![The Share sheet with a Machine Room card](docs/images/share-sheet.png)
 
