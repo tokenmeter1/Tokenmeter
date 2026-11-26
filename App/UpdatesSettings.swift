@@ -39,7 +39,8 @@ struct UpdatesSettings: View {
             if let updates {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Tokenmeter \(updates.version)" + (updates.state == "current" ? " is the latest version known" : ""))
+                        Text("Service \(updates.version)" + (updates.state == "current" ? " is the latest version known" : ""))
+                        Text("App \(StatusReport.appVersion)").font(.sized(.caption)).foregroundStyle(.secondary)
                         Text(line(updates)).font(.sized(.caption)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
