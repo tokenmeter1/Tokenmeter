@@ -295,6 +295,7 @@ QString SharePicture::save(const QString &dataUrl, const QString &card, const QS
     const QByteArray png = pngBytes(dataUrl);
     if (png.isEmpty()) return QString();
     // PNG text is Latin-1: anything past ASCII in the card goes as \uXXXX, which JSON reads back the same.
+    // (As a uint: Qt 6.9 and later read a char16_t given to arg() as a character, and this call then doesn't compile.)
     QByteArray text;
     for (const QChar ch : card) {
         if (ch.unicode() < 0x80) text += char(ch.unicode());

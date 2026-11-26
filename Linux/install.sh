@@ -172,6 +172,8 @@ if [ -n "${window_src:-}" ] && have cmake && { have c++ || have g++ || have clan
      && cmake --build "$build" >>"$build/log.txt" 2>&1; then
     install -m 755 "$build/tokenmeter-window" "$bin/tokenmeter-window"
     window=built
+  else
+    window_failed=yes
   fi
 fi
 cat > "$bin/tokenmeter-app" <<LAUNCHER
@@ -259,7 +261,14 @@ echo
 echo "Tokenmeter is installed."
 echo "  $started"
 echo "  Open the app from the menu, or run: tokenmeter-app"
-if [ -z "$window" ]; then
+if [ -n "${window_failed:-}" ]; then
+  # The tools are there but the window didn't compile: said loudly, since the app still opens (with Qt's qml tool)
+  # and only its icon in the task bar and title bar is missing.
+  log="${XDG_CACHE_HOME:-$HOME/.cache}/tokenmeter-window/log.txt"
+  echo "  The Tokenmeter window did not compile, so it opens with Qt's qml tool: the task bar and the window show a"
+  echo "  generic icon and there is no notification area icon. Please send the errors below (the whole log is $log):"
+  grep -E "error|Error" "$log" 2>/dev/null | head -n 15 | sed 's/^/    /'
+elif [ -z "$window" ]; then
   echo "  The window opens with Qt's qml tool, so the task bar shows a generic icon for it and there is no notification"
   echo "  area icon. To get both,"
   echo "  install CMake, a C++ compiler and Qt 6's development files, then run this script again:"
