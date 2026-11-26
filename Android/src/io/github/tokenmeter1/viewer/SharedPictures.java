@@ -29,9 +29,14 @@ import java.util.regex.Pattern;
  */
 public final class SharedPictures extends ContentProvider {
     static final String AUTHORITY = "io.github.tokenmeter1.viewer.pictures";
-    // "tokenmeter-room-26-nov-2026.png" and the like: nothing that could reach outside the folder.
-    static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9-]{0,80}\\.png");
-    static final int LIMIT = 16 * 1024 * 1024;
+    // "tokenmeter-room-26-nov-2026.png" and the like (.gif and .mp4 for a moving card): nothing that could reach
+    // outside the folder.
+    static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9-]{0,80}\\.(png|gif|mp4)");
+    static final int LIMIT = 32 * 1024 * 1024;
+
+    static String type(String name) {
+        return name.endsWith(".gif") ? "image/gif" : name.endsWith(".mp4") ? "video/mp4" : "image/png";
+    }
 
     static File folder(android.content.Context context) {
         File folder = new File(context.getCacheDir(), "share");
@@ -39,10 +44,15 @@ public final class SharedPictures extends ContentProvider {
         return folder;
     }
 
-    static byte[] picture(String base64) {
+    static byte[] picture(String base64, String name) {
         byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
-        // Only a PNG, and not an outsized one.
-        if (bytes.length > LIMIT || bytes.length < 8 || bytes[0] != (byte) 0x89 || bytes[1] != 'P' || bytes[2] != 'N' || bytes[3] != 'G') return null;
+        // Only what the name says (a PNG, a GIF or an MP4), and not an outsized one.
+        if (bytes.length > LIMIT || bytes.length < 12) return null;
+        boolean png = bytes[0] == (byte) 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G';
+        boolean gif = bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == '8';
+        boolean mp4 = bytes[4] == 'f' && bytes[5] == 't' && bytes[6] == 'y' && bytes[7] == 'p';
+        String type = type(name);
+        if (type.equals("image/gif") ? !gif : type.equals("video/mp4") ? !mp4 : !png) return null;
         return bytes;
     }
 
@@ -55,7 +65,7 @@ public final class SharedPictures extends ContentProvider {
         @JavascriptInterface
         public boolean share(String base64, String name, String title) {
             if (!NAME.matcher(name).matches()) return false;
-            byte[] bytes = picture(base64);
+            byte[] bytes = picture(base64, name);
             if (bytes == null) return false;
             File folder = folder(activity);
             File[] old = folder.listFiles();
@@ -66,7 +76,7 @@ public final class SharedPictures extends ContentProvider {
                 return false;
             }
             Intent send = new Intent(Intent.ACTION_SEND);
-            send.setType("image/png");
+            send.setType(type(name));
             send.putExtra(Intent.EXTRA_STREAM, Uri.parse("content://" + AUTHORITY + "/" + name));
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             Intent chooser = Intent.createChooser(send, title == null || title.isEmpty() ? "Share" : title);
@@ -74,25 +84,28 @@ public final class SharedPictures extends ContentProvider {
             return true;
         }
 
-        /** Saves it in Pictures/Tokenmeter; returns where, or "" when it couldn't. */
+        /** Saves it in Pictures/Tokenmeter (a video in Movies/Tokenmeter); returns where, or "" when it couldn't. */
         @JavascriptInterface
         public String save(String base64, String name) {
             if (!NAME.matcher(name).matches()) return "";
-            byte[] bytes = picture(base64);
+            byte[] bytes = picture(base64, name);
             if (bytes == null) return "";
             try {
                 if (Build.VERSION.SDK_INT >= 29) {
                     ContentValues values = new ContentValues();
                     values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                    values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
-                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Tokenmeter");
-                    Uri made = activity.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                    boolean video = type(name).equals("video/mp4");
+                    String place = (video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/Tokenmeter";
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, type(name));
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, place);
+                    Uri made = activity.getContentResolver().insert(
+                            video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
                     if (made == null) return "";
                     try (OutputStream out = activity.getContentResolver().openOutputStream(made)) {
                         if (out == null) return "";
                         out.write(bytes);
                     }
-                    return "Pictures/Tokenmeter/" + name;
+                    return place + "/" + name;
                 }
                 // Android 8 and 9: the app's own pictures folder, which needs no permission.
                 File folder = new File(activity.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "Tokenmeter");
@@ -126,7 +139,10 @@ public final class SharedPictures extends ContentProvider {
         return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
-    @Override public String getType(Uri uri) { return "image/png"; }
+    @Override public String getType(Uri uri) {
+        String name = uri.getLastPathSegment();
+        return name == null ? "image/png" : type(name);
+    }
 
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {

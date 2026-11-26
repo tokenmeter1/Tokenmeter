@@ -3,6 +3,8 @@
 // sheet saves with Canvas.save and has no Copy Image.
 #pragma once
 
+#include <QImage>
+#include <QList>
 #include <QObject>
 #include <QString>
 
@@ -19,6 +21,20 @@ public:
     // Puts the picture on the clipboard. Returns whether it could be read.
     Q_INVOKABLE bool copy(const QString &dataUrl) const;
 
+    // A moving card (the Machine Room, Gizmo) saved as a looping GIF, the same as ui/ShareLoop.js makes in the
+    // browsers: the sheet paints each frame and hands it over with loopFrame, then saveLoop writes the GIF in
+    // Pictures/Tokenmeter as `name`, `delay` hundredths of a second a frame, and forgets the frames. Returns the
+    // path, or "" when it couldn't be saved.
+    Q_INVOKABLE void loopFrame(const QString &dataUrl);
+    Q_INVOKABLE QString saveLoop(const QString &name, int delay);
+    Q_INVOKABLE void loopReset() { m_frames.clear(); }
+
+    // A looping GIF of the frames (all the same size); only what changes from frame to frame is written.
+    static QByteArray gif(const QList<QImage> &frames, int delay);
+
     // The PNG's bytes with a tEXt chunk after its header; the bytes unchanged when they aren't a PNG.
     static QByteArray withText(const QByteArray &png, const QByteArray &keyword, const QByteArray &text);
+
+private:
+    QList<QImage> m_frames;
 };

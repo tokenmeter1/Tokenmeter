@@ -23,6 +23,18 @@ Then:
 
 A saved picture carries the card's own fields inside it, as a PNG text chunk named `tokenmeter-share`, so a friend's Tokenmeter can read the figures back. It holds exactly what the picture shows and nothing else.
 
+### Moving cards
+
+Since 0.8.66 the Machine Room and Gizmo cards can also be saved moving: six seconds that start over, with the campus's fans, dots and Gizmo moving as they do on the page. Every figure stays the frozen card's; only what already moves on the page moves. Pick **Picture**, **GIF** or **Video** above the boxes:
+
+| | GIF (800×450 for a wide card, 12.5 frames a second) | Video (MP4, H.264, 1600×900, 30 frames a second) |
+| --- | --- | --- |
+| Linux app | yes | no |
+| Mac app | yes | yes |
+| Web viewer and the Android app | yes | where the browser can make H.264 video (Chrome, Edge, Safari 16.4 and later; most Android phones) |
+
+GIF plays everywhere, including where a post doesn't take video; the MP4 is sharper and smaller for the same six seconds. Neither carries the card's text inside it, so a friend comparing cards needs the PNG. **Copy Image** copies only the still picture. On Android a video is saved in `Movies/Tokenmeter`.
+
 Where the buttons are:
 
 | Card | Linux app | Mac app (since 0.8.63) | Web viewer |

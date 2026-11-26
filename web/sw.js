@@ -7,7 +7,7 @@
 "use strict";
 
 const SHELF = "tokenmeter-view";
-const FILES = ["./", "style.css", "app.js", "campus.js", "inside.js", "live.js", "figure.js", "share.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
+const FILES = ["./", "style.css", "app.js", "campus.js", "inside.js", "live.js", "figure.js", "share.js", "loop.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
     event.waitUntil(caches.open(SHELF).then((shelf) => shelf.addAll(FILES)).then(() => self.skipWaiting()));
