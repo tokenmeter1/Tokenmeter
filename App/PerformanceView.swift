@@ -32,7 +32,7 @@ struct PerformanceView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 40).card()
             } else {
                 rangeBar(analysis, servers: choices, shown: shown)
-                LiveWaterfallCard().card()
+                LiveWaterfallCard().card().gizmoFigure("performance.live")
                 if analysis.rows == 0 {
                     ContentUnavailableView("No Requests \(range.title)", systemImage: "calendar",
                                            description: Text("Nothing finished \(range.phrase). Pick a longer range."))
@@ -40,18 +40,18 @@ struct PerformanceView: View {
                 } else {
                     tiles(analysis)
                     HStack(alignment: .top, spacing: 14) {
-                        SpeedTrendChart(points: analysis.trend).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).card()
+                        SpeedTrendChart(points: analysis.trend).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).card().gizmoFigure("performance.speedOverTime")
                         PromptLengthChart(buckets: analysis.buckets).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).card()
                     }.fixedSize(horizontal: false, vertical: true)
-                    modelsCard(analysis).card()
+                    modelsCard(analysis).card().gizmoFigure("performance.models")
                     if analysis.clients.count > 1 || analysis.clients.first?.id != DayUsage.unidentified {
-                        clientsCard(analysis).card()
+                        clientsCard(analysis).card().gizmoFigure("performance.clients")
                     }
                     HistoryCards(scope: scope, server: shown.isEmpty ? nil : shown)
                 }
-                if !analysis.servers.isEmpty { serversCard(analysis).card() }
+                if !analysis.servers.isEmpty { serversCard(analysis).card().gizmoFigure("performance.servers") }
                 if let streams = analysis.streams { StreamsCard(streams: streams).card() }
-                if analysis.coverage.total > 0 { EvidenceCard(coverage: analysis.coverage).card() }
+                if analysis.coverage.total > 0 { EvidenceCard(coverage: analysis.coverage).card().gizmoFigure("performance.grades") }
             }
         }
     }
@@ -83,11 +83,14 @@ struct PerformanceView: View {
             Tile("First Token", all.typicalFirstToken.map(shortDuration),
                  all.slowFirstToken.map { "slow ones wait \(shortDuration($0))" } ?? "typical wait")
                 .help("How long a request waits for its first token: the middle request, and one in twenty waits longer than the slow figure.").card()
+                .gizmoFigure("performance.firstToken")
             Tile("Writing Speed", all.typicalWrite.map { String(format: "%.1f tok/s", $0) },
                  all.slowWrite.map { String(format: "slow ones %.1f tok/s", $0) } ?? "typical request")
                 .help("Tokens written per second: the middle request, and one in twenty is slower than the slow figure.").card()
+                .gizmoFigure("performance.writeSpeed")
             Tile("Reading Speed", (all.typicalRead ?? all.overallRead).map { String(format: "%.0f tok/s", $0) }, "prompt tokens per second")
                 .help("How fast prompts are read, leaving out tokens the cache already held.").card()
+                .gizmoFigure("performance.readSpeed")
             Tile("Prompt and Reply", all.averagePrompt.map { compactTokens(Int($0)) + " → " + compactTokens(Int(all.averageReply ?? 0)) },
                  all.promptPerReply.map { String(format: "%.0f read per token written", $0) } ?? "average request")
                 .help("The average prompt and reply in tokens, and how many tokens are read for each one written.").card()

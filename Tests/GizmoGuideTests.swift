@@ -174,6 +174,16 @@ extension Tests {
             expect(ids.count >= 10, "the web pages mark their figures")
             for id in ids { expect(GizmoGlossary.figure(id) != nil, "the web's \(id) is in the glossary") }
         }
+        // The Mac's figures (`.gizmoFigure("<id>")`) are glossary ids too.
+        let app = ((try? FileManager.default.contentsOfDirectory(atPath: root + "/App")) ?? []).filter { $0.hasSuffix(".swift") }
+            .compactMap { try? String(contentsOfFile: root + "/App/" + $0, encoding: .utf8) }.joined()
+        if !app.isEmpty {
+            let pattern = try! NSRegularExpression(pattern: #"gizmoFigure\("([a-zA-Z.]+)"#)
+            let ids = pattern.matches(in: app, range: NSRange(app.startIndex..., in: app)).compactMap { Range($0.range(at: 1), in: app).map { String(app[$0]) } }
+                .filter { !$0.hasSuffix(".") }
+            expect(ids.count >= 30, "the Mac's pages mark their figures")
+            for id in ids { expect(GizmoGlossary.figure(id) != nil, "the Mac's \(id) is in the glossary") }
+        }
         for path in ["/gizmo/notes", "/gizmo/glossary", "/gizmo/explain"] { expect(ViewerLogic.mayRead(path), "a viewer may read \(path)") }
         // The KDE window's sample answers (`--mock`) carry the glossary as the service gives it.
         if !qml.isEmpty {

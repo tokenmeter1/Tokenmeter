@@ -132,7 +132,7 @@ enum CommandPalette {
                  action: "gizmo-presence:\(presence.rawValue)")
         }
         // Explain mode: Gizmo says what the figure under the pointer is (the ? key does the same).
-        if !mac {
+        do {
             items.append(Item(id: "gizmo-explain", group: .actions, title: "Explain This Page",
                               detail: "Gizmo explains whatever you point at · ?",
                               keywords: "gizmo explain help what is this meaning figure point hover guide", tone: "violet", action: "gizmo-explain"))
@@ -177,8 +177,8 @@ enum CommandPalette {
                               detail: "saved engine · \(engine.kind) at \(engine.address)", keywords: engine.name, action: "engine:\(engine.id)"))
         }
         // Every figure Gizmo can point at, found by its words ("where is first token").
-        if !mac {
-            for figure in GizmoGlossary.all {
+        do {
+            for figure in GizmoGlossary.all where !(mac && figure.page == "engines") {
                 items.append(Item(id: "figure:\(figure.id)", group: .figures, title: figure.title,
                                   detail: "\(GizmoGuide.title(figure.page)) · Gizmo points at it",
                                   keywords: figure.keywords, action: "figure:\(figure.id)"))

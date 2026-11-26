@@ -101,6 +101,9 @@ struct MainWindow: View {
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 // Every page on the Machine Room's navy ground.
                 .background(RoomColors.background)
+                // Gizmo in the corner of the pages (not the Machine Room or his own page): what is worth knowing
+                // here, pointed at, and Explain mode (?). Settings › Gizmo › Gizmo on Pages says how often he speaks up.
+                .gizmoDock(page: store.server == nil && store.remoteEngine == nil && store.engine == nil ? GizmoGuide.page(store.page.rawValue) : "")
                 // Gizmo's card while a drill is played, over the bottom right of the page.
                 .overlay(alignment: .bottomTrailing) { DrillCard() }
                 if !store.notice.isEmpty {

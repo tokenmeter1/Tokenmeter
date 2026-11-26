@@ -35,21 +35,28 @@ struct InsightsView: View {
                     ForEach(Tab.allCases) { Text(title($0, report)).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
+                // Gizmo points at a tab when its content isn't showing.
+                .gizmoFigure("insights.anomalies").gizmoFigure("insights.forecasts")
+                .gizmoFigure("insights.history").gizmoFigure("insights.visibility")
                 Spacer(minLength: 0)
                 Picker("Sensitivity", selection: $sensitivity) {
                     ForEach(InsightSensitivity.allCases) { Text($0.label).tag($0) }
                 }
                 .fixedSize()
                 .help("Conservative finds less than Normal; Aggressive finds more. " + sensitivity.summary)
+                .gizmoFigure("insights.sensitivity")
             }
             if let report {
-                switch tab {
-                case .overview: overview(report)
-                case .anomalies: anomalies(report)
-                case .forecasts: forecastsTab(report.forecasts)
-                case .history: historyTab()
-                case .visibility: visibilityTab()
+                Group {
+                    switch tab {
+                    case .overview: overview(report)
+                    case .anomalies: anomalies(report)
+                    case .forecasts: forecastsTab(report.forecasts)
+                    case .history: historyTab()
+                    case .visibility: visibilityTab()
+                    }
                 }
+                .gizmoFigure(tab == .overview ? "insights.attention" : "insights." + tab.rawValue)
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(40)
             }

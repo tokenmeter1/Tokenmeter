@@ -196,7 +196,7 @@ struct MeshPage: View {
                     }
                 }
             } header: {
-                Text(mesh.members.count > 1 ? "In the Mesh · \(mesh.members.count) machines" : "In the Mesh")
+                Text(mesh.members.count > 1 ? "In the Mesh · \(mesh.members.count) machines" : "In the Mesh").gizmoFigure("mesh.members")
             } footer: {
                 Text(mesh.members.count > 1 ? "Removing a machine takes it out on every machine of the mesh. What it sent so far stays in the Machine Room's recordings."
                                             : "This Mac is alone. Add a machine below, or ask to join a mesh another machine is in.")

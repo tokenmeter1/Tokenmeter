@@ -8,19 +8,21 @@ struct GizmoAvatar: View {
     var accessories: [GizmoAccessory] = []
     /// Changes when Gizmo says something new, to make it hop.
     var reaction: Date?
+    /// Standing still, drawn again only when something changes: Gizmo in the corner of the pages.
+    var still = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hop = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 20, paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 20, paused: reduceMotion || still)) { timeline in
             let clock = timeline.date.timeIntervalSinceReferenceDate
             Canvas { context, size in
                 let side = min(size.width, size.height)
                 // Feet near the bottom, with room above for the antenna, hats and halos.
                 let feet = CGPoint(x: size.width / 2, y: size.height / 2 + side * 0.43 - (hop ? side * 8 / 136 : 0))
                 GizmoFigure.draw(context, feet: feet, size: side * 0.6, stage: stage, mood: mood,
-                                 wearing: Set(accessories), clock: clock, still: reduceMotion)
+                                 wearing: Set(accessories), clock: still ? 0 : clock, still: reduceMotion || still)
             }
         }
         .onChange(of: reaction) { _, _ in

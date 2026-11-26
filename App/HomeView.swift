@@ -23,7 +23,7 @@ struct HomeView: View {
             let choices = serverChoices
             // A server that has gone reads as all of them.
             let shown = choices.contains { $0.id == pickedServer } ? pickedServer : ""
-            InsightsBanner { store.page = .insights }
+            InsightsBanner { store.page = .insights }.gizmoFigure("monitor.headline")
             SummaryBar(monitor: monitor, totals: totals(shown))
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
@@ -42,9 +42,9 @@ struct HomeView: View {
                 }
                 let samples = span.samples(from: monitor)
                 HStack(alignment: .top, spacing: 14) {
-                    GPULoadChart(lines: GPULoad.lines(span: span.rawValue), span: span).frame(maxWidth: .infinity).card()
+                    GPULoadChart(lines: GPULoad.lines(span: span.rawValue), span: span).frame(maxWidth: .infinity).card().gizmoFigure("monitor.gpuChart")
                     ThroughputChart(history: samples, series: monitor.series, span: span, only: chartKeys(shown))
-                        .frame(maxWidth: .infinity).card()
+                        .frame(maxWidth: .infinity).card().gizmoFigure("monitor.speedChart")
                 }.fixedSize(horizontal: false, vertical: true)
             }
             // The other machines' servers, after this Mac's: live from each machine's status report.
@@ -56,6 +56,7 @@ struct HomeView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
                     ForEach(orderedServers) { snapshot in
                         ServerTile(snapshot: snapshot, history: monitor.history, color: ServerPalette.color(for: snapshot.placeKey))
+                            .gizmoFigure("monitor.servers:" + snapshot.model)
                             .onDrag {
                                 dragging = snapshot.placeKey
                                 return NSItemProvider(object: snapshot.placeKey as NSString)
@@ -65,6 +66,7 @@ struct HomeView: View {
                     }
                     ForEach(remote) { card in
                         RemoteServerCard(server: card.server, machine: card.machineName, foldKey: "server:" + card.id)
+                            .gizmoFigure("monitor.servers:" + card.server.model)
                     }
                 }
                 .onDrop(of: [.text], delegate: CardDropDelegate(target: nil, dragging: $dragging, move: { _, _ in }))
@@ -110,10 +112,10 @@ struct HomeView: View {
                     }
                 }.card()
             }
-            NamedRequestsCard()
-            AgentsLiveCard().card()
+            NamedRequestsCard().gizmoFigure("monitor.requests")
+            AgentsLiveCard().card().gizmoFigure("monitor.live")
             // This machine first, then every machine added under Other Machines, each with its network inside it.
-            FleetSection(showUsage: { store.page = .usage })
+            FleetSection(showUsage: { store.page = .usage }).gizmoFigure("monitor.machines")
         }
     }
 
@@ -252,29 +254,30 @@ private struct SummaryBar: View {
 
     @ViewBuilder private var figures: some View {
         Figure(title: "Servers Online", value: "\(totals.online)/\(totals.servers)",
-               tint: totals.online > 0 ? Tone.green : .secondary)
+               tint: totals.online > 0 ? Tone.green : .secondary).gizmoFigure("monitor.serversOnline")
         // Each total adds up the online servers that reported their part, naming any left out; a dash, never a zero, when none did.
         Figure(title: "Total Throughput", value: totals.known("throughput", totals.throughput).map { String(format: "%.1f", $0) },
-               unit: "tok/s", figure: totals.figure("throughput"))
+               unit: "tok/s", figure: totals.figure("throughput")).gizmoFigure("monitor.throughput")
         Figure(title: "Tokens Generated", value: totals.known("tokensGenerated", totals.tokensGenerated).map(compactTokens),
-               figure: totals.figure("tokensGenerated"))
+               figure: totals.figure("tokensGenerated")).gizmoFigure("monitor.generated")
         Figure(title: "Prompt Tokens", value: totals.known("promptTokens", totals.promptTokens).map(compactTokens),
-               figure: totals.figure("promptTokens"))
+               figure: totals.figure("promptTokens")).gizmoFigure("monitor.prompt")
         Figure(title: "Active Requests", value: totals.known("activeRequests", totals.activeRequests).map { "\($0)" },
-               figure: totals.figure("activeRequests"))
+               figure: totals.figure("activeRequests")).gizmoFigure("monitor.active")
         Figure(title: "Deferred Requests", value: totals.known("deferredRequests", totals.deferredRequests).map { "\($0)" },
-               figure: totals.figure("deferredRequests"))
+               figure: totals.figure("deferredRequests")).gizmoFigure("monitor.deferred")
     }
 
     @ViewBuilder private func gauges(_ slots: (busy: Int, total: Int)) -> some View {
         Meter(title: slots.total > 0 ? "Slots (\(slots.busy)/\(slots.total))" : "Slots (automatic)",
-              fraction: slots.total > 0 ? Double(slots.busy) / Double(slots.total) : 0, detail: nil)
+              fraction: slots.total > 0 ? Double(slots.busy) / Double(slots.total) : 0, detail: nil).gizmoFigure("monitor.slots")
         Meter(title: "GPU", fraction: (monitor.gpu.utilization ?? 0) / 100,
               detail: [monitor.gpu.utilization.map { String(format: "%.0f%%", $0) } ?? "—",
                        monitor.gpu.memoryInUseGB.map { String(format: "%.1f GB", $0) }].compactMap { $0 }.joined(separator: " / "))
+            .gizmoFigure("monitor.gpu")
         if let power = monitor.power {
             // This Mac's draw, against what this Mac's own servers write.
-            PowerFigure(power: power, throughput: monitor.totalThroughput)
+            PowerFigure(power: power, throughput: monitor.totalThroughput).gizmoFigure("monitor.power")
         }
     }
 }
@@ -533,6 +536,7 @@ private struct ServerTile: View {
         if snapshot.isUp {
             // How much of this server Tokenmeter can see; clicking lists each figure.
             TelemetryMeter(rows: Confidence.telemetry(kind: Facility.kind(of: snapshot.engine), figures: Confidence.figures(of: snapshot)))
+                .gizmoFigure("monitor.telemetry")
         }
         if snapshot.generationTPS != nil { sparkline }
         if let slots = snapshot.slots { slotDots(slots) }

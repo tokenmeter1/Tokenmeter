@@ -70,7 +70,7 @@ struct LabView: View {
     private func testCard(_ state: LabState) -> some View {
         let choice = state.servers.first { $0.id == server } ?? state.servers.first
         return VStack(alignment: .leading, spacing: 10) {
-            Text("Batch Test").font(.sized(.headline))
+            Text("Batch Test").font(.sized(.headline)).gizmoFigure("lab.run")
             if let finding = lab.asked, let setting = finding.lab, state.progress == nil {
                 HStack(alignment: .top, spacing: 8) {
                     Circle().fill(Tone.amber).frame(width: 8, height: 8).padding(.top, 5)
@@ -97,6 +97,7 @@ struct LabView: View {
                             ForEach(state.servers, id: \.id) { Text($0.label).tag($0.id) }
                         }
                         .labelsHidden()
+                        .gizmoFigure("lab.server")
                     }
                     GridRow {
                         Text("Request sizes").foregroundStyle(.secondary)
@@ -272,7 +273,7 @@ struct LabView: View {
     private func profilesCard(_ choice: LabState.Choice, state: LabState) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Profiles").font(.sized(.headline))
+                Text("Profiles").font(.sized(.headline)).gizmoFigure("lab.profiles")
                 Spacer()
                 Text("Quietest keeps").font(.sized(.caption)).foregroundStyle(.secondary)
                 Picker("Quietest keeps", selection: $quietShare) {
