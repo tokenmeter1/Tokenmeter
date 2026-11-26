@@ -111,6 +111,11 @@ Flickable {
         out.push(concurrency)
         return out
     }
+    // Standard Run v1: the full test at its fixed sizes, so the run can be set beside anyone's (`LabRecipe`).
+    function startStandard() {
+        basis = "synthetic"; mode = "full"; promptTokens = 8000; concurrency = 4; stated = ""; statedValue = ""
+        start()
+    }
     function start() {
         if (!choice) return
         error = ""
@@ -378,6 +383,11 @@ Flickable {
                     Layout.fillWidth: true
                     visible: !page.progress
                     Button { text: "Run Test"; highlighted: true; enabled: page.choice !== null; onClicked: page.start() }
+                    Button {
+                        text: "Standard Run v1"; enabled: page.choice !== null; onClicked: page.startStandard()
+                        ToolTip.visible: hovered
+                        ToolTip.text: "The full test at its fixed sizes, the same on anyone's machine, so its card can be set beside theirs"
+                    }
                     Label {
                         Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: page.tones.red
                         text: page.error || (page.lab && page.lab.problem ? page.lab.problem : "")
@@ -479,6 +489,10 @@ Flickable {
                             Label {
                                 Layout.preferredWidth: 210; horizontalAlignment: Text.AlignRight; font.pixelSize: Look.px(12); font.family: "monospace"
                                 text: page.headline(modelData) + (modelData.mode === "quick" ? " (quick)" : "")
+                            }
+                            ShareButton {
+                                visible: modelData.recipe === "standard-v1" && !modelData.machine
+                                onClicked: backend.share("standard", { run: modelData.id })
                             }
                             ToolButton {
                                 Layout.preferredWidth: 24; text: "✕"; font.pixelSize: Look.px(11); opacity: 0.6

@@ -15,6 +15,8 @@ struct UsageView: View {
     @AppStorage("usageRange") private var range: UsageRange = .all
     @ObservedObject private var prices = CloudPrices.shared
     @State private var choosingModel = false
+    /// Whether this machine has a stretch on battery to share (`GET /battery`).
+    @State private var hasBattery = false
 
     private var history: UsageHistory { engine.map { usage.history(server: $0.usageKey) } ?? fleet.usage(MachineScope(machine)) }
 
@@ -76,6 +78,11 @@ struct UsageView: View {
             }
         }
         .task { await prices.refreshIfStale() }
+        .task {
+            let got = await Task.detached { ServiceLink.request("GET", "/battery", timeout: 5) }.value
+            let sessions = got.flatMap { try? JSONSerialization.jsonObject(with: $0.body) as? [String: Any] }?["sessions"] as? [Any]
+            hasBattery = !(sessions ?? []).isEmpty
+        }
         .sheet(isPresented: $choosingModel) {
             CloudModelPicker(prices: prices, selection: $costModel).roomPage()
         }
@@ -93,6 +100,7 @@ struct UsageView: View {
             if engine == nil {
                 MachinePicker(selection: $machine)
                 ShareButton(kind: "usage", params: ["range": range.rawValue, "machine": machine])
+                if hasBattery { ShareButton(kind: "battery", title: "Share On Battery") }
             }
         }
     }

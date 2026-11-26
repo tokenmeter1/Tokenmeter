@@ -246,6 +246,57 @@ extension Tests {
         equal(cupCard.table?.rows[1], ["Cache", "71% ✓", "54%"], "the round's winner ticked")
         expect(cupCard.leaks.isEmpty, "cup card has no private names: \(cupCard.leaks)")
 
+        // On Battery: tokens per watt-hour from the meter, the charge used, the day of the stretch.
+        let unplugged = Date(timeIntervalSince1970: 1_764_000_000)
+        let stretch = BatterySession(start: unplugged, end: unplugged.addingTimeInterval(7800), startPercent: 92, endPercent: 41,
+                                     wattHours: 52, metered: true, requests: 140, prompt: 610_000, output: 156_000,
+                                     models: ["Qwen3-Coder-30B-A3B-Q4_K_M": 120_000, "gemma-3-12b": 36_000])
+        let batteryCard = ShareCards.battery(stretch, live: false, hardware: "Apple M4 Max", machineName: "tower", options: plain, names: privateNames)
+        equal(batteryCard.headline?.value, "3,000", "tokens per watt-hour")
+        equal(batteryCard.tiles.map(\.value), ["2 h 10 min", "156K", "51%"], "time, tokens and charge")
+        equal(batteryCard.subject, "M4 Max", "machine by its hardware")
+        expect(!batteryCard.figures.contains { $0.id == "requests" }, "requests off by default")
+        equal(batteryCard.date, ShareCards.day(stretch.end), "the stretch's own day")
+        expect(batteryCard.leaks.isEmpty, "battery card has no private names: \(batteryCard.leaks)")
+        var unmetered = stretch
+        unmetered.metered = false
+        equal(ShareCards.battery(unmetered, live: true, hardware: nil, machineName: nil, options: plain, names: []).headline?.id, "hours",
+              "no meter: the time leads")
+
+        // Standard Run v1: only a run made exactly to the recipe is one, and the card names the recipe.
+        func labFigure(_ key: String, _ median: Double, _ unit: String, _ grade: String = "Timed") -> LabFigure {
+            LabFigure(key: key, title: key, unit: unit, higherIsBetter: true, median: median, low: median, high: median, count: 5, grade: grade)
+        }
+        let labResults = [LabResult(test: .short, samples: [], figures: [labFigure("firstToken", 0.21, "s")], failures: 0),
+                          LabResult(test: .cold, samples: [], figures: [labFigure("readSpeed", 2410, "tok/s")], failures: 0),
+                          LabResult(test: .warm, samples: [], figures: [labFigure("cached", 99, "%", "Measured")], failures: 0),
+                          LabResult(test: .reply, samples: [], figures: [labFigure("writeSpeed", 61.4, "tok/s"),
+                                                                         labFigure("perToken", 0.42, "J", "Averaged")], failures: 0),
+                          LabResult(test: .atOnce, count: 2, samples: [], figures: [], failures: 0),
+                          LabResult(test: .atOnce, count: 4, samples: [], figures: [labFigure("throughput", 168, "tok/s")], failures: 0)]
+        var standardRun = LabRun(started: unplugged, finished: unplugged.addingTimeInterval(300), server: "localhost:8080", engine: "llama.cpp",
+                                 model: "Qwen3-Coder-30B-A3B-Q4_K_M", mode: "full", repeats: 5, shape: .synthetic,
+                                 noisy: ["The machine was busy at 192.168.1.40:8080."], results: labResults, concurrency: 4)
+        equal(LabRecipe.of(standardRun), "standard-v1", "the full test as it starts is Standard Run v1")
+        var quick = standardRun
+        quick.mode = "quick"
+        expect(LabRecipe.of(quick) == nil, "a quick run is not")
+        var bigger = standardRun
+        bigger.shape.longPrompt = 32_768
+        expect(LabRecipe.of(bigger) == nil, "a longer prompt is not")
+        var traffic = standardRun
+        traffic.shape.basis = "traffic"
+        expect(LabRecipe.of(traffic) == nil, "sizes from traffic are not")
+        standardRun.recipe = LabRecipe.of(standardRun)
+        let standardCard = ShareCards.standard(standardRun, hardware: "AMD Ryzen 9 7950X · NVIDIA GeForce RTX 4090", machineName: "tower",
+                                               options: plain, names: privateNames)
+        equal(standardCard.headline?.value, "61.4", "writing speed leads")
+        equal(standardCard.tiles.map(\.id), ["firstToken", "readSpeed", "cached", "throughput"], "the other tests")
+        expect(standardCard.chips.contains("Recipe standard-v1") && standardCard.chips.contains("Ryzen 9 7950X + RTX 4090"), "recipe and hardware")
+        equal(standardCard.lines, ["May be off: The machine was busy at a server."], "noted, scrubbed")
+        equal(standardCard.marks, ["measured", "timed", "averaged"], "grades kept")
+        expect(standardCard.leaks.isEmpty, "standard card has no private names: \(standardCard.leaks)")
+
         // The picture carries its card, and a friend's Tokenmeter reads it back.
         let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
         let withCard = SharePNG.embed(png, card: Data(#"{"subject":"M3 Ultra · 97°"}"#.utf8))

@@ -717,6 +717,7 @@ final class MachineMonitor: ObservableObject {
             #endif
         }
         current = stats
+        BatteryLog.shared.sample(battery: stats.info.battery, joules: power?.joules, at: now)
         let up = servers.filter(\.isUp)
         let point = MachineSample(stats, tps: up.compactMap(\.generationTPS).reduce(0, +),
                                   requests: Double(up.compactMap(\.activeRequests).reduce(0, +)))

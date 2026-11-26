@@ -13,6 +13,16 @@ extension TokenmeterService {
 
     @MainActor static func registerShareRoutes() {
         StatusEndpoint.shared.route("GET", sharePath) { request in shareCard(request) }
+        // This machine's stretches on battery, newest first; empty on a machine without one.
+        StatusEndpoint.shared.route("GET", "/battery") { _ in
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .secondsSince1970
+            struct Answer: Encodable { var sessions: [BatterySession]; var open: Bool }
+            let log = BatteryLog.shared
+            let all = log.all()
+            let body = (try? encoder.encode(Answer(sessions: all, open: log.open != nil))) ?? Data("{}".utf8)
+            return LocalResponse(body: body)
+        }
     }
 
     /// One of this server's own GET answers as JSON, asked as this machine.
@@ -121,6 +131,26 @@ extension TokenmeterService {
                 names.removeAll { shown.contains($0.lowercased()) }
             }
             card = ShareCards.cup(battle, hardware: hardware, options: options, now: now, names: names)
+        case .battery:
+            // A stretch by id, else the one going on now, else the latest.
+            let log = BatteryLog.shared
+            let all = log.all()
+            guard let session = all.first(where: { $0.id == request.value("session") }) ?? all.first else {
+                return .text("No time on battery yet. The card is made after this machine has run unplugged.\n", code: 404)
+            }
+            let shown = status["host"] as? String
+            if options.shows("machineNames"), let shown { names.removeAll { $0.caseInsensitiveCompare(shown) == .orderedSame } }
+            card = ShareCards.battery(session, live: session.id == log.open?.id, hardware: status["chip"] as? String, machineName: shown,
+                                      options: options, names: names)
+        case .standard:
+            // A run of this machine's own made as Standard Run v1: by id, else the latest.
+            let runs = TuningLab.shared.runs.filter { $0.machine == nil && LabRecipe.of($0) != nil }
+            guard let run = runs.first(where: { $0.id == request.value("run") }) ?? runs.last else {
+                return .text("No Standard Run v1 on this machine yet. Run it in the Tuning Lab first.\n", code: 404)
+            }
+            let shown = status["host"] as? String
+            if options.shows("machineNames"), let shown { names.removeAll { $0.caseInsensitiveCompare(shown) == .orderedSame } }
+            card = ShareCards.standard(run, hardware: status["chip"] as? String, machineName: shown, options: options, names: names)
         case .topology:
             let map = topology ?? [:]
             if options.shows("clientNames") {
@@ -145,8 +175,6 @@ extension TokenmeterService {
             let answer = ownAnswer("/gizmo") ?? [:]
             card = ShareCards.gizmo(answer, options: options, now: now, names: names)
             figure = ShareCards.gizmoFigure(answer)
-        default:
-            return .text("That card comes in a later version.\n", code: 404)
         }
         var answer: [String: Any] = [:]
         if let encoded = try? JSONEncoder().encode(card), let object = try? JSONSerialization.jsonObject(with: encoded) {

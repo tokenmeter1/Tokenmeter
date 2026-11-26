@@ -244,10 +244,33 @@ struct LabRun: Codable, Equatable, Identifiable {
     var changes: [LabChange]?
     /// The most requests sent at once that was picked (0: none). Missing from runs made before it could be picked.
     var concurrency: Int?
+    /// "standard-v1" for a run made exactly as Standard Run v1 asks (`LabRecipe`), so runs on different machines
+    /// can be set side by side. Worked out again whenever runs are handed out.
+    var recipe: String? = nil
 
     var seconds: Double { finished.timeIntervalSince(started) }
     /// How many requests each of its at-once tests sent, fewest first.
     var atOnce: [Int] { results.filter { $0.test == .atOnce }.map(\.together).sorted() }
+}
+
+/// Fixed recipes a run can be made to, so the same test means the same thing on anyone's machine. Standard Run
+/// v1 is the Lab's full test as it starts: the fixed sizes (200 and 8,000 prompt tokens, 64 and 512 written),
+/// five repeats of each test, then two and four requests at once. A run that changed any of it is not one.
+enum LabRecipe {
+    static let standard = "standard-v1"
+    static let standardTitle = "Standard Run v1"
+    static let mode = "full"
+    static let concurrency = 4
+
+    static func of(_ run: LabRun) -> String? {
+        let shape = run.shape, fixed = LabShape.synthetic
+        guard shape.basis == "synthetic", shape.shortPrompt == fixed.shortPrompt, shape.longPrompt == fixed.longPrompt,
+              shape.shortReply == fixed.shortReply, shape.longReply == fixed.longReply,
+              run.mode == mode, run.repeats == LabMath.repeats(mode: mode), run.concurrency == concurrency,
+              run.atOnce == LabMath.levels(mode: mode, concurrency: concurrency),
+              Set(LabMath.singleTests).isSubset(of: Set(run.results.map(\.test))) else { return nil }
+        return standard
+    }
 }
 
 /// The figures of each test worked out from its samples, and two runs compared.
@@ -1072,7 +1095,9 @@ final class TuningLab: ObservableObject {
                          engine: server.engine, model: model, mode: mode, repeats: repeats, shape: shape, note: note.isEmpty ? nil : note,
                          noisy: noisy, idleWatts: idle, power: before.whose, results: results, settings: preview.settings,
                          changes: preview.last == nil ? nil : preview.changes, concurrency: concurrency)
-        runs.append(run)
+        var made = run
+        made.recipe = LabRecipe.of(run)
+        runs.append(made)
         // A marker on the Performance history, so real traffic before and after the change can be compared too.
         let change = preview.last == nil ? "baseline" : preview.changes.count == 1 ? preview.changes[0].sentence : nil
         let what = [change, run.note].compactMap { $0 }.joined(separator: " · ")
@@ -1403,6 +1428,7 @@ enum LabSource {
         // The page needs each run's figures, not every request behind them.
         let runs = lab.runs(scope).map { run -> LabRun in
             var run = run
+            run.recipe = LabRecipe.of(run)
             for index in run.results.indices { run.results[index].samples = [] }
             return run
         }

@@ -205,6 +205,15 @@ struct LabView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(basis == "traffic" && choice.traffic < state.minimumTraffic)
+                    Button(LabRecipe.standardTitle) {
+                        // The full test at its fixed sizes, the same on anyone's machine (`LabRecipe`).
+                        basis = "synthetic"; mode = LabRecipe.mode; promptTokens = LabShape.synthetic.longPrompt
+                        concurrency = LabRecipe.concurrency; stated = ""; statedValue = ""
+                        problem = lab.start(server: choice.id, basis: basis, mode: mode, note: note, setting: nil, value: nil,
+                                            prompt: promptTokens, concurrency: concurrency) ?? ""
+                        if problem.isEmpty { note = "" }
+                    }
+                    .help("The full test at its fixed sizes, the same on anyone's machine, so its card can be set beside theirs")
                     let shown = problem.isEmpty ? state.problem ?? "" : problem
                     if !shown.isEmpty { Text(shown).font(.sized(.callout)).foregroundStyle(Tone.red) }
                 }
@@ -346,6 +355,7 @@ struct LabView: View {
                     .help(run.noisy.joined(separator: "\n"))
                     Spacer()
                     Text(Self.headline(run) + (run.mode == "quick" ? " (quick)" : "")).monospacedDigit()
+                    if run.machine == nil, LabRecipe.of(run) != nil { ShareButton(kind: "standard", params: ["run": run.id]) }
                     if run.machine == nil {
                         Button { lab.remove(run.id) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).help("Delete this run")
                     }
