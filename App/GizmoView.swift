@@ -425,6 +425,8 @@ struct GizmoPresenceSettings: View {
                 Text("Have \(GizmoGuide.tourGuideFigures) figures explained (press ?, or take a page's tour) to earn the Tour Guide title and the Laser Pointer: \(guide.explained.count) so far.")
                     .font(.sized(.caption)).foregroundStyle(.secondary)
             }
+            Toggle("Ask Gizmo: answer questions about a page with a model on this Mac's servers",
+                   isOn: Binding(get: { guide.ask }, set: { gizmo.guide("ask", $0 ? "on" : "off") }))
             if !muted(guide).isEmpty {
                 HStack {
                     Text(muted(guide)).font(.sized(.callout))

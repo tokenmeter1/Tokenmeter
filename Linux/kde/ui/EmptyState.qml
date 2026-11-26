@@ -18,6 +18,8 @@ Column {
     property string fallbackText: ""
 
     readonly property var shown: backend && backend.emptyPages ? backend.emptyPages[name] || null : null
+    // A page's own empty card has Gizmo saying it, so the one in the corner (GizmoDock) steps aside.
+    readonly property bool gizmoStands: big
 
     spacing: 8
     topPadding: big ? 22 : 4; bottomPadding: big ? 22 : 4
@@ -29,6 +31,14 @@ Column {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/`([^`]+)`/g, "<tt>$1</tt>")
     }
 
+    // Gizmo, idle with nothing to watch yet: drawn once.
+    GizmoAvatar {
+        objectName: "gizmoEmpty"
+        visible: empty.big
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 64; height: 78
+        stage: 1; mood: "bored"; animated: false
+    }
     Label {
         width: Math.min(parent.width, 600)
         anchors.horizontalCenter: empty.big ? parent.horizontalCenter : undefined

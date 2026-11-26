@@ -297,3 +297,7 @@ body.gizmo-explaining #main [data-figure] { cursor: help; }
 @media (max-width: 720px) {
   #gizmo { bottom: calc(70px + env(safe-area-inset-bottom)); right: 8px; }
 }
+/* A press and hold on a figure is Gizmo's (app.js), not the browser's menu or a text selection. */
+@media (hover: none) {
+  #main [data-figure] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
