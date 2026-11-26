@@ -187,7 +187,7 @@ Safari keeps the dashboard's files for opening offline only over HTTPS, and the 
 
 ### When the viewer's machine stops answering
 
-Since 0.8.63 a viewer carries on with the next machine of the mesh when the one it reads through goes down (switched off, asleep, restarting). Every member knows every viewer, so any of them can let it in.
+Since 0.8.64 a viewer carries on with the next machine of the mesh when the one it reads through goes down (switched off, asleep, restarting). Every member knows every viewer, so any of them can let it in.
 
 - **Android:** while the dashboard shows, the app asks its machine who the viewer is every 15 seconds. After two misses in a row it moves to the next machine that answers, trying the one that stopped last (with all its addresses), and opens the same page there. A message says which machine stopped answering. When none answers, the dashboard stays with what it read last under its banner, and the app keeps trying.
 - **Web dashboard and iPhone:** a browser's cookie belongs to the machine that set it, so the dashboard also keeps a **pass**: signed with the viewer's key like the cookie, good for a week and fetched again every hour while the dashboard is open. When its machine misses a few times in a row (and doesn't answer once more), the dashboard asks the other members' dashboards whether they answer, in the mesh's order, and opens the first that does, on the same page. That machine trades the pass for a cookie of its own (`POST /viewer/pass`), and a blue banner says which machine stopped answering. Removing the viewer voids its pass on every member, as it does the cookie.
