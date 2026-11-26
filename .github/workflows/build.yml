@@ -23,7 +23,7 @@ jobs:
           mkdir -p build
           xcrun swiftc -swift-version 5 -parse-as-library -O \
             -target arm64-apple-macosx14.0 \
-            -framework SwiftUI -framework AppKit -framework Charts -framework IOKit -framework Network \
+            -framework SwiftUI -framework AppKit -framework Charts -framework IOKit -framework Network -framework WebKit \
             App/*.swift -o build/Tokenmeter
 
   test:
