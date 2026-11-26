@@ -35,3 +35,29 @@ for page in monitor insights usage performance sessions; do
         *) fail "$page: Gizmo can't find ${pointed% missing}" ;;
     esac
 done
+
+# Explain mode: ? starts it, the figure under the pointer is explained, Esc ends it. Needs xdotool.
+if command -v xdotool >/dev/null 2>&1; then
+    log="$work/explain.log"
+    DISPLAY=:95 XDG_RUNTIME_DIR="$work" XDG_CONFIG_HOME="$work/config" QT_QUICK_CONTROLS_STYLE=RoomStyle QML_IMPORT_PATH="$kde/ui" \
+        QML_XHR_ALLOW_FILE_READ=1 timeout 20 "$qml" "$kde/app/main.qml" -- --mock "$kde/mock" --page monitor --gizmo-point >"$log" 2>&1 &
+    pids="$pids $!"
+    sleep 6
+    window=$(DISPLAY=:95 xdotool search --onlyvisible --name . 2>/dev/null | tail -1)
+    [ -n "$window" ] || fail "explain: no window"
+    DISPLAY=:95 xdotool windowfocus --sync "$window" 2>/dev/null || true
+    DISPLAY=:95 xdotool mousemove --window "$window" 460 300 key question
+    sleep 1
+    DISPLAY=:95 xdotool mousemove --window "$window" 470 310
+    sleep 1
+    DISPLAY=:95 xdotool mousemove --window "$window" 465 160
+    sleep 1
+    DISPLAY=:95 xdotool key Escape
+    sleep 1
+    grep -q "GIZMO-EXPLAIN on" "$log" || { tail -20 "$log" >&2; fail "explain: ? didn't start Explain mode"; }
+    grep "GIZMO-EXPLAIN monitor\." "$log" | grep -vq unknown || { tail -20 "$log" >&2; fail "explain: nothing explained under the pointer"; }
+    grep -q "GIZMO-EXPLAIN off" "$log" || fail "explain: Esc didn't end it"
+    echo "explain: $(sed -n 's/.*GIZMO-EXPLAIN monitor\./monitor./p' "$log" | sort -u | tr '\n' ';')"
+else
+    echo "explain: skipped (no xdotool)"
+fi

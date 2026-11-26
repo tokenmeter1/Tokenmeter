@@ -167,6 +167,21 @@ extension Tests {
                 expect(qml.contains("\"figure:\(figure.id)") || qml.contains("\"\(figure.id)\"") || tab, "the KDE window shows \(figure.id)")
             }
         }
+        // The KDE window's sample answers (`--mock`) carry the glossary as the service gives it.
+        if !qml.isEmpty {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let path = root + "/Linux/kde/mock/gizmo/glossary.json"
+            let wanted = (try? encoder.encode(GizmoGlossary.all)).map { String(decoding: $0, as: UTF8.self) + "\n" } ?? ""
+            if ProcessInfo.processInfo.environment["TOKENMETER_WRITE_MOCKS"] != nil { try? wanted.write(toFile: path, atomically: true, encoding: .utf8) }
+            equal(try? String(contentsOfFile: path, encoding: .utf8), wanted, "the KDE mock glossary is up to date (TOKENMETER_WRITE_MOCKS=1 rewrites it)")
+        }
+        // The KDE window's palette finds figures by their words, and says where Gizmo points.
+        let palette = CommandPalette.items(CommandPalette.Sources(platform: .linux))
+        let asked = CommandPalette.search("where is first token", in: palette)
+        equal(asked.first { $0.group == .figures }?.action, "figure:performance.firstToken", "the palette answers “where is first token”")
+        expect(!CommandPalette.search("", in: palette).contains { $0.group == .figures }, "figures wait for something typed")
+        expect(palette.contains { $0.action == "gizmo-explain" }, "the palette starts Explain mode")
         for page in GizmoGuide.pages { expect(GizmoGuide.purposes[page] != nil, "\(page) has a first-visit line") }
         for kind in ["finding", "anomaly", "forecast", "agent", "mesh", "lab", "record", "firstVisit"] {
             for mode in GizmoPersonality.HumorMode.allCases {

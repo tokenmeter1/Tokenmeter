@@ -11,6 +11,11 @@ import "Look"
 // to open; in Quiet the count on him says how many there are.
 //
 // Figures are found by an objectName of "figure:<id>" anywhere under `area` (the ids of App/GizmoGlossary.swift).
+//
+// Explain mode (the ? key, Explain This Page in the palette, or a click on him with nothing to say): he stays in
+// his corner and says what the figure under the pointer is, from the glossary read once, with what his notes say
+// about it now, and the laser stays on it. Nothing runs while the pointer is still; a move is looked at once per
+// tenth of a second at most, against the page's figures gathered when the mode starts. Esc ends it.
 Item {
     id: dock
     property Backend backend
@@ -29,15 +34,24 @@ Item {
     property var note: null
     property int index: 0
     property string line: ""
-    readonly property bool talking: note !== null || line !== ""
+    readonly property bool talking: note !== null || line !== "" || explaining
 
-    visible: standsHere && answer !== null && answer.shown
+    // Explain mode, the figure under the pointer and what it is.
+    property bool explaining: false
+    property var glossary: null
+    property var explained: null
+    property var spotted: null
+    property var told: ({})
+
+    // Off keeps him off the pages, but ? still brings him to explain.
+    visible: standsHere && answer !== null && (answer.shown || explaining)
     width: 60; height: 74
 
     function notesPath() { return backend.mock ? "/gizmo/notes/" + page : "/gizmo/notes?page=" + page }
 
     // A page opened: the service says whether he pops up, and remembers that he did.
     function opened() {
+        explain(false)
         close()
         makeRoom()
         if (!standsHere || !windowShown) return
@@ -73,12 +87,107 @@ Item {
     }
     Timer { id: pointSoon; interval: 2500; onTriggered: if (dock.note && dock.note.figure) dock.pointAt(dock.note.figure) }
     function close() { note = null; line = ""; laser.clear() }
-    // A click on him: his notes from the first, or a line of his own when there are none.
+    // A click on him: his notes from the first, or Explain mode when there are none.
     function clicked() {
+        if (explaining) { explain(false); return }
         if (talking) { close(); return }
         var notes = answer ? answer.notes : []
         if (notes.length > 0) say(notes[0])
-        else line = "Nothing new on this page. Press ? and point at anything you want explained."
+        else explain(true)
+    }
+
+    // MARK: Explain mode
+
+    function explain(on) {
+        if (on === explaining) return
+        if (on && !standsHere) return
+        explaining = on
+        if (Qt.application.arguments.indexOf("--gizmo-point") >= 0) console.log("GIZMO-EXPLAIN " + (on ? "on" : "off"))
+        explained = null
+        spotted = null
+        figures = []
+        laser.clear()
+        if (!on) return
+        note = null; line = ""
+        avatar.reaction = Date.now()
+        if (glossary === null) backend.get("/gizmo/glossary", function (got) { if (got) glossary = got })
+        gather()
+    }
+    // The page's figures, gathered once: a move then only checks these.
+    property var figures: []
+    function gather() {
+        var found = []
+        function walk(item) {
+            if (!item || !item.visible) return
+            if ((item.objectName || "").indexOf("figure:") === 0 && item.width > 0) found.push(item)
+            var kids = item.children || []
+            for (var i = 0; i < kids.length; i++) walk(kids[i])
+        }
+        if (area && area.currentIndex !== undefined) walk(area.children[area.currentIndex])
+        figures = found
+    }
+    // The smallest figure under a point of the page area, so a tile wins over the card it sits in.
+    function figureAt(x, y) {
+        var best = null, bestSize = 0
+        for (var i = 0; i < figures.length; i++) {
+            var item = figures[i]
+            if (!item || !item.visible || !item.parent) continue
+            var at = item.mapFromItem(watcher, x, y)
+            if (at.x < 0 || at.y < 0 || at.x > item.width || at.y > item.height) continue
+            var size = item.width * item.height
+            if (best === null || size < bestSize) { best = item; bestSize = size }
+        }
+        return best
+    }
+    function entry(id) {
+        var base = id.split(":")[0]
+        var list = glossary || []
+        for (var i = 0; i < list.length; i++) if (list[i].id === base) return list[i]
+        return null
+    }
+    // What his notes on this page say about the figure now.
+    function nowAbout(id) {
+        var base = id.split(":")[0], said = []
+        var notes = answer ? answer.notes : []
+        for (var i = 0; i < notes.length; i++) if (notes[i].figure && notes[i].figure.split(":")[0] === base) said.push(notes[i].text)
+        return said
+    }
+    function look(x, y) {
+        if (!explaining) return
+        var item = figureAt(x, y)
+        if (item === spotted) return
+        spotted = item
+        if (!item) { explained = null; laser.clear(); return }
+        var id = item.objectName.slice("figure:".length)
+        var what = entry(id)
+        explained = what ? { id: id, title: what.title, what: what.what, now: nowAbout(id) } : null
+        if (Qt.application.arguments.indexOf("--gizmo-point") >= 0) console.log("GIZMO-EXPLAIN " + id + " " + (what ? what.title : "unknown"))
+        laser.show(item)
+        // Remembered for his Tour Guide title (once a figure per run of the window).
+        var base = id.split(":")[0]
+        if (what && !told[base]) { told[base] = true; tell("explained", base) }
+    }
+    // A figure the palette found: its page, scrolled to, pointed at and explained.
+    property string wanted: ""
+    property int tries: 0
+    function showFigure(id) { wanted = id; tries = 0; seek.restart() }
+    Timer {
+        id: seek
+        interval: 400
+        onTriggered: {
+            if (!dock.wanted) return
+            if (dock.glossary === null) dock.backend.get("/gizmo/glossary", function (got) { if (got) dock.glossary = got })
+            var target = dock.find(dock.area, dock.wanted)
+            if (!target || dock.glossary === null) {
+                if (++dock.tries < 8) { restart(); return }
+            }
+            var id = dock.wanted
+            dock.wanted = ""
+            dock.close()
+            dock.pointAt(id)
+            var what = dock.entry(id)
+            if (target && what) { dock.note = null; dock.line = what.title + ": " + what.what }
+        }
     }
     function next() {
         var notes = answer ? answer.notes : []
@@ -144,6 +253,29 @@ Item {
         Qt.callLater(function () { laser.show(target) })
     }
 
+    // Where the pointer is over the pages, only while explaining. It takes no clicks: the page works as usual.
+    Item {
+        id: watcher
+        parent: dock.parent
+        anchors.fill: parent
+        z: 3
+        HoverHandler {
+            id: pointer
+            enabled: dock.explaining
+            onPointChanged: if (!throttle.running) throttle.start()
+        }
+        Timer {
+            id: throttle
+            interval: 100
+            onTriggered: dock.look(pointer.point.position.x, pointer.point.position.y)
+        }
+    }
+    Connections {
+        target: dock.area
+        enabled: dock.explaining
+        function onCurrentIndexChanged() { dock.explain(false) }
+    }
+
     // The laser and the ring: drawn once on the page area, not animated, gone after a few seconds.
     Item {
         id: laser
@@ -161,7 +293,7 @@ Item {
             hand = Qt.point(h.x, h.y)
             visible = true
             beam.requestPaint()
-            fade.restart()
+            if (dock.explaining) fade.stop(); else fade.restart()
         }
         function clear() { visible = false; fade.stop() }
         Timer { id: fade; interval: 6000; onTriggered: laser.visible = false }
@@ -241,11 +373,11 @@ Item {
                 Layout.fillWidth: true
                 Label {
                     Layout.fillWidth: true
-                    text: "GIZMO" + (dock.note && dock.answer ? " · " + (dock.answer.page || "").toUpperCase() : "")
+                    text: "GIZMO" + (dock.explaining ? " · EXPLAINING" : dock.note && dock.answer ? " · " + (dock.answer.page || "").toUpperCase() : "")
                     color: "#6A55D8"; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 1
                 }
                 Label {
-                    visible: dock.note !== null && dock.answer !== null && dock.answer.notes.length > 1
+                    visible: !dock.explaining && dock.note !== null && dock.answer !== null && dock.answer.notes.length > 1
                     text: dock.answer ? (dock.index + 1) + " of " + dock.answer.notes.length : ""
                     color: "#6A55D8"; font.pixelSize: Look.px(10); font.weight: Font.Bold
                 }
@@ -255,8 +387,13 @@ Item {
                 Layout.fillWidth: true; wrapMode: Text.Wrap
                 textFormat: Text.StyledText
                 color: bubble.ink; font.pixelSize: Look.px(13)
-                text: dock.note ? "<b>" + Format.escape(dock.note.text) + "</b>" + (dock.note.flourish ? " <i>" + Format.escape(dock.note.flourish) + "</i>" : "")
-                                : Format.escape(dock.line)
+                text: dock.explaining
+                      ? (dock.explained
+                         ? "<b>" + Format.escape(dock.explained.title) + "</b><br>" + Format.escape(dock.explained.what)
+                           + dock.explained.now.map(function (said) { return "<br><br><b>Right now:</b> " + Format.escape(said) }).join("")
+                         : "Point at any figure on the page and I'll tell you what it is. Esc when you're done.")
+                      : dock.note ? "<b>" + Format.escape(dock.note.text) + "</b>" + (dock.note.flourish ? " <i>" + Format.escape(dock.note.flourish) + "</i>" : "")
+                      : Format.escape(dock.line)
             }
             Flow {
                 Layout.fillWidth: true
@@ -280,6 +417,13 @@ Item {
                     onClicked: dock.next()
                 }
                 Act {
+                    objectName: "gizmoExplain"
+                    text: dock.explaining ? "Stop Explaining" : "Explain This Page"
+                    primary: dock.explaining
+                    visible: dock.explaining || dock.note === null
+                    onClicked: dock.explain(!dock.explaining)
+                }
+                Act {
                     text: "Not on This Page"
                     visible: dock.note !== null
                     onClicked: { var page = dock.page; dock.close(); dock.tell("mutePage", page, function () { dock.opened() }) }
@@ -292,6 +436,7 @@ Item {
                 Act {
                     objectName: "gizmoClose"
                     text: "×"
+                    visible: !dock.explaining
                     onClicked: {
                         // Waving a note away counts: three of a kind and that kind stays quiet for a week.
                         if (dock.note && dock.note.kind !== "smallTalk" && dock.note.kind !== "firstVisit") dock.tell("dismiss", dock.note.kind)

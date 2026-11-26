@@ -100,7 +100,7 @@ Popup {
                 Label {
                     visible: parent.first
                     leftPadding: 22; topPadding: index === 0 ? 4 : 10; bottomPadding: 4
-                    text: ({ models: "MODELS", machines: "MACHINES", actions: "ACTIONS", pages: "PAGES AND SETTINGS" })[modelData.group] || ""
+                    text: ({ models: "MODELS", machines: "MACHINES", actions: "ACTIONS", pages: "PAGES AND SETTINGS", figures: "ON THE PAGES" })[modelData.group] || ""
                     font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.9; color: finder.room.muted
                 }
                 ItemDelegate {

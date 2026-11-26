@@ -1,0 +1,513 @@
+[
+  {
+    "id" : "monitor.serversOnline",
+    "keywords" : "online up down count",
+    "page" : "monitor",
+    "title" : "Servers Online",
+    "what" : "How many of the servers you picked are answering right now, out of all of them."
+  },
+  {
+    "id" : "monitor.throughput",
+    "keywords" : "tok\/s speed tokens per second writing",
+    "page" : "monitor",
+    "title" : "Total Throughput",
+    "what" : "Tokens written per second, added up over every server that reports it, this machine's and the others'."
+  },
+  {
+    "id" : "monitor.generated",
+    "keywords" : "output written total",
+    "page" : "monitor",
+    "title" : "Tokens Generated",
+    "what" : "Tokens the servers have written since they started, added up."
+  },
+  {
+    "id" : "monitor.prompt",
+    "keywords" : "input read prompt total",
+    "page" : "monitor",
+    "title" : "Prompt Tokens",
+    "what" : "Tokens the servers have read from prompts since they started, added up."
+  },
+  {
+    "id" : "monitor.active",
+    "keywords" : "running busy requests now",
+    "page" : "monitor",
+    "title" : "Active Requests",
+    "what" : "Requests a server is answering this moment."
+  },
+  {
+    "id" : "monitor.deferred",
+    "keywords" : "waiting queue queued deferred",
+    "page" : "monitor",
+    "title" : "Deferred Requests",
+    "what" : "Requests waiting for a free slot. Anything above zero for long means a queue."
+  },
+  {
+    "id" : "monitor.slots",
+    "keywords" : "parallel slots busy concurrency",
+    "page" : "monitor",
+    "title" : "Slots",
+    "what" : "How many requests a server can answer at once, and how many of them are busy."
+  },
+  {
+    "id" : "monitor.gpu",
+    "keywords" : "gpu load graphics card vram memory",
+    "page" : "monitor",
+    "title" : "GPU",
+    "what" : "How busy the graphics card is, and how much of its memory is in use."
+  },
+  {
+    "id" : "monitor.power",
+    "keywords" : "watts energy power tok\/wh",
+    "page" : "monitor",
+    "title" : "Power",
+    "what" : "What the processor and graphics draw now, and the tokens written per watt-hour."
+  },
+  {
+    "id" : "monitor.gpuChart",
+    "keywords" : "gpu chart history load",
+    "page" : "monitor",
+    "title" : "GPU Load Over Time",
+    "what" : "Each machine's GPU load over the span you picked. Untick a line to hide it."
+  },
+  {
+    "id" : "monitor.speedChart",
+    "keywords" : "speed chart history throughput",
+    "page" : "monitor",
+    "title" : "Throughput Over Time",
+    "what" : "Tokens written per second over the span you picked, per server."
+  },
+  {
+    "id" : "monitor.servers",
+    "keywords" : "server card model engine status first token",
+    "page" : "monitor",
+    "title" : "Server Cards",
+    "what" : "One card per server: its model, speed, first-token time, slots and how much of it Tokenmeter can see."
+  },
+  {
+    "id" : "monitor.telemetry",
+    "keywords" : "telemetry confidence measured estimated visibility",
+    "page" : "monitor",
+    "title" : "Telemetry",
+    "what" : "How much of what a server does Tokenmeter can see: measured by the engine, timed by a proxy, or estimated."
+  },
+  {
+    "id" : "monitor.requests",
+    "keywords" : "requests client agent named recent",
+    "page" : "monitor",
+    "title" : "Named Requests",
+    "what" : "Requests that came through the Engine Proxy or were reported by an agent, with who sent them."
+  },
+  {
+    "id" : "monitor.machines",
+    "keywords" : "machine memory cpu heat temperature swap network",
+    "page" : "monitor",
+    "title" : "Machine Cards",
+    "what" : "Each machine: its memory, processor, heat and the network between them."
+  },
+  {
+    "id" : "monitor.live",
+    "keywords" : "live calls feed failures",
+    "page" : "monitor",
+    "title" : "Agents Live",
+    "what" : "Every call your agents make, as it happens."
+  },
+  {
+    "id" : "monitor.headline",
+    "keywords" : "insights headline anomaly",
+    "page" : "monitor",
+    "title" : "What Insights Noticed",
+    "what" : "The most pressing thing Insights found, in one line. Open Insights for the evidence."
+  },
+  {
+    "id" : "insights.attention",
+    "keywords" : "open findings attention",
+    "page" : "insights",
+    "title" : "Need Attention",
+    "what" : "Findings still open: something that moved outside its own normal."
+  },
+  {
+    "id" : "insights.high",
+    "keywords" : "priority urgent",
+    "page" : "insights",
+    "title" : "High Priority",
+    "what" : "Open findings that slow things down now or soon."
+  },
+  {
+    "id" : "insights.learning",
+    "keywords" : "learning baseline history",
+    "page" : "insights",
+    "title" : "Still Learning",
+    "what" : "Servers and models with too little history to know their normal yet."
+  },
+  {
+    "id" : "insights.resolved",
+    "keywords" : "resolved fixed closed",
+    "page" : "insights",
+    "title" : "Resolved Today",
+    "what" : "Findings that went back to normal today."
+  },
+  {
+    "id" : "insights.outlook",
+    "keywords" : "capacity headroom outlook room",
+    "page" : "insights",
+    "title" : "Capacity Outlook",
+    "what" : "How much more work this machine can take before it queues or runs out of memory."
+  },
+  {
+    "id" : "insights.anomalies",
+    "keywords" : "anomaly finding evidence",
+    "page" : "insights",
+    "title" : "Anomalies",
+    "what" : "Each finding with the figures it rests on, how sure it is, and what else it could be."
+  },
+  {
+    "id" : "insights.forecasts",
+    "keywords" : "forecast predict trend deadline memory disk",
+    "page" : "insights",
+    "title" : "Forecasts",
+    "what" : "Where a figure ends up if the trend continues, with a range and how it will be scored."
+  },
+  {
+    "id" : "insights.history",
+    "keywords" : "history changes timeline log",
+    "page" : "insights",
+    "title" : "History",
+    "what" : "What was found and what changed, day by day."
+  },
+  {
+    "id" : "insights.visibility",
+    "keywords" : "visibility telemetry blind spots",
+    "page" : "insights",
+    "title" : "Visibility",
+    "what" : "What Tokenmeter can and can't see on each server, and what would let it see more."
+  },
+  {
+    "id" : "insights.sensitivity",
+    "keywords" : "sensitivity conservative aggressive threshold",
+    "page" : "insights",
+    "title" : "Sensitivity",
+    "what" : "How far from normal something must move before it is flagged."
+  },
+  {
+    "id" : "usage.tokens",
+    "keywords" : "total tokens input output",
+    "page" : "usage",
+    "title" : "Tokens",
+    "what" : "Every token read and written in the range you picked, across all your machines."
+  },
+  {
+    "id" : "usage.requests",
+    "keywords" : "requests count days",
+    "page" : "usage",
+    "title" : "Requests",
+    "what" : "Requests answered in the range, and on how many days."
+  },
+  {
+    "id" : "usage.cache",
+    "keywords" : "cache cached hit rate reuse",
+    "page" : "usage",
+    "title" : "Prompt Cache",
+    "what" : "The share of prompt tokens the servers took from their cache instead of reading again. Higher is faster."
+  },
+  {
+    "id" : "usage.streak",
+    "keywords" : "streak days in a row",
+    "page" : "usage",
+    "title" : "Streak",
+    "what" : "Days in a row with any use, and the longest run."
+  },
+  {
+    "id" : "usage.busiest",
+    "keywords" : "record busiest best day most",
+    "page" : "usage",
+    "title" : "Busiest Day",
+    "what" : "The day with the most tokens in the range."
+  },
+  {
+    "id" : "usage.chart",
+    "keywords" : "daily chart history",
+    "page" : "usage",
+    "title" : "Tokens by Day",
+    "what" : "Tokens read and written each day."
+  },
+  {
+    "id" : "usage.models",
+    "keywords" : "model share ranking",
+    "page" : "usage",
+    "title" : "By Model",
+    "what" : "Which models handled the tokens, biggest first."
+  },
+  {
+    "id" : "usage.clients",
+    "keywords" : "client app agent share ranking",
+    "page" : "usage",
+    "title" : "By Client",
+    "what" : "Which apps and agents sent the tokens, biggest first."
+  },
+  {
+    "id" : "usage.cloud",
+    "keywords" : "cost price cloud api dollars money",
+    "page" : "usage",
+    "title" : "In the Cloud",
+    "what" : "What the same tokens would cost on a cloud API, model by closest model."
+  },
+  {
+    "id" : "performance.live",
+    "keywords" : "waterfall stream live pieces stalls",
+    "page" : "performance",
+    "title" : "Watch Live",
+    "what" : "Answers streaming through an Engine Proxy, piece by piece, with any stalls."
+  },
+  {
+    "id" : "performance.firstToken",
+    "keywords" : "first token latency ttft wait",
+    "page" : "performance",
+    "title" : "First Token",
+    "what" : "How long a request waits before the first word comes back. Long prompts and queues make it longer."
+  },
+  {
+    "id" : "performance.writeSpeed",
+    "keywords" : "writing speed decode tok\/s",
+    "page" : "performance",
+    "title" : "Writing Speed",
+    "what" : "Tokens written per second once the answer starts."
+  },
+  {
+    "id" : "performance.readSpeed",
+    "keywords" : "reading speed prefill prompt tok\/s",
+    "page" : "performance",
+    "title" : "Reading Speed",
+    "what" : "Prompt tokens read per second before the answer starts."
+  },
+  {
+    "id" : "performance.promptReply",
+    "keywords" : "prompt reply size length",
+    "page" : "performance",
+    "title" : "Prompt and Reply",
+    "what" : "The typical prompt and answer sizes, in tokens."
+  },
+  {
+    "id" : "performance.cacheSaved",
+    "keywords" : "cache saved time",
+    "page" : "performance",
+    "title" : "Cache Saved",
+    "what" : "Time the prompt cache saved by not reading the same tokens again."
+  },
+  {
+    "id" : "performance.energy",
+    "keywords" : "energy efficiency watt tok\/wh",
+    "page" : "performance",
+    "title" : "Energy",
+    "what" : "Tokens per watt-hour: how much work each bit of power buys."
+  },
+  {
+    "id" : "performance.speedOverTime",
+    "keywords" : "speed over time chart history model",
+    "page" : "performance",
+    "title" : "Writing Speed by Day",
+    "what" : "Each model's writing speed day by day, so a change shows."
+  },
+  {
+    "id" : "performance.models",
+    "keywords" : "model table speeds slow",
+    "page" : "performance",
+    "title" : "Models Compared",
+    "what" : "Each model's speeds, first token, cache and energy, with how often it was slow."
+  },
+  {
+    "id" : "performance.clients",
+    "keywords" : "client table agent",
+    "page" : "performance",
+    "title" : "By Client",
+    "what" : "Each app or agent: how big its prompts are and how fast its answers come."
+  },
+  {
+    "id" : "performance.servers",
+    "keywords" : "server busy online share",
+    "page" : "performance",
+    "title" : "Server Activity",
+    "what" : "How long each server was online and busy, and its energy."
+  },
+  {
+    "id" : "performance.grades",
+    "keywords" : "measured timed averaged inferred grade",
+    "page" : "performance",
+    "title" : "How These Timings Were Measured",
+    "what" : "Measured by the engine, timed from outside, averaged from totals, inferred, or unknown."
+  },
+  {
+    "id" : "sessions.list",
+    "keywords" : "sessions agents list",
+    "page" : "sessions",
+    "title" : "Recent Sessions",
+    "what" : "Your coding agents' sittings: one per agent and project, split into tasks."
+  },
+  {
+    "id" : "sessions.wait",
+    "keywords" : "wait waterfall model tools idle breakdown slow task",
+    "page" : "sessions",
+    "title" : "Where the Wait Went",
+    "what" : "A task's time split into the model, tools, waiting for you, and what Tokenmeter couldn't see."
+  },
+  {
+    "id" : "sessions.model",
+    "keywords" : "model time",
+    "page" : "sessions",
+    "title" : "Model",
+    "what" : "Time the model spent reading and writing."
+  },
+  {
+    "id" : "sessions.toolTime",
+    "keywords" : "tool time mcp",
+    "page" : "sessions",
+    "title" : "Tools",
+    "what" : "Time spent in tools such as search or the shell, as the agent or the MCP Proxy saw it."
+  },
+  {
+    "id" : "sessions.idle",
+    "keywords" : "idle waiting approval you",
+    "page" : "sessions",
+    "title" : "Waiting for You",
+    "what" : "Time the agent waited for your answer or approval."
+  },
+  {
+    "id" : "sessions.context",
+    "keywords" : "context peak tokens window",
+    "page" : "sessions",
+    "title" : "Peak Context",
+    "what" : "The largest prompt in the session. Big contexts make every turn slower."
+  },
+  {
+    "id" : "sessions.tasks",
+    "keywords" : "tasks table took",
+    "page" : "sessions",
+    "title" : "Tasks",
+    "what" : "Each task with how long it took and where the time went."
+  },
+  {
+    "id" : "sessions.tools",
+    "keywords" : "tools mcp servers failed p90",
+    "page" : "sessions",
+    "title" : "Tools Used",
+    "what" : "Each MCP server and tool: how often it ran, how long it took and how often it failed."
+  },
+  {
+    "id" : "sessions.trace",
+    "keywords" : "trace x-ray calls order",
+    "page" : "sessions",
+    "title" : "Trace",
+    "what" : "Every request and tool call of a task, in order or slowest first."
+  },
+  {
+    "id" : "lab.server",
+    "keywords" : "server model pick test",
+    "page" : "lab",
+    "title" : "Server to Test",
+    "what" : "The server and model the Lab runs its tests against."
+  },
+  {
+    "id" : "lab.profiles",
+    "keywords" : "profile fastest throughput quietest",
+    "page" : "lab",
+    "title" : "Profiles",
+    "what" : "Fastest, most throughput or quietest: what the Lab tries to find for you."
+  },
+  {
+    "id" : "lab.run",
+    "keywords" : "run test benchmark start",
+    "page" : "lab",
+    "title" : "Batch Test",
+    "what" : "Short, cold, warm, reply and at-once tests, repeated to be sure."
+  },
+  {
+    "id" : "lab.results",
+    "keywords" : "results baseline compare",
+    "page" : "lab",
+    "title" : "Runs",
+    "what" : "Each run's figures against your baseline, with why they may be off."
+  },
+  {
+    "id" : "lab.workload",
+    "keywords" : "workload replay stretch shaped",
+    "page" : "lab",
+    "title" : "Workload Like This",
+    "what" : "A test shaped like a stretch you picked from real use."
+  },
+  {
+    "id" : "agents.connect",
+    "keywords" : "connect setup agent reporter",
+    "page" : "agents",
+    "title" : "Connect an Agent",
+    "what" : "Shows which agents call your servers and sets up the ones that can report their tasks."
+  },
+  {
+    "id" : "agents.here",
+    "keywords" : "agents claude codex reporting hooks plugins",
+    "page" : "agents",
+    "title" : "Coding Agents on This Computer",
+    "what" : "Each agent found here, whether it reports, and when it last did."
+  },
+  {
+    "id" : "agents.elsewhere",
+    "keywords" : "docker vm elsewhere folder",
+    "page" : "agents",
+    "title" : "Coding Agents Elsewhere",
+    "what" : "Agents in Docker, a VM or another folder that report here."
+  },
+  {
+    "id" : "agents.mcp",
+    "keywords" : "mcp servers proxy tools",
+    "page" : "agents",
+    "title" : "MCP Servers",
+    "what" : "The MCP servers your agents use, and whether calls to them go through the MCP Proxy."
+  },
+  {
+    "id" : "mesh.members",
+    "keywords" : "machines members version fleet",
+    "page" : "mesh",
+    "title" : "In the Mesh",
+    "what" : "Your machines that share with each other, their versions and roles."
+  },
+  {
+    "id" : "mesh.found",
+    "keywords" : "found discover nearby network",
+    "page" : "mesh",
+    "title" : "Found on This Network",
+    "what" : "Tokenmeters nearby that aren't in the mesh yet."
+  },
+  {
+    "id" : "mesh.wants",
+    "keywords" : "join request allow",
+    "page" : "mesh",
+    "title" : "Wants to Join",
+    "what" : "Machines asking to join. Let them in or turn them away."
+  },
+  {
+    "id" : "mesh.viewers",
+    "keywords" : "viewers phone browser web read-only",
+    "page" : "mesh",
+    "title" : "Viewers",
+    "what" : "Phones and browsers that can view your machines, read-only."
+  },
+  {
+    "id" : "mesh.add",
+    "keywords" : "add address manual",
+    "page" : "mesh",
+    "title" : "Add by Address",
+    "what" : "Adds a machine the network didn't find by itself."
+  },
+  {
+    "id" : "mesh.install",
+    "keywords" : "install ssh remote",
+    "page" : "mesh",
+    "title" : "Install on Another Machine",
+    "what" : "Puts Tokenmeter on another machine over SSH."
+  },
+  {
+    "id" : "settings.gizmoPresence",
+    "keywords" : "gizmo quiet mode presence chatty helpful off",
+    "page" : "settings",
+    "title" : "Gizmo on Pages",
+    "what" : "How often Gizmo speaks up on the pages: Chatty, Helpful, Quiet or Off."
+  }
+]

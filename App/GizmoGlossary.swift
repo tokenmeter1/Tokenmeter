@@ -25,10 +25,15 @@ enum GizmoGlossary {
         return all.first { $0.id == base }
     }
 
+    /// What was asked for without the asking: "where is the first token" is "first token".
+    static func asked(_ query: String) -> String {
+        query.replacingOccurrences(of: #"^\s*(where('s| is| are)?|what('s| is| are)?|find|show( me)?)(\s+|$)(the\s+)?"#,
+                                   with: "", options: [.regularExpression, .caseInsensitive])
+    }
+
     /// The figures matching every word typed, best first (scored as the command palette scores).
     static func search(_ query: String) -> [Figure] {
-        let words = CommandPalette.words(query.replacingOccurrences(of: #"^\s*(where('s| is| are)?|what('s| is| are)?|find|show( me)?)(\s+|$)(the\s+)?"#,
-                                                                    with: "", options: [.regularExpression, .caseInsensitive]))
+        let words = CommandPalette.words(asked(query))
         guard !words.isEmpty else { return [] }
         return all.enumerated().compactMap { order, figure -> (Figure, Int, Int)? in
             let item = CommandPalette.Item(id: figure.id, group: .pages, title: figure.title, detail: figure.page,

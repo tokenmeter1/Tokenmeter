@@ -297,7 +297,7 @@ jobs:
       - name: The KDE app rests when nothing changes
         # Opens each page with sample data and counts the frames drawn while it stands still.
         run: |
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qml-qt6 'qml6-module-qtquick*' 'qml6-module-qtqml*' qml6-module-qtcore qml6-module-qt-labs-settings fonts-dejavu-core xvfb > /dev/null
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qml-qt6 'qml6-module-qtquick*' 'qml6-module-qtqml*' qml6-module-qtcore qml6-module-qt-labs-settings fonts-dejavu-core xvfb xdotool > /dev/null
           sh Linux/tests/idle-frames.sh
       - name: Each drill can still be solved on screen
         # Opens the KDE app on each of Gizmo's incident drills, walks its pages as a player would, and checks every
