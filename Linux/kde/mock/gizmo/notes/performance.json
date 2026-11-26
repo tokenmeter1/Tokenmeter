@@ -1,0 +1,57 @@
+{
+ "presence": "helpful",
+ "presences": [
+  {
+   "id": "chatty",
+   "title": "Chatty",
+   "detail": ""
+  },
+  {
+   "id": "helpful",
+   "title": "Helpful",
+   "detail": ""
+  },
+  {
+   "id": "quiet",
+   "title": "Quiet",
+   "detail": ""
+  },
+  {
+   "id": "off",
+   "title": "Off",
+   "detail": ""
+  }
+ ],
+ "shown": true,
+ "muted": false,
+ "snoozed": false,
+ "stage": 1,
+ "mood": "concerned",
+ "wearing": [
+  "Hi-Vis Vest",
+  "Tiny Hard Hat"
+ ],
+ "toured": false,
+ "page": "performance",
+ "notes": [
+  {
+   "key": "finding|here|slower|qwen3",
+   "kind": "finding",
+   "page": "performance",
+   "figure": "performance.models",
+   "text": "Qwen3-Coder writes slower than last week (Qwen3-Coder-30B-A3B-Q4_K_M). 34 tok/s against 43 since the context passed 32k.",
+   "flourish": "Not the GPU's fault this time.",
+   "weight": 2
+  }
+ ],
+ "badge": 1,
+ "pop": {
+  "key": "finding|here|slower|qwen3",
+  "kind": "finding",
+  "page": "performance",
+  "figure": "performance.models",
+  "text": "Qwen3-Coder writes slower than last week (Qwen3-Coder-30B-A3B-Q4_K_M). 34 tok/s against 43 since the context passed 32k.",
+  "flourish": "Not the GPU's fault this time.",
+  "weight": 2
+ }
+}

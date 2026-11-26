@@ -303,6 +303,10 @@ jobs:
         # Opens the KDE app on each of Gizmo's incident drills, walks its pages as a player would, and checks every
         # figure the drill rests on can still be pinned: a UI change that hides one makes the mystery unsolvable.
         run: sh Linux/tests/drill-screens.sh .build/release/tokenmeter
+      - name: Gizmo points at what he talks about
+        # Opens the KDE app on five pages with Gizmo's corner dock and checks the figure each note names is on the
+        # page: renaming or hiding a figure would leave him pointing at nothing.
+        run: sh Linux/tests/gizmo-screens.sh
       - name: Each drill can still be solved in the browser
         # The same in the web dashboard (/view/): pairs a browser, taps every building and machine of each drill's
         # Machine Room, opens its session, checks every figure is offered to pin, then pins a proof and solves it.

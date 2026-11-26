@@ -538,6 +538,7 @@ ApplicationWindow {
             Layout.fillWidth: true; Layout.fillHeight: true
 
         StackLayout {
+            id: pagesStack
             anchors.fill: parent
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
@@ -651,6 +652,17 @@ ApplicationWindow {
             // Bottom right, over the activity feed rather than the campus or the drawer.
             anchors { right: parent.right; bottom: parent.bottom; margins: 16; bottomMargin: 86 }
             z: 4
+        }
+
+        // Gizmo in the corner of the pages (not on the Machine Room or his own page): what is worth knowing here,
+        // pointed at on the page. Settings › Gizmo › Gizmo on Pages says how often he speaks up.
+        GizmoDock {
+            backend: window.service
+            page: window.current
+            area: pagesStack
+            windowShown: window.shown
+            anchors { right: parent.right; bottom: parent.bottom; rightMargin: 18; bottomMargin: 10 }
+            z: 5
         }
 
         // In place of the pages while the service isn't running: they would all be empty. Shown once the service

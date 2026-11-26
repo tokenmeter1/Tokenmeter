@@ -237,7 +237,8 @@ enum GizmoGuide {
         case "lab": return "lab.server"
         default:
             switch finding.kind {
-            case "queue", "busy", "helper", "paging": return "monitor.servers"
+            // One server's card, by its model, where the finding names one.
+            case "queue", "busy", "helper", "paging": return "monitor.servers" + (finding.subject.map { ":" + $0 } ?? "")
             case "thermal", "clock", "gpuPower", "gpuSlot", "gpuErrors", "gpuMemory": return "monitor.gpu"
             default: return "monitor.machines"
             }

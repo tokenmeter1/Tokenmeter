@@ -22,7 +22,7 @@ extension Tests {
         // Each page gets its own findings, most serious first, with where to point.
         let monitor = GizmoGuide.notes("monitor", facts)
         equal(monitor.map(\.kind), ["finding", "finding"], "Monitor has the machine's findings")
-        equal(monitor.first?.figure, "monitor.servers", "a queue points at the server cards")
+        equal(monitor.first?.figure, "monitor.servers:qwen3", "a queue points at its server's card")
         equal(monitor.first?.text, "Requests are queuing (qwen3) on studio. 3 waiting with all 4 slots busy.", "plain fact with what and where")
         expect(monitor.first?.pops == true && monitor.last?.pops == false, "a serious finding pops, a minor one waits")
         equal(monitor.last?.figure, "monitor.gpu", "heat points at the GPU")
@@ -154,9 +154,19 @@ extension Tests {
         equal(GizmoGlossary.search("vram").first?.id, "monitor.gpu", "by a word it is about")
         expect(GizmoGlossary.search("where is").isEmpty, "a question with nothing in it finds nothing")
         equal(GizmoGlossary.figure("monitor.servers:qwen3")?.id, "monitor.servers", "an id with a subject finds its kind")
-        let explained = GizmoGuide.explain("monitor.servers", notes: monitor)
+        let explained = GizmoGuide.explain("monitor.servers:qwen3", notes: monitor)
         equal(explained?.now, [monitor[0].text], "Explain mode adds what Gizmo knows about the figure now")
         expect(GizmoGuide.explain("nope", notes: monitor) == nil, "an unknown figure explains nothing")
+        // Every figure is on the KDE window's pages, by an objectName of "figure:<id>" (or its id in a map of them).
+        let root = FileManager.default.currentDirectoryPath
+        let qml = ((try? FileManager.default.contentsOfDirectory(atPath: root + "/Linux/kde/ui")) ?? []).filter { $0.hasSuffix(".qml") }
+            .compactMap { try? String(contentsOfFile: root + "/Linux/kde/ui/" + $0, encoding: .utf8) }.joined()
+        if !qml.isEmpty {
+            for figure in GizmoGlossary.all {
+                let tab = figure.id.hasPrefix("insights.") && qml.contains("{ id: \"\(figure.id.dropFirst("insights.".count))\"")
+                expect(qml.contains("\"figure:\(figure.id)") || qml.contains("\"\(figure.id)\"") || tab, "the KDE window shows \(figure.id)")
+            }
+        }
         for page in GizmoGuide.pages { expect(GizmoGuide.purposes[page] != nil, "\(page) has a first-visit line") }
         for kind in ["finding", "anomaly", "forecast", "agent", "mesh", "lab", "record", "firstVisit"] {
             for mode in GizmoPersonality.HumorMode.allCases {

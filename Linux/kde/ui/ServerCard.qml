@@ -158,7 +158,7 @@ Card {
             }
 
             // How much of this server Tokenmeter can see; clicking lists each figure.
-            TelemetryMeter { Layout.fillWidth: true; rows: Format.telemetryRows(card.server, null) }
+            TelemetryMeter { objectName: "figure:monitor.telemetry"; Layout.fillWidth: true; rows: Format.telemetryRows(card.server, null) }
 
             ColumnLayout {
                 Layout.fillWidth: true; visible: card.chart

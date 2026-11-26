@@ -233,6 +233,7 @@ Flickable {
         }
 
         Card {
+            objectName: "figure:sessions.list"
             visible: page.view === "sessions"
             Layout.fillWidth: true
             ColumnLayout {
@@ -337,6 +338,7 @@ Flickable {
                     Layout.fillWidth: true; Layout.preferredWidth: 1
                     Column {
                         width: parent.width; spacing: 4
+                        objectName: "figure:" + (modelData.title === "Model" ? "sessions.model" : modelData.title.indexOf("Tools") === 0 ? "sessions.toolTime" : modelData.title === "Waiting for You" ? "sessions.idle" : modelData.title === "Peak Context" ? "sessions.context" : "sessions.session")
                         Label { text: modelData.title; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                         Label { text: modelData.value; font.pixelSize: Look.px(18); font.bold: true; color: modelData.tint || palette.text }
                     }
@@ -554,6 +556,7 @@ Flickable {
         // Where each task's wait went, the slowest first: one sentence, a strip whose parts add up to the task, who was
         // watching, and each part opening the evidence it was worked out from.
         Card {
+            objectName: "figure:sessions.wait"
             id: waitCard
             Layout.fillWidth: true
             visible: page.view === "sessions" && (page.story !== null && page.waits().length > 0)
@@ -846,6 +849,7 @@ Flickable {
         }
 
         Card {
+            objectName: "figure:sessions.tasks"
             Layout.fillWidth: true
             visible: page.view === "sessions" && (page.story !== null && page.story.tasks.length > 0)
             Column {
@@ -899,6 +903,7 @@ Flickable {
         }
 
         Card {
+            objectName: "figure:sessions.tools"
             Layout.fillWidth: true
             visible: page.view === "sessions" && (page.story !== null && (page.story.toolTotals || []).length > 0)
             Column {

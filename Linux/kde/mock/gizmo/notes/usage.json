@@ -1,0 +1,57 @@
+{
+ "presence": "helpful",
+ "presences": [
+  {
+   "id": "chatty",
+   "title": "Chatty",
+   "detail": ""
+  },
+  {
+   "id": "helpful",
+   "title": "Helpful",
+   "detail": ""
+  },
+  {
+   "id": "quiet",
+   "title": "Quiet",
+   "detail": ""
+  },
+  {
+   "id": "off",
+   "title": "Off",
+   "detail": ""
+  }
+ ],
+ "shown": true,
+ "muted": false,
+ "snoozed": false,
+ "stage": 1,
+ "mood": "busy",
+ "wearing": [
+  "Hi-Vis Vest",
+  "Tiny Hard Hat"
+ ],
+ "toured": false,
+ "page": "usage",
+ "notes": [
+  {
+   "key": "record|2026-11-26",
+   "kind": "record",
+   "page": "usage",
+   "figure": "usage.busiest",
+   "text": "Today is your busiest day yet: 4.4M tokens against 4.1M before.",
+   "flourish": "Someone's shipping. Or arguing with a model.",
+   "weight": 2
+  }
+ ],
+ "badge": 1,
+ "pop": {
+  "key": "record|2026-11-26",
+  "kind": "record",
+  "page": "usage",
+  "figure": "usage.busiest",
+  "text": "Today is your busiest day yet: 4.4M tokens against 4.1M before.",
+  "flourish": "Someone's shipping. Or arguing with a model.",
+  "weight": 2
+ }
+}

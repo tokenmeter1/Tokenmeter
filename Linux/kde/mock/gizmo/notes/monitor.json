@@ -1,0 +1,66 @@
+{
+ "presence": "helpful",
+ "presences": [
+  {
+   "id": "chatty",
+   "title": "Chatty",
+   "detail": ""
+  },
+  {
+   "id": "helpful",
+   "title": "Helpful",
+   "detail": ""
+  },
+  {
+   "id": "quiet",
+   "title": "Quiet",
+   "detail": ""
+  },
+  {
+   "id": "off",
+   "title": "Off",
+   "detail": ""
+  }
+ ],
+ "shown": true,
+ "muted": false,
+ "snoozed": false,
+ "stage": 1,
+ "mood": "concerned",
+ "wearing": [
+  "Hi-Vis Vest",
+  "Tiny Hard Hat"
+ ],
+ "toured": false,
+ "page": "monitor",
+ "notes": [
+  {
+   "key": "finding|here|queue|vllm",
+   "kind": "finding",
+   "page": "monitor",
+   "figure": "monitor.servers",
+   "text": "Requests are queuing (meta-llama/Llama-3.3-70B-Instruct-AWQ). 1 waiting while every slot is busy, about 6 s each.",
+   "flourish": "The GPU is fine. It's the bouncer.",
+   "weight": 3
+  },
+  {
+   "key": "finding|here|thermal",
+   "kind": "finding",
+   "page": "monitor",
+   "figure": "monitor.gpu",
+   "text": "The GPU is running hot. 84 \u00b0C with the fans at 92%.",
+   "flourish": "Nothing a little tuning can't help.",
+   "weight": 1
+  }
+ ],
+ "badge": 2,
+ "pop": {
+  "key": "finding|here|queue|vllm",
+  "kind": "finding",
+  "page": "monitor",
+  "figure": "monitor.servers",
+  "text": "Requests are queuing (meta-llama/Llama-3.3-70B-Instruct-AWQ). 1 waiting while every slot is busy, about 6 s each.",
+  "flourish": "The GPU is fine. It's the bouncer.",
+  "weight": 3
+ }
+}

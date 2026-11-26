@@ -1,0 +1,304 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "Format.js" as Format
+import "Look"
+
+// Gizmo in the corner of a page: the Machine Room android in the outfit picked on his page, drawn once and again
+// only when something changes (his mood, his outfit, what he says), never on a timer. When a page opens he may
+// pop up with the one thing worth knowing there (the service decides, see App/GizmoGuide.swift); "Show Me" scrolls
+// to the figure it is about and points at it with a laser. Clicking him reads his notes without waiting for a page
+// to open; in Quiet the count on him says how many there are.
+//
+// Figures are found by an objectName of "figure:<id>" anywhere under `area` (the ids of App/GizmoGlossary.swift).
+Item {
+    id: dock
+    property Backend backend
+    // The page showing, as main.qml names it, and the item holding the pages.
+    property string page
+    property Item area
+    property bool windowShown: true
+    readonly property var room: Format.room
+    readonly property var tones: Format.darkTones
+    // Pages Gizmo stands on (App/GizmoGuide.swift `pages`).
+    readonly property var pages: ["monitor", "insights", "usage", "performance", "sessions", "lab", "agents", "mesh", "settings", "engines"]
+    readonly property bool standsHere: pages.indexOf(page) >= 0 && backend !== null && backend.drill === null
+
+    property var answer: null
+    // The bubble: the note shown and its place in the page's notes, or a line of his own.
+    property var note: null
+    property int index: 0
+    property string line: ""
+    readonly property bool talking: note !== null || line !== ""
+
+    visible: standsHere && answer !== null && answer.shown
+    width: 60; height: 74
+
+    function notesPath() { return backend.mock ? "/gizmo/notes/" + page : "/gizmo/notes?page=" + page }
+
+    // A page opened: the service says whether he pops up, and remembers that he did.
+    function opened() {
+        close()
+        makeRoom()
+        if (!standsHere || !windowShown) return
+        if (backend.mock) {
+            backend.get(notesPath(), function (got) { answer = got; if (got && got.pop) say(got.pop) })
+            return
+        }
+        backend.send("POST", "/gizmo/guide", { page: page }, function (error, got) {
+            if (!got) return
+            answer = got
+            if (got.pop) say(got.pop)
+        })
+    }
+    onPageChanged: opened()
+    onWindowShownChanged: if (windowShown && answer === null) opened()
+    Component.onCompleted: opened()
+    // The count in Quiet and his mood follow the page while it stays open: one small read a minute.
+    Timer {
+        interval: 60000; repeat: true; running: dock.visible && dock.windowShown && !dock.talking
+        onTriggered: dock.backend.get(dock.notesPath(), function (got) { if (got) dock.answer = got })
+    }
+
+    function say(found) {
+        var notes = answer ? answer.notes : []
+        var at = -1
+        for (var i = 0; i < notes.length; i++) if (notes[i].key === found.key) at = i
+        index = Math.max(0, at)
+        note = found
+        line = ""
+        avatar.reaction = Date.now()
+        // `--gizmo-point` (screenshots, tests) shows the laser at once.
+        if (Qt.application.arguments.indexOf("--gizmo-point") >= 0 && found.figure) pointSoon.restart()
+    }
+    Timer { id: pointSoon; interval: 2500; onTriggered: if (dock.note && dock.note.figure) dock.pointAt(dock.note.figure) }
+    function close() { note = null; line = ""; laser.clear() }
+    // A click on him: his notes from the first, or a line of his own when there are none.
+    function clicked() {
+        if (talking) { close(); return }
+        var notes = answer ? answer.notes : []
+        if (notes.length > 0) say(notes[0])
+        else line = "Nothing new on this page. Press ? and point at anything you want explained."
+    }
+    function next() {
+        var notes = answer ? answer.notes : []
+        if (notes.length === 0) return
+        say(notes[(index + 1) % notes.length])
+    }
+    function tell(action, value, after) {
+        if (backend.mock) { if (after) after(); return }
+        backend.send("POST", "/gizmo", { action: action, value: value }, function () { if (after) after() })
+    }
+
+    // The page scrolls a little further at the bottom, so nothing ends up stuck under him.
+    function makeRoom() {
+        if (!standsHere || !area || area.currentIndex === undefined) return
+        var slot = area.children[area.currentIndex]
+        var item = slot ? slot.item || slot : null
+        for (var depth = 0; item && depth < 3; depth++) {
+            if (item.contentY !== undefined && item.bottomMargin !== undefined) {
+                if (item.bottomMargin < dock.height + 16) item.bottomMargin = dock.height + 16
+                return
+            }
+            item = item.children && item.children.length > 0 ? item.children[0] : null
+        }
+    }
+    Connections {
+        target: dock.area
+        function onCurrentIndexChanged() { Qt.callLater(dock.makeRoom) }
+    }
+
+    // MARK: Pointing
+
+    // The figure with `id` under `item`, visible: an objectName of "figure:<id>", or of "figure:<id>:<subject>" for
+    // one of several (a server card by its model). An id with a subject finds that one, else the first of its kind.
+    function find(item, id) {
+        return id.indexOf(":") > 0 ? (lookFor(item, id, true) || lookFor(item, id.split(":")[0], false)) : lookFor(item, id, false)
+    }
+    function lookFor(item, id, exact) {
+        if (!item) return null
+        var name = item.objectName || ""
+        if ((name === "figure:" + id || (!exact && name.indexOf("figure:" + id + ":") === 0)) && item.visible && item.width > 0) return item
+        var kids = item.children || []
+        for (var i = 0; i < kids.length; i++) {
+            if (!kids[i].visible) continue
+            var found = lookFor(kids[i], id, exact)
+            if (found) return found
+        }
+        return null
+    }
+    // Scrolls the page so the figure shows, then points at it.
+    function pointAt(id) {
+        var target = find(area, id)
+        if (Qt.application.arguments.indexOf("--gizmo-point") >= 0) console.log("GIZMO-POINT " + page + " " + id + " " + (target ? "found" : "missing"))
+        if (!target) { line = "That figure isn't on the page right now."; note = null; return }
+        for (var p = target.parent; p; p = p.parent) {
+            if (p.contentY !== undefined && p.contentHeight !== undefined && p.height !== undefined && p.contentHeight > p.height) {
+                var inside = target.mapToItem(p.contentItem, 0, 0)
+                if (inside.y < p.contentY || inside.y + target.height > p.contentY + p.height) {
+                    p.contentY = Math.max(0, Math.min(p.contentHeight - p.height, inside.y - 40))
+                }
+                break
+            }
+        }
+        Qt.callLater(function () { laser.show(target) })
+    }
+
+    // The laser and the ring: drawn once on the page area, not animated, gone after a few seconds.
+    Item {
+        id: laser
+        parent: dock.parent
+        anchors.fill: parent
+        z: 4
+        enabled: false
+        visible: false
+        property rect spot: Qt.rect(0, 0, 0, 0)
+        property point hand: Qt.point(0, 0)
+        function show(target) {
+            var corner = target.mapToItem(laser, 0, 0)
+            spot = Qt.rect(corner.x - 4, corner.y - 4, target.width + 8, target.height + 8)
+            var h = dock.mapToItem(laser, dock.width * 0.22, dock.height * 0.5)
+            hand = Qt.point(h.x, h.y)
+            visible = true
+            beam.requestPaint()
+            fade.restart()
+        }
+        function clear() { visible = false; fade.stop() }
+        Timer { id: fade; interval: 6000; onTriggered: laser.visible = false }
+        Rectangle {
+            x: laser.spot.x; y: laser.spot.y; width: laser.spot.width; height: laser.spot.height
+            radius: 12; color: "transparent"
+            border.color: dock.tones.violet; border.width: 3
+        }
+        Canvas {
+            id: beam
+            anchors.fill: parent
+            onPaint: {
+                var ctx = getContext("2d")
+                ctx.reset()
+                var s = laser.spot, h = laser.hand
+                // To the nearest point of the ring's edge.
+                var tx = Math.max(s.x, Math.min(s.x + s.width, h.x)), ty = Math.max(s.y, Math.min(s.y + s.height, h.y))
+                ctx.strokeStyle = dock.tones.violet
+                ctx.lineWidth = 2.5
+                ctx.setLineDash([6, 5])
+                ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(tx, ty); ctx.stroke()
+                ctx.setLineDash([])
+                ctx.fillStyle = dock.tones.violet
+                ctx.beginPath(); ctx.arc(tx, ty, 5, 0, Math.PI * 2); ctx.fill()
+            }
+        }
+    }
+
+    // MARK: Gizmo
+
+    GizmoAvatar {
+        id: avatar
+        objectName: "gizmoDock"
+        anchors.fill: parent
+        animated: false
+        stage: dock.answer ? dock.answer.stage : 0
+        mood: dock.answer ? dock.answer.mood : "content"
+        accessories: dock.answer ? dock.answer.wearing : []
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: dock.clicked()
+        }
+        ToolTip.visible: hover.hovered && !dock.talking
+        ToolTip.text: "Gizmo: click for what's worth knowing here. Press ? to have him explain any figure."
+        HoverHandler { id: hover }
+    }
+    // Quiet's count: there is something to hear.
+    Rectangle {
+        objectName: "gizmoBadge"
+        visible: dock.answer !== null && dock.answer.presence === "quiet" && dock.answer.badge > 0 && !dock.talking
+        anchors { right: parent.right; top: parent.top; rightMargin: 4 }
+        width: Math.max(18, count.implicitWidth + 10); height: 18; radius: 9
+        color: dock.tones.amber
+        Label { id: count; anchors.centerIn: parent; text: dock.answer ? String(dock.answer.badge) : ""; color: "#111111"; font.pixelSize: Look.px(10); font.weight: Font.Bold }
+    }
+
+    // The bubble, up and to the left of him.
+    Rectangle {
+        id: bubble
+        objectName: "gizmoBubble"
+        visible: dock.talking
+        width: 320
+        height: words.implicitHeight + 22
+        x: dock.width - width + 10
+        y: -height - 8
+        radius: 12
+        color: "#F2F4FB"
+        border.color: "#C5CCE0"
+        readonly property color ink: "#121829"
+
+        ColumnLayout {
+            id: words
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+            spacing: 6
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
+                    Layout.fillWidth: true
+                    text: "GIZMO" + (dock.note && dock.answer ? " · " + (dock.answer.page || "").toUpperCase() : "")
+                    color: "#6A55D8"; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 1
+                }
+                Label {
+                    visible: dock.note !== null && dock.answer !== null && dock.answer.notes.length > 1
+                    text: dock.answer ? (dock.index + 1) + " of " + dock.answer.notes.length : ""
+                    color: "#6A55D8"; font.pixelSize: Look.px(10); font.weight: Font.Bold
+                }
+            }
+            Label {
+                objectName: "gizmoSays"
+                Layout.fillWidth: true; wrapMode: Text.Wrap
+                textFormat: Text.StyledText
+                color: bubble.ink; font.pixelSize: Look.px(13)
+                text: dock.note ? "<b>" + Format.escape(dock.note.text) + "</b>" + (dock.note.flourish ? " <i>" + Format.escape(dock.note.flourish) + "</i>" : "")
+                                : Format.escape(dock.line)
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                component Act: Button {
+                    property bool primary: false
+                    font.pixelSize: Look.px(11)
+                    topPadding: 3; bottomPadding: 3; leftPadding: 8; rightPadding: 8
+                    contentItem: Label { text: parent.text; font: parent.font; color: parent.primary ? "#ffffff" : "#263049" }
+                    background: Rectangle { radius: 6; color: parent.primary ? "#6A55D8" : "#ffffff"; border.color: parent.primary ? "#6A55D8" : "#C5CCE0" }
+                }
+                Act {
+                    objectName: "gizmoShowMe"
+                    text: "Show Me"; primary: true
+                    visible: dock.note !== null && !!dock.note.figure
+                    onClicked: dock.pointAt(dock.note.figure)
+                }
+                Act {
+                    text: "Next"
+                    visible: dock.note !== null && dock.answer !== null && dock.answer.notes.length > 1
+                    onClicked: dock.next()
+                }
+                Act {
+                    text: "Not on This Page"
+                    visible: dock.note !== null
+                    onClicked: { var page = dock.page; dock.close(); dock.tell("mutePage", page, function () { dock.opened() }) }
+                }
+                Act {
+                    text: "Quiet Until Tomorrow"
+                    visible: dock.note !== null
+                    onClicked: { dock.close(); dock.tell("snooze", "") }
+                }
+                Act {
+                    objectName: "gizmoClose"
+                    text: "×"
+                    onClicked: {
+                        // Waving a note away counts: three of a kind and that kind stays quiet for a week.
+                        if (dock.note && dock.note.kind !== "smallTalk" && dock.note.kind !== "firstVisit") dock.tell("dismiss", dock.note.kind)
+                        dock.close()
+                    }
+                }
+            }
+        }
+    }
+}

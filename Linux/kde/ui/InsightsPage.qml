@@ -112,6 +112,7 @@ Flickable {
                     text: modelData.title
                     checkable: true; autoExclusive: true
                     checked: page.tab === modelData.id
+                    objectName: "figure:insights." + modelData.id
                     flat: !checked
                     onClicked: page.tab = modelData.id
                 }
@@ -120,6 +121,7 @@ Flickable {
             Label { text: "Sensitivity"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); rightPadding: 8 }
             ComboBox {
                 id: level
+                objectName: "figure:insights.sensitivity"
                 model: page.levels
                 textRole: "title"
                 currentIndex: Math.max(0, page.levels.findIndex(function (l) { return l.id === (page.report.sensitivity || "normal") }))
@@ -137,10 +139,10 @@ Flickable {
             Flow {
                 width: parent.width
                 spacing: 28
-                Stat { title: "Need Attention"; valueSize: 22; value: String(page.open.length); tint: page.open.length > 0 ? page.tones.amber : page.tones.green }
-                Stat { title: "High Priority"; valueSize: 22; value: String(page.open.filter(function (i) { return i.priority >= 2 }).length) }
-                Stat { title: "Still Learning"; valueSize: 22; value: String(page.learning.length) }
-                Stat { title: "Resolved Today"; valueSize: 22; value: String(page.recent.filter(function (i) { return i.state === "resolved" }).length) }
+                Stat { objectName: "figure:insights.attention"; title: "Need Attention"; valueSize: 22; value: String(page.open.length); tint: page.open.length > 0 ? page.tones.amber : page.tones.green }
+                Stat { objectName: "figure:insights.high"; title: "High Priority"; valueSize: 22; value: String(page.open.filter(function (i) { return i.priority >= 2 }).length) }
+                Stat { objectName: "figure:insights.learning"; title: "Still Learning"; valueSize: 22; value: String(page.learning.length) }
+                Stat { objectName: "figure:insights.resolved"; title: "Resolved Today"; valueSize: 22; value: String(page.recent.filter(function (i) { return i.state === "resolved" }).length) }
             }
         }
         Repeater {
@@ -148,6 +150,7 @@ Flickable {
             OutlookCard {
                 Layout.fillWidth: true
                 outlook: modelData
+                objectName: "figure:insights.outlook"
                 onForecastsRequested: page.tab = "forecasts"
             }
         }

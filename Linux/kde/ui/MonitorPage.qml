@@ -196,6 +196,7 @@ Flickable {
         Card {
             Layout.fillWidth: true
             visible: backend.connected && !!(backend.insights || {}).headline
+            objectName: "figure:monitor.headline"
             accent: page.tones.amber
             padding: 14
             RowLayout {
@@ -212,38 +213,45 @@ Flickable {
             Flow {
                 width: parent.width
                 spacing: 28
-                Stat { title: "Servers Online"; valueSize: 22; value: page.chosenOnline.length + "/" + page.chosen.length; tint: page.chosenOnline.length > 0 ? page.tones.green : palette.text }
+                Stat { objectName: "figure:monitor.serversOnline"; title: "Servers Online"; valueSize: 22; value: page.chosenOnline.length + "/" + page.chosen.length; tint: page.chosenOnline.length > 0 ? page.tones.green : palette.text }
                 // Each total adds up the online servers that reported their part, naming any left out; a dash, never a zero, when none did.
                 Stat {
                     readonly property var sum: page.known("generationTPS")
                     title: "Total Throughput"; valueSize: 22; value: Format.fixed(sum.value, 1); unit: "tok/s"; figure: sum.figure
+                    objectName: "figure:monitor.throughput"
                 }
                 Stat {
                     readonly property var sum: page.known("tokensGenerated")
                     title: "Tokens Generated"; valueSize: 22; value: Format.compactTokens(sum.value); figure: sum.figure
+                    objectName: "figure:monitor.generated"
                 }
                 Stat {
                     readonly property var sum: page.known("promptTokens")
                     title: "Prompt Tokens"; valueSize: 22; value: Format.compactTokens(sum.value); figure: sum.figure
+                    objectName: "figure:monitor.prompt"
                 }
                 Stat {
                     readonly property var sum: page.known("activeRequests")
                     title: "Active Requests"; valueSize: 22; value: Format.has(sum.value) ? String(sum.value) : "—"; figure: sum.figure
+                    objectName: "figure:monitor.active"
                 }
                 Stat {
                     readonly property var sum: page.known("deferredRequests")
                     title: "Deferred Requests"; valueSize: 22; value: Format.has(sum.value) ? String(sum.value) : "—"; figure: sum.figure
+                    objectName: "figure:monitor.deferred"
                 }
                 Meter {
                     width: 150
                     property var slots: page.slots
                     title: slots.total > 0 ? "Slots (" + slots.busy + "/" + slots.total + ")" : "Slots (automatic)"
+                    objectName: "figure:monitor.slots"
                     fraction: slots.total > 0 ? slots.busy / slots.total : 0
                     tint: page.tones.violet
                 }
                 Meter {
                     width: 210
                     title: "GPU"; fraction: (backend.system.gpuPercent || 0) / 100; tint: page.tones.violet
+                    objectName: "figure:monitor.gpu"
                     value: (Format.has(backend.system.gpuPercent) ? backend.system.gpuPercent.toFixed(0) + "%" : "—")
                            + (Format.has(backend.system.gpuMemoryGB) ? " / " + backend.system.gpuMemoryGB.toFixed(1) + " GB" : "")
                 }
@@ -253,6 +261,7 @@ Flickable {
                     visible: Format.has(backend.system.powerWatts)
                     readonly property real watts: backend.system.powerWatts || 0
                     title: "Power"; valueSize: 22
+                    objectName: "figure:monitor.power"
                     value: watts.toFixed(1)
                     unit: "W" + (backend.totalThroughput >= 0.5 && watts > 0.5 ? "  " + Format.compactTokens(backend.totalThroughput / watts * 3600) + " tok/Wh" : "")
                     HoverHandler { id: powerHover }
@@ -296,6 +305,7 @@ Flickable {
             columns: page.columnWidth > 700 ? 2 : 1
             columnSpacing: 14; rowSpacing: 14
             Card {
+                objectName: "figure:monitor.gpuChart"
                 Layout.fillWidth: true; Layout.preferredWidth: 1
                 Column {
                     width: parent.width; spacing: 12
@@ -313,6 +323,7 @@ Flickable {
                 }
             }
             Card {
+                objectName: "figure:monitor.speedChart"
                 Layout.fillWidth: true; Layout.preferredWidth: 1
                 Column {
                     width: parent.width; spacing: 12
@@ -352,6 +363,7 @@ Flickable {
                     ServerCard {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
                         server: backend.serverWithId(modelData)
+                        objectName: "figure:monitor.servers:" + (server ? server.model : "")
                         backend: page.backend
                         detail: backend.detail(modelData)
                         history: backend.history
@@ -439,6 +451,7 @@ Flickable {
 
         Card {
             id: named
+            objectName: "figure:monitor.requests"
             Layout.fillWidth: true
             readonly property var rows: backend.details.named || []
             visible: rows.length > 0
@@ -466,6 +479,7 @@ Flickable {
         }
 
         AgentsLive {
+            objectName: "figure:monitor.live"
             Layout.fillWidth: true
             backend: page.backend
             onTaskRequested: function (link) { page.taskRequested(link) }
@@ -488,6 +502,7 @@ Flickable {
             MachineCard {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
                 here: true
+                objectName: "figure:monitor.machines"
                 machine: ({ address: "this machine", online: backend.connected || backend.snapshot !== null, report: backend.snapshot })
                 nameOf: page.machineName
                 onUsageRequested: page.usageRequested()
