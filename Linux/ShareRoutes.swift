@@ -6,8 +6,8 @@ import Foundation
 /// then copy or save the picture. A paired viewer may ask too, with machine names, own client names and request
 /// counts locked off.
 ///
-/// Query: `kind` (a `ShareKind`), `off` / `on` (field ids), `range` (a Usage range id), `size` (wide, square, tall),
-/// and per kind `machine` (an address, or "here"), `server` (a server id), `model`, `at` (a replayed moment).
+/// Query: `kind` (a `ShareKind`), `off` / `on` (field ids), `range` (a Usage range id, for Speed, Usage and Cloud), `size` (wide, square, tall),
+/// and per kind `machine` (an address, or "here"; for Usage and Cloud also "all"), `server` (a server id), `model`, `at` (a replayed moment).
 extension TokenmeterService {
     static let sharePath = "/share/card"
 
@@ -40,6 +40,7 @@ extension TokenmeterService {
 
         let card: ShareCard
         var scene: [String: Any]?
+        var figure: [String: Any]?
         switch kind {
         case .machine:
             let address = request.value("machine") ?? "here"
@@ -72,6 +73,23 @@ extension TokenmeterService {
                                        replacements: RoomScrub.replacements(campus: campus, options: options, names: names))
             scene = made
             card = ShareCards.room(campus: campus, options: options, now: now, names: names, scene: made)
+        case .usage, .cloud:
+            // Whose counts: "here", "all" (the default: this machine and every one sharing its history) or an address.
+            let range = options.range.isEmpty ? "last30Days" : options.range
+            let scope = request.value("machine") ?? "all"
+            let others = (machines?["machines"] as? [[String: Any]] ?? []).filter { ($0["sharesHistory"] as? Bool) == true }
+            let report: [String: Any]? = scope == "here" || (scope == "all" && others.isEmpty) ? status
+                : scope == "all" ? nil
+                : (machines?["machines"] as? [[String: Any]] ?? []).first { ($0["address"] as? String) == scope }?["report"] as? [String: Any]
+            let machine = "machine=" + (scope.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "all")
+            card = kind == .usage
+                ? ShareCards.usage(ownAnswer("/usage", query: machine) ?? [:], range: range, report: report, options: options, now: now, names: names)
+                : ShareCards.cloud(ownAnswer("/costs", query: "range=\(range)&\(machine)") ?? [:], range: range, report: report,
+                                   options: options, now: now, names: names)
+        case .gizmo:
+            let answer = ownAnswer("/gizmo") ?? [:]
+            card = ShareCards.gizmo(answer, options: options, now: now, names: names)
+            figure = ShareCards.gizmoFigure(answer)
         default:
             return .text("That card comes in a later version.\n", code: 404)
         }
@@ -80,6 +98,7 @@ extension TokenmeterService {
             answer["card"] = object
         }
         if let scene { answer["scene"] = scene }
+        if let figure { answer["gizmo"] = figure }
         let body = (try? JSONSerialization.data(withJSONObject: answer, options: [.sortedKeys])) ?? Data("{}".utf8)
         return LocalResponse(body: body)
     }

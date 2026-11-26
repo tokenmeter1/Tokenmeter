@@ -160,6 +160,9 @@ Flickable {
             }
             Item { Layout.fillWidth: true }
             Label { text: Usage.span(page.history, page.range); font.pixelSize: Look.px(11); opacity: Look.dim(0.6); rightPadding: 10 }
+            // A picture of this range's top tiles, for the machines picked, to post.
+            ShareButton { visible: !page.empty && !page.engine; onClicked: backend.share("usage", { range: page.range, machine: backend.machineScope }) }
+            Item { implicitWidth: 8; visible: !page.empty && !page.engine }
             MachinePicker { backend: page.backend; visible: backend.sharers.length > 0 && !page.engine }
         }
 
@@ -295,6 +298,7 @@ Flickable {
                     RowLayout {
                         width: parent.width
                         Label { text: "On a Cloud API"; font.bold: true; Layout.fillWidth: true }
+                        ShareButton { visible: !page.engine && page.costs !== null; onClicked: backend.share("cloud", { range: page.range, machine: backend.machineScope }) }
                         ComboBox {
                             id: menu
                             Layout.preferredWidth: 230
