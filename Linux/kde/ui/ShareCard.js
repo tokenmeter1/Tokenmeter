@@ -14,6 +14,46 @@ var font = "Inter, 'Noto Sans', sans-serif"
 // The card's size in layout points: half its pixels.
 function logical(card) { return { width: (card.width || 1600) / 2, height: (card.height || 900) / 2 } }
 
+// A context that measures text with `c` and draws nothing: shrink() lays a card out on it to see where it ends.
+function quiet(c) {
+    var q = { quiet: true }
+    q.measureText = function (t) { if (q.font) c.font = q.font; return c.measureText(t) }
+    var stop = { addColorStop: function () {} }
+    q.createRadialGradient = function () { return stop }
+    q.createLinearGradient = function () { return stop }
+    ;["save", "restore", "setTransform", "transform", "resetTransform", "reset", "translate", "scale", "rotate",
+      "beginPath", "closePath", "moveTo", "lineTo", "arcTo", "arc", "ellipse", "rect", "bezierCurveTo",
+      "quadraticCurveTo", "fill", "stroke", "clip", "fillRect", "strokeRect", "clearRect", "fillText", "strokeText",
+      "setLineDash", "drawImage"].forEach(function (name) { q[name] = function () {} })
+    return q
+}
+
+// The shortest a fitted card gets, in layout points: room for the title and a line or two.
+var shortest = 180
+
+// Shrinks `answer`'s card to what it shows, so fields left out leave no empty band at the bottom: the card is
+// laid out at the size it came at, and cut just below its lowest part. Changes `answer` in place and returns
+// it; `answer.layoutHeight` keeps the size it was laid out at, so painting it again draws the same. The Machine
+// Room fills whatever it has, so it keeps its size. `c` measures the text: any 2D context (the browser makes
+// its own when it's left out).
+function shrink(answer, c) {
+    var card = answer && answer.card
+    if (!card || answer.layoutHeight || card.kind === "room") return answer
+    if (!c && typeof document !== "undefined") c = document.createElement("canvas").getContext("2d")
+    if (!c) return answer
+    var full = card.height || 900
+    c.save()
+    var end = paint(quiet(c), answer, 1, 0)
+    c.restore()
+    if (!(end > 0)) return answer
+    // Below the lowest part, the same gap the frame leaves above the footer, then the footer itself.
+    var height = Math.max(shortest, Math.ceil(end + 14 + footH + 22 * 0.6))
+    if (height * 2 >= full) return answer
+    answer.layoutHeight = full
+    card.height = height * 2
+    return answer
+}
+
 function f(c, size, weight) { c.font = (weight || "normal") + " " + Math.round(size) + "px " + font }
 
 function rounded(c, x, y, w, h, r) {
@@ -90,7 +130,6 @@ function frame(c, card, W, H, pad) {
     c.fillStyle = markGrad; rounded(c, pad, pad, 14, 14, 4); c.fill()
     text(c, "Tokenmeter · " + card.title, pad + 22, pad + 12, C.ink, 13, "bold", W * 0.6)
 
-    var footH = 30
     c.fillStyle = "rgba(10,14,24,0.8)"; c.fillRect(0, H - footH, W, footH)
     c.fillStyle = C.line; c.fillRect(0, H - footH, W, 1)
     var left = [card.footer, card.span !== card.footer ? card.span : "", card.date].filter(function (s) { return s }).join(" · ")
@@ -109,6 +148,9 @@ function frame(c, card, W, H, pad) {
     }
     return { top: pad + 26, bottom: H - footH - pad * 0.6 }
 }
+
+// The frame's footer, in layout points.
+var footH = 30
 
 // A row of chips ("RTX 4090 · 24 GB", "llama.cpp b6120"); returns the height used.
 function chips(c, list, x, y, width) {
@@ -173,19 +215,23 @@ function gizmo(c, answer, W, H, pad, area, clock) {
     y += chips(c, card.chips, pad, y, colW) + 14
     var lines = card.lines || []
     for (var i = 0; i < lines.length; i++) { text(c, lines[i], pad, y + 14, C.muted, 13, "normal", colW); y += 22 }
-    var list = card.tiles || [], tileH = Math.min(96, (area.bottom - y) / (list.length > 2 ? 2.4 : 1.3))
+    var list = card.tiles || [], tileH = Math.min(96, (area.full - y) / (list.length > 2 ? 2.4 : 1.3))
     y += tiles(c, list, pad, y + 6, colW, tileH, list.length > 2 && colW < 600 ? 2 : list.length) + 16
     var o = answer.gizmo
-    if (!o) return
+    if (!o) return y - 16
+    // Gizmo's size comes from the room laid out with; it stands on the bottom the card has now.
     var size, gx, gy
     // A hat stands above the head, so Gizmo is drawn a little shorter than the room it has.
-    if (wide) { size = Math.min((area.bottom - area.top) * 0.74, figureW * 0.95); gx = W - pad - figureW / 2; gy = area.bottom - 18 }
-    else { size = Math.min((area.bottom - y) * 0.74, (W - pad * 2) * 0.5); gx = W / 2; gy = area.bottom - 12 }
-    if (size < 40) return
+    if (wide) { size = Math.min((area.full - area.top) * 0.74, figureW * 0.95); gx = W - pad - figureW / 2; gy = area.bottom - 18 }
+    else { size = Math.min((area.full - y) * 0.74, (W - pad * 2) * 0.5); gx = W / 2; gy = area.bottom - 12 }
+    if (size < 40) return y - 16
+    var end = Math.max(y - 16, (wide ? area.top : y) + size / 0.74)
+    if (c.quiet) return end
     var glow = c.createRadialGradient(gx, gy - size * 0.5, 0, gx, gy - size * 0.5, size * 0.75)
     glow.addColorStop(0, "rgba(150,117,255,0.22)"); glow.addColorStop(1, "rgba(150,117,255,0)")
     c.fillStyle = glow; c.fillRect(gx - size, gy - size * 1.3, size * 2, size * 1.4)
     Figure.draw(c, gx, gy, size, { stage: o.stage || 0, mood: o.mood || "content", wear: o.wear || [], clock: clock || 0, still: !clock })
+    return end
 }
 
 // Label on the left, value and its mark on the right, one line each.
@@ -297,13 +343,15 @@ function topology(c, card, W, H, pad, area) {
     if (card.subject) { text(c, card.subject, pad, y0 + 14, C.muted, 12.5, "normal", W - pad * 2); y0 += 24 }
     if (!map || !map.nodes || !map.nodes.length) {
         text(c, (map && map.empty) || "Nothing seen in the last day yet.", pad, y0 + 26, C.faint, 14, "normal", W - pad * 2)
-        return
+        return y0 + 32
     }
-    var legendY = area.bottom - 4, boxH = 44
-    var availW = W - pad * 2, availH = legendY - 22 - y0
+    // Scaled to the room laid out with; the legend just under the map, never below the card's bottom.
+    var boxH = 44
+    var availW = W - pad * 2, availH = area.full - 4 - 22 - y0
     // Across and down scale apart, so a tall map keeps its names readable; never stretched past half again.
     var sy = Math.min(1, availH / Math.max(100, map.height - 20)), sx = Math.min(availW / 900, sy * 1.6), s = sy
     var ox = pad + (availW - 900 * sx) / 2, oy = y0 - 20 * sy
+    var mapEnd = y0 + (map.height - 20) * sy, legendY = Math.min(area.bottom - 4, mapEnd + 22)
     function X(v) { return ox + v * sx }
     function Y(v) { return oy + v * sy }
     var titleSize = Math.max(8, Math.min(12, boxH * sy * 0.34, 14 * sx)), detailSize = Math.max(7.5, titleSize * 0.84)
@@ -354,28 +402,41 @@ function topology(c, card, W, H, pad, area) {
         c.setLineDash([])
         lx += 22 + text(c, kinds[k][1], lx + 22, legendY, C.muted, 10.5) + 18
     }
+    return Math.min(area.full - 4, mapEnd + 22) + 3
 }
 
 // The Performance lens: its panels across the card, a row per building or machine.
 function performance(c, card, W, H, pad, area) {
     var y = area.top + 6
     if (card.subject) { text(c, card.subject, pad, y + 14, C.muted, 12.5, "normal", W - pad * 2); y += 28 }
-    if (!panels(c, card.panels, pad, y, W - pad * 2, W > H * 1.2 ? 3 : 2, 0.44))
-        text(c, "Every panel is left out.", pad, y + 30, C.faint, 15)
+    var used = panels(c, card.panels, pad, y, W - pad * 2, W > H * 1.2 ? 3 : 2, 0.44)
+    if (!used) { text(c, "Every panel is left out.", pad, y + 30, C.faint, 15); return y + 36 }
+    return y + used
 }
 
-// Paints `answer` ({ card, scene }) at `scale` (2 for the saved picture), `clock` moving the room's parts.
+// Paints `answer` ({ card, scene }) at `scale` (2 for the saved picture), `clock` moving the room's parts, and
+// returns where its lowest part ends, in layout points. A card shrink() made shorter is laid out at the size it came at
+// (`area.full` is the bottom there) and framed at the size it has now (`area.bottom`).
 function paint(c, answer, scale, clock) {
     var card = answer && answer.card
-    if (!card) return
+    if (!card) return 0
     var size = logical(card), W = size.width, H = size.height, pad = 22
     c.save()
     c.setTransform(scale, 0, 0, scale, 0, 0)
     var area = frame(c, card, W, H, pad)
-    if (card.kind === "room") { room(c, card, answer.scene, W, H, pad, area, clock); c.restore(); return }
-    if (card.kind === "gizmo") { gizmo(c, answer, W, H, pad, area, clock); c.restore(); return }
-    if (card.kind === "topology") { topology(c, card, W, H, pad, area); c.restore(); return }
-    if (card.kind === "performance") { performance(c, card, W, H, pad, area); c.restore(); return }
+    // Wide or not goes by the size laid out at too: a wide card shrunk stays wide, a square one stays square.
+    var laidOut = Math.max(H, (answer.layoutHeight || 0) / 2)
+    area.full = laidOut - footH - pad * 0.6
+    var end = body(c, answer, card, W, laidOut, pad, area, clock)
+    c.restore()
+    return end
+}
+
+function body(c, answer, card, W, H, pad, area, clock) {
+    if (card.kind === "room") { room(c, card, answer.scene, W, H, pad, area, clock); return area.bottom }
+    if (card.kind === "gizmo") return gizmo(c, answer, W, H, pad, area, clock)
+    if (card.kind === "topology") return topology(c, card, W, H, pad, area)
+    if (card.kind === "performance") return performance(c, card, W, H, pad, area)
 
     var wide = W > H * 1.2, y = area.top + 10, colW = wide ? (W - pad * 2) * 0.52 : W - pad * 2, rightX = pad + colW + 26
     var rightW = W - pad - rightX
@@ -401,7 +462,8 @@ function paint(c, answer, scale, clock) {
     }
 
     // What's left: a wide card puts the chart, bars and table on the right; a square or tall one stacks them.
-    var bottom = area.bottom
+    // Sizes come from the room the card was laid out with, so a shrunk card draws them as before.
+    var bottom = area.full
     if (card.tiles && card.tiles.length) {
         var tilesW = wide && (card.series || card.panels.length || card.table) ? colW : W - pad * 2
         var perRow = Math.max(2, Math.floor(tilesW / 130)), tileRows = Math.ceil(card.tiles.length / perRow)
@@ -422,12 +484,16 @@ function paint(c, answer, scale, clock) {
         var tu = table(c, card.table, wide ? sideX : pad, wide ? ry : y, wide ? sideW : W - pad * 2)
         if (wide) ry += tu + 12; else y += tu + 12
     }
-    var figs = card.figures || []
-    if (figs.length) rows(c, figs, pad, wide ? Math.max(y, bottom - figs.length * 24 - 4) : y, colW, 24)
+    // The figures' rows: on a wide card at the foot of the left column, level with the bottom of the card.
+    var figs = card.figures || [], figsH = figs.length * 24
+    if (figs.length) rows(c, figs, pad, wide ? Math.max(y, area.bottom - figsH - 4) : y, colW, 24)
     // A card with nothing measured says so rather than showing an empty frame.
-    if (!card.headline && !figs.length && !(card.tiles || []).length && !card.series && !(card.panels || []).length && !card.table && !lines.length)
+    if (!card.headline && !figs.length && !(card.tiles || []).length && !card.series && !(card.panels || []).length && !card.table && !lines.length) {
         text(c, "Nothing measured " + (card.span ? card.span.charAt(0).toLowerCase() + card.span.slice(1) : "") + " yet.", pad, y + 30, C.faint, 15)
-    c.restore()
+        return y + 36
+    }
+    // Each step above leaves a gap of 12 or so under itself; the lowest part ends that much higher.
+    return Math.max(figs.length ? y + figsH + 4 : y - 12, wide ? ry - 12 : 0)
 }
 
 // The card as a page to keep or put on a website: one HTML file with no script and nothing to load, the
