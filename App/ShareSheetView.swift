@@ -226,6 +226,8 @@ private struct ShareSheet: View {
                     Button(shownFormat == "gif" ? "Save GIF" : shownFormat == "mp4" ? "Save MP4" : "Save PNG") { Task { await save() } }
                         .keyboardShortcut(.defaultAction)
                     if shownFormat == "png" { Button("Copy Image") { Task { await copy() } } }
+                    Button("Save Page") { Task { await savePage() } }
+                        .help("One HTML file with the picture and its figures as text, to keep or put on a website. Nothing on it loads or runs.")
                     if let saved {
                         ShareLink(item: saved) { Label("Share…", systemImage: "square.and.arrow.up") }
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([saved]) }
@@ -330,22 +332,38 @@ private struct ShareSheet: View {
         let made: Data?
         if shownFormat == "png" { made = await full() } else { made = await loop() }
         guard let card, let png = made else { return }
+        write(png, card: card, ext: shownFormat)
+    }
+
+    /// The card as one HTML page: the picture, its figures as text, and the card in its head (`Share.page`).
+    private func savePage() async {
+        guard let answer, let card, card.leaks.isEmpty else { return }
+        guard let html = await painter.page(answer: answer, scale: 2) else {
+            note = painter.problem ?? "The page couldn't be made."
+            return
+        }
+        write(Data(html.utf8), card: card, ext: "html")
+    }
+
+    /// Writes a made file in Pictures/Tokenmeter, numbered when the name is taken.
+    private func write(_ data: Data, card: SheetCard, ext: String) {
         let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures")
         let folder = pictures.appendingPathComponent("Tokenmeter", isDirectory: true)
+        let base = fileName(card).replacingOccurrences(of: ".\(shownFormat)", with: "")
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            var url = folder.appendingPathComponent(fileName(card))
+            var url = folder.appendingPathComponent(base + "." + ext)
             var number = 2
             while FileManager.default.fileExists(atPath: url.path) {
-                url = folder.appendingPathComponent(fileName(card).replacingOccurrences(of: ".\(shownFormat)", with: "-\(number).\(shownFormat)"))
+                url = folder.appendingPathComponent("\(base)-\(number).\(ext)")
                 number += 1
             }
-            try png.write(to: url)
+            try data.write(to: url)
             saved = url
             note = "Saved as \(url.path)"
         } catch {
-            note = "The picture couldn't be saved: \(error.localizedDescription)"
+            note = "It couldn't be saved: \(error.localizedDescription)"
         }
     }
 
@@ -393,6 +411,22 @@ private final class SharePainter: NSObject, ObservableObject, WKNavigationDelega
             return data
         } catch {
             problem = "The card couldn't be drawn: \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    /// The card as one HTML page (`Share.page` in share.js), or nil (and why, in `problem`).
+    func page(answer: Data, scale: Double) async -> String? {
+        guard await start() else { return nil }
+        let text = String(decoding: answer, as: UTF8.self)
+        do {
+            guard let html = try await web.evaluateJavaScript("tokenmeterPage(\(text), \(scale))") as? String, !html.isEmpty else {
+                problem = "The page couldn't be made. Update Tokenmeter's background service and try again."
+                return nil
+            }
+            return html
+        } catch {
+            problem = "The page couldn't be made: \(error.localizedDescription)"
             return nil
         }
     }
@@ -467,6 +501,9 @@ private final class SharePainter: NSObject, ObservableObject, WKNavigationDelega
         canvas.height = Math.round(size.height * scale);
         Share.paint(canvas.getContext("2d"), answer, scale, 0);
         return canvas.toDataURL("image/png");
+    };
+    var tokenmeterPage = function (answer, scale) {
+        return Share.page(answer.card, tokenmeterPaint(answer, scale));
     };
     var tokenmeterMade = null;
     var tokenmeterLoop = function (answer, format) {

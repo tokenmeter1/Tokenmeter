@@ -1911,6 +1911,7 @@ function renderShare(note) {
               <button class="chip" data-share-save${!card || leaks ? " disabled" : ""}>${saveLabel}</button>
               ${canCopy ? `<button class="chip" data-share-copy${!card || leaks ? " disabled" : ""}>Copy Image</button>` : ""}
               ${canShare ? `<button class="chip on" data-share-send${!card || leaks ? " disabled" : ""}>Share…</button>` : ""}
+              ${window.TokenmeterApp ? "" : `<button class="chip" data-share-page${!card || leaks ? " disabled" : ""} title="One HTML file with the picture and its figures as text, to keep or put on a website. Nothing on it loads or runs.">Save Page</button>`}
             </div>
           </div>
         </div></div>`;
@@ -1970,6 +1971,18 @@ async function shareClick(event) {
     if (target.dataset.shareRange) {
         sharing.params = { ...sharing.params, range: target.dataset.shareRange };
         loadShare();
+        return;
+    }
+    // The card as a page: the picture inside it, its figures as text, and the card in its head for a friend's Tokenmeter.
+    if (target.dataset.sharePage !== undefined) {
+        const canvas = shareCanvas(2);
+        if (!canvas || !sharing.answer) return;
+        const html = Share.page(sharing.answer.card, canvas.toDataURL("image/png"));
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+        link.download = shareFileName().replace(/\.[a-z0-9]+$/, ".html");
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 4000);
         return;
     }
     if (sharing.format !== "png") {

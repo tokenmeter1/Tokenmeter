@@ -19,6 +19,7 @@ Then:
 
 - **Save PNG** keeps the picture, at twice the preview's size. On Linux and the Mac it goes to `Pictures/Tokenmeter`; in a browser, to your downloads
 - **Copy Image** puts it on the clipboard, to paste into a post (Linux, the Mac, and browsers that allow it)
+- **Save Page** (since 0.8.74) keeps the card as one HTML file (Linux, the Mac and the web viewer in a browser): the picture, its figures written out as text for anyone who can't see the picture, and the card itself in the page's head, so a friend's Tokenmeter can read it back like a PNG. Nothing on the page loads or runs: no scripts, no fonts or images from anywhere, no link back to your machine. Put it on your own website, or send it
 - **Share…** hands it to the system's share menu (on the Mac once the picture is saved, then **Show in Finder** too) or the phone's share sheet (the web viewer on a phone, or the Android app)
 
 A saved picture carries the card's own fields inside it, as a PNG text chunk named `tokenmeter-share`, so a friend's Tokenmeter can read the figures back. It holds exactly what the picture shows and nothing else.
@@ -81,7 +82,7 @@ A Speed card shows how your own traffic ran, which no one else's machine can rep
 
 ## Comparing with a friend's card
 
-Since 0.8.73 the Tuning Lab (Linux and the Mac) has **Compare With a Card**: pick a friend's Tokenmeter PNG, or drop it anywhere on the Lab. Tokenmeter reads only the card inside it and sets it beside your own card of the same kind, made from your figures now, figure by figure, with how far apart they are ("1.6× slower", "about the same", "can't compare" where one side doesn't have it).
+Since 0.8.73 the Tuning Lab (Linux and the Mac) has **Compare With a Card**: pick a friend's Tokenmeter PNG or saved page, or drop it anywhere on the Lab. Tokenmeter reads only the card inside it and sets it beside your own card of the same kind, made from your figures now, figure by figure, with how far apart they are ("1.6× slower", "about the same", "can't compare" where one side doesn't have it).
 
 - **Like for like:** two Standard Run v1 cards are comparable, and the comparison says so. Other kinds compare too, but the machines and the work behind them differ, so the comparison says it is rough. A different model is named.
 - **Not verified:** a card is a file anyone can edit, so its figures are what someone says, never checked. Only the card's own fields are read (numbers and short labels, cut short and capped in size); nothing in the file is run or opened, and the apps send the service only the start of the file, where the card sits.
