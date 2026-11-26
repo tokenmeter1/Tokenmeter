@@ -53,6 +53,23 @@ extension Tests {
         expect(!ViewerLogic.cookieHolds(cookie, token: "k2", now: 4_000), "another viewer's key")
         expect(!ViewerLogic.cookieHolds(cookie.replacingOccurrences(of: ".5000.", with: ".9000."), token: "k1", now: 4_000), "a lengthened cookie")
         equal(ViewerLogic.cookieParts(cookie)?.id, "v1", "the cookie names its viewer")
+
+        // MARK: The pass to another machine.
+        let pass = ViewerLogic.pass(id: "v1", token: "k1", until: 5_000)
+        expect(ViewerLogic.passHolds(pass, token: "k1", now: 4_000), "the pass holds")
+        expect(!ViewerLogic.passHolds(pass, token: "k1", now: 5_001), "the pass ends")
+        expect(!ViewerLogic.passHolds(pass, token: "k2", now: 4_000), "a pass under another viewer's key")
+        expect(!ViewerLogic.passHolds(pass.replacingOccurrences(of: ".5000.", with: ".9000."), token: "k1", now: 4_000), "a lengthened pass")
+        let far = ViewerLogic.pass(id: "v1", token: "k1", until: 4_000 + ViewerLogic.passLife * 2)
+        expect(!ViewerLogic.passHolds(far, token: "k1", now: 4_000), "a pass longer than a pass lasts")
+        expect(!ViewerLogic.cookieHolds(pass, token: "k1", now: 4_000), "a pass isn't a cookie")
+        expect(!ViewerLogic.passHolds(cookie, token: "k1", now: 4_000), "a cookie isn't a pass")
+        equal(ViewerLogic.dashboards(https: "https://bo.tail1.ts.net", addresses: ["bo.tail1.ts.net:7733", "192.168.1.9:7733", "http://192.168.1.9:7733"]),
+              ["https://bo.tail1.ts.net", "http://bo.tail1.ts.net:7733", "http://192.168.1.9:7733"], "a member's dashboards, HTTPS first")
+        equal(ViewerLogic.dashboards(https: nil, addresses: ["10.0.0.2:7733"]), ["http://10.0.0.2:7733"], "no HTTPS address")
+        equal(ViewerLogic.origins(["https://bo.tail1.ts.net", "http://10.0.0.2:7733", "http://10.0.0.2:7733/x", "http://a b;script-src *",
+                                   "ftp://x", "https://bo.tail1.ts.net:8443"]),
+              ["https://bo.tail1.ts.net", "http://10.0.0.2:7733", "https://bo.tail1.ts.net:8443"], "origins fit for the page's policy")
         equal(ViewerLogic.cookieValue("theme=dark; tm_viewer=\(cookie); other=1"), cookie, "our cookie among others")
         expect(ViewerLogic.cookieValue("theme=dark") == nil, "no cookie of ours")
         expect(ViewerLogic.setCookie(cookie, until: 5_000, now: 4_000).hasSuffix("Max-Age=1000; HttpOnly; SameSite=Strict"), "the cookie is HttpOnly and strict")

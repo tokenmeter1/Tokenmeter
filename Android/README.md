@@ -20,6 +20,11 @@ to open the link in Tokenmeter, which pairs with it. Or open the app and type th
 
 Away from home, switch the Tailscale app on: the app then reaches the machines by their Tailscale names.
 
+When the machine the dashboard reads through stops answering (since 0.8.64), the app moves to the next machine of
+the mesh that answers, on the same page: it asks its machine every 15 seconds while the dashboard shows, and after two
+misses in a row tries the others, the one that stopped last. Nothing changes on the phone; any member lets the viewer
+in. [More →](../docs/wiki/Mesh.md#when-the-viewers-machine-stops-answering)
+
 ## Built-in Tailscale
 
 No Tailscale app on the phone, or another VPN in Android's one VPN slot? Press **Use Built-in Tailscale** (under
