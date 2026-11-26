@@ -167,6 +167,14 @@ extension Tests {
                 expect(qml.contains("\"figure:\(figure.id)") || qml.contains("\"\(figure.id)\"") || tab, "the KDE window shows \(figure.id)")
             }
         }
+        // The web viewer's figures (data-figure="<id>") are glossary ids, and a viewer may read what Explain mode needs.
+        if let web = try? String(contentsOfFile: root + "/web/app.js", encoding: .utf8) {
+            let pattern = try! NSRegularExpression(pattern: #"data-figure="([a-zA-Z.]+)"#)
+            let ids = pattern.matches(in: web, range: NSRange(web.startIndex..., in: web)).compactMap { Range($0.range(at: 1), in: web).map { String(web[$0]) } }
+            expect(ids.count >= 10, "the web pages mark their figures")
+            for id in ids { expect(GizmoGlossary.figure(id) != nil, "the web's \(id) is in the glossary") }
+        }
+        for path in ["/gizmo/notes", "/gizmo/glossary", "/gizmo/explain"] { expect(ViewerLogic.mayRead(path), "a viewer may read \(path)") }
         // The KDE window's sample answers (`--mock`) carry the glossary as the service gives it.
         if !qml.isEmpty {
             let encoder = JSONEncoder()

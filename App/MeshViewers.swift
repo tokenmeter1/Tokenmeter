@@ -51,6 +51,9 @@ enum ViewerLogic {
         "/performance", "/performance/history", "/usage", "/costs",
         "/insights", "/insights/history", "/insights/visibility",
         "/xray", "/xray/session", "/xray/compare", "/xray/similar", "/xray/tokens", "/xray/trace", "/xray/tools", "/live/streams", "/dig", "/gizmo",
+        // Gizmo on the pages: his notes, and what each figure is for Explain mode (read only; the web viewer keeps
+        // what he already said in the browser).
+        "/gizmo/notes", "/gizmo/glossary", "/gizmo/explain",
         "/mesh", "/viewer", "/viewer/pass", "/feed", "/agents/live",
         // A picked stretch and the workload tests made from it, read only.
         "/room/stretch", "/lab/workloads", "/lab/workload/compare",

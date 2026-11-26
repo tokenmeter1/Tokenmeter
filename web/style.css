@@ -272,3 +272,28 @@ button.share-open { font-size: 12px; padding: 3px 10px; }
 }
 .seg.wrap { flex-wrap: wrap; }
 h1.row, h2.row { gap: 8px; }
+
+/* Gizmo in the corner of the pages, his bubble and the laser he points with (app.js, "Gizmo on the pages"). */
+#gizmo { position: fixed; right: 14px; bottom: 10px; z-index: 8; width: 60px; height: 74px; }
+#gizmo-body { all: unset; display: block; width: 60px; height: 74px; cursor: pointer; position: relative; }
+#gizmo-body canvas { width: 60px; height: 74px; display: block; }
+#gizmo-badge { position: absolute; right: 2px; top: 0; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--amber); color: #101522;
+               font-size: 11px; line-height: 18px; text-align: center; font-weight: 700; }
+#gizmo-bubble { position: absolute; right: -4px; bottom: calc(100% + 8px); width: 320px; max-width: calc(100vw - 32px); box-sizing: border-box;
+                background: #f2f4fb; color: #121829; border: 1px solid #c5cce0; border-radius: 12px; padding: 11px 12px;
+                box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); font-size: 13.5px; }
+#gizmo-bubble .head { color: #6a55d8; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; display: flex; }
+#gizmo-bubble .head .count { margin-left: auto; }
+#gizmo-bubble .says { margin: 6px 0 8px; }
+#gizmo-bubble .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+#gizmo-bubble .btn { width: auto; margin: 0; padding: 3px 9px; font-size: 12px; border-radius: 6px; background: #fff; color: #263049; border: 1px solid #c5cce0; }
+#gizmo-bubble .btn.primary { background: #6a55d8; color: #fff; border-color: #6a55d8; }
+#gizmo-laser { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
+#gizmo-laser svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#gizmo-laser line { stroke: var(--violet); stroke-width: 2.5; stroke-dasharray: 6 5; }
+#gizmo-laser circle { fill: var(--violet); }
+#gizmo-laser .ring { position: absolute; border: 3px solid var(--violet); border-radius: 12px; box-sizing: border-box; }
+body.gizmo-explaining #main [data-figure] { cursor: help; }
+@media (max-width: 720px) {
+  #gizmo { bottom: calc(70px + env(safe-area-inset-bottom)); right: 8px; }
+}
