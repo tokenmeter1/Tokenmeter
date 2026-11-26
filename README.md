@@ -163,6 +163,12 @@ Alerts can reach the phone too: set a [ntfy](https://ntfy.sh) topic under **Sett
 
 ![The web dashboard's Machine Room on a computer and on a phone](docs/images/web-room.png)
 
+### Share a snapshot
+
+**Share** on a machine card, a server card, the Machine Room or the speed makes a picture to post: a frozen card with every machine name, address, port, folder and agent name taken out, checked for them before it can be saved. Untick any field you'd rather not share, pick wide, square or tall, then save it, copy it, or hand it to the phone's share sheet. Tokenmeter never posts anything. Linux app and web dashboard (the Android app too); the Mac comes next. [More →](docs/wiki/Sharing.md)
+
+![The Share sheet with a Machine Room card](docs/images/share-sheet.png)
+
 ### Updates
 
 The service updates itself, and the mesh passes updates along. A machine takes a later version from its updates folder (`~/.tokenmeter/updates`, for service packages you built or downloaded), from another member that has one, or from the project's releases, so one machine with a way out, or one folder with the packages in it, is enough for the whole mesh. Under **Settings › General › Updates** you choose how often to look (never, every day, every two days), where, and what to do with a find: tell you, download it and tell you (the default), or install it. **Install on Every Machine** updates the whole mesh from one window, each machine's package is checked before it is installed, and **Go Back** returns to the program that ran before. Only the service is updated this way; the window keeps its own download. [More →](docs/wiki/Mesh.md#updating-the-machines)

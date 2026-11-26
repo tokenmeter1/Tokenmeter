@@ -187,3 +187,51 @@ extension Tests {
         equal(withBatch.filter { $0.source != "agent" }.count, 1, "a batch row stays its own")
     }
 }
+
+extension Tests {
+    /// The Sessions list asks the machine's power for every call it tells: the answer is the same as a pass over
+    /// every minute, and two weeks of minutes with thousands of replies are told in well under a second
+    /// (the Mac app's main thread spent all its time here, and the KDE page waited on it).
+    static func xRayPowerSpeed() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        var minutes: [MachineSample] = []
+        for minute in 0..<(14 * 1440) {
+            let watts: Double = 20 + Double((minute * 7919) % 97)
+            minutes.append(MachineSample(time: t0.addingTimeInterval(Double(minute) * 60), watts: watts))
+        }
+        guard let power = XRay.Power(MachineHistory(recent: [], minutes: minutes)) else { return expect(false, "power from two weeks of minutes") }
+        func slow(_ start: Date, _ end: Date) -> Double? {
+            let low = start.addingTimeInterval(-60), high = end.addingTimeInterval(60)
+            var watts: [Double] = []
+            for sample in minutes where sample.time >= low && sample.time <= high { if let value = sample.watts { watts.append(value) } }
+            guard end > start, !watts.isEmpty else { return nil }
+            let mean: Double = watts.reduce(0, +) / Double(watts.count)
+            return max(0, mean - power.idle) * end.timeIntervalSince(start) / 3600
+        }
+        var same = true
+        for index in 0..<400 {
+            let start = t0.addingTimeInterval(Double((index * 104_729) % (14 * 86_400)) - 3600)
+            let end = start.addingTimeInterval(Double((index * 31) % 900) + (index % 3 == 0 ? 0.5 : 60))
+            let a = power.energy(from: start, to: end), b = slow(start, end)
+            if (a == nil) != (b == nil) || abs((a ?? 0) - (b ?? 0)) > 1e-9 { same = false }
+        }
+        expect(same, "energy from the running sums is the pass over the minutes")
+        expect(power.energy(from: t0.addingTimeInterval(-86_400), to: t0.addingTimeInterval(-80_000)) == nil, "nothing before the first minute")
+
+        // 4,000 replies in 40 sessions over the last day, every call given its energy.
+        let now = t0.addingTimeInterval(14 * 86_400)
+        let replies = (0..<4000).map { index -> SavedReply in
+            let start = now.addingTimeInterval(-86_000 + Double(index) * 20)
+            return SavedReply(time: start.addingTimeInterval(8).timeIntervalSince1970, agent: "pi", session: "s\(index / 100)",
+                              project: "/p", server: "localhost:8000", model: "qwen3", prompt: 10_000 + index, cached: 5000,
+                              output: 300, durationMs: 8000, ttftMs: 900, stop: index % 5 == 4 ? "stop" : "toolUse")
+        }
+        let began = Date()
+        let list = XRay.list(replies: replies, rows: [], days: 1, now: now, power: { _ in (power, "studio") })
+        let took = Date().timeIntervalSince(began)
+        equal(list.sessions.count, 40, "forty sessions told")
+        expect(list.sessions.allSatisfy { $0.energyWh != nil }, "each with its energy")
+        expect(took < 2, "the list of 4,000 replies takes \(String(format: "%.2f", took)) s")
+        print("xRayPowerSpeed: list of 4,000 replies in \(String(format: "%.3f", took)) s")
+    }
+}

@@ -64,7 +64,7 @@ enum ViewerLogic {
     /// The web dashboard's own files (Linux/WebRoutes.swift), which hold no figures: anyone who can reach the port
     /// gets them (`StatusEndpoint.sharedPaths`), so a browser that isn't paired yet is shown the sign-in form.
     static let webPaths: Set<String> = [
-        "/view", "/view/", "/view/app.js", "/view/style.css", "/view/campus.js", "/view/inside.js", "/view/live.js",
+        "/view", "/view/", "/view/app.js", "/view/style.css", "/view/campus.js", "/view/inside.js", "/view/live.js", "/view/share.js",
         // What makes it a home-screen app: the manifest, the service worker and the icons.
         "/view/manifest.webmanifest", "/view/sw.js",
         "/view/icons/icon-180.png", "/view/icons/icon-192.png", "/view/icons/icon-512.png",

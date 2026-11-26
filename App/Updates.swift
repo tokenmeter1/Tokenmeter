@@ -241,6 +241,17 @@ enum Updates {
 enum AppVersions {
     static func label(app: String, service: String) -> String { "App \(app) · Service \(service)" }
 
+    /// Settings' "Service" row: the version that answers, and the installed one when it is another (an update in
+    /// place that runs once the service starts again).
+    static func serviceText(running: String?, installed: String?) -> String {
+        let installed = installed.flatMap { $0.isEmpty ? nil : $0 }
+        guard let running, !running.isEmpty else {
+            return installed.map { "version \($0), not answering" } ?? "not installed"
+        }
+        if let installed, installed != running { return "version \(running) (\(installed) installed, runs after a restart)" }
+        return "version \(running)"
+    }
+
     static func explanation(app: String, service: String) -> String {
         if MacService.newer(service, than: app) {
             return "The background service was updated to \(service), and this window is still Tokenmeter.app \(app): the package it came in didn't carry the app (scripts/package.sh packs it in). Install Tokenmeter.app \(service) on this Mac to update the window too."

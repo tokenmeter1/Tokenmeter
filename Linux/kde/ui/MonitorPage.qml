@@ -491,10 +491,14 @@ Flickable {
                 machine: ({ address: "this machine", online: backend.connected || backend.snapshot !== null, report: backend.snapshot })
                 nameOf: page.machineName
                 onUsageRequested: page.usageRequested()
+                onShareRequested: backend.share("machine", {})
             }
             Repeater {
                 model: page.machineKeys.keys
-                MachineCard { Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; machine: backend.machineAt(modelData); nameOf: page.machineName }
+                MachineCard {
+                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; machine: backend.machineAt(modelData); nameOf: page.machineName
+                    onShareRequested: backend.share("machine", { machine: machine.address })
+                }
             }
             Repeater {
                 // With only this machine, an empty place beside it so its card isn't the page's whole width.
