@@ -21,6 +21,7 @@ let sources = [
     "App/AgentReports.swift",
     "App/AgentLive.swift",
     "App/AlertRules.swift",
+    "App/AlertDelivery.swift",
     "App/Alerts.swift",
     "App/CampusGuide.swift",
     "App/CampusPainter.swift",

@@ -281,21 +281,32 @@ struct AlertSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("A Server Stops", isOn: alert($alertServerDown))
-                Toggle("Memory Pressure Turns Critical", isOn: alert($alertMemoryPressure))
-                Toggle("Swap Grows While a Model Is Working", isOn: alert($alertSwapGrowth))
-                Toggle("A Machine Runs Hot or Throttles", isOn: alert($alertTooHot))
-                Toggle("A Machine's Disk Is Nearly Full", isOn: alert($alertDiskFull))
-                Toggle("Another Machine Stops Answering", isOn: alert($alertMachineOffline))
-                Toggle("Insights Finds Something High Priority", isOn: alert($alertInsights))
-                Toggle("A Trusted Forecast Is Made", isOn: alert($alertForecasts))
+                row("A Server Stops", .serverDown, $alertServerDown)
+                row("Memory Pressure Turns Critical", .memoryPressure, $alertMemoryPressure)
+                row("Swap Grows While a Model Is Working", .swapGrowth, $alertSwapGrowth)
+                row("A Machine Runs Hot or Throttles", .tooHot, $alertTooHot)
+                row("A Machine's Disk Is Nearly Full", .diskFull, $alertDiskFull)
+                row("Another Machine Stops Answering", .machineOffline, $alertMachineOffline)
+                row("Insights Finds Something High Priority", .insights, $alertInsights)
+                row("A Trusted Forecast Is Made", .forecasts, $alertForecasts)
             } footer: {
-                Text("Tokenmeter sends a notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held. macOS asks for permission the first time.")
+                Text("Tokenmeter sends a notification when this happens, and the all clear once it has eased. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held. macOS asks for permission the first time.")
             }
             .id("alerts")
+            AlertRateSettings().id("rate")
             PhoneAlertSettings().id("phone")
         }.formStyle(.grouped).scrollContentBackground(.hidden)
         .modifier(RevealsSettingsPart(.alerts))
+    }
+
+    /// One alert's switch, with how much it matters beside it.
+    private func row(_ title: String, _ key: AlertCenter.Key, _ value: Binding<Bool>) -> some View {
+        Toggle(isOn: alert(value)) {
+            HStack(spacing: 8) {
+                Text(title)
+                SeverityTag(label: key.severity.label)
+            }
+        }
     }
 
     /// An alert's switch, which asks macOS for permission to notify when it is turned on.
@@ -304,6 +315,96 @@ struct AlertSettings: View {
             value.wrappedValue = on
             if on { AlertCenter.requestPermission() }
         })
+    }
+}
+
+/// An alert's severity as a small outlined word: Critical red, Warning orange, Info blue, Clear green.
+struct SeverityTag: View {
+    let label: String
+
+    private var tint: Color {
+        switch label {
+        case "Critical": return .red
+        case "Warning": return .orange
+        case "Clear": return .green
+        default: return .blue
+        }
+    }
+
+    var body: some View {
+        Text(label)
+            .font(.sized(.caption2).weight(.semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(tint, lineWidth: 1))
+    }
+}
+
+/// Alerts › Rate Limit and Recent Alerts: at most so many alerts every so many minutes, which machine of the mesh
+/// sends them, and the last ones with what happened to each. The service keeps the log; this asks it.
+struct AlertRateSettings: View {
+    @AppStorage(AlertThrottle.countKey, store: Prefs.defaults) private var count = AlertThrottle.defaultCount
+    @AppStorage(AlertThrottle.minutesKey, store: Prefs.defaults) private var minutes = AlertThrottle.defaultMinutes
+    @State private var recent: [Row] = []
+    @State private var sender = ""
+    @State private var senderIsHere = true
+
+    /// One line of `GET /alerts/log`.
+    struct Row: Decodable, Identifiable {
+        let id: Int
+        let time: Double
+        let title: String
+        let severity: String
+        let resolved: Bool
+        let machine: String?
+        let outcomeText: String
+
+        var tag: String { resolved ? "Clear" : (AlertSeverity(rawValue: severity) ?? .warning).label }
+        var line: String { title + (machine.map { " (\($0))" } ?? "") + " · " + outcomeText }
+        var when: String { Date(timeIntervalSince1970: time).formatted(date: .abbreviated, time: .shortened) }
+    }
+
+    var body: some View {
+        Section {
+            Stepper(value: $count, in: 1...60) { Text("At Most \(count) Alert\(count == 1 ? "" : "s")") }
+            Stepper(value: $minutes, in: 0...60, step: 1) { Text(minutes == 0 ? "No Limit" : "Every \(Int(minutes)) Minute\(minutes == 1 ? "" : "s")") }
+            ForEach(recent) { row in recentRow(row) }
+        } header: {
+            Text("Rate Limit and Recent Alerts")
+        } footer: {
+            Text(footer)
+        }
+        .onAppear(perform: load)
+    }
+
+    private func recentRow(_ row: Row) -> some View {
+        HStack(spacing: 8) {
+            Text(row.when).font(.sized(.caption).monospacedDigit()).foregroundStyle(.secondary)
+            SeverityTag(label: row.tag)
+            Text(row.line).font(.sized(.caption)).lineLimit(1).truncationMode(.tail).help(row.line)
+        }
+    }
+
+    private var footer: String {
+        let held = "Alerts that come faster are held, not dropped: when the time is up they go out together as one summary. 0 minutes sends each as it comes."
+        guard !sender.isEmpty else { return held }
+        if senderIsHere { return held + " This Mac sends the mesh's alerts; the others hand theirs to it." }
+        return held + " \(sender) sends the mesh's alerts: this Mac hands its own to it, and sends them itself when it can't reach it. The rate limit and channels that count are \(sender)'s."
+    }
+
+    /// The log and the sender, from the service.
+    private func load() {
+        guard let answer = ServiceLink.request("GET", "/alerts/log?limit=8"), answer.code == 200,
+              let log = try? JSONDecoder().decode(Log.self, from: answer.body) else { return }
+        recent = log.entries
+        sender = log.sender
+        senderIsHere = log.sender == StatusReport.machineName
+    }
+
+    private struct Log: Decodable {
+        let entries: [Row]
+        let sender: String
     }
 }
 

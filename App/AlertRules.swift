@@ -1,15 +1,50 @@
 import Foundation
 
-/// Something worth interrupting the user for.
-struct MonitorAlert: Equatable {
-    /// Stable per subject, so a newer alert about the same thing replaces the older one.
-    let id: String
-    let title: String
-    let body: String
+/// How much an alert matters: what a channel takes (Settings › Alerts › Where Alerts Go) and how loudly it says it.
+enum AlertSeverity: String, Codable, CaseIterable, Comparable, Sendable {
+    case info, warning, critical
+
+    var rank: Int { self == .critical ? 2 : self == .warning ? 1 : 0 }
+    var label: String { self == .critical ? "Critical" : self == .warning ? "Warning" : "Info" }
+    static func < (lhs: AlertSeverity, rhs: AlertSeverity) -> Bool { lhs.rank < rhs.rank }
+}
+
+/// Something worth interrupting the user for, or the all clear for one that was.
+struct MonitorAlert: Codable, Equatable, Sendable {
+    /// Stable per subject, so a newer alert about the same thing replaces the older one, and its all clear has the
+    /// same id.
+    var id: String
+    var title: String
+    var body: String
+    var severity: AlertSeverity
+    /// True for the all clear: what the alert was about has eased.
+    var resolved: Bool
+    /// The machine it is about, by name, set when it is handed to the mesh's sender; nil means this one.
+    var machine: String?
+
+    init(id: String, title: String, body: String, severity: AlertSeverity = .warning, resolved: Bool = false, machine: String? = nil) {
+        self.id = id
+        self.title = title
+        self.body = body
+        self.severity = severity
+        self.resolved = resolved
+        self.machine = machine
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        title = try values.decode(String.self, forKey: .title)
+        body = try values.decodeIfPresent(String.self, forKey: .body) ?? ""
+        severity = try values.decodeIfPresent(AlertSeverity.self, forKey: .severity) ?? .warning
+        resolved = try values.decodeIfPresent(Bool.self, forKey: .resolved) ?? false
+        machine = try values.decodeIfPresent(String.self, forKey: .machine)
+    }
 }
 
 /// Decides when the monitor should speak up. It is fed what the monitor sees every few seconds and answers
-/// with the alerts that are due; it keeps only what it needs to not repeat itself. No UI or system calls here.
+/// with the alerts that are due, and the all clear for each one said once it has eased; it keeps only what it
+/// needs to not repeat itself. No UI or system calls here.
 struct AlertRules {
     struct Options: Equatable {
         var serverDown = false
@@ -61,8 +96,15 @@ struct AlertRules {
     }
 
     private var servers: [String: Server] = [:]
+    /// Servers said to have stopped, by key, with their name and place: their coming back is the all clear.
+    private var stopped: [String: (name: String, place: String)] = [:]
     private var hot: Set<String> = []
     private var full: Set<String> = []
+    /// What was said (rather than only noticed with its alert off), so only those get an all clear.
+    private var saidHot: Set<String> = []
+    private var saidFull: Set<String> = []
+    private var saidSilent: Set<String> = []
+    private var pressureSaid = false
     /// Machines that have answered, and those already said to have stopped.
     private var answered: Set<String> = []
     private var silent: Set<String> = []
@@ -86,6 +128,10 @@ struct AlertRules {
             let name = cards.count == 1 ? cards[0].model : "\(cards[0].engine) (\(cards.count) models)"
             let local = cards[0].host == "127.0.0.1" || cards[0].host == "localhost"
             let place = "\(cards[0].engine) on \(local ? "" : cards[0].host):\(cards[0].port)"
+            if let was = stopped.removeValue(forKey: key) {
+                alerts.append(MonitorAlert(id: "down:\(key)", title: "\(was.name) is answering again",
+                                           body: "\(was.place) answers again.", severity: .critical, resolved: true))
+            }
             if servers[key] == nil {
                 servers[key] = Server(name: name, place: place, upSince: now)
             } else {
@@ -102,20 +148,27 @@ struct AlertRules {
             guard now.timeIntervalSince(gone) >= Self.goneAfter else { continue }
             servers[key] = nil
             if options.serverDown {
+                stopped[key] = (server.name, server.place)
                 alerts.append(MonitorAlert(id: "down:\(key)", title: "\(server.name) stopped",
-                                           body: "\(server.place) is no longer answering."))
+                                           body: "\(server.place) is no longer answering.", severity: .critical))
             }
         }
 
         // Memory pressure: once when it turns critical, again only after it has eased.
         if pressure >= 4 {
             if !pressureAlerted, options.memoryPressure {
+                pressureSaid = true
                 alerts.append(MonitorAlert(id: "memory", title: "Memory pressure is critical",
                                            body: String(format: "%.1f GB of memory is available. Models slow down sharply when macOS has to swap.", availableGB)))
             }
             pressureAlerted = true
         } else if pressure <= 1 {
             pressureAlerted = false
+            if pressureSaid {
+                pressureSaid = false
+                alerts.append(MonitorAlert(id: "memory", title: "Memory pressure has eased",
+                                           body: String(format: "%.1f GB of memory is available again.", availableGB), resolved: true))
+            }
         }
 
         // Swap growing while a model works.
@@ -138,12 +191,22 @@ struct AlertRules {
     mutating func check(machines: [Machine], options: Options) -> [MonitorAlert] {
         var alerts: [MonitorAlert] = []
         for machine in machines {
-            if machine.online { answered.insert(machine.id); silent.remove(machine.id) }
+            // By name, so the same machine seen from two machines of the mesh is one alert at the sender.
+            let offlineID = "offline:\(machine.name.lowercased())"
+            if machine.online {
+                answered.insert(machine.id)
+                silent.remove(machine.id)
+                if saidSilent.remove(machine.id) != nil {
+                    alerts.append(MonitorAlert(id: offlineID, title: "\(machine.name) is answering again",
+                                               body: "Tokenmeter on \(machine.id) answers again.", severity: .critical, resolved: true))
+                }
+            }
             if !machine.online, machine.id != "here", answered.contains(machine.id), !silent.contains(machine.id) {
                 silent.insert(machine.id)
                 if options.machineOffline {
-                    alerts.append(MonitorAlert(id: "offline:\(machine.id)", title: "\(machine.name) stopped answering",
-                                               body: "Tokenmeter on \(machine.id) hasn't answered for half a minute."))
+                    saidSilent.insert(machine.id)
+                    alerts.append(MonitorAlert(id: offlineID, title: "\(machine.name) stopped answering",
+                                               body: "Tokenmeter on \(machine.id) hasn't answered for half a minute.", severity: .critical))
                 }
             }
             guard machine.online, let stats = machine.stats else { continue }
@@ -155,6 +218,7 @@ struct AlertRules {
                 if !hot.contains(machine.id) {
                     hot.insert(machine.id)
                     if options.tooHot {
+                        saidHot.insert(machine.id)
                         var parts: [String] = []
                         if cpu > 0 { parts.append(String(format: "CPU %.0f °C", cpu)) }
                         if gpu > 0 { parts.append(String(format: "GPU %.0f °C", gpu)) }
@@ -166,6 +230,10 @@ struct AlertRules {
                 }
             } else if cpu < Self.hotCPU - Self.coolBy, gpu < Self.hotGPU - Self.coolBy {
                 hot.remove(machine.id)
+                if saidHot.remove(machine.id) != nil {
+                    alerts.append(MonitorAlert(id: "hot:\(machine.id)", title: "\(machine.name) has cooled down",
+                                               body: "Its processor and graphics card are back under the hot mark.", resolved: true))
+                }
             }
 
             if let disk = stats.disk, disk.totalGB > 0 {
@@ -174,12 +242,17 @@ struct AlertRules {
                     if !full.contains(machine.id) {
                         full.insert(machine.id)
                         if options.diskFull {
+                            saidFull.insert(machine.id)
                             alerts.append(MonitorAlert(id: "disk:\(machine.id)", title: "\(machine.name)'s disk is nearly full",
                                                        body: String(format: "%.1f GB of %.0f GB is free where the home folder is. Downloading another model may fail.", disk.freeGB, disk.totalGB)))
                         }
                     }
                 } else if disk.freeGB > floor * 2 {
                     full.remove(machine.id)
+                    if saidFull.remove(machine.id) != nil {
+                        alerts.append(MonitorAlert(id: "disk:\(machine.id)", title: "\(machine.name)'s disk has room again",
+                                                   body: String(format: "%.0f GB of %.0f GB is free.", disk.freeGB, disk.totalGB), resolved: true))
+                    }
                 }
             }
         }

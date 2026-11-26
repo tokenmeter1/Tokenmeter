@@ -31,6 +31,8 @@ Item {
     property var gizmo: null
     property string proxyProblem: ""
     property string phoneProblem: ""
+    // The last alerts and what each channel answered (`GET /alerts/log`), newest first.
+    property var alertLog: []
 
     // The section showing, kept between visits.
     readonly property var kept: backend.mock === "" ? backend.keptSettings("Settings", "section") : null
@@ -117,6 +119,7 @@ Item {
     function load() {
         loadUpdates()
         backend.get("/settings", function (answer) { page.settings = answer })
+        backend.get("/alerts/log?limit=8", function (answer) { if (answer) page.alertLog = answer.entries || [] })
         backend.get("/setup", function (answer) { page.setup = answer })
         backend.get("/proxies", function (answer) { page.proxies = answer.proxies || [] })
         backend.get("/mcp-proxies", function (answer) { page.mcpProxies = answer.proxies || [] })
@@ -161,6 +164,16 @@ Item {
     }
     function tellGizmo(action, value) {
         backend.send("POST", "/gizmo", { action: action, value: value }, function (error, answer) { if (answer) page.gizmo = answer })
+    }
+
+    // An alert's severity as a small outlined word: Critical red, Warning amber, Info blue, Clear green.
+    component SeverityTag: Label {
+        property string severity: "Warning"
+        text: severity
+        font.pixelSize: Look.px(11); font.bold: true
+        color: severity === "Critical" ? page.tones.red : severity === "Warning" ? page.tones.amber : severity === "Clear" ? page.tones.green : page.tones.blue
+        leftPadding: 6; rightPadding: 6; topPadding: 1; bottomPadding: 1
+        background: Rectangle { color: "transparent"; radius: 4; border.width: 1; border.color: parent.color }
     }
 
     component Section: Card {
@@ -485,26 +498,77 @@ Item {
             title: "Alerts"
             area: "alerts"
             part: "alerts"
-            also: ["phone"]
-            note: "Tokenmeter sends a desktop notification when this happens. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held."
+            also: ["rate", "phone"]
+            note: "Tokenmeter sends a desktop notification when this happens, and the all clear once it has eased. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held."
                   + (page.settings.notifications === false ? " This desktop has no notify-send command (the libnotify tools), so alerts are only written to the service's log until it is installed." : "")
             Repeater {
                 model: [
-                    { key: "alertServerDown", label: "A Server Stops" },
-                    { key: "alertMemoryPressure", label: "Memory Pressure Turns Critical" },
-                    { key: "alertSwapGrowth", label: "Swap Grows While a Model Is Working" },
-                    { key: "alertTooHot", label: "A Machine Runs Hot or Throttles" },
-                    { key: "alertDiskFull", label: "A Machine's Disk Is Nearly Full" },
-                    { key: "alertMachineOffline", label: "Another Machine Stops Answering" },
-                    { key: "alertInsights", label: "Insights Finds Something High Priority" },
-                    { key: "alertForecasts", label: "A Trusted Forecast Is Made" }
+                    { key: "alertServerDown", label: "A Server Stops", severity: "Critical" },
+                    { key: "alertMemoryPressure", label: "Memory Pressure Turns Critical", severity: "Warning" },
+                    { key: "alertSwapGrowth", label: "Swap Grows While a Model Is Working", severity: "Warning" },
+                    { key: "alertTooHot", label: "A Machine Runs Hot or Throttles", severity: "Warning" },
+                    { key: "alertDiskFull", label: "A Machine's Disk Is Nearly Full", severity: "Warning" },
+                    { key: "alertMachineOffline", label: "Another Machine Stops Answering", severity: "Critical" },
+                    { key: "alertInsights", label: "Insights Finds Something High Priority", severity: "Warning" },
+                    { key: "alertForecasts", label: "A Trusted Forecast Is Made", severity: "Info" }
                 ]
                 RowLayout {
                     width: parent.width
-                    Label { text: modelData.label; Layout.fillWidth: true }
+                    Label { text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
+                    SeverityTag { severity: modelData.severity }
                     Switch {
                         checked: page.settings[modelData.key] === true
                         onToggled: page.setAlert(modelData.key, checked)
+                    }
+                }
+            }
+            // The rate limit: at most so many alerts every so many minutes; held ones go out as one summary.
+            Label { text: "Rate Limit"; font.bold: true; topPadding: 12 }
+            RowLayout {
+                width: parent.width
+                spacing: 8
+                Label { text: "At Most" }
+                SpinBox {
+                    id: rateCount
+                    from: 1; to: 60
+                    value: page.settings.alertRateCount || 1
+                    enabled: backend.connected
+                    onValueModified: page.setPhone({ alertRateCount: value })
+                }
+                Label { text: rateCount.value === 1 ? "Alert Every" : "Alerts Every" }
+                SpinBox {
+                    from: 0; to: 60
+                    value: page.settings.alertRateMinutes === undefined ? 2 : Math.round(page.settings.alertRateMinutes)
+                    enabled: backend.connected
+                    onValueModified: page.setPhone({ alertRateMinutes: value })
+                }
+                Label { text: "Minutes"; Layout.fillWidth: true }
+            }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; opacity: Look.dim(0.75); font.pixelSize: Look.px(12)
+                text: "Alerts that come faster are held, not dropped: when the time is up they go out together as one summary. 0 minutes sends each as it comes."
+                    + (page.settings.alertSender === undefined ? ""
+                       : page.settings.alertSenderIsHere === true ? " This machine sends the mesh's alerts; the others hand theirs to it."
+                       : " " + page.settings.alertSender + " sends the mesh's alerts: this machine hands its own to it, and sends them itself when it can't reach it. The rate limit and channels that count are " + page.settings.alertSender + "'s.")
+            }
+            // The last alerts, newest first, with what happened to each.
+            Label { text: "Recent Alerts"; font.bold: true; topPadding: 12; visible: page.alertLog.length > 0 }
+            Repeater {
+                model: page.alertLog
+                RowLayout {
+                    width: parent.width
+                    spacing: 8
+                    Label {
+                        text: Qt.formatDateTime(new Date(modelData.time * 1000), "MMM d hh:mm")
+                        font.pixelSize: Look.px(12); opacity: Look.dim(0.7); font.family: "monospace"
+                    }
+                    SeverityTag { severity: modelData.resolved ? "Clear" : (modelData.severity === "critical" ? "Critical" : modelData.severity === "info" ? "Info" : "Warning") }
+                    Label {
+                        Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(12)
+                        text: modelData.title + (modelData.machine ? " (" + modelData.machine + ")" : "") + " · " + modelData.outcomeText
+                        ToolTip.visible: tipArea.containsMouse && truncated
+                        ToolTip.text: modelData.title + "\n" + modelData.body + "\n" + modelData.outcomeText
+                        MouseArea { id: tipArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
                     }
                 }
             }

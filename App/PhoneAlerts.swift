@@ -4,7 +4,7 @@ import FoundationNetworking
 #endif
 
 /// Alerts on a phone, through ntfy (https://ntfy.sh, or a ntfy server of your own): the service sends each alert it
-/// would show on the desktop to a topic, and the ntfy app on an iPhone or Android phone shows it as a notification.
+/// would show on the desktop to a topic (through `AlertChannels`, after the rate limit), and the ntfy app on an iPhone or Android phone shows it as a notification.
 /// No push server of Tokenmeter's own is needed, and nothing is sent until a topic is set in Settings › Alerts.
 ///
 /// A topic on ntfy.sh can be read by anyone who knows its name, so the name Tokenmeter suggests is long and random;
@@ -51,9 +51,19 @@ enum PhoneAlerts {
     /// dashboard when there is one that a phone away from home can open.
     static func message(_ alert: MonitorAlert, to target: Target, machine: String, link: String?) -> Data {
         var fields: [String: Any] = ["topic": target.topic, "title": alert.title, "message": alert.body,
-                                     "priority": 4, "tags": ["warning", machine]]
+                                     "priority": priority(alert), "tags": [tag(alert), alert.machine ?? machine]]
         if let link { fields["click"] = link }
         return (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])) ?? Data()
+    }
+
+    /// ntfy's priority: 5 (urgent) for Critical, 4 for Warning, 3 for Info and every all clear.
+    static func priority(_ alert: MonitorAlert) -> Int {
+        alert.resolved ? 3 : alert.severity == .critical ? 5 : alert.severity == .warning ? 4 : 3
+    }
+
+    /// The emoji ntfy shows beside the title: ✅ for an all clear, 🚨 Critical, ⚠️ Warning, ℹ️ Info.
+    static func tag(_ alert: MonitorAlert) -> String {
+        alert.resolved ? "white_check_mark" : alert.severity == .critical ? "rotating_light" : alert.severity == .warning ? "warning" : "information_source"
     }
 
     /// The request that sends `alert`, or nil when no topic is set (or the one set isn't valid).
@@ -83,24 +93,24 @@ enum PhoneAlerts {
     @MainActor private static var sent: [Date] = []
     static let hourly = 20
 
-    /// Sends `alert` to the phone, when a topic is set. Never waits: the answer is noted in `last`.
-    @MainActor static func send(_ alert: MonitorAlert) {
+    /// Sends `alert` to the phone and says what went wrong, or nil when ntfy took it (`AlertChannels`). The answer
+    /// is noted in `last` for Settings.
+    @MainActor static func deliver(_ alert: MonitorAlert) async -> String? {
         let defaults = Prefs.defaults
         let address = defaults.string(forKey: urlKey) ?? ""
-        guard !address.isEmpty else { return }
+        guard !address.isEmpty else { return "No topic is set" }
         let now = Date()
         sent.removeAll { now.timeIntervalSince($0) > 3600 }
-        guard sent.count < hourly else {
-            print("Alert not sent to the phone: \(hourly) went in the last hour.")
-            return
-        }
+        guard sent.count < hourly else { return "\(hourly) went to ntfy in the last hour, so this one wasn't sent" }
         guard let request = request(alert, address: address, token: defaults.string(forKey: tokenKey) ?? "",
                                     machine: StatusReport.machineName, link: dashboard()) else {
             last = (now, "The topic's address isn't one ntfy takes")
-            return
+            return last?.problem
         }
         sent.append(now)
-        Task { @MainActor in last = (Date(), await deliver(request)) }
+        let problem = await deliver(request)
+        last = (Date(), problem)
+        return problem
     }
 
     /// Sends a test alert now and says what came back: nil when ntfy took it.

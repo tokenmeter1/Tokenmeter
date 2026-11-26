@@ -297,6 +297,17 @@ extension TokenmeterService {
             if let token = fields[PhoneAlerts.tokenKey] as? String {
                 Prefs.defaults.set(token.trimmingCharacters(in: .whitespacesAndNewlines), forKey: PhoneAlerts.tokenKey)
             }
+            // The rate limit: at most this many alerts every so many minutes (0 minutes: no limit).
+            if fields[AlertThrottle.countKey] != nil || fields[AlertThrottle.minutesKey] != nil {
+                let now = AlertThrottle.limit
+                let count: Int? = fields[AlertThrottle.countKey] == nil ? now.count : JSONValue.int(fields[AlertThrottle.countKey])
+                let minutes: Double? = fields[AlertThrottle.minutesKey] == nil ? now.minutes : JSONValue.double(fields[AlertThrottle.minutesKey])
+                guard let count, let minutes, (1...60).contains(count), (0...60).contains(minutes) else {
+                    return .text("The rate limit takes 1 to 60 alerts every 0 to 60 minutes (0 sends each as it comes).\n", code: 400)
+                }
+                Prefs.defaults.set(count, forKey: AlertThrottle.countKey)
+                Prefs.defaults.set(minutes, forKey: AlertThrottle.minutesKey)
+            }
             Prefs.defaults.synchronize()
             if let on = fields["shareStatus"] as? Bool { setSharing(on) }
             if let days = JSONValue.int(fields["machineHistoryDays"]) { MachineHistoryLength.set(days) }
@@ -323,6 +334,12 @@ extension TokenmeterService {
             }
             Task { @MainActor in _ = await PhoneAlerts.test() }
             return json(["sending": true])
+        }
+        // The last 30 days of alerts, newest first: what each said, about which machine, and what each channel answered.
+        endpoint.route("GET", "/alerts/log") { request in
+            let limit = request.value("limit").flatMap(Int.init).map { min(max($0, 1), AlertLog.keepAtMost) } ?? 200
+            return json(AlertLogAnswer(entries: AlertLog.shared.recent(limit).map(AlertLogAnswer.Row.init), sender: AlertCenter.shared.sender,
+                                       limit: AlertThrottle.limit.text, channels: AlertChannels.names))
         }
         // A new private topic on ntfy.sh to fill in (nothing is sent).
         endpoint.route("GET", "/alerts/new-topic") { _ in json(["address": PhoneAlerts.newTopic()]) }
@@ -688,6 +705,24 @@ extension TokenmeterService {
         let entries: [SettingsIndex.Entry]
     }
 
+    /// `GET /alerts/log`.
+    private struct AlertLogAnswer: Encodable {
+        struct Row: Encodable {
+            let id: Int, time: Double, title: String, body: String, severity: String, resolved: Bool
+            let machine: String?, outcome: String, outcomeText: String, channels: [ChannelResult]
+            init(_ entry: AlertLogEntry) {
+                id = entry.id; time = entry.time; title = entry.alert.title; body = entry.alert.body
+                severity = entry.alert.severity.rawValue; resolved = entry.alert.resolved; machine = entry.alert.machine
+                outcome = entry.outcome.rawValue; outcomeText = entry.outcomeText; channels = entry.channels
+            }
+        }
+        let entries: [Row]
+        /// The machine of the mesh that sends the alerts now, the rate limit in words, and the channels set here.
+        let sender: String
+        let limit: String
+        let channels: [String]
+    }
+
     private struct SettingsAnswer: Encodable {
         let alertServerDown: Bool, alertMemoryPressure: Bool, alertSwapGrowth: Bool
         let alertTooHot: Bool, alertDiskFull: Bool, alertMachineOffline: Bool
@@ -697,6 +732,12 @@ extension TokenmeterService {
         let alertNtfyURL: String
         let alertNtfyTokenSet: Bool
         let alertNtfyStatus: String?
+        /// The rate limit (at most count alerts every minutes; 0 minutes is none) and the machine of the mesh that
+        /// sends the alerts now (this one's name when it does).
+        let alertRateCount: Int
+        let alertRateMinutes: Double
+        let alertSender: String
+        let alertSenderIsHere: Bool
         /// False where `notify-send` isn't installed: alerts then only reach the service's journal.
         let notifications: Bool
         /// Whether other machines can read the status endpoint, and whether that was set on the command line
@@ -733,6 +774,11 @@ extension TokenmeterService {
             alertNtfyURL = Prefs.defaults.string(forKey: PhoneAlerts.urlKey) ?? ""
             alertNtfyTokenSet = !(Prefs.defaults.string(forKey: PhoneAlerts.tokenKey) ?? "").isEmpty
             alertNtfyStatus = PhoneAlerts.status
+            let limit = AlertThrottle.limit
+            alertRateCount = limit.count
+            alertRateMinutes = limit.minutes
+            alertSender = AlertCenter.shared.sender
+            alertSenderIsHere = alertSender == StatusReport.machineName
             notifications = DesktopNotification.available
             shareStatus = TokenmeterService.sharing
             shareHistory = SharedHistory.isShared

@@ -16,7 +16,7 @@ import FoundationNetworking
 ///
 /// `--host <name>` asks another machine's Tokenmeter and `--port <n>` another port.
 enum CommandLineTool {
-    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "tools", "mcp-wrap", "version", "--version", "help", "--help", "-h"]
+    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "alerts", "tools", "mcp-wrap", "version", "--version", "help", "--help", "-h"]
 
     /// Whether these arguments are a command rather than a normal launch of the app.
     static func handles(_ arguments: [String]) -> Bool {
@@ -41,6 +41,12 @@ enum CommandLineTool {
       update back            go back to the version before    update set <check|source|action> <value>
       mesh install <user@machine>   put Tokenmeter's service on another machine over SSH and add it
       mesh install           the machines known here           mesh offer   a command to paste on the other machine
+      alerts                 which alerts are on, where they go, the rate limit and the machine that sends them
+      alerts on|off <alert|all>   switch an alert (server-down, memory-pressure, swap-growth, too-hot, disk-full,
+                             machine-offline, insights, forecasts)
+      alerts rate <n> <minutes>   at most n alerts every so many minutes (alerts rate off: no limit)
+      alerts ntfy <address>  send alerts to a ntfy topic (alerts ntfy off: stop)    alerts test   send a test alert
+      alerts log             the last alerts and what each channel answered
       mesh viewer            a code and QR code to pair a phone, tablet or browser that only reads
       mesh remove-viewer <name>   shut a viewer out of every machine of the mesh
 
@@ -58,7 +64,7 @@ enum CommandLineTool {
         var words: [String] = []
         while index < arguments.count {
             switch arguments[index] {
-            case let word where (command == "mesh" || command == "join" || command == "update") && !word.hasPrefix("--"): words.append(word)
+            case let word where (command == "mesh" || command == "join" || command == "update" || command == "alerts") && !word.hasPrefix("--"): words.append(word)
             case "--all" where command == "update": words.append("--all")
             case "--json": json = true
             case "--host" where index + 1 < arguments.count: index += 1; host = arguments[index]
@@ -73,6 +79,7 @@ enum CommandLineTool {
         if command == "mcp" { return MCPBridge(port: port).run() }
         if command == "mesh" || command == "join" { return mesh(command == "join" ? ["join"] + words : words, host: host, port: port, json: json) }
         if command == "update" { return update(words, host: host, port: port, json: json) }
+        if command == "alerts" { return alerts(words, host: host, port: port, json: json) }
         if command == "tools" {
             let (code, data) = send(host: host, port: port, path: "/tools", body: nil)
             guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
@@ -454,6 +461,113 @@ enum CommandLineTool {
         if seconds < 3_600 { return "\(Int(seconds / 60)) minutes ago" }
         if seconds < 86_400 { return "\(Int(seconds / 3_600)) hours ago" }
         return "\(Int(seconds / 86_400)) days ago"
+    }
+
+    // MARK: Alerts
+
+    /// The alerts' names on the command line, and their settings' keys.
+    static let alertNames: [(name: String, key: String)] = [
+        ("server-down", "alertServerDown"), ("memory-pressure", "alertMemoryPressure"), ("swap-growth", "alertSwapGrowth"),
+        ("too-hot", "alertTooHot"), ("disk-full", "alertDiskFull"), ("machine-offline", "alertMachineOffline"),
+        ("insights", "alertInsights"), ("forecasts", "alertForecasts")
+    ]
+
+    /// `tokenmeter alerts …`: shows the alerts and where they go, switches one, sets the rate limit or the ntfy
+    /// topic, sends a test, or lists the last ones. Works on a machine with no screen (`install.sh --service-only`).
+    private static func alerts(_ words: [String], host: String, port: Int, json: Bool) -> Int32 {
+        func settings(_ body: [String: Any]?) -> (answer: [String: Any]?, problem: String?) {
+            let (code, data) = send(host: host, port: port, path: "/settings", body: body.flatMap { try? JSONSerialization.data(withJSONObject: $0) })
+            guard let data, code != 0 else { return (nil, "No answer from Tokenmeter at \(host):\(port). Is its service running?") }
+            guard code == 200, let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                return (nil, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            return (answer, nil)
+        }
+        let verb = words.first ?? "list"
+        var change: [String: Any]?
+        switch verb {
+        case "list": break
+        case "on", "off":
+            guard words.count == 2 else { return fail("Say which: tokenmeter alerts \(verb) <alert>, or all. The alerts: " + alertNames.map(\.name).joined(separator: ", ")) }
+            let picked = words[1] == "all" ? alertNames : alertNames.filter { $0.name == words[1].lowercased() }
+            guard !picked.isEmpty else { return fail("No alert is called \(words[1]). The alerts: " + alertNames.map(\.name).joined(separator: ", ")) }
+            change = Dictionary(uniqueKeysWithValues: picked.map { ($0.key, verb == "on") })
+        case "rate":
+            if words.count == 2, words[1] == "off" { change = ["alertRateMinutes": 0] }
+            else if words.count == 3, let count = Int(words[1]), let minutes = Double(words[2]) { change = ["alertRateCount": count, "alertRateMinutes": minutes] }
+            else { return fail("Say how many and over how many minutes: tokenmeter alerts rate 1 2 (the default), or tokenmeter alerts rate off.") }
+        case "ntfy":
+            guard words.count == 2 else { return fail("Say the topic's address: tokenmeter alerts ntfy https://ntfy.sh/your-topic, or tokenmeter alerts ntfy off.") }
+            change = ["alertNtfyURL": words[1] == "off" ? "" : words[1]]
+        case "test":
+            let (code, data) = send(host: host, port: port, path: "/alerts/test", body: Data("{}".utf8))
+            guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
+            guard code == 200 else { return fail(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) }
+            // What ntfy said comes back with the settings a moment later.
+            for _ in 0..<10 {
+                Thread.sleep(forTimeInterval: 0.5)
+                if let status = settings(nil).answer?["alertNtfyStatus"] as? String {
+                    print(status)
+                    return status.hasPrefix("Last try") ? 1 : 0
+                }
+            }
+            print("Sent; no answer from ntfy yet.")
+            return 0
+        case "log":
+            guard let data = fetch(host: host, port: port, path: "/alerts/log?limit=40") else {
+                return fail("No answer from Tokenmeter at \(host):\(port), or it is from before the alert log.")
+            }
+            if json { print(String(decoding: data, as: UTF8.self)); return 0 }
+            guard let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return fail("The answer couldn't be read.") }
+            print(alertLogText(answer), terminator: "")
+            return 0
+        default:
+            return fail("Unknown: alerts \(verb). Say tokenmeter alerts, alerts on|off <alert>, alerts rate <n> <minutes>, alerts ntfy <address>, alerts test or alerts log.")
+        }
+        let (answer, problem) = settings(change)
+        guard let answer else { return fail(problem ?? "No answer.") }
+        if json, let data = try? JSONSerialization.data(withJSONObject: answer, options: [.prettyPrinted, .sortedKeys]) {
+            print(String(decoding: data, as: UTF8.self))
+            return 0
+        }
+        print(alertsText(answer), terminator: "")
+        return 0
+    }
+
+    /// The alerts as `tokenmeter alerts` prints them.
+    static func alertsText(_ answer: [String: Any]) -> String {
+        var lines: [String] = []
+        let width = alertNames.map(\.name.count).max() ?? 0
+        for (name, key) in alertNames {
+            let severity = AlertCenter.Key(rawValue: key)?.severity.label ?? ""
+            lines.append("  " + (answer[key] as? Bool == true ? "on " : "off") + "  " + name.padding(toLength: width, withPad: " ", startingAt: 0) + "  " + severity)
+        }
+        let ntfy = answer["alertNtfyURL"] as? String ?? ""
+        lines.append("")
+        lines.append("Where they go: this machine's desktop" + (ntfy.isEmpty ? "" : ", and ntfy at \(ntfy)"))
+        if let status = answer["alertNtfyStatus"] as? String { lines.append("  ntfy: \(status)") }
+        let count = answer["alertRateCount"] as? Int ?? AlertThrottle.defaultCount
+        let minutes = (answer["alertRateMinutes"] as? NSNumber)?.doubleValue ?? AlertThrottle.defaultMinutes
+        lines.append("Rate limit: " + AlertThrottle.Limit.clamped(count: count, minutes: minutes).text + ". Held alerts go out together as one summary.")
+        if let sender = answer["alertSender"] as? String {
+            lines.append(answer["alertSenderIsHere"] as? Bool == true ? "This machine sends the mesh's alerts."
+                         : "\(sender) sends the mesh's alerts; this machine hands its own to it, and sends them itself when it can't reach it.")
+        }
+        return (["Alerts:"] + lines).joined(separator: "\n") + "\n"
+    }
+
+    /// `tokenmeter alerts log`: the newest first, one line each.
+    static func alertLogText(_ answer: [String: Any]) -> String {
+        let entries = answer["entries"] as? [[String: Any]] ?? []
+        guard !entries.isEmpty else { return "No alerts in the last 30 days.\n" }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM d HH:mm"
+        return entries.map { entry in
+            let time = formatter.string(from: Date(timeIntervalSince1970: entry["time"] as? Double ?? 0))
+            let severity = (entry["resolved"] as? Bool == true) ? "Clear" : (AlertSeverity(rawValue: entry["severity"] as? String ?? "")?.label ?? "")
+            let machine = (entry["machine"] as? String).map { " (\($0))" } ?? ""
+            return "\(time)  \(severity.padding(toLength: 8, withPad: " ", startingAt: 0))  \(entry["title"] as? String ?? "")\(machine): \(entry["outcomeText"] as? String ?? "")"
+        }.joined(separator: "\n") + "\n"
     }
 
     /// One blocking request to the service; the answer's code (0 for none) and body.
