@@ -108,6 +108,9 @@ Flickable {
             }
             Item { Layout.fillWidth: true }
             Label { text: Format.grouped(page.all.requests || 0) + " requests"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); rightPadding: 10 }
+            // A picture of the speed over this range, to post.
+            ShareButton { text: "Share Speed"; visible: !page.empty; onClicked: backend.share("speed", { range: page.range }) }
+            Item { implicitWidth: 8 }
             ComboBox {
                 id: serverPicker
                 // Every server's requests together, or one server's, like the Usage page's choice of machine.

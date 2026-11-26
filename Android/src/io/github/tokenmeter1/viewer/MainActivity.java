@@ -147,6 +147,8 @@ public final class MainActivity extends Activity {
             web.setBackgroundColor(Color.parseColor("#101522"));
             web.getSettings().setJavaScriptEnabled(true);
             web.getSettings().setDomStorageEnabled(true);
+            // The Share sheet's Save and Share… (SharedPictures.java).
+            web.addJavascriptInterface(new SharedPictures.Bridge(this), "TokenmeterApp");
             web.setWebViewClient(new WebViewClient() {
                 // The dashboard stays in the app; any other link opens in the browser.
                 @Override
