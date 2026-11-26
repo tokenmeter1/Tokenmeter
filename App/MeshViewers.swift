@@ -52,6 +52,8 @@ enum ViewerLogic {
         "/insights", "/insights/history", "/insights/visibility",
         // The last alerts and what each channel answered (never the channels' settings or secrets).
         "/alerts/log",
+        // Targets and how each stands (read only).
+        "/targets",
         "/xray", "/xray/session", "/xray/compare", "/xray/similar", "/xray/tokens", "/xray/trace", "/xray/tools", "/live/streams", "/dig", "/gizmo",
         // Gizmo on the pages: his notes, and what each figure is for Explain mode (read only; the web viewer keeps
         // what he already said in the browser).
