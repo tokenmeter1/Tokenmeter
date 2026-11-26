@@ -157,11 +157,17 @@ Members carry a key each and sign what they ask each other. Nothing is encrypted
 
 ### Phones, tablets and the web
 
-Every machine of the mesh serves a read-only dashboard at `/view/` on its status port. Press **Add a Viewer** on the Mesh page, scan the QR code with a phone (or type the six-digit code in any browser) and it shows every machine's load, its servers, what the Doctor found, the Monitor, Insights (with a count of what needs attention), the Machine Room, the coding agents' sessions and usage with its cloud cost, live. A viewer changes nothing: the service refuses anything but reading the mesh's pages, and **Remove** shuts it out of every member. With the Tailscale app on the phone it works from anywhere. On Android there is an app to install from its `.apk`, which can join the tailnet by itself when the phone has no Tailscale app ([Android/](Android/README.md)); on iPhone, Add to Home Screen makes the dashboard an app with its own icon that opens full screen and, over HTTPS from `tailscale serve`, still shows what it read last when the mesh is out of reach. [More →](docs/wiki/Mesh.md#viewers-phones-tablets-and-browsers)
+Every machine of the mesh serves a read-only dashboard at `/view/` on its status port. Press **Add a Viewer** on the Mesh page, scan the QR code with a phone (or type the six-digit code in any browser) and it shows every machine's load, its servers, what the Doctor found, the Monitor, Insights (with a count of what needs attention), the Machine Room, the coding agents' sessions and usage with its cloud cost, live. A viewer changes nothing: the service refuses anything but reading the mesh's pages, and **Remove** shuts it out of every member. With the Tailscale app on the phone it works from anywhere. On Android there is an app to install from its `.apk`, which can join the tailnet by itself when the phone has no Tailscale app ([Android/](Android/README.md)); on iPhone, Add to Home Screen makes the dashboard an app with its own icon that opens full screen and, over HTTPS from `tailscale serve`, still shows what it read last when the mesh is out of reach. When the machine a viewer reads through goes down, it carries on with the next machine of the mesh that answers, on the same page. [More →](docs/wiki/Mesh.md#viewers-phones-tablets-and-browsers)
 
 Alerts can reach the phone too: set a [ntfy](https://ntfy.sh) topic under **Settings › Alerts › On Your Phone** (**New Private Topic** makes one) and subscribe to it in the ntfy app, on iPhone or Android. Each alert you switched on arrives as a notification that opens the web dashboard. [More →](docs/wiki/Alerts.md#on-your-phone)
 
 ![The web dashboard's Machine Room on a computer and on a phone](docs/images/web-room.png)
+
+### Share a snapshot
+
+**Share** on a machine card, a server card, the Machine Room, the speed, Usage, the cloud costs or Gizmo makes a picture to post: a frozen card with every machine name, address, port, folder and agent name taken out, checked for them before it can be saved. Untick any field you'd rather not share, pick wide, square or tall, then save it, copy it, or hand it to the phone's share sheet. Tokenmeter never posts anything. Mac app, Linux app and web dashboard (the Android app too). [More →](docs/wiki/Sharing.md)
+
+![The Share sheet with a Machine Room card](docs/images/share-sheet.png)
 
 ### Updates
 

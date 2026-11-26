@@ -17,6 +17,7 @@ Card {
     // A machine's name for an address, as the page knows its machines.
     property var nameOf: function (host) { return host }
     signal usageRequested()
+    signal shareRequested()
     readonly property var report: machine.report || null
     readonly property bool online: machine.online === true && report !== null
     readonly property var system: online && report.system ? report.system : ({})
@@ -51,6 +52,7 @@ Card {
                         : card.report ? (card.report.chip ? card.report.chip + "  ·  " : "") + card.machine.address : "Not heard from yet"
                 }
             }
+            ShareButton { visible: card.online; onClicked: card.shareRequested() }
             Rectangle {
                 radius: height / 2; color: card.online ? card.tones.green : card.tones.grey
                 implicitWidth: state.implicitWidth + 18; implicitHeight: state.implicitHeight + 6

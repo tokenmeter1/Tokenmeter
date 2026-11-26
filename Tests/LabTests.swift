@@ -137,6 +137,13 @@ extension Tests {
         equal(TuningLab.snapshot(FleetStore.RemoteCard(machine: "studio.local", machineName: "studio", server: reported)).machine, "studio.local",
               "the machine it was added under")
         equal(TuningLab.machine(ofKey: "localhost:8000"), nil, "this machine's server")
+        // A server added by another name of a connected machine is still on it: power is read there.
+        expect(TuningLab.names("Mac-Studio.local", "Mac-Studio"), "its Bonjour name")
+        expect(TuningLab.names("mac-studio.tail1234.ts.net", "Mac-Studio"), "its Tailscale name")
+        expect(TuningLab.names("MAC-STUDIO", "mac-studio"), "case doesn't matter")
+        expect(!TuningLab.names("studio-2.local", "studio"), "another machine")
+        expect(!TuningLab.names("192.168.1.5", "192"), "an address is no name")
+        expect(!TuningLab.names("fe80::1", "fe80"), "an IPv6 address is no name")
     }
 
     /// The long prompt's size and the number of requests at once, picked for a run; runs from before both read and

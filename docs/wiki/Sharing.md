@@ -2,7 +2,38 @@
 
 Share a snapshot, not a stream. A share card is a frozen picture of one thing Tokenmeter shows, made to post on X, Bluesky, Mastodon, Discord or anywhere else. Tokenmeter never posts or uploads it: you copy the image, save it, or hand it to your system's share sheet.
 
-Since 0.8.55 the service makes the cards; the buttons that open the Share sheet on Linux, the web viewer and the Mac come in the next versions.
+Since 0.8.55 the service makes the cards. Since 0.8.58 the Linux app and the web viewer have **Share** buttons, and since 0.8.63 the Mac app too. All three draw the card with the same painter, so it looks the same from each.
+
+## The Share sheet
+
+![The Share sheet with a Machine Room card](../images/share-sheet.png)
+
+A **Share** button opens the sheet with the picture as it will be posted, and beside it:
+
+- the size: **Wide 16:9** (1600×900, for X, Bluesky and Mastodon), **Square** (1080×1080) or **Tall 4:5** (1080×1350, for Instagram)
+- the span of days, for cards that cover one (Speed, Usage, the cloud): All, This Month, Last 30 Days, Last 7 Days, Last 3 Days, Today
+- a box for each field on the card, with what it holds now. Untick one and it leaves the picture. Each kind of card remembers its boxes and the size, so the next machine card starts the way you left the last one
+- what never goes on a card, and the result of the leak check. A card that holds a private name can't be saved until the field that holds it is unticked
+
+Then:
+
+- **Save PNG** keeps the picture, at twice the preview's size. On Linux and the Mac it goes to `Pictures/Tokenmeter`; in a browser, to your downloads
+- **Copy Image** puts it on the clipboard, to paste into a post (Linux, the Mac, and browsers that allow it)
+- **Share…** hands it to the system's share menu (on the Mac once the picture is saved, then **Show in Finder** too) or the phone's share sheet (the web viewer on a phone, or the Android app)
+
+A saved picture carries the card's own fields inside it, as a PNG text chunk named `tokenmeter-share`, so a friend's Tokenmeter can read the figures back. It holds exactly what the picture shows and nothing else.
+
+Where the buttons are:
+
+| Card | Linux app | Mac app (since 0.8.63) | Web viewer |
+| --- | --- | --- | --- |
+| Machine Room | beside **Motion**, the campus now or at the replayed moment | beside **Motion**, the same | the Machine Room's title |
+| Speed | **Share Speed** on Performance, over the range picked there | **Share Speed** beside the ranges on Performance | **Share Speed** on Usage |
+| Machine | each machine card on Monitor | each card under Machines on Monitor | each machine on Monitor, and a machine's own page |
+| Inference server | each server card on Monitor that this computer watches, while it is online | each server card of this Mac on Monitor | each server of this machine on Monitor |
+| Usage | **Share** beside the ranges on Usage, for the range and machines picked there (since 0.8.62) | **Share** beside the machine picker on Usage | **Share** on Usage |
+| The cloud | beside **On a Cloud API** on Usage (since 0.8.62) | beside **On a Cloud API** on Usage | the cloud heading on Usage |
+| Gizmo | beside Gizmo's name on its page (since 0.8.62) | beside **GIZMO** on its page | **Share Gizmo** on Usage |
 
 ## What a card can hold
 
@@ -14,6 +45,9 @@ Each card lists its fields with a box. Untick one and it leaves the picture and 
 | Speed | the Performance page over a range | writing speed, first token (typical and slow), prompt reading, prompt cache share, tokens per watt-hour, speed by day |
 | Machine | a Monitor machine card | hardware, GPU and memory bars, power, throughput, tokens per watt-hour, models running |
 | Inference server | a Monitor server card | model, engine and version, generation and prompt speed, first token, tokens written, cache share, requests served (off by default), model memory |
+| Usage | the Usage page's top tiles over a range | tokens, requests, prompt cache, streak (now and longest), busiest day, tokens by day, the top models. Clients are never named |
+| What the cloud would have charged | the Usage page's cloud costs over a range | the cost on a cloud API (the model picked on the Usage page), your models on their cloud twins, model by model |
+| Gizmo | the Gizmo page | input today, output today, lifetime tokens, gold today (off by default), what Gizmo says, and Gizmo itself in its outfit |
 
 Every figure keeps its grade (measured, timed, averaged, calculated, declared, inferred), and the card's footer names the grades on it.
 
@@ -50,10 +84,10 @@ curl -s 'http://127.0.0.1:7733/share/card?kind=room&on=machineNames'
 curl -s 'http://127.0.0.1:7733/share/card?kind=speed&range=last7Days'
 ```
 
-- `kind`: `room`, `speed`, `machine` or `server`
+- `kind`: `room`, `speed`, `machine`, `server`, `usage`, `cloud` or `gizmo`
 - `off`, `on`: field ids to leave out or tick (`machineNames`, `modelNames`, `date`, `power`, `requests`…)
 - `size`: `wide` (1600×900, the default), `square` (1080×1080) or `tall` (1080×1350)
-- `range` for Speed: `all`, `thisMonth`, `last30Days`, `last7Days`, `last3Days`, `today`
-- `machine` for Machine (`here` or a connected machine's address), `server` for Inference server, `at` for a replayed Machine Room moment
+- `range` for Speed, Usage and the cloud: `all`, `thisMonth`, `last30Days`, `last7Days`, `last3Days`, `today`
+- `machine` for Machine (`here` or a connected machine's address), and for Usage and the cloud (`all`, the default, `here` or an address), `server` for Inference server, `at` for a replayed Machine Room moment
 
 The answer is `{"card": …, "scene": …}`: `fields` lists every box with what it holds now, `leaks` is empty when the card is clean. A paired [viewer](Mesh.md) may ask too, but can't tick machine names, client names or request counts.

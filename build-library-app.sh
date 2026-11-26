@@ -5,7 +5,7 @@
 set -euo pipefail
 project_dir=${0:A:h}
 app="$project_dir/Tokenmeter.app"
-version=${APP_VERSION:-0.8.59}
+version=${APP_VERSION:-0.8.64}
 build=${APP_BUILD:-1}
 
 # SwiftUI's @State is a compiler macro in the macOS 26 SDK. The Command Line Tools ship that SDK without
@@ -26,7 +26,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 /usr/bin/xcrun swiftc -swift-version 5 -parse-as-library -O \
   -target arm64-apple-macosx14.0 \
-  -framework SwiftUI -framework AppKit -framework Charts -framework IOKit -framework Network \
+  -framework SwiftUI -framework AppKit -framework Charts -framework IOKit -framework Network -framework WebKit \
   "$project_dir"/App/*.swift -o "$app/Contents/MacOS/Tokenmeter"
 # The background service (Package.swift's `tokenmeter serve`, as on Linux). The app carries a copy and installs
 # it outside itself, in ~/Library/Application Support/Tokenmeter/service, where launchd runs it from (see

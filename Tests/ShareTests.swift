@@ -124,5 +124,60 @@ extension Tests {
         let coolBuilding = (cool["buildings"] as? [[String: Any]])?.first ?? [:]
         equal(coolBuilding["model"] as? String, "a 30B model", "model by size in the scene")
         expect(!((coolBuilding["caption"] as? String) ?? "").contains("Qwen3"), "model name out of captions too")
+
+        // Usage over a range: the top tiles, tokens by day, the models by size when names are off.
+        let today = ShareCards.dayKey(now)
+        let yesterday = ShareCards.dayKey(now.addingTimeInterval(-86_400))
+        let longAgo = ShareCards.dayKey(now.addingTimeInterval(-90 * 86_400))
+        let usageAnswer: [String: Any] = ["streak": 2, "days": [
+            today: ["prompt": 900_000, "output": 100_000, "cached": 450_000, "requests": 40, "models": ["Qwen3-Coder-30B": 1_000_000],
+                    "clients": ["my-own-client": 1_000_000]],
+            yesterday: ["prompt": 300_000, "output": 50_000, "cached": 0, "requests": 10, "models": ["Qwen3-Coder-30B": 350_000]],
+            longAgo: ["prompt": 5_050_000, "output": 1_000_000, "requests": 300],
+        ]]
+        let week = ShareCards.usage(usageAnswer, range: "last7Days", report: status, options: plain, now: now, names: privateNames)
+        equal(week.tiles.first { $0.id == "tokens" }?.value, "1.4M", "tokens in the range only")
+        equal(week.tiles.first { $0.id == "usageRequests" }?.value, "50", "requests shown")
+        equal(week.tiles.first { $0.id == "cache" }?.value, "38%", "prompt cache share")
+        equal(week.tiles.first { $0.id == "streak" }?.value, "2 days", "streak")
+        equal(week.tiles.first { $0.id == "busiest" }?.value, "1M", "busiest day")
+        equal(week.series?.highlight, 1, "busiest day drawn brighter")
+        expect(week.leaks.isEmpty && !week.table.debugDescription.contains("my-own-client"), "no client names: \(week.leaks)")
+        let allTime = ShareCards.usage(usageAnswer, range: "all", report: nil, options: ShareOptions(off: ["modelNames", "busiest"]), now: now, names: [])
+        equal(allTime.tiles.first { $0.id == "tokens" }?.value, "7.4M", "all time")
+        equal(allTime.table?.rows.first?.first, "a 30B model", "model by size")
+        equal(allTime.chips, ["Every machine"], "the whole mesh's counts")
+        expect(!allTime.tiles.contains { $0.id == "busiest" }, "unticked tile leaves")
+
+        // Cloud: on a cloud API and each model on its twin.
+        let costs: [String: Any] = ["cost": 41.5, "model": ["name": "Claude Sonnet 5.5"], "twinsCost": 12.25,
+                                    "twins": [["local": "Qwen3-Coder-30B", "twin": "Qwen3 Coder 30B A3B", "cost": 12.25, "estimated": false]]]
+        let cloud = ShareCards.cloud(costs, range: "last30Days", report: status, options: plain, now: now, names: privateNames)
+        equal(cloud.headline?.value, "$41.50", "API cost")
+        equal(cloud.headline?.label, "on Claude Sonnet 5.5", "cloud model named")
+        equal(cloud.table?.rows.first, ["Qwen3-Coder-30B", "Qwen3 Coder 30B A3B", "$12.25"], "model by model")
+        expect(cloud.leaks.isEmpty, "cloud card clean")
+
+        // Gizmo: input and output today and lifetime; gold left off unless ticked.
+        let gizmoAnswer: [String: Any] = ["stage": 2, "mood": "busy", "wearing": ["Hi-Vis Vest"], "speech": "Busy day!",
+                                          "heroDetail": "Stage 3 of 4 · Token Wrangler · wearing the Hi-Vis Vest", "streakTitle": "5-day streak",
+                                          "stars": "312 stars lifetime",
+                                          "tiles": [["title": "INPUT TODAY", "value": "1,204,000", "detail": "120 blue stars"],
+                                                    ["title": "OUTPUT TODAY", "value": "88,100", "detail": "8 purple stars"],
+                                                    ["title": "GOLD TODAY", "value": "12", "detail": ""],
+                                                    ["title": "LIFETIME", "value": "48M", "detail": "300 gold"]]]
+        let gizmoCard = ShareCards.gizmo(gizmoAnswer, options: plain, now: now, names: privateNames)
+        equal(gizmoCard.tiles.map(\.id), ["inputToday", "outputToday", "lifetime"], "gold off by default")
+        equal(gizmoCard.lines, ["“Busy day!”"], "what Gizmo says")
+        equal(ShareCards.gizmoFigure(gizmoAnswer)["mood"] as? String, "busy", "figure for the picture")
+
+        // The picture carries its card, and a friend's Tokenmeter reads it back.
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+        let withCard = SharePNG.embed(png, card: Data(#"{"subject":"M3 Ultra · 97°"}"#.utf8))
+        expect(withCard.count > png.count && withCard.starts(with: png.prefix(33)), "chunk after the header")
+        let readBack = SharePNG.card(in: withCard).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        equal(readBack?["subject"] as? String, "M3 Ultra · 97°", "card read back from the picture")
+        expect(SharePNG.card(in: png) == nil, "a plain picture carries no card")
+        equal(SharePNG.crc32([UInt8]("IEND".utf8)), 0xAE42_6082, "PNG checksum")
     }
 }

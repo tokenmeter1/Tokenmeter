@@ -32,6 +32,9 @@ struct MeshMember: Codable, Equatable, Identifiable, Sendable {
     var removed: Bool
     /// When this entry last changed, in seconds since 1970; the newer one wins between equal counts.
     var changed: Double
+    /// Its web dashboard on HTTPS, when `tailscale serve` gives it one ("https://studio.tail1234.ts.net"): where a
+    /// viewer whose machine stopped answering moves to. Nil from versions before it was kept.
+    var dashboard: String? = nil
 }
 
 /// A machine asking to join, as every member keeps it until someone decides.
@@ -351,6 +354,8 @@ final class MeshStore: ObservableObject {
     private var lastDirect: [String: Date] = [:]
     private var working: [String: String] = [:]
     private var failures: [String: Int] = [:]
+    /// When Tailscale was last asked about this machine (its HTTPS address for viewers).
+    private var tailscaleRead = Date.distantPast
     private var lastDirectTry: [String: Date] = [:]
     private var viaRelay: [String: String] = [:]
     private var lastSync: [String: Date] = [:]
@@ -448,7 +453,15 @@ final class MeshStore: ObservableObject {
     private func refreshSelf(port: Int) {
         var entry = me
         let addresses = MeshAddresses.own(port: port)
-        guard entry.name != StatusReport.machineName || entry.version != StatusReport.appVersion || entry.addresses != addresses || entry.token != state.token else { return }
+        // Tailscale is asked at most every ten minutes here (it answers from what it knows, and sends nothing).
+        if Date().timeIntervalSince(tailscaleRead) > 600 {
+            tailscaleRead = Date()
+            _ = TailscaleSelf.current()
+        }
+        let dashboard = TailscaleSelf.cached()?.served[port]
+        guard entry.name != StatusReport.machineName || entry.version != StatusReport.appVersion || entry.addresses != addresses
+            || entry.token != state.token || entry.dashboard != dashboard else { return }
+        entry.dashboard = dashboard
         entry.name = StatusReport.machineName
         entry.version = StatusReport.appVersion
         entry.addresses = addresses

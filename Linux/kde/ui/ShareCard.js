@@ -1,0 +1,333 @@
+.pragma library
+.import "CampusPainter.js" as Campus
+.import "GizmoFigure.js" as Figure
+
+// A share card (`GET /share/card`, App/Share.swift) painted on a canvas: the KDE app's Share sheet draws its
+// preview and the saved picture with it, and the web viewer the same (scripts/embed-web.sh). The card is laid
+// out at half its pixel size (800 by 450 for a wide one) and drawn at `scale` 2, so the Machine Room's labels
+// keep the size they have on the page. Everything drawn comes from the card: it holds plain text only.
+
+var C = { ink: "#E8EDF7", muted: "#93A0BA", faint: "#6C7A94", violet: "#9675FF", blue: "#48B8FF", green: "#42D6A4",
+          amber: "#FFB45C", red: "#FF6378", teal: "#22D3EE", line: "rgba(232,237,247,0.10)", box: "rgba(255,255,255,0.04)" }
+var font = "Inter, 'Noto Sans', sans-serif"
+
+// The card's size in layout points: half its pixels.
+function logical(card) { return { width: (card.width || 1600) / 2, height: (card.height || 900) / 2 } }
+
+function f(c, size, weight) { c.font = (weight || "normal") + " " + Math.round(size) + "px " + font }
+
+function rounded(c, x, y, w, h, r) {
+    c.beginPath()
+    c.moveTo(x + r, y)
+    c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r)
+    c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r)
+    c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r)
+    c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r)
+    c.closePath()
+}
+
+// A grade's mark, as on the app's cards: a dot measured, a ring averaged, blue for timed and calculated, a
+// square declared, a dotted violet ring inferred.
+function mark(c, grade, x, y, r) {
+    c.save()
+    c.setLineDash([])
+    c.lineWidth = 1.6
+    if (grade === "measured" || grade === "timed") {
+        c.fillStyle = grade === "timed" ? C.blue : C.ink
+        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill()
+    } else if (grade === "averaged" || grade === "calculated") {
+        c.strokeStyle = grade === "calculated" ? C.blue : C.ink
+        c.beginPath(); c.arc(x, y, r - 0.8, 0, Math.PI * 2); c.stroke()
+    } else if (grade === "declared") {
+        c.fillStyle = C.ink; c.fillRect(x - r + 0.5, y - r + 0.5, r * 2 - 1, r * 2 - 1)
+    } else if (grade === "inferred") {
+        c.strokeStyle = C.violet; c.setLineDash([1.5, 1.8])
+        c.beginPath(); c.arc(x, y, r - 0.8, 0, Math.PI * 2); c.stroke()
+    }
+    c.restore()
+}
+
+var gradeWords = { measured: "measured", timed: "timed", averaged: "averaged", calculated: "calculated", declared: "you said", inferred: "inferred" }
+
+// Text cut to fit `width`, with an ellipsis.
+function fit(c, text, width) {
+    text = String(text || "")
+    if (c.measureText(text).width <= width) return text
+    while (text.length > 1 && c.measureText(text + "…").width > width) text = text.slice(0, -1)
+    return text + "…"
+}
+
+function text(c, value, x, y, color, size, weight, width, align) {
+    f(c, size, weight)
+    c.fillStyle = color
+    c.textAlign = align || "left"
+    c.textBaseline = "alphabetic"
+    var shown = width ? fit(c, value, width) : String(value)
+    c.fillText(shown, x, y)
+    return c.measureText(shown).width
+}
+
+// The frame every card shares: the lit background, the brand and title, the footer with the day and the legend.
+function frame(c, card, W, H, pad) {
+    var light = c.createRadialGradient(W * 0.7, H * 0.2, 0, W * 0.7, H * 0.2, W * 0.9)
+    light.addColorStop(0, "#1B2440"); light.addColorStop(0.55, "#11172A"); light.addColorStop(1, "#0C111D")
+    c.fillStyle = light; c.fillRect(0, 0, W, H)
+    var markGrad = c.createLinearGradient(pad, pad, pad + 14, pad + 14)
+    markGrad.addColorStop(0, C.violet); markGrad.addColorStop(1, C.blue)
+    c.fillStyle = markGrad; rounded(c, pad, pad, 14, 14, 4); c.fill()
+    text(c, "Tokenmeter · " + card.title, pad + 22, pad + 12, C.ink, 13, "bold", W * 0.6)
+
+    var footH = 30
+    c.fillStyle = "rgba(10,14,24,0.8)"; c.fillRect(0, H - footH, W, footH)
+    c.fillStyle = C.line; c.fillRect(0, H - footH, W, 1)
+    var left = [card.footer, card.span !== card.footer ? card.span : "", card.date].filter(function (s) { return s }).join(" · ")
+    var legendW = 0, marks = card.marks || []
+    f(c, 10.5)
+    for (var i = 0; i < marks.length; i++) legendW += c.measureText(gradeWords[marks[i]] || marks[i]).width + 22
+    text(c, left, pad, H - 11, C.faint, 10.5, "normal", W - pad * 2 - legendW - 12)
+    var x = W - pad
+    for (var j = marks.length - 1; j >= 0; j--) {
+        f(c, 10.5)
+        var word = gradeWords[marks[j]] || marks[j], w = c.measureText(word).width
+        x -= w
+        text(c, word, x, H - 11, C.faint, 10.5)
+        mark(c, marks[j], x - 8, H - 14.5, 3.6)
+        x -= 22
+    }
+    return { top: pad + 26, bottom: H - footH - pad * 0.6 }
+}
+
+// A row of chips ("RTX 4090 · 24 GB", "llama.cpp b6120"); returns the height used.
+function chips(c, list, x, y, width) {
+    var cx = x, cy = y, h = 22
+    for (var i = 0; i < (list || []).length; i++) {
+        f(c, 11.5)
+        var label = fit(c, list[i], width - 20), w = c.measureText(label).width + 20
+        if (cx + w > x + width && cx > x) { cx = x; cy += h + 6 }
+        c.fillStyle = C.box; rounded(c, cx, cy, w, h, 11); c.fill()
+        c.strokeStyle = "rgba(255,255,255,0.10)"; c.lineWidth = 1; c.stroke()
+        text(c, label, cx + 10, cy + 15, C.ink, 11.5)
+        cx += w + 6
+    }
+    return list && list.length ? cy - y + h : 0
+}
+
+// A figure as `value unit •`, returns its width.
+function valueWithMark(c, figure, x, y, size, align) {
+    f(c, size, "bold")
+    var vw = c.measureText(figure.value).width
+    f(c, size * 0.5)
+    var uw = figure.unit ? c.measureText(" " + figure.unit).width : 0
+    var mw = figure.grade ? size * 0.4 + 6 : 0
+    var total = vw + uw + mw
+    var left = align === "right" ? x - total : x
+    text(c, figure.value, left, y, C.ink, size, "bold")
+    if (figure.unit) text(c, " " + figure.unit, left + vw, y, C.muted, size * 0.5)
+    if (figure.grade) mark(c, figure.grade, left + vw + uw + 4 + size * 0.2, y - size * 0.32, Math.max(3, size * 0.14))
+    return total
+}
+
+// The tiles in rows of at most `perRow` (all in one row when it is left out); returns the height used.
+function tiles(c, list, x, y, width, height, perRow) {
+    if (!list || !list.length) return 0
+    var gap = 10, per = Math.min(list.length, perRow || list.length), rowsUsed = Math.ceil(list.length / per)
+    var w = (width - gap * (per - 1)) / per
+    for (var i = 0; i < list.length; i++) {
+        var tx = x + (i % per) * (w + gap), ty = y + Math.floor(i / per) * (height + gap)
+        tile(c, list[i], tx, ty, w, height)
+    }
+    return rowsUsed * height + (rowsUsed - 1) * gap
+}
+
+function tile(c, item, tx, y, w, height) {
+    var list = [item], i = 0
+    {
+        c.fillStyle = C.box; rounded(c, tx, y, w, height, 10); c.fill()
+        c.strokeStyle = "rgba(255,255,255,0.08)"; c.lineWidth = 1; c.stroke()
+        text(c, String(list[i].label).toUpperCase(), tx + 12, y + 20, C.muted, 9.5, "bold", w - 24)
+        // A short tile has no room for its detail line under the value.
+        var roomy = height >= 70
+        valueWithMark(c, list[i], tx + 12, roomy ? y + 30 + (height - 48) * 0.5 : y + height - 12, Math.min(26, height * 0.34))
+        if (list[i].detail && roomy) text(c, list[i].detail, tx + 12, y + height - 12, C.faint, 10.5, "normal", w - 24)
+    }
+}
+
+// Gizmo's card: its tiles on the left, Gizmo itself on the right (below them on a tall card).
+function gizmo(c, answer, W, H, pad, area, clock) {
+    var card = answer.card, wide = W > H * 1.2, y = area.top + 10
+    var figureW = wide ? (W - pad * 2) * 0.34 : 0, colW = W - pad * 2 - figureW - (wide ? 20 : 0)
+    text(c, card.subject, pad, y + 22, C.ink, 22, "bold", colW); y += 32
+    y += chips(c, card.chips, pad, y, colW) + 14
+    var lines = card.lines || []
+    for (var i = 0; i < lines.length; i++) { text(c, lines[i], pad, y + 14, C.muted, 13, "normal", colW); y += 22 }
+    var list = card.tiles || [], tileH = Math.min(96, (area.bottom - y) / (list.length > 2 ? 2.4 : 1.3))
+    y += tiles(c, list, pad, y + 6, colW, tileH, list.length > 2 && colW < 600 ? 2 : list.length) + 16
+    var o = answer.gizmo
+    if (!o) return
+    var size, gx, gy
+    // A hat stands above the head, so Gizmo is drawn a little shorter than the room it has.
+    if (wide) { size = Math.min((area.bottom - area.top) * 0.74, figureW * 0.95); gx = W - pad - figureW / 2; gy = area.bottom - 18 }
+    else { size = Math.min((area.bottom - y) * 0.74, (W - pad * 2) * 0.5); gx = W / 2; gy = area.bottom - 12 }
+    if (size < 40) return
+    var glow = c.createRadialGradient(gx, gy - size * 0.5, 0, gx, gy - size * 0.5, size * 0.75)
+    glow.addColorStop(0, "rgba(150,117,255,0.22)"); glow.addColorStop(1, "rgba(150,117,255,0)")
+    c.fillStyle = glow; c.fillRect(gx - size, gy - size * 1.3, size * 2, size * 1.4)
+    Figure.draw(c, gx, gy, size, { stage: o.stage || 0, mood: o.mood || "content", wear: o.wear || [], clock: clock || 0, still: !clock })
+}
+
+// Label on the left, value and its mark on the right, one line each.
+function rows(c, list, x, y, width, lineH) {
+    for (var i = 0; i < (list || []).length; i++) {
+        var ry = y + i * lineH + lineH * 0.7
+        text(c, list[i].label, x, ry, C.muted, 13, "normal", width * 0.6)
+        valueWithMark(c, list[i], x + width, ry, 14, "right")
+    }
+    return (list || []).length * lineH
+}
+
+// Bars on a shared scale: a panel's title, then a row per item.
+function panels(c, list, x, y, width, columns) {
+    if (!list || !list.length) return 0
+    columns = Math.max(1, columns || 1)
+    var gap = 22, colW = (width - gap * (columns - 1)) / columns, lineH = 19, used = 0, rowY = y, tallest = 0
+    for (var i = 0; i < list.length; i++) {
+        var col = i % columns, px = x + col * (colW + gap)
+        if (col === 0 && i > 0) { rowY += tallest + 12; tallest = 0 }
+        var p = list[i], py = rowY
+        text(c, String(p.title).toUpperCase(), px, py + 11, C.muted, 9.5, "bold", colW)
+        for (var r = 0; r < p.rows.length; r++) {
+            var row = p.rows[r], ly = py + 18 + r * lineH + 12, labelW = colW * 0.36, valueW = 50
+            text(c, row.label, px, ly, C.ink, 11.5, "normal", labelW - 6)
+            if (typeof row.fraction === "number") {
+                var bx = px + labelW, bw = colW - labelW - valueW - 6
+                c.fillStyle = "rgba(255,255,255,0.08)"; rounded(c, bx, ly - 7, bw, 6, 3); c.fill()
+                c.fillStyle = C.violet; rounded(c, bx, ly - 7, Math.max(6, bw * Math.max(0, Math.min(1, row.fraction))), 6, 3); c.fill()
+                text(c, row.value || "", px + colW, ly, C.ink, 11.5, "normal", valueW, "right")
+            } else {
+                text(c, row.note || row.value || "", px + labelW, ly, C.faint, 11.5, "normal", colW - labelW)
+            }
+        }
+        tallest = Math.max(tallest, 18 + p.rows.length * lineH + 4)
+        used = rowY + tallest - y
+    }
+    return used
+}
+
+// A line (a speed by day) or bars (tokens by day) filling the box.
+function series(c, s, x, y, width, height) {
+    if (!s || !s.points || s.points.length < 2) return 0
+    text(c, s.label, x, y + 12, C.muted, 11)
+    var top = y + 20, h = height - 20, pts = s.points, most = Math.max.apply(null, pts), least = Math.min.apply(null, pts)
+    if (s.style === "bars") {
+        var n = pts.length, gap = Math.max(2, width / n * 0.22), bw = (width - gap * (n - 1)) / n
+        for (var i = 0; i < n; i++) {
+            var bh = most > 0 ? Math.max(2, h * pts[i] / most) : 2
+            c.fillStyle = s.highlight === i ? C.violet : "rgba(150,117,255,0.55)"
+            rounded(c, x + i * (bw + gap), top + h - bh, bw, bh, Math.min(3, bw / 2)); c.fill()
+        }
+        return height
+    }
+    var low = least - (most - least) * 0.25, span = Math.max(1e-9, most - low)
+    function px(i) { return x + i * width / (pts.length - 1) }
+    function py(v) { return top + h - (v - low) / span * h * 0.9 }
+    var fill = c.createLinearGradient(0, top, 0, top + h)
+    fill.addColorStop(0, "rgba(150,117,255,0.45)"); fill.addColorStop(1, "rgba(150,117,255,0)")
+    c.beginPath(); c.moveTo(px(0), top + h)
+    for (var j = 0; j < pts.length; j++) c.lineTo(px(j), py(pts[j]))
+    c.lineTo(px(pts.length - 1), top + h); c.closePath(); c.fillStyle = fill; c.fill()
+    c.beginPath()
+    for (var k = 0; k < pts.length; k++) { if (k === 0) c.moveTo(px(k), py(pts[k])); else c.lineTo(px(k), py(pts[k])) }
+    c.strokeStyle = C.violet; c.lineWidth = 2; c.setLineDash([]); c.stroke()
+    return height
+}
+
+function table(c, t, x, y, width) {
+    if (!t || !t.rows || !t.rows.length) return 0
+    var n = t.columns.length, colW = width / n, lineH = 20
+    for (var r = 0; r < t.rows.length; r++) {
+        var ry = y + r * lineH + 14
+        for (var i = 0; i < n; i++) {
+            var last = i === n - 1
+            text(c, t.rows[r][i] || "", last ? x + width : x + i * colW, ry, i === 0 ? C.ink : C.muted, 12, "normal", colW - 8, last ? "right" : "left")
+        }
+    }
+    return t.rows.length * lineH
+}
+
+// The Machine Room: the figures across the top, the campus in the rest.
+function room(c, card, scene, W, H, pad, area, clock) {
+    var x = W - pad, figs = card.figures || []
+    for (var i = figs.length - 1; i >= 0; i--) {
+        f(c, 11.5)
+        var label = " " + figs[i].label, lw = c.measureText(label).width
+        x -= lw
+        text(c, label, x, pad + 12, C.muted, 11.5)
+        x -= valueWithMark(c, figs[i], x, pad + 12, 12.5, "right") + 14
+    }
+    if (!scene || !scene.reach) { text(c, "Nothing to draw yet.", pad, area.top + 30, C.faint, 13); return }
+    var w = W - pad * 2, h = area.bottom - area.top
+    c.save()
+    c.translate(pad, area.top)
+    c.beginPath(); c.rect(0, 0, w, h); c.clip()
+    // The parts the card leaves out (parcels of tool calls) are drawn as none.
+    scene = Object.assign({ links: [], couriers: [], buildings: [], plots: [] }, scene)
+    var view = Campus.projection(scene, w, h, 8)
+    Campus.paint(c, scene, view, clock || 0, "", "", {}, undefined, "scene")
+    Campus.paint(c, scene, view, 0, "", "", {}, undefined, "writing", [])
+    c.restore()
+}
+
+// Paints `answer` ({ card, scene }) at `scale` (2 for the saved picture), `clock` moving the room's parts.
+function paint(c, answer, scale, clock) {
+    var card = answer && answer.card
+    if (!card) return
+    var size = logical(card), W = size.width, H = size.height, pad = 22
+    c.save()
+    c.setTransform(scale, 0, 0, scale, 0, 0)
+    var area = frame(c, card, W, H, pad)
+    if (card.kind === "room") { room(c, card, answer.scene, W, H, pad, area, clock); c.restore(); return }
+    if (card.kind === "gizmo") { gizmo(c, answer, W, H, pad, area, clock); c.restore(); return }
+
+    var wide = W > H * 1.2, y = area.top + 10, colW = wide ? (W - pad * 2) * 0.52 : W - pad * 2, rightX = pad + colW + 26
+    var rightW = W - pad - rightX
+    if (card.subject) { text(c, card.subject, pad, y + 20, C.ink, 20, "bold", colW); y += 30 }
+    y += chips(c, card.chips, pad, y, colW) + 12
+    if (card.headline) {
+        var hx = pad + valueWithMark(c, card.headline, pad, y + 54, 56)
+        // With nothing in the right column the label may run on across it.
+        var labelEnd = wide && (card.series || (card.panels || []).length || card.table) ? pad + colW : W - pad
+        text(c, " " + card.headline.label, hx, y + 54, C.muted, 15, "normal", labelEnd - hx)
+        y += 70
+    }
+    var lines = card.lines || []
+    for (var i = 0; i < lines.length; i++) { text(c, lines[i], pad, y + 16, i === 0 && !card.headline ? C.ink : C.muted, 15, i === 0 ? "bold" : "normal", W - pad * 2); y += 24 }
+
+    // What's left: a wide card puts the chart, bars and table on the right; a square or tall one stacks them.
+    var bottom = area.bottom
+    if (card.tiles && card.tiles.length) {
+        var tilesW = wide && (card.series || card.panels.length || card.table) ? colW : W - pad * 2
+        var perRow = Math.max(2, Math.floor(tilesW / 130)), tileRows = Math.ceil(card.tiles.length / perRow)
+        // Room below for the figures' rows, when they go under the tiles.
+        var below = (card.figures || []).length * 24 + 10
+        var tileH = Math.max(50, Math.min(88, (bottom - y - below) / tileRows - 10))
+        y += tiles(c, card.tiles, pad, y, tilesW, tileH, perRow) + 14
+    }
+    var ry = wide ? area.top + 10 : y
+    var sideX = wide ? rightX : pad, sideW = wide ? rightW : W - pad * 2
+    if (card.series && !wide) { y += series(c, card.series, pad, y, W - pad * 2, Math.min(110, (bottom - y) * 0.5)) + 12; ry = y }
+    else if (card.series) ry += series(c, card.series, sideX, ry, sideW, Math.min(120, (bottom - ry) * 0.5)) + 14
+    if (card.panels && card.panels.length) {
+        var used = panels(c, card.panels, wide ? sideX : pad, wide ? ry : y, wide ? sideW : W - pad * 2, card.kind === "performance" ? 2 : 1)
+        if (wide) ry += used + 12; else y += used + 12
+    }
+    if (card.table) {
+        var tu = table(c, card.table, wide ? sideX : pad, wide ? ry : y, wide ? sideW : W - pad * 2)
+        if (wide) ry += tu + 12; else y += tu + 12
+    }
+    var figs = card.figures || []
+    if (figs.length) rows(c, figs, pad, wide ? Math.max(y, bottom - figs.length * 24 - 4) : y, colW, 24)
+    // A card with nothing measured says so rather than showing an empty frame.
+    if (!card.headline && !figs.length && !(card.tiles || []).length && !card.series && !(card.panels || []).length && !card.table && !lines.length)
+        text(c, "Nothing measured " + (card.span ? card.span.charAt(0).toLowerCase() + card.span.slice(1) : "") + " yet.", pad, y + 30, C.faint, 15)
+    c.restore()
+}

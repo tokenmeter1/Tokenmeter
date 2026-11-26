@@ -557,7 +557,84 @@ enum XRay {
     }
 
     static func story(_ group: Group, power: Power? = nil, machine: String? = nil, places: ToolPlaces? = nil,
-                      others: [Receipt.Activity] = []) -> Story {
+                      others: [Receipt.Activity] = [], now: Date = Date()) -> Story {
+        // A session quiet for a while is told the same every time: kept, so the Sessions list, the Tools view and the
+        // Doctor tell only the sessions still going.
+        guard now.timeIntervalSince1970 - group.lastActive > Told.quiet else {
+            return tell(group, power: power, machine: machine, places: places, others: others)
+        }
+        let print = Told.Print(group, power: power, machine: machine, places: places, others: others)
+        if let kept = Told.find(print) { return kept }
+        let story = tell(group, power: power, machine: machine, places: places, others: others)
+        Told.keep(print, story)
+        return story
+    }
+
+    /// Stories of sessions that ended, by what they were told from.
+    enum Told {
+        /// How long a session is quiet before its story is kept.
+        static let quiet: TimeInterval = 120
+        /// Stories kept at most; past it the oldest asked are let go.
+        static let most = 3000
+
+        struct Print: Hashable {
+            var id: String, calls: Int, events: Int, tools: Int, lastActive: Double, lastEvent: Double
+            var machine: String?, placed: Bool, agentPlace: String
+            var idle: Int, meter: String, minutes: Int, fine: Bool
+            var others: Int, othersEnd: Double
+
+            init(_ group: Group, power: Power?, machine: String?, places: ToolPlaces?, others: [Receipt.Activity]) {
+                id = group.id
+                calls = group.calls.count
+                events = group.events.count
+                tools = group.tools.count
+                lastActive = group.lastActive
+                lastEvent = group.events.last?.time ?? 0
+                self.machine = machine
+                placed = places != nil
+                agentPlace = places.map { "\($0.agent)" } ?? ""
+                // The idle draw moves a little as minutes come in; to the watt is close enough to tell it again.
+                idle = power.map { Int($0.idle.rounded()) } ?? -1
+                meter = power?.meter ?? ""
+                // Minutes that reach the session (energy is told from them) are known once the next one is in.
+                minutes = power.map { $0.minutes.last.map { $0.time.timeIntervalSince1970 >= group.lastActive + 60 } == true ? 1 : 0 } ?? -1
+                fine = power?.ticks != nil
+                self.others = others.count
+                othersEnd = others.map(\.end.timeIntervalSince1970).max() ?? 0
+            }
+        }
+
+        private static let lock = NSLock()
+        nonisolated(unsafe) private static var kept: [Print: (story: Story, asked: Int)] = [:]
+        nonisolated(unsafe) private static var asked = 0
+
+        static func find(_ print: Print) -> Story? {
+            lock.lock(); defer { lock.unlock() }
+            guard let found = kept[print] else { return nil }
+            asked += 1
+            kept[print]?.asked = asked
+            return found.story
+        }
+
+        static func keep(_ print: Print, _ story: Story) {
+            lock.lock(); defer { lock.unlock() }
+            asked += 1
+            kept[print] = (story, asked)
+            if kept.count > most {
+                let cut = kept.values.map(\.asked).sorted()[kept.count - most * 3 / 4]
+                kept = kept.filter { $0.value.asked >= cut }
+            }
+        }
+
+        /// For the checks: forgets every story kept.
+        static func forget() {
+            lock.lock(); defer { lock.unlock() }
+            kept = [:]
+        }
+    }
+
+    private static func tell(_ group: Group, power: Power?, machine: String?, places: ToolPlaces?,
+                             others: [Receipt.Activity]) -> Story {
         var calls = group.calls.sorted { $0.start < $1.start }
         if let power {
             for index in calls.indices where calls[index].evidence != .unknown {
@@ -934,7 +1011,7 @@ enum XRay {
         let running = activities(groups, power: power)
         return groups.map { group in
             let (machinePower, name) = power(group.calls.first?.server ?? "")
-            return story(group, power: machinePower, machine: name, others: others(group, name, running))
+            return story(group, power: machinePower, machine: name, others: others(group, name, running), now: now)
         }
     }
 

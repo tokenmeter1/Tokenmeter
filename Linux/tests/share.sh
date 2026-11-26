@@ -51,6 +51,10 @@ clean "$url/share/card?kind=machine" "machine card"
 clean "$url/share/card?kind=server&server=$server" "server card"
 clean "$url/share/card?kind=room" "room card"
 clean "$url/share/card?kind=speed&range=all" "speed card"
+clean "$url/share/card?kind=usage&range=all" "usage card"
+clean "$url/share/card?kind=cloud&range=last7Days" "cloud card"
+clean "$url/share/card?kind=gizmo" "gizmo card"
+curl -sf "$url/share/card?kind=gizmo" | field '"stage" in d["gizmo"] and len(d["gizmo"]) == 3' | grep -qx True || fail "the gizmo card's figure"
 curl -sf "$url/share/card?kind=room" | field '"plots" in d["scene"] and "couriers" not in d["scene"]' | grep -qx True \
     || fail "the room card's scene"
 curl -sf "$url/share/card?kind=server&server=$server" | field 'd["card"]["chips"][0].startswith("llama.cpp")' | grep -qx True \
@@ -64,6 +68,9 @@ curl -sf "$url/share/card?kind=server&server=$server&off=date,modelNames&size=sq
 curl -sf "$url/share/card?kind=machine" | field 'd["card"]["subject"]' | grep -qv sharebox || fail "machine name shown unticked"
 curl -sf "$url/share/card?kind=machine&on=machineNames" | field '(d["card"]["subject"], d["card"]["leaks"])' \
     | grep -q "sharebox', \[\]" || fail "machine name when ticked"
+# The web viewer's sheet draws with the same painter as the Linux app.
+curl -sf "$url/view/share.js" | grep -q "function paint" || fail "the web viewer's card painter"
+curl -sf "$url/view/" | grep -q 'src="share.js"' || fail "the web viewer loads the card painter"
 # An unknown kind is refused.
 curl -s -o /dev/null -w '%{http_code}' "$url/share/card?kind=selfie" | grep -q 400 || fail "an unknown kind"
 echo "share cards: ok"

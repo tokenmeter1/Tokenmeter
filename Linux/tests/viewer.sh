@@ -144,6 +144,29 @@ for _ in $(seq 30); do [ "$(code_of GET $net_bo/monitor "$id" "$token")" = 200 ]
 [ "$(code_of GET $net_bo/monitor "$id" "$token")" = 200 ] || fail "bo didn't let the viewer in"
 [ "$(code_of --cookie "$cookie" GET $net_bo/monitor)" = 200 ] || fail "bo didn't take the cookie"
 
+# The pass: asked of ada, traded on bo for bo's own cookie, so a dashboard whose machine stopped answering moves on.
+viewer GET "$net_ada/viewer" "$id" "$token" | tail -n +2 | field '[m["name"] for m in d["members"] if any(b.endswith(":7772") for b in m["dashboards"])]' \
+    | grep -q "\['bo'\]" || fail "GET /viewer doesn't give bo's dashboard"
+pass=$(viewer --cookie "$browser" GET "$net_ada/viewer/pass" | tail -n +2 | field 'd["pass"]') || fail "the dashboard's pass"
+[ -n "$pass" ] || fail "no pass"
+[ "$(code_of GET "$net_ada/viewer/pass" "$id" "$token")" = 200 ] || fail "a signed viewer couldn't get a pass"
+curl -s -o /dev/null -w '%{http_code}' $net_ada/viewer/pass | grep -q 403 || fail "a pass for a browser that isn't paired"
+curl -s -o /dev/null -w '%{http_code}' $ada/viewer/pass | grep -q 403 || fail "a pass for this machine's own browser"
+[ "$(code_of --cookie "$pass" GET $net_bo/monitor)" = 403 ] || fail "a pass read the Monitor as a cookie"
+curl -sf -D "$work/headers" -H "X-Forwarded-For: 100.64.0.9" -H "X-Forwarded-Proto: https" -X POST $bo/viewer/pass -d "{\"pass\":\"$pass\"}" >/dev/null \
+    || fail "bo didn't take ada's pass"
+grep -qi '^set-cookie: tm_viewer=.*HttpOnly; SameSite=Strict; Secure' "$work/headers" || fail "no cookie for the pass"
+moved=$(sed -n 's/^[Ss]et-[Cc]ookie: tm_viewer=\([^;]*\);.*/\1/p' "$work/headers" | tr -d '\r')
+[ "$(code_of --cookie "$moved" GET "$net_bo/feed?p=%2Fservers&h=&wait=0")" = 200 ] || fail "bo's cookie from the pass didn't read the feed"
+[ "$(code_of --cookie "$moved" GET $net_bo/settings)" = 403 ] || fail "bo's cookie from the pass read the settings"
+curl -s -o /dev/null -w '%{http_code}' -X POST $net_bo/viewer/pass -d "{\"pass\":\"${pass}0\"}" | grep -q 403 || fail "a changed pass was taken"
+curl -s -o /dev/null -w '%{http_code}' -X POST $net_bo/viewer/pass -d "{\"pass\":\"$browser\"}" | grep -q 403 || fail "a cookie was taken as a pass"
+# The page may ask the other members' dashboards whether they answer, and nothing else.
+curl -s -D "$work/web" -o /dev/null $net_ada/view/
+grep -i '^content-security-policy:' "$work/web" | grep -q "connect-src 'self' http://[^ ]*:7772" || fail "the page's policy doesn't let it ask bo"
+curl -s -D "$work/web" -o /dev/null $net_ada/view/app.js
+grep -i '^content-security-policy:' "$work/web" | grep -q "connect-src" && fail "app.js has the page's connect-src"
+
 # Too many wrong codes void the one shown.
 code=$(curl -sf -X POST $ada/mesh -d '{"viewerCode":true}' | field 'd["pairing"]["code"]')
 wrong=$(python3 -c "print('%06d' % ((int('$code') + 1) % 1000000))")
@@ -160,5 +183,9 @@ for _ in $(seq 30); do [ "$(code_of GET $net_ada/monitor "$id" "$token")" = 403 
 [ "$(code_of GET $net_ada/monitor "$id" "$token")" = 403 ] || fail "ada still let the removed viewer in"
 [ "$(code_of --cookie "$cookie" GET $net_ada/monitor)" = 403 ] || fail "the removed viewer's cookie still worked"
 curl -sf $ada/mesh | field '[v["name"] for v in d["viewers"]]' | grep -q "\['Test browser'\]" || fail "ada still lists the removed viewer"
+# Removing the browser's viewer voids its pass on every member.
+HOME="$work/ada" "$tokenmeter" mesh remove-viewer "Test browser" --port 7771 >/dev/null || fail "tokenmeter mesh remove-viewer (browser)"
+for _ in $(seq 30); do [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST $net_bo/viewer/pass -d "{\"pass\":\"$pass\"}")" = 403 ] && break; sleep 2; done
+curl -s -o /dev/null -w '%{http_code}' -X POST $net_bo/viewer/pass -d "{\"pass\":\"$pass\"}" | grep -q 403 || fail "a removed viewer's pass still worked"
 
 echo "viewers: all checks passed"

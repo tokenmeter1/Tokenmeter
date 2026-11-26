@@ -51,7 +51,7 @@ enum ViewerLogic {
         "/performance", "/performance/history", "/usage", "/costs",
         "/insights", "/insights/history", "/insights/visibility",
         "/xray", "/xray/session", "/xray/compare", "/xray/similar", "/xray/tokens", "/xray/trace", "/xray/tools", "/live/streams", "/dig", "/gizmo",
-        "/mesh", "/viewer", "/feed", "/agents/live",
+        "/mesh", "/viewer", "/viewer/pass", "/feed", "/agents/live",
         // A picked stretch and the workload tests made from it, read only.
         "/room/stretch", "/lab/workloads", "/lab/workload/compare",
         // Share cards, with machine names, own client names and request counts locked off for a viewer.
@@ -64,7 +64,7 @@ enum ViewerLogic {
     /// The web dashboard's own files (Linux/WebRoutes.swift), which hold no figures: anyone who can reach the port
     /// gets them (`StatusEndpoint.sharedPaths`), so a browser that isn't paired yet is shown the sign-in form.
     static let webPaths: Set<String> = [
-        "/view", "/view/", "/view/app.js", "/view/style.css", "/view/campus.js", "/view/inside.js", "/view/live.js",
+        "/view", "/view/", "/view/app.js", "/view/style.css", "/view/campus.js", "/view/inside.js", "/view/live.js", "/view/figure.js", "/view/share.js",
         // What makes it a home-screen app: the manifest, the service worker and the icons.
         "/view/manifest.webmanifest", "/view/sw.js",
         "/view/icons/icon-180.png", "/view/icons/icon-192.png", "/view/icons/icon-512.png",
@@ -158,6 +158,50 @@ enum ViewerLogic {
     static func cookieHolds(_ value: String, token: String, now: Double = Date().timeIntervalSince1970) -> Bool {
         guard !token.isEmpty, let parts = cookieParts(value), parts.until > now else { return false }
         return MeshCrypto.same(value, cookie(id: parts.id, token: token, until: parts.until))
+    }
+
+    // MARK: The pass to another machine
+
+    /// How long a pass works. A browser's cookie belongs to the machine that set it, so the dashboard keeps a pass
+    /// that any member takes in exchange for a cookie of its own: when its machine stops answering, it moves to the
+    /// next one with it. Asked for again every hour while the dashboard is open.
+    static let passLife = 7 * 86_400.0
+
+    /// A pass for the viewer `id`: its id, when it ends, and a signature of both under its key, which every member
+    /// knows. Signed apart from the cookie, so neither can stand in for the other.
+    static func pass(id: String, token: String, until: Double) -> String {
+        let end = String(Int(until))
+        return "\(id).\(end).\(MeshCrypto.sign("viewer-pass\n\(id)\n\(end)", key: token))"
+    }
+
+    static func passHolds(_ value: String, token: String, now: Double = Date().timeIntervalSince1970) -> Bool {
+        guard !token.isEmpty, let parts = cookieParts(value), parts.until > now, parts.until <= now + passLife + 60 else { return false }
+        return MeshCrypto.same(value, pass(id: parts.id, token: token, until: parts.until))
+    }
+
+    /// Where a member's web dashboard answers, the likeliest first: its HTTPS address from `tailscale serve`, then
+    /// plain HTTP to each of its addresses. Without "/view/".
+    static func dashboards(https: String?, addresses: [String]) -> [String] {
+        var list: [String] = []
+        if let https, !https.isEmpty { list.append(https) }
+        for address in addresses {
+            let base = address.hasPrefix("http://") || address.hasPrefix("https://") ? address : "http://" + address
+            if !list.contains(base) { list.append(base) }
+        }
+        return list
+    }
+
+    /// The origins of `dashboards` fit for a Content-Security-Policy: scheme, host and port only, and nothing that
+    /// could end the directive.
+    static func origins(_ dashboards: [String]) -> [String] {
+        var list: [String] = []
+        for base in dashboards {
+            guard let url = URLComponents(string: base), let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+                  let host = url.host, !host.isEmpty, host.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || ".-:[]".contains($0)) }) else { continue }
+            let origin = "\(scheme)://\(host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host)" + (url.port.map { ":\($0)" } ?? "")
+            if !list.contains(origin) { list.append(origin) }
+        }
+        return list
     }
 
     /// Our cookie's value among the ones a browser sent (`Cookie: a=1; tm_viewer=…`).

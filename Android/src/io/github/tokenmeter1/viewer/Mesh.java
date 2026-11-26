@@ -96,6 +96,31 @@ final class Mesh {
         return list;
     }
 
+    /**
+     * The addresses to try once the machine at `failed` (all of its addresses) stopped answering: the same list with
+     * those last, so the other machines are asked first and it is tried again only after every one of them.
+     */
+    static List<String> after(List<String> addresses, List<String> failed) {
+        List<String> list = new ArrayList<>(), last = new ArrayList<>();
+        for (String address : addresses) (failed.contains(address) ? last : list).add(address);
+        list.addAll(last);
+        return list;
+    }
+
+    /** The answering machine's own addresses in its GET /viewer answer (the member marked `me`), after `asked`. */
+    static List<String> own(JSONObject answer, String asked) {
+        List<String> list = new ArrayList<>();
+        list.add(asked);
+        JSONArray members = answer == null ? null : answer.optJSONArray("members");
+        for (int i = 0; members != null && i < members.length(); i++) {
+            JSONObject member = members.optJSONObject(i);
+            if (member == null || !member.optBoolean("me")) continue;
+            JSONArray found = member.optJSONArray("addresses");
+            for (int j = 0; found != null && j < found.length(); j++) if (!list.contains(found.optString(j))) list.add(found.optString(j));
+        }
+        return list;
+    }
+
     /** The machine and code in a pairing link, `http://studio:7733/view/#pair=123456`, or null. */
     static String[] pairing(String link) {
         try {

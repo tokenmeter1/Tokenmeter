@@ -46,6 +46,8 @@ enum WebSources {
 <script src="campus.js"></script>
 <script src="live.js"></script>
 <script src="inside.js"></script>
+<script src="figure.js"></script>
+<script src="share.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
@@ -173,6 +175,7 @@ nav a { position: relative; }
 body.offline #app { padding-top: 38px; }
 #banner { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding: 8px 16px calc(8px); padding-top: calc(8px + env(safe-area-inset-top));
           background: #3a2a10; color: var(--amber); font-size: 13px; text-align: center; }
+#banner.moved { background: #132a3f; color: var(--blue); }
 .wait { display: flex; flex-direction: column; gap: 8px; }
 .wait-strip { display: flex; gap: 1px; height: 14px; }
 .wait-strip > i { display: block; min-width: 3px; border-radius: 3px; }
@@ -303,6 +306,29 @@ table.tools.live tr.live-link:hover td { background: rgba(255,255,255,.05); }
 .kind { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: rgba(147,160,186,.18); }
 .kind-tool { background: rgba(72,184,255,.18); }
 .kind-step { background: rgba(150,117,255,.2); }
+
+/* The Share sheet. */
+.sheet-back { position: fixed; inset: 0; background: rgba(5, 8, 14, 0.72); z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; width: min(1180px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+.share-body { display: flex; gap: 18px; margin-top: 12px; align-items: stretch; }
+.share-preview { flex: 1; min-width: 0; }
+.share-preview canvas { display: block; border-radius: 10px; max-width: 100%; height: auto !important; }
+.share-side { width: 360px; flex: none; display: flex; flex-direction: column; gap: 10px; }
+.share-side .lbl { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); font-weight: 600; margin-top: 4px; }
+.share-field { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 13.5px; cursor: pointer; }
+.share-field .muted { max-width: 45%; }
+.share-field.off .grow { color: var(--faint); text-decoration: line-through; }
+.share-field input { accent-color: var(--violet); }
+.never { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; color: var(--muted); }
+.never b { color: var(--ink); }
+.chip[disabled] { opacity: 0.4; cursor: default; }
+button.share-open { font-size: 12px; padding: 3px 10px; }
+@media (max-width: 760px) {
+  .share-body { flex-direction: column; }
+  .share-side { width: auto; }
+}
+.seg.wrap { flex-wrap: wrap; }
+h1.row, h2.row { gap: 8px; }
 """##
 
     /// web/app.js
@@ -461,16 +487,123 @@ class Feed {
 
 let lastHeard = null;
 function connected(yes) {
+    banner.classList.remove("moved");
     if (yes) {
         lastHeard = new Date();
-        banner.hidden = true;
+        // Just moved here from a machine that stopped answering: said for a few seconds.
+        const note = moving.note;
+        if (note && Date.now() < note.until && who) {
+            banner.textContent = `${note.from} stopped answering, so this is ${who.machine} now.`;
+            banner.classList.add("moved");
+            banner.hidden = false;
+            setTimeout(() => { if (banner.classList.contains("moved")) connected(true); }, note.until - Date.now());
+        } else {
+            banner.hidden = true;
+        }
     } else {
         banner.textContent = lastHeard ? `Not connected. Showing what was read at ${when(lastHeard)}.` : "Can't reach Tokenmeter. Is the Tailscale app on, or are you on the same network?";
         banner.hidden = false;
+        moving.look();
     }
     // The page moves down under the banner, so it hides no heading.
     document.body.classList.toggle("offline", !banner.hidden);
 }
+
+// MARK: Moving to another machine
+
+// The dashboard reads the whole mesh through the machine it was opened on. When that machine stops answering, it
+// moves to the next machine of the mesh whose dashboard answers, on the same page. A browser's cookie belongs to
+// the machine that set it, so the dashboard keeps a pass (GET /viewer/pass, a week long, asked for again every hour)
+// that any member trades for a cookie of its own. It asks only the mesh's own machines, and only while its own
+// doesn't answer. The Android app moves by itself (it signs its own requests), so its web view leaves this to it.
+const moving = {
+    passKey: "tokenmeter.pass",
+    inApp: /TokenmeterAndroid/.test(navigator.userAgent),
+    looked: 0,
+    busy: false,
+    note: null,
+    async refresh() {
+        try {
+            const answer = await get("/viewer/pass");
+            localStorage.setItem(this.passKey, JSON.stringify({ pass: answer.pass, until: answer.until }));
+        } catch (error) { /* the one kept from before stays */ }
+    },
+    pass() {
+        try {
+            const kept = JSON.parse(localStorage.getItem(this.passKey));
+            return kept && kept.pass && kept.until * 1000 > Date.now() ? kept.pass : null;
+        } catch (error) { return null; }
+    },
+    forget() {
+        try { localStorage.removeItem(this.passKey); } catch (error) { /* storage is off */ }
+    },
+    // The other machines' dashboards in the mesh's order, the likeliest address of each first. A page on HTTPS
+    // can't ask a plain HTTP address, so it moves only to another HTTPS one (`tailscale serve` on that machine).
+    candidates() {
+        if (!who || !Array.isArray(who.members)) return [];
+        const list = [];
+        for (const member of who.members) {
+            if (member.me || member.id === who.machineID) continue;
+            const bases = Array.isArray(member.dashboards) ? member.dashboards : (member.addresses || []).map((a) => "http://" + a);
+            for (const base of bases) {
+                if (base === location.origin || (location.protocol === "https:" && !base.startsWith("https:"))) continue;
+                list.push({ base, name: member.name });
+            }
+        }
+        return list;
+    },
+    async answers(base) {
+        const stop = new AbortController();
+        const timer = setTimeout(() => stop.abort(), 4000);
+        try {
+            await fetch(base + "/view/manifest.webmanifest", { mode: "no-cors", cache: "no-store", credentials: "omit", signal: stop.signal });
+            return true;
+        } catch (error) {
+            return false;
+        } finally {
+            clearTimeout(timer);
+        }
+    },
+    // While the page's feed fails: once this machine has missed a while, the first other machine that answers.
+    async look() {
+        if (this.inApp || this.busy || !who || Date.now() - this.looked < 30000 || !feed || feed.failures < 3) return;
+        const pass = this.pass();
+        if (!pass) return;
+        this.busy = true;
+        this.looked = Date.now();
+        try {
+            // This machine once more first, so a blip doesn't move the dashboard.
+            try {
+                await get("/viewer");
+                return;
+            } catch (error) {
+                if (error instanceof SignedOut) return;
+            }
+            for (const { base } of this.candidates()) {
+                if (!(await this.answers(base))) continue;
+                const then = location.hash.replace(/^#/, "") || "/mesh";
+                location.replace(`${base}/view/#handoff=${encodeURIComponent(pass)}&from=${encodeURIComponent(who.machine)}&then=${encodeURIComponent(then)}`);
+                return;
+            }
+        } finally {
+            this.busy = false;
+        }
+    },
+    // Arrived from another machine: the pass becomes this machine's cookie, then the page that was open opens.
+    async arrive() {
+        const match = location.hash.match(/^#handoff=([^&]+)&from=([^&]*)&then=(.*)$/);
+        if (!match) return;
+        const then = decodeURIComponent(match[3]).replace(/^#/, "");
+        history.replaceState(null, "", "#" + then);
+        try {
+            const answer = await fetch("/viewer/pass", {
+                method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ pass: decodeURIComponent(match[1]) }),
+            });
+            if (answer.ok) this.note = { from: decodeURIComponent(match[2]), until: Date.now() + 15000 };
+        } catch (error) { /* start() says what is wrong */ }
+    },
+};
 
 // MARK: Pages
 
@@ -513,7 +646,7 @@ const pages = {
         render([status, machines, live]) {
             if (!status) return loading();
             const reports = [{ name: status.host, report: status, here: true }]
-                .concat(((machines && machines.machines) || []).filter((m) => m.online && m.report).map((m) => ({ name: m.report.host || m.address, report: m.report })));
+                .concat(((machines && machines.machines) || []).filter((m) => m.online && m.report).map((m) => ({ name: m.report.host || m.address, report: m.report, address: m.address })));
             let throughput = 0, active = 0, online = 0, total = 0;
             for (const { report } of reports) {
                 const t = report.totals || {};
@@ -522,7 +655,7 @@ const pages = {
                 if (num(t.online)) online += t.online;
                 if (num(t.servers)) total += t.servers;
             }
-            const sections = reports.map(({ name, report, here }) => {
+            const sections = reports.map(({ name, report, here, address }) => {
                 const servers = report.servers || [];
                 const list = servers.map((s) => `<div class="card">
                     <div class="row"><span class="dot ${statusDot(s.status)}"></span><span class="name grow ellipsis">${esc(s.model || s.engine)}</span><span class="pill">${esc(s.engine)}</span></div>
@@ -532,9 +665,10 @@ const pages = {
                       <div class="figure"><div class="v">${esc(tokens(s.tokensGenerated))}</div><div class="t">Tokens written</div></div>
                       ${num(s.memoryUsedGB) ? `<div class="figure"><div class="v">${esc(gb(s.memoryUsedGB))}</div><div class="t">Memory</div></div>` : ""}
                     </div>
-                    <div class="muted small ellipsis" style="margin-top:8px">${esc(s.processDetail || [s.host, s.port].filter(Boolean).join(":"))}</div>
+                    <div class="row" style="margin-top:8px"><span class="muted small ellipsis grow">${esc(s.processDetail || [s.host, s.port].filter(Boolean).join(":"))}</span>
+                      ${here && s.status === "online" ? shareButton("server", { server: s.id }) : ""}</div>
                   </div>`).join("");
-                return `<h2>${esc(name)}${here ? ` <span class="pill">this machine</span>` : ""}</h2>
+                return `<h2 class="row">${esc(name)}${here ? ` <span class="pill">this machine</span>` : ""}<span class="grow"></span>${shareButton("machine", here ? {} : { machine: address })}</h2>
                     <div class="grid">${list || `<p class="empty">No inference server here.</p>`}</div>`;
             }).join(`<div style="height:22px"></div>`);
             return `<h1>Monitor</h1><p class="sub">${online} of ${total} servers online · <a href="#/live">Watch live ›</a></p>
@@ -584,7 +718,7 @@ const pages = {
                 ${c.status ? `<div class="small ${c.status.tone ? "tone-" + esc(c.status.tone) : ""}">${esc(c.status.value)}</div>` : ""}
                 <div class="figures">${(c.figures || []).map((f) => `<div class="figure"><div class="v ${f.tone ? "tone-" + esc(f.tone) : ""}" style="font-size:16px">${esc(f.value)}</div><div class="t">${esc(f.title)}</div></div>`).join("")}</div>
               </div>`).join("");
-            return `${back}<h1>${esc(page.name)}</h1>
+            return `${back}<h1 class="row">${esc(page.name)}<span class="grow"></span>${page.local ? shareButton("machine", {}) : ""}</h1>
                 <p class="sub">${esc([info.chip, info.os].filter(Boolean).join(" · "))}</p>
                 <div class="stack">
                   <div class="card">${meters}${figures ? `<div class="figures">${figures}</div>` : ""}</div>
@@ -1349,13 +1483,13 @@ pages.usage = {
         if (costs && num(costs.cost) && costs.model) {
             const twins = (costs.twins || []).map((t) => `<div class="row small"><span class="grow ellipsis">${esc(t.local)} <span class="muted">${t.twin ? "as " + esc(t.twin) : "no cloud twin found"}</span></span>
                 <span>$${esc(t.cost.toFixed(2))}${t.estimated ? " <span class=\"muted\">est.</span>" : ""}</span></div>`).join("");
-            cloud = `<h2 style="margin-top:26px">The same tokens from the cloud, last 30 days</h2>
+            cloud = `<h2 class="row" style="margin-top:26px">The same tokens from the cloud, last 30 days<span class="grow"></span>${shareButton("cloud", { range: "last30Days" })}</h2>
                 <div class="card"><div class="figures" style="margin-top:0">
                   ${figure("$" + costs.cost.toFixed(2), `on ${costs.model.name}`, "good")}
                   ${num(costs.twinsCost) ? figure("$" + costs.twinsCost.toFixed(2), "on each model's cloud twin") : ""}
                 </div>${twins ? `<div class="rows" style="margin-top:12px">${twins}</div>` : ""}</div>`;
         }
-        return `<h1>Usage</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
+        return `<h1 class="row">Usage<span class="grow"></span>${shareButton("usage", { range: "last7Days" }, "Share")} ${shareButton("speed", { range: "last30Days" }, "Share Speed")} ${shareButton("gizmo", {}, "Share Gizmo")}</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
             <div class="card"><div class="figures" style="margin-top:0">
               ${figure(tokens(today.output), "Written today")}
               ${figure(tokens(today.prompt), "Read today")}
@@ -1514,7 +1648,7 @@ pages.room = (() => {
             scene = null; work = null; wired = null; heard = null; leaving = {}; inside = ""; sized = "";
             // A drill's room keeps the drawer that was open when the player moves along its recording.
             opened = drill.id ? drill.opened || "" : "";
-            main.innerHTML = `<h1>Machine Room</h1><p class="sub">${drill.id ? "The drill's machines, as they were recorded." : "Every machine as a plot, every model as a building, live."}</p>
+            main.innerHTML = `<h1 class="row">Machine Room<span class="grow"></span>${drill.id ? "" : shareButton("room", {})}</h1><p class="sub">${drill.id ? "The drill's machines, as they were recorded." : "Every machine as a plot, every model as a building, live."}</p>
                 <div id="room-scrub"></div>
                 <div id="room-head"></div>
                 <div class="stage-scroll" id="stage-scroll"><div class="stage" id="stage"><canvas></canvas><canvas></canvas></div></div>
@@ -1891,6 +2025,7 @@ function signedOut() {
     if (feed) feed.stop();
     // This device may no longer read the mesh: what it kept goes too.
     kept.forget();
+    moving.forget();
     try { localStorage.removeItem("tokenmeter.who"); } catch (error) { /* storage is off */ }
     nav.hidden = true;
     banner.hidden = true;
@@ -1929,10 +2064,19 @@ function signedOut() {
     if (!pairCode()) document.getElementById("code").focus();
 }
 
+// Who this viewer is and where the mesh's machines are, read again every hour with a new pass, so the dashboard
+// knows where to move to when its machine stops answering.
+async function remember() {
+    who = await get("/viewer");
+    try { localStorage.setItem("tokenmeter.who", JSON.stringify(who)); } catch (error) { /* storage is off */ }
+    await moving.refresh();
+}
+setInterval(() => { if (who && who.id) remember().catch(() => {}); }, 3600000);
+
 async function start() {
+    await moving.arrive();
     try {
-        who = await get("/viewer");
-        try { localStorage.setItem("tokenmeter.who", JSON.stringify(who)); } catch (error) { /* storage is off */ }
+        await remember();
     } catch (error) {
         if (error instanceof SignedOut) return signedOut();
         // Paired before and nothing answers: open on what was kept; the page's feed keeps trying.
@@ -1960,6 +2104,234 @@ window.addEventListener("hashchange", () => { if (who) show(); });
 // Keeps the dashboard's files for when the mesh can't be reached (web/sw.js). Browsers allow it over HTTPS only.
 if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
 start();
+
+// MARK: Sharing
+
+// The Share sheet: a frozen, redacted card (`GET /share/card`, docs/wiki/Sharing.md) drawn by share.js, with a
+// box for each field, the sizes, and what never goes on a card. The picture is saved, copied, or handed to the
+// phone's own share sheet; nothing is posted or uploaded from here.
+const sharing = { kind: "", params: {}, off: new Set(), on: new Set(), size: "wide", answer: null };
+
+// Cards over a span of days, and the spans the Usage page offers.
+const shareRanged = new Set(["speed", "usage", "cloud"]);
+const shareRanges = [["all", "All"], ["thisMonth", "This Month"], ["last30Days", "Last 30 Days"], ["last7Days", "Last 7 Days"],
+                     ["last3Days", "Last 3 Days"], ["today", "Today"]];
+
+function shareQuery() {
+    const q = new URLSearchParams({ kind: sharing.kind, size: sharing.size, ...sharing.params });
+    if (sharing.off.size) q.set("off", [...sharing.off].join(","));
+    if (sharing.on.size) q.set("on", [...sharing.on].join(","));
+    return "/share/card?" + q.toString();
+}
+
+function shareButton(kind, params, label) {
+    return `<button class="chip share-open" data-share="${esc(kind)}" data-params="${esc(JSON.stringify(params || {}))}" title="Make a picture to share">${esc(label || "Share")}</button>`;
+}
+
+// The picture's bytes with the card itself inside it, as a PNG text chunk ("tokenmeter-share"), so a friend's
+// Tokenmeter can read the figures back. Only the card goes in: the same fields the picture shows.
+const crcTable = (() => {
+    const table = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        table[n] = c >>> 0;
+    }
+    return table;
+})();
+function crc32(bytes) {
+    let c = 0xffffffff;
+    for (const b of bytes) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+}
+function pngWithCard(png, card) {
+    const json = JSON.stringify(card).replace(/[\u0080-￿]/g, (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
+    const data = new TextEncoder().encode("tokenmeter-share\0" + json);
+    const chunk = new Uint8Array(12 + data.length);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, data.length);
+    chunk.set([116, 69, 88, 116], 4); // tEXt
+    chunk.set(data, 8);
+    view.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)));
+    // After the signature (8) and IHDR (25).
+    const out = new Uint8Array(png.length + chunk.length);
+    out.set(png.subarray(0, 33), 0);
+    out.set(chunk, 33);
+    out.set(png.subarray(33), 33 + chunk.length);
+    return out;
+}
+
+function shareCanvas(scale) {
+    const card = sharing.answer && sharing.answer.card;
+    if (!card) return null;
+    const canvas = document.createElement("canvas");
+    const size = Share.logical(card);
+    canvas.width = Math.round(size.width * scale);
+    canvas.height = Math.round(size.height * scale);
+    Share.paint(canvas.getContext("2d"), sharing.answer, scale, 0);
+    return canvas;
+}
+
+async function shareBlob() {
+    const canvas = shareCanvas(2);
+    if (!canvas) return null;
+    const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    return new Blob([pngWithCard(bytes, sharing.answer.card)], { type: "image/png" });
+}
+
+function shareFileName() {
+    const card = sharing.answer.card;
+    return `tokenmeter-${card.kind}${card.date ? "-" + card.date.replace(/\s+/g, "-").toLowerCase() : ""}.png`;
+}
+
+function shareSheet() {
+    let sheet = document.getElementById("sharesheet");
+    if (!sheet) {
+        sheet = document.createElement("div");
+        sheet.id = "sharesheet";
+        sheet.className = "sheet-back";
+        document.body.appendChild(sheet);
+        sheet.addEventListener("click", shareClick);
+        sheet.addEventListener("change", (event) => {
+            const box = event.target.closest("input[data-field]");
+            if (!box) return;
+            const id = box.dataset.field;
+            if (box.checked) { sharing.off.delete(id); sharing.on.add(id); } else { sharing.on.delete(id); sharing.off.add(id); }
+            // Each kind of card remembers its boxes on this device.
+            try { localStorage.setItem("tm-share-boxes-" + sharing.kind, JSON.stringify({ off: [...sharing.off], on: [...sharing.on] })); } catch (e) { /* this visit only */ }
+            loadShare();
+        });
+    }
+    return sheet;
+}
+
+function renderShare(note) {
+    const sheet = shareSheet();
+    const answer = sharing.answer, card = answer && answer.card;
+    const fields = card ? (card.fields || []).map((f) => `<label class="share-field${f.on ? "" : " off"}">
+        <input type="checkbox" data-field="${esc(f.id)}"${f.on ? " checked" : ""}> <span class="grow">${esc(f.label)}</span>
+        <span class="muted small ellipsis">${esc(f.on ? f.detail : "not shared")}</span></label>`).join("") : "";
+    const leaks = card && card.leaks && card.leaks.length;
+    const canShare = !!(window.TokenmeterApp || (navigator.canShare && window.File));
+    const canCopy = !!(navigator.clipboard && window.ClipboardItem);
+    sheet.innerHTML = `<div class="sheet" role="dialog" aria-label="Share a snapshot">
+        <div class="row"><span class="name grow">Share ${esc(card ? card.title : "")}</span><button class="chip" data-share-close>Close</button></div>
+        <div class="share-body">
+          <div class="share-preview">${card ? "" : `<p class="empty">${esc(note || "Making the card…")}</p>`}</div>
+          <div class="share-side">
+            <div class="seg">${["wide", "square", "tall"].map((s) => `<button class="chip${sharing.size === s ? " on" : ""}" data-share-size="${s}">${{ wide: "Wide 16:9", square: "Square", tall: "Tall 4:5" }[s]}</button>`).join("")}</div>
+            ${shareRanged.has(sharing.kind) ? `<div class="seg wrap">${shareRanges.map(([id, label]) => `<button class="chip${(sharing.params.range || "last30Days") === id ? " on" : ""}" data-share-range="${id}">${label}</button>`).join("")}</div>` : ""}
+            <div class="lbl">On the card (untick what you don't want to share)</div>
+            <div class="share-fields">${fields}</div>
+            <div class="never small"><b>Never on a card:</b> ${esc(((card && card.never) || []).join(", ").toLowerCase())}.</div>
+            ${card ? (leaks ? `<div class="small tone-bad">Holds ${esc(card.leaks.join(", "))}: this card can't be saved. Untick what holds it.</div>`
+                            : `<div class="small" style="color:var(--green)">✓ Checked for your machines' names and addresses: none found.</div>`) : ""}
+            ${note && card ? `<div class="small muted">${esc(note)}</div>` : ""}
+            <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:auto">
+              <button class="chip" data-share-save${!card || leaks ? " disabled" : ""}>Save PNG</button>
+              ${canCopy ? `<button class="chip" data-share-copy${!card || leaks ? " disabled" : ""}>Copy Image</button>` : ""}
+              ${canShare ? `<button class="chip on" data-share-send${!card || leaks ? " disabled" : ""}>Share…</button>` : ""}
+            </div>
+          </div>
+        </div></div>`;
+    if (card) {
+        const box = sheet.querySelector(".share-preview");
+        const size = Share.logical(card), width = Math.min(box.clientWidth || 640, 760);
+        const scale = width / size.width, dpr = window.devicePixelRatio || 1;
+        const canvas = document.createElement("canvas");
+        canvas.style.width = width + "px";
+        canvas.style.height = Math.round(size.height * scale) + "px";
+        canvas.width = Math.round(size.width * scale * dpr);
+        canvas.height = Math.round(size.height * scale * dpr);
+        Share.paint(canvas.getContext("2d"), answer, scale * dpr, 0);
+        box.appendChild(canvas);
+    }
+}
+
+async function loadShare() {
+    try {
+        sharing.answer = await get(shareQuery());
+        renderShare();
+    } catch (error) {
+        renderShare(error instanceof SignedOut ? "Sign in again to share." : "This Tokenmeter can't make that card yet.");
+    }
+}
+
+function openShare(kind, params) {
+    Object.assign(sharing, { kind, params: params || {}, off: new Set(), on: new Set(), answer: null });
+    try { sharing.size = localStorage.getItem("tm-share-size") || "wide"; } catch (e) { sharing.size = "wide"; }
+    try {
+        const kept = JSON.parse(localStorage.getItem("tm-share-boxes-" + kind) || "{}");
+        sharing.off = new Set(kept.off || []);
+        sharing.on = new Set(kept.on || []);
+    } catch (e) { /* fresh boxes */ }
+    renderShare();
+    loadShare();
+}
+
+async function shareClick(event) {
+    const target = event.target.closest("button");
+    if (event.target.id === "sharesheet" || (target && target.dataset.shareClose !== undefined)) {
+        document.getElementById("sharesheet").remove();
+        return;
+    }
+    if (!target) return;
+    if (target.dataset.shareSize) {
+        sharing.size = target.dataset.shareSize;
+        try { localStorage.setItem("tm-share-size", sharing.size); } catch (e) { /* kept for this visit only */ }
+        loadShare();
+        return;
+    }
+    if (target.dataset.shareRange) {
+        sharing.params = { ...sharing.params, range: target.dataset.shareRange };
+        loadShare();
+        return;
+    }
+    const blob = await shareBlob();
+    if (!blob) return;
+    // In the Android app the page hands the picture to the app (Android/…/SharedPictures.java), which has the
+    // share sheet and the Pictures folder a WebView lacks.
+    if (window.TokenmeterApp && (target.dataset.shareSave !== undefined || target.dataset.shareSend !== undefined)) {
+        const base64 = await new Promise((done) => {
+            const reader = new FileReader();
+            reader.onload = () => done(String(reader.result).split(",")[1] || "");
+            reader.readAsDataURL(blob);
+        });
+        if (target.dataset.shareSend !== undefined) {
+            if (!window.TokenmeterApp.share(base64, shareFileName(), "Share " + sharing.answer.card.title)) renderShare("The picture couldn't be handed over.");
+        } else {
+            const where = window.TokenmeterApp.save(base64, shareFileName());
+            renderShare(where ? "Saved in " + where + "." : "The picture couldn't be saved.");
+        }
+        return;
+    }
+    if (target.dataset.shareSave !== undefined) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = shareFileName();
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    } else if (target.dataset.shareCopy !== undefined) {
+        try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); renderShare("Copied. Paste it into a post."); }
+        catch (e) { renderShare("This browser didn't let the picture be copied. Save it instead."); }
+    } else if (target.dataset.shareSend !== undefined) {
+        const file = new File([blob], shareFileName(), { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) {
+            try { await navigator.share({ files: [file] }); } catch (e) { /* closed without sharing */ }
+        } else renderShare("This browser can't hand a picture to other apps. Save it instead.");
+    }
+}
+
+document.addEventListener("click", (event) => {
+    const button = event.target.closest("button.share-open");
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    let params = {};
+    try { params = JSON.parse(button.dataset.params || "{}"); } catch (e) { params = {}; }
+    openShare(button.dataset.share, params);
+});
 """##
 
     /// web/manifest.webmanifest
@@ -1993,7 +2365,7 @@ start();
 "use strict";
 
 const SHELF = "tokenmeter-view";
-const FILES = ["./", "style.css", "app.js", "campus.js", "inside.js", "live.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
+const FILES = ["./", "style.css", "app.js", "campus.js", "inside.js", "live.js", "figure.js", "share.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
     event.waitUntil(caches.open(SHELF).then((shelf) => shelf.addAll(FILES)).then(() => self.skipWaiting()));
@@ -3894,5 +4266,639 @@ function x(lane, ms, now, width) { return (lane.started + ms - now + windowMs) /
 function colorKey(kind) { return kind === "t" ? "violet" : kind === "x" ? "sky" : "teal" }
 return { empty: empty, merge: merge, lanes: lanes, switchLine: switchLine, x: x, colorKey: colorKey, windowMs: windowMs, seconds: seconds };
 })();
+"""##
+
+    /// Linux/kde/ui/GizmoFigure.js, for the browser
+    static let figure = ##"""
+// Made by scripts/embed-web.sh from Linux/kde/ui/GizmoFigure.js, which the KDE app draws with too.
+var Figure = (function () {
+"use strict";
+
+// Gizmo as the Gizmo page and the Machine Room's speech bubble draw it: the android from the campus
+// (CampusPainter.js drawGizmo) front-on, with its evolutions, moods and wardrobe. Keep in step with
+// GizmoAvatar.swift, which draws the same figure on the Mac.
+
+var C = { violet: "#9675FF", blue: "#48B8FF", pink: "#F07FD2", green: "#42D6A4", amber: "#FFB45C", red: "#FF6378",
+          grey: "#6C7A94", ink: "#E8EDF7", gold: "#FFD36B", visor: "#121829", pack: "#2A3650", steel: "#C9D2E6",
+          plate: "#F2F4FB", torso: "#E3E8F7", limb: "#AEB8D4", vest: "#FF9E3D" }
+
+// Where the needle points (0 far left, 1 far right) and the dial's colour, for each mood.
+var moods = {
+    bored: { needle: 0.08, dial: C.grey },
+    content: { needle: 0.3, dial: C.blue },
+    busy: { needle: 0.5, dial: C.blue },
+    concerned: { needle: 0.72, dial: C.amber },
+    overwhelmed: { needle: 0.94, dial: C.red }
+}
+
+function rgba(hex, opacity) {
+    return "rgba(" + parseInt(hex.substr(1, 2), 16) + "," + parseInt(hex.substr(3, 2), 16) + "," + parseInt(hex.substr(5, 2), 16)
+        + "," + Math.max(0, Math.min(1, opacity)).toFixed(3) + ")"
+}
+
+// Draws Gizmo with its feet at (gx, gy), `s` pixels from feet to the top of its head. `o` holds stage (0 to 3),
+// mood, wear (accessory names), clock (seconds, for the fans, needle and blink) and still (no motion).
+function draw(c, gx, gy, s, o) {
+    var stage = Math.max(0, Math.min(3, o.stage || 0)), mood = moods[o.mood] || moods.bored
+    var t = o.clock || 0, wear = o.wear || []
+    function has(name) { return wear.indexOf(name) >= 0 }
+    function X(f) { return gx + f * s }
+    function Y(f) { return gy - f * s }
+    function path(points, close) {
+        c.beginPath()
+        for (var i = 0; i < points.length; i++) {
+            if (i === 0) c.moveTo(points[i][0], points[i][1]); else c.lineTo(points[i][0], points[i][1])
+        }
+        if (close) c.closePath()
+    }
+    function line(points, stroke, width) {
+        path(points, false)
+        c.strokeStyle = stroke; c.lineWidth = width; c.lineCap = "round"; c.lineJoin = "round"; c.stroke()
+    }
+    function poly(points, fill) { path(points, true); c.fillStyle = fill; c.fill() }
+    function dot(x, y, radius, fill) { c.beginPath(); c.arc(x, y, radius, 0, Math.PI * 2, false); c.closePath(); c.fillStyle = fill; c.fill() }
+    function ring(x, y, radius, stroke, width) {
+        c.beginPath(); c.arc(x, y, radius, 0, Math.PI * 2, false); c.closePath(); c.strokeStyle = stroke; c.lineWidth = width; c.stroke()
+    }
+    function arc(x, y, radius, from, to, stroke, width) {
+        c.beginPath(); c.arc(x, y, radius, from, to, false); c.strokeStyle = stroke; c.lineWidth = width; c.lineCap = "round"; c.stroke()
+    }
+    function box(x, y, w, h, r, fill, stroke, width) {
+        r = Math.min(r, w / 2, h / 2)
+        c.beginPath(); c.moveTo(x + r, y)
+        c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r)
+        c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath()
+        if (fill) { c.fillStyle = fill; c.fill() }
+        if (stroke) { c.strokeStyle = stroke; c.lineWidth = width || 1; c.stroke() }
+    }
+    function oval(x, y, rx, ry, fill, stroke, width) {
+        c.save(); c.translate(x, y); c.scale(1, ry / rx)
+        c.beginPath(); c.arc(0, 0, rx, 0, Math.PI * 2, false); c.closePath(); c.restore()
+        if (fill) { c.fillStyle = fill; c.fill() }
+        if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.stroke() }
+    }
+    function glow(x, y, radius, hex, opacity) {
+        var g = c.createRadialGradient(x, y, 0, x, y, radius)
+        g.addColorStop(0, rgba(hex, opacity)); g.addColorStop(1, rgba(hex, 0))
+        dot(x, y, radius, g)
+    }
+    function fan(x, y, radius, spin) {
+        dot(x, y, radius, C.visor)
+        ring(x, y, radius, rgba(C.blue, 0.8), s * 0.012)
+        for (var blade = 0; blade < 3; blade++) {
+            var a = spin + blade * 2.09
+            line([[x, y], [x + Math.cos(a) * radius * 0.78, y + Math.sin(a) * radius * 0.78]], C.blue, s * 0.02)
+        }
+    }
+
+    var trim = [C.violet, C.blue, C.amber, C.gold][stage]
+    var bob = o.still ? 0 : Math.sin(t * 1.6) * s * 0.012
+
+    oval(gx, gy, s * 0.26, s * 0.06, "rgba(0,0,0,0.4)")
+    // Prime glows.
+    if (stage >= 3) glow(gx, Y(0.55), s * 0.75, C.gold, 0.18)
+
+    // Behind the body.
+    if (has("Cape")) {
+        poly([[X(-0.17), Y(0.63)], [X(0.17), Y(0.63)], [X(0.27), Y(0.1)], [X(0.1), Y(0.14)], [X(0), Y(0.08)],
+              [X(-0.1), Y(0.14)], [X(-0.27), Y(0.1)]], C.violet)
+        poly([[X(-0.17), Y(0.63)], [X(0.17), Y(0.63)], [X(0.2), Y(0.5)], [X(-0.2), Y(0.5)]], "#6952B3")
+    }
+    if (has("Jetpack")) {
+        for (var side = -1; side <= 1; side += 2) {
+            box(X(side * 0.23 - 0.06), Y(0.66), s * 0.12, s * 0.3, s * 0.05, "#5A6782", rgba(C.ink, 0.5), 1)
+            box(X(side * 0.23 - 0.04), Y(0.6), s * 0.08, s * 0.04, s * 0.02, C.amber)
+            var flame = 0.1 + (o.still ? 0 : 0.03 * Math.sin(t * 20 + side))
+            poly([[X(side * 0.23 - 0.04), Y(0.36)], [X(side * 0.23), Y(0.36 - flame)], [X(side * 0.23 + 0.04), Y(0.36)]], C.amber)
+            poly([[X(side * 0.23 - 0.02), Y(0.36)], [X(side * 0.23), Y(0.36 - flame * 0.6)], [X(side * 0.23 + 0.02), Y(0.36)]], "#FFF2C4")
+        }
+    }
+    if (stage >= 2) {
+        // Turbo and up: a fan pack, its two fans peeking out past the shoulders like a machine tower's roof fan.
+        box(X(-0.29), Y(0.7), s * 0.58, s * 0.2, s * 0.06, C.pack, rgba(C.blue, 0.5), 1)
+        fan(X(-0.25), Y(0.6), s * 0.065, -t * 7)
+        fan(X(0.25), Y(0.6), s * 0.065, t * 7)
+    }
+    if (has("Slayer's Sword")) {
+        line([[X(0.12), Y(0.4)], [X(0.32), Y(1.02)]], C.steel, s * 0.04)
+        line([[X(0.32), Y(1.02)], [X(0.335), Y(1.07)]], "#FFFFFF", s * 0.03)
+        line([[X(0.1), Y(0.5)], [X(0.22), Y(0.46)]], C.gold, s * 0.035)
+    }
+
+    // Legs; from Mk II, boots with a lit sole.
+    line([[X(-0.08), Y(0.3)], [X(-0.08), Y(0.02)]], C.limb, s * 0.085)
+    line([[X(0.08), Y(0.3)], [X(0.08), Y(0.02)]], C.limb, s * 0.085)
+    if (stage >= 1) {
+        for (var foot = -1; foot <= 1; foot += 2) {
+            box(X(foot * 0.08 - 0.06), Y(0.07), s * 0.12, s * 0.07, s * 0.03, C.steel)
+            box(X(foot * 0.08 - 0.05), Y(0.02), s * 0.1, s * 0.015, s * 0.007, trim)
+        }
+    }
+
+    // Arms; the right one lifts when it holds something.
+    var holding = has("Night Lantern") || has("Trusty Wrench") || has("Magnifying Glass")
+    var left = [X(-0.27), Y(0.36) - bob], right = holding ? [X(0.33), Y(0.46) - bob] : [X(0.27), Y(0.36) - bob]
+    line([[X(-0.2), Y(0.56) - bob], left], C.limb, s * 0.07)
+    line([[X(0.2), Y(0.56) - bob], right], C.limb, s * 0.07)
+    dot(left[0], left[1], s * 0.04, C.limb)
+    dot(right[0], right[1], s * 0.04, C.limb)
+
+    // Body.
+    var top = Y(0.64) - bob
+    box(X(-0.18), top, s * 0.36, s * 0.36, s * 0.1, C.torso)
+    box(X(-0.18), top + s * 0.26, s * 0.36, s * 0.1, s * 0.05, "rgba(16,21,34,0.08)")
+    if (has("Hi-Vis Vest")) {
+        c.save()
+        box(X(-0.18), top, s * 0.36, s * 0.36, s * 0.1)
+        c.clip()
+        poly([[X(-0.2), top], [X(-0.06), top], [X(-0.04), top + s * 0.4], [X(-0.2), top + s * 0.4]], C.vest)
+        poly([[X(0.2), top], [X(0.06), top], [X(0.04), top + s * 0.4], [X(0.2), top + s * 0.4]], C.vest)
+        line([[X(-0.18), top + s * 0.24], [X(-0.05), top + s * 0.24]], C.plate, s * 0.03)
+        line([[X(0.05), top + s * 0.24], [X(0.18), top + s * 0.24]], C.plate, s * 0.03)
+        c.restore()
+    }
+    if (stage >= 1) {
+        // Mk II and up: shoulder caps, and load bars on the chest like a machine tower's, filling with the mood.
+        box(X(-0.25), top + s * 0.02, s * 0.12, s * 0.07, s * 0.035, C.steel)
+        box(X(0.13), top + s * 0.02, s * 0.12, s * 0.07, s * 0.035, C.steel)
+        box(X(-0.1), top + s * 0.1, s * 0.2, s * 0.16, s * 0.03, C.visor)
+        for (var bar = 0; bar < 4; bar++) {
+            var lit = (bar + 0.5) / 4 <= mood.needle + 0.15
+            box(X(-0.075) + bar * s * 0.042, top + s * 0.13, s * 0.03, s * 0.1, s * 0.01,
+                lit ? [C.violet, C.violet, C.blue, C.amber][bar] : "rgba(255,255,255,0.08)")
+        }
+    } else {
+        dot(gx, Y(0.47) - bob, s * 0.05, trim)
+    }
+    if (stage >= 3) box(X(-0.18), top, s * 0.36, s * 0.36, s * 0.1, null, C.gold, s * 0.018)
+    if (has("Racing Scarf")) {
+        box(X(-0.2), top - s * 0.02, s * 0.4, s * 0.075, s * 0.035, C.red)
+        poly([[X(0.08), top + s * 0.04], [X(0.17), top + s * 0.04], [X(0.24), top + s * 0.2], [X(0.15), top + s * 0.22]], C.red)
+        line([[X(0.16), top + s * 0.09], [X(0.2), top + s * 0.18]], "#FFFFFF", s * 0.012)
+    }
+
+    // Head.
+    var head = Y(1) - bob
+    box(X(-0.25), head, s * 0.5, s * 0.36, s * 0.13, C.plate)
+    box(X(-0.25), head + s * 0.25, s * 0.5, s * 0.11, s * 0.06, "rgba(16,21,34,0.07)")
+    if (stage >= 3) box(X(-0.25), head, s * 0.5, s * 0.36, s * 0.13, null, C.gold, s * 0.018)
+    if (stage >= 2) {
+        // Turbo and up: ear vents.
+        for (var ear = -1; ear <= 1; ear += 2) {
+            box(X(ear * 0.27 - 0.03), head + s * 0.1, s * 0.06, s * 0.16, s * 0.03, C.steel)
+            for (var slit = 0; slit < 3; slit++) {
+                var sy = head + s * (0.14 + slit * 0.04)
+                line([[X(ear * 0.27 - 0.012), sy], [X(ear * 0.27 + 0.012), sy]], trim, s * 0.012)
+            }
+        }
+    }
+    // The visor is a gauge: the dial takes the mood's colour and the needle points at how busy today is.
+    box(X(-0.19), head + s * 0.07, s * 0.38, s * 0.22, s * 0.09, C.visor)
+    if (stage >= 2) box(X(-0.19), head + s * 0.07, s * 0.38, s * 0.22, s * 0.09, null, rgba(trim, 0.8), s * 0.012)
+    var dialX = gx, dialY = head + s * 0.25, radius = s * 0.12
+    arc(dialX, dialY, radius, Math.PI, Math.PI * 2, mood.dial, s * 0.035)
+    if (stage >= 3) arc(dialX, dialY, radius * 0.62, Math.PI, Math.PI * 2, rgba(C.gold, 0.8), s * 0.015)
+    for (var tick = 0; tick <= 4; tick++) {
+        var ta = Math.PI + tick / 4 * Math.PI
+        line([[dialX + Math.cos(ta) * radius * 0.78, dialY + Math.sin(ta) * radius * 0.78],
+              [dialX + Math.cos(ta) * radius * 0.66, dialY + Math.sin(ta) * radius * 0.66]], rgba(C.ink, 0.35), s * 0.01)
+    }
+    var needle = Math.PI * (1 + mood.needle) + (o.still ? 0 : Math.sin(t * 1.1) * 0.06)
+    line([[dialX, dialY], [dialX + Math.cos(needle) * s * 0.1, dialY + Math.sin(needle) * s * 0.1]], C.amber, s * 0.035)
+    dot(dialX, dialY, s * 0.025, C.amber)
+    // A quick blink every few seconds dims the visor.
+    if (!o.still && t % 4.3 < 0.14) box(X(-0.19), head + s * 0.07, s * 0.38, s * 0.22, s * 0.09, "rgba(18,24,41,0.85)")
+    line([[X(-0.14), head + s * 0.11], [X(-0.06), head + s * 0.11]], "rgba(255,255,255,0.18)", s * 0.018)
+    if (has("Monocle")) {
+        dot(X(0.09), head + s * 0.2, s * 0.08, "rgba(255,211,107,0.12)")
+        ring(X(0.09), head + s * 0.2, s * 0.085, C.gold, s * 0.022)
+        c.beginPath(); c.moveTo(X(0.17), head + s * 0.24); c.quadraticCurveTo(X(0.26), head + s * 0.4, X(0.16), Y(0.5) - bob)
+        c.strokeStyle = C.gold; c.lineWidth = s * 0.01; c.stroke()
+    }
+
+    // Antenna, its light gold at Prime; the Leaf Sprout grows in its place.
+    var tip = head - s * 0.15, bulb = stage >= 3 ? C.gold : C.green
+    if (has("Leaf Sprout")) {
+        c.beginPath(); c.moveTo(gx, head); c.quadraticCurveTo(gx - s * 0.03, head - s * 0.08, gx + s * 0.01, tip + s * 0.02)
+        c.strokeStyle = "#3FB950"; c.lineWidth = s * 0.03; c.lineCap = "round"; c.stroke()
+        c.save(); c.translate(X(0.07), head - s * 0.1); c.rotate(-0.5); oval(0, 0, s * 0.07, s * 0.03, C.green); c.restore()
+        c.save(); c.translate(X(-0.06), head - s * 0.07); c.rotate(0.5); oval(0, 0, s * 0.055, s * 0.025, "#3FB950"); c.restore()
+        glow(X(0.01), tip, s * 0.18, C.green, 0.45)
+        dot(X(0.01), tip, s * 0.04, C.green)
+    } else {
+        line([[gx, head], [gx, head - s * 0.13]], C.limb, s * 0.04)
+        glow(gx, tip, s * 0.22, bulb, 0.5)
+        dot(gx, tip, s * 0.045, bulb)
+    }
+    if (stage >= 2 && !has("Spare Antenna")) {
+        // Turbo and up: a second, short whip.
+        line([[X(0.14), head + s * 0.02], [X(0.2), head - s * 0.07]], C.limb, s * 0.025)
+        dot(X(0.2), head - s * 0.075, s * 0.025, C.blue)
+    }
+    if (has("Spare Antenna")) {
+        line([[X(-0.14), head + s * 0.02], [X(-0.24), head - s * 0.12]], C.limb, s * 0.03)
+        glow(X(-0.245), head - s * 0.13, s * 0.12, C.blue, 0.5)
+        dot(X(-0.245), head - s * 0.13, s * 0.035, C.blue)
+    }
+
+    if (has("Studio Headphones")) {
+        arc(gx, head + s * 0.2, s * 0.3, Math.PI * 1.1, Math.PI * 1.9, C.violet, s * 0.035)
+        box(X(-0.31), head + s * 0.1, s * 0.1, s * 0.17, s * 0.045, C.violet)
+        box(X(0.21), head + s * 0.1, s * 0.1, s * 0.17, s * 0.045, C.violet)
+        dot(X(-0.26), head + s * 0.185, s * 0.02, C.pink)
+        dot(X(0.26), head + s * 0.185, s * 0.02, C.pink)
+    }
+    if (has("Tiny Hard Hat")) {
+        c.beginPath(); c.arc(gx, head + s * 0.02, s * 0.2, Math.PI, Math.PI * 2, false); c.closePath()
+        c.fillStyle = C.amber; c.fill()
+        box(X(-0.28), head - s * 0.005, s * 0.56, s * 0.05, s * 0.025, C.amber)
+        line([[gx, head - s * 0.17], [gx, head - s * 0.01]], "#E59A3F", s * 0.03)
+        box(X(-0.06), head - s * 0.1, s * 0.12, s * 0.07, s * 0.02, C.pack)
+        glow(gx, head - s * 0.065, s * 0.12, "#FFF2C4", 0.55)
+        dot(gx, head - s * 0.065, s * 0.025, "#FFF8DD")
+    }
+    if (has("Tiny Crown")) {
+        var rim = head + s * 0.01
+        poly([[X(-0.15), rim], [X(-0.15), rim - s * 0.12], [X(-0.075), rim - s * 0.05], [X(0), rim - s * 0.15],
+              [X(0.075), rim - s * 0.05], [X(0.15), rim - s * 0.12], [X(0.15), rim]], C.gold)
+        dot(gx, rim - s * 0.05, s * 0.022, C.pink)
+        dot(X(-0.1), rim - s * 0.035, s * 0.016, C.blue)
+        dot(X(0.1), rim - s * 0.035, s * 0.016, C.green)
+    }
+    if (has("Wizard Hat")) {
+        poly([[X(-0.2), head + s * 0.03], [X(0.06), head - s * 0.42], [X(0.2), head + s * 0.03]], C.violet)
+        box(X(-0.29), head, s * 0.58, s * 0.055, s * 0.027, "#6952B3")
+        dot(X(-0.02), head - s * 0.12, s * 0.018, C.gold)
+        dot(X(0.05), head - s * 0.24, s * 0.014, C.gold)
+        dot(X(0.08), head - s * 0.06, s * 0.012, C.gold)
+    }
+    if (has("Halo") || has("Second Halo")) {
+        var halo = head - s * 0.24
+        glow(gx, halo, s * 0.24, C.gold, 0.18)
+        oval(gx, halo, s * 0.2, s * 0.045, null, C.gold, s * 0.025)
+        if (has("Second Halo")) oval(gx, halo - s * 0.07, s * 0.26, s * 0.055, null, rgba(C.gold, 0.7), s * 0.018)
+    }
+
+    // In its hand.
+    if (has("Night Lantern")) {
+        line([[right[0], right[1]], [right[0], right[1] + s * 0.05]], "#8592AE", s * 0.012)
+        glow(right[0], right[1] + s * 0.12, s * 0.2, C.amber, 0.45)
+        box(right[0] - s * 0.05, right[1] + s * 0.05, s * 0.1, s * 0.13, s * 0.025, "#FFE3A3", "#8592AE", s * 0.014)
+        box(right[0] - s * 0.055, right[1] + s * 0.04, s * 0.11, s * 0.02, s * 0.01, "#8592AE")
+    }
+    if (has("Trusty Wrench")) {
+        line([[right[0] - s * 0.02, right[1] + s * 0.06], [right[0] + s * 0.06, right[1] - s * 0.18]], C.steel, s * 0.035)
+        arc(right[0] + s * 0.07, right[1] - s * 0.21, s * 0.045, 0.3 * Math.PI, 1.6 * Math.PI, C.steel, s * 0.03)
+    }
+    // The Investigator's: a handle up from the hand and a round lens, catching the light.
+    if (has("Magnifying Glass")) {
+        line([[right[0] - s * 0.01, right[1] + s * 0.04], [right[0] + s * 0.05, right[1] - s * 0.08]], "#8B5E34", s * 0.035)
+        var lx = right[0] + s * 0.09, ly = right[1] - s * 0.16
+        oval(lx, ly, s * 0.075, s * 0.075, "rgba(191, 230, 255, 0.35)", C.steel, s * 0.022)
+        oval(lx - s * 0.025, ly - s * 0.025, s * 0.018, s * 0.012, "rgba(255, 255, 255, 0.7)")
+    }
+    c.lineCap = "butt"
+}
+return { draw: draw };
+})();
+"""##
+
+    /// Linux/kde/ui/ShareCard.js, for the browser
+    static let share = ##"""
+// Made by scripts/embed-web.sh from Linux/kde/ui/ShareCard.js, which the KDE app draws with too.
+var Share = (function (Campus, Figure) {
+"use strict";
+
+// A share card (`GET /share/card`, App/Share.swift) painted on a canvas: the KDE app's Share sheet draws its
+// preview and the saved picture with it, and the web viewer the same (scripts/embed-web.sh). The card is laid
+// out at half its pixel size (800 by 450 for a wide one) and drawn at `scale` 2, so the Machine Room's labels
+// keep the size they have on the page. Everything drawn comes from the card: it holds plain text only.
+
+var C = { ink: "#E8EDF7", muted: "#93A0BA", faint: "#6C7A94", violet: "#9675FF", blue: "#48B8FF", green: "#42D6A4",
+          amber: "#FFB45C", red: "#FF6378", teal: "#22D3EE", line: "rgba(232,237,247,0.10)", box: "rgba(255,255,255,0.04)" }
+var font = "Inter, 'Noto Sans', sans-serif"
+
+// The card's size in layout points: half its pixels.
+function logical(card) { return { width: (card.width || 1600) / 2, height: (card.height || 900) / 2 } }
+
+function f(c, size, weight) { c.font = (weight || "normal") + " " + Math.round(size) + "px " + font }
+
+function rounded(c, x, y, w, h, r) {
+    c.beginPath()
+    c.moveTo(x + r, y)
+    c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r)
+    c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r)
+    c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r)
+    c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r)
+    c.closePath()
+}
+
+// A grade's mark, as on the app's cards: a dot measured, a ring averaged, blue for timed and calculated, a
+// square declared, a dotted violet ring inferred.
+function mark(c, grade, x, y, r) {
+    c.save()
+    c.setLineDash([])
+    c.lineWidth = 1.6
+    if (grade === "measured" || grade === "timed") {
+        c.fillStyle = grade === "timed" ? C.blue : C.ink
+        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill()
+    } else if (grade === "averaged" || grade === "calculated") {
+        c.strokeStyle = grade === "calculated" ? C.blue : C.ink
+        c.beginPath(); c.arc(x, y, r - 0.8, 0, Math.PI * 2); c.stroke()
+    } else if (grade === "declared") {
+        c.fillStyle = C.ink; c.fillRect(x - r + 0.5, y - r + 0.5, r * 2 - 1, r * 2 - 1)
+    } else if (grade === "inferred") {
+        c.strokeStyle = C.violet; c.setLineDash([1.5, 1.8])
+        c.beginPath(); c.arc(x, y, r - 0.8, 0, Math.PI * 2); c.stroke()
+    }
+    c.restore()
+}
+
+var gradeWords = { measured: "measured", timed: "timed", averaged: "averaged", calculated: "calculated", declared: "you said", inferred: "inferred" }
+
+// Text cut to fit `width`, with an ellipsis.
+function fit(c, text, width) {
+    text = String(text || "")
+    if (c.measureText(text).width <= width) return text
+    while (text.length > 1 && c.measureText(text + "…").width > width) text = text.slice(0, -1)
+    return text + "…"
+}
+
+function text(c, value, x, y, color, size, weight, width, align) {
+    f(c, size, weight)
+    c.fillStyle = color
+    c.textAlign = align || "left"
+    c.textBaseline = "alphabetic"
+    var shown = width ? fit(c, value, width) : String(value)
+    c.fillText(shown, x, y)
+    return c.measureText(shown).width
+}
+
+// The frame every card shares: the lit background, the brand and title, the footer with the day and the legend.
+function frame(c, card, W, H, pad) {
+    var light = c.createRadialGradient(W * 0.7, H * 0.2, 0, W * 0.7, H * 0.2, W * 0.9)
+    light.addColorStop(0, "#1B2440"); light.addColorStop(0.55, "#11172A"); light.addColorStop(1, "#0C111D")
+    c.fillStyle = light; c.fillRect(0, 0, W, H)
+    var markGrad = c.createLinearGradient(pad, pad, pad + 14, pad + 14)
+    markGrad.addColorStop(0, C.violet); markGrad.addColorStop(1, C.blue)
+    c.fillStyle = markGrad; rounded(c, pad, pad, 14, 14, 4); c.fill()
+    text(c, "Tokenmeter · " + card.title, pad + 22, pad + 12, C.ink, 13, "bold", W * 0.6)
+
+    var footH = 30
+    c.fillStyle = "rgba(10,14,24,0.8)"; c.fillRect(0, H - footH, W, footH)
+    c.fillStyle = C.line; c.fillRect(0, H - footH, W, 1)
+    var left = [card.footer, card.span !== card.footer ? card.span : "", card.date].filter(function (s) { return s }).join(" · ")
+    var legendW = 0, marks = card.marks || []
+    f(c, 10.5)
+    for (var i = 0; i < marks.length; i++) legendW += c.measureText(gradeWords[marks[i]] || marks[i]).width + 22
+    text(c, left, pad, H - 11, C.faint, 10.5, "normal", W - pad * 2 - legendW - 12)
+    var x = W - pad
+    for (var j = marks.length - 1; j >= 0; j--) {
+        f(c, 10.5)
+        var word = gradeWords[marks[j]] || marks[j], w = c.measureText(word).width
+        x -= w
+        text(c, word, x, H - 11, C.faint, 10.5)
+        mark(c, marks[j], x - 8, H - 14.5, 3.6)
+        x -= 22
+    }
+    return { top: pad + 26, bottom: H - footH - pad * 0.6 }
+}
+
+// A row of chips ("RTX 4090 · 24 GB", "llama.cpp b6120"); returns the height used.
+function chips(c, list, x, y, width) {
+    var cx = x, cy = y, h = 22
+    for (var i = 0; i < (list || []).length; i++) {
+        f(c, 11.5)
+        var label = fit(c, list[i], width - 20), w = c.measureText(label).width + 20
+        if (cx + w > x + width && cx > x) { cx = x; cy += h + 6 }
+        c.fillStyle = C.box; rounded(c, cx, cy, w, h, 11); c.fill()
+        c.strokeStyle = "rgba(255,255,255,0.10)"; c.lineWidth = 1; c.stroke()
+        text(c, label, cx + 10, cy + 15, C.ink, 11.5)
+        cx += w + 6
+    }
+    return list && list.length ? cy - y + h : 0
+}
+
+// A figure as `value unit •`, returns its width.
+function valueWithMark(c, figure, x, y, size, align) {
+    f(c, size, "bold")
+    var vw = c.measureText(figure.value).width
+    f(c, size * 0.5)
+    var uw = figure.unit ? c.measureText(" " + figure.unit).width : 0
+    var mw = figure.grade ? size * 0.4 + 6 : 0
+    var total = vw + uw + mw
+    var left = align === "right" ? x - total : x
+    text(c, figure.value, left, y, C.ink, size, "bold")
+    if (figure.unit) text(c, " " + figure.unit, left + vw, y, C.muted, size * 0.5)
+    if (figure.grade) mark(c, figure.grade, left + vw + uw + 4 + size * 0.2, y - size * 0.32, Math.max(3, size * 0.14))
+    return total
+}
+
+// The tiles in rows of at most `perRow` (all in one row when it is left out); returns the height used.
+function tiles(c, list, x, y, width, height, perRow) {
+    if (!list || !list.length) return 0
+    var gap = 10, per = Math.min(list.length, perRow || list.length), rowsUsed = Math.ceil(list.length / per)
+    var w = (width - gap * (per - 1)) / per
+    for (var i = 0; i < list.length; i++) {
+        var tx = x + (i % per) * (w + gap), ty = y + Math.floor(i / per) * (height + gap)
+        tile(c, list[i], tx, ty, w, height)
+    }
+    return rowsUsed * height + (rowsUsed - 1) * gap
+}
+
+function tile(c, item, tx, y, w, height) {
+    var list = [item], i = 0
+    {
+        c.fillStyle = C.box; rounded(c, tx, y, w, height, 10); c.fill()
+        c.strokeStyle = "rgba(255,255,255,0.08)"; c.lineWidth = 1; c.stroke()
+        text(c, String(list[i].label).toUpperCase(), tx + 12, y + 20, C.muted, 9.5, "bold", w - 24)
+        // A short tile has no room for its detail line under the value.
+        var roomy = height >= 70
+        valueWithMark(c, list[i], tx + 12, roomy ? y + 30 + (height - 48) * 0.5 : y + height - 12, Math.min(26, height * 0.34))
+        if (list[i].detail && roomy) text(c, list[i].detail, tx + 12, y + height - 12, C.faint, 10.5, "normal", w - 24)
+    }
+}
+
+// Gizmo's card: its tiles on the left, Gizmo itself on the right (below them on a tall card).
+function gizmo(c, answer, W, H, pad, area, clock) {
+    var card = answer.card, wide = W > H * 1.2, y = area.top + 10
+    var figureW = wide ? (W - pad * 2) * 0.34 : 0, colW = W - pad * 2 - figureW - (wide ? 20 : 0)
+    text(c, card.subject, pad, y + 22, C.ink, 22, "bold", colW); y += 32
+    y += chips(c, card.chips, pad, y, colW) + 14
+    var lines = card.lines || []
+    for (var i = 0; i < lines.length; i++) { text(c, lines[i], pad, y + 14, C.muted, 13, "normal", colW); y += 22 }
+    var list = card.tiles || [], tileH = Math.min(96, (area.bottom - y) / (list.length > 2 ? 2.4 : 1.3))
+    y += tiles(c, list, pad, y + 6, colW, tileH, list.length > 2 && colW < 600 ? 2 : list.length) + 16
+    var o = answer.gizmo
+    if (!o) return
+    var size, gx, gy
+    // A hat stands above the head, so Gizmo is drawn a little shorter than the room it has.
+    if (wide) { size = Math.min((area.bottom - area.top) * 0.74, figureW * 0.95); gx = W - pad - figureW / 2; gy = area.bottom - 18 }
+    else { size = Math.min((area.bottom - y) * 0.74, (W - pad * 2) * 0.5); gx = W / 2; gy = area.bottom - 12 }
+    if (size < 40) return
+    var glow = c.createRadialGradient(gx, gy - size * 0.5, 0, gx, gy - size * 0.5, size * 0.75)
+    glow.addColorStop(0, "rgba(150,117,255,0.22)"); glow.addColorStop(1, "rgba(150,117,255,0)")
+    c.fillStyle = glow; c.fillRect(gx - size, gy - size * 1.3, size * 2, size * 1.4)
+    Figure.draw(c, gx, gy, size, { stage: o.stage || 0, mood: o.mood || "content", wear: o.wear || [], clock: clock || 0, still: !clock })
+}
+
+// Label on the left, value and its mark on the right, one line each.
+function rows(c, list, x, y, width, lineH) {
+    for (var i = 0; i < (list || []).length; i++) {
+        var ry = y + i * lineH + lineH * 0.7
+        text(c, list[i].label, x, ry, C.muted, 13, "normal", width * 0.6)
+        valueWithMark(c, list[i], x + width, ry, 14, "right")
+    }
+    return (list || []).length * lineH
+}
+
+// Bars on a shared scale: a panel's title, then a row per item.
+function panels(c, list, x, y, width, columns) {
+    if (!list || !list.length) return 0
+    columns = Math.max(1, columns || 1)
+    var gap = 22, colW = (width - gap * (columns - 1)) / columns, lineH = 19, used = 0, rowY = y, tallest = 0
+    for (var i = 0; i < list.length; i++) {
+        var col = i % columns, px = x + col * (colW + gap)
+        if (col === 0 && i > 0) { rowY += tallest + 12; tallest = 0 }
+        var p = list[i], py = rowY
+        text(c, String(p.title).toUpperCase(), px, py + 11, C.muted, 9.5, "bold", colW)
+        for (var r = 0; r < p.rows.length; r++) {
+            var row = p.rows[r], ly = py + 18 + r * lineH + 12, labelW = colW * 0.36, valueW = 50
+            text(c, row.label, px, ly, C.ink, 11.5, "normal", labelW - 6)
+            if (typeof row.fraction === "number") {
+                var bx = px + labelW, bw = colW - labelW - valueW - 6
+                c.fillStyle = "rgba(255,255,255,0.08)"; rounded(c, bx, ly - 7, bw, 6, 3); c.fill()
+                c.fillStyle = C.violet; rounded(c, bx, ly - 7, Math.max(6, bw * Math.max(0, Math.min(1, row.fraction))), 6, 3); c.fill()
+                text(c, row.value || "", px + colW, ly, C.ink, 11.5, "normal", valueW, "right")
+            } else {
+                text(c, row.note || row.value || "", px + labelW, ly, C.faint, 11.5, "normal", colW - labelW)
+            }
+        }
+        tallest = Math.max(tallest, 18 + p.rows.length * lineH + 4)
+        used = rowY + tallest - y
+    }
+    return used
+}
+
+// A line (a speed by day) or bars (tokens by day) filling the box.
+function series(c, s, x, y, width, height) {
+    if (!s || !s.points || s.points.length < 2) return 0
+    text(c, s.label, x, y + 12, C.muted, 11)
+    var top = y + 20, h = height - 20, pts = s.points, most = Math.max.apply(null, pts), least = Math.min.apply(null, pts)
+    if (s.style === "bars") {
+        var n = pts.length, gap = Math.max(2, width / n * 0.22), bw = (width - gap * (n - 1)) / n
+        for (var i = 0; i < n; i++) {
+            var bh = most > 0 ? Math.max(2, h * pts[i] / most) : 2
+            c.fillStyle = s.highlight === i ? C.violet : "rgba(150,117,255,0.55)"
+            rounded(c, x + i * (bw + gap), top + h - bh, bw, bh, Math.min(3, bw / 2)); c.fill()
+        }
+        return height
+    }
+    var low = least - (most - least) * 0.25, span = Math.max(1e-9, most - low)
+    function px(i) { return x + i * width / (pts.length - 1) }
+    function py(v) { return top + h - (v - low) / span * h * 0.9 }
+    var fill = c.createLinearGradient(0, top, 0, top + h)
+    fill.addColorStop(0, "rgba(150,117,255,0.45)"); fill.addColorStop(1, "rgba(150,117,255,0)")
+    c.beginPath(); c.moveTo(px(0), top + h)
+    for (var j = 0; j < pts.length; j++) c.lineTo(px(j), py(pts[j]))
+    c.lineTo(px(pts.length - 1), top + h); c.closePath(); c.fillStyle = fill; c.fill()
+    c.beginPath()
+    for (var k = 0; k < pts.length; k++) { if (k === 0) c.moveTo(px(k), py(pts[k])); else c.lineTo(px(k), py(pts[k])) }
+    c.strokeStyle = C.violet; c.lineWidth = 2; c.setLineDash([]); c.stroke()
+    return height
+}
+
+function table(c, t, x, y, width) {
+    if (!t || !t.rows || !t.rows.length) return 0
+    var n = t.columns.length, colW = width / n, lineH = 20
+    for (var r = 0; r < t.rows.length; r++) {
+        var ry = y + r * lineH + 14
+        for (var i = 0; i < n; i++) {
+            var last = i === n - 1
+            text(c, t.rows[r][i] || "", last ? x + width : x + i * colW, ry, i === 0 ? C.ink : C.muted, 12, "normal", colW - 8, last ? "right" : "left")
+        }
+    }
+    return t.rows.length * lineH
+}
+
+// The Machine Room: the figures across the top, the campus in the rest.
+function room(c, card, scene, W, H, pad, area, clock) {
+    var x = W - pad, figs = card.figures || []
+    for (var i = figs.length - 1; i >= 0; i--) {
+        f(c, 11.5)
+        var label = " " + figs[i].label, lw = c.measureText(label).width
+        x -= lw
+        text(c, label, x, pad + 12, C.muted, 11.5)
+        x -= valueWithMark(c, figs[i], x, pad + 12, 12.5, "right") + 14
+    }
+    if (!scene || !scene.reach) { text(c, "Nothing to draw yet.", pad, area.top + 30, C.faint, 13); return }
+    var w = W - pad * 2, h = area.bottom - area.top
+    c.save()
+    c.translate(pad, area.top)
+    c.beginPath(); c.rect(0, 0, w, h); c.clip()
+    // The parts the card leaves out (parcels of tool calls) are drawn as none.
+    scene = Object.assign({ links: [], couriers: [], buildings: [], plots: [] }, scene)
+    var view = Campus.projection(scene, w, h, 8)
+    Campus.paint(c, scene, view, clock || 0, "", "", {}, undefined, "scene")
+    Campus.paint(c, scene, view, 0, "", "", {}, undefined, "writing", [])
+    c.restore()
+}
+
+// Paints `answer` ({ card, scene }) at `scale` (2 for the saved picture), `clock` moving the room's parts.
+function paint(c, answer, scale, clock) {
+    var card = answer && answer.card
+    if (!card) return
+    var size = logical(card), W = size.width, H = size.height, pad = 22
+    c.save()
+    c.setTransform(scale, 0, 0, scale, 0, 0)
+    var area = frame(c, card, W, H, pad)
+    if (card.kind === "room") { room(c, card, answer.scene, W, H, pad, area, clock); c.restore(); return }
+    if (card.kind === "gizmo") { gizmo(c, answer, W, H, pad, area, clock); c.restore(); return }
+
+    var wide = W > H * 1.2, y = area.top + 10, colW = wide ? (W - pad * 2) * 0.52 : W - pad * 2, rightX = pad + colW + 26
+    var rightW = W - pad - rightX
+    if (card.subject) { text(c, card.subject, pad, y + 20, C.ink, 20, "bold", colW); y += 30 }
+    y += chips(c, card.chips, pad, y, colW) + 12
+    if (card.headline) {
+        var hx = pad + valueWithMark(c, card.headline, pad, y + 54, 56)
+        // With nothing in the right column the label may run on across it.
+        var labelEnd = wide && (card.series || (card.panels || []).length || card.table) ? pad + colW : W - pad
+        text(c, " " + card.headline.label, hx, y + 54, C.muted, 15, "normal", labelEnd - hx)
+        y += 70
+    }
+    var lines = card.lines || []
+    for (var i = 0; i < lines.length; i++) { text(c, lines[i], pad, y + 16, i === 0 && !card.headline ? C.ink : C.muted, 15, i === 0 ? "bold" : "normal", W - pad * 2); y += 24 }
+
+    // What's left: a wide card puts the chart, bars and table on the right; a square or tall one stacks them.
+    var bottom = area.bottom
+    if (card.tiles && card.tiles.length) {
+        var tilesW = wide && (card.series || card.panels.length || card.table) ? colW : W - pad * 2
+        var perRow = Math.max(2, Math.floor(tilesW / 130)), tileRows = Math.ceil(card.tiles.length / perRow)
+        // Room below for the figures' rows, when they go under the tiles.
+        var below = (card.figures || []).length * 24 + 10
+        var tileH = Math.max(50, Math.min(88, (bottom - y - below) / tileRows - 10))
+        y += tiles(c, card.tiles, pad, y, tilesW, tileH, perRow) + 14
+    }
+    var ry = wide ? area.top + 10 : y
+    var sideX = wide ? rightX : pad, sideW = wide ? rightW : W - pad * 2
+    if (card.series && !wide) { y += series(c, card.series, pad, y, W - pad * 2, Math.min(110, (bottom - y) * 0.5)) + 12; ry = y }
+    else if (card.series) ry += series(c, card.series, sideX, ry, sideW, Math.min(120, (bottom - ry) * 0.5)) + 14
+    if (card.panels && card.panels.length) {
+        var used = panels(c, card.panels, wide ? sideX : pad, wide ? ry : y, wide ? sideW : W - pad * 2, card.kind === "performance" ? 2 : 1)
+        if (wide) ry += used + 12; else y += used + 12
+    }
+    if (card.table) {
+        var tu = table(c, card.table, wide ? sideX : pad, wide ? ry : y, wide ? sideW : W - pad * 2)
+        if (wide) ry += tu + 12; else y += tu + 12
+    }
+    var figs = card.figures || []
+    if (figs.length) rows(c, figs, pad, wide ? Math.max(y, bottom - figs.length * 24 - 4) : y, colW, 24)
+    // A card with nothing measured says so rather than showing an empty frame.
+    if (!card.headline && !figs.length && !(card.tiles || []).length && !card.series && !(card.panels || []).length && !card.table && !lines.length)
+        text(c, "Nothing measured " + (card.span ? card.span.charAt(0).toLowerCase() + card.span.slice(1) : "") + " yet.", pad, y + 30, C.faint, 15)
+    c.restore()
+}
+return { logical: logical, paint: paint };
+})(Campus, Figure);
 """##
 }

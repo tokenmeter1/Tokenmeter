@@ -18,6 +18,11 @@ Item {
     property bool active: false
 
     property var settings: ({})
+    // The window's own version (app/AppVersion.js), shown beside the service's: they differ while a window is
+    // left open over an update, or when only the service was updated.
+    property string windowVersion: ""
+    readonly property string serviceVersion: settings.version || updates.version || ""
+    readonly property bool versionsDiffer: windowVersion !== "" && serviceVersion !== "" && windowVersion !== serviceVersion
     // Welcome (`GET /setup`), for its switch.
     property var setup: null
     property var proxies: []
@@ -378,6 +383,7 @@ Item {
             part: "updates"
             note: "These three settings are the mesh's: changed here, they reach every machine, and with Install It each machine installs a later version when it finds one. Besides where you say, a machine always asks the others of the mesh, so one without a way out gets its update from one that has it. Your own builds and downloaded service packages go in " + (page.updates.folder || "~/.tokenmeter/updates")
                   + ". Updating replaces the service; this window is updated with its own download."
+            Line { label: "This Window"; value: page.windowVersion ? "Version " + page.windowVersion : "—" }
             RowLayout {
                 width: parent.width
                 spacing: 10
@@ -385,7 +391,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 2
                     Label {
-                        text: page.updates.version ? "Tokenmeter " + page.updates.version + (page.updateState === "current" ? " is the latest version known" : "") : "Asking the service…"
+                        text: page.updates.version ? "Service " + page.updates.version + (page.updateState === "current" ? " is the latest version known" : "") : "Asking the service…"
                     }
                     Label {
                         width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
@@ -870,7 +876,13 @@ Item {
             also: ["footprint"]
             part: "about"
             note: "Tokenmeter is independent of the projects whose servers it watches, and everything it counts stays on this computer."
-            Line { label: "Tokenmeter"; value: page.settings.version ? "Version " + page.settings.version : "for Linux" }
+            Line { label: "Window"; value: page.windowVersion ? "Version " + page.windowVersion : "—" }
+            Line { label: "Service"; value: page.serviceVersion ? "Version " + page.serviceVersion : "not answering" }
+            Label {
+                visible: page.versionsDiffer
+                width: parent.width; wrapMode: Text.Wrap; color: page.tones.amber
+                text: "The window and the service run different versions. Close Tokenmeter and open it again, or click the version at the bottom left, to open the installed window."
+            }
             // What the service itself costs this machine, so a leak or a busy loop shows here first.
             Line {
                 visible: !!page.settings.footprint
