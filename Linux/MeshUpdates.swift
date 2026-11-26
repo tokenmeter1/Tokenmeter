@@ -388,7 +388,12 @@ final class UpdateStore {
         problem = ""
         var offers: [Updates.Offer] = []
         let platform = ServicePackage.platform
+        // What was looked at, to say so when a person asked and nothing later turned up.
+        var folderFiles: [String]?
+        var asked = 0, answered = 0
+        var release: String?
         if settings.source.folder || install {
+            folderFiles = MeshInstall.files(in: MeshInstall.updatesFolder)
             for folder in [MeshInstall.updatesFolder, Self.keptFolder] {
                 for name in MeshInstall.files(in: folder) {
                     guard let parsed = ServicePackage.parse(fileName: name), parsed.platform == platform else { continue }
@@ -400,12 +405,25 @@ final class UpdateStore {
         let mesh = MeshStore.shared
         let others = mesh.others
         for member in others.filter({ mesh.state.keys[$0.id] == first }) + others.filter({ mesh.state.keys[$0.id] != first }) {
-            guard let key = mesh.state.keys[member.id], let answer = await ask(member), !answer.version.isEmpty else { continue }
+            guard let key = mesh.state.keys[member.id] else { continue }
+            asked += 1
+            guard let answer = await ask(member) else { continue }
+            answered += 1
+            guard !answer.version.isEmpty else { continue }
             sums[answer.version + "|" + key] = answer.sha256
             offers.append(Updates.Offer(version: answer.version, origin: .member(address: key, name: member.name)))
         }
-        if settings.source.releases, let release = await Self.latestRelease(), let offer = Updates.offer(from: release, platform: platform) {
-            offers.append(offer)
+        if settings.source.releases {
+            if let latest = await Self.latestRelease() {
+                if let offer = Updates.offer(from: latest, platform: platform) {
+                    offers.append(offer)
+                    release = latest.version
+                } else {
+                    release = ""
+                }
+            } else {
+                release = "?"
+            }
         }
         lastCheck = Date().timeIntervalSince1970
         let best = Updates.best(offers.filter { !refused.contains(key(of: $0)) }, current: StatusReport.appVersion)
@@ -420,7 +438,15 @@ final class UpdateStore {
         looking = false
         let install = install || installAfterLook
         installAfterLook = false
-        guard let best else { return }
+        guard let best else {
+            // "Check Now" that found nothing says so, and where it looked; a look of its own or one a member asked
+            // for stays quiet.
+            if !auto, !install, first == nil, problem.isEmpty {
+                problem = Updates.nothingFound(current: StatusReport.appVersion, platform: platform, folder: MeshInstall.updatesFolderText,
+                                               folderFiles: folderFiles, asked: asked, answered: answered, release: release)
+            }
+            return
+        }
         // A version a person went back from isn't installed again by itself, nor because the mesh says so.
         let skipped = Prefs.defaults.string(forKey: Self.skipKey) == best.version
         if install, skipped {

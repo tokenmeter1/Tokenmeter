@@ -67,6 +67,23 @@ extension Tests {
         equal(Updates.standing(of: "0.8.1", against: "0.8.1"), "current", "a member up to date")
         equal(Updates.standing(of: "0.9.0", against: "0.8.1"), "newer", "a member ahead")
 
+        func nothing(_ files: [String]?, asked: Int = 2, answered: Int = 2, release: String? = "?") -> String {
+            Updates.nothingFound(current: "0.8.53", platform: "macos-arm64", folder: "~/.tokenmeter/updates", folderFiles: files,
+                                 asked: asked, answered: answered, release: release)
+        }
+        expect(nothing([]).hasPrefix("Nothing later than 0.8.53") && nothing([]).contains("~/.tokenmeter/updates is empty"), "Check Now with an empty folder says so")
+        expect(nothing(["tokenmeter-service-0.8.53-linux-x86_64.tar.gz"]).contains("no service package for macos-arm64 (one is for other systems)"), "only another system's package")
+        expect(nothing(["Tokenmeter-0.8.53.dmg"]).contains("Tokenmeter-0.8.53.dmg isn't a service package"), "a DMG in the folder is named as not a service package")
+        expect(nothing(["tokenmeter-service-0.8.50-macos-arm64.tar.gz", "tokenmeter-service-0.8.50-macos-arm64.tar.gz.sha256"]).contains("holds 0.8.50 at the latest"), "an earlier package, checksum files not counted")
+        expect(nothing(nil, release: nil).contains("wasn't looked in") && nothing(nil, release: nil).contains("releases weren't looked in"), "places not looked in")
+        expect(nothing([], asked: 0).contains("no other machine is in the mesh"), "alone")
+        expect(nothing([], asked: 2, answered: 0).contains("none of the 2 other machines answered"), "nobody answered")
+        expect(nothing([], release: "0.8.40").contains("latest release is 0.8.40") && nothing([]).contains("couldn't be read"), "the releases")
+
+        equal(AppVersions.label(app: "0.8.1", service: "0.8.53"), "App 0.8.1 · Service 0.8.53", "the sidebar names both when they differ")
+        expect(AppVersions.explanation(app: "0.8.1", service: "0.8.53").contains("Install Tokenmeter.app 0.8.53"), "a later service: install the app")
+        expect(AppVersions.explanation(app: "0.8.53", service: "0.8.1").contains("Restart the service"), "an earlier service: restart it")
+
         let sync = try? JSONDecoder().decode(MeshSync.self, from: Data(#"{"members": [], "requests": [], "reach": {}}"#.utf8))
         expect(sync != nil && sync?.settings == nil, "the lists of a Tokenmeter from before updates still read")
     }

@@ -237,6 +237,10 @@ final class ServiceClient: ObservableObject {
     @Published private(set) var failing = false
     /// When the service last answered.
     @Published private(set) var lastAnswer: Date?
+    /// The version of the service that answers, asked once a minute: an update through the mesh replaces the
+    /// service and not Tokenmeter.app, so it can be later than the app's own (`StatusReport.appVersion`).
+    @Published private(set) var serviceVersion: String?
+    private var versionAsked = Date.distantPast
     /// How many times each part was taken, for the footprint and the checks.
     private(set) var taken: [String: Int] = [:]
 
@@ -307,6 +311,13 @@ final class ServiceClient: ObservableObject {
         guard let response = answer.1 as? HTTPURLResponse else { return false }
         connected = true
         lastAnswer = Date()
+        if Date().timeIntervalSince(versionAsked) > 60 {
+            versionAsked = Date()
+            Task {
+                let version = await Task.detached { ServiceLink.serviceVersion() }.value
+                if let version, !version.isEmpty, version != self.serviceVersion { self.serviceVersion = version }
+            }
+        }
         if response.statusCode == 204 { return true }
         guard response.statusCode == 200 else { return false }
         apply(answer.0, parts: parts)
@@ -393,5 +404,15 @@ extension ServiceMirror {
                   let answer = ServiceLink.request("GET", path + name), answer.code == 200 else { continue }
             _ = part.adopt(answer.body)
         }
+    }
+}
+
+extension ServiceLink {
+    /// The version of the Tokenmeter service answering on this machine, or nil when none does.
+    static func serviceVersion() -> String? {
+        guard let answer = request("GET", "/status?watch=0", timeout: 0.5), answer.code == 200,
+              let object = try? JSONSerialization.jsonObject(with: answer.body) as? [String: Any],
+              object["app"] as? String == "Tokenmeter" else { return nil }
+        return object["version"] as? String ?? ""
     }
 }

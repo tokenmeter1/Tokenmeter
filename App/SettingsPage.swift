@@ -202,6 +202,11 @@ struct GeneralSettings: View {
                 .disabled(MacService.installedVersion == nil || FileManager.default.fileExists(atPath: MacService.systemPlist))
                 LabeledContent("Now", value: client.connected ? "Running" : "Not answering")
                 LabeledContent("Installed", value: MacService.installedVersion.map { $0.isEmpty ? "version unknown" : "version " + $0 } ?? "not installed")
+                if let installed = MacService.installedVersion, !installed.isEmpty, installed != StatusReport.appVersion {
+                    LabeledContent("This Window", value: "Tokenmeter.app version " + StatusReport.appVersion)
+                    Text(AppVersions.explanation(app: StatusReport.appVersion, service: installed))
+                        .font(.callout).foregroundStyle(Tone.amber)
+                }
                 Button("Restart the Service") {
                     Task.detached {
                         BackgroundService.restart()
