@@ -608,7 +608,7 @@ extension TokenmeterService {
                 guard let presence = GizmoPresence(rawValue: value) else { return .text("Presence is chatty, helpful, quiet or off.\n", code: 400) }
                 gizmo.setPresence(presence)
             case let action? where gizmo.guide(action, value): break
-            default: return .text("The action is open, close, seen, wear, preset, recalibrate, humor, notify, drill, reset, presence, mutePage, unmutePage, unmuteAll, snooze, unsnooze, dismiss, explained or tour.\n", code: 400)
+            default: return .text("The action is open, close, seen, wear, preset, recalibrate, humor, notify, drill, reset, presence, mutePage, unmutePage, unmuteAll, snooze, unsnooze, dismiss, explained, tour, tourSkip or ask.\n", code: 400)
             }
             return json(GizmoAnswer())
         }
@@ -631,6 +631,19 @@ extension TokenmeterService {
             }
             let notes = GizmoStore.shared.guideNotes(figure.page)
             return json(GizmoGuide.explain(id, notes: notes))
+        }
+        // Ask Gizmo: `{"page": "usage", "question": "..."}` starts an answer by a model on this machine's servers (only
+        // when switched on); GET says how it is going and gives the latest answer.
+        endpoint.route("POST", "/gizmo/ask") { request in
+            if let refusal = refusal(request) { return refusal }
+            let page = request.fields["page"] as? String ?? "monitor", question = request.fields["question"] as? String ?? ""
+            if let problem = GizmoAsker.shared.ask(page: page, question: question) { return .text(problem + "\n", code: 409) }
+            guard let latest = GizmoAsker.shared.latest else { return .text("Nothing asked.\n", code: 500) }
+            return json(latest)
+        }
+        endpoint.route("GET", "/gizmo/ask") { _ in
+            guard let latest = GizmoAsker.shared.latest else { return .text("Nothing asked yet.\n", code: 404) }
+            return json(latest)
         }
         // Every figure Gizmo explains (`?page=` for one page's), or those matching `?q=` ("where is first token").
         endpoint.route("GET", "/gizmo/glossary") { request in
@@ -1328,6 +1341,8 @@ extension TokenmeterService {
         /// Whether this page's tour was taken or turned down, and its stops (empty for a page without one).
         let toured: Bool
         let tour: [GizmoGuide.Stop]
+        /// Whether Ask Gizmo is on.
+        let ask: Bool
 
         struct Choice: Encodable { let id: String, title: String, detail: String }
 
@@ -1343,16 +1358,11 @@ extension TokenmeterService {
             notes = gizmo.guideNotes(id)
             badge = shown ? notes.count : 0
             stage = gizmo.ledger.stage
-            switch GizmoMood(today: gizmo.today.total, typical: gizmo.typicalDay) {
-            case .asleep, .bored: mood = notes.contains { $0.weight >= 3 } ? "concerned" : "bored"
-            case .content: mood = notes.contains { $0.weight >= 3 } ? "concerned" : "content"
-            case .busy: mood = notes.contains { $0.weight >= 3 } ? "concerned" : "busy"
-            case .concerned: mood = "concerned"
-            case .overwhelmed: mood = "overwhelmed"
-            }
+            mood = GizmoGuide.mood(day: GizmoMood(today: gizmo.today.total, typical: gizmo.typicalDay), notes: notes)
             wearing = gizmo.outfit.map(\.rawValue)
             toured = guide.toursDone.contains(id)
             tour = GizmoGuide.tour(id)
+            ask = guide.ask
         }
     }
 
@@ -1433,6 +1443,8 @@ extension TokenmeterService {
             let explained: Int
             let tourGuideFigures: Int
             let tourGuide: Bool
+            /// Ask Gizmo, off until switched on.
+            let ask: Bool
         }
 
         // The hero card.
@@ -1623,7 +1635,8 @@ extension TokenmeterService {
                 snoozed: gizmo.state.guide.snoozed(Date()),
                 explained: gizmo.state.guide.explained.count,
                 tourGuideFigures: GizmoGuide.tourGuideFigures,
-                tourGuide: gizmo.tourGuide)
+                tourGuide: gizmo.tourGuide,
+                ask: gizmo.state.guide.ask)
         }
     }
 }

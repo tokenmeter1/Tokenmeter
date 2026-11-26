@@ -15,6 +15,12 @@ import "Look"
 // A first visit offers the page's tour: three figures pointed at and explained in turn ("Take the Tour"), taken
 // once a page; the service counts its stops as explained, toward the Tour Guide title.
 //
+// Ask Gizmo (off until switched on in Settings): a question in your own words about the page, answered by a model
+// on this machine's servers from what he knows about the page (App/GizmoAsk.swift); read again every second and a
+// half only while the answer is being written.
+//
+// On an empty page (EmptyState's own Gizmo says what would fill it) he stays out of the corner.
+//
 // Explain mode (the ? key, Explain This Page in the palette, or a click on him with nothing to say): he stays in
 // his corner and says what the figure under the pointer is, from the glossary read once, with what his notes say
 // about it now, and the laser stays on it. Nothing runs while the pointer is still; a move is looked at once per
@@ -37,7 +43,13 @@ Item {
     property var note: null
     property int index: 0
     property string line: ""
-    readonly property bool talking: note !== null || line !== "" || explaining || touring
+    readonly property bool talking: note !== null || line !== "" || explaining || touring || asking || reply !== null
+
+    // Ask Gizmo: the question field showing, and the answer being written or written.
+    property bool asking: false
+    property var reply: null
+    // The page shows its empty card, which has a Gizmo of its own.
+    property bool emptyPage: false
 
     // The page's tour, and the stop showing.
     property bool touring: false
@@ -52,7 +64,7 @@ Item {
     property var told: ({})
 
     // Off keeps him off the pages, but ? still brings him to explain.
-    visible: standsHere && answer !== null && (answer.shown || explaining)
+    visible: standsHere && answer !== null && (answer.shown || explaining) && !emptyPage
     width: 60; height: 74
 
     function notesPath() { return backend.mock ? "/gizmo/notes/" + page : "/gizmo/notes?page=" + page }
@@ -63,6 +75,8 @@ Item {
         touring = false
         close()
         makeRoom()
+        emptyPage = false
+        emptyCheck.restart()
         if (!standsHere || !windowShown) return
         if (backend.mock) {
             backend.get(notesPath(), function (got) {
@@ -85,7 +99,7 @@ Item {
     // The count in Quiet and his mood follow the page while it stays open: one small read a minute.
     Timer {
         interval: 60000; repeat: true; running: dock.visible && dock.windowShown && !dock.talking
-        onTriggered: dock.backend.get(dock.notesPath(), function (got) { if (got) dock.answer = got })
+        onTriggered: { dock.lookEmpty(); dock.backend.get(dock.notesPath(), function (got) { if (got) dock.answer = got }) }
     }
 
     function say(found) {
@@ -100,13 +114,52 @@ Item {
         if (Qt.application.arguments.indexOf("--gizmo-point") >= 0 && found.figure) pointSoon.restart()
     }
     Timer { id: pointSoon; interval: 2500; onTriggered: if (dock.note && dock.note.figure) dock.pointAt(dock.note.figure) }
-    function close() { note = null; line = ""; laser.clear() }
+    function close() { note = null; line = ""; asking = false; reply = null; laser.clear() }
+
+    // MARK: Ask Gizmo
+
+    function ask(question) {
+        question = (question || "").trim()
+        if (question === "") return
+        asking = false
+        reply = { status: "working", question: question, text: "", model: "" }
+        backend.send("POST", "/gizmo/ask", { page: page, question: question }, function (error, got) {
+            if (error) { reply = { status: "failed", question: question, text: error, model: "" }; return }
+            reply = got
+            if (got && got.status === "working") readReply.restart()
+        })
+    }
+    Timer {
+        id: readReply
+        interval: 1500
+        onTriggered: dock.backend.get("/gizmo/ask", function (got) {
+            if (!got || dock.reply === null) return
+            dock.reply = got
+            if (got.status === "working") readReply.restart()
+        })
+    }
+
+    // An empty page's card (EmptyState with `big`) has its own Gizmo.
+    function lookEmpty() {
+        if (!area || area.currentIndex === undefined) { emptyPage = false; return }
+        function walk(item, depth) {
+            if (!item || !item.visible || depth > 14) return false
+            if (item.gizmoStands === true) return true
+            var kids = item.children || []
+            for (var i = 0; i < kids.length; i++) if (walk(kids[i], depth + 1)) return true
+            return false
+        }
+        emptyPage = walk(area.children[area.currentIndex], 0)
+    }
+    Timer { id: emptyCheck; interval: 1200; onTriggered: dock.lookEmpty() }
     // A click on him: his notes from the first, or Explain mode when there are none.
     function clicked() {
         if (explaining) { explain(false); return }
         if (talking) { close(); return }
         var notes = answer ? answer.notes : []
         if (notes.length > 0) say(notes[0])
+        // With Ask Gizmo on, the choices: ask, explain, or the tour.
+        else if (answer && answer.ask) line = "Nothing new on this page. Ask me about it, or press ? and point at anything."
         else explain(true)
     }
 
@@ -437,7 +490,12 @@ Item {
                 Layout.fillWidth: true; wrapMode: Text.Wrap
                 textFormat: Text.StyledText
                 color: bubble.ink; font.pixelSize: Look.px(13)
-                text: dock.touring && dock.stop < dock.tour.length
+                visible: !dock.asking
+                text: dock.reply !== null
+                      ? "<b>" + Format.escape(dock.reply.question) + "</b><br>"
+                        + (dock.reply.status === "working" ? "<i>Thinking it over" + (dock.reply.model ? " with " + Format.escape(dock.reply.model) : "") + "…</i>"
+                           : Format.escape(dock.reply.text) + (dock.reply.status === "done" && dock.reply.model ? "<br><i>" + Format.escape(dock.reply.model) + "'s words, from what I know about this page.</i>" : ""))
+                      : dock.touring && dock.stop < dock.tour.length
                       ? "<b>" + Format.escape(dock.tour[dock.stop].title) + "</b><br>" + Format.escape(dock.tour[dock.stop].text)
                       : dock.explaining
                       ? (dock.explained
@@ -446,6 +504,20 @@ Item {
                          : "Point at any figure on the page and I'll tell you what it is. Esc when you're done.")
                       : dock.note ? "<b>" + Format.escape(dock.note.text) + "</b>" + (dock.note.flourish ? " <i>" + Format.escape(dock.note.flourish) + "</i>" : "")
                       : Format.escape(dock.line)
+            }
+            TextField {
+                id: question
+                objectName: "gizmoQuestion"
+                Layout.fillWidth: true
+                visible: dock.asking
+                placeholderText: "Ask about this page…"
+                maximumLength: 300
+                font.pixelSize: Look.px(12)
+                color: bubble.ink
+                background: Rectangle { radius: 6; color: "#ffffff"; border.color: "#C5CCE0" }
+                onAccepted: dock.ask(text)
+                onVisibleChanged: if (visible) { text = ""; forceActiveFocus() }
+                Keys.onEscapePressed: dock.asking = false
             }
             Flow {
                 Layout.fillWidth: true
@@ -469,6 +541,19 @@ Item {
                     onClicked: dock.next()
                 }
                 Act {
+                    text: "Ask"
+                    primary: true
+                    visible: dock.asking
+                    onClicked: dock.ask(question.text)
+                }
+                Act {
+                    objectName: "gizmoAsk"
+                    text: dock.reply !== null ? "Ask Again" : "Ask…"
+                    visible: !dock.asking && !dock.touring && !dock.explaining && dock.answer !== null && dock.answer.ask === true
+                             && (dock.reply === null || dock.reply.status !== "working")
+                    onClicked: { dock.note = null; dock.line = ""; dock.reply = null; dock.asking = true }
+                }
+                Act {
                     objectName: "gizmoTourNext"
                     text: dock.stop + 1 < dock.tour.length ? "Next" : "Done"
                     primary: true
@@ -484,7 +569,7 @@ Item {
                     objectName: "gizmoTour"
                     text: "Take the Tour"
                     primary: true
-                    visible: !dock.touring && !dock.explaining && dock.tour.length > 0 && dock.answer !== null && !dock.answer.toured
+                    visible: !dock.touring && !dock.explaining && !dock.asking && dock.reply === null && dock.tour.length > 0 && dock.answer !== null && !dock.answer.toured
                              && (dock.note === null || dock.note.kind === "firstVisit")
                     onClicked: dock.startTour()
                 }
@@ -492,7 +577,7 @@ Item {
                     objectName: "gizmoExplain"
                     text: dock.explaining ? "Stop Explaining" : "Explain This Page"
                     primary: dock.explaining
-                    visible: !dock.touring && (dock.explaining || dock.note === null)
+                    visible: !dock.touring && !dock.asking && dock.reply === null && (dock.explaining || dock.note === null)
                     onClicked: dock.explain(!dock.explaining)
                 }
                 Act {

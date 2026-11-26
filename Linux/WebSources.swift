@@ -355,6 +355,10 @@ body.gizmo-explaining #main [data-figure] { cursor: help; }
 @media (max-width: 720px) {
   #gizmo { bottom: calc(70px + env(safe-area-inset-bottom)); right: 8px; }
 }
+/* A press and hold on a figure is Gizmo's (app.js), not the browser's menu or a text selection. */
+@media (hover: none) {
+  #main [data-figure] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
 """##
 
     /// web/app.js
@@ -2392,6 +2396,8 @@ document.addEventListener("click", (event) => {
 // and Chatty say a note worth knowing the first time this browser sees it, Quiet shows a count on him, Off keeps
 // him away. "Show Me" scrolls to the figure and points at it.
 //
+// On a phone: press and hold a figure and he explains just that one; swipe his bubble aside to close it.
+//
 // His bubble offers the page's tour (three figures pointed at and explained in turn), kept as taken in this browser.
 //
 // Explain mode (?, or Explain This Page in his bubble; Esc ends it): he says what the figure under the pointer is,
@@ -2652,6 +2658,19 @@ const gizmo = {
         const base = id.split(":")[0];
         return ((this.answer && this.answer.notes) || []).filter((n) => n.figure && n.figure.split(":")[0] === base).map((n) => n.text);
     },
+    // A figure held on a phone: explained on its own, without Explain mode.
+    async held(figure) {
+        if (!this.glossary) { try { this.glossary = await get("/gizmo/glossary"); } catch (e) { this.glossary = []; } }
+        const e = this.entry(figure.dataset.figure);
+        if (!e || this.explaining) return;
+        this.touring = false;
+        this.note = null;
+        const now = this.nowAbout(figure.dataset.figure);
+        this.line = `${e.title}: ${e.what}` + now.map((t) => ` Right now: ${t}`).join("");
+        if (navigator.vibrate) navigator.vibrate(15);
+        this.render();
+        this.laser(figure);
+    },
     look(target) {
         const figure = target && target.closest ? target.closest("#main [data-figure]") : null;
         if (figure === this.spotted) return;
@@ -2690,6 +2709,44 @@ new MutationObserver(() => {
         gizmo.laser(again);
     }
 }).observe(main, { childList: true });
+
+// Press and hold a figure (half a second, without moving) and Gizmo explains it; the tap that ends the hold does
+// nothing else, and the browser's own long-press menu stays away from figures.
+(() => {
+    let timer = null, start = null, fired = false;
+    const cancel = () => { clearTimeout(timer); timer = null; };
+    document.addEventListener("touchstart", (event) => {
+        fired = false;
+        const figure = gizmo.pages.includes(gizmo.page) && !drill.id && event.touches.length === 1 && event.target.closest("#main [data-figure]");
+        if (!figure || gizmo.explaining) return;
+        start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+        timer = setTimeout(() => { fired = true; timer = null; gizmo.held(figure); }, 500);
+    }, { passive: true });
+    document.addEventListener("touchmove", (event) => {
+        if (timer && start && Math.hypot(event.touches[0].clientX - start.x, event.touches[0].clientY - start.y) > 10) cancel();
+    }, { passive: true });
+    document.addEventListener("touchend", (event) => {
+        cancel();
+        if (fired) { event.preventDefault(); fired = false; }
+    });
+    document.addEventListener("contextmenu", (event) => { if (event.target.closest && event.target.closest("#main [data-figure]")) event.preventDefault(); });
+    // Swiping his bubble right (or down) closes it.
+    let swipe = null;
+    document.addEventListener("touchstart", (event) => {
+        swipe = event.target.closest && event.target.closest("#gizmo-bubble") && event.touches.length === 1
+            ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+    }, { passive: true });
+    document.addEventListener("touchend", (event) => {
+        if (!swipe || !event.changedTouches.length) return;
+        const dx = event.changedTouches[0].clientX - swipe.x, dy = event.changedTouches[0].clientY - swipe.y;
+        swipe = null;
+        if (dx > 60 || dy > 60) {
+            if (gizmo.explaining) gizmo.explain(false);
+            else if (gizmo.touring) gizmo.endTour(false);
+            else gizmo.close();
+        }
+    });
+})();
 """##
 
     /// web/manifest.webmanifest
@@ -4990,6 +5047,19 @@ function fit(c, text, width) {
     return text + "…"
 }
 
+// `value` broken into rows no wider than `width`, at most `most` of them, the last cut short with "…".
+function wrap(c, value, width, size, weight, most) {
+    f(c, size, weight)
+    var words = String(value || "").split(/\s+/), out = [], row = ""
+    for (var i = 0; i < words.length; i++) {
+        var next = row ? row + " " + words[i] : words[i]
+        if (row && c.measureText(next).width > width) { out.push(row); row = words[i] } else row = next
+    }
+    if (row) out.push(row)
+    if (out.length > most) { out = out.slice(0, most); out[most - 1] = out[most - 1] + "…" }
+    return out
+}
+
 function text(c, value, x, y, color, size, weight, width, align) {
     f(c, size, weight)
     c.fillStyle = color
@@ -5308,8 +5378,17 @@ function paint(c, answer, scale, clock) {
         text(c, " " + card.headline.label, hx, y + 54, C.muted, 15, "normal", labelEnd - hx)
         y += 70
     }
+    // The lines wrap, up to four rows each; a short card's first line is its title.
     var lines = card.lines || []
-    for (var i = 0; i < lines.length; i++) { text(c, lines[i], pad, y + 16, i === 0 && !card.headline ? C.ink : C.muted, 15, i === 0 ? "bold" : "normal", W - pad * 2); y += 24 }
+    for (var i = 0; i < lines.length; i++) {
+        var first = i === 0 && !card.headline && card.kind !== "doctor"
+        var rowsOf = wrap(c, lines[i], W - pad * 2, 15, first ? "bold" : "normal", 4)
+        for (var li = 0; li < rowsOf.length; li++) {
+            text(c, rowsOf[li], pad, y + 16, first ? C.ink : C.muted, 15, first ? "bold" : "normal", W - pad * 2)
+            y += 21
+        }
+        y += 6
+    }
 
     // What's left: a wide card puts the chart, bars and table on the right; a square or tall one stacks them.
     var bottom = area.bottom

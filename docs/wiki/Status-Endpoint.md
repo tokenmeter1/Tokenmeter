@@ -31,6 +31,8 @@ It listens on `http://127.0.0.1:7733`:
 | `POST /gizmo/guide` | A page opened (`{"page": "usage"}`): whether Gizmo stands there, what he wears, his notes, the note he pops up with if any, and the page's tour |
 | `GET /gizmo/notes?page=` | The same without opening the page: nothing pops up and nothing is remembered |
 | `GET /gizmo/explain?figure=` | What a figure is (`monitor.gpu`), and what Gizmo's notes say about it now; 404 for an unknown figure |
+| `POST /gizmo/ask` | Ask Gizmo about a page (`{"page": "usage", "question": "…"}`): starts the answer and returns it as `working`; 409 with the reason when Ask Gizmo is off, the question is empty, one is being answered or no model is running |
+| `GET /gizmo/ask` | The latest question and its answer (`working`, `done` or `failed`); 404 when nothing has been asked |
 | `GET /gizmo/glossary` | Every figure Gizmo explains; `?page=` for one page's, `?q=` for those matching words ("where is first token") |
 | `GET /setup`, `POST /setup` | The Welcome page: what Tokenmeter is for, its five steps (each under its part of the page), how many are done, whether its row is in the sidebar and Gizmo's line. `POST` `{"shown": false}` closes it, `{"shown": true}` brings it back |
 | `GET /palette?q=` | On Linux, the command palette's matches for what was typed: models, machines, actions, pages and settings, best first in each section |

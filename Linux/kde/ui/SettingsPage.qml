@@ -906,6 +906,14 @@ Item {
                 }
                 Button { text: "Unmute All"; onClicked: { page.tellGizmo("unmuteAll", ""); page.tellGizmo("unsnooze", "") } }
             }
+            // Ask Gizmo: questions about a page answered by a model on this machine's servers. Off until switched on.
+            CheckBox {
+                objectName: "gizmoAskSwitch"
+                visible: page.gizmo !== null && page.gizmo.settings.ask !== undefined
+                text: "Ask Gizmo: answer questions about a page with a model on this computer's servers"
+                checked: page.gizmo ? page.gizmo.settings.ask === true : false
+                onToggled: page.tellGizmo("ask", checked ? "on" : "off")
+            }
         }
 
         Section {

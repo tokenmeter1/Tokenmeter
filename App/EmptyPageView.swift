@@ -12,7 +12,13 @@ struct EmptyPageView: View {
     var body: some View {
         let state = EmptyPages.state(page, SetupChecklist.inputs(platform: .mac, startsAtLogin: false))
         ContentUnavailableView {
-            Label(state.title, systemImage: systemImage)
+            // Gizmo, idle with nothing to watch yet, standing still; the one in the corner steps aside meanwhile.
+            VStack(spacing: 8) {
+                GizmoAvatar(stage: 1, mood: .bored, still: true).frame(width: 64, height: 78)
+                Label(state.title, systemImage: systemImage)
+            }
+            .onAppear { GizmoDock.shared.emptyCards += 1 }
+            .onDisappear { GizmoDock.shared.emptyCards = max(0, GizmoDock.shared.emptyCards - 1) }
         } description: {
             Text(LocalizedStringKey(state.text))
         } actions: {

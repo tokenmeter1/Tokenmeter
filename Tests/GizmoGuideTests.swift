@@ -106,6 +106,18 @@ extension Tests {
         expect(GizmoGuide.isTourGuide(state), "\(GizmoGuide.tourGuideFigures) figures explained: Tour Guide")
         equal(GizmoAccessory.laserPointer.unlockedBy, "Tour Guide", "which brings the Laser Pointer")
         equal(GizmoAccessory.laserPointer.slot, .hand, "held in the hand")
+        // The mood dial follows the page.
+        let serious = GizmoNote(key: "a", kind: "finding", page: "monitor", figure: nil, text: "", flourish: "", weight: 3)
+        let minor = GizmoNote(key: "b", kind: "finding", page: "monitor", figure: nil, text: "", flourish: "", weight: 1)
+        equal(GizmoGuide.mood(day: .content, notes: [serious]), "concerned", "a serious note: concerned")
+        equal(GizmoGuide.mood(day: .bored, notes: [serious, serious]), "overwhelmed", "two: overwhelmed")
+        equal(GizmoGuide.mood(day: .busy, notes: [minor]), "busy", "minor notes keep the day's mood")
+        equal(GizmoGuide.mood(day: .overwhelmed, notes: []), "busy", "a calm page isn't overwhelmed by the day alone")
+        // Ask Gizmo: what the model is given is only the page's figures and notes, and the question cut short.
+        let asked = GizmoAsking.user(page: "usage", question: String(repeating: "why ", count: 200), notes: [minor])
+        expect(asked.contains("Busiest Day") && asked.contains("Page: Usage"), "the model gets the page's figures")
+        expect(asked.count < 4000 && asked.hasSuffix(String(repeating: "why ", count: 75)), "and at most \(GizmoAsking.questionLimit) characters of question")
+        expect(!GizmoGuideState().ask, "Ask Gizmo is off until switched on")
 
         state = GizmoGuideState()
         state.visited = ["usage"]
@@ -221,8 +233,8 @@ extension Tests {
         }
         // The KDE window's palette finds figures by their words, and says where Gizmo points.
         let palette = CommandPalette.items(CommandPalette.Sources(platform: .linux))
-        let asked = CommandPalette.search("where is first token", in: palette)
-        equal(asked.first { $0.group == .figures }?.action, "figure:performance.firstToken", "the palette answers “where is first token”")
+        let found = CommandPalette.search("where is first token", in: palette)
+        equal(found.first { $0.group == .figures }?.action, "figure:performance.firstToken", "the palette answers “where is first token”")
         expect(!CommandPalette.search("", in: palette).contains { $0.group == .figures }, "figures wait for something typed")
         expect(palette.contains { $0.action == "gizmo-explain" }, "the palette starts Explain mode")
         for page in GizmoGuide.pages { expect(GizmoGuide.purposes[page] != nil, "\(page) has a first-visit line") }

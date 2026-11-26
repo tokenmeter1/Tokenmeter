@@ -443,6 +443,9 @@ final class GizmoStore: ObservableObject {
             state.guide.explained.formUnion(GizmoGuide.tour(page).map(\.figure))
             earnTourGuide()
             saveLater()
+        case "ask":
+            // A choice the other machines follow, like the presence.
+            changeGuide { $0.ask = value == "on" || value == "true" }
         case "tourSkip":
             if state.guide.toursDone.insert(GizmoGuide.page(value)).inserted { saveLater() }
         default: return false

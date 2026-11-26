@@ -58,4 +58,11 @@ tell explained monitor.gpu
 tell tour usage
 [ "$(curl -sf "$base/gizmo/notes?page=usage" | field 'd["toured"]')" = True ] || fail "a tour is taken once"
 [ "$(curl -sf "$base/gizmo" | field 'd["settings"]["explained"] >= 4 and not d["settings"]["tourGuide"]')" = True ] || fail "a tour's stops count as explained"
+ask() { curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d "{\"page\": \"usage\", \"question\": \"$1\"}" "$base/gizmo/ask"; }
+[ "$(ask 'why so slow')" = 409 ] || fail "Ask Gizmo is off by default"
+curl -s -o /dev/null -w '%{http_code}' "$base/gizmo/ask" | grep -qx 404 || fail "nothing asked yet"
+tell ask on
+[ "$(curl -sf "$base/gizmo" | field 'd["settings"]["ask"]')" = True ] || fail "Ask Gizmo turns on"
+[ "$(ask '')" = 409 ] || fail "an empty question is refused"
+[ "$(ask 'why so slow')" = 409 ] || fail "no model to ask, so refused"
 echo "Gizmo's guide: ok"

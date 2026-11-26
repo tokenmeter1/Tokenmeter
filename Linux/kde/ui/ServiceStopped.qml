@@ -99,17 +99,12 @@ Rectangle {
             anchors.margins: 28
             spacing: 12
 
-            // A pause sign in an amber ring.
-            Rectangle {
+            // Gizmo, worried: with the service stopped he has nothing to watch.
+            GizmoAvatar {
+                objectName: "gizmoStopped"
                 Layout.alignment: Qt.AlignHCenter
-                width: 52; height: 52; radius: 26
-                color: "transparent"
-                border.width: 2; border.color: stopped.tones.amber
-                Row {
-                    anchors.centerIn: parent; spacing: 4
-                    Rectangle { width: 4; height: 14; radius: 1; color: stopped.tones.amber }
-                    Rectangle { width: 4; height: 14; radius: 1; color: stopped.tones.amber }
-                }
+                Layout.preferredWidth: 72; Layout.preferredHeight: 88
+                stage: 1; mood: "concerned"; animated: false
             }
             Label {
                 Layout.fillWidth: true
@@ -124,6 +119,14 @@ Rectangle {
                 wrapMode: Text.Wrap
                 color: Format.room.muted
                 text: "It watches your servers in the background and keeps the history, so this window has nothing to show without it."
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                color: stopped.tones.amber
+                font.italic: true
+                text: "Gizmo: I can't see a thing while the service is stopped."
             }
 
             // Started from here: the compiled window.
