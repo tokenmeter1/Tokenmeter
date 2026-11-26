@@ -136,6 +136,8 @@ It also earns titles for working well, and your machines play each other for a w
 
 Gizmo also stands in the bottom right corner of every page but the Machine Room and his own, in the outfit you picked. When a page opens with something worth knowing (a finding, an anomaly, a first visit or something new) he says so, and **Show Me** points at it with a laser. Press **?** on any page and he explains whatever the pointer rests on, with what he knows about it right now; a first visit offers a three-stop tour. **Gizmo on Pages** in Settings picks how often he speaks up: Chatty, Helpful (the default), Quiet (a count on him instead) or Off. On the Mac, in the KDE app and in the web dashboard.
 
+Switch on **Ask Gizmo** and you can ask him about the page in your own words; one of the models you run answers, from what he knows about the page, and nothing leaves your machines. His face follows the page he stands on, not just the day: concerned beside a warning, calm on a quiet page. He stands in for the empty pages and the service-stopped screen, and on a phone a press and hold on a figure explains it and a swipe sends his bubble away.
+
 ![Gizmo pointing at a server card](docs/images/linux-gizmo-on-pages.png)
 
 ![Explain mode](docs/images/linux-gizmo-explain.png)

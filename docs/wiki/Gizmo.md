@@ -38,6 +38,10 @@ Gizmo stands in the bottom right corner of every page except the Machine Room an
 - **Where is…:** type a figure's name in the command palette ("where is first token") and it opens its page with Gizmo pointing at it.
 - **Tours:** a first visit offers a three-stop tour of the page. It is offered once a page.
 - **What's New:** after an update that brought something worth telling, he says it once, on the first page you open.
+- **Ask Gizmo:** switched on under Settings › Gizmo, a question box joins his bubble (Mac and KDE app). Ask about the page in your own words ("why is this slower than yesterday?") and one of the models being monitored answers, as the Doctor's Explain button does. It gets only what Gizmo knows about the page: what each figure is and his notes on it now. Nothing leaves your machines, and nothing is asked unless you send a question.
+- **His face** follows the page, not just the day: two serious notes make him overwhelmed, one makes him concerned, and on a page with nothing wrong a hard day shows only as busy.
+- **Empty pages and a stopped service:** where a page has nothing to show yet, he stands in the middle of it instead of the corner, and on the service-stopped screen he says he can't see a thing.
+- **On a phone** (web dashboard): press and hold a figure to have it explained, and swipe his bubble right or down to send it away (or end Explain mode or the tour).
 - **Tour Guide:** have 15 figures explained (in Explain mode or on tours) and he earns the Tour Guide title and the **Laser Pointer** for his wardrobe.
 
 How often he speaks up is **Gizmo on Pages**, under Settings › Gizmo:

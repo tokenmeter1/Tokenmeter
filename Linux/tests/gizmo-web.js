@@ -83,6 +83,17 @@ async function bubble(page) {
     const [dock, bar] = await phone.evaluate(() => [document.getElementById("gizmo").getBoundingClientRect().bottom, document.getElementById("nav").getBoundingClientRect().top]);
     if (dock > bar) fail(`on a phone Gizmo is under the tab bar (${dock} > ${bar})`);
     console.log("phone: above the tab bar");
+    // Press and hold a figure: Gizmo explains it.
+    const chart = await phone.$('[data-figure="usage.chart"]');
+    const box = await chart.boundingBox();
+    const cdp = await phone.context().newCDPSession(phone);
+    const point = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point });
+    await phone.waitForTimeout(800);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await phone.waitForFunction(() => /Tokens by Day/.test(document.getElementById("gizmo-bubble").textContent), null, { timeout: 3000 })
+        .catch(async () => fail(`a press and hold didn't explain the figure: ${await bubble(phone)}`));
+    console.log("phone: press and hold explains Tokens by Day");
     if (process.argv[3]) {
         await phone.tap("#gizmo-body");
         await phone.waitForTimeout(300);

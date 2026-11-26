@@ -39,6 +39,21 @@ extension GizmoGuide {
 
     static func isTourGuide(_ state: GizmoGuideState) -> Bool { state.explained.count >= tourGuideFigures }
 
+    /// The dial on his visor in the corner of a page: the page's state when it has something to say, else the day's.
+    /// One serious note and he is concerned, two or more and he is overwhelmed; a page with nothing but minor notes
+    /// keeps the day's mood, and a calm page never shows him overwhelmed by the day alone.
+    static func mood(day: GizmoMood, notes: [GizmoNote]) -> String {
+        let serious = notes.filter { $0.weight >= 3 }.count
+        if serious >= 2 { return "overwhelmed" }
+        if serious == 1 { return "concerned" }
+        switch day {
+        case .asleep, .bored: return "bored"
+        case .content: return "content"
+        case .busy: return "busy"
+        case .concerned, .overwhelmed: return notes.contains { $0.weight >= 2 } ? "concerned" : "busy"
+        }
+    }
+
     /// Something new worth telling once, by an id kept in `GizmoGuideState.newsSeen`.
     struct News: Equatable {
         let id: String

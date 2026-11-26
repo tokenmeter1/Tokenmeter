@@ -10,6 +10,10 @@ import SwiftUI
 // A first visit offers the page's tour ("Take the Tour"): three figures pointed at and explained in turn, taken once a
 // page; the service counts its stops as explained, toward the Tour Guide title and the Laser Pointer.
 //
+// Ask Gizmo (off until switched on in Settings): a question in your own words about the page, answered by a model on
+// this machine's servers (App/GizmoAsk.swift); read again every second and a half only while it is being written.
+// On an empty page, whose card has a Gizmo of its own, he stays out of the corner.
+//
 // Explain mode (?, Explain This Page in ⌘K, or his bubble; Esc ends it): he stays in his corner and says what the
 // figure under the pointer is, from App/GizmoGlossary.swift, with what his notes say about it now. Figures are
 // marked with `.gizmoFigure("<id>")`, which records where each is on the page; nothing runs while the pointer
@@ -78,6 +82,15 @@ final class GizmoDock: ObservableObject {
         struct Stop: Decodable, Equatable { let figure: String, title: String, text: String }
         let toured: Bool?
         let tour: [Stop]?
+        let ask: Bool?
+    }
+
+    /// GET /gizmo/ask: the answer to the last question.
+    struct Reply: Decodable, Equatable {
+        let status: String
+        let question: String
+        let model: String
+        let text: String
     }
 
     @Published private(set) var answer: Answer?
@@ -93,6 +106,11 @@ final class GizmoDock: ObservableObject {
     /// The figure the laser is on, and when the ring was put there.
     @Published private(set) var pointed: String?
     @Published var reaction: Date?
+    /// Ask Gizmo: the question field showing, and the answer being written or written.
+    @Published var asking = false
+    @Published private(set) var reply: Reply?
+    /// Empty pages' cards showing now, each with a Gizmo of its own.
+    @Published var emptyCards = 0
 
     /// Where the page's figures are. Not published: it changes as a page scrolls, and is read only when needed.
     var frames: [String: CGRect] = [:]
@@ -103,7 +121,7 @@ final class GizmoDock: ObservableObject {
     private var told: Set<String> = []
     private var keys: Any?
 
-    var talking: Bool { note != nil || !line.isEmpty || explaining || touring }
+    var talking: Bool { note != nil || !line.isEmpty || explaining || touring || asking || reply != nil }
     var tour: [Answer.Stop] { answer?.tour ?? [] }
     var standsHere: Bool { GizmoGuide.pages.contains(page) && !DrillMode.shared.active }
 
@@ -159,14 +177,58 @@ final class GizmoDock: ObservableObject {
     func close() {
         note = nil
         line = ""
+        asking = false
+        reply = nil
         clearLaser()
+    }
+
+    // MARK: Ask Gizmo
+
+    func ask(_ question: String) {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty else { return }
+        asking = false
+        let page = page
+        reply = Reply(status: "working", question: question, model: "", text: "")
+        Task.detached {
+            let sent = ServiceLink.request("POST", "/gizmo/ask", json: ["page": page, "question": question])
+            var answer: Reply
+            if let sent, sent.code == 200, let got = try? JSONDecoder().decode(Reply.self, from: sent.body) {
+                answer = got
+            } else {
+                let said = sent.map { String(decoding: $0.body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+                answer = Reply(status: "failed", question: question, model: "", text: said.isEmpty ? "Tokenmeter's background service didn't answer." : said)
+            }
+            // Read again while it is being written.
+            while answer.status == "working" {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard await MainActor.run(body: { GizmoDock.shared.reply?.question == question }) else { return }
+                if let read = ServiceLink.request("GET", "/gizmo/ask"), read.code == 200,
+                   let got = try? JSONDecoder().decode(Reply.self, from: read.body) { answer = got }
+            }
+            let done = answer
+            await MainActor.run {
+                guard GizmoDock.shared.reply?.question == question else { return }
+                GizmoDock.shared.reply = done
+            }
+        }
+    }
+
+    func startAsking() {
+        note = nil
+        line = ""
+        reply = nil
+        asking = true
     }
 
     /// A click on him: his notes from the first, or Explain mode when there are none.
     func clicked() {
         if explaining { explain(false); return }
         if talking { close(); return }
-        if let first = answer?.notes.first { say(first) } else { explain(true) }
+        if let first = answer?.notes.first { say(first) }
+        // With Ask Gizmo on, the choices: ask, explain, or the tour.
+        else if answer?.ask == true { line = "Nothing new on this page. Ask me about it, or press ? and point at anything." }
+        else { explain(true) }
     }
 
     /// The bubble's buttons that change what he does on this Mac's pages, passed to the service.
@@ -347,12 +409,15 @@ struct GizmoDockView: View {
     @ObservedObject private var dock = GizmoDock.shared
     @ObservedObject private var drill = DrillMode.shared
 
+    @State private var question = ""
+    @FocusState private var questionFocused: Bool
+
     private static let size = CGSize(width: 60, height: 74)
     private static let ink = Color(red: 0x12 / 255, green: 0x18 / 255, blue: 0x29 / 255)
     private static let accent = Color(red: 0x6A / 255, green: 0x55 / 255, blue: 0xD8 / 255)
 
     private var shown: Bool {
-        dock.standsHere && !drill.active && (dock.answer?.shown == true || dock.explaining)
+        dock.standsHere && !drill.active && (dock.answer?.shown == true || dock.explaining) && dock.emptyCards == 0
     }
 
     var body: some View {
@@ -423,7 +488,16 @@ struct GizmoDockView: View {
                     Text("\(dock.index + 1) of \(notes.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(Self.accent)
                 }
             }
-            says.font(.system(size: 13)).foregroundStyle(Self.ink).fixedSize(horizontal: false, vertical: true)
+            if dock.asking {
+                TextField("Ask about this page…", text: $question)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($questionFocused)
+                    .onSubmit { dock.ask(question) }
+                    .onAppear { question = ""; questionFocused = true }
+                    .onExitCommand { dock.asking = false }
+            } else {
+                says.font(.system(size: 13)).foregroundStyle(Self.ink).fixedSize(horizontal: false, vertical: true)
+            }
             buttons
         }
         .padding(12)
@@ -441,6 +515,12 @@ struct GizmoDockView: View {
     }
 
     private var says: Text {
+        if let reply = dock.reply {
+            let head = Text(reply.question).bold() + Text("\n")
+            if reply.status == "working" { return head + Text("Thinking it over" + (reply.model.isEmpty ? "" : " with \(reply.model)") + "…").italic() }
+            let credit = reply.status == "done" && !reply.model.isEmpty ? Text("\n\(reply.model)'s words, from what I know about this page.").italic() : Text("")
+            return head + Text(reply.text) + credit
+        }
         if dock.touring, dock.stop < dock.tour.count {
             let stop = dock.tour[dock.stop]
             return Text(stop.title).bold() + Text("\n" + stop.text)
@@ -462,7 +542,13 @@ struct GizmoDockView: View {
 
     private var buttons: some View {
         HStack(spacing: 6) {
-            if dock.touring {
+            if dock.asking {
+                act("Ask", primary: true) { dock.ask(question) }
+                act("×") { dock.close() }
+            } else if let reply = dock.reply {
+                if reply.status != "working" { act("Ask Again", primary: true) { dock.startAsking() } }
+                act("×") { dock.close() }
+            } else if dock.touring {
                 act(dock.stop + 1 < dock.tour.count ? "Next" : "Done", primary: true) { dock.nextStop(area: area) }
                 act("Skip Tour") { dock.endTour(taken: false) }
             } else if dock.explaining {
@@ -482,6 +568,7 @@ struct GizmoDockView: View {
                 }
             } else {
                 if offersTour { act("Take the Tour", primary: true) { dock.startTour(area: area) } }
+                if dock.answer?.ask == true { act("Ask…") { dock.startAsking() } }
                 act("Explain This Page") { dock.explain(true) }
                 act("×") { dock.close() }
             }

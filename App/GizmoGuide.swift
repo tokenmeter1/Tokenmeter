@@ -48,6 +48,8 @@ struct GizmoGuideState: Codable, Equatable {
     var newsSeen: String?
     /// Figures asked about in Explain mode, by figure id (for the Laser Pointer).
     var explained: Set<String> = []
+    /// Ask Gizmo: questions in your own words answered by a model on this machine's servers. Off until switched on.
+    var ask = false
     /// This machine's own: the notes already said, by key, with the day ("yyyy-MM-dd"), and when he last popped up.
     var said: [String: String] = [:]
     var pops: [Date] = []
@@ -55,7 +57,7 @@ struct GizmoGuideState: Codable, Equatable {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case presence, mutedPages, mutedKinds, dismissals, snoozedUntil, toursDone, visited, newsSeen, explained, said, pops
+        case presence, mutedPages, mutedKinds, dismissals, snoozedUntil, toursDone, visited, newsSeen, explained, ask, said, pops
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -68,6 +70,7 @@ struct GizmoGuideState: Codable, Equatable {
         visited = (try? c.decodeIfPresent(Set<String>.self, forKey: .visited)) ?? []
         newsSeen = try? c.decodeIfPresent(String.self, forKey: .newsSeen)
         explained = (try? c.decodeIfPresent(Set<String>.self, forKey: .explained)) ?? []
+        ask = (try? c.decodeIfPresent(Bool.self, forKey: .ask)) ?? false
         said = (try? c.decodeIfPresent([String: String].self, forKey: .said)) ?? [:]
         pops = (try? c.decodeIfPresent([Date].self, forKey: .pops)) ?? []
     }
