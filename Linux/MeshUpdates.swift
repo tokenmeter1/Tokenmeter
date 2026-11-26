@@ -774,7 +774,7 @@ final class UpdateStore {
     }
 
     /// The app of this service's own version, when this Mac's is earlier and a package of this version that
-    /// carries it is here. A service before 0.8.55 installed packages without looking at the app they carry, so
+    /// carries it is here. A service before 0.8.56 installed packages without looking at the app they carry, so
     /// the first service that knows about it puts the app in place once it runs. Tried once for each version.
     private nonisolated static func catchUpApp() {
         let version = StatusReport.appVersion
