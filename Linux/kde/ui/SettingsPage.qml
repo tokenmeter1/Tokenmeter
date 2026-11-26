@@ -31,6 +31,10 @@ Item {
     property var gizmo: null
     property string proxyProblem: ""
     property string phoneProblem: ""
+    // What the service said about the last change to a channel (a refusal), shown under Where Alerts Go.
+    property string channelProblem: ""
+    // The kind of channel being added: "email", "webhook", "pushover" or "gotify".
+    property string newChannelKind: "email"
     // The last alerts and what each channel answered (`GET /alerts/log`), newest first.
     property var alertLog: []
 
@@ -157,6 +161,14 @@ Item {
             if (answer) page.settings = answer
         })
     }
+    // Adds, changes or removes a channel (POST /alerts/channels); a refusal shows under the channels.
+    function setChannel(change, done) {
+        backend.send("POST", "/alerts/channels", change, function (error, answer) {
+            page.channelProblem = error
+            if (answer) page.settings = answer
+            if (done) done(error === "")
+        })
+    }
     function setAlert(key, on) {
         var change = {}
         change[key] = on
@@ -174,6 +186,35 @@ Item {
         color: severity === "Critical" ? page.tones.red : severity === "Warning" ? page.tones.amber : severity === "Clear" ? page.tones.green : page.tones.blue
         leftPadding: 6; rightPadding: 6; topPadding: 1; bottomPadding: 1
         background: Rectangle { color: "transparent"; radius: 4; border.width: 1; border.color: parent.color }
+    }
+
+    // A channel's lowest severity and quiet hours (only Critical alerts go then).
+    component ChannelRules: RowLayout {
+        property string channel
+        property string minSeverity: "info"
+        property string quietFrom: ""
+        property string quietTo: ""
+        spacing: 8
+        Label { text: "Lowest"; font.pixelSize: Look.px(12); opacity: Look.dim(0.75) }
+        ComboBox {
+            model: ["Info", "Warning", "Critical"]
+            currentIndex: Math.max(0, ["info", "warning", "critical"].indexOf(minSeverity))
+            enabled: backend.connected
+            onActivated: page.setChannel({ action: "update", id: channel, minSeverity: ["info", "warning", "critical"][currentIndex] })
+        }
+        Label { text: "Quiet From"; font.pixelSize: Look.px(12); opacity: Look.dim(0.75) }
+        TextField {
+            id: quietStart
+            implicitWidth: 70; placeholderText: "23:00"; text: quietFrom
+            onEditingFinished: if (text.trim() !== quietFrom) page.setChannel({ action: "update", id: channel, quietFrom: text.trim(), quietTo: quietEnd.text.trim() })
+        }
+        Label { text: "To"; font.pixelSize: Look.px(12); opacity: Look.dim(0.75) }
+        TextField {
+            id: quietEnd
+            implicitWidth: 70; placeholderText: "07:00"; text: quietTo
+            onEditingFinished: if (text.trim() !== quietTo) page.setChannel({ action: "update", id: channel, quietFrom: quietStart.text.trim(), quietTo: text.trim() })
+        }
+        Item { Layout.fillWidth: true }
     }
 
     component Section: Card {
@@ -498,7 +539,7 @@ Item {
             title: "Alerts"
             area: "alerts"
             part: "alerts"
-            also: ["rate", "phone"]
+            also: ["rate", "phone", "channels", "heartbeat"]
             note: "Tokenmeter sends a desktop notification when this happens, and the all clear once it has eased. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held."
                   + (page.settings.notifications === false ? " This desktop has no notify-send command (the libnotify tools), so alerts are only written to the service's log until it is installed." : "")
             Repeater {
@@ -624,6 +665,174 @@ Item {
                 text: page.phoneProblem !== "" ? page.phoneProblem : (page.settings.alertNtfyStatus || "")
                 visible: text !== ""
                 readonly property bool wrong: page.phoneProblem !== "" || (page.settings.alertNtfyStatus || "").indexOf("Last try") === 0
+                color: wrong ? page.tones.red : palette.windowText
+                opacity: wrong ? 1 : Look.dim(0.75)
+            }
+            ChannelRules {
+                width: parent.width
+                visible: (page.settings.alertNtfyURL || "") !== ""
+                channel: "ntfy"
+                minSeverity: page.settings.alertNtfyMinSeverity || "info"
+                quietFrom: page.settings.alertNtfyQuietFrom || ""
+                quietTo: page.settings.alertNtfyQuietTo || ""
+            }
+
+            // Where Alerts Go: email, webhooks (Slack, Discord or plain JSON), Pushover and Gotify (App/AlertChannels.swift).
+            Label { text: "Where Alerts Go"; font.bold: true; topPadding: 12 }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; opacity: Look.dim(0.75); font.pixelSize: Look.px(12)
+                text: "Besides this desktop and ntfy, alerts can go by email, to a webhook (Slack, Discord, or plain JSON for your own tools), to Pushover or to Gotify. The service sends them, so they reach you from a machine with no screen. Each takes alerts from its lowest severity up, and in its quiet hours only Critical ones. Passwords and tokens are kept by the service and never shown again."
+            }
+            Repeater {
+                model: page.settings.alertChannels || []
+                Column {
+                    width: parent.width
+                    spacing: 4
+                    RowLayout {
+                        width: parent.width
+                        spacing: 8
+                        Label { text: modelData.name; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Button {
+                            text: "Send a Test"; enabled: backend.connected
+                            onClicked: backend.send("POST", "/alerts/test", { channel: modelData.id }, function (error, answer) {
+                                page.channelProblem = error
+                                if (answer) channelCheck.restart()
+                            })
+                        }
+                        Button { text: "Remove"; flat: true; enabled: backend.connected; onClicked: page.setChannel({ action: "remove", id: modelData.id }) }
+                    }
+                    // Where it goes, never its secret.
+                    Label {
+                        width: parent.width; wrapMode: Text.WrapAnywhere; font.pixelSize: Look.px(12); opacity: Look.dim(0.75)
+                        text: ({ email: "Email", webhook: "Webhook", pushover: "Pushover", gotify: "Gotify" })[modelData.kind] + " · " + modelData.summary
+                              + (modelData.secretSet ? "" : (modelData.kind === "email" && !modelData.user ? "" : modelData.kind === "webhook" ? " · unsigned" : " · no token set"))
+                    }
+                    Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                        text: modelData.status || ""
+                        visible: text !== ""
+                        readonly property bool wrong: text.indexOf("Last try") === 0
+                        color: wrong ? page.tones.red : palette.windowText
+                        opacity: wrong ? 1 : Look.dim(0.75)
+                    }
+                    ChannelRules {
+                        width: parent.width
+                        channel: modelData.id
+                        minSeverity: modelData.minSeverity || "info"
+                        quietFrom: modelData.quietFrom || ""
+                        quietTo: modelData.quietTo || ""
+                    }
+                }
+            }
+            // What a channel said to its test comes back with the settings a moment later (mail can take longer).
+            Timer { id: channelCheck; interval: 4000; onTriggered: page.load() }
+
+            // Adding one: its kind, then what that kind needs.
+            RowLayout {
+                width: parent.width
+                spacing: 8
+                Label { text: "Add"; font.pixelSize: Look.px(12); opacity: Look.dim(0.75) }
+                ComboBox {
+                    id: newKind
+                    model: ["Email", "Webhook", "Pushover", "Gotify"]
+                    onActivated: page.newChannelKind = ["email", "webhook", "pushover", "gotify"][currentIndex]
+                }
+                TextField { id: newName; Layout.fillWidth: true; placeholderText: "Name (" + newKind.currentText + ")" }
+            }
+            GridLayout {
+                width: parent.width
+                columns: 2; columnSpacing: 8; rowSpacing: 6
+                // Webhook and Gotify: an address.
+                TextField {
+                    id: newURL
+                    Layout.fillWidth: true; Layout.columnSpan: page.newChannelKind === "webhook" ? 1 : 2
+                    visible: page.newChannelKind === "webhook" || page.newChannelKind === "gotify"
+                    placeholderText: page.newChannelKind === "gotify" ? "https://gotify.example.com" : "https://hooks.slack.com/services/…"
+                }
+                ComboBox {
+                    id: newFormat
+                    visible: page.newChannelKind === "webhook"
+                    model: ["Generic JSON", "Slack", "Discord"]
+                }
+                // Email: the mail server, its port and how it is reached.
+                TextField { id: newServer; Layout.fillWidth: true; Layout.preferredWidth: 1; visible: page.newChannelKind === "email"; placeholderText: "Mail server (smtp.gmail.com)" }
+                RowLayout {
+                    visible: page.newChannelKind === "email"
+                    Layout.fillWidth: true; Layout.preferredWidth: 1
+                    spacing: 6
+                    SpinBox { id: newPort; implicitWidth: 100; from: 1; to: 65535; editable: true; value: newSecurity.currentIndex === 1 ? 465 : 587 }
+                    ComboBox { id: newSecurity; Layout.fillWidth: true; Layout.minimumWidth: 110; model: ["STARTTLS", "TLS", "None"] }
+                }
+                TextField { id: newFrom; Layout.fillWidth: true; Layout.preferredWidth: 1; visible: page.newChannelKind === "email"; placeholderText: "From address" }
+                TextField { id: newTo; Layout.fillWidth: true; Layout.preferredWidth: 1; visible: page.newChannelKind === "email"; placeholderText: "To (several: a, b)" }
+                // Email's user name, or Pushover's user key.
+                TextField {
+                    id: newUser
+                    Layout.fillWidth: true; Layout.preferredWidth: 1
+                    visible: page.newChannelKind === "email" || page.newChannelKind === "pushover"
+                    placeholderText: page.newChannelKind === "pushover" ? "Your user key, from pushover.net" : "User name, if it asks"
+                }
+                TextField {
+                    id: newSecret
+                    Layout.fillWidth: true; Layout.preferredWidth: 1
+                    echoMode: TextInput.Password
+                    placeholderText: page.newChannelKind === "email" ? "Password"
+                                   : page.newChannelKind === "webhook" ? "Signing secret (optional)"
+                                   : page.newChannelKind === "pushover" ? "Application API token" : "Application token"
+                }
+            }
+            RowLayout {
+                width: parent.width
+                Item { Layout.fillWidth: true }
+                Button {
+                    text: "Add " + newKind.currentText
+                    enabled: backend.connected
+                    onClicked: {
+                        var kind = page.newChannelKind
+                        var change = { action: "add", kind: kind, name: newName.text.trim(), secret: newSecret.text }
+                        if (kind === "webhook" || kind === "gotify") change.url = newURL.text.trim()
+                        if (kind === "webhook") change.format = ["generic", "slack", "discord"][newFormat.currentIndex]
+                        if (kind === "email" || kind === "pushover") change.user = newUser.text.trim()
+                        if (kind === "email") {
+                            change.server = newServer.text.trim(); change.port = newPort.value
+                            change.security = ["starttls", "tls", "none"][newSecurity.currentIndex]
+                            change.from = newFrom.text.trim()
+                            change.to = newTo.text.split(",").map(function (s) { return s.trim() }).filter(function (s) { return s !== "" })
+                        }
+                        page.setChannel(change, function (ok) {
+                            if (!ok) return
+                            for (var field of [newName, newURL, newServer, newFrom, newTo, newUser, newSecret]) field.text = ""
+                        })
+                    }
+                }
+            }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                text: page.channelProblem
+                visible: text !== ""
+                color: page.tones.red
+            }
+
+            // A heartbeat for a machine nobody watches: a monitoring service of your own tells you when it stops.
+            Label { text: "Heartbeat"; font.bold: true; topPadding: 12 }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; opacity: Look.dim(0.75); font.pixelSize: Look.px(12)
+                text: "No alert can say that the machine itself lost power. Give the address of a check at a monitoring service (healthchecks.io, Uptime Kuma's push monitor, Better Stack) and the service calls it every 5 minutes; when the calls stop, that service tells you. Each machine calls its own."
+            }
+            TextField {
+                width: parent.width
+                placeholderText: "https://hc-ping.com/your-check"
+                text: page.settings.alertHeartbeatURL || ""
+                onEditingFinished: if (text.trim() !== (page.settings.alertHeartbeatURL || "")) {
+                    page.setPhone({ alertHeartbeatURL: text.trim() })
+                    channelCheck.restart()
+                }
+            }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                text: page.settings.alertHeartbeatStatus || ""
+                visible: text !== "" && (page.settings.alertHeartbeatURL || "") !== ""
+                readonly property bool wrong: text.indexOf(": ") > 0
                 color: wrong ? page.tones.red : palette.windowText
                 opacity: wrong ? 1 : Look.dim(0.75)
             }

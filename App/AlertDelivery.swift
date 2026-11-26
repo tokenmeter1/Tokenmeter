@@ -145,6 +145,14 @@ enum AlertSender {
 struct ChannelResult: Codable, Equatable, Sendable {
     var channel: String
     var problem: String?
+    /// Why it wasn't sent there at all: quiet hours, or below the channel's lowest severity.
+    var skipped: String?
+
+    init(channel: String, problem: String? = nil, skipped: String? = nil) {
+        self.channel = channel
+        self.problem = problem
+        self.skipped = skipped
+    }
 }
 
 /// One alert as the log keeps it: what it said, what happened to it, and what each channel answered.
@@ -175,10 +183,15 @@ struct AlertLogEntry: Codable, Equatable, Sendable, Identifiable {
     var outcomeText: String {
         switch outcome {
         case .sent:
-            let failed = channels.filter { $0.problem != nil }
+            let went = channels.filter { $0.skipped == nil && $0.problem == nil }.map(\.channel)
+            let failed = channels.filter { $0.skipped == nil && $0.problem != nil }.map { "\($0.channel): \($0.problem ?? "")" }
+            let skipped = channels.filter { $0.skipped != nil }.map { "\($0.skipped ?? "") on \($0.channel)" }
             if channels.isEmpty { return "Sent" }
-            if failed.isEmpty { return "Sent to " + channels.map(\.channel).joined(separator: ", ") }
-            return failed.map { "\($0.channel): \($0.problem ?? "")" }.joined(separator: "; ")
+            var parts: [String] = []
+            if !went.isEmpty { parts.append("Sent to " + went.joined(separator: ", ")) }
+            parts += failed
+            if went.isEmpty && failed.isEmpty { parts.append("Not sent") }
+            return (parts + skipped).joined(separator: "; ")
         case .held: return "Held by the rate limit"
         case .summed: return "Sent in a summary"
         case .duplicate: return "Already told"
@@ -233,21 +246,5 @@ final class AlertLog {
     private func save() {
         guard !ServiceLink.isClient, let data = try? JSONEncoder().encode(entries) else { return }
         try? data.write(to: Self.url, options: .atomic)
-    }
-}
-
-/// The places alerts go besides this desktop. ntfy for now (App/PhoneAlerts.swift).
-enum AlertChannels {
-    /// Whether any channel is set, so a machine of the mesh with none hands its alerts on rather than taking them.
-    @MainActor static var any: Bool { !(Prefs.defaults.string(forKey: PhoneAlerts.urlKey) ?? "").isEmpty }
-
-    /// Names of the channels set, for Settings and the command.
-    @MainActor static var names: [String] { any ? ["ntfy"] : [] }
-
-    /// Sends `alert` to every channel set and says what each answered.
-    @MainActor static func send(_ alert: MonitorAlert) async -> [ChannelResult] {
-        var results: [ChannelResult] = []
-        if any { results.append(ChannelResult(channel: "ntfy", problem: await PhoneAlerts.deliver(alert))) }
-        return results
     }
 }

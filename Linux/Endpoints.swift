@@ -308,6 +308,15 @@ extension TokenmeterService {
                 Prefs.defaults.set(count, forKey: AlertThrottle.countKey)
                 Prefs.defaults.set(minutes, forKey: AlertThrottle.minutesKey)
             }
+            // The heartbeat's address at a monitoring service of the user's own (empty takes it away).
+            if let address = fields[AlertHeartbeat.key] as? String {
+                let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard address.isEmpty || AlertChannel.web(address) != nil else {
+                    return .text("The heartbeat's address starts with https:// (or http://), such as https://hc-ping.com/your-check.\n", code: 400)
+                }
+                Prefs.defaults.set(address, forKey: AlertHeartbeat.key)
+                AlertHeartbeat.callSoon()
+            }
             Prefs.defaults.synchronize()
             if let on = fields["shareStatus"] as? Bool { setSharing(on) }
             if let days = JSONValue.int(fields["machineHistoryDays"]) { MachineHistoryLength.set(days) }
@@ -327,13 +336,48 @@ extension TokenmeterService {
         }
         // Settings › Alerts › On Your Phone: sends a test alert to the ntfy topic now. The answer ({"sending": true})
         // comes at once; what ntfy said shows in `GET /settings` as alertNtfyStatus a moment later.
+        // With {"channel": "<id or name>"} it tests that channel instead; its answer shows in that channel's status.
         endpoint.route("POST", "/alerts/test") { request in
             if let refusal = refusal(request) { return refusal }
+            let channel = (request.fields["channel"] as? String).map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+            if !channel.isEmpty && channel.lowercased() != "ntfy" {
+                guard AlertChannelStore.channels.contains(where: { $0.id == channel || $0.name.lowercased() == channel.lowercased() }) else {
+                    return .text("No channel is called \(channel).\n", code: 404)
+                }
+                Task { @MainActor in _ = await AlertChannels.test(channel) }
+                return json(["sending": true])
+            }
             guard PhoneAlerts.target(Prefs.defaults.string(forKey: PhoneAlerts.urlKey) ?? "") != nil else {
                 return .text("Set the topic's address first, such as https://ntfy.sh/your-topic.\n", code: 400)
             }
             Task { @MainActor in _ = await PhoneAlerts.test() }
             return json(["sending": true])
+        }
+        // Settings › Alerts › Where Alerts Go: {"action": "add", "kind": "email" | "webhook" | "pushover" | "gotify", …},
+        // {"action": "update", "id": …, "name"?, "minSeverity"?, "quietFrom"?, "quietTo"?, "secret"?} ("ntfy" for
+        // the phone's topic), or {"action": "remove", "id": …}. Answers with the channels as GET /settings lists them.
+        endpoint.route("POST", "/alerts/channels") { request in
+            if let refusal = refusal(request) { return refusal }
+            let fields = request.fields
+            let id = (fields["id"] as? String) ?? ""
+            let problem: String?
+            switch (fields["action"] as? String ?? "").lowercased() {
+            case "add":
+                guard let input = try? JSONDecoder().decode(AlertChannelInput.self, from: request.body) else {
+                    return .text("A channel needs its kind: email, webhook, pushover or gotify.\n", code: 400)
+                }
+                problem = AlertChannelStore.add(input)
+            case "update":
+                problem = AlertChannelStore.update(id, name: fields["name"] as? String, minSeverity: fields["minSeverity"] as? String,
+                                                   quietFrom: fields["quietFrom"] as? String, quietTo: fields["quietTo"] as? String,
+                                                   secret: fields["secret"] as? String)
+            case "remove":
+                problem = AlertChannelStore.remove(id)
+            default:
+                return .text("The action is add, update or remove.\n", code: 400)
+            }
+            if let problem { return .text(problem + "\n", code: 400) }
+            return json(SettingsAnswer())
         }
         // The last 30 days of alerts, newest first: what each said, about which machine, and what each channel answered.
         endpoint.route("GET", "/alerts/log") { request in
@@ -723,6 +767,31 @@ extension TokenmeterService {
         let channels: [String]
     }
 
+    /// One channel as Settings shows it: everything but its secret.
+    private struct ChannelRow: Encodable {
+        let channel: AlertChannel
+        let secretSet: Bool
+        let summary: String
+        let status: String?
+
+        @MainActor init(_ channel: AlertChannel) {
+            self.channel = channel
+            secretSet = AlertChannelStore.hasSecret(channel.id)
+            summary = channel.summary
+            status = AlertChannelStore.statusText(channel.id)
+        }
+
+        enum Keys: String, CodingKey { case secretSet, summary, status }
+
+        func encode(to encoder: Encoder) throws {
+            try channel.encode(to: encoder)
+            var container = encoder.container(keyedBy: Keys.self)
+            try container.encode(secretSet, forKey: .secretSet)
+            try container.encode(summary, forKey: .summary)
+            try container.encodeIfPresent(status, forKey: .status)
+        }
+    }
+
     private struct SettingsAnswer: Encodable {
         let alertServerDown: Bool, alertMemoryPressure: Bool, alertSwapGrowth: Bool
         let alertTooHot: Bool, alertDiskFull: Bool, alertMachineOffline: Bool
@@ -738,6 +807,14 @@ extension TokenmeterService {
         let alertRateMinutes: Double
         let alertSender: String
         let alertSenderIsHere: Bool
+        /// ntfy's lowest severity and quiet hours, the other channels (their secrets are never sent back, only
+        /// whether one is set), and the heartbeat's address and its last call.
+        let alertNtfyMinSeverity: String
+        let alertNtfyQuietFrom: String
+        let alertNtfyQuietTo: String
+        let alertChannels: [ChannelRow]
+        let alertHeartbeatURL: String
+        let alertHeartbeatStatus: String?
         /// False where `notify-send` isn't installed: alerts then only reach the service's journal.
         let notifications: Bool
         /// Whether other machines can read the status endpoint, and whether that was set on the command line
@@ -779,6 +856,12 @@ extension TokenmeterService {
             alertRateMinutes = limit.minutes
             alertSender = AlertCenter.shared.sender
             alertSenderIsHere = alertSender == StatusReport.machineName
+            alertNtfyMinSeverity = AlertChannelStore.ntfySeverity.rawValue
+            alertNtfyQuietFrom = AlertChannelStore.ntfyQuiet.from ?? ""
+            alertNtfyQuietTo = AlertChannelStore.ntfyQuiet.to ?? ""
+            alertChannels = AlertChannelStore.channels.map(ChannelRow.init)
+            alertHeartbeatURL = AlertHeartbeat.url
+            alertHeartbeatStatus = AlertHeartbeat.status
             notifications = DesktopNotification.available
             shareStatus = TokenmeterService.sharing
             shareHistory = SharedHistory.isShared

@@ -76,6 +76,7 @@ enum GizmoGlossary {
         add("insights.anomalies", "Anomalies", "Each finding with the figures it rests on, how sure it is, and what else it could be.", "anomaly finding evidence")
         add("insights.forecasts", "Forecasts", "Where a figure ends up if the trend continues, with a range and how it will be scored.", "forecast predict trend deadline memory disk")
         add("insights.history", "History", "What was found and what changed, day by day.", "history changes timeline log")
+        add("insights.alerts", "Alerts", "The last alerts: how loud each was, which machine it was about, and where it went or why it didn't.", "alerts notifications sent held rate limit email webhook pushover gotify ntfy")
         add("insights.visibility", "Visibility", "What Tokenmeter can and can't see on each server, and what would let it see more.", "visibility telemetry blind spots")
         add("insights.sensitivity", "Sensitivity", "How far from normal something must move before it is flagged.", "sensitivity conservative aggressive threshold")
         // Usage

@@ -295,6 +295,8 @@ struct AlertSettings: View {
             .id("alerts")
             AlertRateSettings().id("rate")
             PhoneAlertSettings().id("phone")
+            AlertChannelSettings().id("channels")
+            HeartbeatSettings().id("heartbeat")
         }.formStyle(.grouped).scrollContentBackground(.hidden)
         .modifier(RevealsSettingsPart(.alerts))
     }
@@ -464,6 +466,266 @@ struct PhoneAlertSettings: View {
             wrong = problem != nil
             said = problem ?? "Sent. It should be on the phone now."
         }
+    }
+}
+
+/// Alerts › Where Alerts Go: email, webhooks, Pushover and Gotify (App/AlertChannels.swift), each with its lowest
+/// severity and quiet hours, and ntfy's. The service keeps them and their secrets, so this asks it: a secret is
+/// sent once and never shown again.
+struct AlertChannelSettings: View {
+    /// One channel as `GET /settings` lists it, without its secret.
+    struct Row: Decodable, Identifiable, Equatable {
+        let id: String
+        let kind: String
+        let name: String
+        let minSeverity: String
+        let quietFrom: String?
+        let quietTo: String?
+        let summary: String
+        let secretSet: Bool
+        let status: String?
+        let user: String?
+    }
+
+    private struct Answer: Decodable {
+        let alertChannels: [Row]?
+        let alertNtfyURL: String?
+        let alertNtfyMinSeverity: String?
+        let alertNtfyQuietFrom: String?
+        let alertNtfyQuietTo: String?
+    }
+
+    @State private var rows: [Row] = []
+    @State private var ntfy: Row?
+    @State private var problem: String?
+    @State private var kind = AlertChannel.Kind.email
+    @State private var name = ""
+    @State private var url = ""
+    @State private var format = AlertChannel.Format.generic
+    @State private var server = ""
+    @State private var port = 587
+    @State private var security = AlertChannel.Security.starttls
+    @State private var from = ""
+    @State private var to = ""
+    @State private var user = ""
+    @State private var secret = ""
+
+    var body: some View {
+        Section {
+            if let ntfy { rules(ntfy) }
+            ForEach(rows) { row in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(row.name).fontWeight(.semibold)
+                        Spacer()
+                        Button("Send a Test") { test(row.id) }
+                        Button("Remove", role: .destructive) { change(["action": "remove", "id": row.id]) }
+                    }
+                    Text(line(row)).font(.sized(.caption)).foregroundStyle(.secondary).textSelection(.enabled)
+                    if let status = row.status {
+                        Text(status).font(.sized(.caption)).foregroundStyle(status.hasPrefix("Last try") ? Color.red : Color.secondary)
+                    }
+                    rules(row)
+                }
+            }
+            adding
+            if let problem {
+                Text(problem).font(.sized(.caption)).foregroundStyle(.red)
+            }
+        } header: {
+            Text("Where Alerts Go")
+        } footer: {
+            Text("Besides this Mac and ntfy, alerts can go by email, to a webhook (Slack, Discord, or plain JSON for your own tools), to Pushover or to Gotify. The service sends them, so they reach you from a machine with no screen. Each takes alerts from its lowest severity up, and in its quiet hours only Critical ones. Passwords and tokens are kept by the service and never shown again.")
+        }
+        .onAppear(perform: load)
+    }
+
+    private func line(_ row: Row) -> String {
+        let kind = AlertChannel.Kind(rawValue: row.kind)?.title ?? row.kind
+        let secret = row.secretSet ? "" : row.kind == "webhook" ? " · unsigned" : row.kind == "email" && row.user == nil ? "" : " · no token set"
+        return kind + " · " + row.summary + secret
+    }
+
+    /// A channel's lowest severity and quiet hours ("ntfy" for the phone's topic).
+    private func rules(_ row: Row) -> some View {
+        ChannelRulesRow(row: row) { change in
+            var body = change
+            body["action"] = "update"
+            body["id"] = row.id
+            self.change(body)
+        }
+    }
+
+    /// The new channel's fields, for its kind.
+    @ViewBuilder private var adding: some View {
+        Picker("Add", selection: $kind) {
+            ForEach(AlertChannel.Kind.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        TextField("Name", text: $name, prompt: Text(kind.title))
+        switch kind {
+        case .webhook:
+            TextField("Address", text: $url, prompt: Text("https://hooks.slack.com/services/…"))
+            Picker("Format", selection: $format) {
+                ForEach(AlertChannel.Format.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            SecureField("Signing Secret", text: $secret, prompt: Text("Optional"))
+        case .pushover:
+            TextField("User Key", text: $user, prompt: Text("From pushover.net"))
+            SecureField("API Token", text: $secret, prompt: Text("An application's token, from pushover.net/apps"))
+        case .gotify:
+            TextField("Server", text: $url, prompt: Text("https://gotify.example.com"))
+            SecureField("App Token", text: $secret, prompt: Text("From Gotify's Apps page"))
+        case .email:
+            TextField("Mail Server", text: $server, prompt: Text("smtp.gmail.com"))
+            Picker("Security", selection: $security) {
+                Text("STARTTLS").tag(AlertChannel.Security.starttls)
+                Text("TLS").tag(AlertChannel.Security.tls)
+                Text("None").tag(AlertChannel.Security.none)
+            }
+            .onChange(of: security) { _, value in port = value == .tls ? 465 : value == .starttls ? 587 : 25 }
+            TextField("Port", value: $port, format: .number.grouping(.never))
+            TextField("From", text: $from, prompt: Text("spark@example.com"))
+            TextField("To", text: $to, prompt: Text("you@example.com, and others after commas"))
+            TextField("User Name", text: $user, prompt: Text("If the server asks for one"))
+            SecureField("Password", text: $secret, prompt: Text("An app password for Gmail or iCloud"))
+        }
+        HStack {
+            Spacer()
+            Button("Add \(kind.title)", action: add)
+        }
+    }
+
+    private func add() {
+        var body: [String: Any] = ["action": "add", "kind": kind.rawValue, "name": name, "secret": secret]
+        switch kind {
+        case .webhook: body["url"] = url; body["format"] = format.rawValue
+        case .gotify: body["url"] = url
+        case .pushover: body["user"] = user
+        case .email:
+            body["server"] = server; body["port"] = port; body["security"] = security.rawValue
+            body["from"] = from; body["user"] = user
+            body["to"] = to.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        }
+        if change(body) { name = ""; url = ""; server = ""; from = ""; to = ""; user = ""; secret = "" }
+    }
+
+    /// Sends a change to the service; true when it took it, else its reason shows.
+    @discardableResult
+    private func change(_ body: [String: Any]) -> Bool {
+        guard let answer = ServiceLink.request("POST", "/alerts/channels", json: body) else {
+            problem = "The service didn't answer. Is it running?"
+            return false
+        }
+        guard answer.code == 200 else {
+            problem = String(decoding: answer.body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            return false
+        }
+        problem = nil
+        show(answer.body)
+        return true
+    }
+
+    private func test(_ id: String) {
+        guard let answer = ServiceLink.request("POST", "/alerts/test", json: ["channel": id]), answer.code == 200 else {
+            problem = "The service didn't send the test."
+            return
+        }
+        problem = nil
+        // What the channel said comes back with the settings a moment later (mail can take longer).
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            load()
+        }
+    }
+
+    private func load() {
+        guard let answer = ServiceLink.request("GET", "/settings"), answer.code == 200 else { return }
+        show(answer.body)
+    }
+
+    private func show(_ body: Data) {
+        guard let answer = try? JSONDecoder().decode(Answer.self, from: body) else { return }
+        rows = answer.alertChannels ?? []
+        ntfy = (answer.alertNtfyURL ?? "").isEmpty ? nil
+            : Row(id: "ntfy", kind: "ntfy", name: "ntfy", minSeverity: answer.alertNtfyMinSeverity ?? "info", quietFrom: answer.alertNtfyQuietFrom,
+                  quietTo: answer.alertNtfyQuietTo, summary: "", secretSet: true, status: nil, user: nil)
+    }
+}
+
+/// One channel's lowest severity and quiet hours, which go to the service as they change.
+private struct ChannelRulesRow: View {
+    let row: AlertChannelSettings.Row
+    let change: ([String: Any]) -> Void
+    @State private var quietFrom = ""
+    @State private var quietTo = ""
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if row.id == "ntfy" { Text("ntfy").fontWeight(.semibold) }
+            Picker("Lowest", selection: Binding(get: { row.minSeverity }, set: { change(["minSeverity": $0]) })) {
+                Text("Info").tag("info")
+                Text("Warning").tag("warning")
+                Text("Critical").tag("critical")
+            }
+            .fixedSize()
+            Text("Quiet").foregroundStyle(.secondary)
+            TextField("From", text: $quietFrom, prompt: Text("23:00")).frame(width: 60)
+                .onSubmit { change(["quietFrom": quietFrom, "quietTo": quietTo]) }
+            Text("to").foregroundStyle(.secondary)
+            TextField("To", text: $quietTo, prompt: Text("07:00")).frame(width: 60)
+                .onSubmit { change(["quietFrom": quietFrom, "quietTo": quietTo]) }
+        }
+        .labelsHidden()
+        .font(.sized(.caption))
+        .onAppear { quietFrom = row.quietFrom ?? ""; quietTo = row.quietTo ?? "" }
+        .onChange(of: row) { _, row in quietFrom = row.quietFrom ?? ""; quietTo = row.quietTo ?? "" }
+    }
+}
+
+/// Alerts › Heartbeat: an address at a monitoring service of your own that the service calls every 5 minutes,
+/// so that service says when this machine stops (App/AlertChannels.swift).
+struct HeartbeatSettings: View {
+    @State private var address = ""
+    @State private var status: String?
+    @State private var problem: String?
+
+    private struct Answer: Decodable {
+        let alertHeartbeatURL: String?
+        let alertHeartbeatStatus: String?
+    }
+
+    var body: some View {
+        Section {
+            TextField("Address", text: $address, prompt: Text("https://hc-ping.com/your-check"))
+                .onSubmit(save)
+            if let line = problem ?? status {
+                Text(line).font(.sized(.caption)).foregroundStyle(problem != nil || line.contains(": ") ? Color.red : Color.secondary)
+            }
+        } header: {
+            Text("Heartbeat")
+        } footer: {
+            Text("No alert can say that the machine itself lost power. Give the address of a check at a monitoring service (healthchecks.io, Uptime Kuma's push monitor, Better Stack) and the service calls it every 5 minutes; when the calls stop, that service tells you. Each machine calls its own.")
+        }
+        .onAppear { load() }
+    }
+
+    private func save() {
+        guard let answer = ServiceLink.request("POST", "/settings", json: [AlertHeartbeat.key: address.trimmingCharacters(in: .whitespacesAndNewlines)]) else {
+            problem = "The service didn't answer. Is it running?"
+            return
+        }
+        problem = answer.code == 200 ? nil : String(decoding: answer.body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            load()
+        }
+    }
+
+    private func load() {
+        guard let answer = ServiceLink.request("GET", "/settings"), answer.code == 200,
+              let settings = try? JSONDecoder().decode(Answer.self, from: answer.body) else { return }
+        if address.isEmpty { address = settings.alertHeartbeatURL ?? "" }
+        status = (settings.alertHeartbeatURL ?? "").isEmpty ? nil : settings.alertHeartbeatStatus
     }
 }
 
