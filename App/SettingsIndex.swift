@@ -73,6 +73,7 @@ enum SettingsIndex {
         add("mcpProxy", .proxy, "MCP Proxy", "proxy mcp server tool calls agent time wrap mcp-wrap local command")
         add("gizmo", .gizmo, "Gizmo Rewards", "star economy stars blue purple gold level recalibrate")
         add("humor", .gizmo, "Gizmo's Humor", "personality sarcastic wholesome unhinged corporate rotate")
+        add("gizmoPresence", .gizmo, "Gizmo on Pages", "quiet mode chatty helpful off pop up popups guide mascot corner explain mute snooze")
         add("gizmoNotify", .gizmo, "Notify Me of Trophies, Levels and Evolutions", "gizmo notifications")
         add("gizmoReset", .gizmo, "Reset Gizmo", "forget rewards recount")
         add("about", .about, "About Tokenmeter", "version github")

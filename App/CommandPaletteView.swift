@@ -34,6 +34,8 @@ extension AppStore {
         case "watch-live":
             LiveWatch.shared.set(on: true)
             page = .performance
+        case "gizmo-presence":
+            if let presence = GizmoPresence(rawValue: rest) { GizmoStore.shared.setPresence(presence) }
         case "lab":
             UserDefaults.standard.set(rest, forKey: "labServer")
             page = .lab
