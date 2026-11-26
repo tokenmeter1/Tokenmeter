@@ -49,12 +49,7 @@ enum ClientMode {
     }
 
     /// The version of the Tokenmeter service answering on this Mac, or nil when none does.
-    static func serviceVersion() -> String? {
-        guard let answer = ServiceLink.request("GET", "/status?watch=0", timeout: 0.5), answer.code == 200,
-              let object = try? JSONSerialization.jsonObject(with: answer.body) as? [String: Any],
-              object["app"] as? String == "Tokenmeter" else { return nil }
-        return object["version"] as? String ?? ""
-    }
+    static func serviceVersion() -> String? { ServiceLink.serviceVersion() }
 
     /// Starts the link: the window's visibility tells the service how often to look.
     @MainActor static func start(watched: @escaping @MainActor () -> Bool) {

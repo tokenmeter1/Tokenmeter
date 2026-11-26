@@ -128,6 +128,22 @@ struct MainWindow: View {
             .tag(SidebarItem.page(page))
     }
 
+    /// "Tokenmeter 0.8.53", or, when an update through the mesh replaced the service but not this app, both
+    /// versions in amber: "App 0.8.1 · Service 0.8.53", with what to do on hover.
+    @ViewBuilder private var versionLabel: some View {
+        let app = StatusReport.appVersion
+        if let service = client.serviceVersion, service != app {
+            Text(AppVersions.label(app: app, service: service))
+                .font(.sized(.caption2)).foregroundStyle(Tone.amber).monospacedDigit().lineLimit(1)
+                .help(AppVersions.explanation(app: app, service: service))
+                .textSelection(.enabled)
+        } else {
+            Text("Tokenmeter \(app)")
+                .font(.sized(.caption2)).foregroundStyle(.tertiary).monospacedDigit()
+                .textSelection(.enabled)
+        }
+    }
+
     /// This Mac's servers that are up, then those of the connected machines (their Monitor cards), so a model
     /// loaded on another machine counts here too.
     private var sidebarFooter: some View {
@@ -152,9 +168,7 @@ struct MainWindow: View {
             // where there is none), the same one Settings and the status JSON give.
             // Beside it, the search glass that opens the command palette (⌘K).
             HStack(spacing: 6) {
-                Text("Tokenmeter \(StatusReport.appVersion)")
-                    .font(.sized(.caption2)).foregroundStyle(.tertiary).monospacedDigit()
-                    .textSelection(.enabled)
+                versionLabel
                 Spacer(minLength: 4)
                 PaletteButton()
             }

@@ -182,9 +182,69 @@ enum Updates {
         return nil
     }
 
+    /// What a look that a person asked for says when it found nothing later than `current`: where it looked and
+    /// what each place had, so "Check Now" never ends in silence. `folderFiles` are the names in the updates folder
+    /// (nil when the folder wasn't looked in); `asked` the other members asked and `answered` those that answered;
+    /// `release` the latest release's version, "" when there is none for this platform, nil when the releases
+    /// weren't looked in, and "?" when they couldn't be read.
+    static func nothingFound(current: String, platform: String, folder: String, folderFiles: [String]?,
+                             asked: Int, answered: Int, release: String?) -> String {
+        var places: [String] = []
+        if let folderFiles {
+            let ours = folderFiles.compactMap { name -> String? in
+                guard let parsed = ServicePackage.parse(fileName: name), parsed.platform == platform else { return nil }
+                return parsed.version
+            }
+            let others = folderFiles.filter { ServicePackage.parse(fileName: $0) == nil && !$0.hasPrefix(".") && !$0.hasSuffix(".sha256") }
+            let elsewhere = folderFiles.filter { ServicePackage.parse(fileName: $0).map { $0.platform != platform } ?? false }
+            var said: String
+            if let top = ours.max(by: { MacService.newer($1, than: $0) }) {
+                said = "\(folder) holds \(top) at the latest"
+            } else if folderFiles.isEmpty {
+                said = "\(folder) is empty"
+            } else {
+                said = "\(folder) has no service package for \(platform)"
+            }
+            if !elsewhere.isEmpty { said += " (\(elsewhere.count == 1 ? "one is" : "\(elsewhere.count) are") for other systems)" }
+            if !others.isEmpty {
+                said += "; \(others.prefix(3).joined(separator: ", "))\(others.count > 3 ? " and \(others.count - 3) more" : "") \(others.count == 1 ? "isn't a service package" : "aren't service packages"), which are named tokenmeter-service-<version>-\(platform).tar.gz"
+            }
+            places.append(said)
+        } else {
+            places.append("\(folder) wasn't looked in (Look In is Releases)")
+        }
+        if asked == 0 {
+            places.append("no other machine is in the mesh to ask")
+        } else if answered == 0 {
+            places.append("none of the \(asked) other machines answered")
+        } else {
+            places.append(answered == asked ? "no other machine has a later one" : "no other machine has a later one (\(asked - answered) of \(asked) didn't answer)")
+        }
+        switch release {
+        case nil: places.append("the releases weren't looked in (Look In is Updates Folder)")
+        case "?": places.append("the releases couldn't be read (no way out, or no release published yet)")
+        case "": places.append("the latest release has no package for \(platform)")
+        case let version?: places.append("the latest release is \(version)")
+        }
+        return "Nothing later than \(current) was found to download or install: " + places.joined(separator: "; ") + "."
+    }
+
     /// How a member stands to the latest version known: "current", "older" or "newer".
     static func standing(of version: String, against latest: String) -> String {
         if MacService.newer(latest, than: version) { return "older" }
         return MacService.newer(version, than: latest) ? "newer" : "current"
+    }
+}
+
+/// The Mac window and its background service can run different versions: an update through the mesh replaces
+/// the service, never Tokenmeter.app. The sidebar says so instead of naming only one of them.
+enum AppVersions {
+    static func label(app: String, service: String) -> String { "App \(app) · Service \(service)" }
+
+    static func explanation(app: String, service: String) -> String {
+        if MacService.newer(service, than: app) {
+            return "The background service was updated to \(service), and this window is still Tokenmeter.app \(app): updates through the mesh replace the service only. Install Tokenmeter.app \(service) on this Mac to update the window too."
+        }
+        return "This window is Tokenmeter.app \(app) and the background service is the earlier \(service). Restart the service in Settings › General › Background Service to run the app's own copy."
     }
 }
