@@ -488,25 +488,44 @@ enum XRay {
 
     /// The machine's watts while the session ran, for energy; and its idle draw (the tenth percentile).
     struct Power {
-        var minutes: [MachineSample]
+        private(set) var minutes: [MachineSample]
         var idle: Double
         /// What the machine's meter covers (`MachineSample.meter`), "" when it didn't say.
         var meter: String = ""
 
+        /// The minutes' times (seconds since 1970) in order, and the running sum of their watts: the minutes near
+        /// a span are found by halving and their mean read from two sums, so a call's energy costs a few steps
+        /// rather than a pass over every minute kept (the Sessions page asks for thousands of them).
+        private var times: [Double] = []
+        private var sums: [Double] = [0]
+
         init?(_ history: MachineHistory?) {
             let minutes = (history?.minutes ?? []).filter { $0.watts != nil }
             guard minutes.count >= 10, let idle = Stats.percentile(minutes.compactMap(\.watts), 0.1) else { return nil }
-            self.minutes = minutes
-            self.idle = idle
+            self.init(minutes: minutes, idle: idle)
             var meters: [String: Int] = [:]
             for meter in minutes.suffix(60).compactMap(\.meter) { meters[meter, default: 0] += 1 }
             meter = meters.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key ?? ""
         }
 
         init(minutes: [MachineSample], idle: Double, meter: String = "") {
-            self.minutes = minutes
             self.idle = idle
             self.meter = meter
+            let ordered = minutes.filter { $0.watts != nil }
+            self.minutes = zip(ordered, ordered.dropFirst()).allSatisfy { $0.time <= $1.time } ? ordered : ordered.sorted { $0.time < $1.time }
+            times = self.minutes.map(\.time.timeIntervalSince1970)
+            sums.reserveCapacity(times.count + 1)
+            for sample in self.minutes { sums.append(sums[sums.count - 1] + (sample.watts ?? 0)) }
+        }
+
+        /// The first index whose time is at least `time` (or past it, with `after`).
+        private func index(_ time: Double, after: Bool = false) -> Int {
+            var low = 0, high = times.count
+            while low < high {
+                let middle = (low + high) / 2
+                if after ? times[middle] <= time : times[middle] < time { low = middle + 1 } else { high = middle }
+            }
+            return low
         }
 
         /// The machine's ten-second energy buckets (`EnergyTicks`), where they are kept: this machine's.
@@ -529,10 +548,10 @@ enum XRay {
             let seconds = end.timeIntervalSince(start)
             guard seconds > 0 else { return nil }
             if let ticks, let joules = EnergyTicks.energy(ticks(start, end), from: start, to: end, idle: idle) { return joules / 3600 }
-            let near = minutes.filter { $0.time >= start.addingTimeInterval(-60) && $0.time <= end.addingTimeInterval(60) }
-            let watts = near.compactMap(\.watts)
-            guard !watts.isEmpty else { return nil }
-            let mean = watts.reduce(0, +) / Double(watts.count)
+            // The minutes from a minute before to a minute after.
+            let first = index(start.timeIntervalSince1970 - 60), past = index(end.timeIntervalSince1970 + 60, after: true)
+            guard past > first else { return nil }
+            let mean = (sums[past] - sums[first]) / Double(past - first)
             return max(0, mean - idle) * seconds / 3600
         }
     }
@@ -951,16 +970,52 @@ enum XRaySource {
 
     static func list(_ scope: MachineScope, days: Double) -> XRay.List {
         let days = min(max(days, 0.25), Double(AgentHistoryStore.keepDays))
-        return XRay.list(replies: FleetStore.shared.agentReplies(scope), rows: FleetStore.shared.requests(scope), days: days,
-                         power: power(scope))
+        let replies = FleetStore.shared.agentReplies(scope), rows = FleetStore.shared.requests(scope)
+        return remembered("list|\(scope)|\(days)", replies, rows) {
+            XRay.list(replies: replies, rows: rows, days: days, power: power(scope))
+        }
     }
 
     static func story(_ scope: MachineScope, id: String) -> XRay.Story? {
-        let groups = XRay.groups(replies: FleetStore.shared.agentReplies(scope), rows: FleetStore.shared.requests(scope),
-                                 since: Date().addingTimeInterval(-Double(AgentHistoryStore.keepDays) * 86_400))
-        guard let group = groups.first(where: { $0.id == id }) else { return nil }
-        let namer = power(scope)
-        return story(group, scope: scope, namer: namer, running: XRay.activities(groups, power: namer))
+        let replies = FleetStore.shared.agentReplies(scope), rows = FleetStore.shared.requests(scope)
+        return remembered("story|\(scope)|\(id)", replies, rows) { () -> XRay.Story? in
+            let groups = XRay.groups(replies: replies, rows: rows,
+                                     since: Date().addingTimeInterval(-Double(AgentHistoryStore.keepDays) * 86_400))
+            guard let group = groups.first(where: { $0.id == id }) else { return nil }
+            let namer = power(scope)
+            return story(group, scope: scope, namer: namer, running: XRay.activities(groups, power: namer))
+        }
+    }
+
+    /// Answers worked out lately, by what was asked: the Sessions page asks for its list and its story each time
+    /// it is drawn (every feed answer, every two seconds), and telling every session is far too much work to do
+    /// that often. An answer stands while the replies and requests are the same, for `keep` seconds at most,
+    /// so a running session's energy and times still move along.
+    private static var memo: [String: (stamp: Stamp, at: Date, value: Any)] = [:]
+    private static let keep: TimeInterval = 10
+
+    private struct Stamp: Equatable {
+        var replies: Int, lastReply: Double, rows: Int, lastRow: Double, firstRow: Double
+        init(_ replies: [SavedReply], _ rows: [LoggedRequest]) {
+            self.replies = replies.count
+            lastReply = replies.last?.time ?? 0
+            self.rows = rows.count
+            lastRow = rows.last?.time ?? 0
+            firstRow = rows.first?.time ?? 0
+        }
+    }
+
+    private static func remembered<Value>(_ key: String, _ replies: [SavedReply], _ rows: [LoggedRequest], now: Date = Date(),
+                                          _ make: () -> Value) -> Value {
+        let stamp = Stamp(replies, rows)
+        if let kept = memo[key], kept.stamp == stamp, now.timeIntervalSince(kept.at) >= 0, now.timeIntervalSince(kept.at) < keep,
+           let value = kept.value as? Value {
+            return value
+        }
+        let value = make()
+        if memo.count > 32 { memo.removeAll() }
+        memo[key] = (stamp, now, value)
+        return value
     }
 
     /// The agent sessions active in the last `days`, each told with its tools' MCP servers (for the tool stats).
