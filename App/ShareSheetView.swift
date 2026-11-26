@@ -495,6 +495,8 @@ private final class SharePainter: NSObject, ObservableObject, WKNavigationDelega
     /// Paints the service's answer onto the page's canvas and hands back a PNG data URL.
     private static let entry = """
     var tokenmeterPaint = function (answer, scale) {
+        // Cut to what it shows, as on the other apps: no empty band where boxes were left unticked.
+        if (Share.shrink) Share.shrink(answer);
         var size = Share.logical(answer.card);
         var canvas = document.getElementById("card");
         canvas.width = Math.round(size.width * scale);
