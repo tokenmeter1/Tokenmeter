@@ -17,7 +17,7 @@ Tokenmeter can send a notification when something goes wrong. Alerts are off unt
 | Insights finds something high priority | Warning | A new [finding](Features.md#insights) of high priority opens, once per finding (at Aggressive sensitivity, the worth-knowing ones too) |
 | A forecast says something will run out | Info | A memory or queue forecast is made, only for a kind that has been scored at least 3 times and held at least 60% of them. It says it is a prediction |
 
-Since 0.8.80 each alert also has its **all clear**: when the server answers again, memory pressure eases, the machine cools down, the disk has room again, the machine answers again or the Insights finding closes, the same places get a short message saying so (✅ on ntfy). Swap growth and forecasts are moments, so they have none.
+Since 0.8.81 each alert also has its **all clear**: when the server answers again, memory pressure eases, the machine cools down, the disk has room again, the machine answers again or the Insights finding closes, the same places get a short message saying so (✅ on ntfy). Swap growth and forecasts are moments, so they have none.
 
 ## The rate limit
 
