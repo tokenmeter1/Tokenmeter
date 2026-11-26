@@ -675,18 +675,32 @@ enum DigDeeper {
     }
 
     static func tokens(_ count: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.locale = Locale(identifier: "en_US")
-        return formatter.string(from: NSNumber(value: count)) ?? String(count)
+        Formatters.lock.lock(); defer { Formatters.lock.unlock() }
+        return Formatters.tokens.string(from: NSNumber(value: count)) ?? String(count)
     }
 
     static func number(_ value: Double) -> String { value >= 100 ? String(format: "%.0f", value) : String(format: "%.1f", value) }
 
     static func clock(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: date)
+        Formatters.lock.lock(); defer { Formatters.lock.unlock() }
+        return Formatters.clock.string(from: date)
+    }
+
+    /// Made once: a formatter takes far longer to make than to use, and the Sessions list tells thousands of
+    /// times and counts at a time. Used under the lock, since the service tells sessions on several threads.
+    private enum Formatters {
+        static let lock = NSLock()
+        nonisolated(unsafe) static let clock: DateFormatter = {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "HH:mm:ss"
+            return formatter
+        }()
+        nonisolated(unsafe) static let tokens: NumberFormatter = {
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .decimal
+            formatter.locale = Locale(identifier: "en_US")
+            return formatter
+        }()
     }
 }
 

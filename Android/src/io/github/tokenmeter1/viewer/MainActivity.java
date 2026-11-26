@@ -220,6 +220,8 @@ public final class MainActivity extends Activity {
             web.getSettings().setDomStorageEnabled(true);
             // The dashboard leaves moving to another machine to the app (`check`), which signs its own requests.
             web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " TokenmeterAndroid");
+            // The Share sheet's Save and Share… (SharedPictures.java).
+            web.addJavascriptInterface(new SharedPictures.Bridge(this), "TokenmeterApp");
             web.setWebViewClient(new WebViewClient() {
                 // The dashboard stays in the app; any other link opens in the browser.
                 @Override

@@ -67,5 +67,6 @@ painter() { # swift name, path, object, the object it imports, the names it hand
         "C tone rgba white black mix least point bounds projection stageHeight zoomed zoomClamped zoomAround zoomPanned zoomStep zoomMost buildingAt plotAt guidePlace guideHolds drawGizmo paint"
     painter inside Linux/kde/ui/InsidePainter.js Inside Campus "projection focus hitAt paint"
     painter live Linux/kde/ui/LiveWaterfall.js Live "" "empty merge lanes switchLine x colorKey windowMs seconds"
+    painter share Linux/kde/ui/ShareCard.js Share Campus "logical paint"
     echo '}'
 } > "$out"

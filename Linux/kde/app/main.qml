@@ -247,6 +247,17 @@ ApplicationWindow {
         onChosen: function (item) { window.perform(item.action) }
     }
 
+    // The Share buttons' sheet: a picture of a card with names and addresses taken out.
+    ShareSheet {
+        id: shareSheet
+        parent: Overlay.overlay
+        backend: window.service
+    }
+    Connections {
+        target: window.service
+        function onShareRequested(kind, params) { shareSheet.show(kind, params) }
+    }
+
     // For "Copy the API address of …".
     TextEdit { id: clipboard; visible: false }
 
@@ -570,7 +581,7 @@ ApplicationWindow {
             }
             LazyPage { id: performanceSlot; sourceComponent: PerformancePage { backend: window.service; active: performanceSlot.current && window.shown } }
             LazyPage { id: gizmoSlot; sourceComponent: GizmoPage { backend: window.service; active: gizmoSlot.current && window.shown } }
-            LazyPage { id: settingsSlot; sourceComponent: SettingsPage { backend: window.service; active: settingsSlot.current && window.shown; onMeshRequested: window.current = "mesh"; onWelcomeShown: function (shown) { window.welcome = shown } } }
+            LazyPage { id: settingsSlot; sourceComponent: SettingsPage { backend: window.service; windowVersion: AppVersion.version; active: settingsSlot.current && window.shown; onMeshRequested: window.current = "mesh"; onWelcomeShown: function (shown) { window.welcome = shown } } }
             LazyPage { sourceComponent: RemoteEnginePage { backend: window.service; shared: window.shared } }
             LazyPage {
                 id: serverSlot

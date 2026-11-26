@@ -124,5 +124,14 @@ extension Tests {
         let coolBuilding = (cool["buildings"] as? [[String: Any]])?.first ?? [:]
         equal(coolBuilding["model"] as? String, "a 30B model", "model by size in the scene")
         expect(!((coolBuilding["caption"] as? String) ?? "").contains("Qwen3"), "model name out of captions too")
+
+        // The picture carries its card, and a friend's Tokenmeter reads it back.
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+        let withCard = SharePNG.embed(png, card: Data(#"{"subject":"M3 Ultra · 97°"}"#.utf8))
+        expect(withCard.count > png.count && withCard.starts(with: png.prefix(33)), "chunk after the header")
+        let readBack = SharePNG.card(in: withCard).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        equal(readBack?["subject"] as? String, "M3 Ultra · 97°", "card read back from the picture")
+        expect(SharePNG.card(in: png) == nil, "a plain picture carries no card")
+        equal(SharePNG.crc32([UInt8]("IEND".utf8)), 0xAE42_6082, "PNG checksum")
     }
 }
