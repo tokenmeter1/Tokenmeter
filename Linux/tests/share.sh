@@ -54,6 +54,11 @@ clean "$url/share/card?kind=speed&range=all" "speed card"
 clean "$url/share/card?kind=usage&range=all" "usage card"
 clean "$url/share/card?kind=cloud&range=last7Days" "cloud card"
 clean "$url/share/card?kind=gizmo" "gizmo card"
+clean "$url/share/card?kind=topology" "topology card"
+clean "$url/share/card?kind=performance" "performance card"
+curl -sf "$url/share/card?kind=topology" | field '"nodes" in d["card"]["topology"]' | grep -qx True || fail "the topology card's map"
+curl -sf "$url/share/card?kind=performance" | field 'all(p["id"].startswith("panel") for p in d["card"]["panels"])' | grep -qx True \
+    || fail "the performance card's panels"
 curl -sf "$url/share/card?kind=gizmo" | field '"stage" in d["gizmo"] and len(d["gizmo"]) == 3' | grep -qx True || fail "the gizmo card's figure"
 curl -sf "$url/share/card?kind=room" | field '"plots" in d["scene"] and "couriers" not in d["scene"]' | grep -qx True \
     || fail "the room card's scene"

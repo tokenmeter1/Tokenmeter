@@ -216,7 +216,9 @@ struct MachineRoomView: View {
             if lens == "campus" && room == nil { workOrWire }
             lenses
             if !drill.active {
-                ShareButton(kind: "room", params: replayAt.map { ["at": String(Int($0.timeIntervalSince1970.rounded()))] } ?? [:])
+                // What the lens shows: the campus, the topology or the performance panels.
+                ShareButton(kind: lens == "topology" ? "topology" : lens == "performance" ? "performance" : "room",
+                            params: lens == "topology" ? [:] : replayAt.map { ["at": String(Int($0.timeIntervalSince1970.rounded()))] } ?? [:])
             }
             Button(motion ? "Motion: on" : "Motion: off") {
                 motion.toggle()
