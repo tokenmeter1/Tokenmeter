@@ -42,6 +42,7 @@ enum CommandPalette {
         /// - "copy:<text>": copies the text;
         /// - "lab:<place>": the Tuning Lab on that server (its place key);
         /// - "drill:<id>": plays one of Gizmo's incident drills (App/Drills.swift);
+        /// - "gizmo-presence:<level>": how often Gizmo speaks up on the pages (chatty, helpful, quiet, off);
         /// - "connect-agent", "add-engine", "watch-live" (Performance with Watch live on), "login" (start at login), "setup:show" (Welcome).
         let action: String
     }
@@ -121,6 +122,12 @@ enum CommandPalette {
             Item(id: "setup", group: .actions, title: "Show Welcome", detail: "what Tokenmeter is for, and getting set up",
                  keywords: "welcome getting set up setup checklist start onboarding", tone: "violet", action: "setup:show"),
         ]
+        // How often Gizmo speaks up on the pages.
+        items += GizmoPresence.allCases.map { presence in
+            Item(id: "gizmo-presence:\(presence.rawValue)", group: .actions, title: "Gizmo on Pages: \(presence.title)",
+                 detail: presence.detail, keywords: "gizmo quiet mode mute silence popups guide mascot", tone: "violet",
+                 action: "gizmo-presence:\(presence.rawValue)")
+        }
         // Gizmo's incident drills: a slow agent task on made-up machines to solve.
         items += Drills.packs.map { pack in
             Item(id: "drill:\(pack.drill.id)", group: .actions, title: "Play Drill \(pack.drill.number): \(pack.drill.title)",

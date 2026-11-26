@@ -186,9 +186,7 @@ enum MCPTools {
                 : "Over \(span), \(calls) calls timed by both MCP Proxies: the middle one took \(MCPTools.short(middle.seconds)), "
             text += "\(MCPTools.short(middle.inServer)) in the server on \(machine) and \(MCPTools.short(middle.onTheWay)) on the way there and back."
             if calls > 1, slowest.seconds > middle.seconds {
-                let clock = DateFormatter()
-                clock.dateFormat = "HH:mm"
-                text += " The slowest took \(MCPTools.short(slowest.seconds)), at \(clock.string(from: slowest.end)), \(MCPTools.short(slowest.onTheWay)) of it on the way."
+                text += " The slowest took \(MCPTools.short(slowest.seconds)), at \(ChangeWatch.clock(slowest.end)), \(MCPTools.short(slowest.onTheWay)) of it on the way."
             }
             return text
         }
