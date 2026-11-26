@@ -4778,7 +4778,7 @@ function rows(c, list, x, y, width, lineH) {
 }
 
 // Bars on a shared scale: a panel's title, then a row per item.
-function panels(c, list, x, y, width, columns) {
+function panels(c, list, x, y, width, columns, labelShare) {
     if (!list || !list.length) return 0
     columns = Math.max(1, columns || 1)
     var gap = 22, colW = (width - gap * (columns - 1)) / columns, lineH = 19, used = 0, rowY = y, tallest = 0
@@ -4788,7 +4788,7 @@ function panels(c, list, x, y, width, columns) {
         var p = list[i], py = rowY
         text(c, String(p.title).toUpperCase(), px, py + 11, C.muted, 9.5, "bold", colW)
         for (var r = 0; r < p.rows.length; r++) {
-            var row = p.rows[r], ly = py + 18 + r * lineH + 12, labelW = colW * 0.36, valueW = 50
+            var row = p.rows[r], ly = py + 18 + r * lineH + 12, labelW = colW * (labelShare || 0.36), valueW = 50
             text(c, row.label, px, ly, C.ink, 11.5, "normal", labelW - 6)
             if (typeof row.fraction === "number") {
                 var bx = px + labelW, bw = colW - labelW - valueW - 6
@@ -4869,6 +4869,80 @@ function room(c, card, scene, W, H, pad, area, clock) {
     c.restore()
 }
 
+// The Topology lens: clients, the Engine Proxy, engines and models on the page's own sheet (900 wide), scaled
+// to the card, with each machine's outline and the lines as they were seen.
+function topology(c, card, W, H, pad, area) {
+    var map = card.topology, y0 = area.top + 6
+    if (card.subject) { text(c, card.subject, pad, y0 + 14, C.muted, 12.5, "normal", W - pad * 2); y0 += 24 }
+    if (!map || !map.nodes || !map.nodes.length) {
+        text(c, (map && map.empty) || "Nothing seen in the last day yet.", pad, y0 + 26, C.faint, 14, "normal", W - pad * 2)
+        return
+    }
+    var legendY = area.bottom - 4, boxH = 44
+    var availW = W - pad * 2, availH = legendY - 22 - y0
+    // Across and down scale apart, so a tall map keeps its names readable; never stretched past half again.
+    var sy = Math.min(1, availH / Math.max(100, map.height - 20)), sx = Math.min(availW / 900, sy * 1.6), s = sy
+    var ox = pad + (availW - 900 * sx) / 2, oy = y0 - 20 * sy
+    function X(v) { return ox + v * sx }
+    function Y(v) { return oy + v * sy }
+    var titleSize = Math.max(8, Math.min(12, boxH * sy * 0.34, 14 * sx)), detailSize = Math.max(7.5, titleSize * 0.84)
+    var byId = {}
+    for (var i = 0; i < map.nodes.length; i++) byId[map.nodes[i].id] = map.nodes[i]
+    var frames = map.frames || []
+    for (var fi = 0; fi < frames.length; fi++) {
+        var fr = frames[fi]
+        c.strokeStyle = "rgba(232,237,247,0.16)"; c.lineWidth = 1
+        c.setLineDash(fr.dashed ? [4, 4] : [])
+        rounded(c, X(390), Y(fr.y), 500 * sx, fr.height * sy, 8); c.stroke()
+        c.setLineDash([])
+        text(c, fr.title, X(402), Y(fr.y) + 18 * sy, C.muted, Math.max(7.5, detailSize), "bold", 476 * sx)
+    }
+    var tones = { timed: C.blue, declared: C.faint, reported: "rgba(232,237,247,0.7)" }
+    var edges = map.edges || []
+    for (var ei = 0; ei < edges.length; ei++) {
+        var e = edges[ei], a = byId[e.from], b = byId[e.to]
+        if (!a || !b) continue
+        var x1 = X(a.x + a.width), y1 = Y(a.y + boxH / 2), x2 = X(b.x), y2 = Y(b.y + boxH / 2), mid = (x1 + x2) / 2
+        c.strokeStyle = tones[e.grade] || tones.reported; c.lineWidth = e.grade === "timed" ? 2 : 1.4
+        c.setLineDash(e.grade === "declared" ? [4, 4] : [])
+        c.beginPath(); c.moveTo(x1, y1); c.bezierCurveTo(mid, y1, mid, y2, x2, y2); c.stroke()
+        c.setLineDash([])
+        if (e.requests > 0) {
+            var label = String(e.requests).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+            text(c, label, mid, (y1 + y2) / 2 - 4, C.muted, detailSize, "normal", 60, "center")
+        }
+    }
+    var engineTone = { green: C.green, amber: C.amber, red: C.red, grey: C.faint }
+    for (var ni = 0; ni < map.nodes.length; ni++) {
+        var n = map.nodes[ni], nx = X(n.x), ny = Y(n.y), nw = n.width * sx, nh = boxH * sy
+        c.globalAlpha = n.dim ? 0.5 : 1
+        c.fillStyle = "#151C2E"; rounded(c, nx, ny, nw, nh, 7); c.fill()
+        c.strokeStyle = n.kind === "proxy" ? C.blue : n.kind === "engine" ? (engineTone[n.tone] || C.line) : "rgba(232,237,247,0.18)"
+        c.lineWidth = 1; rounded(c, nx, ny, nw, nh, 7); c.stroke()
+        text(c, n.title, nx + 8, n.detail ? ny + nh / 2 - 1 : ny + nh / 2 + titleSize / 3, C.ink, titleSize, "bold", nw - 14)
+        if (n.detail) text(c, n.detail, nx + 8, ny + nh / 2 + detailSize + 1, C.muted, detailSize, "normal", nw - 14)
+        c.globalAlpha = 1
+    }
+    // What the lines mean.
+    var lx = pad, kinds = [["reported", "reported"], ["timed", "timed by the proxy"], ["declared", "declared, nothing seen yet"]]
+    for (var k = 0; k < kinds.length; k++) {
+        if (!edges.some(function (e) { return e.grade === kinds[k][0] })) continue
+        c.strokeStyle = tones[kinds[k][0]]; c.lineWidth = kinds[k][0] === "timed" ? 2 : 1.4
+        c.setLineDash(kinds[k][0] === "declared" ? [4, 4] : [])
+        c.beginPath(); c.moveTo(lx, legendY - 4); c.lineTo(lx + 16, legendY - 4); c.stroke()
+        c.setLineDash([])
+        lx += 22 + text(c, kinds[k][1], lx + 22, legendY, C.muted, 10.5) + 18
+    }
+}
+
+// The Performance lens: its panels across the card, a row per building or machine.
+function performance(c, card, W, H, pad, area) {
+    var y = area.top + 6
+    if (card.subject) { text(c, card.subject, pad, y + 14, C.muted, 12.5, "normal", W - pad * 2); y += 28 }
+    if (!panels(c, card.panels, pad, y, W - pad * 2, W > H * 1.2 ? 3 : 2, 0.44))
+        text(c, "Every panel is left out.", pad, y + 30, C.faint, 15)
+}
+
 // Paints `answer` ({ card, scene }) at `scale` (2 for the saved picture), `clock` moving the room's parts.
 function paint(c, answer, scale, clock) {
     var card = answer && answer.card
@@ -4879,6 +4953,8 @@ function paint(c, answer, scale, clock) {
     var area = frame(c, card, W, H, pad)
     if (card.kind === "room") { room(c, card, answer.scene, W, H, pad, area, clock); c.restore(); return }
     if (card.kind === "gizmo") { gizmo(c, answer, W, H, pad, area, clock); c.restore(); return }
+    if (card.kind === "topology") { topology(c, card, W, H, pad, area); c.restore(); return }
+    if (card.kind === "performance") { performance(c, card, W, H, pad, area); c.restore(); return }
 
     var wide = W > H * 1.2, y = area.top + 10, colW = wide ? (W - pad * 2) * 0.52 : W - pad * 2, rightX = pad + colW + 26
     var rightW = W - pad - rightX

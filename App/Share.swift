@@ -121,6 +121,8 @@ struct ShareCard: Codable, Equatable {
     var never = SharePrivacy.never
     /// Private names found on the card; a card with any is not given out.
     var leaks: [String] = []
+    /// A topology card's map: who talks to what, with names, ports and ids taken out (`ShareCards.topology`).
+    var topology: TopologyMap?
 }
 
 /// What the user picked in the share sheet.
@@ -134,7 +136,8 @@ struct ShareOptions: Equatable {
     var viewer = false
 
     /// The fields off unless the user ticks them.
-    static let offByDefault: Set<String> = ["machineNames", "gizmo", "clientNames", "requestCounts", "requests", "goldToday"]
+    static let offByDefault: Set<String> = ["machineNames", "gizmo", "clientNames", "requestCounts", "requests", "goldToday",
+                                            "panelMemory", "panelHeat"]
     /// What a viewer can never tick.
     static let viewerLocked: Set<String> = ["machineNames", "clientNames", "requestCounts"]
 
@@ -311,10 +314,13 @@ enum SharePrivacy {
             }
         }
         for node in topology?["nodes"] as? [[String: Any]] ?? [] {
-            if (node["kind"] as? String) == "client", let name = node["name"] as? String, !knownClients.contains(name.lowercased()) {
+            if (node["kind"] as? String) == "client", let name = node["title"] as? String, !knownClients.contains(name.lowercased()) {
                 add(name)
             }
-            add(node["machine"])
+        }
+        // "Forge · this PC": the machine's name before the dot.
+        for frame in topology?["frames"] as? [[String: Any]] ?? [] {
+            if let title = frame["title"] as? String, let name = title.components(separatedBy: " · ").first { add(name) }
         }
         let skip = Set(["here", "this machine", "local", "localhost"])
         var seen = Set<String>()
@@ -764,6 +770,148 @@ enum ShareCards {
     static func gizmoFigure(_ answer: [String: Any]) -> [String: Any] {
         ["stage": number(answer["stage"]) ?? 0, "mood": string(answer["mood"]) ?? "content",
          "wear": answer["wearing"] as? [String] ?? []]
+    }
+
+    // MARK: Topology
+
+    /// The Topology lens as a card: clients, the Engine Proxy, engines and models, and the lines between them as
+    /// they were seen. Ports, addresses and ids never; known client apps keep their product name, the user's own
+    /// client names become "Client 1"…, and machines are "Machine 1"… unless their boxes are ticked.
+    static func topology(_ map: [String: Any], options: ShareOptions, now: Date = Date(), names: [String]) -> ShareCard {
+        var card = ShareCard(kind: .topology, title: ShareKind.topology.title)
+        let nodes = map["nodes"] as? [[String: Any]] ?? []
+        let edges = map["edges"] as? [[String: Any]] ?? []
+        let frames = map["frames"] as? [[String: Any]] ?? []
+        func count(_ kind: String) -> Int { nodes.filter { ($0["kind"] as? String) == kind }.count }
+        let clients = count("client"), engines = count("engine"), models = count("model")
+        card.subject = [clients > 0 ? "\(clients) \(clients == 1 ? "client" : "clients")" : nil,
+                        "\(engines) \(engines == 1 ? "engine" : "engines")",
+                        models > 0 ? "\(models) \(models == 1 ? "model" : "models")" : nil].compactMap { $0 }.joined(separator: " · ")
+        card.span = "The last 24 hours"
+        card.footer = "Only what was seen · ports never"
+
+        // Machines by order, clients by order; ids become plain tokens.
+        var replacements: [String: String] = [:]
+        for name in names { replacements[name] = "" }
+        var machineNumber = 0
+        let shownFrames: [[String: Any]] = frames.map { frame in
+            var frame = frame
+            let parts = (frame["title"] as? String ?? "").components(separatedBy: " · ")
+            machineNumber += 1
+            let name = parts.first ?? ""
+            let stand = options.shows("machineNames") ? name : "Machine \(machineNumber)"
+            if !name.isEmpty { replacements[name] = stand }
+            frame["title"] = ([stand] + parts.dropFirst()).joined(separator: " · ")
+            frame["id"] = "m\(machineNumber)"
+            return frame
+        }
+        var tokens: [String: String] = [:]
+        func token(_ id: String) -> String {
+            if let known = tokens[id] { return known }
+            let made = "n\(tokens.count + 1)"
+            tokens[id] = made
+            return made
+        }
+        var clientNumber = 0
+        let shownNodes: [[String: Any]] = nodes.map { node in
+            var node = node
+            let kind = node["kind"] as? String ?? ""
+            let title = node["title"] as? String ?? ""
+            let detail = node["detail"] as? String ?? ""
+            node["id"] = token(node["id"] as? String ?? "")
+            switch kind {
+            case "client":
+                let known = SharePrivacy.knownClients.contains(title.lowercased())
+                if !known && !options.shows("clientNames") {
+                    clientNumber += 1
+                    node["title"] = "Client \(clientNumber)"
+                }
+                let requests = detail.range(of: #"(\d+) requests?"#, options: .regularExpression).map { String(detail[$0]) }
+                node["detail"] = options.shows("requestCounts") ? (requests ?? "") : (known || options.shows("clientNames") ? "" : "name hidden")
+            case "proxy":
+                node["title"] = "Engine Proxy"
+                node["detail"] = ""
+            case "engine":
+                // "port 8080 · 11 of 14 visible" keeps what follows the port.
+                node["detail"] = detail.components(separatedBy: " · ").filter { !$0.hasPrefix("port ") }.joined(separator: " · ")
+            case "model":
+                if !options.shows("modelNames") { node["title"] = SharePrivacy.modelAlias(title) }
+                node["detail"] = detail.components(separatedBy: " · ")
+                    .filter { !$0.hasPrefix("prefill via ") && !$0.hasPrefix("helper ") }.joined(separator: " · ")
+            default: break
+            }
+            for key in ["title", "detail"] {
+                node[key] = SharePrivacy.replaceWords(node[key] as? String ?? "", replacements)
+            }
+            return node
+        }
+        let shownEdges: [[String: Any]] = edges.compactMap { edge in
+            guard let from = edge["from"] as? String, let to = edge["to"] as? String, tokens[from] != nil, tokens[to] != nil else { return nil }
+            var edge = edge
+            edge["from"] = tokens[from]
+            edge["to"] = tokens[to]
+            if !options.shows("requestCounts") { edge["requests"] = 0 }
+            return edge
+        }
+        var scrubbed = map
+        scrubbed["nodes"] = shownNodes
+        scrubbed["edges"] = shownEdges
+        scrubbed["frames"] = shownFrames
+        if let empty = map["empty"] as? String { scrubbed["empty"] = SharePrivacy.replaceWords(empty, replacements) }
+        if let data = try? JSONSerialization.data(withJSONObject: scrubbed) {
+            card.topology = try? JSONDecoder().decode(TopologyMap.self, from: data)
+        }
+        let userClients = nodes.filter { ($0["kind"] as? String) == "client"
+            && !SharePrivacy.knownClients.contains(($0["title"] as? String ?? "").lowercased()) }.count
+        let requests = edges.filter { ($0["requests"] as? Int ?? 0) > 0 }.count
+        card.fields = [
+            ShareField(id: "machineNames", label: "Machine names", detail: "Off: Machine 1, Machine 2…", on: true),
+            ShareField(id: "clientNames", label: "Your own client names", detail: userClients == 0 ? "none" : "Off: Client 1, Client 2…", on: true),
+            ShareField(id: "modelNames", label: "Model names", detail: "\(models) \(models == 1 ? "model" : "models")", on: true),
+            ShareField(id: "requestCounts", label: "Request counts", detail: requests == 0 ? "none" : "on \(requests) lines", on: true),
+            ShareField(id: "date", label: "Date", detail: "The day only", on: true),
+        ]
+        return finish(card, options, now: now, names: names)
+    }
+
+    // MARK: Performance
+
+    /// The Machine Room's Performance lens as a card: each panel a box, every bar as the lens shows it, and a
+    /// figure an engine doesn't report still says so, never zero. Machines go by their hardware and models by
+    /// their size unless their boxes are ticked.
+    static func performance(campus: [String: Any], options: ShareOptions, now: Date = Date(), names: [String]) -> ShareCard {
+        var card = ShareCard(kind: .performance, title: ShareKind.performance.title)
+        let panels = (campus["measures"] as? [String: Any])?["panels"] as? [[String: Any]] ?? []
+        let replacements = RoomScrub.replacements(campus: campus, options: options, names: names)
+        let buildings = ((campus["scene"] as? [String: Any])?["buildings"] as? [[String: Any]] ?? []).compactMap { $0["model"] as? String }
+        let ids = ["output": "panelOutput", "first": "panelFirst", "memory": "panelMemory", "power": "panelPower",
+                   "heat": "panelHeat", "efficiency": "panelEfficiency"]
+        var fields: [ShareField] = []
+        for panel in panels {
+            guard let source = panel["id"] as? String, let id = ids[source] else { continue }
+            let title = panel["title"] as? String ?? ""
+            let rows: [SharePanel.Row] = (panel["bars"] as? [[String: Any]] ?? []).prefix(6).map { bar in
+                var name = bar["name"] as? String ?? ""
+                if buildings.contains(name), !options.shows("modelNames") { name = SharePrivacy.modelAlias(name) }
+                name = SharePrivacy.replaceWords(name, replacements)
+                let share = number(bar["share"]) ?? -1
+                let text = bar["text"] as? String ?? ""
+                return share < 0 ? SharePanel.Row(label: name, value: nil, note: text, fraction: nil)
+                                 : SharePanel.Row(label: name, value: text, note: nil, fraction: share)
+            }
+            card.panels.append(SharePanel(id: id, title: title, rows: rows))
+            let measured = rows.filter { $0.fraction != nil }.count
+            fields.append(ShareField(id: id, label: title.components(separatedBy: ",").first ?? title,
+                                     detail: rows.isEmpty ? "nothing yet" : "\(measured) of \(rows.count) measured", on: true))
+        }
+        let plots = ((campus["campus"] as? [String: Any])?["plots"] as? [[String: Any]] ?? []).count
+        card.subject = "\(plots) \(plots == 1 ? "machine" : "machines") · \(buildings.count) \(buildings.count == 1 ? "engine" : "engines")"
+        card.span = campus["replay"] != nil ? "A replayed moment" : "This moment and the last hour"
+        card.footer = "Not reported is never zero"
+        card.fields = [ShareField(id: "machineNames", label: "Machine names", detail: "Off: shown by their hardware", on: true),
+                       ShareField(id: "modelNames", label: "Model names", detail: "Off: by their size", on: true)]
+            + fields + [ShareField(id: "date", label: "Date", detail: "The day only", on: true)]
+        return finish(card, options, now: now, names: names)
     }
 
     // MARK: Machine Room

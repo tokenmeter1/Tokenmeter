@@ -17,7 +17,7 @@
 # On a Mac, SIGN_IDENTITY signs the program with a Developer ID; without it the program is ad-hoc signed.
 set -eu
 project_dir=$(cd "$(dirname "$0")/.." && pwd)
-version=${APP_VERSION:-0.8.66}
+version=${APP_VERSION:-0.8.68}
 case "$(uname -s)" in
   Darwin) os=macos ;;
   Linux) os=linux ;;

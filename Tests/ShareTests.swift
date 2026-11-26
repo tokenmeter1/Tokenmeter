@@ -34,8 +34,8 @@ extension Tests {
         expect(!viewer.shows("machineNames") && !viewer.shows("clientNames"), "a viewer can't tick machine or client names")
 
         // Private names from the answers: known agents are not private, a client someone named is.
-        let topology: [String: Any] = ["nodes": [["kind": "client", "name": "claude-code", "machine": "here"],
-                                                 ["kind": "client", "name": "my-own-client", "machine": "studio.local"]]]
+        let topology: [String: Any] = ["nodes": [["kind": "client", "title": "claude-code"], ["kind": "client", "title": "my-own-client"]],
+                                       "frames": [["title": "tower · this PC"]]]
         let status: [String: Any] = [
             "host": "tower", "chip": "AMD Ryzen 9 7950X · NVIDIA GeForce RTX 4090",
             "system": ["memoryTotalGB": 64, "memoryAvailableGB": 24, "gpuPercent": 74, "powerWatts": 312.4],
@@ -170,6 +170,56 @@ extension Tests {
         equal(gizmoCard.tiles.map(\.id), ["inputToday", "outputToday", "lifetime"], "gold off by default")
         equal(gizmoCard.lines, ["“Busy day!”"], "what Gizmo says")
         equal(ShareCards.gizmoFigure(gizmoAnswer)["mood"] as? String, "busy", "figure for the picture")
+
+        // The topology: known clients keep their name, the user's own become "Client 1", machines are numbered,
+        // ports and ids gone, request counts off by default.
+        func node(_ id: String, _ kind: String, _ title: String, _ detail: String) -> [String: Any] {
+            ["id": id, "kind": kind, "title": title, "detail": detail, "tone": "", "dim": false, "x": 10.0, "y": 30.0, "width": 170.0]
+        }
+        let map: [String: Any] = [
+            "nodes": [node("client|here|claude-code", "client", "claude-code", "12 requests"),
+                      node("client|here|my-own-client", "client", "my-own-client", "on studio · 3 requests"),
+                      node("proxy|here|9090", "proxy", "Engine Proxy", "port 9090"),
+                      node("engine|here|localhost:8080", "engine", "llama.cpp", "port 8080 · 11 of 14 visible"),
+                      node("model|here|localhost:8080|Qwen3-Coder-30B-A3B-Q4_K_M", "model", "Qwen3-Coder-30B-A3B-Q4_K_M",
+                           "17.8 GB · prefill via studio")],
+            "edges": [["from": "client|here|claude-code", "to": "proxy|here|9090", "grade": "timed", "label": "timed", "requests": 12],
+                      ["from": "client|here|my-own-client", "to": "engine|here|localhost:8080", "grade": "reported",
+                       "label": "named by the engine", "requests": 3],
+                      ["from": "proxy|here|9090", "to": "engine|here|localhost:8080", "grade": "timed", "label": "timed", "requests": 12],
+                      ["from": "engine|here|localhost:8080", "to": "model|here|localhost:8080|Qwen3-Coder-30B-A3B-Q4_K_M",
+                       "grade": "reported", "label": "loaded", "requests": 0]],
+            "frames": [["id": "here", "title": "tower · this PC", "y": 30.0, "height": 120.0, "dashed": false]],
+            "height": 200.0, "window": "the last 24 hours"]
+        let topologyNames = privateNames + ["studio"]
+        let topologyCard = ShareCards.topology(map, options: plain, now: now, names: topologyNames)
+        let shownMap = topologyCard.topology
+        equal(shownMap?.nodes.map(\.title), ["claude-code", "Client 1", "Engine Proxy", "llama.cpp", "Qwen3-Coder-30B-A3B-Q4_K_M"],
+              "known client kept, own client numbered")
+        equal(shownMap?.nodes.map(\.detail), ["", "name hidden", "", "11 of 14 visible", "17.8 GB"], "no ports, counts or helper names")
+        equal(shownMap?.frames.first?.title, "Machine 1 · this PC", "machine numbered")
+        expect(shownMap?.edges.count == 4 && shownMap?.edges.allSatisfy { $0.requests == 0 && $0.from.hasPrefix("n") } == true,
+               "lines kept with plain ids and no counts")
+        expect(topologyCard.leaks.isEmpty, "topology card has no private names: \(topologyCard.leaks)")
+        let counted = ShareCards.topology(map, options: ShareOptions(query: { $0 == "on" ? "requestCounts" : nil }), now: now, names: topologyNames)
+        equal(counted.topology?.nodes.first?.detail, "12 requests", "request counts when ticked")
+
+        // The Performance lens: each panel a box, memory and temperature off by default, unreported figures said.
+        let campusAnswer: [String: Any] = [
+            "campus": ["plots": [["name": "tower", "chip": "AMD Ryzen 9 7950X"]]],
+            "scene": ["buildings": [["model": "Qwen3-Coder-30B-A3B-Q4_K_M"]]],
+            "measures": ["panels": [
+                ["id": "output", "title": "Output, tok/s", "bars": [["name": "Qwen3-Coder-30B-A3B-Q4_K_M", "share": 0.64, "text": "64"]]],
+                ["id": "first", "title": "Time to first token, s", "bars": [["name": "Qwen3-Coder-30B-A3B-Q4_K_M", "share": -1, "text": "none timed"]]],
+                ["id": "memory", "title": "Memory, GB", "bars": [["name": "Qwen3-Coder-30B-A3B-Q4_K_M", "share": 0.3, "text": "18"]]],
+                ["id": "power", "title": "Power by machine, W", "bars": [["name": "tower", "share": 0.6, "text": "312"]]]]]]
+        let performanceCard = ShareCards.performance(campus: campusAnswer, options: ShareOptions(query: { $0 == "off" ? "modelNames" : nil }),
+                                                     now: now, names: privateNames)
+        equal(performanceCard.panels.map(\.id), ["panelOutput", "panelFirst", "panelPower"], "memory off by default")
+        equal(performanceCard.panels.first?.rows.first?.label, "a 30B model", "models by size when names are off")
+        equal(performanceCard.panels[1].rows.first?.note, "none timed", "an unreported figure says so")
+        equal(performanceCard.panels.last?.rows.first?.label, "Ryzen 9 7950X", "machine by its hardware")
+        expect(performanceCard.leaks.isEmpty, "performance card has no private names: \(performanceCard.leaks)")
 
         // The picture carries its card, and a friend's Tokenmeter reads it back.
         let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!

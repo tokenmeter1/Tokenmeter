@@ -33,7 +33,7 @@ extension TokenmeterService {
         let machines = ownAnswer("/machines")
         let topology = ownAnswer("/topology")
         let atQuery = request.value("at").map { "at=\($0)" } ?? ""
-        let campus = kind == .room ? ownAnswer("/room/campus", query: atQuery) : nil
+        let campus = kind == .room || kind == .performance ? ownAnswer("/room/campus", query: atQuery) : nil
         var names = SharePrivacy.privateNames(status: status, machines: machines, campus: campus ?? ownAnswer("/room/campus"),
                                               topology: topology, extra: ownNames())
         let now = Date()
@@ -86,6 +86,26 @@ extension TokenmeterService {
                 ? ShareCards.usage(ownAnswer("/usage", query: machine) ?? [:], range: range, report: report, options: options, now: now, names: names)
                 : ShareCards.cloud(ownAnswer("/costs", query: "range=\(range)&\(machine)") ?? [:], range: range, report: report,
                                    options: options, now: now, names: names)
+        case .topology:
+            let map = topology ?? [:]
+            if options.shows("clientNames") {
+                let shown = Set((map["nodes"] as? [[String: Any]] ?? []).filter { ($0["kind"] as? String) == "client" }
+                    .compactMap { ($0["title"] as? String)?.lowercased() })
+                names.removeAll { shown.contains($0.lowercased()) }
+            }
+            if options.shows("machineNames") {
+                let shown = Set((map["frames"] as? [[String: Any]] ?? []).compactMap {
+                    ($0["title"] as? String)?.components(separatedBy: " · ").first?.lowercased() })
+                names.removeAll { shown.contains($0.lowercased()) }
+            }
+            card = ShareCards.topology(map, options: options, now: now, names: names)
+        case .performance:
+            let campus = campus ?? [:]
+            if options.shows("machineNames") {
+                let shown = Set(((campus["campus"] as? [String: Any])?["plots"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String })
+                names.removeAll { shown.contains($0) }
+            }
+            card = ShareCards.performance(campus: campus, options: options, now: now, names: names)
         case .gizmo:
             let answer = ownAnswer("/gizmo") ?? [:]
             card = ShareCards.gizmo(answer, options: options, now: now, names: names)

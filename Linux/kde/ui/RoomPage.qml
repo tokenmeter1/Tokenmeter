@@ -504,11 +504,13 @@ Flickable {
                     onClicked: { page.motion = !page.motion; canvas.requestPaint() }
                 }
             }
-            // A picture of the campus as it is now, or at the replayed moment; never during a drill.
+            // A picture of what the lens shows: the campus (now, or at the replayed moment), the topology, or the
+            // performance panels; never during a drill.
             ShareButton {
                 implicitHeight: 30
                 visible: page.backend && page.backend.drill === null && page.scene !== null
-                onClicked: page.backend.share("room", page.replaying ? { at: String(Math.round(page.replayAt)) } : {})
+                onClicked: page.backend.share(page.lens === "topology" ? "topology" : page.lens === "performance" ? "performance" : "room",
+                                              page.replaying && page.lens !== "topology" ? { at: String(Math.round(page.replayAt)) } : {})
             }
         }
 
