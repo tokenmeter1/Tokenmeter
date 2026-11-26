@@ -280,6 +280,10 @@ jobs:
         # A stretch with a chat and a nightly batch, sent again by the Tuning Lab to a stand-in llama.cpp server with
         # synthetic text: the chat turn by turn, the batch capped at two at once, twenty times faster than it ran.
         run: sh Linux/tests/workload.sh .build/release/tokenmeter
+      - name: Share cards
+        # Cards of the machine, a stand-in server, the Machine Room and the speed: nothing private on any of them,
+        # boxes ticked and unticked, a viewer locked to the strict defaults.
+        run: sh Linux/tests/share.sh .build/release/tokenmeter
       - name: The idle service stays within its budget
         # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
         # The stand-in engines of the steps above are stopped first: with them it has work to do.
