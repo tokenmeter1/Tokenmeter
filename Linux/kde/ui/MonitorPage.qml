@@ -104,12 +104,52 @@ Flickable {
         if (gpuFed) page.backend.watch("gpu", "/gpu?span=minutes", function (answer) { if (page.span === "minutes") page.gpuLines = answer.lines || [] })
         else page.backend.unwatch("gpu")
     }
-    Component.onCompleted: if (gpuFed) gpuFedChanged()
+    Component.onCompleted: {
+        if (gpuFed) gpuFedChanged()
+        riverWatch()
+        if (riverShown && !riverFed) loadRiver()
+    }
     Timer {
         interval: page.span === "minutes" ? page.backend.interval : 30000
         running: page.active && page.backend.running && !page.gpuFed; repeat: true; triggeredOnStart: true
         onTriggered: page.loadGPU()
     }
+    // The Token river: the throughput card as stacked bands (written above, read below) rather than lines, by
+    // server, machine, model or agent; kept across launches. Lines stay the default.
+    property var riverKept: backend.keptSettings("Monitor", "river")
+    readonly property bool riverShown: String(riverKept.river).split(":")[0] === "river"
+    readonly property string riverBy: {
+        var by = String(riverKept.river).split(":")[1] || "server"
+        return ["server", "machine", "model", "agent"].indexOf(by) >= 0 ? by : "server"
+    }
+    function keepRiver(shown, by) { riverKept.river = (shown ? "river" : "lines") + ":" + by }
+    property var river: null
+    readonly property string riverPath: "/river?span=" + span + "&by=" + riverBy + (chartKeys === null ? "" : "&only=" + encodeURIComponent(chartKeys.join(",")))
+    function loadRiver() {
+        var asked = riverPath
+        backend.get(asked, function (answer) { if (page.riverPath === asked) page.river = answer })
+    }
+    // The last minutes come with the feed, which only hands over an answer that changed; the hour and day are read
+    // once a minute.
+    readonly property bool riverFed: page.active && page.riverShown && page.backend.feeding && page.span === "minutes"
+    onRiverFedChanged: riverWatch()
+    onRiverPathChanged: { river = null; riverWatch(); if (riverShown && !riverFed) loadRiver() }
+    onRiverShownChanged: if (riverShown && !riverFed) loadRiver()
+    function riverWatch() {
+        if (riverFed) page.backend.watch("river", riverPath, function (answer) { page.river = answer })
+        else page.backend.unwatch("river")
+    }
+    Timer {
+        interval: page.span === "minutes" ? page.backend.interval : 60000
+        running: page.active && page.riverShown && page.backend.running && !page.riverFed; repeat: true
+        onTriggered: page.loadRiver()
+    }
+    function riverColor(band, index) {
+        if (band.key === "Not named" || band.key === "Other") return page.tones.slate
+        if (page.riverBy === "server") return page.placeColor(band.place || band.key, index)
+        return Format.series(palette.window)[index % 7]
+    }
+
     // This machine violet, as the Machine Room draws a model answering; the others in turn.
     readonly property var machineColors: [page.tones.blue, page.tones.sky, page.tones.rose, page.tones.lilac, page.tones.slate, page.tones.indigo]
     readonly property var gpuSeries: {
@@ -306,7 +346,7 @@ Flickable {
             columnSpacing: 14; rowSpacing: 14
             Card {
                 objectName: "figure:monitor.gpuChart"
-                Layout.fillWidth: true; Layout.preferredWidth: 1
+                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
                 Column {
                     width: parent.width; spacing: 12
                     Label { text: "GPU Load Over Time"; font.bold: true }
@@ -324,15 +364,60 @@ Flickable {
             }
             Card {
                 objectName: "figure:monitor.speedChart"
-                Layout.fillWidth: true; Layout.preferredWidth: 1
+                Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
                 Column {
                     width: parent.width; spacing: 12
-                    Label { text: "Throughput Over Time (tok/s)"; font.bold: true }
+                    Flow {
+                        width: parent.width; spacing: 8
+                        Label { text: "Throughput Over Time (tok/s)"; font.bold: true; topPadding: 7 }
+                        Item { width: 4; height: 1 }
+                        Row {
+                            Repeater {
+                                model: [{ id: false, title: "Lines" }, { id: true, title: "River" }]
+                                Button {
+                                    text: modelData.title; flat: false; checkable: true; autoExclusive: true
+                                    checked: page.riverShown === modelData.id
+                                    onClicked: page.keepRiver(modelData.id, page.riverBy)
+                                    ToolTip.visible: hovered; ToolTip.delay: 600
+                                    ToolTip.text: modelData.id ? "Stacked bands: tokens written a second above the line, read below it (cached hatched), with surges marked"
+                                                               : "A line per server for the tokens it writes a second"
+                                }
+                            }
+                        }
+                        Row {
+                            visible: page.riverShown
+                            Repeater {
+                                model: [{ id: "server", title: "Server" }, { id: "machine", title: "Machine" }, { id: "model", title: "Model" }, { id: "agent", title: "Agent" }]
+                                Button {
+                                    text: modelData.title; checkable: true; autoExclusive: true
+                                    checked: page.riverBy === modelData.id
+                                    onClicked: page.keepRiver(true, modelData.id)
+                                    ToolTip.visible: hovered && modelData.id === "agent"; ToolTip.delay: 600
+                                    ToolTip.text: "Agents are named from requests that came through the Engine Proxy or an agent report; the rest is Not named."
+                                }
+                            }
+                        }
+                    }
                     LineChart {
+                        visible: !page.riverShown
                         width: parent.width
                         placeholder: page.span === "minutes" ? "No server online" : "One point a minute: collecting…"
-                        series: page.speedSeries
+                        series: page.riverShown ? [] : page.speedSeries
                         coarse: page.span !== "minutes"
+                    }
+                    RiverChart {
+                        visible: page.riverShown
+                        width: parent.width
+                        height: implicitHeight
+                        river: page.riverShown ? page.river : null
+                        colorOf: page.riverColor
+                        coarse: page.span !== "minutes"
+                        placeholder: page.river === null ? "Collecting…" : page.span === "minutes" ? "Nothing flowing in the last five minutes" : "Nothing flowed in this span"
+                    }
+                    Label {
+                        visible: page.riverShown && page.river !== null && page.river.surges && page.river.surges.length > 0
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                        text: "Surge: the flow rose to 3× or more its usual level (the median of the 10 minutes before, at least 20 tok/s)."
                     }
                 }
             }

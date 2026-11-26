@@ -301,3 +301,8 @@ body.gizmo-explaining #main [data-figure] { cursor: help; }
 @media (hover: none) {
   #main [data-figure] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
+
+/* The Token river on the Monitor. */
+.token-river { width: 100%; height: auto; display: block; margin-top: 10px; color: var(--ink); }
+.river-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; color: var(--muted); }
+.river-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }

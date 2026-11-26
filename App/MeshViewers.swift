@@ -46,7 +46,7 @@ enum ViewerLogic {
     /// What a viewer may read with GET: the pages the viewers show. Never settings, saved engines (their keys),
     /// proxies, agents' setup, the MCP endpoint, or anything that makes a model run.
     static let paths: Set<String> = Set<String>([
-        "/", "/status", "/metrics", "/monitor", "/servers", "/server", "/gpu", "/machines", "/history", "/reading",
+        "/", "/status", "/metrics", "/monitor", "/servers", "/server", "/gpu", "/machines", "/history", "/river", "/reading",
         "/room", "/room/campus", "/room/history", "/topology",
         "/performance", "/performance/history", "/usage", "/costs",
         "/insights", "/insights/history", "/insights/visibility",
