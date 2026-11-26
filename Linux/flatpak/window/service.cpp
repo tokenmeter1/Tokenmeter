@@ -77,6 +77,19 @@ QString ServiceControl::autostartFile() const
     return config + QStringLiteral("/autostart/tokenmeter-service.desktop");
 }
 
+void ServiceControl::restartWindow()
+{
+    // The new window waits until this one is gone: while it is open, a second window only brings it forward
+    // (onewindow.cpp). The arguments it was opened with, minus --page, which named the page it opened on.
+    QStringList arguments = QCoreApplication::arguments().mid(1);
+    const int page = arguments.indexOf(QStringLiteral("--page"));
+    if (page >= 0) arguments.remove(page, qMin(2, int(arguments.size() - page)));
+    const QString wait = QStringLiteral("while kill -0 %1 2>/dev/null; do sleep 0.2; done; exec \"$0\" \"$@\"")
+                             .arg(QCoreApplication::applicationPid());
+    QProcess::startDetached(QStringLiteral("/bin/sh"), QStringList{QStringLiteral("-c"), wait, QCoreApplication::applicationFilePath()} + arguments);
+    QCoreApplication::quit();
+}
+
 void ServiceControl::reload()
 {
     // The service next to this window (install.sh puts both in ~/.local/bin), else the first on the PATH.

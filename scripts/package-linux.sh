@@ -19,6 +19,8 @@ cp .build/release/tokenmeter Linux/install.sh Linux/tokenmeter.service LICENSE "
 printf '%s\n' "$version" > "$stage/version"
 cp -R Linux/kde "$stage/kde"
 rm -rf "$stage/kde/mock"
+# The window's own version, which it shows beside the service's.
+printf '.pragma library\nvar version = "%s"\n' "$version" > "$stage/kde/app/AppVersion.js"
 # The window's source: install.sh compiles it when it can, so the task bar shows Tokenmeter's icon.
 cp -R Linux/flatpak/window "$stage/window"
 tar -C "$project_dir/dist" -czf "dist/$name.tar.gz" "$name"

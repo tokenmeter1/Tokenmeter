@@ -102,6 +102,12 @@ extension Tests {
         let plain = try? JSONDecoder().decode(ServicePackage.Manifest.self, from: Data(#"{"name": "tokenmeter-service", "version": "0.8.55", "os": "linux", "arch": "x86_64", "sha256": "aa"}"#.utf8))
         expect(carried?.app == "bb" && plain != nil && plain?.app == nil, "a manifest with and without the app reads")
 
+        // The KDE window's own version, which it shows beside the service's, is bumped with the rest.
+        if let pages = FileManager.default.contents(atPath: "Linux/kde/app/AppVersion.js") {
+            expect(String(decoding: pages, as: UTF8.self).contains("var version = \"\(StatusReport.releaseVersion)\""),
+                   "Linux/kde/app/AppVersion.js says StatusReport.releaseVersion")
+        }
+
         let sync = try? JSONDecoder().decode(MeshSync.self, from: Data(#"{"members": [], "requests": [], "reach": {}}"#.utf8))
         expect(sync != nil && sync?.settings == nil, "the lists of a Tokenmeter from before updates still read")
     }
