@@ -135,6 +135,7 @@ enum Tests {
         drills()
         receipts()
         tokenFlows()
+        tokenRiver()
         liveTap()
         taskCompare()
         lab()

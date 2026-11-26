@@ -359,6 +359,11 @@ body.gizmo-explaining #main [data-figure] { cursor: help; }
 @media (hover: none) {
   #main [data-figure] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
+
+/* The Token river on the Monitor. */
+.token-river { width: 100%; height: auto; display: block; margin-top: 10px; color: var(--ink); }
+.river-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; color: var(--muted); }
+.river-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 """##
 
     /// web/app.js
@@ -672,8 +677,8 @@ const pages = {
 
     // Every inference server the mesh watches, with the totals.
     monitor: {
-        paths: () => ["/status", "/machines", "/agents/live"],
-        render([status, machines, live]) {
+        paths: () => ["/status", "/machines", "/agents/live", `/river?span=minutes&by=${riverBy()}`],
+        render([status, machines, live, river]) {
             if (!status) return loading();
             const reports = [{ name: status.host, report: status, here: true }]
                 .concat(((machines && machines.machines) || []).filter((m) => m.online && m.report).map((m) => ({ name: m.report.host || m.address, report: m.report, address: m.address })));
@@ -705,7 +710,7 @@ const pages = {
                 <div class="card" style="margin-bottom:22px"><div class="totals">
                   <div class="figure" data-figure="monitor.throughput"><div class="big">${esc(speed(throughput))}</div><div class="t">Writing now, all machines</div></div>
                   <div class="figure" data-figure="monitor.active"><div class="big">${active}</div><div class="t">Requests now</div></div>
-                </div></div>${agentsLive(live)}${sections}`;
+                </div></div>${riverBlock(river)}${agentsLive(live)}${sections}`;
         },
     },
 
@@ -887,6 +892,88 @@ function sessionsSwitch(on) {
     return `<div class="switch-row"><a class="pill${on === "sessions" ? " on" : ""}" href="#/sessions">Sessions</a>
         <a class="pill${on === "tools" ? " on" : ""}" href="#/tools" data-view="tools">Tools</a></div>`;
 }
+
+// The Token river (`GET /river`): the last five minutes of tokens written a second stacked above the line and
+// tokens read below it, each band's cached reads hatched, surges marked; stacked by server, machine, model or agent.
+// The same as the apps' River view on the Monitor's throughput card.
+const riverGroups = [["server", "Server"], ["machine", "Machine"], ["model", "Model"], ["agent", "Agent"]];
+function riverBy() {
+    try { const by = localStorage.getItem("tokenmeter.riverBy"); return riverGroups.some(([id]) => id === by) ? by : "server"; } catch (error) { return "server"; }
+}
+const riverColors = ["var(--blue)", "var(--violet)", "#f07fd2", "#a6dbff", "#7b93ff", "var(--teal)", "#b4e35a"];
+function riverColor(band, index) { return band.key === "Not named" || band.key === "Other" ? "#6c7a94" : riverColors[index % riverColors.length]; }
+function riverShort(v) { return v >= 10000 ? Math.round(v / 1000) + "k" : v >= 1000 ? (v / 1000).toFixed(1) + "k" : v >= 10 || v === 0 ? String(Math.round(v)) : v.toFixed(1); }
+function riverNice(v) {
+    if (!(v > 0)) return 1;
+    const step = Math.pow(10, Math.floor(Math.log10(v)));
+    for (const f of [1, 2, 2.5, 5, 10]) if (f * step >= v * 1.05) return f * step;
+    return 10 * step;
+}
+function riverSvg(river) {
+    const width = 760, height = 240, left = 44, top = 4, plot = height - 22, axis = top + plot * 0.45;
+    const up = axis - top, down = top + plot - axis, times = river.times, n = times.length, t0 = times[0], t1 = times[n - 1];
+    const outMax = riverNice(river.peakOutput), inMax = riverNice(river.peakInput);
+    const x = (i) => (left + (times[i] - t0) / Math.max(1, t1 - t0) * (width - left)).toFixed(1);
+    const base = { up: new Array(n).fill(0), down: new Array(n).fill(0) };
+    const layer = (stack, values, sign, scale, size) => {
+        const y = (v) => (axis + sign * Math.min(1, v / scale) * size).toFixed(1);
+        const top = values.map((v, i) => `${x(i)} ${y(stack[i] + v)}`), bottom = [];
+        for (let i = n - 1; i >= 0; i--) bottom.push(`${x(i)} ${y(stack[i])}`);
+        values.forEach((v, i) => { stack[i] += v; });
+        return `M${top.join("L")}L${bottom.join("L")}Z`;
+    };
+    let shapes = "";
+    river.bands.forEach((band, index) => {
+        const c = riverColor(band, index);
+        shapes += `<path d="${layer(base.up, band.output, -1, outMax, up)}" fill="${c}" fill-opacity="0.85"/>`;
+        if (!river.inputKnown) return;
+        shapes += `<path d="${layer(base.down, band.input, 1, inMax, down)}" fill="${c}" fill-opacity="0.6"/>`;
+        const cached = layer(base.down, band.cached, 1, inMax, down);
+        shapes += `<path d="${cached}" fill="${c}" fill-opacity="0.22"/><path d="${cached}" fill="url(#river-hatch)"/>`;
+    });
+    let grid = "";
+    for (const g of [0.5, 1]) {
+        grid += `<line x1="${left}" x2="${width}" y1="${axis - up * g}" y2="${axis - up * g}" stroke="currentColor" stroke-opacity="0.08"/>
+            <line x1="${left}" x2="${width}" y1="${axis + down * g}" y2="${axis + down * g}" stroke="currentColor" stroke-opacity="0.08"/>
+            <text x="${left - 6}" y="${axis - up * g + 3}" text-anchor="end" font-size="10" fill="currentColor" opacity="0.55">${riverShort(outMax * g)}</text>
+            ${river.inputKnown ? `<text x="${left - 6}" y="${axis + down * g + 3}" text-anchor="end" font-size="10" fill="currentColor" opacity="0.55">${riverShort(inMax * g)}</text>` : ""}`;
+    }
+    let clocks = "";
+    for (let k = 0; k <= 3; k++) {
+        const at = t0 + (t1 - t0) * k / 3;
+        clocks += `<text x="${left + (width - left) * k / 3}" y="${height - 4}" text-anchor="${k === 0 ? "start" : k === 3 ? "end" : "middle"}" font-size="10" fill="currentColor" opacity="0.55">${esc(new Date(at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}</text>`;
+    }
+    const surges = (river.surges || []).map((s) => {
+        const sx = left + (s.time - t0) / Math.max(1, t1 - t0) * (width - left), right = sx > width - 90;
+        return `<line x1="${sx}" x2="${sx}" y1="${top + 14}" y2="${top + plot}" stroke="var(--amber)" stroke-dasharray="3 3"/>
+            <text x="${right ? sx - 4 : sx + 4}" y="${top + 22}" text-anchor="${right ? "end" : "start"}" font-size="11" fill="var(--amber)">Surge ${s.ratio.toFixed(1)}×</text>`;
+    }).join("");
+    const lower = river.inputKnown ? "Read tok/s (cached hatched)" : "Read tok/s: no server here counts prompt tokens";
+    return `<svg class="token-river" viewBox="0 0 ${width} ${height}" role="img" aria-label="Tokens written and read a second, the last five minutes">
+        <defs><pattern id="river-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-opacity="0.4"/></pattern></defs>
+        ${grid}<line x1="${left}" x2="${width}" y1="${axis}" y2="${axis}" stroke="currentColor" stroke-opacity="0.3"/>${shapes}${surges}
+        <text x="${left + 4}" y="${top + 10}" font-size="10" fill="currentColor" opacity="0.6">Written tok/s</text>
+        <text x="${left + 4}" y="${top + plot - 3}" font-size="10" fill="currentColor" opacity="0.6">${lower}</text>${clocks}</svg>`;
+}
+function riverBlock(river) {
+    if (!river || !river.times) return "";
+    const by = riverBy();
+    const pills = riverGroups.map(([id, title]) => `<a class="pill${id === by ? " on" : ""}" href="javascript:void 0" data-river-by="${id}">${title}</a>`).join("");
+    const empty = river.bands.length === 0 || river.times.length < 2;
+    const legend = river.bands.map((band, index) => `<span><i style="background:${riverColor(band, index)}"></i>${esc(band.name)} <b>${esc(riverShort(band.output[band.output.length - 1] || 0))} tok/s</b></span>`).join("");
+    return `<div class="card" style="margin-bottom:22px" data-figure="monitor.speedChart">
+        <div class="row"><b class="grow">Token River</b><span class="switch-row" style="margin:0">${pills}</span></div>
+        ${empty ? `<p class="empty">Nothing flowing in the last five minutes.</p>` : riverSvg(river)}
+        <div class="river-legend small">${legend}</div>
+        ${(river.surges || []).length ? `<div class="muted small">Surge: the flow rose to 3× or more its usual level (the median of the 10 minutes before, at least 20 tok/s).</div>` : ""}</div>`;
+}
+document.addEventListener("click", (event) => {
+    const pill = event.target.closest ? event.target.closest("[data-river-by]") : null;
+    if (!pill) return;
+    event.preventDefault();
+    try { localStorage.setItem("tokenmeter.riverBy", pill.dataset.riverBy); } catch (error) { /* storage is off */ }
+    show();
+});
 
 // Each tool's calls across sessions (`GET /xray/tools`): success, median and p90, the time on the critical path,
 // retries, where its time went, tokens back and how many prompts carried them, against the window before. A row

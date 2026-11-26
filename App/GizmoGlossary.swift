@@ -60,7 +60,7 @@ enum GizmoGlossary {
         add("monitor.gpu", "GPU", "How busy the graphics card is, and how much of its memory is in use.", "gpu load graphics card vram memory")
         add("monitor.power", "Power", "What the processor and graphics draw now, and the tokens written per watt-hour.", "watts energy power tok/wh")
         add("monitor.gpuChart", "GPU Load Over Time", "Each machine's GPU load over the span you picked. Untick a line to hide it.", "gpu chart history load")
-        add("monitor.speedChart", "Throughput Over Time", "Tokens written per second over the span you picked, per server.", "speed chart history throughput")
+        add("monitor.speedChart", "Throughput Over Time", "Tokens written per second over the span you picked, per server. Switch to River for stacked bands: written above the line, read below it (cached hatched), with surges marked.", "speed chart history throughput river surge")
         add("monitor.servers", "Server Cards", "One card per server: its model, speed, first-token time, slots and how much of it Tokenmeter can see.", "server card model engine status first token")
         add("monitor.telemetry", "Telemetry", "How much of what a server does Tokenmeter can see: measured by the engine, timed by a proxy, or estimated.", "telemetry confidence measured estimated visibility")
         add("monitor.requests", "Named Requests", "Requests that came through the Engine Proxy or were reported by an agent, with who sent them.", "requests client agent named recent")

@@ -49,6 +49,12 @@ final class EngineMonitor: ObservableObject {
         /// Generation tokens per second by server id (by card `placeKey` in the one-a-minute history, so a
         /// server keeps its line across restarts).
         let throughput: [String: Double]
+        /// New prompt tokens read a second (not from the cache), by the same keys, from the servers' prompt and
+        /// cached counters between samples; nil in history saved before the Token river, and a key is missing
+        /// for a server that doesn't count prompt tokens.
+        var input: [String: Double]? = nil
+        /// Prompt tokens taken from the cache a second, likewise.
+        var cached: [String: Double]? = nil
     }
 
     /// What a chart series is called and which card it belongs to.
@@ -57,6 +63,8 @@ final class EngineMonitor: ObservableObject {
         var port: Int
         /// The card's `placeKey`, which its colour is saved under.
         var place: String
+        /// The machine the server runs on, by name; nil in history saved before the Token river.
+        var machine: String? = nil
     }
 
     @Published private(set) var servers: [ServerSnapshot] = []
@@ -77,6 +85,8 @@ final class EngineMonitor: ObservableObject {
     @Published private(set) var peerTraffic: [PeerFlow] = []
     /// The last sample's time and each server's token total then, to count up time, energy and tokens between samples.
     private var tracked: (at: Date, tokens: [String: Int])?
+    /// Each server's prompt and cached counters at the last sample, by sample key, for the Token river's read rates.
+    private var promptCounters: [String: (at: Date, prompt: Int, cached: Int)] = [:]
     private var tasks: [Task<Void, Never>] = []
     /// The servers seen in the history, by id, so a series keeps its name and colour after its server stops.
     private(set) var series: [String: Series] = [:]
@@ -239,26 +249,58 @@ final class EngineMonitor: ObservableObject {
         let remote = FleetStore.shared.remoteCards.filter { $0.server.status == "online" }
         var throughput = Dictionary(servers.filter(\.isUp).map { ($0.id, $0.generationTPS ?? 0) }, uniquingKeysWith: max)
         for card in remote { throughput[card.id] = card.server.generationTPS ?? 0 }
+        // Tokens read a second, new and cached, from each server's counters since the last sample.
+        var counters: [String: (prompt: Int?, cached: Int?)] = [:]
+        for server in servers where server.isUp { counters[server.id] = (server.promptTokens, server.cachedTokens) }
+        for card in remote { counters[card.id] = (card.server.promptTokens, card.server.cachedTokens) }
+        let (input, cached) = readRates(counters, at: now)
         history.append(Sample(id: now, gpuPercent: gpu.utilization, gpuMemoryGB: gpu.memoryInUseGB,
-                              memoryPercent: memory, throughput: throughput))
+                              memoryPercent: memory, throughput: throughput, input: input, cached: cached))
         if let first = history.firstIndex(where: { now.timeIntervalSince($0.time) <= Self.historySpan }), first > 0 {
             history.removeFirst(first)
         }
         for server in servers {
-            let entry = Series(model: server.model, port: server.port, place: server.placeKey)
+            let entry = Series(model: server.model, port: server.port, place: server.placeKey, machine: StatusReport.machineName)
             series[server.id] = entry
             series[server.placeKey] = entry
         }
-        for card in remote { series[card.id] = Series(model: card.server.model, port: card.server.port, place: card.id) }
+        for card in remote {
+            series[card.id] = Series(model: card.server.model, port: card.server.port, place: card.id, machine: card.machineName)
+        }
         var placed = Dictionary(servers.filter(\.isUp).map { ($0.placeKey, $0.generationTPS ?? 0) }, uniquingKeysWith: +)
         for card in remote { placed[card.id] = card.server.generationTPS ?? 0 }
+        // The read rates under the card places too, added up where two servers share one.
+        var placedInput: [String: Double] = [:], placedCached: [String: Double] = [:]
+        let places = Dictionary(servers.map { ($0.id, $0.placeKey) }, uniquingKeysWith: { first, _ in first })
+        for (key, value) in input { placedInput[places[key] ?? key, default: 0] += value }
+        for (key, value) in cached { placedCached[places[key] ?? key, default: 0] += value }
         addToMinute(Sample(id: now, gpuPercent: gpu.utilization, gpuMemoryGB: gpu.memoryInUseGB, memoryPercent: memory,
-                           throughput: placed))
+                           throughput: placed, input: placedInput, cached: placedCached))
         // Forget servers that have left the charts.
         let charted = Set(history.flatMap { $0.throughput.keys }).union(minutes.flatMap { $0.throughput.keys })
             .union(servers.map(\.id)).union(servers.map(\.placeKey)).union(remote.map(\.id))
         series = series.filter { charted.contains($0.key) }
         revision += 1
+    }
+
+    /// Tokens read a second since the last sample, new and cached, by key, from prompt counters (prompt includes
+    /// cached). A server seen for the first time, or whose counters went down (it restarted), has no rate yet.
+    private func readRates(_ counters: [String: (prompt: Int?, cached: Int?)], at now: Date) -> ([String: Double], [String: Double]) {
+        var input: [String: Double] = [:], cached: [String: Double] = [:]
+        var kept: [String: (at: Date, prompt: Int, cached: Int)] = [:]
+        for (key, counter) in counters {
+            guard let prompt = counter.prompt else { continue }
+            let reused = counter.cached ?? 0
+            kept[key] = (now, prompt, reused)
+            guard let last = promptCounters[key] else { continue }
+            let seconds = now.timeIntervalSince(last.at)
+            guard seconds > 0.2, prompt >= last.prompt, reused >= last.cached else { continue }
+            let fresh = Double((prompt - reused) - (last.prompt - last.cached))
+            input[key] = max(0, fresh) / seconds
+            if counter.cached != nil { cached[key] = Double(reused - last.cached) / seconds }
+        }
+        promptCounters = kept
+        return (input, cached)
     }
 
     // MARK: The last day, a sample a minute
@@ -293,11 +335,17 @@ final class EngineMonitor: ObservableObject {
     static func average(_ samples: [Sample], at time: Date) -> Sample {
         let count = Double(max(1, samples.count))
         let gpu = samples.compactMap(\.gpuPercent), gpuMemory = samples.compactMap(\.gpuMemoryGB)
-        var throughput: [String: Double] = [:]
-        for sample in samples { for (key, value) in sample.throughput { throughput[key, default: 0] += value / count } }
+        var throughput: [String: Double] = [:], input: [String: Double] = [:], cached: [String: Double] = [:]
+        for sample in samples {
+            for (key, value) in sample.throughput { throughput[key, default: 0] += value / count }
+            for (key, value) in sample.input ?? [:] { input[key, default: 0] += value / count }
+            for (key, value) in sample.cached ?? [:] { cached[key, default: 0] += value / count }
+        }
+        let counted = samples.contains { $0.input != nil || $0.cached != nil }
         return Sample(id: time, gpuPercent: gpu.isEmpty ? nil : gpu.reduce(0, +) / Double(gpu.count),
                       gpuMemoryGB: gpuMemory.isEmpty ? nil : gpuMemory.reduce(0, +) / Double(gpuMemory.count),
-                      memoryPercent: samples.map(\.memoryPercent).reduce(0, +) / count, throughput: throughput)
+                      memoryPercent: samples.map(\.memoryPercent).reduce(0, +) / count, throughput: throughput,
+                      input: counted ? input : nil, cached: counted ? cached : nil)
     }
 
     private func loadMinutes() {

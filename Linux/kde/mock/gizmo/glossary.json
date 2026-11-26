@@ -71,10 +71,10 @@
   },
   {
     "id" : "monitor.speedChart",
-    "keywords" : "speed chart history throughput",
+    "keywords" : "speed chart history throughput river surge",
     "page" : "monitor",
     "title" : "Throughput Over Time",
-    "what" : "Tokens written per second over the span you picked, per server."
+    "what" : "Tokens written per second over the span you picked, per server. Switch to River for stacked bands: written above the line, read below it (cached hatched), with surges marked."
   },
   {
     "id" : "monitor.servers",

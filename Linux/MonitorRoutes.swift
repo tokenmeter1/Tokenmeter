@@ -25,6 +25,25 @@ extension TokenmeterService {
             json(HistoryAnswer(hours: request.value("span") == "hour" ? 1 : 24))
         }
 
+        // The Token river: the throughput chart as stacked bands, written above, read below (new and cached),
+        // by server, machine, model or agent; see `TokenRiver`.
+        endpoint.route("GET", "/river") { request in
+            let monitor = EngineMonitor.shared
+            let span = request.value("span") ?? "minutes"
+            let now = Date()
+            let samples: [EngineMonitor.Sample]
+            switch span {
+            case "hour": samples = monitor.minutes.filter { now.timeIntervalSince($0.time) <= 3600 }
+            case "day": samples = monitor.minutes
+            default: samples = monitor.history
+            }
+            let grouping = TokenRiver.Grouping(rawValue: request.value("by") ?? "") ?? .server
+            let only = request.value("only").flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
+            let since = (samples.first?.time.timeIntervalSince1970 ?? now.timeIntervalSince1970) - 120
+            let requests = grouping == .agent ? RequestLogStore.shared.rows.filter { $0.time >= since } : []
+            return json(TokenRiver.build(samples: samples, series: monitor.series, requests: requests, by: grouping, only: only))
+        }
+
         endpoint.route("GET", "/reading") { request in
             // Counts beyond any real history are cut off, so adding them can't overflow.
             let limit = 1_000_000_000_000_000

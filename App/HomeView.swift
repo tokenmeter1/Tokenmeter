@@ -16,6 +16,9 @@ struct HomeView: View {
     @AppStorage("chartSpan", store: Prefs.defaults) private var span: ChartSpan = .minutes
     /// The server the summary and throughput chart follow (a card's id), or "" for every server together.
     @AppStorage("monitorServer", store: Prefs.defaults) private var pickedServer = ""
+    /// The throughput card as the Token river rather than lines (lines by default), and what the river stacks by.
+    @AppStorage("throughputRiver", store: Prefs.defaults) private var riverShown = false
+    @AppStorage("riverBy", store: Prefs.defaults) private var riverBy = TokenRiver.Grouping.server.rawValue
     private static let chip = GPUStats.chipName
 
     var body: some View {
@@ -43,8 +46,15 @@ struct HomeView: View {
                 let samples = span.samples(from: monitor)
                 HStack(alignment: .top, spacing: 14) {
                     GPULoadChart(lines: GPULoad.lines(span: span.rawValue), span: span).frame(maxWidth: .infinity).card().gizmoFigure("monitor.gpuChart")
-                    ThroughputChart(history: samples, series: monitor.series, span: span, only: chartKeys(shown))
-                        .frame(maxWidth: .infinity).card().gizmoFigure("monitor.speedChart")
+                    VStack(alignment: .leading, spacing: 10) {
+                        TokenRiverSwitch(shown: $riverShown, by: $riverBy)
+                        if riverShown {
+                            TokenRiverChart(river: river(samples, only: chartKeys(shown)), span: span)
+                        } else {
+                            ThroughputChart(history: samples, series: monitor.series, span: span, only: chartKeys(shown))
+                        }
+                    }
+                    .frame(maxWidth: .infinity).card().gizmoFigure("monitor.speedChart")
                 }.fixedSize(horizontal: false, vertical: true)
             }
             // The other machines' servers, after this Mac's: live from each machine's status report.
@@ -155,6 +165,14 @@ struct HomeView: View {
 
     /// The throughput chart's lines for the picked server: its id in the last five minutes, its place in the
     /// hour and day charts (a remote card's id in both). Nil for every line.
+    /// The Token river for the span on screen; agents are read from the request log only when asked for.
+    private func river(_ samples: [EngineMonitor.Sample], only: Set<String>?) -> TokenRiver.River {
+        let grouping = TokenRiver.Grouping(rawValue: riverBy) ?? .server
+        let since = (samples.first?.time.timeIntervalSince1970 ?? Date().timeIntervalSince1970) - 120
+        let requests = grouping == .agent ? RequestLogStore.shared.rows.filter { $0.time >= since } : []
+        return TokenRiver.build(samples: samples, series: monitor.series, requests: requests, by: grouping, only: only)
+    }
+
     private func chartKeys(_ shown: String) -> Set<String>? {
         guard !shown.isEmpty else { return nil }
         if let server = monitor.servers.first(where: { $0.id == shown }) { return [server.id, server.placeKey] }
