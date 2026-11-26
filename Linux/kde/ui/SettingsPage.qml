@@ -846,7 +846,7 @@ Item {
             }
             RowLayout {
                 width: parent.width
-                Label { text: "Notify Me of Trophies, Levels and Evolutions"; Layout.fillWidth: true }
+                Label { text: "Notify Me of Trophies, Levels and Evolutions"; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Switch {
                     checked: page.gizmo !== null && page.gizmo.settings.notify
                     onToggled: page.tellGizmo("notify", checked)
@@ -907,12 +907,17 @@ Item {
                 Button { text: "Unmute All"; onClicked: { page.tellGizmo("unmuteAll", ""); page.tellGizmo("unsnooze", "") } }
             }
             // Ask Gizmo: questions about a page answered by a model on this machine's servers. Off until switched on.
-            CheckBox {
-                objectName: "gizmoAskSwitch"
+            // A label that wraps beside a switch, like the page's other switches: a CheckBox's own text doesn't wrap and ran
+            // past the card's right edge.
+            RowLayout {
+                width: parent.width
                 visible: page.gizmo !== null && page.gizmo.settings.ask !== undefined
-                text: "Ask Gizmo: answer questions about a page with a model on this computer's servers"
-                checked: page.gizmo ? page.gizmo.settings.ask === true : false
-                onToggled: page.tellGizmo("ask", checked ? "on" : "off")
+                Label { text: "Ask Gizmo: answer questions about a page with a model on this computer's servers"; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                Switch {
+                    objectName: "gizmoAskSwitch"
+                    checked: page.gizmo ? page.gizmo.settings.ask === true : false
+                    onToggled: page.tellGizmo("ask", checked ? "on" : "off")
+                }
             }
         }
 
