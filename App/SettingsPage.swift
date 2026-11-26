@@ -297,6 +297,7 @@ struct AlertSettings: View {
             PhoneAlertSettings().id("phone")
             AlertChannelSettings().id("channels")
             HeartbeatSettings().id("heartbeat")
+            OtherMachinesAlertSettings().id("everyMachine")
         }.formStyle(.grouped).scrollContentBackground(.hidden)
         .modifier(RevealsSettingsPart(.alerts))
     }
@@ -679,6 +680,145 @@ private struct ChannelRulesRow: View {
         .font(.sized(.caption))
         .onAppear { quietFrom = row.quietFrom ?? ""; quietTo = row.quietTo ?? "" }
         .onChange(of: row) { _, row in quietFrom = row.quietFrom ?? ""; quietTo = row.quietTo ?? "" }
+    }
+}
+
+/// Alerts › Other Machines: another member's alerts, read and changed through this Mac's service (sealed between
+/// the two, Linux/AlertRoutes.swift), and "Use These Channels on Every Machine". Shown only in a mesh.
+struct OtherMachinesAlertSettings: View {
+    private struct Machine: Decodable, Identifiable, Hashable { let id: String; let name: String; let here: Bool; let reachable: Bool }
+    private struct Machines: Decodable { let machines: [Machine] }
+    private struct CopyAnswer: Decodable {
+        struct Row: Decodable { let name: String; let done: Bool; let problem: String? }
+        let machines: [Row]
+    }
+
+    @State private var machines: [Machine] = []
+    @State private var picked = ""
+    /// The picked machine's settings, as `GET /settings` names them.
+    @State private var theirs: [String: Any] = [:]
+    @State private var problem: String?
+    @State private var copied: String?
+    @State private var copying = false
+
+    private let switches: [(String, AlertCenter.Key)] = [
+        ("A Server Stops", .serverDown), ("Memory Pressure Turns Critical", .memoryPressure), ("Swap Grows While a Model Is Working", .swapGrowth),
+        ("A Machine Runs Hot or Throttles", .tooHot), ("A Machine's Disk Is Nearly Full", .diskFull),
+        ("Another Machine Stops Answering", .machineOffline), ("Insights Finds Something High Priority", .insights), ("A Trusted Forecast Is Made", .forecasts),
+    ]
+
+    var body: some View {
+        let others = machines.filter { !$0.here }
+        if !others.isEmpty {
+            Section {
+                Picker("Machine", selection: $picked) {
+                    Text("Choose a Machine").tag("")
+                    ForEach(others) { Text($0.name + ($0.reachable ? "" : " (not answering)")).tag($0.id) }
+                }
+                .onChange(of: picked) { _, _ in theirs = [:]; problem = nil; ask("get", nil) }
+                if !picked.isEmpty && !theirs.isEmpty {
+                    ForEach(switches, id: \.1) { title, key in
+                        Toggle(isOn: Binding(get: { theirs[key.rawValue] as? Bool == true }, set: { ask("settings", [key.rawValue: $0]) })) {
+                            HStack(spacing: 8) {
+                                Text(title)
+                                SeverityTag(label: key.severity.label)
+                            }
+                        }
+                    }
+                    let count = theirs["alertRateCount"] as? Int ?? AlertThrottle.defaultCount
+                    let minutes = (theirs["alertRateMinutes"] as? NSNumber)?.doubleValue ?? AlertThrottle.defaultMinutes
+                    Text("Rate limit: " + AlertThrottle.Limit.clamped(count: count, minutes: minutes).text).foregroundStyle(.secondary)
+                    ForEach(channelRows, id: \.id) { row in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(row.name).fontWeight(.semibold)
+                                Text(row.line).font(.sized(.caption)).foregroundStyle(.secondary)
+                                if let status = row.status {
+                                    Text(status).font(.sized(.caption)).foregroundStyle(status.hasPrefix("Last try") ? Color.red : Color.secondary)
+                                }
+                            }
+                            Spacer()
+                            Button("Send a Test") { ask("test", ["channel": row.id]) }
+                            Button("Remove", role: .destructive) { ask("channels", ["action": "remove", "id": row.id]) }
+                        }
+                    }
+                    if channelRows.isEmpty && (theirs["alertNtfyURL"] as? String ?? "").isEmpty {
+                        Text("No channel is set there, so it hands its alerts to the machine that sends for the mesh.").foregroundStyle(.secondary)
+                    }
+                }
+                if let problem {
+                    Text(problem).font(.sized(.caption)).foregroundStyle(.red)
+                }
+                HStack {
+                    if let copied { Text(copied).font(.sized(.caption)).foregroundStyle(.secondary) }
+                    Spacer()
+                    Button(copying ? "Copying…" : "Use These Channels on Every Machine", action: copyToAll).disabled(copying)
+                }
+            } header: {
+                Text("Other Machines")
+            } footer: {
+                Text("Another machine's alerts are kept by its own service; this Mac reads and changes them through the mesh. Use These Channels on Every Machine copies this Mac's channels, ntfy topic and rate limit, passwords and tokens included, to every machine of the mesh, sealed on the way. Each machine's switches stay its own.")
+            }
+        } else {
+            EmptyView().onAppear(perform: load)
+        }
+    }
+
+    private struct ChannelLine { let id: String; let name: String; let line: String; let status: String? }
+
+    private var channelRows: [ChannelLine] {
+        var rows: [ChannelLine] = []
+        if let ntfy = theirs["alertNtfyURL"] as? String, !ntfy.isEmpty {
+            rows.append(ChannelLine(id: "ntfy", name: "ntfy", line: ntfy, status: theirs["alertNtfyStatus"] as? String))
+        }
+        for channel in theirs["alertChannels"] as? [[String: Any]] ?? [] {
+            let kind = AlertChannel.Kind(rawValue: channel["kind"] as? String ?? "")?.title ?? ""
+            rows.append(ChannelLine(id: channel["id"] as? String ?? "", name: channel["name"] as? String ?? "",
+                                    line: kind + " · " + (channel["summary"] as? String ?? ""), status: channel["status"] as? String))
+        }
+        return rows
+    }
+
+    private func load() {
+        guard let answer = ServiceLink.request("GET", "/alerts/machines"), answer.code == 200,
+              let list = try? JSONDecoder().decode(Machines.self, from: answer.body) else { return }
+        machines = list.machines
+    }
+
+    /// Reads or changes the picked machine's alerts; a test's answer shows a moment later.
+    private func ask(_ action: String, _ fields: [String: Any]?) {
+        guard !picked.isEmpty else { return }
+        guard let answer = ServiceLink.request("POST", "/alerts/remote", json: ["machine": picked, "action": action, "fields": fields ?? [:]], timeout: 15) else {
+            problem = "The service didn't answer. Is it running?"
+            return
+        }
+        guard answer.code == 200, let settings = (try? JSONSerialization.jsonObject(with: answer.body)) as? [String: Any] else {
+            problem = String(decoding: answer.body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            return
+        }
+        problem = nil
+        theirs = settings
+        if action == "test" {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                ask("get", nil)
+            }
+        }
+    }
+
+    private func copyToAll() {
+        copying = true
+        defer { copying = false }
+        guard let answer = ServiceLink.request("POST", "/alerts/copy", json: [:], timeout: 60) else {
+            copied = "The service didn't answer."
+            return
+        }
+        guard answer.code == 200, let result = try? JSONDecoder().decode(CopyAnswer.self, from: answer.body) else {
+            copied = String(decoding: answer.body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            return
+        }
+        copied = result.machines.map { $0.done ? "\($0.name) now uses these channels." : "\($0.name): not copied. \($0.problem ?? "")" }.joined(separator: " ")
+        if !picked.isEmpty { ask("get", nil) }
     }
 }
 

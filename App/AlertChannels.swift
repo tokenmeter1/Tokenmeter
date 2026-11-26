@@ -393,6 +393,37 @@ enum AlertChannelStore {
         return nil
     }
 
+    /// Everything that says where this machine's alerts go, secrets included, for "Use These Channels on Every
+    /// Machine". It only ever leaves sealed (MeshCrypto.seal), to members of the mesh.
+    static func copy() -> AlertChannelCopy {
+        let quiet = ntfyQuiet, limit = AlertThrottle.limit
+        return AlertChannelCopy(channels: channels, secrets: secrets, ntfyURL: Prefs.defaults.string(forKey: PhoneAlerts.urlKey) ?? "",
+                                ntfyToken: Prefs.defaults.string(forKey: PhoneAlerts.tokenKey) ?? "", ntfyMinSeverity: ntfySeverity.rawValue,
+                                ntfyQuietFrom: quiet.from ?? "", ntfyQuietTo: quiet.to ?? "", rateCount: limit.count, rateMinutes: limit.minutes)
+    }
+
+    /// Takes another machine's channels in place of this one's; nil when it did, else why not.
+    static func take(_ copy: AlertChannelCopy) -> String? {
+        guard copy.channels.count <= mostChannels else { return "At most \(mostChannels) channels." }
+        guard copy.ntfyURL.isEmpty || PhoneAlerts.target(copy.ntfyURL) != nil else { return "The ntfy topic isn't one ntfy takes." }
+        let ids = Set(copy.channels.map(\.id))
+        save(copy.channels, secrets: copy.secrets.filter { ids.contains($0.key) })
+        for id in status.keys where !ids.contains(id) { status[id] = nil }
+        let limit = AlertThrottle.Limit.clamped(count: copy.rateCount, minutes: copy.rateMinutes)
+        let defaults = Prefs.defaults
+        defaults.set(copy.ntfyURL, forKey: PhoneAlerts.urlKey)
+        defaults.set(copy.ntfyToken, forKey: PhoneAlerts.tokenKey)
+        defaults.set(AlertSeverity(rawValue: copy.ntfyMinSeverity)?.rawValue ?? "info", forKey: ntfyMinKey)
+        defaults.set(minutes(copy.ntfyQuietFrom) && minutes(copy.ntfyQuietTo) ? copy.ntfyQuietFrom : "", forKey: ntfyQuietFromKey)
+        defaults.set(minutes(copy.ntfyQuietFrom) && minutes(copy.ntfyQuietTo) ? copy.ntfyQuietTo : "", forKey: ntfyQuietToKey)
+        defaults.set(limit.count, forKey: AlertThrottle.countKey)
+        defaults.set(limit.minutes, forKey: AlertThrottle.minutesKey)
+        defaults.synchronize()
+        return nil
+    }
+
+    private static func minutes(_ text: String) -> Bool { AlertChannel.minutes(text) != nil }
+
     static var ntfySeverity: AlertSeverity { AlertSeverity(rawValue: Prefs.defaults.string(forKey: ntfyMinKey) ?? "") ?? .info }
     static var ntfyQuiet: (from: String?, to: String?) {
         let from = Prefs.defaults.string(forKey: ntfyQuietFromKey) ?? "", to = Prefs.defaults.string(forKey: ntfyQuietToKey) ?? ""
@@ -470,6 +501,19 @@ enum AlertChannelStore {
             return "Couldn't send the mail: \(error.localizedDescription)"
         }
     }
+}
+
+/// Where one machine's alerts go, secrets included, as "Use These Channels on Every Machine" hands it to the others.
+struct AlertChannelCopy: Codable, Sendable {
+    var channels: [AlertChannel]
+    var secrets: [String: String]
+    var ntfyURL: String
+    var ntfyToken: String
+    var ntfyMinSeverity: String
+    var ntfyQuietFrom: String
+    var ntfyQuietTo: String
+    var rateCount: Int
+    var rateMinutes: Double
 }
 
 /// The places alerts go besides this desktop: ntfy (App/PhoneAlerts.swift) and the channels above, each only

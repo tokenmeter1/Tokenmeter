@@ -124,6 +124,8 @@ Item {
         loadUpdates()
         backend.get("/settings", function (answer) { page.settings = answer })
         backend.get("/alerts/log?limit=8", function (answer) { if (answer) page.alertLog = answer.entries || [] })
+        backend.get("/alerts/machines", function (answer) { if (answer) page.alertMachines = answer.machines || [] })
+        loadRemoteAlerts()
         backend.get("/setup", function (answer) { page.setup = answer })
         backend.get("/proxies", function (answer) { page.proxies = answer.proxies || [] })
         backend.get("/mcp-proxies", function (answer) { page.mcpProxies = answer.proxies || [] })
@@ -154,25 +156,52 @@ Item {
     }
     function copy(text) { clipboard.text = text; clipboard.selectAll(); clipboard.copy() }
 
-    // The phone's ntfy topic or token; a refusal (an address that isn't a topic) shows under the fields.
-    function setPhone(change) {
-        backend.send("POST", "/settings", change, function (error, answer) {
-            page.phoneProblem = error
-            if (answer) page.settings = answer
+    // Whose alerts Settings › Alerts shows: "" for this machine, else a member's id; that member's settings,
+    // the machines to pick from, and what the last copy to every machine did.
+    property string alertMachine: ""
+    property var remoteAlerts: ({})
+    property var alertMachines: []
+    property string remoteProblem: ""
+    property bool copying: false
+    property string copyResult: ""
+    readonly property var alerts: alertMachine === "" ? settings : remoteAlerts
+    function loadRemoteAlerts() {
+        if (alertMachine === "") return
+        backend.send("POST", "/alerts/remote", { machine: alertMachine, action: "get" }, function (error, answer) {
+            page.remoteProblem = error
+            if (answer) page.remoteAlerts = answer
         })
+    }
+    // An alert setting ("settings"), a channel ("channels") or a test ("test"), here or on the picked machine.
+    function alertPost(kind, change, done) {
+        if (alertMachine !== "") {
+            backend.send("POST", "/alerts/remote", { machine: alertMachine, action: kind, fields: change }, function (error, answer) {
+                if (answer) page.remoteAlerts = answer
+                if (done) done(error, answer)
+            })
+            return
+        }
+        var path = kind === "settings" ? "/settings" : kind === "channels" ? "/alerts/channels" : "/alerts/test"
+        backend.send("POST", path, change, function (error, answer) {
+            if (answer && kind !== "test") page.settings = answer
+            if (done) done(error, answer)
+        })
+    }
+    // The phone's ntfy topic or token, the rate limit or the heartbeat; a refusal shows under the fields.
+    function setPhone(change) {
+        alertPost("settings", change, function (error) { page.phoneProblem = error })
     }
     // Adds, changes or removes a channel (POST /alerts/channels); a refusal shows under the channels.
     function setChannel(change, done) {
-        backend.send("POST", "/alerts/channels", change, function (error, answer) {
+        alertPost("channels", change, function (error) {
             page.channelProblem = error
-            if (answer) page.settings = answer
             if (done) done(error === "")
         })
     }
     function setAlert(key, on) {
         var change = {}
         change[key] = on
-        backend.send("POST", "/settings", change, function (error, answer) { if (answer) page.settings = answer; else page.load() })
+        alertPost("settings", change, function (error, answer) { if (!answer) page.load() })
     }
     function tellGizmo(action, value) {
         backend.send("POST", "/gizmo", { action: action, value: value }, function (error, answer) { if (answer) page.gizmo = answer })
@@ -539,9 +568,59 @@ Item {
             title: "Alerts"
             area: "alerts"
             part: "alerts"
-            also: ["rate", "phone", "channels", "heartbeat"]
+            also: ["rate", "phone", "channels", "heartbeat", "everyMachine"]
             note: "Tokenmeter sends a desktop notification when this happens, and the all clear once it has eased. A server counts as stopped once it has been up for 30 seconds and then silent for 10; swap counts as growing when it gains 1 GB within a minute. A machine runs hot at 95 °C (CPU) or 90 °C (GPU), or when it throttles; a disk is nearly full under 5% or 10 GB free. Insights notifies once per finding (also the worth-knowing ones at Aggressive sensitivity), and a forecast only once at least 3 of its kind have been scored and 60% of them held."
-                  + (page.settings.notifications === false ? " This desktop has no notify-send command (the libnotify tools), so alerts are only written to the service's log until it is installed." : "")
+                  + (page.alerts.notifications === false ? " This desktop has no notify-send command (the libnotify tools), so alerts are only written to the service's log until it is installed." : "")
+            // Settings For: this machine or another member of the mesh; its alerts are read and changed through
+            // this machine's service (POST /alerts/remote), sealed between the two.
+            RowLayout {
+                width: parent.width
+                spacing: 8
+                visible: page.alertMachines.length > 1
+                Label { text: "Settings For" }
+                ComboBox {
+                    id: alertMachinePicker
+                    Layout.fillWidth: true
+                    model: page.alertMachines.map(function (m) { return m.name + (m.here ? " (this machine)" : m.reachable ? "" : " (not answering)") })
+                    currentIndex: Math.max(0, page.alertMachines.findIndex(function (m) { return (m.here ? "" : m.id) === page.alertMachine }))
+                    onActivated: {
+                        var m = page.alertMachines[currentIndex]
+                        page.alertMachine = m.here ? "" : m.id
+                        page.remoteAlerts = ({})
+                        page.remoteProblem = ""
+                        page.loadRemoteAlerts()
+                    }
+                }
+            }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                visible: page.alertMachines.length > 1
+                text: page.remoteProblem !== "" ? page.remoteProblem
+                    : page.alertMachine !== "" ? "These are " + (page.alerts.machine || "that machine") + "'s alerts, kept by its own service. Its recent alerts are on that machine."
+                    : page.copyResult !== "" ? page.copyResult
+                    : "Use These Channels on Every Machine copies this machine's channels, ntfy topic and rate limit, passwords and tokens included, to every machine of the mesh, sealed on the way. Each machine's switches stay its own."
+                color: page.remoteProblem !== "" ? page.tones.red : palette.windowText
+                opacity: page.remoteProblem !== "" ? 1 : Look.dim(0.75)
+            }
+            RowLayout {
+                width: parent.width
+                visible: page.alertMachines.length > 1 && page.alertMachine === ""
+                Item { Layout.fillWidth: true }
+                Button {
+                    text: "Use These Channels on Every Machine"
+                    enabled: backend.connected && !page.copying
+                    onClicked: {
+                        page.copying = true
+                        page.copyResult = ""
+                        backend.send("POST", "/alerts/copy", {}, function (error, answer) {
+                            page.copying = false
+                            page.copyResult = error !== "" ? error : (answer.machines || []).map(function (m) {
+                                return m.done ? m.name + " now uses these channels." : m.name + ": not copied. " + (m.problem || "")
+                            }).join(" ")
+                        })
+                    }
+                }
+            }
             Repeater {
                 model: [
                     { key: "alertServerDown", label: "A Server Stops", severity: "Critical" },
@@ -572,14 +651,14 @@ Item {
                 SpinBox {
                     id: rateCount
                     from: 1; to: 60
-                    value: page.settings.alertRateCount || 1
+                    value: page.alerts.alertRateCount || 1
                     enabled: backend.connected
                     onValueModified: page.setPhone({ alertRateCount: value })
                 }
                 Label { text: rateCount.value === 1 ? "Alert Every" : "Alerts Every" }
                 SpinBox {
                     from: 0; to: 60
-                    value: page.settings.alertRateMinutes === undefined ? 2 : Math.round(page.settings.alertRateMinutes)
+                    value: page.alerts.alertRateMinutes === undefined ? 2 : Math.round(page.alerts.alertRateMinutes)
                     enabled: backend.connected
                     onValueModified: page.setPhone({ alertRateMinutes: value })
                 }
@@ -588,14 +667,14 @@ Item {
             Label {
                 width: parent.width; wrapMode: Text.Wrap; opacity: Look.dim(0.75); font.pixelSize: Look.px(12)
                 text: "Alerts that come faster are held, not dropped: when the time is up they go out together as one summary. 0 minutes sends each as it comes."
-                    + (page.settings.alertSender === undefined ? ""
-                       : page.settings.alertSenderIsHere === true ? " This machine sends the mesh's alerts; the others hand theirs to it."
-                       : " " + page.settings.alertSender + " sends the mesh's alerts: this machine hands its own to it, and sends them itself when it can't reach it. The rate limit and channels that count are " + page.settings.alertSender + "'s.")
+                    + (page.alerts.alertSender === undefined ? ""
+                       : page.alerts.alertSenderIsHere === true ? " This machine sends the mesh's alerts; the others hand theirs to it."
+                       : " " + page.alerts.alertSender + " sends the mesh's alerts: this machine hands its own to it, and sends them itself when it can't reach it. The rate limit and channels that count are " + page.alerts.alertSender + "'s.")
             }
             // The last alerts, newest first, with what happened to each.
-            Label { text: "Recent Alerts"; font.bold: true; topPadding: 12; visible: page.alertLog.length > 0 }
+            Label { text: "Recent Alerts"; font.bold: true; topPadding: 12; visible: page.alertMachine === "" && page.alertLog.length > 0 }
             Repeater {
-                model: page.alertLog
+                model: page.alertMachine === "" ? page.alertLog : []
                 RowLayout {
                     width: parent.width
                     spacing: 8
@@ -626,8 +705,8 @@ Item {
                     id: ntfyAddress
                     Layout.fillWidth: true
                     placeholderText: "https://ntfy.sh/your-topic"
-                    text: page.settings.alertNtfyURL || ""
-                    onEditingFinished: if (text.trim() !== (page.settings.alertNtfyURL || "")) page.setPhone({ alertNtfyURL: text.trim() })
+                    text: page.alerts.alertNtfyURL || ""
+                    onEditingFinished: if (text.trim() !== (page.alerts.alertNtfyURL || "")) page.setPhone({ alertNtfyURL: text.trim() })
                 }
                 Button {
                     text: "New Private Topic"
@@ -645,14 +724,14 @@ Item {
                     id: ntfyToken
                     Layout.fillWidth: true
                     echoMode: TextInput.Password
-                    placeholderText: page.settings.alertNtfyTokenSet === true ? "An access token is set" : "Access token, for a ntfy server of your own"
+                    placeholderText: page.alerts.alertNtfyTokenSet === true ? "An access token is set" : "Access token, for a ntfy server of your own"
                     onEditingFinished: if (text !== "") { page.setPhone({ alertNtfyToken: text }); text = "" }
                 }
-                Button { text: "Remove Token"; flat: true; visible: page.settings.alertNtfyTokenSet === true; onClicked: page.setPhone({ alertNtfyToken: "" }) }
+                Button { text: "Remove Token"; flat: true; visible: page.alerts.alertNtfyTokenSet === true; onClicked: page.setPhone({ alertNtfyToken: "" }) }
                 Button {
                     text: "Send a Test"
-                    enabled: backend.connected && (page.settings.alertNtfyURL || "") !== ""
-                    onClicked: backend.send("POST", "/alerts/test", {}, function (error, answer) {
+                    enabled: backend.connected && (page.alerts.alertNtfyURL || "") !== ""
+                    onClicked: page.alertPost("test", {}, function (error, answer) {
                         page.phoneProblem = error
                         if (answer) phoneCheck.restart()
                     })
@@ -662,19 +741,19 @@ Item {
             }
             Label {
                 width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
-                text: page.phoneProblem !== "" ? page.phoneProblem : (page.settings.alertNtfyStatus || "")
+                text: page.phoneProblem !== "" ? page.phoneProblem : (page.alerts.alertNtfyStatus || "")
                 visible: text !== ""
-                readonly property bool wrong: page.phoneProblem !== "" || (page.settings.alertNtfyStatus || "").indexOf("Last try") === 0
+                readonly property bool wrong: page.phoneProblem !== "" || (page.alerts.alertNtfyStatus || "").indexOf("Last try") === 0
                 color: wrong ? page.tones.red : palette.windowText
                 opacity: wrong ? 1 : Look.dim(0.75)
             }
             ChannelRules {
                 width: parent.width
-                visible: (page.settings.alertNtfyURL || "") !== ""
+                visible: (page.alerts.alertNtfyURL || "") !== ""
                 channel: "ntfy"
-                minSeverity: page.settings.alertNtfyMinSeverity || "info"
-                quietFrom: page.settings.alertNtfyQuietFrom || ""
-                quietTo: page.settings.alertNtfyQuietTo || ""
+                minSeverity: page.alerts.alertNtfyMinSeverity || "info"
+                quietFrom: page.alerts.alertNtfyQuietFrom || ""
+                quietTo: page.alerts.alertNtfyQuietTo || ""
             }
 
             // Where Alerts Go: email, webhooks (Slack, Discord or plain JSON), Pushover and Gotify (App/AlertChannels.swift).
@@ -684,7 +763,7 @@ Item {
                 text: "Besides this desktop and ntfy, alerts can go by email, to a webhook (Slack, Discord, or plain JSON for your own tools), to Pushover or to Gotify. The service sends them, so they reach you from a machine with no screen. Each takes alerts from its lowest severity up, and in its quiet hours only Critical ones. Passwords and tokens are kept by the service and never shown again."
             }
             Repeater {
-                model: page.settings.alertChannels || []
+                model: page.alerts.alertChannels || []
                 Column {
                     width: parent.width
                     spacing: 4
@@ -694,7 +773,7 @@ Item {
                         Label { text: modelData.name; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
                         Button {
                             text: "Send a Test"; enabled: backend.connected
-                            onClicked: backend.send("POST", "/alerts/test", { channel: modelData.id }, function (error, answer) {
+                            onClicked: page.alertPost("test", { channel: modelData.id }, function (error, answer) {
                                 page.channelProblem = error
                                 if (answer) channelCheck.restart()
                             })
@@ -822,16 +901,16 @@ Item {
             TextField {
                 width: parent.width
                 placeholderText: "https://hc-ping.com/your-check"
-                text: page.settings.alertHeartbeatURL || ""
-                onEditingFinished: if (text.trim() !== (page.settings.alertHeartbeatURL || "")) {
+                text: page.alerts.alertHeartbeatURL || ""
+                onEditingFinished: if (text.trim() !== (page.alerts.alertHeartbeatURL || "")) {
                     page.setPhone({ alertHeartbeatURL: text.trim() })
                     channelCheck.restart()
                 }
             }
             Label {
                 width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
-                text: page.settings.alertHeartbeatStatus || ""
-                visible: text !== "" && (page.settings.alertHeartbeatURL || "") !== ""
+                text: page.alerts.alertHeartbeatStatus || ""
+                visible: text !== "" && (page.alerts.alertHeartbeatURL || "") !== ""
                 readonly property bool wrong: text.indexOf(": ") > 0
                 color: wrong ? page.tones.red : palette.windowText
                 opacity: wrong ? 1 : Look.dim(0.75)

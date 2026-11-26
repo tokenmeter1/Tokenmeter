@@ -1,0 +1,7 @@
+{
+  "machines": [
+    { "id": "m-studio", "name": "studio", "here": true, "reachable": true },
+    { "id": "m-spark", "name": "spark-1234", "here": false, "reachable": true },
+    { "id": "m-mini", "name": "mini", "here": false, "reachable": false }
+  ]
+}

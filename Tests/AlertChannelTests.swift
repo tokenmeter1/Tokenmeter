@@ -155,6 +155,19 @@ extension Tests {
         expect(loginConfig.contains("user = \"spark:p\\\"w\""), "user and password, quoted")
         expect(loginConfig.contains("url = \"smtps://smtp.example.com:465\"") && !loginConfig.contains("ssl-reqd"), "TLS from the start")
 
+        // MARK: Sealed between members.
+        let secretBody = Data(#"{"secret":"hunter2","note":"\#(String(repeating: "x", count: 100))"}"#.utf8)
+        let sealed = MeshCrypto.seal(secretBody, key: "member-token")
+        expect(!sealed.contains("hunter2") && !(Data(base64Encoded: sealed).map { String(decoding: $0, as: UTF8.self).contains("hunter2") } ?? true), "the secret isn't readable sealed")
+        equal(MeshCrypto.open(sealed, key: "member-token"), secretBody, "opened with the same key")
+        expect(MeshCrypto.open(sealed, key: "another-token") == nil, "not with another key")
+        expect(MeshCrypto.seal(secretBody, key: "member-token") != sealed, "a fresh nonce each time")
+        var tampered = Array(Data(base64Encoded: sealed) ?? Data())
+        tampered[20] ^= 1
+        expect(MeshCrypto.open(Data(tampered).base64EncodedString(), key: "member-token") == nil, "a changed byte is refused")
+        expect(MeshCrypto.open("bm90IHNlYWxlZA==", key: "member-token") == nil, "too short")
+        equal(MeshCrypto.open(MeshCrypto.seal(Data(), key: "k"), key: "k"), Data(), "empty")
+
         // MARK: Summaries never show a secret.
         equal(pushover.summary, "user key …uKEY", "Pushover's summary")
         equal(email.summary, "smtp.example.com:587 → a@example.com, b@example.com", "email's summary")
