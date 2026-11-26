@@ -931,6 +931,7 @@ private struct DoctorCard: View {
                 Spacer()
                 Button("Dig Deeper") { digging = true }
                     .help("Pick a slow request and see where its time went")
+                if !findings.isEmpty { ShareButton(kind: "doctor", params: ["machine": machine]) }
                 Text(findings.isEmpty ? "Nothing found" : findings.count == 1 ? "1 finding" : "\(findings.count) findings")
                     .font(.sized(.caption)).foregroundStyle(.secondary)
                 CollapseButton(collapsed: folded) {

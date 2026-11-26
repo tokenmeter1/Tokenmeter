@@ -56,6 +56,15 @@ clean "$url/share/card?kind=cloud&range=last7Days" "cloud card"
 clean "$url/share/card?kind=gizmo" "gizmo card"
 clean "$url/share/card?kind=topology" "topology card"
 clean "$url/share/card?kind=performance" "performance card"
+# The Doctor and the Machine Cup answer a card when there is something to show, and say so plainly when not.
+for kind in doctor cup; do
+    code=$(curl -s -o "$work/$kind.json" -w '%{http_code}' "$url/share/card?kind=$kind")
+    case $code in
+        200) clean "$url/share/card?kind=$kind" "$kind card" ;;
+        404) grep -qi -e "found nothing" -e "no machine cup" "$work/$kind.json" || fail "the $kind card's 404 doesn't say why" ;;
+        *) fail "the $kind card answered $code" ;;
+    esac
+done
 curl -sf "$url/share/card?kind=topology" | field '"nodes" in d["card"]["topology"]' | grep -qx True || fail "the topology card's map"
 curl -sf "$url/share/card?kind=performance" | field 'all(p["id"].startswith("panel") for p in d["card"]["panels"])' | grep -qx True \
     || fail "the performance card's panels"

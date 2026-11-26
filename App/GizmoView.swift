@@ -128,6 +128,7 @@ struct GizmoView: View {
                 SectionHeader(title: "Machine Cup")
                 Spacer(minLength: 0)
                 Text(battle.headline).font(.sized(.callout).weight(.semibold)).foregroundStyle(GizmoColors.gold)
+                if !battle.machines.isEmpty, !DrillMode.shared.active { ShareButton(kind: "cup") }
             }
             if !battle.waiting.isEmpty {
                 Text(battle.waiting).font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

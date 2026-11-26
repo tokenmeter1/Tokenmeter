@@ -232,6 +232,24 @@ enum SharePrivacy {
                                 "oMLX", "Ollama", "Kapitsa", "SGLang", "TensorRT-LLM", "MTPLX", "LiteLLM", "Lemonade", "Basalt", "Adamant",
                                 "Open WebUI", "Claude Code", "Engine Proxy", "MCP Proxy", "DGX Spark", "Tokenmeter"]
 
+    /// `text` with names put as `map` says, then what still looks private (an address with its port, an IP, a
+    /// folder, a local host name) put in plain words, for free text such as the Doctor's evidence.
+    static func scrub(_ text: String, _ map: [String: String]) -> String {
+        var text = replaceWords(text, map)
+        let plain: [(String, String)] = [
+            (#"\b(?:localhost|[A-Za-z0-9][A-Za-z0-9.-]*):\d{2,5}\b"#, "a server"),
+            (#"\b(?:\d{1,3}\.){3}\d{1,3}\b"#, "a machine"),
+            (#"(?:/home/|/Users/|/root/|~/)[^\s,;)]*[^\s,;).]"#, "a folder"),
+            (#"\b[A-Za-z0-9-]+\.(?:local|lan|home|internal|ts\.net)\b"#, "a machine"),
+            (#"\blocalhost\b"#, "this machine"),
+        ]
+        for (pattern, stand) in plain {
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+            text = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: stand)
+        }
+        return text
+    }
+
     /// `text` with each name (as a whole word, any case) put as `map` says, leaving product names alone.
     static func replaceWords(_ text: String, _ map: [String: String]) -> String {
         guard !map.isEmpty else { return text }
@@ -770,6 +788,80 @@ enum ShareCards {
     static func gizmoFigure(_ answer: [String: Any]) -> [String: Any] {
         ["stage": number(answer["stage"]) ?? 0, "mood": string(answer["mood"]) ?? "content",
          "wear": answer["wearing"] as? [String] ?? []]
+    }
+
+    // MARK: Doctor
+
+    /// One of the Doctor's findings as a verdict: what slowed things down, the figures it rests on, and what to
+    /// try. The text is the Doctor's own, with names, addresses and ports put in plain words.
+    static func doctor(_ finding: [String: Any], report: [String: Any], machineName: String?, options: ShareOptions,
+                       now: Date = Date(), names: [String]) -> ShareCard {
+        var card = ShareCard(kind: .doctor, title: ShareKind.doctor.title)
+        let hardware = SharePrivacy.hardware(report["chip"] as? String)
+        var map: [String: String] = [:]
+        for name in names { map[name] = "" }
+        if let machineName, !machineName.isEmpty { map[machineName] = options.shows("machineNames") ? machineName : hardware }
+        if let host = report["host"] as? String, !host.isEmpty { map[host] = options.shows("machineNames") ? host : hardware }
+        let subject = finding["subject"] as? String
+        if let subject, !subject.isEmpty, !options.shows("modelNames") { map[subject] = SharePrivacy.modelAlias(subject) }
+        func clean(_ text: String) -> String { SharePrivacy.scrub(text, map) }
+        card.subject = clean(finding["title"] as? String ?? "")
+        let severity = finding["severity"] as? Int ?? 1
+        card.chips = [options.shows("machineNames") ? (machineName ?? hardware) : hardware,
+                      severity >= 3 ? "Serious" : severity == 2 ? "Slowing things down" : "Worth knowing"]
+        if let subject, !subject.isEmpty { card.chips.insert(options.shows("modelNames") ? subject : SharePrivacy.modelAlias(subject), at: 1) }
+        let evidence = clean(finding["evidence"] as? String ?? "")
+        let advice = clean(finding["advice"] as? String ?? "")
+        let fix = advice.range(of: ". ").map { String(advice[..<$0.lowerBound]) + "." } ?? advice
+        if options.shows("evidence"), !evidence.isEmpty { card.lines.append(evidence) }
+        if options.shows("advice"), !fix.isEmpty { card.lines.append("What to try: " + fix) }
+        card.span = "From the Doctor's finding"
+        card.footer = "Plain rules over what Tokenmeter measured"
+        card.fields = [
+            ShareField(id: "machineNames", label: "Machine name", detail: "Off: shown by its hardware", on: true),
+            ShareField(id: "modelNames", label: "Model name", detail: subject == nil ? "none" : "Off: by its size", on: true),
+            ShareField(id: "evidence", label: "The figures it rests on", detail: evidence.isEmpty ? "none" : "\(evidence.count) letters", on: true),
+            ShareField(id: "advice", label: "What to try", detail: fix.isEmpty ? "none" : "the first sentence", on: true),
+            ShareField(id: "date", label: "Date", detail: "The day only", on: true),
+        ]
+        return finish(card, options, now: now, names: names)
+    }
+
+    // MARK: Machine Cup
+
+    /// Gizmo's weekly Machine Cup between your own machines: the score, and each round's figures with who took
+    /// it. Machines go by their hardware unless their names are ticked.
+    static func cup(_ battle: [String: Any], hardware: [String: String], options: ShareOptions, now: Date = Date(), names: [String]) -> ShareCard {
+        var card = ShareCard(kind: .cup, title: ShareKind.cup.title)
+        let machines = battle["machines"] as? [String] ?? []
+        let shown = machines.enumerated().map { index, name in
+            options.shows("machineNames") ? name : hardware[name].map { SharePrivacy.hardware($0) } ?? "Machine \(index + 1)"
+        }
+        let rounds = battle["rounds"] as? [[String: Any]] ?? []
+        var wins = Array(repeating: 0, count: machines.count)
+        for round in rounds { if let winner = round["winner"] as? Int, winner >= 0, winner < wins.count { wins[winner] += 1 } }
+        if machines.isEmpty {
+            card.lines = [(battle["waiting"] as? String).map { SharePrivacy.scrub($0, [:]) } ?? "No cup yet."]
+        } else {
+            card.subject = shown.joined(separator: " vs ")
+            card.headline = ShareFigure(id: "score", label: "rounds won", value: wins.map(String.init).joined(separator: " – "))
+            var table = ShareTable(columns: [""] + shown, rows: [[""] + shown])
+            for round in rounds {
+                let values = round["values"] as? [String] ?? []
+                let winner = round["winner"] as? Int ?? -1
+                table.rows.append([round["title"] as? String ?? ""] + values.enumerated().map { $0.offset == winner ? $0.element + " ✓" : $0.element })
+            }
+            card.table = table
+        }
+        card.span = "This week"
+        card.footer = "Your own machines, how well they worked, never how much"
+        card.fields = [
+            ShareField(id: "machineNames", label: "Machine names", detail: "Off: shown by their hardware", on: true),
+            ShareField(id: "score", label: "Score", detail: wins.map(String.init).joined(separator: " – "), on: true),
+            ShareField(id: "table", label: "The rounds", detail: "\(rounds.count) rounds", on: true),
+            ShareField(id: "date", label: "Date", detail: "The day only", on: true),
+        ]
+        return finish(card, options, now: now, names: names)
     }
 
     // MARK: Topology
