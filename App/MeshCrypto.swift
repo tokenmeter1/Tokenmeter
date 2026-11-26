@@ -97,3 +97,48 @@ enum MeshCrypto {
         return difference == 0
     }
 }
+
+extension MeshCrypto {
+    /// `data` sealed with `key` for the way between two members, whose requests are signed but not encrypted:
+    /// a fresh 16-byte nonce, the data XORed with an HMAC-SHA-256 keystream (counter mode), and an HMAC-SHA-256
+    /// over nonce and ciphertext, all in base64. Separate keys for the stream and the check are drawn from `key`.
+    /// For what must not cross the network readable, such as an alert channel's password.
+    static func seal(_ data: Data, key: String) -> String {
+        var generator = SystemRandomNumberGenerator()
+        let nonce = (0..<16).map { _ in UInt8.random(in: 0...255, using: &generator) }
+        let (streamKey, checkKey) = sealKeys(key)
+        let cipher = xor(Array(data), streamKey: streamKey, nonce: nonce)
+        let check = hmac(key: checkKey, message: nonce + cipher)
+        return Data(nonce + cipher + check).base64EncodedString()
+    }
+
+    /// What `seal` sealed with the same key, or nil when it was sealed with another or changed on the way.
+    static func open(_ sealed: String, key: String) -> Data? {
+        guard let bytes = Data(base64Encoded: sealed).map(Array.init), bytes.count >= 48 else { return nil }
+        let nonce = Array(bytes[0..<16]), cipher = Array(bytes[16..<(bytes.count - 32)]), check = Array(bytes[(bytes.count - 32)...])
+        let (streamKey, checkKey) = sealKeys(key)
+        guard same(hex(hmac(key: checkKey, message: nonce + cipher)), hex(check)) else { return nil }
+        return Data(xor(cipher, streamKey: streamKey, nonce: nonce))
+    }
+
+    private static func sealKeys(_ key: String) -> (stream: [UInt8], check: [UInt8]) {
+        let base = Array(key.utf8)
+        return (hmac(key: base, message: Array("tokenmeter seal stream".utf8)), hmac(key: base, message: Array("tokenmeter seal check".utf8)))
+    }
+
+    private static func xor(_ bytes: [UInt8], streamKey: [UInt8], nonce: [UInt8]) -> [UInt8] {
+        var out = bytes
+        var block: UInt32 = 0
+        var index = 0
+        while index < out.count {
+            let counter = [UInt8(block >> 24 & 0xff), UInt8(block >> 16 & 0xff), UInt8(block >> 8 & 0xff), UInt8(block & 0xff)]
+            let stream = hmac(key: streamKey, message: nonce + counter)
+            for byte in stream where index < out.count {
+                out[index] ^= byte
+                index += 1
+            }
+            block += 1
+        }
+        return out
+    }
+}

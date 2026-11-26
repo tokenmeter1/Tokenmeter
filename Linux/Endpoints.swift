@@ -283,40 +283,8 @@ extension TokenmeterService {
         endpoint.route("POST", "/settings") { request in
             if let refusal = refusal(request) { return refusal }
             let fields = request.fields
-            for key in AlertCenter.Key.allCases {
-                if let on = fields[key.rawValue] as? Bool { Prefs.defaults.set(on, forKey: key.rawValue) }
-            }
-            // The phone's ntfy topic (empty takes it away) and its access token; a token is never read back.
-            if let address = fields[PhoneAlerts.urlKey] as? String {
-                let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard address.isEmpty || PhoneAlerts.target(address) != nil else {
-                    return .text("That isn't a ntfy topic's address. It looks like https://ntfy.sh/your-topic: a server, then a topic of letters, digits, - and _.\n", code: 400)
-                }
-                Prefs.defaults.set(address, forKey: PhoneAlerts.urlKey)
-            }
-            if let token = fields[PhoneAlerts.tokenKey] as? String {
-                Prefs.defaults.set(token.trimmingCharacters(in: .whitespacesAndNewlines), forKey: PhoneAlerts.tokenKey)
-            }
-            // The rate limit: at most this many alerts every so many minutes (0 minutes: no limit).
-            if fields[AlertThrottle.countKey] != nil || fields[AlertThrottle.minutesKey] != nil {
-                let now = AlertThrottle.limit
-                let count: Int? = fields[AlertThrottle.countKey] == nil ? now.count : JSONValue.int(fields[AlertThrottle.countKey])
-                let minutes: Double? = fields[AlertThrottle.minutesKey] == nil ? now.minutes : JSONValue.double(fields[AlertThrottle.minutesKey])
-                guard let count, let minutes, (1...60).contains(count), (0...60).contains(minutes) else {
-                    return .text("The rate limit takes 1 to 60 alerts every 0 to 60 minutes (0 sends each as it comes).\n", code: 400)
-                }
-                Prefs.defaults.set(count, forKey: AlertThrottle.countKey)
-                Prefs.defaults.set(minutes, forKey: AlertThrottle.minutesKey)
-            }
-            // The heartbeat's address at a monitoring service of the user's own (empty takes it away).
-            if let address = fields[AlertHeartbeat.key] as? String {
-                let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard address.isEmpty || AlertChannel.web(address) != nil else {
-                    return .text("The heartbeat's address starts with https:// (or http://), such as https://hc-ping.com/your-check.\n", code: 400)
-                }
-                Prefs.defaults.set(address, forKey: AlertHeartbeat.key)
-                AlertHeartbeat.callSoon()
-            }
+            // The alerts' own settings (also what another member of the mesh changes here: Linux/AlertRoutes.swift).
+            if let problem = AlertRoutes.applySettings(fields) { return .text(problem + "\n", code: 400) }
             Prefs.defaults.synchronize()
             if let on = fields["shareStatus"] as? Bool { setSharing(on) }
             if let days = JSONValue.int(fields["machineHistoryDays"]) { MachineHistoryLength.set(days) }
@@ -339,18 +307,7 @@ extension TokenmeterService {
         // With {"channel": "<id or name>"} it tests that channel instead; its answer shows in that channel's status.
         endpoint.route("POST", "/alerts/test") { request in
             if let refusal = refusal(request) { return refusal }
-            let channel = (request.fields["channel"] as? String).map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-            if !channel.isEmpty && channel.lowercased() != "ntfy" {
-                guard AlertChannelStore.channels.contains(where: { $0.id == channel || $0.name.lowercased() == channel.lowercased() }) else {
-                    return .text("No channel is called \(channel).\n", code: 404)
-                }
-                Task { @MainActor in _ = await AlertChannels.test(channel) }
-                return json(["sending": true])
-            }
-            guard PhoneAlerts.target(Prefs.defaults.string(forKey: PhoneAlerts.urlKey) ?? "") != nil else {
-                return .text("Set the topic's address first, such as https://ntfy.sh/your-topic.\n", code: 400)
-            }
-            Task { @MainActor in _ = await PhoneAlerts.test() }
+            if let problem = AlertRoutes.test(request.fields) { return .text(problem.text + "\n", code: problem.code) }
             return json(["sending": true])
         }
         // Settings › Alerts › Where Alerts Go: {"action": "add", "kind": "email" | "webhook" | "pushover" | "gotify", …},
@@ -358,24 +315,7 @@ extension TokenmeterService {
         // the phone's topic), or {"action": "remove", "id": …}. Answers with the channels as GET /settings lists them.
         endpoint.route("POST", "/alerts/channels") { request in
             if let refusal = refusal(request) { return refusal }
-            let fields = request.fields
-            let id = (fields["id"] as? String) ?? ""
-            let problem: String?
-            switch (fields["action"] as? String ?? "").lowercased() {
-            case "add":
-                guard let input = try? JSONDecoder().decode(AlertChannelInput.self, from: request.body) else {
-                    return .text("A channel needs its kind: email, webhook, pushover or gotify.\n", code: 400)
-                }
-                problem = AlertChannelStore.add(input)
-            case "update":
-                problem = AlertChannelStore.update(id, name: fields["name"] as? String, minSeverity: fields["minSeverity"] as? String,
-                                                   quietFrom: fields["quietFrom"] as? String, quietTo: fields["quietTo"] as? String,
-                                                   secret: fields["secret"] as? String)
-            case "remove":
-                problem = AlertChannelStore.remove(id)
-            default:
-                return .text("The action is add, update or remove.\n", code: 400)
-            }
+            let problem = AlertRoutes.applyChannels(request.fields, body: request.body)
             if let problem { return .text(problem + "\n", code: 400) }
             return json(SettingsAnswer())
         }
@@ -767,31 +707,6 @@ extension TokenmeterService {
         let channels: [String]
     }
 
-    /// One channel as Settings shows it: everything but its secret.
-    private struct ChannelRow: Encodable {
-        let channel: AlertChannel
-        let secretSet: Bool
-        let summary: String
-        let status: String?
-
-        @MainActor init(_ channel: AlertChannel) {
-            self.channel = channel
-            secretSet = AlertChannelStore.hasSecret(channel.id)
-            summary = channel.summary
-            status = AlertChannelStore.statusText(channel.id)
-        }
-
-        enum Keys: String, CodingKey { case secretSet, summary, status }
-
-        func encode(to encoder: Encoder) throws {
-            try channel.encode(to: encoder)
-            var container = encoder.container(keyedBy: Keys.self)
-            try container.encode(secretSet, forKey: .secretSet)
-            try container.encode(summary, forKey: .summary)
-            try container.encodeIfPresent(status, forKey: .status)
-        }
-    }
-
     private struct SettingsAnswer: Encodable {
         let alertServerDown: Bool, alertMemoryPressure: Bool, alertSwapGrowth: Bool
         let alertTooHot: Bool, alertDiskFull: Bool, alertMachineOffline: Bool
@@ -812,7 +727,7 @@ extension TokenmeterService {
         let alertNtfyMinSeverity: String
         let alertNtfyQuietFrom: String
         let alertNtfyQuietTo: String
-        let alertChannels: [ChannelRow]
+        let alertChannels: [AlertChannelRow]
         let alertHeartbeatURL: String
         let alertHeartbeatStatus: String?
         /// False where `notify-send` isn't installed: alerts then only reach the service's journal.
@@ -859,7 +774,7 @@ extension TokenmeterService {
             alertNtfyMinSeverity = AlertChannelStore.ntfySeverity.rawValue
             alertNtfyQuietFrom = AlertChannelStore.ntfyQuiet.from ?? ""
             alertNtfyQuietTo = AlertChannelStore.ntfyQuiet.to ?? ""
-            alertChannels = AlertChannelStore.channels.map(ChannelRow.init)
+            alertChannels = AlertChannelStore.channels.map(AlertChannelRow.init)
             alertHeartbeatURL = AlertHeartbeat.url
             alertHeartbeatStatus = AlertHeartbeat.status
             notifications = DesktopNotification.available

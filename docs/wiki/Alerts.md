@@ -90,6 +90,21 @@ Each channel, and ntfy too, has a **lowest severity** (only alerts at it or abov
 
 Passwords and tokens are kept by the service on that machine and are never shown again, sent to another machine, or written to the alert log. In a mesh, set the channels on the machine that sends for the mesh (see [One machine sends for the mesh](#one-machine-sends-for-the-mesh)); a machine with no channel at all hands its alerts on.
 
+## Setting another machine's alerts
+
+Since 0.8.83, in a mesh, **Settings › Alerts › Settings For** picks another machine of the mesh: its switches, rate limit, ntfy topic, channels and heartbeat show and change there as they would on that machine, which keeps them. On a Mac the same is under **Settings › Alerts › Other Machines**. The command does it with `--machine`:
+
+```
+tokenmeter alerts --machine spark-1234                 what spark-1234's alerts are and where they go
+tokenmeter alerts on disk-full --machine spark-1234
+TOKENMETER_SECRET=… tokenmeter alerts add pushover --user <key> --machine spark-1234
+tokenmeter alerts copy                                 this machine's channels on every machine of the mesh
+```
+
+**Use These Channels on Every Machine** (`tokenmeter alerts copy`) gives every member this machine's channels, ntfy topic and rate limit, passwords and tokens included, so whichever machine sends for the mesh sends the same way. Each machine's switches stay its own.
+
+The machines ask each other over the signed `POST /mesh/alerts`, which only members may use. The mesh signs its requests but doesn't encrypt them, so these questions and answers are sealed as well: encrypted and checked with the asking member's key (HMAC-SHA-256 in counter mode with a separate check), and refused when older than 5 minutes. A password crosses the network only that way, and is never read back. Each machine notes in its log which member changed its alerts.
+
 ## Heartbeat
 
 No alert can say that a machine lost power or that its service died. For that, make a check at a monitoring service of your own ([healthchecks.io](https://healthchecks.io), Uptime Kuma's push monitor, Better Stack's heartbeats) and put its address under **Settings › Alerts › Heartbeat**, or run `tokenmeter alerts heartbeat <address>`. The service calls it every 5 minutes, and when the calls stop, that service tells you. Each machine calls its own address. It is the only call Tokenmeter makes on a timer, and it goes to nothing but that address.

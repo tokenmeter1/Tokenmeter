@@ -55,6 +55,8 @@ enum CommandLineTool {
       alerts remove <channel>     alerts test [<channel>]   test one channel, or ntfy
       alerts min <channel|ntfy> <critical|warning|info>     alerts quiet <channel|ntfy> <23:00-07:00|off>
       alerts heartbeat <address|off>   call a monitoring service's address (healthchecks.io …) every 5 minutes
+      alerts … --machine <name>   the same for another machine of the mesh (but log)
+      alerts copy            use this machine's channels, ntfy topic and rate limit on every machine of the mesh
       mesh viewer            a code and QR code to pair a phone, tablet or browser that only reads
       mesh remove-viewer <name>   shut a viewer out of every machine of the mesh
 
@@ -488,8 +490,24 @@ enum CommandLineTool {
     /// `tokenmeter alerts …`: shows the alerts and where they go, switches one, sets the rate limit or the ntfy
     /// topic, sends a test, or lists the last ones. Works on a machine with no screen (`install.sh --service-only`).
     private static func alerts(_ words: [String], host: String, port: Int, json: Bool) -> Int32 {
+        // `--machine <name>` reads and changes another member's alerts, through this machine.
+        var words = words
+        var machine: String?
+        if let at = words.firstIndex(of: "--machine"), at + 1 < words.count {
+            machine = words[at + 1]
+            words.removeSubrange(at...(at + 1))
+        }
+        /// One of the alert routes ("settings", "channels" or "test"), here or on `machine`.
+        func call(_ kind: String, _ body: [String: Any]?) -> (Int, Data?) {
+            guard let machine else {
+                let path = kind == "settings" ? "/settings" : kind == "channels" ? "/alerts/channels" : "/alerts/test"
+                return send(host: host, port: port, path: path, body: body.flatMap { try? JSONSerialization.data(withJSONObject: $0) })
+            }
+            let asked: [String: Any] = ["machine": machine, "action": kind == "settings" && body == nil ? "get" : kind, "fields": body ?? [:]]
+            return send(host: host, port: port, path: "/alerts/remote", body: try? JSONSerialization.data(withJSONObject: asked), timeout: 20)
+        }
         func settings(_ body: [String: Any]?) -> (answer: [String: Any]?, problem: String?) {
-            let (code, data) = send(host: host, port: port, path: "/settings", body: body.flatMap { try? JSONSerialization.data(withJSONObject: $0) })
+            let (code, data) = call("settings", body)
             guard let data, code != 0 else { return (nil, "No answer from Tokenmeter at \(host):\(port). Is its service running?") }
             guard code == 200, let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
                 return (nil, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
@@ -520,8 +538,7 @@ enum CommandLineTool {
                 return rows.first { $0["id"] as? String == channel || ($0["name"] as? String)?.lowercased() == channel.lowercased() }?["status"] as? String
             }
             let before = status(settings(nil).answer)
-            let body = try? JSONSerialization.data(withJSONObject: channel.lowercased() == "ntfy" ? [:] : ["channel": channel])
-            let (code, data) = send(host: host, port: port, path: "/alerts/test", body: body)
+            let (code, data) = call("test", channel.lowercased() == "ntfy" ? [:] : ["channel": channel])
             guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
             guard code == 200 else { return fail(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) }
             // What the channel said comes back with the settings a moment later (mail can take a while).
@@ -585,7 +602,22 @@ enum CommandLineTool {
         case "heartbeat":
             guard words.count == 2 else { return fail("Say the address: tokenmeter alerts heartbeat https://hc-ping.com/your-check, or off.") }
             change = [AlertHeartbeat.key: words[1] == "off" ? "" : words[1]]
+        case "copy":
+            // This machine's channels, ntfy topic and rate limit, secrets included (sealed), on every member.
+            let (code, data) = send(host: host, port: port, path: "/alerts/copy", body: Data("{}".utf8), timeout: 60)
+            guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
+            guard code == 200, let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                return fail(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            if json { print(String(decoding: data, as: UTF8.self)); return 0 }
+            let machines = answer["machines"] as? [[String: Any]] ?? []
+            for row in machines {
+                let name = row["name"] as? String ?? ""
+                print(row["done"] as? Bool == true ? "\(name): now uses this machine's channels." : "\(name): not copied. \(row["problem"] as? String ?? "")")
+            }
+            return machines.allSatisfy { $0["done"] as? Bool == true } ? 0 : 1
         case "log":
+            guard machine == nil else { return fail("Each machine keeps its own log: run tokenmeter alerts log on it, or read its Settings › Alerts.") }
             guard let data = fetch(host: host, port: port, path: "/alerts/log?limit=40") else {
                 return fail("No answer from Tokenmeter at \(host):\(port), or it is from before the alert log.")
             }
@@ -594,10 +626,10 @@ enum CommandLineTool {
             print(alertLogText(answer), terminator: "")
             return 0
         default:
-            return fail("Unknown: alerts \(verb). Say tokenmeter alerts, alerts on|off <alert>, rate, ntfy, add, remove, min, quiet, heartbeat, test or log.")
+            return fail("Unknown: alerts \(verb). Say tokenmeter alerts, alerts on|off <alert>, rate, ntfy, add, remove, min, quiet, heartbeat, test, copy or log.")
         }
         func channelChange(_ body: [String: Any]) -> Int32 {
-            let (code, data) = send(host: host, port: port, path: "/alerts/channels", body: try? JSONSerialization.data(withJSONObject: body))
+            let (code, data) = call("channels", body)
             guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
             guard code == 200, let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
                 return fail(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
@@ -673,7 +705,8 @@ enum CommandLineTool {
             lines.append(answer["alertSenderIsHere"] as? Bool == true ? "This machine sends the mesh's alerts."
                          : "\(sender) sends the mesh's alerts; this machine hands its own to it, and sends them itself when it can't reach it.")
         }
-        return (["Alerts:"] + lines).joined(separator: "\n") + "\n"
+        let title = (answer["machine"] as? String).map { "Alerts on \($0):" } ?? "Alerts:"
+        return ([title] + lines).joined(separator: "\n") + "\n"
     }
 
     /// `tokenmeter alerts log`: the newest first, one line each.
@@ -691,11 +724,11 @@ enum CommandLineTool {
     }
 
     /// One blocking request to the service; the answer's code (0 for none) and body.
-    private static func send(host: String, port: Int, path: String, body: Data?) -> (Int, Data?) {
+    private static func send(host: String, port: Int, path: String, body: Data?, timeout: TimeInterval = 5) -> (Int, Data?) {
         let name = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
         guard let url = URL(string: "http://\(name):\(port)\(path)") else { return (0, nil) }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 5
+        request.timeoutInterval = timeout
         if let body {
             request.httpMethod = "POST"
             request.httpBody = body

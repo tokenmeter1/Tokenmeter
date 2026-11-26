@@ -133,6 +133,7 @@ let sources = [
     "Linux/MonitorRoutes.swift",
     "Linux/MeshDiscovery.swift",
     "Linux/MeshRoutes.swift",
+    "Linux/AlertRoutes.swift",
     "Linux/MeshInstall.swift", "Linux/MeshUpdates.swift", "Linux/ToolRoutes.swift",
     "Linux/ViewerRoutes.swift",
     "Linux/WebRoutes.swift",

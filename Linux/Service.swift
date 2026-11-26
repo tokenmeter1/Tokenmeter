@@ -160,6 +160,9 @@ enum TokenmeterService {
             if request.path == MeshRoutes.relayPath, request.method.uppercased() == "GET" { return await MeshRoutes.relay(request) }
             // The waterfall's streams may wait for the next piece too (App/LiveTap.swift).
             if request.path == liveStreamsPath, request.method.uppercased() == "GET" { return await liveStreams(request) }
+            // Another member's alert settings, and copying this machine's channels to them, wait for the members.
+            if request.path == AlertRoutes.remotePath, request.method.uppercased() == "POST" { return await AlertRoutes.remote(request) }
+            if request.path == AlertRoutes.copyPath, request.method.uppercased() == "POST" { return await AlertRoutes.copyToAll(request) }
             return await StatusEndpoint.shared.respond(to: request)
         }
         do {
@@ -184,6 +187,7 @@ enum TokenmeterService {
         FleetStore.shared.start()
         // The mesh: this service's place among the other Tokenmeter services, kept from here on.
         MeshRoutes.start(port: port)
+        AlertRoutes.start()
         // Insights watch from the start, so changes and findings are kept while no app is open.
         InsightStore.shared.start()
         // Gizmo listens from the start, so it can react to requests while its page is closed.
