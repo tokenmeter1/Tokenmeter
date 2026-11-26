@@ -46,6 +46,7 @@ enum Tests {
         peerTraffic()
         streamBeat()
         stretch()
+        share()
         workload()
         streamSplit()
         streamSummary()

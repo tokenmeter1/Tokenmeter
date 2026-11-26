@@ -54,6 +54,8 @@ enum ViewerLogic {
         "/mesh", "/viewer", "/feed", "/agents/live",
         // A picked stretch and the workload tests made from it, read only.
         "/room/stretch", "/lab/workloads", "/lab/workload/compare",
+        // Share cards, with machine names, own client names and request counts locked off for a viewer.
+        "/share/card",
         // Gizmo's incident drills, which read only their own made-up recordings.
         "/drills", "/drill", "/drill/room/campus", "/drill/xray", "/drill/xray/session", "/drill/xray/trace", "/drill/reveal",
         "/shared/history", "/machine/history", "/shared/insights", "/shared/room",
