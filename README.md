@@ -132,6 +132,14 @@ It also earns titles for working well, and your machines play each other for a w
 
 ![Gizmo specialties and Machine Cup](docs/images/linux-gizmo-specialties-cup.png)
 
+#### Gizmo on every page
+
+Gizmo also stands in the bottom right corner of every page but the Machine Room and his own, in the outfit you picked. When a page opens with something worth knowing (a finding, an anomaly, a first visit or something new) he says so, and **Show Me** points at it with a laser. Press **?** on any page and he explains whatever the pointer rests on, with what he knows about it right now; a first visit offers a three-stop tour. **Gizmo on Pages** in Settings picks how often he speaks up: Chatty, Helpful (the default), Quiet (a count on him instead) or Off. On the Mac, in the KDE app and in the web dashboard.
+
+![Gizmo pointing at a server card](docs/images/linux-gizmo-on-pages.png)
+
+![Explain mode](docs/images/linux-gizmo-explain.png)
+
 #### Incident drills
 
 Gizmo also runs incident drills: a slow agent task, recorded on made-up machines, and the question "Where did the time go?" Look around the Machine Room and Sessions as they were then, pin the figure that proves it, and answer: the model, a tool, or somewhere Tokenmeter couldn't see. Then Gizmo shows what proves it, the red herring, and what the Doctor would have said. There are three drills: the queue that looked like a slow GPU, the tool that looked like a slow model, and the engine that was healthy but barely observable. They need no hardware, so they work as a demo too, and nothing of a drill reaches your own figures: a violet striped bar stays across the window while one is played. Start one from Welcome, Gizmo's page or the command palette, on the Mac, in the KDE app and in the web dashboard.

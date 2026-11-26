@@ -1,0 +1,55 @@
+{
+ "presence": "helpful",
+ "presences": [
+  {
+   "id": "chatty",
+   "title": "Chatty",
+   "detail": ""
+  },
+  {
+   "id": "helpful",
+   "title": "Helpful",
+   "detail": ""
+  },
+  {
+   "id": "quiet",
+   "title": "Quiet",
+   "detail": ""
+  },
+  {
+   "id": "off",
+   "title": "Off",
+   "detail": ""
+  }
+ ],
+ "shown": true,
+ "muted": false,
+ "snoozed": false,
+ "stage": 1,
+ "mood": "content",
+ "wearing": [
+  "Hi-Vis Vest",
+  "Tiny Hard Hat"
+ ],
+ "toured": false,
+ "page": "mesh",
+ "notes": [],
+ "badge": 0,
+ "tour": [
+  {
+   "figure": "mesh.members",
+   "title": "In the Mesh",
+   "text": "Your machines that share with each other, their versions and roles."
+  },
+  {
+   "figure": "mesh.found",
+   "title": "Found on This Network",
+   "text": "Tokenmeters nearby that aren't in the mesh yet."
+  },
+  {
+   "figure": "mesh.add",
+   "title": "Add by Address",
+   "text": "Adds a machine the network didn't find by itself."
+  }
+ ]
+}

@@ -58,7 +58,7 @@ let sources = [
     "App/QRCode.swift",
     "App/PhoneAlerts.swift",
     "App/GizmoBattles.swift",
-    "App/GizmoGuide.swift", "App/GizmoGlossary.swift",
+    "App/GizmoGuide.swift", "App/GizmoGlossary.swift", "App/GizmoTours.swift",
     "App/MachineRoom.swift",
     "App/GizmoLines.swift",
     "App/GizmoMissions.swift",

@@ -299,7 +299,7 @@ const pages = {
                     <div class="muted small">${esc(detail)}</div>${meters}</a>`;
             }).join("");
             return `<h1>Mesh</h1><p class="sub">${rows.length} ${rows.length === 1 ? "machine" : "machines"}, ${online} answering</p>
-                <div class="grid">${cards || `<p class="empty">No machines yet.</p>`}</div>
+                <div class="grid" data-figure="mesh.members">${cards || `<p class="empty">No machines yet.</p>`}</div>
                 <a class="card drill-invite" href="#/drills"><span class="name">Gizmo's incident drills</span>
                   <div class="muted small">Three slow agent tasks on made-up machines. Can you tell where the time went?</div></a>`;
         },
@@ -322,7 +322,7 @@ const pages = {
             }
             const sections = reports.map(({ name, report, here, address }) => {
                 const servers = report.servers || [];
-                const list = servers.map((s) => `<div class="card">
+                const list = servers.map((s) => `<div class="card" data-figure="monitor.servers:${esc(s.model || s.engine)}">
                     <div class="row"><span class="dot ${statusDot(s.status)}"></span><span class="name grow ellipsis">${esc(s.model || s.engine)}</span><span class="pill">${esc(s.engine)}</span></div>
                     <div class="figures">
                       <div class="figure"><div class="v">${esc(speed(s.generationTPS))}</div><div class="t">Writing</div></div>
@@ -336,10 +336,10 @@ const pages = {
                 return `<h2 class="row">${esc(name)}${here ? ` <span class="pill">this machine</span>` : ""}<span class="grow"></span>${shareButton("machine", here ? {} : { machine: address })}</h2>
                     <div class="grid">${list || `<p class="empty">No inference server here.</p>`}</div>`;
             }).join(`<div style="height:22px"></div>`);
-            return `<h1>Monitor</h1><p class="sub">${online} of ${total} servers online · <a href="#/live">Watch live ›</a></p>
+            return `<h1>Monitor</h1><p class="sub"><span data-figure="monitor.serversOnline">${online} of ${total} servers online</span> · <a href="#/live">Watch live ›</a></p>
                 <div class="card" style="margin-bottom:22px"><div class="totals">
-                  <div class="figure"><div class="big">${esc(speed(throughput))}</div><div class="t">Writing now, all machines</div></div>
-                  <div class="figure"><div class="big">${active}</div><div class="t">Requests now</div></div>
+                  <div class="figure" data-figure="monitor.throughput"><div class="big">${esc(speed(throughput))}</div><div class="t">Writing now, all machines</div></div>
+                  <div class="figure" data-figure="monitor.active"><div class="big">${active}</div><div class="t">Requests now</div></div>
                 </div></div>${agentsLive(live)}${sections}`;
         },
     },
@@ -439,10 +439,10 @@ pages.insights = {
             <span class="muted">${l.requests} of ${l.needRequests} requests, ${num(l.days) ? l.days.toFixed(1) : "–"} of ${l.needDays} days</span></div>`).join("");
         const quiet = (page.notSharing || []).length ? `<p class="muted small">Not sharing their insights: ${esc(page.notSharing.join(", "))}.</p>` : "";
         return `<h1>Insights</h1><p class="sub">${esc(open.length ? `${open.length} ${open.length === 1 ? "needs" : "need"} attention` : "Nothing needs attention")}</p>
-            <div class="stack">${open.join("") || `<p class="empty">Every model is running as it normally does.</p>`}</div>
-            ${forecasts ? `<h2 style="margin-top:26px">Forecasts</h2><div class="stack">${forecasts}</div>` : ""}
-            ${recent ? `<h2 style="margin-top:26px">Recently</h2><div class="stack">${recent}</div>` : ""}
-            ${learning ? `<h2 style="margin-top:26px">Still learning what is normal</h2><div class="card stack">${learning}</div>` : ""}
+            <div class="stack" data-figure="insights.attention">${open.join("") || `<p class="empty">Every model is running as it normally does.</p>`}</div>
+            ${forecasts ? `<h2 style="margin-top:26px">Forecasts</h2><div class="stack" data-figure="insights.forecasts">${forecasts}</div>` : ""}
+            ${recent ? `<h2 style="margin-top:26px">Recently</h2><div class="stack" data-figure="insights.history">${recent}</div>` : ""}
+            ${learning ? `<h2 style="margin-top:26px">Still learning what is normal</h2><div class="card stack" data-figure="insights.learning">${learning}</div>` : ""}
             ${quiet}`;
     },
 };
@@ -458,8 +458,8 @@ function duration(seconds) {
 }
 const span = (item) => (new Date(item.end) - new Date(item.start)) / 1000;
 const wh = (value) => (num(value) ? (value >= 10 ? Math.round(value) : value.toFixed(1)) + " Wh" : "–");
-function figure(value, title, tone) {
-    return `<div class="figure"><div class="v ${tone ? "tone-" + tone : ""}">${esc(value)}</div><div class="t">${esc(title)}</div></div>`;
+function figure(value, title, tone, id) {
+    return `<div class="figure"${id ? ` data-figure="${esc(id)}"` : ""}><div class="v ${tone ? "tone-" + tone : ""}">${esc(value)}</div><div class="t">${esc(title)}</div></div>`;
 }
 
 // What the coding agents did over the last week, newest first.
@@ -514,7 +514,7 @@ pages.sessions = {
         return `<h1>Sessions</h1><p class="sub">${drill.id ? "What the drill's coding agent asked the model" : "What the coding agents asked the models, the last 7 days"}</p>
             ${drill.id ? "" : sessionsSwitch("sessions")}
             ${compare && compare.comparison ? compareBlock(compare) : ""}
-            <div class="stack" style="margin-top:22px">${cards || `<p class="empty">No coding agent has reported a session this week. See Agents in the app to connect one.</p>`}</div>`;
+            <div class="stack" style="margin-top:22px" data-figure="sessions.list">${cards || `<p class="empty">No coding agent has reported a session this week. See Agents in the app to connect one.</p>`}</div>`;
     },
 };
 
@@ -662,7 +662,7 @@ function agentsLive(answer) {
     }).join("");
     const pills = agents.length > 1 ? [["", "All agents"]].concat(agents.map((a) => [a, a])).map(([a, label]) =>
         `<button class="pill${liveView.agent === a ? " on" : ""}" data-live-agent="${esc(a)}">${esc(label)}</button>`).join(" ") : "";
-    return `<div id="agents-live" class="card tools-card" style="margin-bottom:22px">
+    return `<div id="agents-live" class="card tools-card" style="margin-bottom:22px" data-figure="monitor.live">
         <div class="switch-row" style="margin:0"><div><div class="name">Agents Live</div><div class="muted small">Model requests and tool calls as they happen, as the agents and the MCP Proxy saw them</div></div>
           <span class="grow"></span>${pills}
           <button class="pill${liveView.failures ? " on" : ""}" data-live-failures>Failures only</button>
@@ -1149,22 +1149,22 @@ pages.usage = {
             const twins = (costs.twins || []).map((t) => `<div class="row small"><span class="grow ellipsis">${esc(t.local)} <span class="muted">${t.twin ? "as " + esc(t.twin) : "no cloud twin found"}</span></span>
                 <span>$${esc(t.cost.toFixed(2))}${t.estimated ? " <span class=\"muted\">est.</span>" : ""}</span></div>`).join("");
             cloud = `<h2 class="row" style="margin-top:26px">The same tokens from the cloud, last 30 days<span class="grow"></span>${shareButton("cloud", { range: "last30Days" })}</h2>
-                <div class="card"><div class="figures" style="margin-top:0">
+                <div class="card" data-figure="usage.cloud"><div class="figures" style="margin-top:0">
                   ${figure("$" + costs.cost.toFixed(2), `on ${costs.model.name}`, "good")}
                   ${num(costs.twinsCost) ? figure("$" + costs.twinsCost.toFixed(2), "on each model's cloud twin") : ""}
                 </div>${twins ? `<div class="rows" style="margin-top:12px">${twins}</div>` : ""}</div>`;
         }
         return `<h1 class="row">Usage<span class="grow"></span>${shareButton("usage", { range: "last7Days" }, "Share")} ${shareButton("speed", { range: "last30Days" }, "Share Speed")} ${shareButton("gizmo", {}, "Share Gizmo")}</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
             <div class="card"><div class="figures" style="margin-top:0">
-              ${figure(tokens(today.output), "Written today")}
-              ${figure(tokens(today.prompt), "Read today")}
-              ${figure(num(today.requests) ? today.requests.toLocaleString() : "–", "Requests today")}
-              ${figure(tokens(sum("output")), "Written, 7 days")}
-              ${figure(sum("prompt") ? Math.round((sum("cached") / sum("prompt")) * 100) + "%" : "–", "Read from cache, 7 days")}
+              ${figure(tokens(today.output), "Written today", "", "usage.tokens")}
+              ${figure(tokens(today.prompt), "Read today", "", "usage.tokens")}
+              ${figure(num(today.requests) ? today.requests.toLocaleString() : "–", "Requests today", "", "usage.requests")}
+              ${figure(tokens(sum("output")), "Written, 7 days", "", "usage.tokens")}
+              ${figure(sum("prompt") ? Math.round((sum("cached") / sum("prompt")) * 100) + "%" : "–", "Read from cache, 7 days", "", "usage.cache")}
             </div>
-            <div class="bars">${bars}</div>
+            <div class="bars" data-figure="usage.chart">${bars}</div>
             <div class="muted small">The last 14 days. The brighter part of a bar is what the models wrote; the rest is what they read.</div></div>
-            ${modelRows ? `<h2 style="margin-top:26px">By model, 7 days</h2><div class="card rows">${modelRows}</div>` : ""}
+            ${modelRows ? `<h2 style="margin-top:26px">By model, 7 days</h2><div class="card rows" data-figure="usage.models">${modelRows}</div>` : ""}
             ${cloud}`;
     },
 };
@@ -1642,6 +1642,7 @@ function show() {
     if (drill.id && !drillPages.includes(page)) { location.replace("#/room"); return; }
     for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions", tools: "sessions", live: "monitor", stretch: "room", workloads: "mesh" }[page] || page));
     if (feed) feed.stop();
+    gizmo.open(page);
     const spec = pages[page];
     main.innerHTML = loading();
     window.scrollTo(0, 0);
@@ -2021,3 +2022,310 @@ document.addEventListener("click", (event) => {
     try { params = JSON.parse(button.dataset.params || "{}"); } catch (e) { params = {}; }
     openShare(button.dataset.share, params);
 });
+
+// MARK: Gizmo on the pages
+
+// Gizmo in the corner of the pages (not the Machine Room or a drill), as in the apps: the outfit picked on his page,
+// drawn once and again only when it changes. A viewer only reads, so what was already said is remembered in this
+// browser, and the presence picked in the app (Chatty, Helpful, Quiet, Off) decides whether he pops up: Helpful
+// and Chatty say a note worth knowing the first time this browser sees it, Quiet shows a count on him, Off keeps
+// him away. "Show Me" scrolls to the figure and points at it.
+//
+// His bubble offers the page's tour (three figures pointed at and explained in turn), kept as taken in this browser.
+//
+// Explain mode (?, or Explain This Page in his bubble; Esc ends it): he says what the figure under the pointer is,
+// or, on a phone, the one tapped (a tap then explains rather than opens). Figures carry data-figure="<id>", the ids
+// of App/GizmoGlossary.swift.
+const gizmo = {
+    pages: ["mesh", "monitor", "insights", "sessions", "usage"],
+    page: "",
+    answer: null,
+    glossary: null,
+    note: null,
+    index: 0,
+    line: "",
+    explaining: false,
+    touring: false,
+    stop: 0,
+    spotted: null,
+    drawn: "",
+    fade: null,
+    throttled: false,
+    el: null,
+
+    build() {
+        if (this.el) return;
+        const el = document.createElement("div");
+        el.id = "gizmo";
+        el.hidden = true;
+        el.innerHTML = `<div id="gizmo-bubble" hidden></div>
+            <button id="gizmo-body" aria-label="Gizmo: what's worth knowing here"><canvas width="120" height="148"></canvas><b id="gizmo-badge" hidden></b></button>`;
+        document.body.appendChild(el);
+        const laser = document.createElement("div");
+        laser.id = "gizmo-laser";
+        laser.hidden = true;
+        laser.innerHTML = `<svg><line/><circle r="5"/></svg><div class="ring"></div>`;
+        document.body.appendChild(laser);
+        this.el = el;
+        el.querySelector("#gizmo-body").addEventListener("click", () => this.clicked());
+        el.querySelector("#gizmo-bubble").addEventListener("click", (event) => {
+            const button = event.target.closest("button[data-gizmo]");
+            if (!button) return;
+            const act = button.dataset.gizmo;
+            if (act === "show" && this.note) this.point(this.note.figure);
+            else if (act === "next") this.next();
+            else if (act === "explain") this.explain(!this.explaining);
+            else if (act === "tour") this.startTour();
+            else if (act === "tour-next") this.nextStop();
+            else if (act === "tour-skip") this.endTour(false);
+            else if (act === "close") this.close();
+        });
+    },
+
+    seen() {
+        try { return JSON.parse(localStorage.getItem("gizmo.seen") || "{}"); } catch (e) { return {}; }
+    },
+    remember(key) {
+        try {
+            const seen = this.seen(), day = new Date().toISOString().slice(0, 10);
+            seen[key] = day;
+            // Only the last 200 notes.
+            const keys = Object.keys(seen);
+            for (const old of keys.slice(0, Math.max(0, keys.length - 200))) delete seen[old];
+            localStorage.setItem("gizmo.seen", JSON.stringify(seen));
+        } catch (e) { /* private window: he may say it again */ }
+    },
+
+    async open(page) {
+        this.build();
+        this.touring = false;
+        this.explain(false);
+        this.close();
+        this.page = page;
+        if (!this.pages.includes(page) || drill.id) { this.answer = null; this.el.hidden = true; return; }
+        let answer = null;
+        try { answer = await get(`/gizmo/notes?page=${encodeURIComponent(page)}`); } catch (e) { answer = null; }
+        if (this.page !== page) return;
+        this.answer = answer;
+        this.render();
+        if (!answer || !answer.shown || answer.muted || answer.snoozed) return;
+        if (answer.presence !== "helpful" && answer.presence !== "chatty") return;
+        const seen = this.seen();
+        const worth = (answer.notes || []).find((n) => n.weight >= 2 && !seen[n.key]);
+        if (worth) {
+            this.remember(worth.key);
+            // Wait for the page to draw, so Show Me finds the figure.
+            setTimeout(() => { if (this.page === page && !this.explaining) this.say(worth); }, 600);
+        }
+    },
+
+    render() {
+        const a = this.answer;
+        this.el.hidden = !a || !(a.shown || this.explaining);
+        if (!a) return;
+        const badge = this.el.querySelector("#gizmo-badge");
+        badge.hidden = !(a.presence === "quiet" && a.badge > 0) || this.talking();
+        badge.textContent = String(a.badge || "");
+        // Drawn only when how he looks changes.
+        const look = JSON.stringify([a.stage, a.mood, a.wearing]);
+        if (look !== this.drawn && typeof Figure !== "undefined") {
+            this.drawn = look;
+            const canvas = this.el.querySelector("canvas"), ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const size = Math.min(canvas.width, canvas.height);
+            Figure.draw(ctx, canvas.width / 2, canvas.height / 2 + size * 0.43, size * 0.6,
+                        { stage: a.stage || 0, mood: a.mood || "content", wear: a.wearing || [], clock: 0, still: true });
+        }
+        this.bubble();
+    },
+
+    talking() { return this.note !== null || this.line !== "" || this.explaining || this.touring; },
+    tour() { return (this.answer && this.answer.tour) || []; },
+    toured(page) {
+        try { return (JSON.parse(localStorage.getItem("gizmo.toured") || "[]")).includes(page); } catch (e) { return false; }
+    },
+
+    bubble() {
+        const box = this.el.querySelector("#gizmo-bubble");
+        if (!this.talking()) { box.hidden = true; return; }
+        const notes = (this.answer && this.answer.notes) || [];
+        let head = "Gizmo", body = "", buttons = "";
+        if (this.touring) {
+            const stop = this.tour()[this.stop];
+            head = `Gizmo · Tour <span class="count">${this.stop + 1} of ${this.tour().length}</span>`;
+            body = stop ? `<b>${esc(stop.title)}</b><br>${esc(stop.text)}` : "";
+            buttons = `<button class="btn primary" data-gizmo="tour-next">${this.stop + 1 < this.tour().length ? "Next" : "Done"}</button><button class="btn" data-gizmo="tour-skip">Skip Tour</button>`;
+        } else if (this.explaining) {
+            head = "Gizmo · Explaining";
+            const e = this.spotted && this.entry(this.spotted.dataset.figure);
+            body = e ? `<b>${esc(e.title)}</b><br>${esc(e.what)}${this.nowAbout(this.spotted.dataset.figure).map((t) => `<br><br><b>Right now:</b> ${esc(t)}`).join("")}`
+                     : (matchMedia("(hover: hover)").matches ? "Point at any figure on the page and I'll tell you what it is. Esc when you're done."
+                                                             : "Tap any figure on the page and I'll tell you what it is.");
+            buttons = `<button class="btn primary" data-gizmo="explain">Stop Explaining</button>`;
+        } else if (this.note) {
+            head = `Gizmo · ${esc((this.answer && this.answer.page) || this.page)}`;
+            body = `<b>${esc(this.note.text)}</b>${this.note.flourish ? ` <i>${esc(this.note.flourish)}</i>` : ""}`;
+            buttons = (this.note.figure ? `<button class="btn primary" data-gizmo="show">Show Me</button>` : "")
+                + (notes.length > 1 ? `<button class="btn" data-gizmo="next">Next</button>` : "")
+                + `<button class="btn" data-gizmo="close">×</button>`;
+            if (notes.length > 1) head += ` <span class="count">${this.index + 1} of ${notes.length}</span>`;
+        } else {
+            body = esc(this.line);
+            const tour = this.tour().length && !this.toured(this.page) ? `<button class="btn primary" data-gizmo="tour">Take the Tour</button>` : "";
+            buttons = `${tour}<button class="btn" data-gizmo="explain">Explain This Page</button><button class="btn" data-gizmo="close">×</button>`;
+        }
+        box.innerHTML = `<div class="head">${head}</div><div class="says">${body}</div><div class="acts">${buttons}</div>`;
+        box.hidden = false;
+    },
+
+    say(note) {
+        const notes = (this.answer && this.answer.notes) || [];
+        this.index = Math.max(0, notes.findIndex((n) => n.key === note.key));
+        this.note = note;
+        this.line = "";
+        this.render();
+    },
+    next() {
+        const notes = (this.answer && this.answer.notes) || [];
+        if (notes.length) this.say(notes[(this.index + 1) % notes.length]);
+    },
+    close() {
+        this.note = null;
+        this.line = "";
+        this.laser(null);
+        if (this.el) this.render();
+    },
+    clicked() {
+        if (this.explaining) { this.explain(false); return; }
+        if (this.talking()) { this.close(); return; }
+        const notes = (this.answer && this.answer.notes) || [];
+        if (notes.length) this.say(notes[0]);
+        else { this.line = "Nothing new on this page. I can explain what anything on it is."; this.render(); }
+    },
+
+    // MARK: Pointing
+
+    find(id) {
+        const all = [...main.querySelectorAll("[data-figure]")].filter((e) => e.offsetParent !== null);
+        return all.find((e) => e.dataset.figure === id) || all.find((e) => e.dataset.figure.split(":")[0] === id.split(":")[0]) || null;
+    },
+    point(id) {
+        const target = id && this.find(id);
+        if (!target) { this.note = null; this.line = "That figure isn't on this page right now."; this.render(); return; }
+        target.scrollIntoView({ block: "center", behavior: "instant" });
+        this.laser(target);
+    },
+    // The ring around the figure and the dashed line from his hand: placed once, gone after a few seconds.
+    laser(target) {
+        const laser = document.getElementById("gizmo-laser");
+        if (!laser) return;
+        clearTimeout(this.fade);
+        if (!target) { laser.hidden = true; return; }
+        const r = target.getBoundingClientRect(), body = this.el.querySelector("#gizmo-body").getBoundingClientRect();
+        const ring = laser.querySelector(".ring");
+        Object.assign(ring.style, { left: `${r.left - 4}px`, top: `${r.top - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 8}px` });
+        const hx = body.left + body.width * 0.22, hy = body.top + body.height * 0.5;
+        const tx = Math.max(r.left, Math.min(r.right, hx)), ty = Math.max(r.top, Math.min(r.bottom, hy));
+        const line = laser.querySelector("line"), dot = laser.querySelector("circle");
+        line.setAttribute("x1", hx); line.setAttribute("y1", hy); line.setAttribute("x2", tx); line.setAttribute("y2", ty);
+        dot.setAttribute("cx", tx); dot.setAttribute("cy", ty);
+        laser.hidden = false;
+        if (!this.explaining && !this.touring) this.fade = setTimeout(() => { laser.hidden = true; }, 6000);
+    },
+
+    // MARK: Tour
+
+    startTour() {
+        if (!this.tour().length) return;
+        this.explain(false);
+        this.note = null;
+        this.line = "";
+        this.touring = true;
+        this.showStop(0);
+    },
+    showStop(at) {
+        this.stop = at;
+        const target = this.find(this.tour()[at].figure);
+        if (target) { target.scrollIntoView({ block: "center", behavior: "instant" }); this.laser(target); } else this.laser(null);
+        this.render();
+    },
+    nextStop() {
+        if (this.stop + 1 < this.tour().length) this.showStop(this.stop + 1);
+        else this.endTour(true);
+    },
+    // Taken or turned down, it isn't offered again on this page in this browser.
+    endTour(taken) {
+        try {
+            const done = JSON.parse(localStorage.getItem("gizmo.toured") || "[]");
+            if (!done.includes(this.page)) done.push(this.page);
+            localStorage.setItem("gizmo.toured", JSON.stringify(done));
+        } catch (e) { /* private window */ }
+        this.touring = false;
+        this.laser(null);
+        this.line = taken ? "That's the tour. Press ? any time and point at anything else." : "";
+        this.render();
+    },
+
+    // MARK: Explain mode
+
+    async explain(on) {
+        if (on === this.explaining) return;
+        if (on && (!this.pages.includes(this.page) || drill.id)) return;
+        if (on) this.touring = false;
+        this.explaining = on;
+        this.spotted = null;
+        this.note = null;
+        this.line = "";
+        this.laser(null);
+        document.body.classList.toggle("gizmo-explaining", on);
+        if (on && !this.glossary) {
+            try { this.glossary = await get("/gizmo/glossary"); } catch (e) { this.glossary = []; }
+        }
+        if (this.el) this.render();
+    },
+    entry(id) {
+        const base = (id || "").split(":")[0];
+        return (this.glossary || []).find((f) => f.id === base) || null;
+    },
+    nowAbout(id) {
+        const base = id.split(":")[0];
+        return ((this.answer && this.answer.notes) || []).filter((n) => n.figure && n.figure.split(":")[0] === base).map((n) => n.text);
+    },
+    look(target) {
+        const figure = target && target.closest ? target.closest("#main [data-figure]") : null;
+        if (figure === this.spotted) return;
+        this.spotted = figure;
+        this.laser(figure);
+        this.bubble();
+    },
+};
+
+// A move is looked at once a tenth of a second at most, and only while explaining.
+document.addEventListener("pointermove", (event) => {
+    if (!gizmo.explaining || event.pointerType === "touch" || gizmo.throttled) return;
+    gizmo.throttled = true;
+    const target = event.target;
+    setTimeout(() => { gizmo.throttled = false; if (gizmo.explaining) gizmo.look(document.elementFromPoint(event.clientX, event.clientY) || target); }, 100);
+});
+// While explaining, a tap or click on a figure explains it instead of opening it.
+document.addEventListener("click", (event) => {
+    if (!gizmo.explaining || !event.target.closest("#main")) return;
+    const figure = event.target.closest("[data-figure]");
+    if (!figure) return;
+    event.preventDefault();
+    event.stopPropagation();
+    gizmo.look(figure);
+}, true);
+document.addEventListener("keydown", (event) => {
+    const typing = event.target.closest && event.target.closest("input, textarea, select, [contenteditable]");
+    if (event.key === "?" && !typing && !event.metaKey && !event.ctrlKey) { event.preventDefault(); gizmo.explain(!gizmo.explaining); }
+    else if (event.key === "Escape" && gizmo.explaining) gizmo.explain(false);
+});
+// The page redraws with each new answer: the figure pointed at is found again.
+new MutationObserver(() => {
+    if (gizmo.explaining && gizmo.spotted && !document.contains(gizmo.spotted)) {
+        const again = gizmo.find(gizmo.spotted.dataset.figure);
+        gizmo.spotted = again;
+        gizmo.laser(again);
+    }
+}).observe(main, { childList: true });

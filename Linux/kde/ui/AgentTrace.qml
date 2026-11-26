@@ -8,6 +8,7 @@ import "Look"
 // a bar per row on one time axis, and a row opening the evidence it was worked out from. The same as the Mac
 // app's and the web dashboard's Trace.
 Column {
+    objectName: "figure:sessions.trace"
     id: trace
     property var backend
     property string session: ""

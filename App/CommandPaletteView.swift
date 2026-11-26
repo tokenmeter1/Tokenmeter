@@ -34,6 +34,19 @@ extension AppStore {
         case "watch-live":
             LiveWatch.shared.set(on: true)
             page = .performance
+        case "figure":
+            // A figure found by its words: its page, with Gizmo pointing at it once the page has drawn.
+            let pageId = String(rest.split(separator: ".").first ?? "")
+            engine = nil
+            remoteEngine = nil
+            server = nil
+            page = pageId == "monitor" ? .home : Page(rawValue: pageId) ?? .home
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                GizmoDock.shared.show(figure: rest)
+            }
+        case "gizmo-explain":
+            GizmoDock.shared.explain(true)
         case "gizmo-presence":
             if let presence = GizmoPresence(rawValue: rest) { GizmoStore.shared.setPresence(presence) }
         case "lab":

@@ -210,6 +210,7 @@ Flickable {
         }
 
         Card {
+            objectName: "figure:lab.run"
             Layout.fillWidth: true
             accent: page.progress ? page.tones.blue : "transparent"
             ColumnLayout {
@@ -243,6 +244,7 @@ Flickable {
                     ComboBox {
                         Layout.fillWidth: true
                         model: page.lab ? page.lab.servers || [] : []
+                        objectName: "figure:lab.server"
                         textRole: "label"
                         currentIndex: Math.max(0, (page.lab ? page.lab.servers || [] : []).findIndex(function (s) { return page.choice && s.id === page.choice.id }))
                         onActivated: function (index) { page.server = page.lab.servers[index].id }
@@ -405,6 +407,7 @@ Flickable {
         }
 
         WorkloadSection {
+            objectName: "figure:lab.workload"
             id: workloads
             Layout.fillWidth: true
             backend: page.backend
@@ -414,6 +417,7 @@ Flickable {
         }
 
         Card {
+            objectName: "figure:lab.results"
             Layout.fillWidth: true
             ColumnLayout {
                 width: parent.width; spacing: 6
@@ -517,6 +521,7 @@ Flickable {
 
         // The best of this server's runs for three goals, and how to get back to each.
         Card {
+            objectName: "figure:lab.profiles"
             id: profilesCard
             Layout.fillWidth: true
             visible: !page.progress && page.choice !== null && page.runs.filter(function (r) { return !r.machine && r.server === page.choice.server }).length > 0

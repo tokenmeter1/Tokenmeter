@@ -1,0 +1,55 @@
+{
+ "presence": "helpful",
+ "presences": [
+  {
+   "id": "chatty",
+   "title": "Chatty",
+   "detail": ""
+  },
+  {
+   "id": "helpful",
+   "title": "Helpful",
+   "detail": ""
+  },
+  {
+   "id": "quiet",
+   "title": "Quiet",
+   "detail": ""
+  },
+  {
+   "id": "off",
+   "title": "Off",
+   "detail": ""
+  }
+ ],
+ "shown": true,
+ "muted": false,
+ "snoozed": false,
+ "stage": 1,
+ "mood": "content",
+ "wearing": [
+  "Hi-Vis Vest",
+  "Tiny Hard Hat"
+ ],
+ "toured": false,
+ "page": "lab",
+ "notes": [],
+ "badge": 0,
+ "tour": [
+  {
+   "figure": "lab.server",
+   "title": "Server to Test",
+   "text": "The server and model the Lab runs its tests against."
+  },
+  {
+   "figure": "lab.run",
+   "title": "Batch Test",
+   "text": "Short, cold, warm, reply and at-once tests, repeated to be sure."
+  },
+  {
+   "figure": "lab.results",
+   "title": "Runs",
+   "text": "Each run's figures against your baseline, with why they may be off."
+  }
+ ]
+}

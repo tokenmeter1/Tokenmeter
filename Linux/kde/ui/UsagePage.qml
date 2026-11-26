@@ -192,6 +192,7 @@ Flickable {
                 Card {
                     Layout.fillWidth: true; Layout.preferredWidth: 1
                     padding: 16
+                    objectName: "figure:" + ({ "Tokens": "usage.tokens", "Requests": "usage.requests", "Prompt Cache": "usage.cache", "Streak": "usage.streak", "Busiest Day": "usage.busiest" })[modelData.label]
                     Column {
                         width: parent.width; spacing: 4
                         Label { text: modelData.label; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
@@ -203,6 +204,7 @@ Flickable {
         }
 
         Card {
+            objectName: "figure:usage.chart"
             Layout.fillWidth: true
             visible: page.all.requests > 0
             Column {
@@ -257,6 +259,7 @@ Flickable {
                 model: [{ title: "By Model", items: Usage.ranked(page.all.models) }, { title: "By Client", items: Usage.ranked(page.all.clients) }]
                 Card {
                     id: breakdown
+                    objectName: modelData.title === "By Model" ? "figure:usage.models" : "figure:usage.clients"
                     Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
                     property var items: modelData.items
                     property real most: items.length > 0 ? items[0].tokens : 1
@@ -292,6 +295,7 @@ Flickable {
             columnSpacing: 14; rowSpacing: 14
 
             Card {
+                objectName: "figure:usage.cloud"
                 Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
                 Column {
                     width: parent.width; spacing: 10

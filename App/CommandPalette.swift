@@ -9,13 +9,14 @@ enum CommandPalette {
 
     /// The sections, in the order results are listed.
     enum Group: String, Encodable, CaseIterable {
-        case models, machines, actions, pages
+        case models, machines, actions, pages, figures
         var title: String {
             switch self {
             case .models: return "Models"
             case .machines: return "Machines"
             case .actions: return "Actions"
             case .pages: return "Pages and Settings"
+            case .figures: return "On the Pages"
             }
         }
     }
@@ -43,6 +44,8 @@ enum CommandPalette {
         /// - "lab:<place>": the Tuning Lab on that server (its place key);
         /// - "drill:<id>": plays one of Gizmo's incident drills (App/Drills.swift);
         /// - "gizmo-presence:<level>": how often Gizmo speaks up on the pages (chatty, helpful, quiet, off);
+        /// - "figure:<id>": a figure of App/GizmoGlossary.swift, its page opened with Gizmo pointing at it and saying what it is;
+        /// - "gizmo-explain": Explain mode on the page showing (Gizmo explains whatever the pointer is on);
         /// - "connect-agent", "add-engine", "watch-live" (Performance with Watch live on), "login" (start at login), "setup:show" (Welcome).
         let action: String
     }
@@ -128,6 +131,12 @@ enum CommandPalette {
                  detail: presence.detail, keywords: "gizmo quiet mode mute silence popups guide mascot", tone: "violet",
                  action: "gizmo-presence:\(presence.rawValue)")
         }
+        // Explain mode: Gizmo says what the figure under the pointer is (the ? key does the same).
+        do {
+            items.append(Item(id: "gizmo-explain", group: .actions, title: "Explain This Page",
+                              detail: "Gizmo explains whatever you point at · ?",
+                              keywords: "gizmo explain help what is this meaning figure point hover guide", tone: "violet", action: "gizmo-explain"))
+        }
         // Gizmo's incident drills: a slow agent task on made-up machines to solve.
         items += Drills.packs.map { pack in
             Item(id: "drill:\(pack.drill.id)", group: .actions, title: "Play Drill \(pack.drill.number): \(pack.drill.title)",
@@ -167,6 +176,14 @@ enum CommandPalette {
             items.append(Item(id: "engine:\(engine.id)", group: .pages, title: "Usage of \(engine.name)",
                               detail: "saved engine · \(engine.kind) at \(engine.address)", keywords: engine.name, action: "engine:\(engine.id)"))
         }
+        // Every figure Gizmo can point at, found by its words ("where is first token").
+        do {
+            for figure in GizmoGlossary.all where !(mac && figure.page == "engines") {
+                items.append(Item(id: "figure:\(figure.id)", group: .figures, title: figure.title,
+                                  detail: "\(GizmoGuide.title(figure.page)) · Gizmo points at it",
+                                  keywords: figure.keywords, action: "figure:\(figure.id)"))
+            }
+        }
         // Every setting, from the same list Settings' own search uses (SettingsIndex).
         for entry in SettingsIndex.entries(sources.platform) {
             items.append(Item(id: "settings:\(entry.part)", group: .pages, title: entry.title, detail: "Settings · \(entry.section.title)",
@@ -183,7 +200,8 @@ enum CommandPalette {
     /// The items that match every word typed, best first within each section, at most `perGroup` a section.
     /// Nothing typed lists a few of each in the catalog's order, and the nine numbered pages.
     static func search(_ query: String, in items: [Item], perGroup: Int = 6) -> [Item] {
-        let words = Self.words(query)
+        // "where is first token" looks for "first token".
+        let words = Self.words(GizmoGlossary.asked(query))
         var scored: [(item: Item, score: Int, order: Int)] = []
         for (order, item) in items.enumerated() {
             if words.isEmpty {
@@ -197,7 +215,8 @@ enum CommandPalette {
             let members = scored.filter { $0.item.group == group }
                 .sorted { $0.score != $1.score ? $0.score > $1.score : $0.order < $1.order }
             // Before anything is typed: a few of each, and every page with its number.
-            let cap = words.isEmpty ? (group == .pages ? 9 : min(perGroup, 4)) : perGroup
+            // The figures only once something is typed: there are too many to browse.
+            let cap = words.isEmpty ? (group == .pages ? 9 : group == .figures ? 0 : min(perGroup, 4)) : perGroup
             results += members.prefix(cap).map(\.item)
         }
         return results

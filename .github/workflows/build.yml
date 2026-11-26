@@ -297,12 +297,16 @@ jobs:
       - name: The KDE app rests when nothing changes
         # Opens each page with sample data and counts the frames drawn while it stands still.
         run: |
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qml-qt6 'qml6-module-qtquick*' 'qml6-module-qtqml*' qml6-module-qtcore qml6-module-qt-labs-settings fonts-dejavu-core xvfb > /dev/null
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qml-qt6 'qml6-module-qtquick*' 'qml6-module-qtqml*' qml6-module-qtcore qml6-module-qt-labs-settings fonts-dejavu-core xvfb xdotool > /dev/null
           sh Linux/tests/idle-frames.sh
       - name: Each drill can still be solved on screen
         # Opens the KDE app on each of Gizmo's incident drills, walks its pages as a player would, and checks every
         # figure the drill rests on can still be pinned: a UI change that hides one makes the mystery unsolvable.
         run: sh Linux/tests/drill-screens.sh .build/release/tokenmeter
+      - name: Gizmo points at what he talks about
+        # Opens the KDE app on five pages with Gizmo's corner dock and checks the figure each note names is on the
+        # page: renaming or hiding a figure would leave him pointing at nothing.
+        run: sh Linux/tests/gizmo-screens.sh
       - name: Each drill can still be solved in the browser
         # The same in the web dashboard (/view/): pairs a browser, taps every building and machine of each drill's
         # Machine Room, opens its session, checks every figure is offered to pin, then pins a proof and solves it.
@@ -312,6 +316,14 @@ jobs:
           env HOME=/tmp/drill-web TOKENMETER_NAME=drills .build/release/tokenmeter serve --port 7799 >/tmp/drill-web/service.log 2>&1 &
           for _ in $(seq 30); do curl -sf -m 2 http://127.0.0.1:7799/status >/dev/null && break; sleep 1; done
           NODE_PATH=/tmp/pw/node_modules node Linux/tests/drill-web.js http://127.0.0.1:7799
+      - name: Gizmo on the web pages
+        # Explain mode in the web dashboard: ? and the pointer, a click on a figure, Esc, none on the Machine Room,
+        # and above the tab bar on a phone. Uses the Playwright installed by the step before.
+        run: |
+          mkdir -p /tmp/gizmo-web
+          env HOME=/tmp/gizmo-web TOKENMETER_NAME=guide .build/release/tokenmeter serve --port 7798 >/tmp/gizmo-web/service.log 2>&1 &
+          for _ in $(seq 30); do curl -sf -m 2 http://127.0.0.1:7798/status >/dev/null && break; sleep 1; done
+          NODE_PATH=/tmp/pw/node_modules node Linux/tests/gizmo-web.js http://127.0.0.1:7798
       - name: Install from the download
         # The packed download installs with no Swift on the machine: the service, the app's pages and its launcher.
         run: |

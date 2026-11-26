@@ -313,3 +313,8 @@ function cardLink(card) {
     if (card.speedMbps >= 1000) { var g = card.speedMbps / 1000; return (g === Math.round(g) ? g.toFixed(0) : g.toFixed(1)) + " GbE" }
     return card.speedMbps + " Mb/s"
 }
+
+// Text for a Label with Text.StyledText: < > & and quotes as entities.
+function escape(text) {
+    return String(text === undefined || text === null ? "" : text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+}

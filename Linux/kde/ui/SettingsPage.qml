@@ -883,6 +883,18 @@ Item {
                 width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
                 text: page.gizmo ? (page.gizmo.settings.presenceNote || "") : ""
             }
+            // The Tour Guide title, earned by having figures explained.
+            Label {
+                objectName: "gizmoTourGuide"
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                visible: page.gizmo !== null && page.gizmo.settings.tourGuideFigures !== undefined
+                color: page.gizmo && page.gizmo.settings.tourGuide ? Format.darkTones.violet : palette.text
+                font.weight: page.gizmo && page.gizmo.settings.tourGuide ? Font.DemiBold : Font.Normal
+                text: !page.gizmo || page.gizmo.settings.tourGuideFigures === undefined ? ""
+                      : page.gizmo.settings.tourGuide ? "Tour Guide · Laser Pointer unlocked"
+                      : "Have " + page.gizmo.settings.tourGuideFigures + " figures explained (press ?, or take a page's tour) to earn the Tour Guide title and the Laser Pointer: "
+                        + page.gizmo.settings.explained + " so far."
+            }
             RowLayout {
                 width: parent.width
                 visible: page.gizmo !== null && ((page.gizmo.settings.mutedPages || []).length > 0 || page.gizmo.settings.mutedKinds > 0 || page.gizmo.settings.snoozed)

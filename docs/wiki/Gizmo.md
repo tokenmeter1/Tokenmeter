@@ -29,6 +29,28 @@ With other machines connected, there is one Gizmo rather than one per machine. I
 
 For it to work both ways, the machines must be in one [mesh](Mesh.md); with a Tokenmeter from before 0.7.8, each machine must list the other and both must share their usage history (see [Engines](Engines.md#one-usage-and-performance-for-all-your-machines)). Settings › Gizmo lists each connected machine and whether Gizmo is in sync with it.
 
+## On every page
+
+Gizmo stands in the bottom right corner of every page except the Machine Room and his own page, wearing the outfit picked in his wardrobe. He stands still and is drawn again only when something changes, so he costs nothing while you read.
+
+- **When a page opens** he may pop up with the one thing worth knowing there: a Doctor finding, an open anomaly, a forecast with a deadline, a record day, an agent gone quiet, a machine of the mesh behind or offline, a model the Lab hasn't tested, or what the page is for on a first visit. **Show Me** scrolls to the figure and points at it with a laser; **Next** goes through the rest; **Not on This Page** and **Quiet Until Tomorrow** quiet him. Waving the same kind of note away three times keeps that kind quiet for a week.
+- **Explain mode:** press **?** (or choose Explain This Page in the command palette, or click him when he has nothing to say). He stays in his corner and explains whatever figure the pointer rests on, with what his notes say about it now. On a phone, tap a figure. **Esc** ends it.
+- **Where is…:** type a figure's name in the command palette ("where is first token") and it opens its page with Gizmo pointing at it.
+- **Tours:** a first visit offers a three-stop tour of the page. It is offered once a page.
+- **What's New:** after an update that brought something worth telling, he says it once, on the first page you open.
+- **Tour Guide:** have 15 figures explained (in Explain mode or on tours) and he earns the Tour Guide title and the **Laser Pointer** for his wardrobe.
+
+How often he speaks up is **Gizmo on Pages**, under Settings › Gizmo:
+
+| Level | What he does |
+|---|---|
+| Chatty | Says something each time a page opens: what's worth knowing there, or small talk |
+| Helpful (default) | Only for a problem, something that changed, something new or a first visit, at most 6 times an hour, never the same note twice a day |
+| Quiet | Never pops up; a count on him shows when he has something, and a click reads it |
+| Off | Not on the pages; ? and the command palette still bring him to explain |
+
+The level, muted pages and kinds, and tours taken are shared across the machines of your mesh. The web dashboard only reads, so what he has already said there is remembered in that browser.
+
 ## Settings
 
 Under Settings › Gizmo (Mac) or the Gizmo section of Settings (Linux):

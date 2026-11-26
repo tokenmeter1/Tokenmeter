@@ -1,0 +1,39 @@
+{
+ "presence": "helpful",
+ "presences": [
+  {
+   "id": "chatty",
+   "title": "Chatty",
+   "detail": ""
+  },
+  {
+   "id": "helpful",
+   "title": "Helpful",
+   "detail": ""
+  },
+  {
+   "id": "quiet",
+   "title": "Quiet",
+   "detail": ""
+  },
+  {
+   "id": "off",
+   "title": "Off",
+   "detail": ""
+  }
+ ],
+ "shown": true,
+ "muted": false,
+ "snoozed": false,
+ "stage": 1,
+ "mood": "content",
+ "wearing": [
+  "Hi-Vis Vest",
+  "Tiny Hard Hat"
+ ],
+ "toured": false,
+ "page": "settings",
+ "notes": [],
+ "badge": 0,
+ "tour": []
+}

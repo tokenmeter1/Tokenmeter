@@ -324,6 +324,8 @@ enum GizmoAccessory: String, CaseIterable, Identifiable {
     case wrench = "Trusty Wrench"
     // Earned by solving every one of the incident drills with the evidence pinned (`Drills.investigator`).
     case magnifyingGlass = "Magnifying Glass"
+    // Earned by having figures explained in Explain mode or on tours (`GizmoGuide.tourGuide`).
+    case laserPointer = "Laser Pointer"
 
     enum Slot: String, CaseIterable { case antenna, head, ears, face, neck, body, back, above, hand }
 
@@ -333,7 +335,7 @@ enum GizmoAccessory: String, CaseIterable, Identifiable {
         switch self {
         case .spareAntenna, .leafSprout: return .antenna
         case .hardHat, .crown, .wizardHat: return .head
-        case .lantern, .wrench, .magnifyingGlass: return .hand
+        case .lantern, .wrench, .magnifyingGlass, .laserPointer: return .hand
         case .headphones: return .ears
         case .monocle: return .face
         case .scarf: return .neck
@@ -361,6 +363,7 @@ enum GizmoAccessory: String, CaseIterable, Identifiable {
         case .lantern: return "lightbulb"
         case .wrench: return "wrench.adjustable"
         case .magnifyingGlass: return "magnifyingglass"
+        case .laserPointer: return "rays"
         }
     }
 
@@ -373,6 +376,7 @@ enum GizmoAccessory: String, CaseIterable, Identifiable {
     /// What unlocks it: "Level 4", or a specialty's title such as "Cache Whisperer".
     var unlockedBy: String {
         if self == .magnifyingGlass { return Drills.investigator }
+        if self == .laserPointer { return GizmoGuide.tourGuide }
         return specialty.map { $0.titles[GizmoSpecialty.accessoryTier - 1] } ?? "Level \(level)"
     }
 

@@ -64,6 +64,7 @@ Flickable {
 
         // Each answer streaming through an Engine Proxy now, piece by piece; switched on here, never saved.
         LiveWaterfallCard {
+            objectName: "figure:performance.live"
             id: liveCard
             Layout.fillWidth: true
             backend: page.backend
@@ -167,6 +168,7 @@ Flickable {
                 Card {
                     Layout.fillWidth: true; Layout.preferredWidth: 1
                     padding: 16
+                    objectName: "figure:" + ({ "First Token": "performance.firstToken", "Writing Speed": "performance.writeSpeed", "Reading Speed": "performance.readSpeed", "Prompt and Reply": "performance.promptReply", "Cache Saved": "performance.cacheSaved", "Energy": "performance.energy" })[modelData.label]
                     Column {
                         width: parent.width; spacing: 4
                         Label { text: modelData.label; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
@@ -187,6 +189,7 @@ Flickable {
             columns: page.columnWidth > 700 ? 2 : 1
             columnSpacing: 14; rowSpacing: 14
             Card {
+                objectName: "figure:performance.speedOverTime"
                 Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
                 Column {
                     width: parent.width; spacing: 12
@@ -231,6 +234,7 @@ Flickable {
         }
 
         Card {
+            objectName: "figure:performance.models"
             Layout.fillWidth: true
             visible: page.report !== null && page.report.rows > 0
             Column {
@@ -259,6 +263,7 @@ Flickable {
         }
 
         Card {
+            objectName: "figure:performance.clients"
             Layout.fillWidth: true
             readonly property var clients: page.report ? page.report.clients : []
             visible: page.report !== null && page.report.rows > 0 && (clients.length > 1 || (clients.length === 1 && clients[0].name !== "Unidentified"))
@@ -281,6 +286,7 @@ Flickable {
         }
 
         Card {
+            objectName: "figure:performance.servers"
             Layout.fillWidth: true
             visible: page.report !== null && page.report.servers.length > 0
             Column {
@@ -332,6 +338,7 @@ Flickable {
         }
 
         Card {
+            objectName: "figure:performance.grades"
             id: evidenceCard
             Layout.fillWidth: true
             readonly property var coverage: page.report && page.report.coverage ? page.report.coverage : null

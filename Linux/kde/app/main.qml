@@ -218,6 +218,12 @@ ApplicationWindow {
                 if (!error) toast.say("Gizmo on pages: " + rest.charAt(0).toUpperCase() + rest.slice(1))
             })
             break
+        case "figure":
+            // A figure found by its words: its page, with Gizmo pointing at it and saying what it is.
+            current = rest.split(".")[0]
+            gizmoDock.showFigure(rest)
+            break
+        case "gizmo-explain": gizmoDock.explain(true); break
         case "setup":
             backend.send("POST", "/setup", { shown: true }, function () { window.welcome = true; if (welcomeSlot.item) welcomeSlot.item.load() })
             current = "welcome"
@@ -228,6 +234,14 @@ ApplicationWindow {
     // Ctrl K opens the command palette; Ctrl 1 to 9 open the pages in the sidebar's order (Settings is 9), as
     // ⌘1 to ⌘9 do on the Mac.
     Shortcut { sequence: "Ctrl+K"; context: Qt.ApplicationShortcut; onActivated: commandPalette.opened ? commandPalette.close() : commandPalette.open() }
+    // ? starts Gizmo's Explain mode (not while typing), Esc ends it.
+    Shortcut {
+        sequence: "?"
+        context: Qt.ApplicationShortcut
+        enabled: !(window.activeFocusItem && window.activeFocusItem.cursorPosition !== undefined) && !commandPalette.opened
+        onActivated: gizmoDock.explain(!gizmoDock.explaining)
+    }
+    Shortcut { sequence: "Esc"; context: Qt.ApplicationShortcut; enabled: gizmoDock.explaining; onActivated: gizmoDock.explain(false) }
     readonly property var numbered: ["monitor", "insights", "usage", "performance", "sessions", "lab", "room", "gizmo", "settings"]
     Instantiator {
         model: 9
@@ -538,6 +552,7 @@ ApplicationWindow {
             Layout.fillWidth: true; Layout.fillHeight: true
 
         StackLayout {
+            id: pagesStack
             anchors.fill: parent
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
@@ -651,6 +666,18 @@ ApplicationWindow {
             // Bottom right, over the activity feed rather than the campus or the drawer.
             anchors { right: parent.right; bottom: parent.bottom; margins: 16; bottomMargin: 86 }
             z: 4
+        }
+
+        // Gizmo in the corner of the pages (not on the Machine Room or his own page): what is worth knowing here,
+        // pointed at on the page. Settings › Gizmo › Gizmo on Pages says how often he speaks up.
+        GizmoDock {
+            id: gizmoDock
+            backend: window.service
+            page: window.current
+            area: pagesStack
+            windowShown: window.shown
+            anchors { right: parent.right; bottom: parent.bottom; rightMargin: 18; bottomMargin: 10 }
+            z: 5
         }
 
         // In place of the pages while the service isn't running: they would all be empty. Shown once the service

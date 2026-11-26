@@ -49,15 +49,15 @@ struct SessionsView: View {
                 }
                 .card()
             } else {
-            sessionList(list, chosen: chosen).card()
+            sessionList(list, chosen: chosen).card().gizmoFigure("sessions.list")
             if let story {
                 tiles(story.session)
                 SessionTimeline(story: story).card()
-                if story.tasks.contains(where: { $0.breakdown != nil }) { WaitBreakdownCard(tasks: story.tasks, story: story, openTrace: traceAsked).card() }
+                if story.tasks.contains(where: { $0.breakdown != nil }) { WaitBreakdownCard(tasks: story.tasks, story: story, openTrace: traceAsked).card().gizmoFigure("sessions.wait") }
                 if pack == nil { CompareAlikeCard(scope: scope).card() } else { DrillReplies(story: story).card() }
-                if !story.tasks.isEmpty { tasksCard(story).card() }
+                if !story.tasks.isEmpty { tasksCard(story).card().gizmoFigure("sessions.tasks") }
                 if !story.toolServers.isEmpty { toolServersCard(story).card() }
-                if !story.toolTotals.isEmpty { toolsCard(story).card() }
+                if !story.toolTotals.isEmpty { toolsCard(story).card().gizmoFigure("sessions.tools") }
                 VStack(alignment: .leading, spacing: 6) {
                     Text("How This Is Known").font(.sized(.headline))
                     ForEach(story.notes, id: \.self) { Text("• " + $0).font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }

@@ -159,6 +159,7 @@ Flickable {
         // Machines asking to join: allowed here once, they are in on every machine of the mesh.
         Section {
             title: "Wants to Join"
+            objectName: "figure:mesh.wants"
             visible: (page.mesh.requests || []).length > 0
             accent: page.tones.amber
             note: "Allow lets a machine in on every machine of the mesh. Not Now puts it away for an hour. Ignore puts it under Not Let In, where it can still be allowed."
@@ -186,6 +187,7 @@ Flickable {
 
         Section {
             title: page.alone ? "In the Mesh" : "In the Mesh  ·  " + page.members.length + " machines"
+            objectName: "figure:mesh.members"
             note: page.alone ? "This machine is alone. Add a machine below, or ask to join a mesh another machine is in."
                              : "Removing a machine takes it out on every machine of the mesh. What it sent so far stays in the Machine Room's recordings."
             Repeater {
@@ -223,6 +225,7 @@ Flickable {
             readonly property var pairing: page.mesh.pairing || null
             readonly property var list: page.mesh.viewers || []
             title: list.length > 0 ? "Viewers  ·  " + list.length : "Viewers"
+            objectName: "figure:mesh.viewers"
             note: page.mesh.open === false
                   ? "This machine keeps to itself, so no phone or browser can reach it. Turn Keep This Machine to Itself off below to add a viewer."
                   : "A viewer reads the mesh's pages (Monitor, Machine Room, Insights, Sessions, Usage) and changes nothing: no settings, no tests, no models. Phones reach the mesh through the Tailscale app or on the same network. Removing a viewer shuts it out of every machine."
@@ -310,6 +313,7 @@ Flickable {
 
         Section {
             title: "Found on This Network"
+            objectName: "figure:mesh.found"
             visible: page.mesh.open !== false
             note: page.mesh.discoveryProblem ? page.mesh.discoveryProblem
                   : page.mesh.discovery === false ? "Finding is switched off below, so this machine neither announces itself nor listens for others."
@@ -336,6 +340,7 @@ Flickable {
 
         Section {
             title: "Add by Address"
+            objectName: "figure:mesh.add"
             visible: page.mesh.open !== false
             note: "Add puts the machine at that address in this mesh: at once if it is in no mesh, else once someone there allows it. Join Its Mesh asks the mesh that machine is in to let this one in. Add a port after a colon if it isn't 7733. One machine both sides can reach is enough to join two networks."
             RowLayout {
@@ -371,6 +376,7 @@ Flickable {
         // one; none is looked for on the network.
         Section {
             title: "Install on Another Machine"
+            objectName: "figure:mesh.install"
             visible: page.mesh.open !== false
             note: "Tokenmeter's service is copied to the machine over SSH, installed there and added to this mesh. SSH has to get in without asking: with a key, not a password."
                   + (page.installer.packages && page.installer.packages.length ? " This machine can install on " + page.installer.packages.join(", ")

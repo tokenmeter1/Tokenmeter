@@ -70,8 +70,8 @@ struct UsageView: View {
                 }.fixedSize(horizontal: false, vertical: true)
                 if !all.models.isEmpty { twinsCard(all).card() }
                 HStack(alignment: .top, spacing: 14) {
-                    Breakdown(title: "By Model", symbol: "cpu", items: all.models).frame(maxWidth: .infinity, alignment: .topLeading).card()
-                    Breakdown(title: "By Client", symbol: "terminal", items: all.clients).frame(maxWidth: .infinity, alignment: .topLeading).card()
+                    Breakdown(title: "By Model", symbol: "cpu", items: all.models).frame(maxWidth: .infinity, alignment: .topLeading).card().gizmoFigure("usage.models")
+                    Breakdown(title: "By Client", symbol: "terminal", items: all.clients).frame(maxWidth: .infinity, alignment: .topLeading).card().gizmoFigure("usage.clients")
                 }
             }
         }
@@ -114,15 +114,15 @@ struct UsageView: View {
     private func tiles(_ all: DayUsage, _ shown: UsageHistory, _ history: UsageHistory) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 14)], spacing: 14) {
             UsageTile(label: "Tokens", value: compactTokens(all.total),
-                 detail: "\(compactTokens(all.prompt)) read · \(compactTokens(all.output)) written")
+                 detail: "\(compactTokens(all.prompt)) read · \(compactTokens(all.output)) written").gizmoFigure("usage.tokens")
             UsageTile(label: "Requests", value: all.requests.formatted(),
-                 detail: days(shown.activeDays) + " active")
+                 detail: days(shown.activeDays) + " active").gizmoFigure("usage.requests")
             UsageTile(label: "Prompt Cache", value: all.prompt > 0 ? "\(min(100, Int((Double(all.cached) / Double(all.prompt) * 100).rounded())))%" : "—",
-                 detail: "\(compactTokens(all.cached)) tokens reused")
-            UsageTile(label: "Streak", value: days(history.currentStreak), detail: "longest " + days(history.longestStreak))
+                 detail: "\(compactTokens(all.cached)) tokens reused").gizmoFigure("usage.cache")
+            UsageTile(label: "Streak", value: days(history.currentStreak), detail: "longest " + days(history.longestStreak)).gizmoFigure("usage.streak")
             if let busiest = shown.busiestDay {
                 UsageTile(label: "Busiest Day", value: compactTokens(busiest.usage.total),
-                     detail: busiest.date.formatted(.dateTime.month(.abbreviated).day().year()))
+                     detail: busiest.date.formatted(.dateTime.month(.abbreviated).day().year())).gizmoFigure("usage.busiest")
             }
         }
     }

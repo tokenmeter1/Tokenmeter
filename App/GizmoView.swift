@@ -417,6 +417,14 @@ struct GizmoPresenceSettings: View {
             }
             .accessibilityIdentifier("figure:settings.gizmoPresence")
             Text(guide.presence.detail).font(.sized(.caption)).foregroundStyle(.secondary)
+            // The Tour Guide title, earned by having figures explained.
+            if gizmo.tourGuide {
+                Text("\(GizmoGuide.tourGuide) · \(GizmoAccessory.laserPointer.rawValue) unlocked")
+                    .font(.sized(.caption).weight(.semibold)).foregroundStyle(RoomColors.violet)
+            } else {
+                Text("Have \(GizmoGuide.tourGuideFigures) figures explained (press ?, or take a page's tour) to earn the Tour Guide title and the Laser Pointer: \(guide.explained.count) so far.")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
+            }
             if !muted(guide).isEmpty {
                 HStack {
                     Text(muted(guide)).font(.sized(.callout))

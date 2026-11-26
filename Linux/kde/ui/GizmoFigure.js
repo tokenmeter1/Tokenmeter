@@ -122,7 +122,7 @@ function draw(c, gx, gy, s, o) {
     }
 
     // Arms; the right one lifts when it holds something.
-    var holding = has("Night Lantern") || has("Trusty Wrench") || has("Magnifying Glass")
+    var holding = has("Night Lantern") || has("Trusty Wrench") || has("Magnifying Glass") || has("Laser Pointer")
     var left = [X(-0.27), Y(0.36) - bob], right = holding ? [X(0.33), Y(0.46) - bob] : [X(0.27), Y(0.36) - bob]
     line([[X(-0.2), Y(0.56) - bob], left], C.limb, s * 0.07)
     line([[X(0.2), Y(0.56) - bob], right], C.limb, s * 0.07)
@@ -282,6 +282,14 @@ function draw(c, gx, gy, s, o) {
         var lx = right[0] + s * 0.09, ly = right[1] - s * 0.16
         oval(lx, ly, s * 0.075, s * 0.075, "rgba(191, 230, 255, 0.35)", C.steel, s * 0.022)
         oval(lx - s * 0.025, ly - s * 0.025, s * 0.018, s * 0.012, "rgba(255, 255, 255, 0.7)")
+    }
+    // The Tour Guide's: a slim pointer held up and out, its tip lit violet.
+    if (has("Laser Pointer")) {
+        var tx = right[0] + s * 0.16, ty = right[1] - s * 0.17
+        line([[right[0] - s * 0.01, right[1] + s * 0.03], [tx, ty]], "#3A4766", s * 0.032)
+        line([[right[0] + s * 0.02, right[1] - s * 0.005], [right[0] + s * 0.05, right[1] - s * 0.04]], C.steel, s * 0.036)
+        glow(tx, ty, s * 0.09, C.violet, 0.6)
+        oval(tx, ty, s * 0.02, s * 0.02, C.pink)
     }
     c.lineCap = "butt"
 }

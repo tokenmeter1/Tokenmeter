@@ -1,0 +1,74 @@
+{
+ "presence": "helpful",
+ "presences": [
+  {
+   "id": "chatty",
+   "title": "Chatty",
+   "detail": ""
+  },
+  {
+   "id": "helpful",
+   "title": "Helpful",
+   "detail": ""
+  },
+  {
+   "id": "quiet",
+   "title": "Quiet",
+   "detail": ""
+  },
+  {
+   "id": "off",
+   "title": "Off",
+   "detail": ""
+  }
+ ],
+ "shown": true,
+ "muted": false,
+ "snoozed": false,
+ "stage": 1,
+ "mood": "concerned",
+ "wearing": [
+  "Hi-Vis Vest",
+  "Tiny Hard Hat"
+ ],
+ "toured": false,
+ "page": "insights",
+ "notes": [
+  {
+   "key": "forecast|memory|here",
+   "kind": "forecast",
+   "page": "insights",
+   "figure": "insights.forecasts",
+   "text": "This PC \u00b7 Memory: Memory headroom may run out. Within 12 to 25 minutes at this rate.",
+   "flourish": "Future you says hi. Future you is annoyed.",
+   "weight": 2
+  }
+ ],
+ "badge": 1,
+ "pop": {
+  "key": "forecast|memory|here",
+  "kind": "forecast",
+  "page": "insights",
+  "figure": "insights.forecasts",
+  "text": "This PC \u00b7 Memory: Memory headroom may run out. Within 12 to 25 minutes at this rate.",
+  "flourish": "Future you says hi. Future you is annoyed.",
+  "weight": 2
+ },
+ "tour": [
+  {
+   "figure": "insights.attention",
+   "title": "Need Attention",
+   "text": "Findings still open: something that moved outside its own normal."
+  },
+  {
+   "figure": "insights.anomalies",
+   "title": "Anomalies",
+   "text": "Each finding with the figures it rests on, how sure it is, and what else it could be."
+  },
+  {
+   "figure": "insights.forecasts",
+   "title": "Forecasts",
+   "text": "Where a figure ends up if the trend continues, with a range and how it will be scored."
+  }
+ ]
+}

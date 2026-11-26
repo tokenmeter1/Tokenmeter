@@ -1325,8 +1325,9 @@ extension TokenmeterService {
         let stage: Int
         let mood: String
         let wearing: [String]
-        /// Whether this page's tour was taken or turned down.
+        /// Whether this page's tour was taken or turned down, and its stops (empty for a page without one).
         let toured: Bool
+        let tour: [GizmoGuide.Stop]
 
         struct Choice: Encodable { let id: String, title: String, detail: String }
 
@@ -1351,6 +1352,7 @@ extension TokenmeterService {
             }
             wearing = gizmo.outfit.map(\.rawValue)
             toured = guide.toursDone.contains(id)
+            tour = GizmoGuide.tour(id)
         }
     }
 
@@ -1427,6 +1429,10 @@ extension TokenmeterService {
             let mutedPages: [String]
             let mutedKinds: Int
             let snoozed: Bool
+            /// The Tour Guide title: how many figures he has explained, of how many it takes.
+            let explained: Int
+            let tourGuideFigures: Int
+            let tourGuide: Bool
         }
 
         // The hero card.
@@ -1614,7 +1620,10 @@ extension TokenmeterService {
                 presenceNote: gizmo.state.guide.presence.detail,
                 mutedPages: gizmo.state.guide.mutedPages.sorted().map { GizmoGuide.title($0) },
                 mutedKinds: gizmo.state.guide.mutedKinds.values.filter { $0 > Date() }.count,
-                snoozed: gizmo.state.guide.snoozed(Date()))
+                snoozed: gizmo.state.guide.snoozed(Date()),
+                explained: gizmo.state.guide.explained.count,
+                tourGuideFigures: GizmoGuide.tourGuideFigures,
+                tourGuide: gizmo.tourGuide)
         }
     }
 }

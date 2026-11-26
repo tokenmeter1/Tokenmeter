@@ -44,7 +44,7 @@ struct GizmoGuideState: Codable, Equatable {
     /// Pages whose tour was taken or turned down, and pages opened at least once.
     var toursDone: Set<String> = []
     var visited: Set<String> = []
-    /// The version whose What's New was last shown.
+    /// The What's New last shown (`GizmoGuide.news`, its id).
     var newsSeen: String?
     /// Figures asked about in Explain mode, by figure id (for the Laser Pointer).
     var explained: Set<String> = []
@@ -237,7 +237,8 @@ enum GizmoGuide {
         case "lab": return "lab.server"
         default:
             switch finding.kind {
-            case "queue", "busy", "helper", "paging": return "monitor.servers"
+            // One server's card, by its model, where the finding names one.
+            case "queue", "busy", "helper", "paging": return "monitor.servers" + (finding.subject.map { ":" + $0 } ?? "")
             case "thermal", "clock", "gpuPower", "gpuSlot", "gpuErrors", "gpuMemory": return "monitor.gpu"
             default: return "monitor.machines"
             }
@@ -274,6 +275,9 @@ enum GizmoGuide {
                      smallTalk: String?, now: Date) -> (pop: GizmoNote?, state: GizmoGuideState) {
         var state = state
         let firstVisit = !state.visited.contains(page)
+        // A first launch has nothing new to tell: what is there now is all new.
+        let firstEver = state.visited.isEmpty
+        if firstEver, let latest = news.last { state.newsSeen = latest.id }
         state.visited.insert(page)
         state.pops = state.pops.filter { now.timeIntervalSince($0) < 3600 }
         guard state.presence == .chatty || state.presence == .helpful, !state.snoozed(now), !state.mutedPages.contains(page),
@@ -281,7 +285,12 @@ enum GizmoGuide {
         let today = day(now)
         let fresh = notes.filter { state.said[$0.key] != today && !state.kindMuted($0.kind, now) }
         var pop: GizmoNote?
-        if state.presence == .chatty {
+        if let new = whatsNew(state, page: page, mode: mode, now: now),
+           state.presence == .chatty || state.pops.count < popsPerHour {
+            // What's New, once, before anything else.
+            state.newsSeen = news.last?.id
+            pop = new
+        } else if state.presence == .chatty {
             pop = fresh.first ?? (firstVisit ? welcome(page, mode: mode, now: now) : nil)
             if pop == nil, let smallTalk {
                 pop = GizmoNote(key: "smallTalk|\(page)", kind: "smallTalk", page: page, figure: nil, text: smallTalk, flourish: "", weight: 1)
@@ -389,6 +398,12 @@ enum GizmoGuide {
             .wholesome: ["What a day! Proud of us.", "Look at you go!"],
             .unhinged: ["MORE. MORE TOKENS.", "The counter is getting dizzy."],
             .corporate: ["Record throughput achieved this period.", "Exceeding quarterly expectations."],
+        ],
+        "news": [
+            .sarcastic: ["You didn't read the release notes. I know.", "Yes, more features. Try to keep up."],
+            .wholesome: ["I'm so glad to be on every page with you!", "I hope it helps!"],
+            .unhinged: ["I HAVE BEEN PROMOTED TO EVERYWHERE.", "Corner acquired."],
+            .corporate: ["This enhancement drives page-level engagement.", "Release highlights, delivered."],
         ],
         "firstVisit": [
             .sarcastic: ["I'll be in the corner. Judging quietly.", "Don't worry, I won't explain the obvious. Much."],

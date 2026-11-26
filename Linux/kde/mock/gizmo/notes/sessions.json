@@ -1,0 +1,74 @@
+{
+ "presence": "helpful",
+ "presences": [
+  {
+   "id": "chatty",
+   "title": "Chatty",
+   "detail": ""
+  },
+  {
+   "id": "helpful",
+   "title": "Helpful",
+   "detail": ""
+  },
+  {
+   "id": "quiet",
+   "title": "Quiet",
+   "detail": ""
+  },
+  {
+   "id": "off",
+   "title": "Off",
+   "detail": ""
+  }
+ ],
+ "shown": true,
+ "muted": false,
+ "snoozed": false,
+ "stage": 1,
+ "mood": "concerned",
+ "wearing": [
+  "Hi-Vis Vest",
+  "Tiny Hard Hat"
+ ],
+ "toured": false,
+ "page": "sessions",
+ "notes": [
+  {
+   "key": "finding|here|slowTask",
+   "kind": "finding",
+   "page": "sessions",
+   "figure": "sessions.wait",
+   "text": "The slowest task lately waited on a tool. 41 of its 58 s went to the search tool.",
+   "flourish": "The model was twiddling its thumbs.",
+   "weight": 2
+  }
+ ],
+ "badge": 1,
+ "pop": {
+  "key": "finding|here|slowTask",
+  "kind": "finding",
+  "page": "sessions",
+  "figure": "sessions.wait",
+  "text": "The slowest task lately waited on a tool. 41 of its 58 s went to the search tool.",
+  "flourish": "The model was twiddling its thumbs.",
+  "weight": 2
+ },
+ "tour": [
+  {
+   "figure": "sessions.list",
+   "title": "Recent Sessions",
+   "text": "Your coding agents' sittings: one per agent and project, split into tasks."
+  },
+  {
+   "figure": "sessions.wait",
+   "title": "Where the Wait Went",
+   "text": "A task's time split into the model, tools, waiting for you, and what Tokenmeter couldn't see."
+  },
+  {
+   "figure": "sessions.tools",
+   "title": "Tools Used",
+   "text": "Each MCP server and tool: how often it ran, how long it took and how often it failed."
+  }
+ ]
+}
