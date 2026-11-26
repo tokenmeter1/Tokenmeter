@@ -601,6 +601,7 @@ private struct PeerCard: View {
                         .font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
+                if here || peer.report != nil { ShareButton(kind: "machine", params: ["machine": here ? "here" : peer.address]) }
                 Text(peer.isOnline ? "Online" : "No Answer").font(.sized(.caption).weight(.semibold))
                     .padding(.horizontal, 9).padding(.vertical, 3)
                     .background(Capsule().fill((peer.isOnline ? Tone.green : Tone.grey).opacity(0.85))).foregroundStyle(Tone.onTone)

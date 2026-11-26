@@ -90,7 +90,10 @@ struct UsageView: View {
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             Spacer(minLength: 0)
             Text(span(history)).font(.sized(.caption)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-            if engine == nil { MachinePicker(selection: $machine) }
+            if engine == nil {
+                MachinePicker(selection: $machine)
+                ShareButton(kind: "usage", params: ["range": range.rawValue, "machine": machine])
+            }
         }
     }
 
@@ -155,6 +158,7 @@ struct UsageView: View {
             HStack {
                 Label("On a Cloud API", systemImage: "cloud").font(.sized(.headline))
                 Spacer()
+                if engine == nil { ShareButton(kind: "cloud", params: ["range": range.rawValue, "machine": machine]) }
                 Menu {
                     ForEach(CloudPrices.featuredProviders, id: \.self) { provider in
                         let group = prices.featured.filter { $0.provider == provider }

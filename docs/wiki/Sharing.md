@@ -2,7 +2,7 @@
 
 Share a snapshot, not a stream. A share card is a frozen picture of one thing Tokenmeter shows, made to post on X, Bluesky, Mastodon, Discord or anywhere else. Tokenmeter never posts or uploads it: you copy the image, save it, or hand it to your system's share sheet.
 
-Since 0.8.55 the service makes the cards. Since 0.8.58 the Linux app and the web viewer have **Share** buttons; the Mac comes next.
+Since 0.8.55 the service makes the cards. Since 0.8.58 the Linux app and the web viewer have **Share** buttons, and since 0.8.63 the Mac app too. All three draw the card with the same painter, so it looks the same from each.
 
 ## The Share sheet
 
@@ -17,23 +17,23 @@ A **Share** button opens the sheet with the picture as it will be posted, and be
 
 Then:
 
-- **Save PNG** keeps the picture, at twice the preview's size. On Linux it goes to `Pictures/Tokenmeter`; in a browser, to your downloads
-- **Copy Image** puts it on the clipboard, to paste into a post (Linux, and browsers that allow it)
-- **Share…** hands it to the phone's share sheet (the web viewer on a phone, or the Android app)
+- **Save PNG** keeps the picture, at twice the preview's size. On Linux and the Mac it goes to `Pictures/Tokenmeter`; in a browser, to your downloads
+- **Copy Image** puts it on the clipboard, to paste into a post (Linux, the Mac, and browsers that allow it)
+- **Share…** hands it to the system's share menu (on the Mac once the picture is saved, then **Show in Finder** too) or the phone's share sheet (the web viewer on a phone, or the Android app)
 
 A saved picture carries the card's own fields inside it, as a PNG text chunk named `tokenmeter-share`, so a friend's Tokenmeter can read the figures back. It holds exactly what the picture shows and nothing else.
 
 Where the buttons are:
 
-| Card | Linux app | Web viewer |
-| --- | --- | --- |
-| Machine Room | beside **Motion**, the campus now or at the replayed moment | the Machine Room's title |
-| Speed | **Share Speed** on Performance, over the range picked there | **Share Speed** on Usage |
-| Machine | each machine card on Monitor | each machine on Monitor, and a machine's own page |
-| Inference server | each server card on Monitor that this computer watches, while it is online | each server of this machine on Monitor |
-| Usage | **Share** beside the ranges on Usage, for the range and machines picked there (since 0.8.62) | **Share** on Usage |
-| The cloud | beside **On a Cloud API** on Usage (since 0.8.62) | the cloud heading on Usage |
-| Gizmo | beside Gizmo's name on its page (since 0.8.62) | **Share Gizmo** on Usage |
+| Card | Linux app | Mac app (since 0.8.63) | Web viewer |
+| --- | --- | --- | --- |
+| Machine Room | beside **Motion**, the campus now or at the replayed moment | beside **Motion**, the same | the Machine Room's title |
+| Speed | **Share Speed** on Performance, over the range picked there | **Share Speed** beside the ranges on Performance | **Share Speed** on Usage |
+| Machine | each machine card on Monitor | each card under Machines on Monitor | each machine on Monitor, and a machine's own page |
+| Inference server | each server card on Monitor that this computer watches, while it is online | each server card of this Mac on Monitor | each server of this machine on Monitor |
+| Usage | **Share** beside the ranges on Usage, for the range and machines picked there (since 0.8.62) | **Share** beside the machine picker on Usage | **Share** on Usage |
+| The cloud | beside **On a Cloud API** on Usage (since 0.8.62) | beside **On a Cloud API** on Usage | the cloud heading on Usage |
+| Gizmo | beside Gizmo's name on its page (since 0.8.62) | beside **GIZMO** on its page | **Share Gizmo** on Usage |
 
 ## What a card can hold
 
