@@ -229,6 +229,29 @@ enum Updates {
         return "Nothing later than \(current) was found to download or install: " + places.joined(separator: "; ") + "."
     }
 
+    /// What the updates folder holds for the other machines of the mesh, for a "Check Now" that found nothing for
+    /// this one: the latest package of each other platform, and the members running an earlier version than the
+    /// latest of them (which platform a member is isn't known here, so each is told to look; one that finds
+    /// nothing for itself stays as it is). Nil when the folder holds nothing later than what any member runs.
+    static func forOthers(current: String, platform: String, folder: String, folderFiles: [String],
+                          members: [(name: String, version: String)]) -> (text: String, behind: [String])? {
+        var latest: [String: String] = [:]
+        for name in folderFiles {
+            guard let parsed = ServicePackage.parse(fileName: name), parsed.platform != platform, !name.hasSuffix(".sha256") else { continue }
+            if let held = latest[parsed.platform], !MacService.newer(parsed.version, than: held) { continue }
+            latest[parsed.platform] = parsed.version
+        }
+        guard let top = latest.values.max(by: { MacService.newer($1, than: $0) }) else { return nil }
+        let behind = members.filter { MacService.newer(top, than: $0.version) }
+        guard !behind.isEmpty else { return nil }
+        let held = latest.keys.sorted().map { "\(latest[$0]!) for \($0)" }.joined(separator: ", ")
+        let names = behind.map { "\($0.name) (\($0.version))" }
+        let who = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names.last!
+        return ("This machine runs the latest it can find (\(current)). \(folder) holds \(held) for the other machines: "
+                + "\(who) \(behind.count == 1 ? "was" : "were") told to look for it, and Update the Others installs it on them now.",
+                behind.map(\.name))
+    }
+
     /// How a member stands to the latest version known: "current", "older" or "newer".
     static func standing(of version: String, against latest: String) -> String {
         if MacService.newer(latest, than: version) { return "older" }
