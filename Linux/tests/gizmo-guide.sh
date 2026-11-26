@@ -54,4 +54,8 @@ curl -s -X POST -H 'Content-Type: application/json' -d '{"action": "presence", "
 [ "$(curl -sf "$base/gizmo/explain?figure=monitor.gpu" | field 'd["figure"]["title"]')" = GPU ] || fail "a figure explained"
 curl -s -o /dev/null -w '%{http_code}' "$base/gizmo/explain?figure=nope" | grep -qx 404 || fail "an unknown figure is a 404"
 tell explained monitor.gpu
+[ "$(curl -sf "$base/gizmo/notes?page=usage" | field 'len(d["tour"])')" = 3 ] || fail "Usage has a three-stop tour"
+tell tour usage
+[ "$(curl -sf "$base/gizmo/notes?page=usage" | field 'd["toured"]')" = True ] || fail "a tour is taken once"
+[ "$(curl -sf "$base/gizmo" | field 'd["settings"]["explained"] >= 4 and not d["settings"]["tourGuide"]')" = True ] || fail "a tour's stops count as explained"
 echo "Gizmo's guide: ok"

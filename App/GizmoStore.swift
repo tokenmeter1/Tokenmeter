@@ -434,14 +434,29 @@ final class GizmoStore: ObservableObject {
             // A kind going quiet is a choice the other machines should know; a single wave is this machine's.
             if next.mutedKinds != state.guide.mutedKinds { changeGuide { $0 = next } } else { state.guide = next; saveLater() }
         case "explained":
-            guard GizmoGlossary.figure(value) != nil else { return false }
-            if state.guide.explained.insert(GizmoGlossary.figure(value)!.id).inserted { saveLater() }
+            guard let figure = GizmoGlossary.figure(value) else { return false }
+            if state.guide.explained.insert(figure.id).inserted { earnTourGuide(); saveLater() }
         case "tour":
+            // A tour taken: its stops count as explained.
+            let page = GizmoGuide.page(value)
+            state.guide.toursDone.insert(page)
+            state.guide.explained.formUnion(GizmoGuide.tour(page).map(\.figure))
+            earnTourGuide()
+            saveLater()
+        case "tourSkip":
             if state.guide.toursDone.insert(GizmoGuide.page(value)).inserted { saveLater() }
         default: return false
         }
         return true
     }
+
+    /// Enough figures explained: the Tour Guide title, and the Laser Pointer kept for good.
+    private func earnTourGuide() {
+        if GizmoGuide.isTourGuide(state.guide) { state.kept.insert(GizmoAccessory.laserPointer.rawValue) }
+    }
+
+    /// Whether enough figures have been explained for the Tour Guide title.
+    var tourGuide: Bool { GizmoGuide.isTourGuide(state.guide) }
 
     private func changeGuide(_ change: (inout GizmoGuideState) -> Void) {
         change(&state.guide)

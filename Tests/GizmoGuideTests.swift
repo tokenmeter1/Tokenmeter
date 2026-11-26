@@ -83,8 +83,33 @@ extension Tests {
         expect(GizmoGuide.open("monitor", notes: monitor, state: state, mode: .wholesome, smallTalk: nil, now: now).pop != nil, "the budget is per hour")
 
         // Chatty always says something; Quiet and Off never pop up; snoozed, muted pages and kinds stay quiet.
+        // What's New: never on a first launch, once after an update, before anything else.
+        (pop, next) = GizmoGuide.open("monitor", notes: monitor, state: GizmoGuideState(), mode: .wholesome, smallTalk: nil, now: now)
+        expect(pop?.kind != "news" && next.newsSeen == GizmoGuide.news.last?.id, "a first launch has no What's New")
         state = GizmoGuideState()
         state.visited = ["usage"]
+        (pop, next) = GizmoGuide.open("monitor", notes: monitor, state: state, mode: .wholesome, smallTalk: nil, now: now)
+        equal(pop?.kind, "news", "an update tells what's new first")
+        equal(GizmoGuide.open("monitor", notes: monitor, state: next, mode: .wholesome, smallTalk: nil, now: now).pop?.kind, "finding", "and only once")
+        state.presence = .quiet
+        equal(GizmoGuide.open("monitor", notes: monitor, state: state, mode: .wholesome, smallTalk: nil, now: now).pop?.key, nil, "not in Quiet")
+        // Tours: three stops a page, each a glossary figure; explaining enough figures makes him a Tour Guide.
+        for (page, ids) in GizmoGuide.tours {
+            equal(GizmoGuide.tour(page).count, 3, "\(page)'s tour has three stops")
+            for id in ids { expect(GizmoGlossary.figure(id)?.page == page, "\(page)'s tour stop \(id) is on its page") }
+        }
+        expect(GizmoGuide.tour("settings").isEmpty && GizmoGuide.tour("room").isEmpty, "no tour where there is little to show")
+        state = GizmoGuideState()
+        state.explained = Set(GizmoGlossary.all.prefix(GizmoGuide.tourGuideFigures - 1).map(\.id))
+        expect(!GizmoGuide.isTourGuide(state), "not a Tour Guide yet")
+        state.explained.insert(GizmoGlossary.all.last!.id)
+        expect(GizmoGuide.isTourGuide(state), "\(GizmoGuide.tourGuideFigures) figures explained: Tour Guide")
+        equal(GizmoAccessory.laserPointer.unlockedBy, "Tour Guide", "which brings the Laser Pointer")
+        equal(GizmoAccessory.laserPointer.slot, .hand, "held in the hand")
+
+        state = GizmoGuideState()
+        state.visited = ["usage"]
+        state.newsSeen = GizmoGuide.news.last?.id
         state.presence = .chatty
         equal(GizmoGuide.open("usage", notes: [], state: state, mode: .wholesome, smallTalk: "Hi", now: now).pop?.text, "Hi", "Chatty makes small talk")
         equal(GizmoGuide.open("monitor", notes: monitor, state: state, mode: .wholesome, smallTalk: "Hi", now: now).pop?.key, monitor.first?.key,

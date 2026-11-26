@@ -12,6 +12,9 @@ import "Look"
 //
 // Figures are found by an objectName of "figure:<id>" anywhere under `area` (the ids of App/GizmoGlossary.swift).
 //
+// A first visit offers the page's tour: three figures pointed at and explained in turn ("Take the Tour"), taken
+// once a page; the service counts its stops as explained, toward the Tour Guide title.
+//
 // Explain mode (the ? key, Explain This Page in the palette, or a click on him with nothing to say): he stays in
 // his corner and says what the figure under the pointer is, from the glossary read once, with what his notes say
 // about it now, and the laser stays on it. Nothing runs while the pointer is still; a move is looked at once per
@@ -34,7 +37,12 @@ Item {
     property var note: null
     property int index: 0
     property string line: ""
-    readonly property bool talking: note !== null || line !== "" || explaining
+    readonly property bool talking: note !== null || line !== "" || explaining || touring
+
+    // The page's tour, and the stop showing.
+    property bool touring: false
+    property int stop: 0
+    readonly property var tour: answer && answer.tour ? answer.tour : []
 
     // Explain mode, the figure under the pointer and what it is.
     property bool explaining: false
@@ -52,11 +60,17 @@ Item {
     // A page opened: the service says whether he pops up, and remembers that he did.
     function opened() {
         explain(false)
+        touring = false
         close()
         makeRoom()
         if (!standsHere || !windowShown) return
         if (backend.mock) {
-            backend.get(notesPath(), function (got) { answer = got; if (got && got.pop) say(got.pop) })
+            backend.get(notesPath(), function (got) {
+                answer = got
+                if (got && got.pop) say(got.pop)
+                // `--gizmo-tour` (tests) takes the tour at once, a stop every second and a half.
+                if (got && Qt.application.arguments.indexOf("--gizmo-tour") >= 0) Qt.callLater(dock.startTour)
+            })
             return
         }
         backend.send("POST", "/gizmo/guide", { page: page }, function (error, got) {
@@ -96,11 +110,46 @@ Item {
         else explain(true)
     }
 
+    // MARK: Tour
+
+    function startTour() {
+        if (tour.length === 0) return
+        explain(false)
+        close()
+        touring = true
+        showStop(0)
+    }
+    function showStop(at) {
+        stop = at
+        note = null; line = ""
+        pointAt(tour[at].figure)
+        // pointAt says so when the figure isn't on the page; the tour goes on regardless.
+        line = ""
+        avatar.reaction = Date.now()
+        if (Qt.application.arguments.indexOf("--gizmo-tour") >= 0) {
+            console.log("GIZMO-TOUR " + page + " " + tour[at].figure + " " + (find(area, tour[at].figure) ? "found" : "missing"))
+            tourStep.restart()
+        }
+    }
+    Timer { id: tourStep; interval: 1500; onTriggered: if (dock.touring) dock.nextStop() }
+    function nextStop() {
+        if (stop + 1 < tour.length) { showStop(stop + 1); return }
+        endTour(true)
+    }
+    // Taken to the end, or turned down: either way it isn't offered again on this page.
+    function endTour(taken) {
+        touring = false
+        tell(taken ? "tour" : "tourSkip", page)
+        close()
+        if (taken) line = "That's the tour. Press ? any time and point at anything else."
+    }
+
     // MARK: Explain mode
 
     function explain(on) {
         if (on === explaining) return
         if (on && !standsHere) return
+        if (on) touring = false
         explaining = on
         if (Qt.application.arguments.indexOf("--gizmo-point") >= 0) console.log("GIZMO-EXPLAIN " + (on ? "on" : "off"))
         explained = null
@@ -293,7 +342,7 @@ Item {
             hand = Qt.point(h.x, h.y)
             visible = true
             beam.requestPaint()
-            if (dock.explaining) fade.stop(); else fade.restart()
+            if (dock.explaining || dock.touring) fade.stop(); else fade.restart()
         }
         function clear() { visible = false; fade.stop() }
         Timer { id: fade; interval: 6000; onTriggered: laser.visible = false }
@@ -373,11 +422,12 @@ Item {
                 Layout.fillWidth: true
                 Label {
                     Layout.fillWidth: true
-                    text: "GIZMO" + (dock.explaining ? " · EXPLAINING" : dock.note && dock.answer ? " · " + (dock.answer.page || "").toUpperCase() : "")
+                    text: "GIZMO" + (dock.explaining ? " · EXPLAINING" : dock.touring ? " · TOUR · " + (dock.stop + 1) + " OF " + dock.tour.length
+                                     : dock.note && dock.answer ? " · " + (dock.answer.page || "").toUpperCase() : "")
                     color: "#6A55D8"; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 1
                 }
                 Label {
-                    visible: !dock.explaining && dock.note !== null && dock.answer !== null && dock.answer.notes.length > 1
+                    visible: !dock.explaining && !dock.touring && dock.note !== null && dock.answer !== null && dock.answer.notes.length > 1
                     text: dock.answer ? (dock.index + 1) + " of " + dock.answer.notes.length : ""
                     color: "#6A55D8"; font.pixelSize: Look.px(10); font.weight: Font.Bold
                 }
@@ -387,7 +437,9 @@ Item {
                 Layout.fillWidth: true; wrapMode: Text.Wrap
                 textFormat: Text.StyledText
                 color: bubble.ink; font.pixelSize: Look.px(13)
-                text: dock.explaining
+                text: dock.touring && dock.stop < dock.tour.length
+                      ? "<b>" + Format.escape(dock.tour[dock.stop].title) + "</b><br>" + Format.escape(dock.tour[dock.stop].text)
+                      : dock.explaining
                       ? (dock.explained
                          ? "<b>" + Format.escape(dock.explained.title) + "</b><br>" + Format.escape(dock.explained.what)
                            + dock.explained.now.map(function (said) { return "<br><br><b>Right now:</b> " + Format.escape(said) }).join("")
@@ -417,10 +469,30 @@ Item {
                     onClicked: dock.next()
                 }
                 Act {
+                    objectName: "gizmoTourNext"
+                    text: dock.stop + 1 < dock.tour.length ? "Next" : "Done"
+                    primary: true
+                    visible: dock.touring
+                    onClicked: dock.nextStop()
+                }
+                Act {
+                    text: "Skip Tour"
+                    visible: dock.touring
+                    onClicked: dock.endTour(false)
+                }
+                Act {
+                    objectName: "gizmoTour"
+                    text: "Take the Tour"
+                    primary: true
+                    visible: !dock.touring && !dock.explaining && dock.tour.length > 0 && dock.answer !== null && !dock.answer.toured
+                             && (dock.note === null || dock.note.kind === "firstVisit")
+                    onClicked: dock.startTour()
+                }
+                Act {
                     objectName: "gizmoExplain"
                     text: dock.explaining ? "Stop Explaining" : "Explain This Page"
                     primary: dock.explaining
-                    visible: dock.explaining || dock.note === null
+                    visible: !dock.touring && (dock.explaining || dock.note === null)
                     onClicked: dock.explain(!dock.explaining)
                 }
                 Act {
@@ -436,7 +508,7 @@ Item {
                 Act {
                     objectName: "gizmoClose"
                     text: "×"
-                    visible: !dock.explaining
+                    visible: !dock.explaining && !dock.touring
                     onClicked: {
                         // Waving a note away counts: three of a kind and that kind stays quiet for a week.
                         if (dock.note && dock.note.kind !== "smallTalk" && dock.note.kind !== "firstVisit") dock.tell("dismiss", dock.note.kind)

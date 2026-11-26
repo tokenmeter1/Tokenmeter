@@ -36,6 +36,18 @@ for page in monitor insights usage performance sessions; do
     esac
 done
 
+# Each page's tour: every stop is on the page.
+for page in monitor insights usage performance sessions lab agents mesh; do
+    log="$work/tour-$page.log"
+    DISPLAY=:95 XDG_RUNTIME_DIR="$work" XDG_CONFIG_HOME="$work/config" QT_QUICK_CONTROLS_STYLE=RoomStyle QML_IMPORT_PATH="$kde/ui" \
+        QML_XHR_ALLOW_FILE_READ=1 timeout 11 "$qml" "$kde/app/main.qml" -- --mock "$kde/mock" --page "$page" --gizmo-tour >"$log" 2>&1 || true
+    stops=$(grep -c "GIZMO-TOUR .* found" "$log" || true)
+    missing=$(sed -n 's/.*GIZMO-TOUR \(.*\) missing/\1/p' "$log" | tr '\n' ' ')
+    [ -z "$missing" ] || fail "$page: the tour can't find $missing"
+    [ "$stops" -ge 3 ] || { tail -20 "$log" >&2; fail "$page: the tour stopped after $stops stops"; }
+    echo "$page: tour of $stops stops"
+done
+
 # Explain mode: ? starts it, the figure under the pointer is explained, Esc ends it. Needs xdotool.
 if command -v xdotool >/dev/null 2>&1; then
     log="$work/explain.log"

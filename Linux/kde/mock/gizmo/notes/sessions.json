@@ -53,5 +53,22 @@
   "text": "The slowest task lately waited on a tool. 41 of its 58 s went to the search tool.",
   "flourish": "The model was twiddling its thumbs.",
   "weight": 2
- }
+ },
+ "tour": [
+  {
+   "figure": "sessions.list",
+   "title": "Recent Sessions",
+   "text": "Your coding agents' sittings: one per agent and project, split into tasks."
+  },
+  {
+   "figure": "sessions.wait",
+   "title": "Where the Wait Went",
+   "text": "A task's time split into the model, tools, waiting for you, and what Tokenmeter couldn't see."
+  },
+  {
+   "figure": "sessions.tools",
+   "title": "Tools Used",
+   "text": "Each MCP server and tool: how often it ran, how long it took and how often it failed."
+  }
+ ]
 }

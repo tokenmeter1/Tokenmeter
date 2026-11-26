@@ -2392,6 +2392,8 @@ document.addEventListener("click", (event) => {
 // and Chatty say a note worth knowing the first time this browser sees it, Quiet shows a count on him, Off keeps
 // him away. "Show Me" scrolls to the figure and points at it.
 //
+// His bubble offers the page's tour (three figures pointed at and explained in turn), kept as taken in this browser.
+//
 // Explain mode (?, or Explain This Page in his bubble; Esc ends it): he says what the figure under the pointer is,
 // or, on a phone, the one tapped (a tap then explains rather than opens). Figures carry data-figure="<id>", the ids
 // of App/GizmoGlossary.swift.
@@ -2404,6 +2406,8 @@ const gizmo = {
     index: 0,
     line: "",
     explaining: false,
+    touring: false,
+    stop: 0,
     spotted: null,
     drawn: "",
     fade: null,
@@ -2432,6 +2436,9 @@ const gizmo = {
             if (act === "show" && this.note) this.point(this.note.figure);
             else if (act === "next") this.next();
             else if (act === "explain") this.explain(!this.explaining);
+            else if (act === "tour") this.startTour();
+            else if (act === "tour-next") this.nextStop();
+            else if (act === "tour-skip") this.endTour(false);
             else if (act === "close") this.close();
         });
     },
@@ -2452,6 +2459,7 @@ const gizmo = {
 
     async open(page) {
         this.build();
+        this.touring = false;
         this.explain(false);
         this.close();
         this.page = page;
@@ -2492,14 +2500,23 @@ const gizmo = {
         this.bubble();
     },
 
-    talking() { return this.note !== null || this.line !== "" || this.explaining; },
+    talking() { return this.note !== null || this.line !== "" || this.explaining || this.touring; },
+    tour() { return (this.answer && this.answer.tour) || []; },
+    toured(page) {
+        try { return (JSON.parse(localStorage.getItem("gizmo.toured") || "[]")).includes(page); } catch (e) { return false; }
+    },
 
     bubble() {
         const box = this.el.querySelector("#gizmo-bubble");
         if (!this.talking()) { box.hidden = true; return; }
         const notes = (this.answer && this.answer.notes) || [];
         let head = "Gizmo", body = "", buttons = "";
-        if (this.explaining) {
+        if (this.touring) {
+            const stop = this.tour()[this.stop];
+            head = `Gizmo · Tour <span class="count">${this.stop + 1} of ${this.tour().length}</span>`;
+            body = stop ? `<b>${esc(stop.title)}</b><br>${esc(stop.text)}` : "";
+            buttons = `<button class="btn primary" data-gizmo="tour-next">${this.stop + 1 < this.tour().length ? "Next" : "Done"}</button><button class="btn" data-gizmo="tour-skip">Skip Tour</button>`;
+        } else if (this.explaining) {
             head = "Gizmo · Explaining";
             const e = this.spotted && this.entry(this.spotted.dataset.figure);
             body = e ? `<b>${esc(e.title)}</b><br>${esc(e.what)}${this.nowAbout(this.spotted.dataset.figure).map((t) => `<br><br><b>Right now:</b> ${esc(t)}`).join("")}`
@@ -2515,7 +2532,8 @@ const gizmo = {
             if (notes.length > 1) head += ` <span class="count">${this.index + 1} of ${notes.length}</span>`;
         } else {
             body = esc(this.line);
-            buttons = `<button class="btn" data-gizmo="explain">Explain This Page</button><button class="btn" data-gizmo="close">×</button>`;
+            const tour = this.tour().length && !this.toured(this.page) ? `<button class="btn primary" data-gizmo="tour">Take the Tour</button>` : "";
+            buttons = `${tour}<button class="btn" data-gizmo="explain">Explain This Page</button><button class="btn" data-gizmo="close">×</button>`;
         }
         box.innerHTML = `<div class="head">${head}</div><div class="says">${body}</div><div class="acts">${buttons}</div>`;
         box.hidden = false;
@@ -2573,7 +2591,40 @@ const gizmo = {
         line.setAttribute("x1", hx); line.setAttribute("y1", hy); line.setAttribute("x2", tx); line.setAttribute("y2", ty);
         dot.setAttribute("cx", tx); dot.setAttribute("cy", ty);
         laser.hidden = false;
-        if (!this.explaining) this.fade = setTimeout(() => { laser.hidden = true; }, 6000);
+        if (!this.explaining && !this.touring) this.fade = setTimeout(() => { laser.hidden = true; }, 6000);
+    },
+
+    // MARK: Tour
+
+    startTour() {
+        if (!this.tour().length) return;
+        this.explain(false);
+        this.note = null;
+        this.line = "";
+        this.touring = true;
+        this.showStop(0);
+    },
+    showStop(at) {
+        this.stop = at;
+        const target = this.find(this.tour()[at].figure);
+        if (target) { target.scrollIntoView({ block: "center", behavior: "instant" }); this.laser(target); } else this.laser(null);
+        this.render();
+    },
+    nextStop() {
+        if (this.stop + 1 < this.tour().length) this.showStop(this.stop + 1);
+        else this.endTour(true);
+    },
+    // Taken or turned down, it isn't offered again on this page in this browser.
+    endTour(taken) {
+        try {
+            const done = JSON.parse(localStorage.getItem("gizmo.toured") || "[]");
+            if (!done.includes(this.page)) done.push(this.page);
+            localStorage.setItem("gizmo.toured", JSON.stringify(done));
+        } catch (e) { /* private window */ }
+        this.touring = false;
+        this.laser(null);
+        this.line = taken ? "That's the tour. Press ? any time and point at anything else." : "";
+        this.render();
     },
 
     // MARK: Explain mode
@@ -2581,6 +2632,7 @@ const gizmo = {
     async explain(on) {
         if (on === this.explaining) return;
         if (on && (!this.pages.includes(this.page) || drill.id)) return;
+        if (on) this.touring = false;
         this.explaining = on;
         this.spotted = null;
         this.note = null;
@@ -4702,7 +4754,7 @@ function draw(c, gx, gy, s, o) {
     }
 
     // Arms; the right one lifts when it holds something.
-    var holding = has("Night Lantern") || has("Trusty Wrench") || has("Magnifying Glass")
+    var holding = has("Night Lantern") || has("Trusty Wrench") || has("Magnifying Glass") || has("Laser Pointer")
     var left = [X(-0.27), Y(0.36) - bob], right = holding ? [X(0.33), Y(0.46) - bob] : [X(0.27), Y(0.36) - bob]
     line([[X(-0.2), Y(0.56) - bob], left], C.limb, s * 0.07)
     line([[X(0.2), Y(0.56) - bob], right], C.limb, s * 0.07)
@@ -4862,6 +4914,14 @@ function draw(c, gx, gy, s, o) {
         var lx = right[0] + s * 0.09, ly = right[1] - s * 0.16
         oval(lx, ly, s * 0.075, s * 0.075, "rgba(191, 230, 255, 0.35)", C.steel, s * 0.022)
         oval(lx - s * 0.025, ly - s * 0.025, s * 0.018, s * 0.012, "rgba(255, 255, 255, 0.7)")
+    }
+    // The Tour Guide's: a slim pointer held up and out, its tip lit violet.
+    if (has("Laser Pointer")) {
+        var tx = right[0] + s * 0.16, ty = right[1] - s * 0.17
+        line([[right[0] - s * 0.01, right[1] + s * 0.03], [tx, ty]], "#3A4766", s * 0.032)
+        line([[right[0] + s * 0.02, right[1] - s * 0.005], [right[0] + s * 0.05, right[1] - s * 0.04]], C.steel, s * 0.036)
+        glow(tx, ty, s * 0.09, C.violet, 0.6)
+        oval(tx, ty, s * 0.02, s * 0.02, C.pink)
     }
     c.lineCap = "butt"
 }

@@ -62,5 +62,22 @@
   "text": "Requests are queuing (meta-llama/Llama-3.3-70B-Instruct-AWQ). 1 waiting while every slot is busy, about 6 s each.",
   "flourish": "The GPU is fine. It's the bouncer.",
   "weight": 3
- }
+ },
+ "tour": [
+  {
+   "figure": "monitor.serversOnline",
+   "title": "Servers Online",
+   "text": "How many of the servers you picked are answering right now, out of all of them."
+  },
+  {
+   "figure": "monitor.servers",
+   "title": "Server Cards",
+   "text": "One card per server: its model, speed, first-token time, slots and how much of it Tokenmeter can see."
+  },
+  {
+   "figure": "monitor.gpu",
+   "title": "GPU",
+   "text": "How busy the graphics card is, and how much of its memory is in use."
+  }
+ ]
 }

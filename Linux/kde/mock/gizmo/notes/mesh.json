@@ -34,5 +34,22 @@
  "toured": false,
  "page": "mesh",
  "notes": [],
- "badge": 0
+ "badge": 0,
+ "tour": [
+  {
+   "figure": "mesh.members",
+   "title": "In the Mesh",
+   "text": "Your machines that share with each other, their versions and roles."
+  },
+  {
+   "figure": "mesh.found",
+   "title": "Found on This Network",
+   "text": "Tokenmeters nearby that aren't in the mesh yet."
+  },
+  {
+   "figure": "mesh.add",
+   "title": "Add by Address",
+   "text": "Adds a machine the network didn't find by itself."
+  }
+ ]
 }

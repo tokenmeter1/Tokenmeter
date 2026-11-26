@@ -167,7 +167,7 @@ enum GizmoFigure {
         }
 
         // Arms; the right one lifts when it holds something.
-        let holding = has(.lantern) || has(.wrench) || has(.magnifyingGlass)
+        let holding = has(.lantern) || has(.wrench) || has(.magnifyingGlass) || has(.laserPointer)
         let left = pt(X(-0.27), Y(0.36) - bob)
         let right = holding ? pt(X(0.33), Y(0.46) - bob) : pt(X(0.27), Y(0.36) - bob)
         line([pt(X(-0.2), Y(0.56) - bob), left], hex(limb), s * 0.07)
@@ -349,6 +349,14 @@ enum GizmoFigure {
             let lens = pt(right.x + s * 0.09, right.y - s * 0.16)
             oval(lens.x, lens.y, s * 0.075, s * 0.075, fill: hex(0xBFE6FF, 0.35), stroke: hex(steel), width: s * 0.022)
             oval(lens.x - s * 0.025, lens.y - s * 0.025, s * 0.018, s * 0.012, fill: Color.white.opacity(0.7))
+        }
+        // The Tour Guide's: a slim pointer held up and out, its tip lit violet.
+        if has(.laserPointer) {
+            let tip = pt(right.x + s * 0.16, right.y - s * 0.17)
+            line([pt(right.x - s * 0.01, right.y + s * 0.03), tip], hex(0x3A4766), s * 0.032)
+            line([pt(right.x + s * 0.02, right.y - s * 0.005), pt(right.x + s * 0.05, right.y - s * 0.04)], hex(steel), s * 0.036)
+            glow(tip.x, tip.y, s * 0.09, violet, 0.6)
+            oval(tip.x, tip.y, s * 0.02, s * 0.02, fill: hex(pink))
         }
     }
 }

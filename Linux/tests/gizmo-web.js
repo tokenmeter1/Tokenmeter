@@ -45,6 +45,16 @@ async function bubble(page) {
     await page.keyboard.press("Escape");
     if (await page.evaluate(() => document.body.classList.contains("gizmo-explaining"))) fail("Esc didn't end Explain mode");
 
+    // The tour: offered from his bubble, three stops, then not offered again in this browser.
+    await page.click("#gizmo-body");
+    await page.click('#gizmo-bubble button[data-gizmo="tour"]').catch(() => fail("no Take the Tour on Monitor"));
+    if (!/Servers Online/.test(await bubble(page))) fail(`the tour doesn't start at Servers Online: ${await bubble(page)}`);
+    for (let i = 0; i < 3; i++) await page.click('#gizmo-bubble button[data-gizmo="tour-next"]');
+    if (!/That's the tour/.test(await bubble(page))) fail(`the tour didn't end: ${await bubble(page)}`);
+    if (await page.$('#gizmo-bubble button[data-gizmo="tour"]')) fail("the tour is offered again");
+    console.log("monitor: the tour, three stops");
+    await page.click('#gizmo-bubble button[data-gizmo="close"]');
+
     // A click on a figure while explaining explains it and stays on the page.
     await page.goto(`${base}/view/#/sessions`);
     await page.waitForSelector('[data-figure="sessions.list"]');

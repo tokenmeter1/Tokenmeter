@@ -34,5 +34,22 @@
  "toured": false,
  "page": "agents",
  "notes": [],
- "badge": 0
+ "badge": 0,
+ "tour": [
+  {
+   "figure": "agents.connect",
+   "title": "Connect an Agent",
+   "text": "Shows which agents call your servers and sets up the ones that can report their tasks."
+  },
+  {
+   "figure": "agents.here",
+   "title": "Coding Agents on This Computer",
+   "text": "Each agent found here, whether it reports, and when it last did."
+  },
+  {
+   "figure": "agents.mcp",
+   "title": "MCP Servers",
+   "text": "The MCP servers your agents use, and whether calls to them go through the MCP Proxy."
+  }
+ ]
 }

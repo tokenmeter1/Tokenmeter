@@ -53,5 +53,22 @@
   "text": "Qwen3-Coder writes slower than last week (Qwen3-Coder-30B-A3B-Q4_K_M). 34 tok/s against 43 since the context passed 32k.",
   "flourish": "Not the GPU's fault this time.",
   "weight": 2
- }
+ },
+ "tour": [
+  {
+   "figure": "performance.firstToken",
+   "title": "First Token",
+   "text": "How long a request waits before the first word comes back. Long prompts and queues make it longer."
+  },
+  {
+   "figure": "performance.writeSpeed",
+   "title": "Writing Speed",
+   "text": "Tokens written per second once the answer starts."
+  },
+  {
+   "figure": "performance.models",
+   "title": "Models Compared",
+   "text": "Each model's speeds, first token, cache and energy, with how often it was slow."
+  }
+ ]
 }

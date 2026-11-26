@@ -159,7 +159,6 @@ Flickable {
         width: Math.min(1000, page.width - 40)
         height: Math.min(implicitHeight, page.height - 40)
         title: "Connect an Agent"
-        objectName: "figure:agents.connect"
         standardButtons: Dialog.Close
         property string agent: ""
         // "here", "docker" or "remote".
@@ -582,6 +581,7 @@ Flickable {
             objectName: "figure:agents.here"
             note: "A reporter is a small extension or a set of hooks that tells Tokenmeter about each request the agent makes: the server, the model, the tokens and the time it took. Tokenmeter then counts those tokens under the agent's name and shows its requests on the Monitor and Sessions pages. Prompts and replies are never written. Hooks run python3. Restart the agent after installing.\n\nAny agent or script can report by adding lines to a file in the reports folder. The format is described in agents/README.md of the Tokenmeter repository."
             Button {
+                objectName: "figure:agents.connect"
                 text: "Connect an Agent…"; highlighted: true
                 onClicked: {
                     var here = (backend.agents.reporters || []).filter(function (r) { return r.state !== "missing" })

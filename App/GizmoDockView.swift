@@ -7,6 +7,9 @@ import SwiftUI
 // App/GizmoGuide.swift); "Show Me" points a laser at the figure the note is about. A click on him reads his notes,
 // or starts Explain mode when there are none; in Quiet the count on him says how many there are.
 //
+// A first visit offers the page's tour ("Take the Tour"): three figures pointed at and explained in turn, taken once a
+// page; the service counts its stops as explained, toward the Tour Guide title and the Laser Pointer.
+//
 // Explain mode (?, Explain This Page in ⌘K, or his bubble; Esc ends it): he stays in his corner and says what the
 // figure under the pointer is, from App/GizmoGlossary.swift, with what his notes say about it now. Figures are
 // marked with `.gizmoFigure("<id>")`, which records where each is on the page; nothing runs while the pointer
@@ -72,6 +75,9 @@ final class GizmoDock: ObservableObject {
         let stage: Int
         let mood: String
         let wearing: [String]
+        struct Stop: Decodable, Equatable { let figure: String, title: String, text: String }
+        let toured: Bool?
+        let tour: [Stop]?
     }
 
     @Published private(set) var answer: Answer?
@@ -79,6 +85,9 @@ final class GizmoDock: ObservableObject {
     @Published var index = 0
     @Published var line = ""
     @Published private(set) var explaining = false
+    /// The page's tour while it is taken, and the stop showing.
+    @Published private(set) var touring = false
+    @Published private(set) var stop = 0
     /// The figure under the pointer in Explain mode.
     @Published private(set) var spotted: String?
     /// The figure the laser is on, and when the ring was put there.
@@ -94,7 +103,8 @@ final class GizmoDock: ObservableObject {
     private var told: Set<String> = []
     private var keys: Any?
 
-    var talking: Bool { note != nil || !line.isEmpty || explaining }
+    var talking: Bool { note != nil || !line.isEmpty || explaining || touring }
+    var tour: [Answer.Stop] { answer?.tour ?? [] }
     var standsHere: Bool { GizmoGuide.pages.contains(page) && !DrillMode.shared.active }
 
     private init() {
@@ -118,6 +128,7 @@ final class GizmoDock: ObservableObject {
 
     /// A page opened: the service says whether he pops up, and remembers that he did.
     func open(_ page: String) {
+        touring = false
         explain(false)
         close()
         self.page = page
@@ -206,7 +217,7 @@ final class GizmoDock: ObservableObject {
         }
         pointed = found.id
         fade?.cancel()
-        guard !explaining else { return }
+        guard !explaining, !touring else { return }
         fade = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 6_000_000_000)
             guard !Task.isCancelled else { return }
@@ -236,10 +247,42 @@ final class GizmoDock: ObservableObject {
         pointed = nil
     }
 
+    // MARK: Tour
+
+    func startTour(area: CGSize) {
+        guard !tour.isEmpty else { return }
+        explain(false)
+        close()
+        touring = true
+        showStop(0, area: area)
+    }
+
+    func showStop(_ at: Int, area: CGSize) {
+        stop = at
+        note = nil
+        point(at: tour[at].figure, area: area)
+        // The tour goes on when a figure isn't in view; its words are in the bubble regardless.
+        line = ""
+        reaction = Date()
+    }
+
+    func nextStop(area: CGSize) {
+        if stop + 1 < tour.count { showStop(stop + 1, area: area) } else { endTour(taken: true) }
+    }
+
+    /// Taken to the end, or turned down: either way it isn't offered again on this page.
+    func endTour(taken: Bool) {
+        touring = false
+        tell(taken ? "tour" : "tourSkip", page)
+        close()
+        if taken { line = "That's the tour. Press ? any time and point at anything else." }
+    }
+
     // MARK: Explain mode
 
     func explain(_ on: Bool) {
         guard on != explaining, !on || standsHere else { return }
+        if on { touring = false }
         explaining = on
         spotted = nil
         note = nil
@@ -376,7 +419,7 @@ struct GizmoDockView: View {
             HStack {
                 Text(header).font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(Self.accent)
                 Spacer()
-                if !dock.explaining, dock.note != nil, let notes = dock.answer?.notes, notes.count > 1 {
+                if !dock.explaining, !dock.touring, dock.note != nil, let notes = dock.answer?.notes, notes.count > 1 {
                     Text("\(dock.index + 1) of \(notes.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(Self.accent)
                 }
             }
@@ -391,12 +434,17 @@ struct GizmoDockView: View {
     }
 
     private var header: String {
+        if dock.touring { return "GIZMO · TOUR · \(dock.stop + 1) OF \(dock.tour.count)" }
         if dock.explaining { return "GIZMO · EXPLAINING" }
         if dock.note != nil { return "GIZMO · " + GizmoGuide.title(page).uppercased() }
         return "GIZMO"
     }
 
     private var says: Text {
+        if dock.touring, dock.stop < dock.tour.count {
+            let stop = dock.tour[dock.stop]
+            return Text(stop.title).bold() + Text("\n" + stop.text)
+        }
         if dock.explaining {
             guard let explained = dock.explanation else {
                 return Text("Point at any figure on the page and I'll tell you what it is. Esc when you're done.")
@@ -414,11 +462,15 @@ struct GizmoDockView: View {
 
     private var buttons: some View {
         HStack(spacing: 6) {
-            if dock.explaining {
+            if dock.touring {
+                act(dock.stop + 1 < dock.tour.count ? "Next" : "Done", primary: true) { dock.nextStop(area: area) }
+                act("Skip Tour") { dock.endTour(taken: false) }
+            } else if dock.explaining {
                 act("Stop Explaining", primary: true) { dock.explain(false) }
             } else if let note = dock.note {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
+                        if note.kind == "firstVisit", offersTour { act("Take the Tour", primary: true) { dock.startTour(area: area) } }
                         if note.figure != nil { act("Show Me", primary: true) { dock.point(at: note.figure, area: area) } }
                         if (dock.answer?.notes.count ?? 0) > 1 { act("Next") { dock.next() } }
                         act("Not on This Page") { dock.muteHere() }
@@ -429,11 +481,14 @@ struct GizmoDockView: View {
                     }
                 }
             } else {
+                if offersTour { act("Take the Tour", primary: true) { dock.startTour(area: area) } }
                 act("Explain This Page") { dock.explain(true) }
                 act("×") { dock.close() }
             }
         }
     }
+
+    private var offersTour: Bool { !dock.tour.isEmpty && dock.answer?.toured != true }
 
     private func act(_ title: String, primary: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
