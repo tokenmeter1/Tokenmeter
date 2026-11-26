@@ -9,11 +9,15 @@
 #
 #   scripts/package-service.sh                run on the kind of machine the package is for (needs Swift)
 #   TOKENMETER_BINARY=path scripts/package-service.sh    pack a service that is already built
+#   TOKENMETER_APP=path/Tokenmeter.app                   on a Mac, also carry this Tokenmeter.app (of the same version), so
+#                                                        a Mac updated with the package gets its window updated too. Without
+#                                                        it, the Tokenmeter.app that build-library-app.sh left in the project
+#                                                        folder is carried when its version is the package's.
 #
 # On a Mac, SIGN_IDENTITY signs the program with a Developer ID; without it the program is ad-hoc signed.
 set -eu
 project_dir=$(cd "$(dirname "$0")/.." && pwd)
-version=${APP_VERSION:-0.8.55}
+version=${APP_VERSION:-0.8.56}
 case "$(uname -s)" in
   Darwin) os=macos ;;
   Linux) os=linux ;;
@@ -52,12 +56,23 @@ else
   else
     /usr/bin/codesign --force --sign - "$stage/tokenmeter"
   fi
+  app=${TOKENMETER_APP:-}
+  if [ -z "$app" ] && [ -d "$project_dir/Tokenmeter.app" ] &&
+     [ "$(/usr/bin/defaults read "$project_dir/Tokenmeter.app/Contents/Info" CFBundleShortVersionString 2>/dev/null)" = "$version" ]; then
+    app="$project_dir/Tokenmeter.app"
+  fi
+  if [ -n "$app" ]; then
+    /usr/bin/ditto "$app" "$stage/Tokenmeter.app"
+    echo "The package carries $app."
+  fi
 fi
 chmod 755 "$stage/install.sh"
 
 sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
+app_field=
+if [ -d "$stage/Tokenmeter.app" ]; then app_field=", \"app\": \"$(sum "$stage/Tokenmeter.app/Contents/MacOS/Tokenmeter")\""; fi
 cat > "$stage/manifest.json" <<MANIFEST
-{"name": "tokenmeter-service", "version": "$version", "os": "$os", "arch": "$arch", "sha256": "$(sum "$stage/tokenmeter")"}
+{"name": "tokenmeter-service", "version": "$version", "os": "$os", "arch": "$arch", "sha256": "$(sum "$stage/tokenmeter")"$app_field}
 MANIFEST
 
 tar -C "$project_dir/dist" -czf "dist/$name.tar.gz" "$name"
