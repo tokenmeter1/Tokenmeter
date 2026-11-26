@@ -3,7 +3,9 @@
 #include <QClipboard>
 #include <QDir>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
+#include <QUrl>
 #include <QGuiApplication>
 #include <QImage>
 #include <QStandardPaths>
@@ -312,4 +314,20 @@ bool SharePicture::copy(const QString &dataUrl) const
     if (!image.loadFromData(pngBytes(dataUrl), "PNG")) return false;
     QGuiApplication::clipboard()->setImage(image);
     return true;
+}
+
+QString SharePicture::readCard(const QString &url) const
+{
+    const QUrl asked(url);
+    QFile file(asked.isLocalFile() ? asked.toLocalFile() : url);
+    if (!file.open(QIODevice::ReadOnly)) return QString();
+    return QString::fromLatin1(file.read(cardHead).toBase64());
+}
+
+QString SharePicture::pickCard() const
+{
+    const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+    const QString path = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Compare With a Card"), pictures,
+                                                      QStringLiteral("Tokenmeter cards (*.png *.html *.htm)"));
+    return path.isEmpty() ? QString() : readCard(path);
 }

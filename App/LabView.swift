@@ -36,6 +36,7 @@ struct LabView: View {
                 if runs.contains(where: { $0.machine == nil && $0.server == choice.server }) { profilesCard(choice, state: state).card() }
             }
             runsCard(runs, chosen: chosen).card()
+            if state.progress == nil { FriendCardView().card() }
             if chosen.count == 2, let a = runs.first(where: { $0.id == chosen[0] }), let b = runs.first(where: { $0.id == chosen[1] }) {
                 compareCard(LabMath.compare(a, b), b: b).card()
             } else if chosen.count == 1, let run = runs.first(where: { $0.id == chosen[0] }) {

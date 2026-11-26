@@ -29,6 +29,13 @@ public:
     Q_INVOKABLE QString saveLoop(const QString &name, int delay);
     Q_INVOKABLE void loopReset() { m_frames.clear(); }
 
+    // A friend's card to compare (ui/LabPage.qml): the start of a Tokenmeter PNG or page, in base64, which is all
+    // the service reads (its card sits there). pickCard asks for the file and returns "" when nothing was picked;
+    // readCard reads a file dropped on the page, by its file:// URL or path.
+    Q_INVOKABLE QString pickCard() const;
+    Q_INVOKABLE QString readCard(const QString &url) const;
+    static constexpr qint64 cardHead = 262144;
+
     // A looping GIF of the frames (all the same size); only what changes from frame to frame is written.
     static QByteArray gif(const QList<QImage> &frames, int delay);
 

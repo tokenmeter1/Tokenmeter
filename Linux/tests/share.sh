@@ -90,6 +90,25 @@ curl -sf "$url/view/share.js" | grep -q "function paint" || fail "the web viewer
 curl -sf "$url/view/" | grep -q 'src="share.js"' || fail "the web viewer loads the card painter"
 curl -sf "$url/view/loop.js" | grep -q "function gif" || fail "the web viewer's loop maker"
 curl -sf "$url/view/" | grep -q 'src="loop.js"' || fail "the web viewer loads the loop maker"
+# A friend's card: its PNG's start sent back, set beside this machine's own, kept, listed and removed.
+curl -sf "$url/share/card?kind=machine" | python3 -c '
+import base64, json, struct, sys, zlib
+card = json.dumps(json.load(sys.stdin)["card"]).encode()
+png = bytes.fromhex("89504e470d0a1a0a")
+def chunk(kind, data): return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+png += chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)) + chunk(b"tEXt", b"tokenmeter-share\0" + card)
+png += chunk(b"IDAT", zlib.compress(b"\0\0\0\0\0")) + chunk(b"IEND", b"")
+print(json.dumps({"data": base64.b64encode(png).decode()}))' >"$work/friend.json"
+curl -sf -X POST "$url/share/compare" -d @"$work/friend.json" | field '(d["comparison"]["kind"], len(d["comparison"]["rows"]) > 0, "Not verified" in d["comparison"]["notVerified"])' \
+    | grep -qx "('machine', True, True)" || fail "a friend's card beside this machine's"
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); d["keep"] = True; print(json.dumps(d))' "$work/friend.json" >"$work/keep.json"
+kept=$(curl -sf -X POST "$url/share/compare" -d @"$work/keep.json" | field 'd["kept"]') || fail "keeping a card"
+curl -sf "$url/share/friends" | field '[c["id"] for c in d["cards"]]' | grep -q "$kept" || fail "the kept card listed"
+curl -sf "$url/share/friends?id=$kept" | field 'd["comparison"]["kind"]' | grep -qx machine || fail "a kept card compared again"
+curl -sf -X DELETE "$url/share/friends?id=$kept" >/dev/null || fail "removing a kept card"
+curl -sf "$url/share/friends" | field 'len(d["cards"])' | grep -qx 0 || fail "the kept card removed"
+curl -s -o "$work/nocard.txt" -w '%{http_code}' -X POST "$url/share/compare" -d '{"data":"aGVsbG8="}' | grep -q 422 || fail "a file with no card"
+grep -q "no Tokenmeter card" "$work/nocard.txt" || fail "why a file has no card"
 # An unknown kind is refused.
 curl -s -o /dev/null -w '%{http_code}' "$url/share/card?kind=selfie" | grep -q 400 || fail "an unknown kind"
 echo "share cards: ok"

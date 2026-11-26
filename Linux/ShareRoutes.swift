@@ -13,6 +13,37 @@ extension TokenmeterService {
 
     @MainActor static func registerShareRoutes() {
         StatusEndpoint.shared.route("GET", sharePath) { request in shareCard(request) }
+        // A friend's card beside yours: POST the file's start (`{"data": base64 of the first ShareReader.head bytes of a
+        // Tokenmeter PNG or page, "keep": true}`).
+        // Only programs on this machine may send one or keep one.
+        StatusEndpoint.shared.route("POST", "/share/compare") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let text = request.fields["data"] as? String, let file = Data(base64Encoded: text) else {
+                return .text("Send JSON with data: the file's bytes in base64, and optionally keep: true.\n", code: 400)
+            }
+            switch ShareReader.card(from: file) {
+            case .failure(let failure): return .text(failure.message + "\n", code: 422)
+            case .success(let theirs):
+                let kept = (request.fields["keep"] as? Bool) == true ? FriendCards.shared.keep(theirs) : nil
+                return compareAnswer(theirs, kept: kept?.id)
+            }
+        }
+        StatusEndpoint.shared.route("GET", "/share/friends") { request in
+            if let id = request.value("id") {
+                guard let kept = FriendCards.shared.all().first(where: { $0.id == id }) else { return .text("No kept card has that id.\n", code: 404) }
+                return compareAnswer(kept.card, kept: kept.id)
+            }
+            let list: [[String: Any]] = FriendCards.shared.all().map { entry in
+                ["id": entry.id, "kept": entry.kept.timeIntervalSince1970, "kind": entry.card.kind.rawValue, "title": entry.card.title,
+                 "subject": entry.card.subject, "chips": entry.card.chips, "date": entry.card.date ?? ""]
+            }
+            return LocalResponse(body: (try? JSONSerialization.data(withJSONObject: ["cards": list], options: [.sortedKeys])) ?? Data("{}".utf8))
+        }
+        StatusEndpoint.shared.route("DELETE", "/share/friends") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard let id = request.value("id"), FriendCards.shared.remove(id) else { return .text("No kept card has that id.\n", code: 404) }
+            return .text("Removed.\n")
+        }
         // This machine's stretches on battery, newest first; empty on a machine without one.
         StatusEndpoint.shared.route("GET", "/battery") { _ in
             let encoder = JSONEncoder()
@@ -23,6 +54,24 @@ extension TokenmeterService {
             let body = (try? encoder.encode(Answer(sessions: all, open: log.open != nil))) ?? Data("{}".utf8)
             return LocalResponse(body: body)
         }
+    }
+
+    /// A friend's card beside your own card of the same kind (made now, as the Share sheet would make it), with
+    /// the friend's card itself for drawing.
+    @MainActor static func compareAnswer(_ theirs: ShareCard, kept: String?) -> LocalResponse {
+        var query = "kind=\(theirs.kind.rawValue)"
+        if theirs.kind == .speed || theirs.kind == .usage || theirs.kind == .cloud { query += "&range=last30Days" }
+        let asked = LocalRequest(method: "GET", path: sharePath, query: query, headers: [LocalServer.peerHeader: "local"], body: Data())
+        let response = shareCard(asked)
+        var mine: ShareCard?
+        if response.code == 200, let object = try? JSONSerialization.jsonObject(with: response.body) as? [String: Any],
+           let card = object["card"], let data = try? JSONSerialization.data(withJSONObject: card) {
+            mine = try? JSONDecoder().decode(ShareCard.self, from: data)
+        }
+        struct Answer: Encodable { var comparison: ShareComparison; var card: ShareCard; var kept: String? }
+        let body = (try? JSONEncoder().encode(Answer(comparison: ShareCompare.compare(mine: mine, theirs: theirs), card: theirs, kept: kept)))
+            ?? Data("{}".utf8)
+        return LocalResponse(body: body)
     }
 
     /// One of this server's own GET answers as JSON, asked as this machine.

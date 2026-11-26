@@ -5047,6 +5047,19 @@ function fit(c, text, width) {
     return text + "…"
 }
 
+// `value` broken into rows no wider than `width`, at most `most` of them, the last cut short with "…".
+function wrap(c, value, width, size, weight, most) {
+    f(c, size, weight)
+    var words = String(value || "").split(/\s+/), out = [], row = ""
+    for (var i = 0; i < words.length; i++) {
+        var next = row ? row + " " + words[i] : words[i]
+        if (row && c.measureText(next).width > width) { out.push(row); row = words[i] } else row = next
+    }
+    if (row) out.push(row)
+    if (out.length > most) { out = out.slice(0, most); out[most - 1] = out[most - 1] + "…" }
+    return out
+}
+
 function text(c, value, x, y, color, size, weight, width, align) {
     f(c, size, weight)
     c.fillStyle = color
@@ -5365,8 +5378,17 @@ function paint(c, answer, scale, clock) {
         text(c, " " + card.headline.label, hx, y + 54, C.muted, 15, "normal", labelEnd - hx)
         y += 70
     }
+    // The lines wrap, up to four rows each; a short card's first line is its title.
     var lines = card.lines || []
-    for (var i = 0; i < lines.length; i++) { text(c, lines[i], pad, y + 16, i === 0 && !card.headline ? C.ink : C.muted, 15, i === 0 ? "bold" : "normal", W - pad * 2); y += 24 }
+    for (var i = 0; i < lines.length; i++) {
+        var first = i === 0 && !card.headline && card.kind !== "doctor"
+        var rowsOf = wrap(c, lines[i], W - pad * 2, 15, first ? "bold" : "normal", 4)
+        for (var li = 0; li < rowsOf.length; li++) {
+            text(c, rowsOf[li], pad, y + 16, first ? C.ink : C.muted, 15, first ? "bold" : "normal", W - pad * 2)
+            y += 21
+        }
+        y += 6
+    }
 
     // What's left: a wide card puts the chart, bars and table on the right; a square or tall one stacks them.
     var bottom = area.bottom

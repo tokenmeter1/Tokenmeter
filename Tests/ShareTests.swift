@@ -297,8 +297,46 @@ extension Tests {
         equal(standardCard.marks, ["measured", "timed", "averaged"], "grades kept")
         expect(standardCard.leaks.isEmpty, "standard card has no private names: \(standardCard.leaks)")
 
-        // The picture carries its card, and a friend's Tokenmeter reads it back.
         let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+        // A friend's card: read strictly from a picture or a page, then set beside yours figure by figure.
+        equal(ShareCompare.number("1,180"), 1180, "grouped number")
+        equal(ShareCompare.number("156K"), 156_000, "compact number")
+        equal(ShareCompare.number("0.21 s"), 0.21, "seconds")
+        equal(ShareCompare.number("2 h 10 min"), 7800, "hours and minutes")
+        equal(ShareCompare.number("99%"), 99, "percent")
+        expect(ShareCompare.number("a 30B model") == nil, "words are not numbers")
+        equal(ShareCompare.difference(id: "writeSpeed", mine: 38, theirs: 61, percent: false).0, "1.6× slower", "slower writer")
+        equal(ShareCompare.difference(id: "firstToken", mine: 0.09, theirs: 0.18, percent: false).0, "2× faster", "less wait is faster")
+        equal(ShareCompare.difference(id: "tokens", mine: 100, theirs: 102, percent: false).0, "about the same", "within 5%")
+        equal(ShareCompare.difference(id: "cached", mine: 99, theirs: 87, percent: true).0, "12 points higher", "percent in points")
+        var friendCard = standardCard
+        friendCard.headline?.value = "38"
+        friendCard.chips = ["M3 Ultra", "oMLX", "Recipe standard-v1"]
+        friendCard.subject = "gemma-3-27b"
+        let side = ShareCompare.compare(mine: standardCard, theirs: friendCard)
+        expect(side.comparable, "same recipe: comparable")
+        equal(side.rows.first?.difference, "1.6× faster", "your writing speed against theirs")
+        equal(side.theirs, "Card · M3 Ultra · oMLX", "their side by its chips")
+        expect(side.notes.contains { $0.hasPrefix("Different models") }, "different models said")
+        var otherRecipe = friendCard
+        otherRecipe.chips = ["M3 Ultra"]
+        expect(!ShareCompare.compare(mine: standardCard, theirs: otherRecipe).comparable, "no recipe: not comparable")
+        equal(ShareCompare.compare(mine: nil, theirs: friendCard).rows.first?.mine, "—", "nothing of yours yet")
+        let friendJSON = try! JSONEncoder().encode(friendCard)
+        let friendPNG = SharePNG.embed(png, card: friendJSON)
+        equal(try? ShareReader.card(from: friendPNG).get().subject, "gemma-3-27b", "card read from a picture")
+        let page = Data(("<html><head><script type=\"application/json\" id=\"tokenmeter-share\">" + String(decoding: friendJSON, as: UTF8.self)
+                         + "</script></head><body></body></html>").utf8)
+        equal(try? ShareReader.card(from: page).get().subject, "gemma-3-27b", "card read from a page")
+        expect((try? ShareReader.card(from: png).get()) == nil, "a plain picture has no card")
+        var flood = friendCard
+        flood.subject = String(repeating: "x", count: 5000)
+        flood.lines = Array(repeating: "line", count: 100)
+        let trimmed = try? ShareReader.card(from: SharePNG.embed(png, card: try! JSONEncoder().encode(flood))).get()
+        expect((trimmed?.subject.count ?? 0) <= ShareReader.longestText && (trimmed?.lines.count ?? 99) <= 8, "a hand-made card is cut short")
+        expect(ShareReader.card(from: SharePNG.embed(png, card: Data(#"{"kind":"selfie"}"#.utf8))) == .failure(.unreadable), "not a card")
+
+        // The picture carries its card, and a friend's Tokenmeter reads it back.
         let withCard = SharePNG.embed(png, card: Data(#"{"subject":"M3 Ultra · 97°"}"#.utf8))
         expect(withCard.count > png.count && withCard.starts(with: png.prefix(33)), "chunk after the header")
         let readBack = SharePNG.card(in: withCard).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
