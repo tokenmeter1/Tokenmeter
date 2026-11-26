@@ -112,6 +112,18 @@ extension Tests {
                    "Linux/kde/app/AppVersion.js says StatusReport.releaseVersion")
         }
 
+        // J's folder on Linux 0.8.75: the Mac package of 0.8.75 is for the Macs still on 0.8.53.
+        let jFolder = ["Tokenmeter-0.8.75.dmg", "tokenmeter-service-0.8.53-macos-arm64.tar.gz", "tokenmeter-service-0.8.75-macos-arm64.tar.gz",
+                      "tokenmeter-service-0.8.75-macos-arm64.tar.gz.sha256", "tokenmeter-service-0.8.53-linux-x86_64.tar.gz"]
+        let macs = [(name: "jacquess-Mac-Mini", version: "0.8.53"), (name: "jacquess-Mac-Studio", version: "0.8.53")]
+        let others = Updates.forOthers(current: "0.8.75", platform: "linux-x86_64", folder: "~/.tokenmeter/updates", folderFiles: jFolder, members: macs)
+        equal(others?.behind ?? [], ["jacquess-Mac-Mini", "jacquess-Mac-Studio"], "the Macs behind the Mac package here are told to look")
+        expect(others?.text.contains("0.8.75 for macos-arm64") == true && others?.text.contains("Update the Others") == true, "and Check Now says so")
+        expect(Updates.forOthers(current: "0.8.75", platform: "linux-x86_64", folder: "f", folderFiles: jFolder,
+                                 members: [(name: "mini", version: "0.8.75")]) == nil, "nobody behind: nothing to say")
+        expect(Updates.forOthers(current: "0.8.75", platform: "linux-x86_64", folder: "f", folderFiles: ["tokenmeter-service-0.8.75-linux-x86_64.tar.gz"],
+                                 members: macs) == nil, "only this machine's own packages: nothing for the others")
+
         let sync = try? JSONDecoder().decode(MeshSync.self, from: Data(#"{"members": [], "requests": [], "reach": {}}"#.utf8))
         expect(sync != nil && sync?.settings == nil, "the lists of a Tokenmeter from before updates still read")
     }

@@ -469,8 +469,20 @@ final class UpdateStore {
             // "Check Now" that found nothing says so, and where it looked; a look of its own or one a member asked
             // for stays quiet.
             if !auto, !install, first == nil, problem.isEmpty {
-                problem = Updates.nothingFound(current: StatusReport.appVersion, platform: platform, folder: MeshInstall.updatesFolderText,
-                                               folderFiles: folderFiles, asked: asked, answered: answered, release: release)
+                // Packages here for the other machines (a Mac's, kept on a Linux machine) are theirs to take: the
+                // members behind are told to look, and each asks this machine for its own platform's package.
+                let members = mesh.others.map { member -> (name: String, version: String) in
+                    let said = notes[member.id]?.version ?? member.version
+                    return (member.name, MacService.newer(said, than: member.version) ? said : member.version)
+                }
+                if let folderFiles, let others = Updates.forOthers(current: StatusReport.appVersion, platform: platform, folder: MeshInstall.updatesFolderText,
+                                                                   folderFiles: folderFiles, members: members) {
+                    problem = others.text
+                    await tell(version: StatusReport.appVersion, install: false)
+                } else {
+                    problem = Updates.nothingFound(current: StatusReport.appVersion, platform: platform, folder: MeshInstall.updatesFolderText,
+                                                   folderFiles: folderFiles, asked: asked, answered: answered, release: release)
+                }
             }
             return
         }
