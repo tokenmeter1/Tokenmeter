@@ -778,12 +778,49 @@ final class TuningLab: ObservableObject {
 
     /// The machine a server runs on, when it is a connected machine (nil: this one, or unknown).
     static func peer(for host: String) -> FleetStore.Peer? {
-        let host = host.lowercased()
-        return FleetStore.shared.peers.first { peer in
-            let address = FleetStore.url(for: peer.address)?.host?.lowercased()
-            let name = peer.report?.host.lowercased()
-            return address == host || name == host || name.map { $0 + ".local" } == host
+        let host = bare(host)
+        let peers = FleetStore.shared.peers
+        if let found = peers.first(where: { peer in
+            FleetStore.url(for: peer.address)?.host.map(bare) == host || peer.report.map { names(host, $0.host) } == true
+        }) { return found }
+        // A member of the mesh answers on several addresses (Ethernet, Wi-Fi, Tailscale) and is read at one of
+        // them: a server added at another, or reported at its own network address, is still on that machine.
+        let mesh = MeshStore.shared
+        for member in mesh.others {
+            let hosts = member.addresses.compactMap { FleetStore.url(for: $0)?.host.map(bare) }
+            guard hosts.contains(host) || names(host, member.name) else { continue }
+            if let found = peers.first(where: { peer in
+                mesh.member(at: peer.address)?.id == member.id || member.addresses.contains { MeshLogic.same($0, peer.address) }
+            }) { return found }
         }
+        return nil
+    }
+
+    /// The machine a server runs on: the one that reported it, else the one its address names.
+    static func peer(of server: ServerSnapshot) -> FleetStore.Peer? {
+        if let machine = server.machine, let found = FleetStore.shared.peers.first(where: { $0.address == machine }) { return found }
+        if let found = peer(for: server.host) { return found }
+        // Added here by an address the machine doesn't list (a VPN's): the one machine that reports a server on
+        // that port with the same model loaded.
+        let alike = FleetStore.shared.peers.filter { peer in
+            peer.report?.servers.contains { $0.port == server.port && $0.model == server.model && $0.isUp } == true
+        }
+        return alike.count == 1 ? alike[0] : nil
+    }
+
+    /// "fe80::1" for "[FE80::1]".
+    private static func bare(_ host: String) -> String {
+        host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+    }
+
+    /// Whether `host` names a machine called `name`: "studio", "studio.local", or a longer name such as Tailscale's
+    /// "studio.tail1234.ts.net" that starts with it. An address never does.
+    static func names(_ host: String, _ name: String) -> Bool {
+        let host = bare(host), name = name.lowercased()
+        guard !name.isEmpty, !name.contains(" ") else { return false }
+        if host == name { return true }
+        guard host.contains(where: \.isLetter), !host.contains(":") else { return false }
+        return host.split(separator: ".").first.map(String.init) == name
     }
 
     static func isLocal(_ host: String) -> Bool { OMLX.isLoopback(host) || LocalHost.isThisMac(host) }
@@ -791,7 +828,7 @@ final class TuningLab: ObservableObject {
     /// What could make a run on this server unreliable, right now.
     func checks(_ server: ServerSnapshot) -> [String] {
         if Self.isLocal(server.host) { return LabMath.checks(MachineMonitor.shared.current, server: server) }
-        if let peer = Self.peer(for: server.host) {
+        if let peer = Self.peer(of: server) {
             let name = server.machineName ?? peer.report?.host ?? peer.address
             return LabMath.checks(peer.report?.machine, server: server)
                 + ["The requests go from this machine to \(name) over the network, so every time includes the trip there and back.",
@@ -907,7 +944,7 @@ final class TuningLab: ObservableObject {
     /// The power readings of the machine the server is on.
     private static func samples(for server: ServerSnapshot) -> (samples: [MachineSample], whose: String?) {
         if isLocal(server.host) { return (MachineMonitor.shared.history.recent, "this machine") }
-        if let peer = peer(for: server.host) {
+        if let peer = peer(of: server) {
             return (FleetStore.shared.machineHistories[peer.address]?.recent ?? [], peer.report?.host ?? peer.address)
         }
         return ([], nil)
