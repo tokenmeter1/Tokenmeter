@@ -14,7 +14,8 @@ Rectangle {
     color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, hover.hovered ? 0.14 : 0.07)
     Label { id: label; anchors.centerIn: parent; text: share.text; font.pixelSize: Look.px(11); font.weight: Font.DemiBold; opacity: Look.dim(0.8) }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: share.clicked() }
+    // Takes the press itself, so a row or card it sits on doesn't also take the click.
+    TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: share.clicked() }
     ToolTip.visible: hover.hovered
     ToolTip.text: "Make a picture to share, without names or addresses"
 }

@@ -864,6 +864,105 @@ enum ShareCards {
         return finish(card, options, now: now, names: names)
     }
 
+    // MARK: On Battery
+
+    /// "2 h 10 min", "45 min", "under a minute".
+    static func duration(_ seconds: Double) -> String {
+        let minutes = Int((seconds / 60).rounded(.down))
+        if minutes < 1 { return "under a minute" }
+        if minutes < 60 { return "\(minutes) min" }
+        let rest = minutes % 60
+        return "\(minutes / 60) h" + (rest > 0 ? " \(rest) min" : "")
+    }
+
+    /// One stretch on battery (`BatteryLog`): how long, what was written, what it drew, and the charge it used.
+    /// Machines go by their hardware unless the name is ticked; the day is the stretch's own.
+    static func battery(_ session: BatterySession, live: Bool, hardware chip: String?, machineName: String?, options: ShareOptions,
+                        names: [String]) -> ShareCard {
+        var card = ShareCard(kind: .battery, title: ShareKind.battery.title)
+        let hardware = SharePrivacy.hardware(chip)
+        card.subject = options.shows("machineNames") ? (machineName ?? hardware) : hardware
+        let perWattHour = session.perWattHour
+        let hours = ShareFigure(id: "hours", label: "On battery", value: duration(session.seconds), grade: "timed")
+        if let perWattHour {
+            card.headline = ShareFigure(id: "perWattHour", label: "tokens written per watt-hour", value: grouped(perWattHour), grade: "calculated")
+            card.tiles.append(hours)
+        } else {
+            card.headline = hours
+        }
+        card.tiles.append(ShareFigure(id: "tokens", label: "Tokens written", value: compact(Double(session.output)), grade: "measured"))
+        let used = session.startPercent - session.endPercent
+        card.tiles.append(ShareFigure(id: "charge", label: "Battery used", value: "\(Int(max(0, used).rounded()))%", grade: "measured",
+                                      detail: "\(Int(session.startPercent.rounded()))% → \(Int(session.endPercent.rounded()))%"))
+        if session.metered {
+            card.figures.append(ShareFigure(id: "energy", label: "Energy drawn", value: session.wattHours >= 10 ? grouped(session.wattHours)
+                                            : String(format: "%.1f", session.wattHours), unit: "Wh", grade: "measured"))
+        }
+        card.figures.append(ShareFigure(id: "prompt", label: "Prompt tokens read", value: compact(Double(session.prompt)), grade: "measured"))
+        card.figures.append(ShareFigure(id: "requests", label: "Requests answered", value: grouped(Double(session.requests)), grade: "measured"))
+        let top = session.models.filter { $0.value > 0 }.sorted { $0.value > $1.value || ($0.value == $1.value && $0.key < $1.key) }.prefix(3)
+        if options.shows("models"), !top.isEmpty { card.lines = [top.map { model($0.key, options) }.joined(separator: " · ")] }
+        card.span = live ? "Unplugged now" : "Unplugged"
+        card.footer = session.metered ? "Power from its own meter" : "No power reading"
+        card.fields = [
+            ShareField(id: "machineNames", label: "Machine name", detail: "Off: shown as \(hardware)", on: true),
+            ShareField(id: "perWattHour", label: "Tokens per watt-hour", detail: perWattHour.map { grouped($0) } ?? "needs a power reading", on: true),
+            ShareField(id: "hours", label: "Time on battery", detail: duration(session.seconds), on: true),
+            ShareField(id: "tokens", label: "Tokens written", detail: grouped(Double(session.output)), on: true),
+            ShareField(id: "charge", label: "Battery used", detail: "\(Int(session.startPercent.rounded()))% to \(Int(session.endPercent.rounded()))%", on: true),
+            ShareField(id: "energy", label: "Energy drawn", detail: session.metered ? String(format: "%.1f Wh", session.wattHours) : "not metered", on: true),
+            ShareField(id: "prompt", label: "Prompt tokens read", detail: grouped(Double(session.prompt)), on: true),
+            ShareField(id: "requests", label: "Requests answered", detail: "Off by default", on: true),
+            ShareField(id: "models", label: "Models", detail: "\(top.count)", on: true),
+            ShareField(id: "modelNames", label: "Model names", detail: "Off: by their size", on: true),
+            ShareField(id: "date", label: "Date", detail: "The day only", on: true),
+        ]
+        return finish(card, options, now: session.end, names: names)
+    }
+
+    // MARK: Standard Run
+
+    /// A Tuning Lab run made as Standard Run v1 (`LabRecipe`): the same five tests on anyone's machine, so the
+    /// card says what it is and which recipe, and the figures mean the same thing everywhere.
+    static func standard(_ run: LabRun, hardware chip: String?, machineName: String?, options: ShareOptions, names: [String]) -> ShareCard {
+        var card = ShareCard(kind: .standard, title: ShareKind.standard.title)
+        let hardware = SharePrivacy.hardware(chip)
+        card.subject = model(run.model, options)
+        card.chips = [options.shows("machineNames") ? (machineName ?? hardware) : hardware, run.engine, "Recipe \(LabRecipe.standard)"]
+        func figure(_ test: LabTest, together: Int = 1, _ key: String) -> LabFigure? {
+            run.results.first { $0.test == test && $0.together == together }?.figures.first { $0.key == key }
+        }
+        func value(_ figure: LabFigure) -> String { figure.unit == "s" ? seconds(figure.median) : figure.unit == "%" ? "\(Int(figure.median.rounded()))%" : fixed(figure.median) }
+        func grade(_ figure: LabFigure) -> String { figure.grade.lowercased() }
+        let rows: [(id: String, label: String, figure: LabFigure?)] = [
+            ("writeSpeed", "Writing speed, long reply", figure(.reply, "writeSpeed")),
+            ("firstToken", "First token", figure(.short, "firstToken")),
+            ("readSpeed", "Reading 8K, cold", figure(.cold, "readSpeed")),
+            ("cached", "Prompt cached", figure(.warm, "cached")),
+            ("throughput", "Four at once", figure(.atOnce, together: 4, "throughput")),
+            ("perToken", "Energy per token, long reply", figure(.reply, "perToken")),
+        ]
+        for row in rows {
+            guard let found = row.figure else { continue }
+            let shown = ShareFigure(id: row.id, label: row.label, value: value(found), unit: found.unit == "s" || found.unit == "%" ? "" : found.unit,
+                                    grade: grade(found))
+            if row.id == "writeSpeed" { card.headline = shown } else if row.id == "perToken" { card.figures.append(shown) } else { card.tiles.append(shown) }
+        }
+        if options.shows("noisy"), !run.noisy.isEmpty {
+            card.lines = ["May be off: " + run.noisy.prefix(2).map { SharePrivacy.scrub($0, [:]) }.joined(separator: " ")]
+        }
+        card.span = "One run"
+        card.footer = "Fixed sizes, five repeats"
+        card.fields = [
+            ShareField(id: "machineNames", label: "Machine name", detail: "Off: shown as \(hardware)", on: true),
+            ShareField(id: "modelNames", label: "Model name", detail: "Off: “\(SharePrivacy.modelAlias(run.model))”", on: true),
+        ] + rows.map { ShareField(id: $0.id, label: $0.label, detail: $0.figure.map(value) ?? "not measured", on: true) } + [
+            ShareField(id: "noisy", label: "Why it may be off", detail: run.noisy.isEmpty ? "nothing noted" : "\(run.noisy.count) noted", on: true),
+            ShareField(id: "date", label: "Date", detail: "The day only", on: true),
+        ]
+        return finish(card, options, now: run.started, names: names)
+    }
+
     // MARK: Topology
 
     /// The Topology lens as a card: clients, the Engine Proxy, engines and models, and the lines between them as

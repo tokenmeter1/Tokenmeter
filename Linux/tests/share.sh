@@ -56,12 +56,15 @@ clean "$url/share/card?kind=cloud&range=last7Days" "cloud card"
 clean "$url/share/card?kind=gizmo" "gizmo card"
 clean "$url/share/card?kind=topology" "topology card"
 clean "$url/share/card?kind=performance" "performance card"
-# The Doctor and the Machine Cup answer a card when there is something to show, and say so plainly when not.
-for kind in doctor cup; do
+curl -sf "$url/battery" | field 'isinstance(d["sessions"], list) and d["open"] in (True, False)' | grep -qx True || fail "/battery"
+curl -sf "$url/lab" | field 'all("recipe" not in r or r["recipe"] in (None, "standard-v1") for r in d["runs"])' | grep -qx True || fail "/lab recipes"
+# The Doctor, the Machine Cup, On Battery and Standard Run answer a card when there is something to show, and say so plainly when not.
+for kind in doctor cup battery standard; do
     code=$(curl -s -o "$work/$kind.json" -w '%{http_code}' "$url/share/card?kind=$kind")
     case $code in
         200) clean "$url/share/card?kind=$kind" "$kind card" ;;
-        404) grep -qi -e "found nothing" -e "no machine cup" "$work/$kind.json" || fail "the $kind card's 404 doesn't say why" ;;
+        404) grep -qi -e "found nothing" -e "no machine cup" -e "no time on battery" -e "no standard run" "$work/$kind.json" \
+                 || fail "the $kind card's 404 doesn't say why" ;;
         *) fail "the $kind card answered $code" ;;
     esac
 done

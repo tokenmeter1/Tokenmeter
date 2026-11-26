@@ -50,6 +50,8 @@ Where the buttons are:
 | Performance | the Machine Room's **Share** while the Performance lens shows, now or at the replayed moment (since 0.8.68) | the same | not yet |
 | Why Was It Slow? | **Share** on **Why Is It Slow?** on a machine's page, while it found something (since 0.8.70) | the same, on the machine's page | not yet |
 | Machine Cup | **Share** beside the Machine Cup's score on the Gizmo page (since 0.8.70) | the same | not yet |
+| On Battery | **Share On Battery** beside the ranges on Usage, once the machine has run unplugged (since 0.8.71) | the same | not yet |
+| Standard Run v1 | **Share** on a run in the Tuning Lab made as Standard Run v1 (since 0.8.71) | the same | not yet |
 
 ## What a card can hold
 
@@ -66,10 +68,16 @@ Each card lists its fields with a box. Untick one and it leaves the picture and 
 | Gizmo | the Gizmo page | input today, output today, lifetime tokens, gold today (off by default), what Gizmo says, and Gizmo itself in its outfit |
 | Topology | the Machine Room's Topology lens, the last 24 hours | clients, the Engine Proxy, engines and models, the lines as they were seen (reported, timed or declared). Known apps and agents (Claude Code, Open WebUI, Zed, Codex…) keep their names; a client name you typed yourself is "Client 1" unless you tick **Your own client names**. Machines are "Machine 1", "Machine 2" unless you tick their names. Request counts are off by default; ports never show |
 | Why Was It Slow? | the Doctor's most serious finding on a machine (or the one asked for) | the machine (by its hardware unless you tick its name), the model, what was found, the figures that show it, what to try, the day. Addresses, ports, folders and local host names in the Doctor's words become "a server", "a machine", "a folder" |
+| On Battery | the stretch going on now, else the latest: Tokenmeter keeps each stretch the machine ran unplugged, with the tokens counted and the energy its own power meter read | tokens written per watt-hour, time on battery, tokens written, battery used, energy drawn, prompt tokens read, requests (off by default), the models, the day |
+| Standard Run v1 | a Tuning Lab run made as Standard Run v1 | the model, the hardware, the engine, the recipe, writing speed, first token, reading a cold 8K prompt, the prompt cached, four at once, energy per token, why it may be off, the day |
 | Machine Cup | the Gizmo page's Machine Cup, this week | the score, the machines (by their hardware unless you tick names), each round with its winner ticked, the day |
 | Performance | the Machine Room's Performance lens | one box per panel: output, time to first token, power and tokens per watt-hour on; memory and temperature off by default. Up to six rows a panel. A figure an engine doesn't report says so ("not reported", "none timed"), never zero |
 
 Every figure keeps its grade (measured, timed, averaged, calculated, declared, inferred), and the card's footer names the grades on it.
+
+## Standard Run v1
+
+A Speed card shows how your own traffic ran, which no one else's machine can repeat. **Standard Run v1** in the Tuning Lab is the same test on anyone's machine: the Lab's full test at its fixed sizes (200 and 8,000 prompt tokens, 64 and 512 written), five repeats of each, then two and four requests at once, to the server you pick. Its card says `standard-v1`, so two cards with it can be set side by side. A run where anything was changed (Quick, a longer prompt, sizes from your traffic, more at once) is an ordinary run and has no Standard Run card. It is the only card that sends requests: the Lab's own made-up ones, to one server, when you press it.
 
 ## What a card never holds
 
@@ -104,10 +112,10 @@ curl -s 'http://127.0.0.1:7733/share/card?kind=room&on=machineNames'
 curl -s 'http://127.0.0.1:7733/share/card?kind=speed&range=last7Days'
 ```
 
-- `kind`: `room`, `speed`, `machine`, `server`, `usage`, `cloud`, `gizmo`, `topology`, `performance`, `doctor` or `cup`
+- `kind`: `room`, `speed`, `machine`, `server`, `usage`, `cloud`, `gizmo`, `topology`, `performance`, `doctor`, `cup`, `battery` or `standard`
 - `off`, `on`: field ids to leave out or tick (`machineNames`, `modelNames`, `date`, `power`, `requests`…)
 - `size`: `wide` (1600×900, the default), `square` (1080×1080) or `tall` (1080×1350)
 - `range` for Speed, Usage and the cloud: `all`, `thisMonth`, `last30Days`, `last7Days`, `last3Days`, `today`
-- `machine` for Machine (`here` or a connected machine's address), and for Usage and the cloud (`all`, the default, `here` or an address), `machine` for Why Was It Slow? (`here` or an address) with `finding` for one finding's id, `server` for Inference server, `at` for a replayed Machine Room or Performance moment
+- `machine` for Machine (`here` or a connected machine's address), and for Usage and the cloud (`all`, the default, `here` or an address), `machine` for Why Was It Slow? (`here` or an address) with `finding` for one finding's id, `session` for one stretch on battery (from `GET /battery`), `run` for one Standard Run (from `GET /lab`), `server` for Inference server, `at` for a replayed Machine Room or Performance moment
 
 The answer is `{"card": …, "scene": …}`: `fields` lists every box with what it holds now, `leaks` is empty when the card is clean. A paired [viewer](Mesh.md) may ask too, but can't tick machine names, client names or request counts.

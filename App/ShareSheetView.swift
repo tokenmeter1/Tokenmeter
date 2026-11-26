@@ -271,6 +271,7 @@ private struct ShareSheet: View {
                 card = nil
                 preview = nil
                 note = got == nil ? "Tokenmeter's background service didn't answer, so there is no card to show."
+                    : got?.code == 404 ? String(decoding: got?.body ?? Data(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
                     : "This Tokenmeter can't make that card yet."
                 return
             }

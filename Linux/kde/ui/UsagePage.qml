@@ -28,7 +28,10 @@ Flickable {
     onRangeChanged: Qt.callLater(loadCosts)
     onEngineChanged: Qt.callLater(loadCosts)
     onActiveChanged: { Qt.callLater(loadCosts); Qt.callLater(loadReading) }
-    Component.onCompleted: { Qt.callLater(loadCosts); Qt.callLater(loadReading) }
+    Component.onCompleted: { Qt.callLater(loadCosts); Qt.callLater(loadReading); Qt.callLater(loadBattery) }
+    // This machine's stretches on battery (`GET /battery`), for the On Battery card; none on a machine without one.
+    property var battery: null
+    function loadBattery() { backend.get("/battery", function (answer) { page.battery = answer }) }
     // Prices arrive a moment after they are first asked for, and use grows meanwhile.
     Timer { interval: page.costs && page.costs.loading ? 2000 : 30000; running: page.active; repeat: true; onTriggered: page.loadCosts() }
 
@@ -162,6 +165,11 @@ Flickable {
             Label { text: Usage.span(page.history, page.range); font.pixelSize: Look.px(11); opacity: Look.dim(0.6); rightPadding: 10 }
             // A picture of this range's top tiles, for the machines picked, to post.
             ShareButton { visible: !page.empty && !page.engine; onClicked: backend.share("usage", { range: page.range, machine: backend.machineScope }) }
+            ShareButton {
+                text: "Share On Battery"
+                visible: !page.engine && page.battery !== null && (page.battery.sessions || []).length > 0
+                onClicked: backend.share("battery", {})
+            }
             Item { implicitWidth: 8; visible: !page.empty && !page.engine }
             MachinePicker { backend: page.backend; visible: backend.sharers.length > 0 && !page.engine }
         }
