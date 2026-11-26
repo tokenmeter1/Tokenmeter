@@ -67,6 +67,7 @@ struct GizmoView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text("GIZMO").font(.system(size: TextLook.pt(28), weight: .heavy)).tracking(1)
                     Text(heroDetail(ledger)).font(.sized(.callout)).foregroundStyle(.white.opacity(0.7))
+                    if !DrillMode.shared.active { ShareButton(kind: "gizmo") }
                 }
                 Text("“\(gizmo.state.speech?.text ?? mood.line)”").font(.sized(.title3)).foregroundStyle(.white.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)

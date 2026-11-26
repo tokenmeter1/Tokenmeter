@@ -6,6 +6,6 @@ project_dir=${0:A:h:h}
 mkdir -p "$project_dir/build"
 /usr/bin/xcrun swiftc -swift-version 5 -parse-as-library -Onone -D TESTING \
   -target arm64-apple-macosx14.0 \
-  -framework SwiftUI -framework AppKit -framework Charts -framework IOKit -framework Network \
+  -framework SwiftUI -framework AppKit -framework Charts -framework IOKit -framework Network -framework WebKit \
   "$project_dir"/App/*.swift "$project_dir"/Tests/*.swift -o "$project_dir/build/TokenmeterTests"
 "$project_dir/build/TokenmeterTests"

@@ -73,6 +73,7 @@ struct PerformanceView: View {
                 .help("All Servers puts every server's requests together; pick one to see only how fast it answers.")
             }
             MachinePicker(selection: $machine)
+            ShareButton(kind: "speed", params: ["range": range.rawValue], title: "Share Speed")
         }
     }
 

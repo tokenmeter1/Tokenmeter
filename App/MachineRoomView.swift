@@ -215,6 +215,9 @@ struct MachineRoomView: View {
             Spacer(minLength: 0)
             if lens == "campus" && room == nil { workOrWire }
             lenses
+            if !drill.active {
+                ShareButton(kind: "room", params: replayAt.map { ["at": String(Int($0.timeIntervalSince1970.rounded()))] } ?? [:])
+            }
             Button(motion ? "Motion: on" : "Motion: off") {
                 motion.toggle()
                 Prefs.defaults.set(!motion, forKey: Self.stillKey)

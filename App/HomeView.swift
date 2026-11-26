@@ -595,6 +595,7 @@ private struct ServerTile: View {
             HStack {
                 Text(snapshot.model).font(.sized(.headline)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
+                ShareButton(kind: "server", params: ["server": snapshot.id])
                 Text(snapshot.status.label).font(.sized(.caption).weight(.semibold))
                     .padding(.horizontal, 9).padding(.vertical, 3)
                     .background(Capsule().fill(statusColor.opacity(0.85))).foregroundStyle(Tone.onTone)

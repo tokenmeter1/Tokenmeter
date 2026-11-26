@@ -56,6 +56,7 @@ struct MainWindow: View {
             .scrollContentBackground(.hidden)
             .background(RoomColors.sidebar)
             .engineSheets()
+            .shareSheet()
             .navigationSplitViewColumnWidth(min: 200, ideal: 215, max: 260)
         } detail: {
             VStack(spacing: 0) {
