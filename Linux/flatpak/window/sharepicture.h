@@ -18,6 +18,9 @@ public:
     // is taken), with `card` (the card's JSON, the same fields the picture shows) as a "tokenmeter-share" text
     // chunk. Returns the path, or "" when it couldn't be saved.
     Q_INVOKABLE QString save(const QString &dataUrl, const QString &card, const QString &name) const;
+    // Saves the card's page (ui/ShareCard.js page(): HTML with the picture and the card inside it) in
+    // Pictures/Tokenmeter as `name`. Returns the path, or "" when it couldn't be saved.
+    Q_INVOKABLE QString savePage(const QString &html, const QString &name) const;
     // Puts the picture on the clipboard. Returns whether it could be read.
     Q_INVOKABLE bool copy(const QString &dataUrl) const;
 
@@ -28,6 +31,13 @@ public:
     Q_INVOKABLE void loopFrame(const QString &dataUrl);
     Q_INVOKABLE QString saveLoop(const QString &name, int delay);
     Q_INVOKABLE void loopReset() { m_frames.clear(); }
+
+    // A friend's card to compare (ui/LabPage.qml): the start of a Tokenmeter PNG or page, in base64, which is all
+    // the service reads (its card sits there). pickCard asks for the file and returns "" when nothing was picked;
+    // readCard reads a file dropped on the page, by its file:// URL or path.
+    Q_INVOKABLE QString pickCard() const;
+    Q_INVOKABLE QString readCard(const QString &url) const;
+    static constexpr qint64 cardHead = 262144;
 
     // A looping GIF of the frames (all the same size); only what changes from frame to frame is written.
     static QByteArray gif(const QList<QImage> &frames, int delay);

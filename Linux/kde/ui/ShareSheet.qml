@@ -143,6 +143,12 @@ Popup {
         var action = pending
         pending = ""
         if (!card || leaking) return
+        if (action === "page") {
+            var name = fileName().replace(/\.[a-z0-9]+$/, ".html")
+            var saved = helper ? helper.savePage(ShareCard.page(card, full.toDataURL("image/png")), name) : ""
+            note = saved ? "Saved as " + saved : "The page couldn't be saved."
+            return
+        }
         if (action === "copy") {
             note = helper && helper.copy(full.toDataURL("image/png")) ? "Copied. Paste it into a post." : "The picture couldn't be copied. Save it instead."
             return
@@ -358,6 +364,14 @@ Popup {
                         visible: sheet.helper !== null && sheet.shownFormat === "png"
                         enabled: sheet.card !== null && !sheet.leaking
                         onClicked: sheet.make("copy")
+                    }
+                    Button {
+                        text: "Save Page"
+                        visible: sheet.helper !== null
+                        enabled: sheet.card !== null && !sheet.leaking && !sheet.making
+                        ToolTip.visible: hovered
+                        ToolTip.text: "One HTML file with the picture and its figures as text, to keep or put on a website. Nothing on it loads or runs."
+                        onClicked: sheet.make("page")
                     }
                 }
             }

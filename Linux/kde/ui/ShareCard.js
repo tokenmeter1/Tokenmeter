@@ -429,3 +429,55 @@ function paint(c, answer, scale, clock) {
         text(c, "Nothing measured " + (card.span ? card.span.charAt(0).toLowerCase() + card.span.slice(1) : "") + " yet.", pad, y + 30, C.faint, 15)
     c.restore()
 }
+
+// The card as a page to keep or put on a website: one HTML file with no script and nothing to load, the
+// picture inside it (`png`, a data: URL) and the card's figures as text beside it, for anyone who can't see the
+// picture. The card itself rides in the head as JSON, as in the picture, so a friend's Tokenmeter can read it
+// back (App/ShareCompare.swift). "<" inside the JSON is written \u003c so nothing in it can end the block.
+function escapeHTML(value) {
+    return String(value === undefined || value === null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;")
+}
+
+function page(card, png) {
+    var e = escapeHTML
+    var json = JSON.stringify(card).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026")
+    var title = "Tokenmeter · " + card.title + (card.subject ? ": " + card.subject : "")
+    function figure(f) {
+        return "<div><dt>" + e(f.label) + "</dt><dd>" + e(f.value) + (f.unit ? " " + e(f.unit) : "")
+            + (f.grade ? " <span class=g>" + e(gradeWords[f.grade] || f.grade) + "</span>" : "") + "</dd></div>"
+    }
+    var figures = [card.headline].concat(card.tiles || [], card.figures || []).filter(function (f) { return f })
+    var parts = []
+    parts.push("<!doctype html>\n<html lang=en><head><meta charset=utf-8>")
+    parts.push("<meta name=viewport content=\"width=device-width, initial-scale=1\">")
+    parts.push("<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\">")
+    parts.push("<title>" + e(title) + "</title>")
+    parts.push("<meta name=description content=\"" + e([card.subject].concat(card.chips || []).filter(function (s) { return s }).join(" · ")) + "\">")
+    parts.push("<meta name=generator content=Tokenmeter>")
+    parts.push("<script type=\"application/json\" id=\"tokenmeter-share\">" + json + "</script>")
+    parts.push("<style>body{margin:0;background:#0B1020;color:#E8EDF7;font:16px/1.5 Inter,'Noto Sans',system-ui,sans-serif}"
+               + "main{max-width:880px;margin:0 auto;padding:24px 16px 40px}img{width:100%;height:auto;border-radius:12px;display:block}"
+               + "h1{font-size:20px;margin:22px 0 4px}p{color:#93A0BA;margin:4px 0}dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px 18px;margin:16px 0}"
+               + "dt{color:#93A0BA;font-size:13px}dd{margin:0;font-weight:600}.g{color:#6C7A94;font-weight:400;font-size:12px}"
+               + "table{border-collapse:collapse;margin:12px 0;width:100%}td,th{text-align:left;padding:4px 8px;border-bottom:1px solid #1F2940;font-size:14px}"
+               + "footer{color:#6C7A94;font-size:13px;margin-top:20px}</style></head><body><main>")
+    parts.push("<img src=\"" + e(png) + "\" alt=\"" + e(title) + "\" width=" + (card.width || 1600) + " height=" + (card.height || 900) + ">")
+    parts.push("<h1>" + e(card.title) + (card.subject ? ": " + e(card.subject) : "") + "</h1>")
+    if ((card.chips || []).length) parts.push("<p>" + e(card.chips.join(" · ")) + "</p>")
+    if (figures.length) parts.push("<dl>" + figures.map(figure).join("") + "</dl>")
+    ;(card.lines || []).forEach(function (line) { parts.push("<p>" + e(line) + "</p>") })
+    if (card.table && card.table.rows.length) {
+        parts.push("<table>" + card.table.rows.map(function (row, i) {
+            var cell = i === 0 ? "th" : "td"
+            return "<tr>" + row.map(function (v) { return "<" + cell + ">" + e(v) + "</" + cell + ">" }).join("") + "</tr>"
+        }).join("") + "</table>")
+    }
+    ;(card.panels || []).forEach(function (panel) {
+        parts.push("<p><b>" + e(panel.title) + ":</b> " + e(panel.rows.map(function (r) { return r.label + " " + (r.value || r.note || "") }).join(", ")) + "</p>")
+    })
+    var foot = [card.footer, card.span, card.date].filter(function (s) { return s }).join(" · ")
+    parts.push("<footer>" + e(foot) + (foot ? "<br>" : "") + "Made with Tokenmeter. A picture of one moment: no link back to any machine, nothing on this page loads or runs.</footer>")
+    parts.push("</main></body></html>\n")
+    return parts.join("\n")
+}
