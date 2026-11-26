@@ -1,5 +1,6 @@
 .pragma library
 .import "CampusPainter.js" as Campus
+.import "GizmoFigure.js" as Figure
 
 // A share card (`GET /share/card`, App/Share.swift) painted on a canvas: the KDE app's Share sheet draws its
 // preview and the saved picture with it, and the web viewer the same (scripts/embed-web.sh). The card is laid
@@ -126,18 +127,52 @@ function valueWithMark(c, figure, x, y, size, align) {
     return total
 }
 
-function tiles(c, list, x, y, width, height) {
+// The tiles in rows of at most `perRow` (all in one row when it is left out); returns the height used.
+function tiles(c, list, x, y, width, height, perRow) {
     if (!list || !list.length) return 0
-    var gap = 10, n = list.length, w = (width - gap * (n - 1)) / n
-    for (var i = 0; i < n; i++) {
-        var tx = x + i * (w + gap)
+    var gap = 10, per = Math.min(list.length, perRow || list.length), rowsUsed = Math.ceil(list.length / per)
+    var w = (width - gap * (per - 1)) / per
+    for (var i = 0; i < list.length; i++) {
+        var tx = x + (i % per) * (w + gap), ty = y + Math.floor(i / per) * (height + gap)
+        tile(c, list[i], tx, ty, w, height)
+    }
+    return rowsUsed * height + (rowsUsed - 1) * gap
+}
+
+function tile(c, item, tx, y, w, height) {
+    var list = [item], i = 0
+    {
         c.fillStyle = C.box; rounded(c, tx, y, w, height, 10); c.fill()
         c.strokeStyle = "rgba(255,255,255,0.08)"; c.lineWidth = 1; c.stroke()
         text(c, String(list[i].label).toUpperCase(), tx + 12, y + 20, C.muted, 9.5, "bold", w - 24)
-        valueWithMark(c, list[i], tx + 12, y + 20 + height * 0.42, Math.min(26, height * 0.34))
-        if (list[i].detail) text(c, list[i].detail, tx + 12, y + height - 12, C.faint, 10.5, "normal", w - 24)
+        // A short tile has no room for its detail line under the value.
+        var roomy = height >= 70
+        valueWithMark(c, list[i], tx + 12, roomy ? y + 30 + (height - 48) * 0.5 : y + height - 12, Math.min(26, height * 0.34))
+        if (list[i].detail && roomy) text(c, list[i].detail, tx + 12, y + height - 12, C.faint, 10.5, "normal", w - 24)
     }
-    return height
+}
+
+// Gizmo's card: its tiles on the left, Gizmo itself on the right (below them on a tall card).
+function gizmo(c, answer, W, H, pad, area, clock) {
+    var card = answer.card, wide = W > H * 1.2, y = area.top + 10
+    var figureW = wide ? (W - pad * 2) * 0.34 : 0, colW = W - pad * 2 - figureW - (wide ? 20 : 0)
+    text(c, card.subject, pad, y + 22, C.ink, 22, "bold", colW); y += 32
+    y += chips(c, card.chips, pad, y, colW) + 14
+    var lines = card.lines || []
+    for (var i = 0; i < lines.length; i++) { text(c, lines[i], pad, y + 14, C.muted, 13, "normal", colW); y += 22 }
+    var list = card.tiles || [], tileH = Math.min(96, (area.bottom - y) / (list.length > 2 ? 2.4 : 1.3))
+    y += tiles(c, list, pad, y + 6, colW, tileH, list.length > 2 && colW < 600 ? 2 : list.length) + 16
+    var o = answer.gizmo
+    if (!o) return
+    var size, gx, gy
+    // A hat stands above the head, so Gizmo is drawn a little shorter than the room it has.
+    if (wide) { size = Math.min((area.bottom - area.top) * 0.74, figureW * 0.95); gx = W - pad - figureW / 2; gy = area.bottom - 18 }
+    else { size = Math.min((area.bottom - y) * 0.74, (W - pad * 2) * 0.5); gx = W / 2; gy = area.bottom - 12 }
+    if (size < 40) return
+    var glow = c.createRadialGradient(gx, gy - size * 0.5, 0, gx, gy - size * 0.5, size * 0.75)
+    glow.addColorStop(0, "rgba(150,117,255,0.22)"); glow.addColorStop(1, "rgba(150,117,255,0)")
+    c.fillStyle = glow; c.fillRect(gx - size, gy - size * 1.3, size * 2, size * 1.4)
+    Figure.draw(c, gx, gy, size, { stage: o.stage || 0, mood: o.mood || "content", wear: o.wear || [], clock: clock || 0, still: !clock })
 }
 
 // Label on the left, value and its mark on the right, one line each.
@@ -251,6 +286,7 @@ function paint(c, answer, scale, clock) {
     c.setTransform(scale, 0, 0, scale, 0, 0)
     var area = frame(c, card, W, H, pad)
     if (card.kind === "room") { room(c, card, answer.scene, W, H, pad, area, clock); c.restore(); return }
+    if (card.kind === "gizmo") { gizmo(c, answer, W, H, pad, area, clock); c.restore(); return }
 
     var wide = W > H * 1.2, y = area.top + 10, colW = wide ? (W - pad * 2) * 0.52 : W - pad * 2, rightX = pad + colW + 26
     var rightW = W - pad - rightX
@@ -258,7 +294,9 @@ function paint(c, answer, scale, clock) {
     y += chips(c, card.chips, pad, y, colW) + 12
     if (card.headline) {
         var hx = pad + valueWithMark(c, card.headline, pad, y + 54, 56)
-        text(c, " " + card.headline.label, hx, y + 54, C.muted, 15, "normal", colW - hx)
+        // With nothing in the right column the label may run on across it.
+        var labelEnd = wide && (card.series || (card.panels || []).length || card.table) ? pad + colW : W - pad
+        text(c, " " + card.headline.label, hx, y + 54, C.muted, 15, "normal", labelEnd - hx)
         y += 70
     }
     var lines = card.lines || []
@@ -267,8 +305,12 @@ function paint(c, answer, scale, clock) {
     // What's left: a wide card puts the chart, bars and table on the right; a square or tall one stacks them.
     var bottom = area.bottom
     if (card.tiles && card.tiles.length) {
-        var tileH = Math.min(92, (bottom - y) * 0.45)
-        y += tiles(c, card.tiles, pad, y, wide && (card.series || card.panels.length || card.table) ? colW : W - pad * 2, tileH) + 14
+        var tilesW = wide && (card.series || card.panels.length || card.table) ? colW : W - pad * 2
+        var perRow = Math.max(2, Math.floor(tilesW / 130)), tileRows = Math.ceil(card.tiles.length / perRow)
+        // Room below for the figures' rows, when they go under the tiles.
+        var below = (card.figures || []).length * 24 + 10
+        var tileH = Math.max(50, Math.min(88, (bottom - y - below) / tileRows - 10))
+        y += tiles(c, card.tiles, pad, y, tilesW, tileH, perRow) + 14
     }
     var ry = wide ? area.top + 10 : y
     var sideX = wide ? rightX : pad, sideW = wide ? rightW : W - pad * 2

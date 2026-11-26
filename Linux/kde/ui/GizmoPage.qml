@@ -136,6 +136,8 @@ Flickable {
                     width: parent.width; spacing: 12
                     Label { id: name; text: "GIZMO"; color: "white"; font.pixelSize: Look.px(28); font.weight: Font.Black; font.letterSpacing: 1 }
                     Label { text: page.gizmo ? page.gizmo.heroDetail : ""; color: Qt.rgba(1, 1, 1, 0.7); height: name.height; verticalAlignment: Text.AlignBottom; bottomPadding: 5 }
+                    // A picture of Gizmo's day (input and output today, lifetime), to post.
+                    ShareButton { visible: page.gizmo !== null && page.backend.drill === null; y: (name.height - height) / 2; onClicked: page.backend.share("gizmo", {}) }
                 }
                 Label {
                     width: parent.width; wrapMode: Text.Wrap

@@ -1041,13 +1041,13 @@ pages.usage = {
         if (costs && num(costs.cost) && costs.model) {
             const twins = (costs.twins || []).map((t) => `<div class="row small"><span class="grow ellipsis">${esc(t.local)} <span class="muted">${t.twin ? "as " + esc(t.twin) : "no cloud twin found"}</span></span>
                 <span>$${esc(t.cost.toFixed(2))}${t.estimated ? " <span class=\"muted\">est.</span>" : ""}</span></div>`).join("");
-            cloud = `<h2 style="margin-top:26px">The same tokens from the cloud, last 30 days</h2>
+            cloud = `<h2 class="row" style="margin-top:26px">The same tokens from the cloud, last 30 days<span class="grow"></span>${shareButton("cloud", { range: "last30Days" })}</h2>
                 <div class="card"><div class="figures" style="margin-top:0">
                   ${figure("$" + costs.cost.toFixed(2), `on ${costs.model.name}`, "good")}
                   ${num(costs.twinsCost) ? figure("$" + costs.twinsCost.toFixed(2), "on each model's cloud twin") : ""}
                 </div>${twins ? `<div class="rows" style="margin-top:12px">${twins}</div>` : ""}</div>`;
         }
-        return `<h1 class="row">Usage<span class="grow"></span>${shareButton("speed", { range: "last30Days" }, "Share Speed")}</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
+        return `<h1 class="row">Usage<span class="grow"></span>${shareButton("usage", { range: "last7Days" }, "Share")} ${shareButton("speed", { range: "last30Days" }, "Share Speed")} ${shareButton("gizmo", {}, "Share Gizmo")}</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
             <div class="card"><div class="figures" style="margin-top:0">
               ${figure(tokens(today.output), "Written today")}
               ${figure(tokens(today.prompt), "Read today")}

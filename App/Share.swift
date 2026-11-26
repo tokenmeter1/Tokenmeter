@@ -134,7 +134,7 @@ struct ShareOptions: Equatable {
     var viewer = false
 
     /// The fields off unless the user ticks them.
-    static let offByDefault: Set<String> = ["machineNames", "gizmo", "clientNames", "requestCounts", "requests"]
+    static let offByDefault: Set<String> = ["machineNames", "gizmo", "clientNames", "requestCounts", "requests", "goldToday"]
     /// What a viewer can never tick.
     static let viewerLocked: Set<String> = ["machineNames", "clientNames", "requestCounts"]
 
@@ -594,6 +594,176 @@ enum ShareCards {
         case "today": return "Today"
         default: return "Recently"
         }
+    }
+
+    // MARK: Usage
+
+    /// "yyyy-MM-dd" in the machine's own time zone, the key `/usage` keeps days under.
+    static func dayKey(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    /// The Usage page's top tiles over a range, from `/usage`: tokens, requests, prompt cache, streak and the busiest
+    /// day, with tokens by day and the models that wrote most. Clients are never named.
+    static func usage(_ answer: [String: Any], range rangeID: String, report: [String: Any]?, options: ShareOptions,
+                      now: Date = Date(), names: [String]) -> ShareCard {
+        let range = UsageRange(rawValue: rangeID) ?? .last30Days
+        let days = answer["days"] as? [String: [String: Any]] ?? [:]
+        let from = range.start(now: now).map(dayKey)
+        let kept = days.filter { from == nil || $0.key >= from! }
+        func value(_ day: [String: Any], _ key: String) -> Double { number(day[key]) ?? 0 }
+        func total(_ day: [String: Any]) -> Double { value(day, "prompt") + value(day, "output") }
+        let prompt = kept.values.reduce(0) { $0 + value($1, "prompt") }
+        let output = kept.values.reduce(0) { $0 + value($1, "output") }
+        let cached = kept.values.reduce(0) { $0 + value($1, "cached") }
+        let requests = kept.values.reduce(0) { $0 + value($1, "requests") }
+        let busiest = kept.filter { total($0.value) > 0 }.max { total($0.value) < total($1.value) }
+        // The longest run of days with use, over every day kept.
+        let used = days.filter { total($0.value) > 0 }.keys.sorted()
+        var longest = 0, run = 0, previous: Date?
+        let calendar = Calendar.current
+        let parse = DateFormatter()
+        parse.locale = Locale(identifier: "en_US_POSIX")
+        parse.dateFormat = "yyyy-MM-dd"
+        for key in used {
+            guard let date = parse.date(from: key) else { continue }
+            run = previous.flatMap { calendar.dateComponents([.day], from: $0, to: date).day } == 1 ? run + 1 : 1
+            longest = max(longest, run)
+            previous = date
+        }
+        let streak = Int(number(answer["streak"]) ?? 0)
+
+        var card = ShareCard(kind: .usage, title: ShareKind.usage.title)
+        card.subject = "Local AI usage"
+        card.chips = [scopeChip(report)]
+        card.tiles = [
+            ShareFigure(id: "tokens", label: "Tokens", value: compact(prompt + output), grade: "measured",
+                        detail: "\(compact(output)) written"),
+            ShareFigure(id: "usageRequests", label: "Requests", value: grouped(requests), grade: "measured"),
+            ShareFigure(id: "cache", label: "Prompt cache", value: prompt > 0 ? "\(Int((cached / prompt * 100).rounded()))%" : "–",
+                        grade: "calculated", detail: "\(compact(cached)) from cache"),
+            ShareFigure(id: "streak", label: "Streak", value: "\(streak) \(streak == 1 ? "day" : "days")",
+                        detail: "longest \(longest) \(longest == 1 ? "day" : "days")"),
+        ]
+        if let busiest {
+            let shown = parse.date(from: busiest.key).map(day) ?? busiest.key
+            card.tiles.append(ShareFigure(id: "busiest", label: "Busiest day", value: compact(total(busiest.value)),
+                                          detail: options.shows("date") ? shown : "tokens in one day"))
+        }
+        // Tokens by day, oldest first; at most the last 60 days so the bars stay readable.
+        let keys = kept.keys.sorted().suffix(60)
+        if keys.count >= 2 {
+            let points = keys.map { total(kept[$0] ?? [:]) }
+            card.series = ShareSeries(label: "Tokens by day", style: "bars", points: points,
+                                      highlight: busiest.flatMap { keys.firstIndex(of: $0.key).map { $0 - keys.startIndex } })
+        }
+        var models: [String: Double] = [:]
+        for day in kept.values {
+            for (name, count) in day["models"] as? [String: Any] ?? [:] { models[name, default: 0] += number(count) ?? 0 }
+        }
+        let top = models.filter { $0.value > 0 }.sorted { $0.value > $1.value }.prefix(4)
+        if !top.isEmpty {
+            card.table = ShareTable(columns: ["Model", "Tokens"], rows: top.map { [model($0.key, options), compact($0.value)] })
+        }
+        card.span = spanText(range.rawValue)
+        card.footer = card.span
+        card.fields = [
+            ShareField(id: "tokens", label: "Tokens", detail: compact(prompt + output), on: true),
+            ShareField(id: "usageRequests", label: "Requests", detail: grouped(requests), on: true),
+            ShareField(id: "cache", label: "Prompt cache", detail: card.tiles.first { $0.id == "cache" }?.value ?? "", on: true),
+            ShareField(id: "streak", label: "Streak", detail: "\(streak) now, \(longest) longest", on: true),
+            ShareField(id: "busiest", label: "Busiest day", detail: busiest.map { compact(total($0.value)) } ?? "none yet", on: true),
+            ShareField(id: "chart", label: "Tokens by day chart", detail: "\(keys.count) days", on: true),
+            ShareField(id: "table", label: "Top models", detail: "\(top.count)", on: true),
+            ShareField(id: "modelNames", label: "Model names", detail: top.first.map { "Off: “\(SharePrivacy.modelAlias($0.key))”" } ?? "", on: true),
+            ShareField(id: "date", label: "Date", detail: "The day only", on: true),
+        ]
+        return finish(card, options, now: now, names: names)
+    }
+
+    /// The machine a count is from, by its hardware, or "Every machine" for the whole mesh's.
+    static func scopeChip(_ report: [String: Any]?) -> String {
+        report.map { SharePrivacy.hardware($0["chip"] as? String) } ?? "Every machine"
+    }
+
+    // MARK: Cloud
+
+    /// What the same tokens would have cost from the cloud, from `/costs?range=`: on a cloud API (the model picked on
+    /// the Usage page) and each local model on its cloud twin ("Your Models in the Cloud").
+    static func cloud(_ costs: [String: Any], range rangeID: String, report: [String: Any]?, options: ShareOptions,
+                      now: Date = Date(), names: [String]) -> ShareCard {
+        var card = ShareCard(kind: .cloud, title: ShareKind.cloud.title)
+        let cloudModel = (costs["model"] as? [String: Any]).flatMap { string($0["name"]) } ?? "a cloud model"
+        func dollars(_ value: Double) -> String { value >= 1000 ? "$" + grouped(value) : String(format: "$%.2f", value) }
+        card.subject = "Run locally"
+        card.chips = [scopeChip(report)]
+        if let cost = number(costs["cost"]) {
+            card.headline = ShareFigure(id: "api", label: "on \(cloudModel)", value: dollars(cost), grade: "calculated")
+            card.lines = ["What these tokens would have cost on a cloud API"]
+        }
+        // Only the models that have a cloud twin; the rest have nothing to compare with.
+        let twins = (costs["twins"] as? [[String: Any]] ?? []).filter { string($0["twin"]) != nil }
+        if let twinsCost = number(costs["twinsCost"]), !twins.isEmpty {
+            card.figures.append(ShareFigure(id: "twins", label: "Your models in the cloud", value: dollars(twinsCost), grade: "calculated",
+                                            detail: "each model on its cloud twin"))
+            card.table = ShareTable(columns: ["Your model", "Cloud twin", "Cost"], rows: twins.prefix(5).map { twin in
+                let local = string(twin["local"]) ?? ""
+                let estimated = (twin["estimated"] as? Bool) == true ? " est." : ""
+                return [model(local, options), string(twin["twin"]) ?? "",
+                        number(twin["cost"]).map { dollars($0) + estimated } ?? "–"]
+            })
+        }
+        card.span = spanText(rangeID)
+        card.footer = "Prices from OpenRouter"
+        card.fields = [
+            ShareField(id: "api", label: "On a cloud API", detail: card.headline.map { "\($0.value) on \(cloudModel)" } ?? "not worked out yet", on: true),
+            ShareField(id: "twins", label: "Your models in the cloud", detail: card.figures.first?.value ?? "no twins", on: true),
+            ShareField(id: "table", label: "Model by model", detail: "\(min(twins.count, 5)) models", on: true),
+            ShareField(id: "modelNames", label: "Your model names", detail: twins.first.flatMap { string($0["local"]) }
+                .map { "Off: “\(SharePrivacy.modelAlias($0))”" } ?? "", on: true),
+            ShareField(id: "date", label: "Date", detail: "The day only", on: true),
+        ]
+        return finish(card, options, now: now, names: names)
+    }
+
+    // MARK: Gizmo
+
+    /// Gizmo's day, from `/gizmo`: input and output today, lifetime tokens, its stage and outfit (drawn beside them).
+    static func gizmo(_ answer: [String: Any], options: ShareOptions, now: Date = Date(), names: [String]) -> ShareCard {
+        var card = ShareCard(kind: .gizmo, title: ShareKind.gizmo.title)
+        let tiles = answer["tiles"] as? [[String: Any]] ?? []
+        func tile(_ title: String) -> [String: Any]? { tiles.first { ($0["title"] as? String) == title } }
+        let ids = [("INPUT TODAY", "inputToday", "Input today"), ("OUTPUT TODAY", "outputToday", "Output today"),
+                   ("GOLD TODAY", "goldToday", "Gold today"), ("LIFETIME", "lifetime", "Lifetime")]
+        for (title, id, label) in ids {
+            guard let found = tile(title), let value = string(found["value"]) else { continue }
+            card.tiles.append(ShareFigure(id: id, label: label, value: value, grade: id == "goldToday" ? nil : "measured",
+                                          detail: string(found["detail"]) ?? ""))
+        }
+        card.subject = "Gizmo"
+        card.chips = [string(answer["heroDetail"]).map { $0.replacingOccurrences(of: " · Gizmo", with: "") } ?? "",
+                      string(answer["streakTitle"]) ?? ""].filter { !$0.isEmpty && !$0.hasPrefix("0-day") }
+        if options.shows("speech"), let speech = string(answer["speech"]) { card.lines = ["“\(speech)”"] }
+        card.span = "Today"
+        card.footer = string(answer["stars"]) ?? ""
+        card.fields = [
+            ShareField(id: "inputToday", label: "Input today", detail: string(tile("INPUT TODAY")?["value"]) ?? "", on: true),
+            ShareField(id: "outputToday", label: "Output today", detail: string(tile("OUTPUT TODAY")?["value"]) ?? "", on: true),
+            ShareField(id: "lifetime", label: "Lifetime", detail: string(tile("LIFETIME")?["value"]) ?? "", on: true),
+            ShareField(id: "goldToday", label: "Gold today", detail: string(tile("GOLD TODAY")?["value"]) ?? "", on: true),
+            ShareField(id: "speech", label: "What Gizmo says", detail: "", on: true),
+            ShareField(id: "date", label: "Date", detail: "The day only", on: true),
+        ]
+        return finish(card, options, now: now, names: names)
+    }
+
+    /// What the picture needs to draw Gizmo: its stage, mood and outfit. Nothing else from the Gizmo page.
+    static func gizmoFigure(_ answer: [String: Any]) -> [String: Any] {
+        ["stage": number(answer["stage"]) ?? 0, "mood": string(answer["mood"]) ?? "content",
+         "wear": answer["wearing"] as? [String] ?? []]
     }
 
     // MARK: Machine Room

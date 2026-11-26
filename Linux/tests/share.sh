@@ -51,6 +51,10 @@ clean "$url/share/card?kind=machine" "machine card"
 clean "$url/share/card?kind=server&server=$server" "server card"
 clean "$url/share/card?kind=room" "room card"
 clean "$url/share/card?kind=speed&range=all" "speed card"
+clean "$url/share/card?kind=usage&range=all" "usage card"
+clean "$url/share/card?kind=cloud&range=last7Days" "cloud card"
+clean "$url/share/card?kind=gizmo" "gizmo card"
+curl -sf "$url/share/card?kind=gizmo" | field '"stage" in d["gizmo"] and len(d["gizmo"]) == 3' | grep -qx True || fail "the gizmo card's figure"
 curl -sf "$url/share/card?kind=room" | field '"plots" in d["scene"] and "couriers" not in d["scene"]' | grep -qx True \
     || fail "the room card's scene"
 curl -sf "$url/share/card?kind=server&server=$server" | field 'd["card"]["chips"][0].startswith("llama.cpp")' | grep -qx True \
