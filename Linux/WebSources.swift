@@ -1663,6 +1663,13 @@ pages.usage = {
 // price (calculated), the last 24 hours on the machine the dashboard reads. The two are never added together.
 function spendCard(spend) {
     if (!spend || !(spend.rows || []).length) return "";
+    // What the cost rules found, each spike with the factors that multiply to it.
+    const notices = (spend.notices || []).map((n) => `<div class="card finding ${n.severity === "critical" ? "s3" : ""}" style="margin-top:10px">
+        <div class="row"><span class="name grow">${esc(n.title)}</span><span class="sev tone-${n.severity === "critical" ? "bad" : "warn"}">${n.severity === "critical" ? "Critical" : "Warning"}</span></div>
+        <div class="small" style="margin-top:4px">${esc(n.text)}</div>
+        ${(n.factors || []).length ? `<div class="figures">${n.factors.map((f) => figure(f.factor.toFixed(1) + "×", f.name)).join("")}</div>` : ""}
+        ${(n.details || []).length || n.who ? `<div class="muted small" style="margin-top:6px">${esc((n.details || []).concat(n.who ? [n.who] : []).join("; "))}</div>` : ""}
+      </div>`).join("");
     const money = (v) => num(v) ? "$" + (v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(2)) : "–";
     const rows = spend.rows.slice(0, 12).map((r) => `<div class="row small">
         <span class="grow ellipsis">${esc(r.name)}${r.key && r.key !== r.name ? ` <span class="muted">${esc(r.key)}</span>` : ""}
@@ -1673,7 +1680,7 @@ function spendCard(spend) {
         <div class="card" data-figure="usage.spend"><div class="figures" style="margin-top:0">
           ${figure(money(spend.spent), "Spent, reported")}
           ${figure(money(spend.wouldCost), "Would cost, calculated", "info")}
-        </div><div class="rows" style="margin-top:12px">${rows}</div>
+        </div>${notices}<div class="rows" style="margin-top:12px">${rows}</div>
         <p class="muted small" style="margin:8px 0 0">${esc(spend.priced || "")} Spent is what an engine such as LiteLLM reported; would cost is the same tokens at the cloud twin's price.</p></div>`;
 }
 

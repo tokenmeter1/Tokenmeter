@@ -48,7 +48,7 @@ enum MCP {
                  required: ["event"], readOnly: false),
             tool("tool_stats", "Tools this week: success, p90, retries, tokens back.",
                  ["tool": ["type": "string", "description": "Part of a tool's name"]]),
-            tool("insights", "What Tokenmeter noticed: drifts from normal, targets, forecasts, changes, with evidence.",
+            tool("insights", "What Tokenmeter noticed: drifts from normal, targets, spend, forecasts, changes.",
                  ["server": server]),
         ]
     }
@@ -209,10 +209,24 @@ enum MCP {
             let changes = InsightStore.shared.changes.filter { now.timeIntervalSince($0.time) <= 86_400 }
             // Targets with their budgets follow, when any are set.
             let targets = TargetStore.shared.targets.isEmpty ? "" : "\n\nTargets:\n" + targetsText(server: server)
-            return (insightsText(report, changes: changes, server: server, now: now) + targets, false)
+            // Then what each key spent and would cost today, when anything was used.
+            let spend = SpendAnswer(span: 24, by: "key", now: now)
+            let keys = spend.rows.isEmpty || !server.isEmpty ? "" : "\n\nSpend by key, last 24 hours:\n" + spendText(spend)
+            return (insightsText(report, changes: changes, server: server, now: now) + targets + keys, false)
         default:
             return nil
         }
+    }
+
+    /// The cost ledger's keys for an agent: Spent (reported) and Would Cost (calculated) apart, the top 8.
+    static func spendText(_ spend: SpendAnswer) -> String {
+        spend.rows.prefix(8).map { row in
+            var line = "- \(row.name)\(row.key.map { $0 == row.name ? "" : " (\($0))" } ?? ""): \(row.requests) requests"
+            if let spent = row.spent { line += ", spent \(dollars(spent)) (reported)" }
+            if let would = row.wouldCost { line += ", would cost \(dollars(would)) in the cloud (calculated)" }
+            if !row.with.isEmpty { line += " on " + row.with.prefix(3).joined(separator: ", ") }
+            return line
+        }.joined(separator: "\n")
     }
 
     /// The targets here and how each stands, for an agent.

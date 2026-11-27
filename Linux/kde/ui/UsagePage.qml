@@ -39,6 +39,13 @@ Flickable {
     }
     onSpendByChanged: loadSpend()
     function nameKey(key, name) { backend.send("POST", "/spend", { action: "name", key: key, name: name }, function () { page.loadSpend() }) }
+    property string spendProblem: ""
+    function changeSpend(change) {
+        backend.send("POST", "/spend", change, function (error, answer) {
+            page.spendProblem = error || ""
+            page.loadSpend()
+        })
+    }
     Timer { interval: 60000; running: page.active && !page.engine; repeat: true; triggeredOnStart: true; onTriggered: page.loadSpend() }
 
     // This machine's stretches on battery (`GET /battery`), for the On Battery card; none on a machine without one.
@@ -455,6 +462,34 @@ Flickable {
                         }
                     }
                 }
+                // What the cost rules found: a spike with the factors that multiply to it, a new key, a cap reached.
+                Repeater {
+                    model: page.spend ? page.spend.notices || [] : []
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: noticeColumn.implicitHeight + 16
+                        radius: 6
+                        color: "transparent"
+                        border.color: modelData.severity === "critical" ? Format.tones(palette.window).red : Format.tones(palette.window).amber
+                        ColumnLayout {
+                            id: noticeColumn
+                            x: 10; y: 8; width: parent.width - 20
+                            spacing: 4
+                            Label { text: modelData.title; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Label { text: modelData.text; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12) }
+                            Label {
+                                visible: (modelData.factors || []).length > 0
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); font.family: "monospace"
+                                text: (modelData.factors || []).map(function (f) { return f.name + " " + f.factor.toFixed(1) + "×" }).join("  ·  ")
+                            }
+                            Label {
+                                visible: text !== ""
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
+                                text: (modelData.details || []).concat(modelData.who ? [modelData.who] : []).join("; ")
+                            }
+                        }
+                    }
+                }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
                     visible: spendCard.rows.length === 0
@@ -489,6 +524,48 @@ Flickable {
                         onClicked: { page.nameKey(keyBox.currentText, keyName.text); keyName.text = "" }
                     }
                 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: spendCard.keys.length > 0
+                    spacing: 8
+                    Label { text: "Daily Cap" }
+                    ComboBox {
+                        id: capKey
+                        Layout.preferredWidth: 220
+                        model: spendCard.keys.map(function (r) { return r.key })
+                    }
+                    TextField { id: capDollars; Layout.preferredWidth: 90; placeholderText: "$20"; inputMethodHints: Qt.ImhFormattedNumbersOnly }
+                    Button {
+                        text: "Set Cap"
+                        enabled: page.backend.connected && capKey.currentIndex >= 0 && capDollars.text !== ""
+                        onClicked: { page.changeSpend({ action: "cap", key: capKey.currentText, dollars: parseFloat(capDollars.text.replace("$", "")) || 0 }); capDollars.text = "" }
+                    }
+                    Label {
+                        Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
+                        readonly property var caps: page.spend && page.spend.settings ? page.spend.settings.caps || {} : {}
+                        text: Object.keys(caps).length ? Object.keys(caps).sort().map(function (k) { return k + " " + Format.dollars(caps[k]) }).join(", ") : "No caps. A cap warns at 80% and 100%; it can't stop spending."
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    visible: page.spend !== null && page.spend.settings !== undefined
+                    readonly property var rules: page.spend && page.spend.settings ? page.spend.settings : ({ factor: 3, floor: 1, newKey: 5, alert: true })
+                    Label { text: "A Spike Is" }
+                    ComboBox {
+                        model: ["2×", "3×", "5×"]
+                        currentIndex: Math.max(0, [2, 3, 5].indexOf(parent.rules.factor))
+                        onActivated: page.changeSpend({ action: "rules", factor: [2, 3, 5][currentIndex] })
+                    }
+                    Label { text: "the usual and " + Format.dollars(parent.rules.floor) + " above it, over 10 requests; a new key over " + Format.dollars(parent.rules.newKey) + " in its first hour."; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12) }
+                    Switch {
+                        text: "Alert"
+                        checked: parent.rules.alert !== false
+                        enabled: page.backend.connected
+                        onToggled: page.changeSpend({ action: "rules", alert: checked })
+                    }
+                }
+                Label { visible: page.spendProblem !== ""; text: page.spendProblem; color: Format.tones(palette.window).red; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.5)
                     text: (page.spend ? page.spend.priced + " " : "") + "A key is LiteLLM's alias for it, or a fingerprint of it (the Engine Proxy never keeps the key itself); other requests count under their client's name."

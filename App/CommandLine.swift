@@ -63,6 +63,8 @@ enum CommandLineTool {
       targets remove <id>    targets alert <id> on|off
       spend [--hours 24] [--by key|model]   what each key (or model) spent and would cost in the cloud
       spend name <key> <name>              name a key ("key 3f9a2c1b" is the CI bot); an empty name forgets it
+      spend cap <key> <dollars>            warn at 80% and 100% of a key's dollars a day (0 removes it)
+      spend rules [--factor 2|3|5] [--floor 1] [--new-key 5] [--alert on|off]
       mesh viewer            a code and QR code to pair a phone, tablet or browser that only reads
       mesh remove-viewer <name>   shut a viewer out of every machine of the mesh
 
@@ -747,9 +749,26 @@ enum CommandLineTool {
                 index += 1
             }
         }
-        if plain.first == "name" {
+        var change: [String: Any]?
+        switch plain.first {
+        case "name":
             guard plain.count >= 2 else { return fail("Say tokenmeter spend name \"key 3f9a2c1b\" \"CI bot\".") }
-            let body: [String: Any] = ["action": "name", "key": plain[1], "name": plain.dropFirst(2).joined(separator: " ")]
+            change = ["action": "name", "key": plain[1], "name": plain.dropFirst(2).joined(separator: " ")]
+        case "cap":
+            guard plain.count == 3, let dollars = Double(plain[2].replacingOccurrences(of: "$", with: "")) else {
+                return fail("Say tokenmeter spend cap <key> <dollars a day> (0 removes it).")
+            }
+            change = ["action": "cap", "key": plain[1], "dollars": dollars]
+        case "rules":
+            var body: [String: Any] = ["action": "rules"]
+            if let value = options["factor"].flatMap(Double.init) { body["factor"] = value }
+            if let value = options["floor"].flatMap(Double.init) { body["floor"] = value }
+            if let value = options["new-key"].flatMap(Double.init) { body["newKey"] = value }
+            if let value = options["alert"] { body["alert"] = value == "on" }
+            change = body
+        default: break
+        }
+        if let body = change {
             let (code, data) = send(host: host, port: port, path: "/spend", body: try? JSONSerialization.data(withJSONObject: body))
             guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
             guard code == 200, let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
@@ -758,7 +777,7 @@ enum CommandLineTool {
             print(spendText(answer), terminator: "")
             return 0
         }
-        guard plain.isEmpty else { return fail("Unknown: spend \(plain[0]). Say tokenmeter spend, or spend name <key> <name>.") }
+        guard plain.isEmpty else { return fail("Unknown: spend \(plain[0]). Say tokenmeter spend, spend name, spend cap or spend rules.") }
         let hours = Int(options["hours"] ?? "24") ?? 24
         let by = options["by"] == "model" ? "model" : "key"
         guard let data = fetch(host: host, port: port, path: "/spend?hours=\(hours)&by=\(by)") else {
@@ -787,6 +806,20 @@ enum CommandLineTool {
                          + (with.isEmpty ? "" : "  (\(with))"))
         }
         lines.append("Total: spent \(money(answer["spent"])) (reported by the engines), would cost \(money(answer["wouldCost"])) (calculated).")
+        for notice in answer["notices"] as? [[String: Any]] ?? [] {
+            let severity = notice["severity"] as? String == "critical" ? "CRITICAL" : "Warning"
+            lines.append("\(severity): \(notice["title"] as? String ?? ""). \(notice["text"] as? String ?? "")")
+            let factors = (notice["factors"] as? [[String: Any]] ?? []).map { String(format: "%@ %.1f×", $0["name"] as? String ?? "", $0["factor"] as? Double ?? 0) }
+            if !factors.isEmpty { lines.append("  " + factors.joined(separator: " · ")) }
+            let more = (notice["details"] as? [String] ?? []) + [notice["who"] as? String].compactMap { $0 }
+            if !more.isEmpty { lines.append("  " + more.joined(separator: "; ")) }
+        }
+        if let settings = answer["settings"] as? [String: Any] {
+            let caps = (settings["caps"] as? [String: Double] ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key) \(dollars($0.value)) a day" }
+            lines.append(String(format: "Rules: a spike is %.0f× the usual and %@ above it; a new key over %@ in its first hour", settings["factor"] as? Double ?? 3,
+                                dollars(settings["floor"] as? Double ?? 1), dollars(settings["newKey"] as? Double ?? 5))
+                         + (caps.isEmpty ? "; no caps" : "; caps: " + caps.joined(separator: ", ")) + (settings["alert"] as? Bool == false ? "; not alerting." : "."))
+        }
         if let priced = answer["priced"] as? String { lines.append(priced) }
         for change in answer["priceChanges"] as? [String] ?? [] { lines.append("Price change: " + change) }
         return lines.joined(separator: "\n") + "\n"

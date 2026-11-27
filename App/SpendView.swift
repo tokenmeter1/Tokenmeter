@@ -9,6 +9,8 @@ struct SpendByKeyCard: View {
     @State private var naming = ""
     @State private var name = ""
     @State private var problem: String?
+    @State private var capKey = ""
+    @State private var capDollars = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -27,6 +29,20 @@ struct SpendByKeyCard: View {
                        help: "Money an engine says each request cost: LiteLLM's spend for cloud models behind it.")
                 figure(answer?.wouldCost, "Would cost, calculated", tint: Tone.blue,
                        help: "Your local models' tokens at their cloud twin's price. Nothing was paid; this is what the same work would cost from an API.")
+            }
+            ForEach(answer?.notices ?? []) { notice in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(notice.title).font(.sized(.callout).weight(.semibold))
+                    Text(notice.text).font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
+                    if !notice.factors.isEmpty {
+                        Text(notice.factors.map { String(format: "%@ %.1f×", $0.name, $0.factor) }.joined(separator: "  ·  "))
+                            .font(.sized(.caption).monospaced())
+                    }
+                    let more = notice.details + [notice.who].compactMap { $0 }
+                    if !more.isEmpty { Text(more.joined(separator: "; ")).font(.sized(.caption)).foregroundStyle(.secondary) }
+                }
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(notice.severity == .critical ? Tone.red : Tone.amber, lineWidth: 1))
             }
             let rows = answer?.rows ?? []
             if rows.isEmpty {
@@ -69,6 +85,36 @@ struct SpendByKeyCard: View {
                 }
                 .onAppear { if naming.isEmpty { naming = keys.first ?? "" } }
             }
+            if !keys.isEmpty {
+                HStack(spacing: 8) {
+                    Picker("Daily Cap", selection: $capKey) {
+                        ForEach(keys, id: \.self) { Text($0).tag($0) }
+                    }
+                    .fixedSize()
+                    TextField("$20", text: $capDollars).textFieldStyle(.roundedBorder).frame(width: 80)
+                    Button("Set Cap") {
+                        post(["action": "cap", "key": capKey, "dollars": Double(capDollars.replacingOccurrences(of: "$", with: "")) ?? 0])
+                        capDollars = ""
+                    }
+                    .disabled(capKey.isEmpty || capDollars.isEmpty)
+                    let caps = (answer?.settings?.caps ?? [:]).sorted { $0.key < $1.key }
+                    Text(caps.isEmpty ? "No caps. A cap warns at 80% and 100%; it can't stop spending." : caps.map { "\($0.key) \(dollars($0.value))" }.joined(separator: ", "))
+                        .font(.sized(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .onAppear { if capKey.isEmpty { capKey = keys.first ?? "" } }
+            }
+            if let rules = answer?.settings {
+                HStack(spacing: 8) {
+                    Picker("A Spike Is", selection: Binding(get: { rules.factor }, set: { post(["action": "rules", "factor": $0]) })) {
+                        ForEach(SpendSettings.factors, id: \.self) { Text(String(format: "%.0f×", $0)).tag($0) }
+                    }
+                    .fixedSize()
+                    Text("the usual and \(dollars(rules.floor)) above it, over \(rules.fewest) requests; a new key over \(dollars(rules.newKey)) in its first hour.")
+                        .font(.sized(.caption)).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Toggle("Alert", isOn: Binding(get: { rules.alert }, set: { post(["action": "rules", "alert": $0]) })).toggleStyle(.switch).fixedSize()
+                }
+            }
             if let problem { Text(problem).font(.sized(.caption)).foregroundStyle(Tone.red) }
             Text((answer.map { $0.priced + " " } ?? "")
                  + "A key is LiteLLM's alias for it, or a fingerprint of it (the Engine Proxy never keeps the key itself); other requests count under their client's name."
@@ -94,7 +140,13 @@ struct SpendByKeyCard: View {
     }
 
     private func save() {
-        guard let reply = ServiceLink.request("POST", "/spend", json: ["action": "name", "key": naming, "name": name]) else {
+        post(["action": "name", "key": naming, "name": name])
+        name = ""
+    }
+
+    /// A change passed to the service: a key's name, its cap, or the rules.
+    private func post(_ body: [String: Any]) {
+        guard let reply = ServiceLink.request("POST", "/spend", json: body) else {
             problem = "Tokenmeter's background service didn't answer."
             return
         }
@@ -103,7 +155,6 @@ struct SpendByKeyCard: View {
             return
         }
         problem = nil
-        name = ""
         if !byModel { answer = next }
     }
 
