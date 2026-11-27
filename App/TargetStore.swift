@@ -262,7 +262,7 @@ struct TargetsAnswer: Codable, Equatable {
     var targets: [Row]
     /// This machine's servers (as before the fleet; `machines` has every machine's).
     let servers: [Server]
-    /// This machine first, then the other machines of the fleet; nil from a Tokenmeter before 0.8.92.
+    /// This machine first, then the other machines of the fleet; nil from a Tokenmeter before 0.8.93.
     var machines: [Machine]?
     /// After a change made on several machines at once: what became of it on each.
     var results: [String]?
