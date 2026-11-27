@@ -57,10 +57,11 @@ enum CommandLineTool {
       alerts heartbeat <address|off>   call a monitoring service's address (healthchecks.io …) every 5 minutes
       alerts … --machine <name>   the same for another machine of the mesh (but log)
       alerts copy            use this machine's channels, ntfy topic and rate limit on every machine of the mesh
-      targets                the targets set here (first token, writing speed, whole request, success, up) and how each stands
+      targets                the targets set here and on the mesh (first token, writing speed, whole request, success, up) and how each stands
       targets add <first-token|speed|whole|success|up> [<seconds or tok/s>] --server <host:port> [--model <name>]
                              [--percent 95] [--days 1|7|30]   targets normal <figure> --server … [--model …]
       targets remove <id>    targets alert <id> on|off
+      targets … --machine <name|all>   on another machine of the mesh; all adds on every machine (server '*' = every server)
       spend [--hours 24] [--by key|model]   what each key (or model) spent and would cost in the cloud
       spend name <key> <name>              name a key ("key 3f9a2c1b" is the CI bot); an empty name forgets it
       spend cap <key> <dollars>            warn at 80% and 100% of a key's dollars a day (0 removes it)
@@ -683,7 +684,10 @@ enum CommandLineTool {
         let figures: [String: ServiceTarget.Figure] = ["first-token": .firstToken, "ttft": .firstToken, "speed": .writeSpeed, "tps": .writeSpeed,
                                                        "whole": .wholeRequest, "total": .wholeRequest, "success": .success, "up": .up]
         func post(_ body: [String: Any]) -> Int32 {
-            let (code, data) = send(host: host, port: port, path: "/targets", body: try? JSONSerialization.data(withJSONObject: body))
+            var body = body
+            // --machine: a member of the mesh by name, or "all" (adding only) for this machine and every member.
+            if let machine = options["machine"] { body["machine"] = machine }
+            let (code, data) = send(host: host, port: port, path: "/targets", body: try? JSONSerialization.data(withJSONObject: body), timeout: 45)
             guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
             guard code == 200, let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
                 return fail(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
@@ -704,7 +708,9 @@ enum CommandLineTool {
             guard plain.count >= 2, let figure = figures[plain[1].lowercased()] else {
                 return fail("Say the figure: tokenmeter targets add first-token 2 --server localhost:8080 --model qwen3 (or speed, whole, success, up).")
             }
-            guard let server = options["server"] else { return fail("Say the server: --server localhost:8080 (tokenmeter targets lists the ones seen).") }
+            guard let server = options["server"] ?? (options["machine"]?.lowercased() == "all" ? "*" : nil) else {
+                return fail("Say the server: --server localhost:8080, or --server '*' for every server (tokenmeter targets lists the ones seen).")
+            }
             var body: [String: Any] = ["action": "add", "server": server, "figure": figure.rawValue,
                                        "percent": Double(options["percent"] ?? "") ?? (figure == .up ? 99.5 : figure == .success ? 99 : 95)]
             if let model = options["model"] { body["model"] = model }
@@ -730,6 +736,7 @@ enum CommandLineTool {
             allowed.insert(charactersIn: "-._~:")
             let query = "server=\(server.addingPercentEncoding(withAllowedCharacters: allowed) ?? server)&figure=\(figure.rawValue)"
                 + (options["model"].map { "&model=" + ($0.addingPercentEncoding(withAllowedCharacters: allowed) ?? $0) } ?? "")
+                + (options["machine"].map { "&machine=" + ($0.addingPercentEncoding(withAllowedCharacters: allowed) ?? $0) } ?? "")
             guard let data = fetch(host: host, port: port, path: "/targets/normal?" + query),
                   let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return fail("No answer.") }
             if let value = answer["value"] as? Double { print("\(ServiceTarget.number(value)) \(figure.unit). \(answer["why"] as? String ?? "")") }
@@ -840,7 +847,8 @@ enum CommandLineTool {
         for row in rows {
             let state = (row["status"] as? [String: Any])?["state"] as? String ?? "nothing"
             let mark = ["burningFast": "BURNING FAST", "burningSteadily": "burning", "usedUp": "used up", "ok": "ok", "tooFew": "too few", "nothing": "–"][state] ?? state
-            lines.append("  \(row["id"] as? String ?? "")  \(mark.padding(toLength: 12, withPad: " ", startingAt: 0))  \(row["sentence"] as? String ?? "") (\(row["scope"] as? String ?? ""))"
+            let place = (row["machine"] as? String).map { " on " + $0 } ?? ""
+            lines.append("  \(row["id"] as? String ?? "")  \(mark.padding(toLength: 12, withPad: " ", startingAt: 0))  \(row["sentence"] as? String ?? "") (\(row["scope"] as? String ?? "")\(place))"
                          + (row["alert"] as? Bool == false ? ", no alert" : ""))
             lines.append("      " + (row["text"] as? String ?? ""))
         }
@@ -851,6 +859,14 @@ enum CommandLineTool {
                 return (server["server"] as? String ?? "") + (models.isEmpty ? "" : " (" + models.joined(separator: ", ") + ")")
             }.joined(separator: "; "))
         }
+        // The other machines of the fleet: their servers, or why their targets can't be set from here.
+        for machine in (answer["machines"] as? [[String: Any]] ?? []) where machine["here"] as? Bool != true {
+            let servers = (machine["servers"] as? [[String: Any]] ?? []).compactMap { $0["server"] as? String }
+            var line = "Servers on \(machine["name"] as? String ?? ""): " + (servers.isEmpty ? "none seen" : servers.joined(separator: ", "))
+            if let note = machine["note"] as? String { line += ". " + note }
+            lines.append(line)
+        }
+        for result in answer["results"] as? [String] ?? [] { lines.append(result) }
         return lines.joined(separator: "\n") + "\n"
     }
 

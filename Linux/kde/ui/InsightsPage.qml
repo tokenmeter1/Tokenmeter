@@ -65,6 +65,43 @@ Flickable {
         { id: "success", title: "Successful Requests", unit: "", under: false, percent: 99 },
         { id: "up", title: "Server Answering", unit: "", under: false, percent: 99.5 }
     ]
+    // The Add Target Server menu, as TargetsAnswer.choices has it (App/TargetStore.swift): every server on every
+    // machine, then each machine that can be set with its "All Servers" and its servers.
+    readonly property var targetMachines: targetsAnswer.machines || [{ id: "", name: targetsAnswer.machine || "", here: true, canSet: true, servers: targetsAnswer.servers || [] }]
+    readonly property var targetChoices: {
+        var settable = targetMachines.filter(function (m) { return m.canSet })
+        var alone = settable.length < 2
+        var list = []
+        function models(servers) {
+            var seen = {}
+            servers.forEach(function (s) { (s.models || []).forEach(function (m) { seen[m] = true }) })
+            return Object.keys(seen).sort()
+        }
+        if (!alone) {
+            var all = []
+            settable.forEach(function (m) { all = all.concat(m.servers || []) })
+            list.push({ label: "All Servers on Every Machine", machine: "all", server: "*", models: models(all) })
+        }
+        settable.forEach(function (m) {
+            var suffix = alone ? "" : " on " + m.name
+            var machine = m.here ? "" : m.id
+            list.push({ label: "All Servers" + suffix, machine: machine, server: "*", models: models(m.servers || []) })
+            ;(m.servers || []).forEach(function (s) { list.push({ label: s.server + suffix, machine: machine, server: s.server, models: s.models || [] }) })
+        })
+        return list
+    }
+    // What the other machines say about setting their targets from here.
+    readonly property var targetNotes: targetMachines.filter(function (m) { return !!m.note }).map(function (m) { return m.name + ": " + m.note })
+    function targetCanChange(row) {
+        if (!row.machineID) return true
+        var found = targetMachines.filter(function (m) { return m.id === row.machineID })[0]
+        return !!(found && found.canSet)
+    }
+    function targetChange(row, change) {
+        change.id = row.id
+        if (row.machineID) change.machine = row.machineID
+        changeTarget(change)
+    }
     function loadTargets() { backend.get("/targets", function (answer) { if (answer) page.targetsAnswer = answer }) }
     function changeTarget(change) {
         backend.send("POST", "/targets", change, function (error, answer) {
@@ -371,7 +408,7 @@ Flickable {
                             background: Rectangle { color: "transparent"; radius: 4; border.width: 1; border.color: parent.color }
                         }
                     }
-                    Label { text: modelData.scope + " · over " + modelData.days + " day" + (modelData.days === 1 ? "" : "s"); font.pixelSize: Look.px(12); opacity: Look.dim(0.7) }
+                    Label { text: modelData.scope + (modelData.machine ? " on " + modelData.machine : "") + " · over " + modelData.days + " day" + (modelData.days === 1 ? "" : "s"); font.pixelSize: Look.px(12); opacity: Look.dim(0.7) }
                     // The budget left: a bar that empties as misses spend it.
                     RowLayout {
                         Layout.fillWidth: true
@@ -409,11 +446,11 @@ Flickable {
                         Switch {
                             text: "Alert"
                             checked: modelData.alert !== false
-                            enabled: page.backend.connected
-                            onToggled: page.changeTarget({ action: "update", id: modelData.id, alert: checked })
+                            enabled: page.backend.connected && page.targetCanChange(modelData)
+                            onToggled: page.targetChange(modelData, { action: "update", alert: checked })
                         }
                         Item { Layout.fillWidth: true }
-                        Button { text: "Remove"; flat: true; enabled: page.backend.connected; onClicked: page.changeTarget({ action: "remove", id: modelData.id }) }
+                        Button { text: "Remove"; flat: true; enabled: page.backend.connected && page.targetCanChange(modelData); onClicked: page.targetChange(modelData, { action: "remove" }) }
                     }
                 }
                 readonly property string figureUnit: modelData.figure === "up" ? "min down" : modelData.figure === "writeSpeed" ? "tok/s" : modelData.figure === "success" ? "" : "s"
@@ -429,11 +466,12 @@ Flickable {
             id: addTarget
             Layout.fillWidth: true
             visible: page.tab === "targets"
-            readonly property var servers: page.targetsAnswer.servers || []
+            readonly property var choices: page.targetChoices
+            readonly property var choice: choices[serverBox.currentIndex] || ({})
             readonly property var figure: page.figures[figureBox.currentIndex] || page.figures[0]
             function input() {
-                var server = servers[serverBox.currentIndex] || {}
-                var change = { server: server.server || "", figure: figure.id, percent: parseFloat(percentField.text), days: [1, 7, 30][daysBox.currentIndex] }
+                var change = { server: choice.server || "", figure: figure.id, percent: parseFloat(percentField.text), days: [1, 7, 30][daysBox.currentIndex] }
+                if (choice.machine) change.machine = choice.machine
                 if (figure.id !== "up" && modelBox.currentIndex > 0) change.model = modelBox.currentText
                 if (figure.unit !== "") change.threshold = parseFloat(valueField.text)
                 return change
@@ -448,13 +486,13 @@ Flickable {
                     ComboBox {
                         id: serverBox
                         Layout.fillWidth: true; Layout.preferredWidth: 1
-                        model: addTarget.servers.map(function (s) { return s.server })
+                        model: addTarget.choices.map(function (c) { return c.label })
                     }
                     ComboBox {
                         id: modelBox
                         Layout.fillWidth: true; Layout.preferredWidth: 1
                         enabled: addTarget.figure.id !== "up"
-                        model: ["Every Model"].concat(((addTarget.servers[serverBox.currentIndex] || {}).models || []))
+                        model: ["Every Model"].concat(addTarget.choice.models || [])
                     }
                 }
                 RowLayout {
@@ -485,7 +523,8 @@ Flickable {
                         onClicked: {
                             var change = addTarget.input()
                             page.backend.get("/targets/normal?server=" + encodeURIComponent(change.server) + "&figure=" + change.figure
-                                             + (change.model ? "&model=" + encodeURIComponent(change.model) : ""), function (answer) {
+                                             + (change.model ? "&model=" + encodeURIComponent(change.model) : "")
+                                             + (change.machine ? "&machine=" + encodeURIComponent(change.machine) : ""), function (answer) {
                                 if (!answer) return
                                 if (answer.value !== null && answer.value !== undefined) valueField.text = String(answer.value)
                                 page.targetNormal = answer.why
@@ -515,10 +554,15 @@ Flickable {
                 Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.75); text: page.targetNormal; visible: text !== "" }
                 Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); text: page.targetCheck; visible: text !== "" }
                 Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: page.tones.red; text: page.targetProblem; visible: text !== "" }
+                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); text: (page.targetsAnswer.results || []).join("\n"); visible: text !== "" }
+                Repeater {
+                    model: page.targetNotes
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); text: modelData }
+                }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
-                    visible: serverBox.count === 0
-                    text: "No server has been seen on this machine yet. Targets are set on the machine that serves the model, from its own Tokenmeter or with tokenmeter targets on it."
+                    visible: addTarget.choices.length <= 1
+                    text: "No server has been seen on this machine or the machines of its mesh yet. Targets are judged on the machine that serves the model."
                 }
             }
         }
