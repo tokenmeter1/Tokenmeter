@@ -21,6 +21,9 @@ public:
     // Saves the card's page (ui/ShareCard.js page(): HTML with the picture and the card inside it) in
     // Pictures/Tokenmeter as `name`. Returns the path, or "" when it couldn't be saved.
     Q_INVOKABLE QString savePage(const QString &html, const QString &name) const;
+    // Saves a text file (a standard run's signed .tmbench, ui/StandardRuns.qml) in Pictures/Tokenmeter beside the
+    // cards, as `name`. Returns the path, or "" when it couldn't be saved.
+    Q_INVOKABLE QString saveText(const QString &text, const QString &name) const;
     // Puts the picture on the clipboard. Returns whether it could be read.
     Q_INVOKABLE bool copy(const QString &dataUrl) const;
 

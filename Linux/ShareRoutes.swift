@@ -200,6 +200,15 @@ extension TokenmeterService {
             let shown = status["host"] as? String
             if options.shows("machineNames"), let shown { names.removeAll { $0.caseInsensitiveCompare(shown) == .orderedSame } }
             card = ShareCards.standard(run, hardware: status["chip"] as? String, machineName: shown, options: options, names: names)
+        case .bench:
+            // A kept standard run of this machine's: by id, else the newest.
+            let runs = BenchLab.shared.runs
+            guard let run = runs.first(where: { $0.id == request.value("run") }) ?? runs.last else {
+                return .text("No standard run kept here yet. Start one from Standard Runs in the Tuning Lab.\n", code: 404)
+            }
+            let shown = status["host"] as? String
+            if options.shows("machineNames"), let shown { names.removeAll { $0.caseInsensitiveCompare(shown) == .orderedSame } }
+            card = ShareCards.bench(run, hardware: status["chip"] as? String, machineName: shown, options: options, names: names)
         case .topology:
             let map = topology ?? [:]
             if options.shows("clientNames") {

@@ -191,12 +191,20 @@ enum ShareCompare {
             verdict = comparable ? "Same recipe \(LabRecipe.standard): comparable"
                 : recipe == LabRecipe.standard ? "Run \(LabRecipe.standardTitle) in the Tuning Lab to set yours beside it"
                 : "Not the same recipe: the figures were made differently"
+        } else if theirs.kind == .bench {
+            // A known recipe and the same hash on both: the figures were made the same way.
+            let recipe = recipe(theirs)
+            let known = BenchRecipe.all.contains { recipe == "\($0.id) · \($0.shortHash)" }
+            comparable = known && recipe == mine.flatMap(Self.recipe)
+            verdict = comparable ? "Same recipe \(recipe ?? ""): comparable"
+                : known ? "Run \(recipe ?? "the same recipe") from Standard Runs in the Tuning Lab to set yours beside it"
+                : "Not a recipe this Tokenmeter knows: the figures were made differently"
         } else {
             comparable = false
             verdict = "Same kind of card, different machines and work: a rough comparison only"
         }
         if let mine, mine.kind == theirs.kind, !mine.subject.isEmpty, !theirs.subject.isEmpty,
-           mine.subject.caseInsensitiveCompare(theirs.subject) != .orderedSame, [.standard, .server, .speed].contains(theirs.kind) {
+           mine.subject.caseInsensitiveCompare(theirs.subject) != .orderedSame, [.standard, .bench, .server, .speed].contains(theirs.kind) {
             notes.append("Different models: \(mine.subject) on yours, \(theirs.subject) on the card. The Lab measures speed, not how good the answers are.")
         }
         let ours = mine.map(figures) ?? []

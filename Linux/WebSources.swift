@@ -764,7 +764,7 @@ const pages = {
                   ${doctor ? `<h2 style="margin-top:22px">Why it might be slow</h2>${doctor}` : ""}
                   <h2 style="margin-top:22px">Servers</h2>
                   <div class="grid">${engines || `<p class="empty">No inference server on this machine.</p>`}</div>
-                  ${page.local ? `<a class="small" href="#/workloads">Workload tests ›</a>` : ""}
+                  ${page.local ? `<a class="small" href="#/workloads">Workload tests ›</a> · <a class="small" href="#/bench">Standard runs ›</a>` : ""}
                   ${cards ? `<h2 style="margin-top:22px">Graphics</h2><div class="grid">${cards}</div>` : ""}
                 </div>`;
         },
@@ -1552,6 +1552,83 @@ pages.workloads = {
     },
 };
 
+// Standard runs (`GET /bench`): every run kept on this machine, newest first, and one opened with its figures,
+// the middle half of each, what was held the same and its setup. Read only: runs start in the app or with
+// `tokenmeter bench run`.
+function benchValue(v, unit) {
+    if (!num(v)) return "–";
+    if (unit === "s") return secs(v);
+    if (unit === "tok/s") return (v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US")) + " tok/s";
+    if (unit === "%") return Math.round(v) + "%";
+    if (unit === "J") return (v < 1 ? v.toFixed(3) : v < 10 ? v.toFixed(1) : Math.round(v)) + " J";
+    if (unit === "W") return Math.round(v) + " W";
+    return v.toFixed(1) + " " + unit;
+}
+function benchSlot(r) { return r.test === "atOnce" ? `atOnce-${r.count || 2}` : r.test; }
+function benchFigure(run, slot, key) {
+    const result = (run.results || []).find((r) => benchSlot(r) === slot);
+    return result ? (result.figures || []).find((f) => f.key === key) : null;
+}
+function benchOfficial(run) {
+    return !run.stopped && !run.anyway && !(run.during || []).length && (run.gate || []).every((c) => c.ok)
+        && (run.sizes || []).every((s) => s.fits) && (run.results || []).length > 0 && run.results.every((r) => (r.figures || []).length);
+}
+function benchStamp(official) { return `<span class="pill" style="background:var(${official ? "--green" : "--amber"});color:#0b111e">${official ? "Standard" : "Unofficial"}</span>`; }
+
+pages.bench = {
+    paths: (id) => id ? ["/bench", `/bench/run?id=${encodeURIComponent(id)}`] : ["/bench"],
+    render([state, detail], id) {
+        if (!state) return loading();
+        if (id) return pages.bench.review(state, detail);
+        const progress = state.progress;
+        const going = progress ? `<div class="card finding s2"><div class="name">Running ${esc(progress.recipe)}: ${esc(progress.model)} on ${esc(progress.engine)}</div>
+            <div class="small muted">${esc(progress.phase === "waiting" ? "Waiting for a quiet machine" : progress.step)} · ${progress.done} of ${progress.total}</div></div>` : "";
+        const rows = (state.runs || []).map((run) => {
+            const write = benchFigure(run, "reply", "writeSpeed"), first = benchFigure(run, "short", "firstToken");
+            return `<a class="card" href="#/bench/${encodeURIComponent(run.id)}" data-figure="bench.runs:${esc(run.id)}">
+                <div class="row">${benchStamp(benchOfficial(run))}<span class="name grow ellipsis" style="margin-left:8px">${esc(run.model)}</span><span class="pill">${esc(when(run.started))}</span></div>
+                <div class="muted small">${esc([run.engine, run.recipe + " · " + run.recipeHash.slice(0, 4), run.stopped ? "Stopped part way" : "", run.note || ""].filter(Boolean).join(" · "))}</div>
+                <div class="figures">${first ? `<div class="figure"><div class="v" style="font-size:16px">${esc(benchValue(first.median, first.unit))}</div><div class="t">First token</div></div>` : ""}
+                  ${write ? `<div class="figure"><div class="v" style="font-size:16px">${esc(benchValue(write.median, write.unit))}</div><div class="t">Writing speed</div></div>` : ""}</div></a>`;
+        }).join("");
+        return `<a class="back" href="#/mesh">‹ Mesh</a><h1>Standard Runs</h1>
+            <p class="sub">The same recipe on any machine, so figures can be set side by side. Started in the app's Tuning Lab or with <code>tokenmeter bench run</code>.</p>
+            ${going}<div class="stack" style="margin-top:12px">${rows || `<p class="empty">No standard runs on this machine yet.</p>`}</div>`;
+    },
+    review(state, detail) {
+        const back = `<a class="back" href="#/bench">‹ Standard Runs</a>`;
+        if (!detail || !detail.run) return back + loading();
+        const run = detail.run;
+        const signature = detail.signature === "valid" ? "Signed by this installation" : detail.signature === "changed" ? "Changed since it was signed" : "Not signed";
+        const why = (detail.unofficialBecause || []).map((n) => `<div class="small tone-warn">${esc(n)}</div>`).join("");
+        const results = (run.results || []).map((result) => {
+            const figures = (result.figures || []).map((f) => {
+                const middle = (run.middle || {})[`${benchSlot(result)}.${f.key}`];
+                const span = Math.max(1e-9, f.high - f.low), at = (v) => Math.max(0, Math.min(100, (v - f.low) / span * 100));
+                const bar = `<span style="position:relative;display:inline-block;width:120px;height:10px;vertical-align:middle">
+                    <span style="position:absolute;left:0;right:0;top:4px;height:2px;background:var(--line)"></span>
+                    ${middle && middle.length === 2 ? `<span style="position:absolute;left:${at(middle[0])}%;width:${Math.max(2, at(middle[1]) - at(middle[0]))}%;top:1px;height:8px;border-radius:2px;background:var(--blue);opacity:.7"></span>` : ""}
+                    <span style="position:absolute;left:${at(f.median)}%;top:0;width:2px;height:10px;background:var(--ink)"></span></span>`;
+                return `<div class="row small"><span class="grow">${esc(f.title)}</span><span style="width:96px;text-align:right">${esc(benchValue(f.median, f.unit))}</span>
+                    <span style="width:132px;text-align:right" title="Lowest ${esc(benchValue(f.low, f.unit))}, highest ${esc(benchValue(f.high, f.unit))}">${bar}</span>
+                    <span class="muted" style="width:76px;text-align:right">${f.count} repeats</span></div>`;
+            }).join("");
+            return `<div class="card"><div class="name">${esc(result.title || result.test)}</div>${result.problem ? `<div class="small tone-warn">${esc(result.problem)}</div>` : ""}<div class="rows">${figures}</div></div>`;
+        }).join("");
+        const sizes = (run.sizes || []).map((s) => `<div class="row small"><span class="grow">${s.asked.toLocaleString()}-token prompt</span><span>the model counted ${s.counted.toLocaleString()}${s.fits ? "" : " ⚠"}</span></div>`).join("");
+        const gate = (run.gate || []).map((c) => `<div class="small ${c.ok ? "" : "tone-warn"}">${c.ok ? "✓" : "⚠"} ${esc(c.title)}${c.detail ? ": " + esc(c.detail) : ""}</div>`).join("");
+        const setup = ((run.fingerprint || {}).facts || []).map((f) => `<div class="row small"><span class="grow muted">${esc(f.title)}</span><span>${esc(f.value)}${f.grade === "stated" ? " (stated)" : ""}</span></div>`).join("");
+        return `${back}<h1 class="row">${esc(run.model)}<span class="grow"></span>${shareButton("bench", { run: run.id }, "Export PNG")}</h1>
+            <p class="sub">${benchStamp(detail.official)} ${esc([run.engine, run.recipe + " · " + run.recipeHash.slice(0, 4), when(run.started), signature].join(" · "))}</p>
+            ${why}${run.note ? `<p class="small">${esc(run.note)}</p>` : ""}
+            <div class="stack" style="margin-top:12px">${results}
+              <div class="card"><div class="name">Held the same</div><div class="rows">${sizes}
+                <div class="small">Answers ${run.stop === "enforced" ? "held to their length by the engine" : "asked for; short ones left out"}</div></div></div>
+              ${gate ? `<div class="card"><div class="name">Before it ran</div>${gate}</div>` : ""}
+              <div class="card"><div class="name">Setup</div><div class="rows">${setup}</div></div></div>`;
+    },
+};
+
 // One session: its tasks, where the time went, the tools it ran and what happened along the way.
 pages.session = {
     paths: (id) => [drill.id ? drillPath("/xray/session") : `/xray/session?id=${encodeURIComponent(id)}`],
@@ -2146,6 +2223,7 @@ function route() {
     if (name === "stretch" && rest.length) return { page: "stretch", arg: decodeURIComponent(rest.join("/")) };
     if (name === "compare") return { page: "compare", arg: rest.length ? decodeURIComponent(rest.join("/")) : null };
     if (name === "drill" && rest.length) return { page: "drill", arg: decodeURIComponent(rest.join("/")) };
+    if (name === "bench") return { page: "bench", arg: rest.length ? decodeURIComponent(rest.join("/")) : null };
     return { page: pages[name] ? name : "mesh", arg: null };
 }
 
@@ -2155,7 +2233,7 @@ function show() {
     if (page === "drill") { startDrill(arg); return; }
     // During a drill only its pages open.
     if (drill.id && !drillPages.includes(page)) { location.replace("#/room"); return; }
-    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions", tools: "sessions", live: "monitor", stretch: "room", workloads: "mesh" }[page] || page));
+    for (const link of nav.querySelectorAll("a[data-page]")) link.classList.toggle("on", link.dataset.page === ({ machine: "mesh", session: "sessions", task: "sessions", tools: "sessions", live: "monitor", stretch: "room", workloads: "mesh", bench: "mesh" }[page] || page));
     if (feed) feed.stop();
     gizmo.open(page);
     const spec = pages[page];

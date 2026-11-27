@@ -1,0 +1,797 @@
+{
+    "official": false,
+    "run": {
+        "anyway": true,
+        "during": [],
+        "engine": "llama.cpp",
+        "fingerprint": {
+            "facts": [
+                {
+                    "grade": "read",
+                    "key": "chip",
+                    "title": "Processor",
+                    "value": "Intel(R) Xeon(R) Processor @ 2.30GHz"
+                },
+                {
+                    "grade": "read",
+                    "key": "memory",
+                    "title": "Memory",
+                    "value": "16 GB"
+                },
+                {
+                    "grade": "read",
+                    "key": "os",
+                    "title": "System",
+                    "value": "Ubuntu 24.04.5 LTS"
+                },
+                {
+                    "grade": "read",
+                    "key": "engine",
+                    "title": "Engine",
+                    "value": "llama.cpp"
+                },
+                {
+                    "grade": "read",
+                    "key": "version",
+                    "title": "Engine Version",
+                    "value": "b6123-fake"
+                },
+                {
+                    "grade": "read",
+                    "key": "model",
+                    "title": "Model",
+                    "value": "test-model-q4"
+                },
+                {
+                    "grade": "read",
+                    "key": "weights",
+                    "title": "Weights",
+                    "value": "GGUF"
+                },
+                {
+                    "grade": "read",
+                    "key": "bits",
+                    "title": "Bits per Weight",
+                    "value": "Q4"
+                },
+                {
+                    "grade": "read",
+                    "key": "context",
+                    "title": "Context Size",
+                    "value": "8192"
+                },
+                {
+                    "grade": "read",
+                    "key": "slots",
+                    "title": "Parallel Slots",
+                    "value": "4"
+                }
+            ]
+        },
+        "finished": "2026-11-27T16:24:27Z",
+        "gate": [
+            {
+                "key": "cool",
+                "ok": true,
+                "title": "Not slowing down to cool"
+            },
+            {
+                "key": "memory",
+                "ok": true,
+                "title": "Memory pressure normal"
+            },
+            {
+                "detail": "1% now",
+                "key": "cpu",
+                "ok": true,
+                "title": "Other programs under 15% of the processor"
+            },
+            {
+                "key": "idle",
+                "ok": true,
+                "title": "Server idle"
+            }
+        ],
+        "id": "DC7EEF6D-1394-412E-88D5-4D9AD98A7CBA",
+        "middle": {
+            "atOnce-2.firstToken": [
+                0.0014787912368774414,
+                0.0016824007034301758
+            ],
+            "atOnce-2.throughput": [
+                2510.801671464215,
+                2512.1248503388033
+            ],
+            "atOnce-2.total": [
+                0.20381152629852295,
+                0.2039189338684082
+            ],
+            "atOnce-4.firstToken": [
+                0.0021091103553771973,
+                0.0024124979972839355
+            ],
+            "atOnce-4.throughput": [
+                4986.459593696231,
+                4996.977702489666
+            ],
+            "atOnce-4.total": [
+                0.2049238681793213,
+                0.20535612106323242
+            ],
+            "cold.firstToken": [
+                0.001262664794921875,
+                0.0016124248504638672
+            ],
+            "cold.readSpeed": [
+                5074165.148298472,
+                6479815.53495024
+            ],
+            "reply.total": [
+                0.2020488977432251,
+                0.2021028995513916
+            ],
+            "reply.writeSpeed": [
+                2543.673770110468,
+                2546.811204931805
+            ],
+            "short.firstToken": [
+                0.0013146400451660156,
+                0.0013766288757324219
+            ],
+            "short.writeSpeed": [
+                313.5492855464662,
+                313.96281510208735
+            ],
+            "warm.cached": [
+                0,
+                0
+            ],
+            "warm.firstToken": [
+                0.0013016462326049805,
+                0.0015189647674560547
+            ]
+        },
+        "model": "test-model-q4",
+        "note": "after the driver update",
+        "overNetwork": false,
+        "publicKey": "ddbecfbae1067d5e57b1e84dab8104c6ce2b13215ca59ceffca4afd525615449",
+        "recipe": "core-v2",
+        "recipeHash": "d10b3f1543e5ba144a485bc8c312197f727eb175366974b5a388d922b4f0696b",
+        "results": [
+            {
+                "failures": 0,
+                "figures": [
+                    {
+                        "count": 5,
+                        "grade": "Timed",
+                        "high": 0.0015789270401000977,
+                        "higherIsBetter": false,
+                        "key": "firstToken",
+                        "low": 0.0012630224227905273,
+                        "median": 0.0013631582260131836,
+                        "title": "First Token",
+                        "unit": "s"
+                    },
+                    {
+                        "count": 5,
+                        "grade": "Timed",
+                        "high": 313.9913552938576,
+                        "higherIsBetter": true,
+                        "key": "writeSpeed",
+                        "low": 313.3999752118115,
+                        "median": 313.8675321821502,
+                        "title": "Writing Speed",
+                        "unit": "tok/s"
+                    }
+                ],
+                "samples": [
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0012630224227905273,
+                        "output": 64,
+                        "prompt": 200,
+                        "start": "2026-11-27T16:24:15Z",
+                        "total": 0.2022840976715088
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0013146400451660156,
+                        "output": 64,
+                        "prompt": 200,
+                        "start": "2026-11-27T16:24:15Z",
+                        "total": 0.20197534561157227
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0013766288757324219,
+                        "output": 64,
+                        "prompt": 200,
+                        "start": "2026-11-27T16:24:15Z",
+                        "total": 0.2023019790649414
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0015789270401000977,
+                        "output": 64,
+                        "prompt": 200,
+                        "start": "2026-11-27T16:24:15Z",
+                        "total": 0.20222139358520508
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0013631582260131836,
+                        "output": 64,
+                        "prompt": 200,
+                        "start": "2026-11-27T16:24:16Z",
+                        "total": 0.20208477973937988
+                    }
+                ],
+                "test": "short",
+                "title": "Short Chat"
+            },
+            {
+                "failures": 0,
+                "figures": [
+                    {
+                        "count": 15,
+                        "grade": "Timed",
+                        "high": 0.00216829776763916,
+                        "higherIsBetter": false,
+                        "key": "firstToken",
+                        "low": 0.0012040138244628906,
+                        "median": 0.0014301538467407227,
+                        "title": "First Token",
+                        "unit": "s"
+                    },
+                    {
+                        "count": 15,
+                        "grade": "Timed",
+                        "high": 6794772.48,
+                        "higherIsBetter": true,
+                        "key": "readSpeed",
+                        "low": 3773005.7753587333,
+                        "median": 5720363.594898725,
+                        "title": "Reading Speed",
+                        "unit": "tok/s"
+                    }
+                ],
+                "samples": [
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0014301538467407227,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:16Z",
+                        "total": 0.20209252834320068
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0019713640213012695,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:16Z",
+                        "total": 0.2027144432067871
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0013091564178466797,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:17Z",
+                        "total": 0.20204949378967285
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0016274452209472656,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:17Z",
+                        "total": 0.2026381492614746
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0015032291412353516,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:17Z",
+                        "total": 0.20268702507019043
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0016987323760986328,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:18Z",
+                        "total": 0.20222985744476318
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.00216829776763916,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:18Z",
+                        "total": 0.20289313793182373
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0012493133544921875,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:19Z",
+                        "total": 0.20203828811645508
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0012936592102050781,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:19Z",
+                        "total": 0.20194756984710693
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0012754201889038086,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:19Z",
+                        "total": 0.20194292068481445
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0014394521713256836,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:20Z",
+                        "total": 0.20214617252349854
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0012499094009399414,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:20Z",
+                        "total": 0.20232820510864258
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0015974044799804688,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:21Z",
+                        "total": 0.20194923877716064
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0012354850769042969,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:21Z",
+                        "total": 0.20171940326690674
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0012040138244628906,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:21Z",
+                        "total": 0.2020573616027832
+                    }
+                ],
+                "test": "cold",
+                "title": "Long Prompt, Cold"
+            },
+            {
+                "failures": 0,
+                "figures": [
+                    {
+                        "count": 15,
+                        "grade": "Timed",
+                        "high": 0.0017606019973754883,
+                        "higherIsBetter": false,
+                        "key": "firstToken",
+                        "low": 0.0011937618255615234,
+                        "median": 0.0013881921768188477,
+                        "title": "First Token",
+                        "unit": "s"
+                    },
+                    {
+                        "count": 15,
+                        "grade": "Measured",
+                        "high": 0,
+                        "higherIsBetter": true,
+                        "key": "cached",
+                        "low": 0,
+                        "median": 0,
+                        "title": "Prompt Cached",
+                        "unit": "%"
+                    }
+                ],
+                "samples": [
+                    {
+                        "cached": 0,
+                        "firstToken": 0.001417398452758789,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:16Z",
+                        "total": 0.20232152938842773
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0015327930450439453,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:16Z",
+                        "total": 0.20201408863067627
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0013861656188964844,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:17Z",
+                        "total": 0.20235693454742432
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0013881921768188477,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:17Z",
+                        "total": 0.20235979557037354
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0015565156936645508,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:18Z",
+                        "total": 0.20281720161437988
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0015228986740112305,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:18Z",
+                        "total": 0.2020498514175415
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0013233423233032227,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:18Z",
+                        "total": 0.2020564079284668
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.001515030860900879,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:19Z",
+                        "total": 0.20207607746124268
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0012297630310058594,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:19Z",
+                        "total": 0.20171749591827393
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.001320481300354004,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:20Z",
+                        "total": 0.20179533958435059
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.001282811164855957,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:20Z",
+                        "total": 0.20191359519958496
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0017606019973754883,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:20Z",
+                        "total": 0.20302391052246094
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0012547969818115234,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:21Z",
+                        "total": 0.2017453908920288
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0011937618255615234,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:21Z",
+                        "total": 0.20203828811645508
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0014355182647705078,
+                        "output": 16,
+                        "prompt": 8181,
+                        "start": "2026-11-27T16:24:22Z",
+                        "total": 0.20252549648284912
+                    }
+                ],
+                "test": "warm",
+                "title": "Long Prompt, Warm"
+            },
+            {
+                "failures": 0,
+                "figures": [
+                    {
+                        "count": 5,
+                        "grade": "Timed",
+                        "high": 2548.705566736926,
+                        "higherIsBetter": true,
+                        "key": "writeSpeed",
+                        "low": 2542.745811353257,
+                        "median": 2546.0140231628675,
+                        "title": "Writing Speed",
+                        "unit": "tok/s"
+                    },
+                    {
+                        "count": 5,
+                        "grade": "Timed",
+                        "high": 0.2022327184677124,
+                        "higherIsBetter": false,
+                        "key": "total",
+                        "low": 0.20176827907562256,
+                        "median": 0.20208656787872314,
+                        "title": "Whole Request",
+                        "unit": "s"
+                    }
+                ],
+                "samples": [
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0013430118560791016,
+                        "output": 512,
+                        "prompt": 200,
+                        "start": "2026-11-27T16:24:22Z",
+                        "total": 0.2020488977432251
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0012743473052978516,
+                        "output": 512,
+                        "prompt": 200,
+                        "start": "2026-11-27T16:24:22Z",
+                        "total": 0.20176827907562256
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0011227130889892578,
+                        "output": 512,
+                        "prompt": 200,
+                        "start": "2026-11-27T16:24:22Z",
+                        "total": 0.20208656787872314
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.001589655876159668,
+                        "output": 512,
+                        "prompt": 200,
+                        "start": "2026-11-27T16:24:22Z",
+                        "total": 0.2022327184677124
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0012123584747314453,
+                        "output": 512,
+                        "prompt": 200,
+                        "start": "2026-11-27T16:24:23Z",
+                        "total": 0.2021028995513916
+                    }
+                ],
+                "test": "reply",
+                "title": "Long Reply"
+            },
+            {
+                "count": 2,
+                "failures": 0,
+                "figures": [
+                    {
+                        "count": 5,
+                        "grade": "Timed",
+                        "high": 2514.107084801858,
+                        "higherIsBetter": true,
+                        "key": "throughput",
+                        "low": 2507.3395237945124,
+                        "median": 2510.8398346749914,
+                        "title": "Throughput, All Together",
+                        "unit": "tok/s"
+                    },
+                    {
+                        "count": 5,
+                        "grade": "Timed",
+                        "high": 0.0019083023071289062,
+                        "higherIsBetter": false,
+                        "key": "firstToken",
+                        "low": 0.0014476180076599121,
+                        "median": 0.0015682578086853027,
+                        "title": "First Token, Middle Request",
+                        "unit": "s"
+                    },
+                    {
+                        "count": 5,
+                        "grade": "Timed",
+                        "high": 0.20420050621032715,
+                        "higherIsBetter": false,
+                        "key": "total",
+                        "low": 0.2036508321762085,
+                        "median": 0.20391583442687988,
+                        "title": "Until the Last Finished",
+                        "unit": "s"
+                    }
+                ],
+                "samples": [
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0019083023071289062,
+                        "output": 512,
+                        "prompt": 400,
+                        "start": "2026-11-27T16:24:23Z",
+                        "total": 0.20420050621032715
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0014476180076599121,
+                        "output": 512,
+                        "prompt": 400,
+                        "start": "2026-11-27T16:24:23Z",
+                        "total": 0.20381152629852295
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0016824007034301758,
+                        "output": 512,
+                        "prompt": 400,
+                        "start": "2026-11-27T16:24:23Z",
+                        "total": 0.2039189338684082
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0014787912368774414,
+                        "output": 512,
+                        "prompt": 400,
+                        "start": "2026-11-27T16:24:24Z",
+                        "total": 0.2036508321762085
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0015682578086853027,
+                        "output": 512,
+                        "prompt": 400,
+                        "start": "2026-11-27T16:24:24Z",
+                        "total": 0.20391583442687988
+                    }
+                ],
+                "test": "two",
+                "title": "Two at Once"
+            },
+            {
+                "count": 4,
+                "failures": 0,
+                "figures": [
+                    {
+                        "count": 5,
+                        "grade": "Timed",
+                        "high": 4998.667162463739,
+                        "higherIsBetter": true,
+                        "key": "throughput",
+                        "low": 4962.890464880205,
+                        "median": 4987.0762285340725,
+                        "title": "Throughput, All Together",
+                        "unit": "tok/s"
+                    },
+                    {
+                        "count": 5,
+                        "grade": "Timed",
+                        "high": 0.0033799409866333008,
+                        "higherIsBetter": false,
+                        "key": "firstToken",
+                        "low": 0.0020759105682373047,
+                        "median": 0.0021245479583740234,
+                        "title": "First Token, Middle Request",
+                        "unit": "s"
+                    },
+                    {
+                        "count": 5,
+                        "grade": "Timed",
+                        "high": 0.20633137226104736,
+                        "higherIsBetter": false,
+                        "key": "total",
+                        "low": 0.20485460758209229,
+                        "median": 0.2053307294845581,
+                        "title": "Until the Last Finished",
+                        "unit": "s"
+                    }
+                ],
+                "samples": [
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0024124979972839355,
+                        "output": 1024,
+                        "prompt": 800,
+                        "start": "2026-11-27T16:24:24Z",
+                        "total": 0.2053307294845581
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0033799409866333008,
+                        "output": 1024,
+                        "prompt": 800,
+                        "start": "2026-11-27T16:24:24Z",
+                        "total": 0.20633137226104736
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0020759105682373047,
+                        "output": 1024,
+                        "prompt": 800,
+                        "start": "2026-11-27T16:24:24Z",
+                        "total": 0.20485460758209229
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0021245479583740234,
+                        "output": 1024,
+                        "prompt": 800,
+                        "start": "2026-11-27T16:24:25Z",
+                        "total": 0.20535612106323242
+                    },
+                    {
+                        "cached": 0,
+                        "firstToken": 0.0021091103553771973,
+                        "output": 1024,
+                        "prompt": 800,
+                        "start": "2026-11-27T16:24:25Z",
+                        "total": 0.2049238681793213
+                    }
+                ],
+                "test": "four",
+                "title": "Four at Once"
+            }
+        ],
+        "server": "localhost:18092",
+        "shortAnswers": {},
+        "signature": "77aa00d7fa343349ae279b27bbff43fa9ec7c42c0f4f82ca57aa2471cac60fbb750e51501270c851d2fc1ef0dcb6ee79c7e49286dfb6853353763971bea9440e",
+        "sizes": [
+            {
+                "asked": 200,
+                "counted": 199,
+                "fits": true,
+                "words": 109
+            },
+            {
+                "asked": 8192,
+                "counted": 8181,
+                "fits": true,
+                "words": 5255
+            }
+        ],
+        "started": "2026-11-27T16:24:12Z",
+        "stop": "enforced",
+        "tokenmeter": "0.8.90"
+    },
+    "signature": "valid",
+    "unofficialBecause": [
+        "Started with Run Anyway before the machine was quiet."
+    ]
+}
