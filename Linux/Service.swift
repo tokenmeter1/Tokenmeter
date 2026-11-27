@@ -163,6 +163,8 @@ enum TokenmeterService {
             // Another member's alert settings, and copying this machine's channels to them, wait for the members.
             if request.path == AlertRoutes.remotePath, request.method.uppercased() == "POST" { return await AlertRoutes.remote(request) }
             if request.path == AlertRoutes.copyPath, request.method.uppercased() == "POST" { return await AlertRoutes.copyToAll(request) }
+            // Another member's targets, or a target added on every machine, wait for the members too.
+            if await TargetRoutes.isRemote(request) { return await TargetRoutes.remote(request) }
             return await StatusEndpoint.shared.respond(to: request)
         }
         do {

@@ -34,10 +34,29 @@
         "misses": [ { "time": 1795300000, "value": 9, "model": "" } ]
       },
       "text": "Answering 99.9% of the time over 30 days. Within budget: 80% of it left."
+    },
+    {
+      "id": "f6g7h8i9j0", "server": "*", "figure": "success", "percent": 99, "days": 7, "alert": true, "created": 1795500000,
+      "sentence": "99% of requests succeed", "scope": "every model on every server", "machine": "spark", "machineID": "M-spark",
+      "status": { "state": "ok", "judged": 1204, "inScope": 1204, "met": 1199, "share": 0.9958, "budgetLeft": 0.58, "burn1h": 0.4, "burn6h": 0.6, "misses": [] },
+      "text": "99.6% succeeded, judged on 1,204 of 1,204 requests. Within budget: 58% of it left."
     }
   ],
   "servers": [
     { "server": "localhost:11434", "models": ["llama3.2:3b"] },
     { "server": "localhost:8080", "models": ["qwen3-coder-30b"] }
+  ],
+  "machines": [
+    { "id": "", "name": "studio", "here": true, "canSet": true, "servers": [
+      { "server": "localhost:11434", "models": ["llama3.2:3b"] },
+      { "server": "localhost:8080", "models": ["qwen3-coder-30b"] }
+    ] },
+    { "id": "M-spark", "name": "spark", "here": false, "canSet": true, "servers": [
+      { "server": "localhost:30000", "models": ["gpt-oss-120b"] },
+      { "server": "localhost:8000", "models": ["qwen3.6-27b"] }
+    ] },
+    { "id": "fleet:mini.local:7733", "name": "mini", "here": false, "canSet": false,
+      "note": "Not in this machine's mesh: set its targets on it, or add it to the mesh to set them from here.",
+      "servers": [ { "server": "localhost:8000", "models": ["gemma-4-12b"] } ] }
   ]
 }

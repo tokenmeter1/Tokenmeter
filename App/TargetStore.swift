@@ -104,13 +104,15 @@ final class TargetStore {
         }
     }
 
-    /// Notes each of this machine's servers as answering or not (the servers a target watches only).
+    /// Notes each of this machine's servers as answering or not (the servers a target watches only). Every
+    /// server ("*") is answering while all of this machine's servers do.
     private func noteUptime(now: Date) {
         let watched = Set(targets.filter { $0.figure == .up }.map(\.server))
         guard !watched.isEmpty else { return }
         var seen: [String: Bool] = [:]
         for server in EngineMonitor.shared.servers where server.machine == nil {
             let key = UsageStore.serverKey(host: server.host, port: server.port)
+            if watched.contains(ServiceTarget.allServers) { seen[ServiceTarget.allServers] = (seen[ServiceTarget.allServers] ?? true) && server.status == .online }
             guard watched.contains(key) else { continue }
             seen[key] = (seen[key] ?? false) || server.status == .online
         }
@@ -150,7 +152,7 @@ final class TargetStore {
                 }
             } else if let severity = said[target.id], status.state == .ok {
                 said[target.id] = nil
-                AlertCenter.shared.deliver(MonitorAlert(id: "target:\(target.id)", title: "Target back within budget: \(target.model ?? target.server)",
+                AlertCenter.shared.deliver(MonitorAlert(id: "target:\(target.id)", title: "Target back within budget: \(target.model ?? target.serverName)",
                                                         body: target.sentence + ". " + status.text(target), severity: severity, resolved: true, machine: machine))
             }
         }
@@ -192,7 +194,11 @@ struct TargetsAnswer: Codable, Equatable {
         let scope: String
         let status: TargetStatus?
         let text: String
-        var id: String { target.id }
+        /// The machine the target is set on, by name, and its mesh id: nil for this machine's own.
+        var machine: String?
+        var machineID: String?
+        /// Unique across the fleet: a target's id with the machine it is set on.
+        var id: String { (machineID.map { $0 + "/" } ?? "") + target.id }
 
         @MainActor init(_ target: ServiceTarget) {
             self.target = target
@@ -202,7 +208,7 @@ struct TargetsAnswer: Codable, Equatable {
             text = status?.text(target) ?? "Not judged yet."
         }
 
-        enum Keys: String, CodingKey { case sentence, scope, status, text }
+        enum Keys: String, CodingKey { case sentence, scope, status, text, machine, machineID }
 
         init(from decoder: Decoder) throws {
             target = try ServiceTarget(from: decoder)
@@ -211,6 +217,8 @@ struct TargetsAnswer: Codable, Equatable {
             scope = try container.decode(String.self, forKey: .scope)
             status = try container.decodeIfPresent(TargetStatus.self, forKey: .status)
             text = try container.decode(String.self, forKey: .text)
+            machine = try container.decodeIfPresent(String.self, forKey: .machine)
+            machineID = try container.decodeIfPresent(String.self, forKey: .machineID)
         }
 
         func encode(to encoder: Encoder) throws {
@@ -220,15 +228,75 @@ struct TargetsAnswer: Codable, Equatable {
             try container.encode(scope, forKey: .scope)
             try container.encodeIfPresent(status, forKey: .status)
             try container.encode(text, forKey: .text)
+            try container.encodeIfPresent(machine, forKey: .machine)
+            try container.encodeIfPresent(machineID, forKey: .machineID)
         }
     }
 
     /// A server here, as the request log names it, with the models seen on it.
     struct Server: Codable, Equatable { let server: String; let models: [String] }
 
+    /// A machine a target can be set on: this one, and each member of its mesh. `id` is what `POST /targets`
+    /// takes as "machine" ("" for this one); a machine that can't be set from here says why in `note`.
+    struct Machine: Codable, Equatable, Identifiable {
+        let id: String
+        let name: String
+        let here: Bool
+        let canSet: Bool
+        let note: String?
+        let servers: [Server]
+    }
+
+    /// One choice of the Add Target form's Server menu: every server on every machine, every server on one
+    /// machine, or one server.
+    struct Choice: Equatable, Identifiable {
+        let label: String
+        /// "" for this machine, a member's id, or "all" for every machine that can be set.
+        let machine: String
+        let server: String
+        let models: [String]
+        var id: String { machine + "|" + server }
+    }
+
     let machine: String
-    let targets: [Row]
+    var targets: [Row]
+    /// This machine's servers (as before the fleet; `machines` has every machine's).
     let servers: [Server]
+    /// This machine first, then the other machines of the fleet; nil from a Tokenmeter before 0.8.93.
+    var machines: [Machine]?
+    /// After a change made on several machines at once: what became of it on each.
+    var results: [String]?
+
+    init(machine: String, targets: [Row], servers: [Server], machines: [Machine]? = nil, results: [String]? = nil) {
+        self.machine = machine
+        self.targets = targets
+        self.servers = servers
+        self.machines = machines
+        self.results = results
+    }
+
+    /// The Server menu: "All Servers on Every Machine" (when another machine can be set), then for each
+    /// machine that can be set its "All servers" and each of its servers. Alone, the labels leave out the
+    /// machine's name.
+    var choices: [Choice] {
+        let list = machines ?? [Machine(id: "", name: machine, here: true, canSet: true, note: nil, servers: servers)]
+        let settable = list.filter(\.canSet)
+        let alone = settable.count < 2
+        var choices: [Choice] = []
+        if !alone {
+            let models = Set(settable.flatMap { $0.servers.flatMap(\.models) }).sorted()
+            choices.append(Choice(label: "All Servers on Every Machine", machine: "all", server: ServiceTarget.allServers, models: models))
+        }
+        for one in settable {
+            let suffix = alone ? "" : " on " + one.name
+            let models = Set(one.servers.flatMap(\.models)).sorted()
+            choices.append(Choice(label: "All Servers" + suffix, machine: one.here ? "" : one.id, server: ServiceTarget.allServers, models: models))
+            for server in one.servers {
+                choices.append(Choice(label: server.server + suffix, machine: one.here ? "" : one.id, server: server.server, models: server.models))
+            }
+        }
+        return choices
+    }
 
     @MainActor init() {
         machine = StatusReport.machineName
@@ -247,11 +315,49 @@ struct TargetsAnswer: Codable, Equatable {
         let value: Double?
         let why: String
 
+        init(value: Double?, why: String) {
+            self.value = value
+            self.why = why
+        }
+
         @MainActor init(_ figure: ServiceTarget.Figure, server: String, model: String?) {
             value = TargetJudge.suggestion(figure, server: server, model: model, rows: RequestLogStore.shared.rows, now: Date())
             why = value == nil
                 ? "Fewer than \(TargetJudge.fewest) requests with their own \(figure.title.lowercased()) in the last 7 days, so there is no normal to start from."
                 : figure == .writeSpeed ? "The slowest 5% of the last 7 days' requests, less 25%." : "The slowest 5% of the last 7 days' requests, plus 25%."
         }
+    }
+
+    /// What another machine of the fleet gave (or why it gave nothing), for `merged`.
+    struct Elsewhere {
+        let id: String
+        let name: String
+        /// Its own `GET /targets` answer, as last asked; nil if it never answered.
+        let answer: TargetsAnswer?
+        /// Why its targets can't be set from here: not in this mesh, too old, out of reach.
+        let note: String?
+        /// Whether its targets can be changed from here (a member of this machine's mesh that answered).
+        let canSet: Bool
+        /// Its servers as its status report has them, for a machine that didn't answer for its targets.
+        var servers: [Server] = []
+    }
+
+    /// This machine's answer with the other machines' targets and servers: their rows marked with their name and
+    /// id, and the machines listed this one first, then by name.
+    static func merged(_ local: TargetsAnswer, _ others: [Elsewhere]) -> TargetsAnswer {
+        var answer = local
+        var machines = [Machine(id: "", name: local.machine, here: true, canSet: true, note: nil, servers: local.servers)]
+        for other in others.sorted(by: { $0.name.lowercased() < $1.name.lowercased() }) {
+            var rows = other.answer?.targets.filter { $0.machineID == nil } ?? []
+            for index in rows.indices {
+                rows[index].machine = other.name
+                rows[index].machineID = other.id
+            }
+            answer.targets += rows
+            machines.append(Machine(id: other.id, name: other.name, here: false, canSet: other.canSet, note: other.note,
+                                    servers: other.answer?.servers ?? other.servers))
+        }
+        answer.machines = machines
+        return answer
     }
 }
