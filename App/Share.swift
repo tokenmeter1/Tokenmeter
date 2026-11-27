@@ -11,7 +11,7 @@ import Foundation
 
 /// What a card shows.
 enum ShareKind: String, CaseIterable, Codable {
-    case room, speed, machine, server, usage, cloud, gizmo, topology, performance, doctor, battery, cup, standard
+    case room, speed, machine, server, usage, cloud, gizmo, topology, performance, doctor, battery, cup, standard, bench
 
     var title: String {
         switch self {
@@ -28,6 +28,7 @@ enum ShareKind: String, CaseIterable, Codable {
         case .battery: return "On Battery"
         case .cup: return "Machine Cup"
         case .standard: return "Standard Run v1"
+        case .bench: return "Standard Run"
         }
     }
 }
@@ -447,6 +448,8 @@ enum ShareCards {
         card.size = options.size
         (card.width, card.height) = options.size.pixels
         var text = (try? String(data: JSONEncoder().encode(card), encoding: .utf8)) ?? ""
+        // The card's kind is a word of Tokenmeter's, not the user's: a machine called "bench" isn't found in it.
+        text = text.replacingOccurrences(of: "\"kind\":\"\(card.kind.rawValue)\"", with: "")
         if let extra { text += "\n" + SharePrivacy.texts(extra) }
         card.leaks = SharePrivacy.leaks(in: text, names: names)
         return card
@@ -960,6 +963,52 @@ enum ShareCards {
             ShareField(id: "modelNames", label: "Model name", detail: "Off: “\(SharePrivacy.modelAlias(run.model))”", on: true),
         ] + rows.map { ShareField(id: $0.id, label: $0.label, detail: $0.figure.map(value) ?? "not measured", on: true) } + [
             ShareField(id: "noisy", label: "Why it may be off", detail: run.noisy.isEmpty ? "nothing noted" : "\(run.noisy.count) noted", on: true),
+            ShareField(id: "date", label: "Date", detail: "The day only", on: true),
+        ]
+        return finish(card, options, now: run.started, names: names)
+    }
+
+    // MARK: Standard runs (core-v2 and later)
+
+    /// A kept standard run (`BenchRun`): stamped Standard only when the recipe ran to the end on a quiet machine,
+    /// else Unofficial with the first reason. The chips name the recipe with its short hash, so a friend's card is
+    /// compared only with a run of the same recipe.
+    static func bench(_ run: BenchRun, hardware chip: String?, machineName: String?, options: ShareOptions, names: [String]) -> ShareCard {
+        var card = ShareCard(kind: .bench, title: run.official ? "Standard Run" : "Standard Run · Unofficial")
+        let hardware = SharePrivacy.hardware(chip)
+        card.subject = model(run.model, options)
+        let short = String(run.recipeHash.prefix(4))
+        card.chips = [options.shows("machineNames") ? (machineName ?? hardware) : hardware, run.engine, "Recipe \(run.recipe) · \(short)"]
+        if options.shows("bits"), let bits = run.fingerprint.value("bits") { card.chips.append(bits) }
+        func value(_ figure: LabFigure) -> String {
+            figure.unit == "s" ? seconds(figure.median) : figure.unit == "%" ? "\(Int(figure.median.rounded()))%" : fixed(figure.median)
+        }
+        let rows: [(id: String, label: String, figure: LabFigure?)] = [
+            ("writeSpeed", "Writing speed, long reply", run.figure("reply", "writeSpeed")),
+            ("firstToken", "First token, short prompt", run.figure("short", "firstToken")),
+            ("readSpeed", "Reading 8,192 tokens, cold", run.figure("cold", "readSpeed")),
+            ("cached", "Prompt cached", run.figure("warm", "cached")),
+            ("throughput", "Four at once", run.figure("atOnce-4", "throughput")),
+            ("perToken", "Energy per token, long reply", run.figure("reply", "perToken")),
+        ]
+        for row in rows {
+            guard let found = row.figure else { continue }
+            let shown = ShareFigure(id: row.id, label: row.label, value: value(found), unit: found.unit == "s" || found.unit == "%" ? "" : found.unit,
+                                    grade: found.grade.lowercased())
+            if row.id == "writeSpeed" { card.headline = shown } else if row.id == "perToken" { card.figures.append(shown) } else { card.tiles.append(shown) }
+        }
+        if !run.official, options.shows("unofficial"), let first = run.unofficialBecause.first {
+            card.lines = ["Unofficial: " + SharePrivacy.scrub(first, [:])]
+        }
+        let repeats = run.results.map { $0.samples.count }
+        card.span = run.stopped == nil ? "One run" : "Stopped part way"
+        card.footer = "Prompts fitted to the tokenizer · \(repeats.min() ?? 0)–\(repeats.max() ?? 0) repeats · signed"
+        card.fields = [
+            ShareField(id: "machineNames", label: "Machine name", detail: "Off: shown as \(hardware)", on: true),
+            ShareField(id: "modelNames", label: "Model name", detail: "Off: “\(SharePrivacy.modelAlias(run.model))”", on: true),
+            ShareField(id: "bits", label: "Bits per weight", detail: run.fingerprint.value("bits") ?? "not known", on: true),
+        ] + rows.map { ShareField(id: $0.id, label: $0.label, detail: $0.figure.map(value) ?? "not measured", on: true) } + [
+            ShareField(id: "unofficial", label: "Why it is Unofficial", detail: run.official ? "it is Standard" : run.unofficialBecause.first ?? "", on: true),
             ShareField(id: "date", label: "Date", detail: "The day only", on: true),
         ]
         return finish(card, options, now: run.started, names: names)
