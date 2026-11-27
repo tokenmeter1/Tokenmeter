@@ -248,6 +248,44 @@ enum TokenRiver {
         return found
     }
 
+    /// One surge label over the chart: its left edge, what it says, and how many surges it stands for.
+    struct SurgeLabel: Equatable {
+        var start: Double
+        var text: String
+        var count: Int
+    }
+
+    static func surgeText(count: Int, top: Double) -> String {
+        count == 1 ? String(format: "Surge %.1f×", top) : String(format: "%d surges, up to %.1f×", count, top)
+    }
+
+    /// Labels for the surge marks at `marks` (x, ratio), on one line between `left` and `right`, never touching:
+    /// a label starts just right of its mark (pulled left at the right edge), and surges whose labels would touch
+    /// share one, "3 surges, up to 12.5×", starting at the first. `width` measures a label in the chart's font.
+    /// The same as surgeLabels in the KDE Format.js and the web app.js.
+    static func surgeLabels(_ marks: [(x: Double, ratio: Double)], left: Double, right: Double, gap: Double = 8,
+                            width: (String) -> Double) -> [SurgeLabel] {
+        struct Group { var anchor: Double; var count: Int; var top: Double; var start = 0.0; var end = 0.0; var text = "" }
+        func placed(_ group: Group) -> Group {
+            var group = group
+            group.text = surgeText(count: group.count, top: group.top)
+            let size = width(group.text)
+            group.start = max(left, min(group.anchor + 4, right - size))
+            group.end = group.start + size
+            return group
+        }
+        var groups: [Group] = []
+        for mark in marks.sorted(by: { $0.x < $1.x }) {
+            var group = placed(Group(anchor: mark.x, count: 1, top: mark.ratio))
+            while let last = groups.last, group.start < last.end + gap {
+                groups.removeLast()
+                group = placed(Group(anchor: last.anchor, count: last.count + group.count, top: max(last.top, group.top)))
+            }
+            groups.append(group)
+        }
+        return groups.map { SurgeLabel(start: $0.start, text: $0.text, count: $0.count) }
+    }
+
     static func median(_ values: [Double]) -> Double {
         guard !values.isEmpty else { return 0 }
         let sorted = values.sorted()

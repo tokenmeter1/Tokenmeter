@@ -128,16 +128,20 @@ Item {
 
             // Surges: a dashed amber line and how far over the usual level.
             var amber = Format.tones(palette.window).amber
+            var marks = []
             for (var s = 0; s < (r.surges || []).length; s++) {
                 var surge = r.surges[s], sx = left + (surge.time - t0) / Math.max(1, t1 - t0) * w
                 ctx.strokeStyle = amber
                 ctx.setLineDash([3, 3])
-                ctx.beginPath(); ctx.moveTo(sx + 0.5, top + 14); ctx.lineTo(sx + 0.5, top + chart.plotHeight); ctx.stroke()
+                ctx.beginPath(); ctx.moveTo(sx + 0.5, top + 26); ctx.lineTo(sx + 0.5, top + chart.plotHeight); ctx.stroke()
                 ctx.setLineDash([])
-                ctx.fillStyle = amber
-                ctx.textAlign = sx > left + w - 90 ? "right" : "left"
-                ctx.fillText("Surge " + surge.ratio.toFixed(1) + "×", sx + (ctx.textAlign === "right" ? -4 : 4), top + 22)
+                marks.push({ x: sx, ratio: surge.ratio })
             }
+            // One line of labels that never overlap: surges close together share one ("3 surges, up to 12.5×").
+            ctx.fillStyle = amber
+            ctx.textAlign = "left"
+            var labels = Format.surgeLabels(marks, left, left + w, function (text) { return ctx.measureText(text).width })
+            for (var l = 0; l < labels.length; l++) ctx.fillText(labels[l].text, labels[l].start, top + 22)
         }
     }
 
