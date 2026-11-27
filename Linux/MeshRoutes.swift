@@ -16,7 +16,7 @@ enum MeshRoutes {
     /// What a member may read of another through this one: what members read of each other.
     @MainActor static var relayed: Set<String> {
         ["/status", "/metrics", SharedHistory.path, MachineHistory.path, SharedInsights.path, SharedRoom.path,
-         "/mesh/update", "/mesh/update/package", "/mesh/tools/process"]
+         "/mesh/update", "/mesh/update/package", "/mesh/tools/process", BenchMesh.path]
     }
 
     @MainActor static func start(port: Int) {

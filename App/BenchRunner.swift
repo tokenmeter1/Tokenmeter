@@ -35,6 +35,8 @@ final class BenchLab: ObservableObject {
     /// Why the last run didn't start or stopped, until the next one.
     @Published private(set) var problem: String?
     private var task: Task<Void, Never>?
+    /// The mesh member that started the run going now, when not this machine (`BenchMesh`).
+    private var startedFrom: String?
 
     private static var url: URL { AppPaths.support.appendingPathComponent("bench-runs.json") }
 
@@ -49,7 +51,7 @@ final class BenchLab: ObservableObject {
     /// Starts a standard run of `recipe` against the server `place` (an id from GET /bench). With `anyway` it starts
     /// at once and the result is Unofficial; without, it waits up to `BenchGate.waitSeconds` for the machine to go
     /// quiet. Answers why it can't start, or nil.
-    func start(server place: String, recipe id: String, anyway: Bool, note: String) -> String? {
+    func start(server place: String, recipe id: String, anyway: Bool, note: String, ranFrom: String? = nil) -> String? {
         if ServiceLink.isClient {
             return ServiceMirror.change("POST", "/bench/run", json: ["server": place, "recipe": id, "anyway": anyway, "note": note], refresh: ["bench"])
         }
@@ -65,6 +67,7 @@ final class BenchLab: ObservableObject {
                             started: Date(), phase: anyway ? "fitting" : "waiting", checks: [], waitUntil: anyway ? nil : Date().addingTimeInterval(BenchGate.waitSeconds),
                             anyway: anyway, overNetwork: !TuningLab.isLocal(server.host))
         let key = DoctorNarrator.apiKey(for: server)
+        startedFrom = ranFrom
         task = Task { [weak self] in await self?.run(server, key: key, recipe: recipe, anyway: anyway, note: note) }
         return nil
     }
@@ -211,7 +214,7 @@ final class BenchLab: ObservableObject {
             let yours = lab.yoursSince(server, started)
             if yours > 0 { during.append("\(yours) of your own request\(yours == 1 ? "" : "s") reached the server during the run.") }
             var run = BenchRun(recipe: recipe.id, recipeHash: recipe.hash, started: started, finished: finished, server: place,
-                               engine: server.engine, model: model, ranFrom: nil, overNetwork: !TuningLab.isLocal(server.host),
+                               engine: server.engine, model: model, ranFrom: startedFrom, overNetwork: !TuningLab.isLocal(server.host),
                                fingerprint: fingerprint, sizes: sizes, stop: BenchStop.mode(engine: server.engine), gate: gate, during: during,
                                anyway: anyway, stopped: stopped, results: results, shortAnswers: shortAnswers, middle: middle, idleWatts: idle,
                                note: note.isEmpty ? nil : note, tokenmeter: StatusReport.appVersion, saturated: saturated)
@@ -406,6 +409,13 @@ struct BenchState: Codable, Equatable {
         var steps: [BenchStep]
     }
 
+    /// Why each run that isn't stamped isn't, by run id.
+    var unofficial: [String: [String]]? = nil
+    /// The other machines of the mesh and their standard runs (`BenchMesh`), for GET /bench only.
+    var elsewhere: [BenchMesh.Remote]? = nil
+    /// Models anyone can run, so results from different machines compare exactly (docs/wiki/Features.md).
+    var references: [String]? = BenchRecipe.references
+
     struct Choice: Codable, Equatable {
         var id: String
         var title: String
@@ -441,8 +451,10 @@ enum BenchSource {
             for index in run.results.indices { run.results[index].samples = [] }
             return run
         }
-        return BenchState(recipes: recipes, servers: servers, runs: runs, progress: bench.progress, problem: bench.problem,
-                          publicKey: BenchKey.publicKey)
+        var state = BenchState(recipes: recipes, servers: servers, runs: runs, progress: bench.progress, problem: bench.problem,
+                               publicKey: BenchKey.publicKey)
+        state.unofficial = Dictionary(uniqueKeysWithValues: runs.filter { !$0.official }.map { ($0.id, $0.unofficialBecause) })
+        return state
     }
 
     /// One run kept here, every sample with it, and whether its signature holds.
@@ -459,7 +471,8 @@ enum BenchSource {
     }
 
     @MainActor static func compare(_ a: String, _ b: String) -> BenchComparison? {
-        let runs = BenchLab.shared.runs
+        // A run of another machine of the mesh compares too (its figures; its samples stay there).
+        let runs = BenchLab.shared.runs + BenchMesh.shared.remotes.flatMap { $0.state?.runs ?? [] }
         guard let left = runs.first(where: { $0.id == a }), let right = runs.first(where: { $0.id == b }) else { return nil }
         return BenchComparison.make(left, right)
     }

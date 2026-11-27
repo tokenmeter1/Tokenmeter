@@ -27,13 +27,42 @@ ColumnLayout {
     readonly property var helper: typeof sharePicture !== "undefined" ? sharePicture : null
     // Says when the Lab's own batch test can't start because a standard run is going.
     readonly property bool running: bench !== null && !!bench.progress
+    // A run going here or on the member picked: the page asks often.
+    readonly property bool busy: running || (member !== null && !!member.state.progress)
     signal changed()
 
     spacing: 14
 
-    readonly property var runs: bench ? bench.runs || [] : []
-    readonly property var servers: bench ? bench.servers || [] : []
-    readonly property var progress: bench ? bench.progress || null : null
+    // Where a run starts from: "" for this Tokenmeter, else a mesh member's id (`elsewhere` in GET /bench). A
+    // member runs it against its own servers, so the times don't include a trip from here.
+    property string from: ""
+    readonly property var members: bench ? (bench.elsewhere || []).filter(function (m) { return !!m.state }) : []
+    readonly property var member: {
+        for (var i = 0; i < members.length; i++) if (members[i].id === from) return members[i]
+        return null
+    }
+    readonly property var origin: member ? member.state : bench
+    // This machine's runs and the other members', newest first; theirs carry the member (`_member`, `_machine`).
+    readonly property var runs: {
+        var all = (bench ? bench.runs || [] : []).slice()
+        members.forEach(function (m) {
+            (m.state.runs || []).forEach(function (r) {
+                var copy = Object.assign({}, r); copy._member = m.id; copy._machine = m.name
+                copy._why = (m.state.unofficial || {})[r.id] || []
+                all.push(copy)
+            })
+        })
+        return all.sort(function (a, b) { return new Date(b.started) - new Date(a.started) })
+    }
+    readonly property var servers: origin ? origin.servers || [] : []
+    readonly property var progress: origin ? origin.progress || null : null
+    readonly property string memberProblem: member && member.problem ? member.problem : ""
+    // A server on another machine of the mesh that is itself a member: the run is better started there.
+    readonly property var suggested: {
+        if (from !== "" || !choice || !choice.machine) return null
+        for (var i = 0; i < members.length; i++) if (members[i].name === choice.machine) return members[i]
+        return null
+    }
     readonly property var choice: {
         for (var i = 0; i < servers.length; i++) if (servers[i].id === server) return servers[i]
         return servers.length > 0 ? servers[0] : null
@@ -51,6 +80,7 @@ ColumnLayout {
             var ids = (answer.runs || []).map(function (r) { return r.id })
             var kept = section.picked.filter(function (id) { return ids.indexOf(id) >= 0 })
             if (kept.length !== section.picked.length) { section.picked = kept; section.compare() }
+            ids = section.runs.map(function (r) { return r.id })
             if (section.openId !== "" && ids.indexOf(section.openId) < 0) { section.openId = ""; section.detail = null }
             // A run just finished: open it.
             if (wasRunning && !answer.progress && ids.length > 0) section.open(ids[0])
@@ -60,15 +90,18 @@ ColumnLayout {
     function start(anyway) {
         if (!choice) return
         error = ""
-        backend.send("POST", "/bench/run", { server: choice.id, recipe: recipe, anyway: anyway, note: noteField.text }, function (problem, answer) {
+        backend.send("POST", "/bench/run", { server: choice.id, recipe: recipe, anyway: anyway, note: noteField.text, from: from }, function (problem, answer) {
             section.error = problem
             if (!problem) { noteField.text = ""; section.bench = answer; section.changed() }
         })
     }
-    function stop() { backend.send("POST", "/bench/cancel", "", function () { section.load() }) }
+    function stop() { backend.send("POST", "/bench/cancel", { from: from }, function () { section.load() }) }
     function open(id) {
         if (openId === id) { openId = ""; detail = null; return }
         openId = id; detail = null; saved = ""
+        // Another member's run: reviewed from what it shares; its samples and signature stay there.
+        var run = find(id)
+        if (run && run._member) { detail = { run: run, signature: "elsewhere", official: run._why.length === 0, unofficialBecause: run._why }; return }
         backend.get("/bench/run?id=" + encodeURIComponent(id), function (answer) { if (section.openId === id) section.detail = answer })
     }
     function remove(id) {
@@ -110,7 +143,7 @@ ColumnLayout {
 
     onActiveChanged: if (active) load()
     Component.onCompleted: load()
-    Timer { interval: section.running ? 1500 : 20000; running: section.active; repeat: true; onTriggered: section.load() }
+    Timer { interval: section.busy ? 1500 : 20000; running: section.active; repeat: true; onTriggered: section.load() }
 
     function value(number, unit) {
         if (!Format.has(number)) return "—"
@@ -176,7 +209,7 @@ ColumnLayout {
             }
             GridLayout {
                 Layout.fillWidth: true
-                visible: !section.running && section.choice !== null
+                visible: section.progress === null && section.choice !== null
                 columns: 2; columnSpacing: 14; rowSpacing: 8
                 Label { text: "Recipe"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6) }
                 ComboBox {
@@ -197,9 +230,30 @@ ColumnLayout {
                     onActivated: function (index) { section.server = section.servers[index].id }
                 }
                 Label { text: "Run from"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6) }
-                Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
-                    text: "This Tokenmeter" + (section.choice && section.choice.overNetwork ? " (over the network: times include the trip)" : "")
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 8
+                    ComboBox {
+                        Layout.preferredWidth: 220
+                        model: [{ id: "", name: "This Tokenmeter" }].concat(section.members.map(function (m) { return { id: m.id, name: m.name } }))
+                        textRole: "name"
+                        currentIndex: Math.max(0, model.findIndex(function (m) { return m.id === section.from }))
+                        onActivated: function (index) { section.from = model[index].id; section.server = "" }
+                        ToolTip.visible: hovered; ToolTip.delay: 500
+                        ToolTip.text: "Start it from another machine of the mesh, against that machine's servers. It is kept there."
+                    }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                        color: section.choice && section.choice.overNetwork ? section.tones.amber : palette.text
+                        text: section.choice && section.choice.overNetwork ? "Over the network: times include the trip." : ""
+                    }
+                    Button {
+                        visible: section.suggested !== null
+                        text: section.suggested ? "Run From " + section.suggested.name : ""
+                        font.pixelSize: Look.px(11)
+                        onClicked: { var model = section.choice.model; section.from = section.suggested.id
+                                     var list = section.servers; for (var i = 0; i < list.length; i++) if (list[i].model === model) { section.server = list[i].id; break } }
+                        ToolTip.visible: hovered; ToolTip.text: "Started on the engine's own machine, the times don't include the trip from here"
+                    }
                 }
                 Label { text: "Answers"; font.pixelSize: Look.px(12); opacity: Look.dim(0.6) }
                 Label {
@@ -211,13 +265,18 @@ ColumnLayout {
                 TextField { id: noteField; Layout.fillWidth: true; placeholderText: "Anything to remember about this run (optional)" }
             }
             Label {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.55)
+                visible: !section.running && (section.bench && section.bench.references || []).length > 0
+                text: "For results anyone can match exactly, run one of the reference models: " + (section.bench && section.bench.references || []).join("; ") + "."
+            }
+            Label {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.6)
                 visible: section.bench !== null && section.servers.length === 0 && !section.running
                 text: "No server with a model loaded is up on this computer. Start one, or add one under Engines."
             }
             RowLayout {
                 Layout.fillWidth: true
-                visible: !section.running
+                visible: section.progress === null
                 Button {
                     text: "Start When Quiet"; highlighted: true; enabled: section.choice !== null; onClicked: section.start(false)
                     ToolTip.visible: hovered; ToolTip.delay: 500
@@ -231,16 +290,16 @@ ColumnLayout {
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
                     color: section.error ? section.tones.red : section.tones.amber
-                    text: section.error || (section.bench && section.bench.problem ? section.bench.problem : "")
+                    text: section.error || section.memberProblem || (section.origin && section.origin.problem ? section.origin.problem : "")
                 }
             }
             // Going now: the phase, the step, the checks while waiting.
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 6
-                visible: section.running
+                visible: section.progress !== null
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(13)
-                    text: section.progress ? (section.phaseTitles[section.progress.phase] || section.progress.phase) + ": " + section.progress.model
+                    text: section.progress ? (section.member ? "On " + section.member.name + ". " : "") + (section.phaseTitles[section.progress.phase] || section.progress.phase) + ": " + section.progress.model
                           + " on " + section.progress.engine + (section.progress.step ? " · " + section.progress.step : "") : ""
                 }
                 RowLayout {
@@ -291,7 +350,7 @@ ColumnLayout {
                 ColumnLayout {
                     id: entry
                     Layout.fillWidth: true; spacing: 0
-                    readonly property bool stamped: section.official(modelData)
+                    readonly property bool stamped: modelData._member ? modelData._why.length === 0 : section.official(modelData)
                     readonly property bool isOpen: section.openId === modelData.id
                     readonly property int slot: section.picked.indexOf(modelData.id)
                     Rectangle {
@@ -317,7 +376,8 @@ ColumnLayout {
                             Label { text: section.when(modelData.started); font.pixelSize: Look.px(12); Layout.preferredWidth: 96 }
                             Label {
                                 Layout.preferredWidth: 220; elide: Text.ElideRight; font.pixelSize: Look.px(12)
-                                text: modelData.model + " · " + modelData.engine
+                                text: modelData.model + " · " + modelData.engine + (modelData._machine ? " · on " + modelData._machine : "")
+                                    + (modelData.ranFrom ? " · from " + modelData.ranFrom : "")
                             }
                             Label {
                                 Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(12)
@@ -415,13 +475,18 @@ ColumnLayout {
                         font.bold: true; color: rv.d && rv.d.official ? section.tones.green : section.tones.amber
                     }
                     Label {
-                        text: rv.d ? (rv.d.signature === "valid" ? "✓ Signed by this installation" : rv.d.signature === "changed" ? "⚠ Changed since it was signed" : "Not signed") : ""
+                        text: rv.d ? (rv.d.signature === "valid" ? "✓ Signed by this installation" : rv.d.signature === "changed" ? "⚠ Changed since it was signed"
+                              : rv.d.signature === "elsewhere" ? "Signed there" : "Not signed") : ""
                         font.pixelSize: Look.px(11); opacity: Look.dim(0.7)
                     }
                     Item { Layout.fillWidth: true }
-                    ShareButton { text: "Export PNG"; onClicked: section.backend.share("bench", { run: rv.run.id }) }
-                    Button { text: "Save Result File"; font.pixelSize: Look.px(11); flat: true; onClicked: section.saveFile(rv.run) }
-                    Button { text: "Delete"; font.pixelSize: Look.px(11); flat: true; onClicked: section.remove(rv.run.id) }
+                    ShareButton { visible: !!rv.run && !rv.run._member; text: "Export PNG"; onClicked: section.backend.share("bench", { run: rv.run.id }) }
+                    Button { visible: !!rv.run && !rv.run._member; text: "Save Result File"; font.pixelSize: Look.px(11); flat: true; onClicked: section.saveFile(rv.run) }
+                    Button { visible: !!rv.run && !rv.run._member; text: "Delete"; font.pixelSize: Look.px(11); flat: true; onClicked: section.remove(rv.run.id) }
+                    Label {
+                        visible: !!rv.run && !!rv.run._member; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                        text: rv.run && rv.run._machine ? "Kept on " + rv.run._machine + ": export or delete it there" : ""
+                    }
                 }
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.7)
@@ -517,6 +582,7 @@ ColumnLayout {
                 Label { text: "Note"; font.pixelSize: Look.px(12); font.weight: Font.DemiBold; topPadding: 6 }
                 TextField {
                     Layout.fillWidth: true
+                    readOnly: !!rv.run && !!rv.run._member
                     text: rv.run && rv.run.note ? rv.run.note : ""
                     placeholderText: "Anything to remember about this run"
                     onEditingFinished: if (rv.run && text !== (rv.run.note || "")) section.setNote(rv.run.id, text)

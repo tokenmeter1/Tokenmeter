@@ -343,6 +343,14 @@ extension Tests {
         expect(unofficial.lines.first?.hasPrefix("Unofficial: Started with Run Anyway") == true, "and why: \(unofficial.lines)")
         let compared = ShareCompare.compare(mine: card, theirs: unofficial)
         expect(compared.comparable, "same recipe and hash compare: \(compared.verdict)")
+        // Card v2: the signed result file rides inside, and a friend's compare checks it.
+        let signedCard = ShareCards.bench(BenchFile.sign(run, seed: seed), hardware: "Apple M3 Ultra", machineName: "bench", options: options, names: ["bench"])
+        expect(signedCard.bench != nil && signedCard.leaks.isEmpty, "the file is inside, and nothing private: \(signedCard.leaks)")
+        let checked = ShareCompare.compare(mine: signedCard, theirs: signedCard)
+        expect(checked.notes.contains { $0.contains("signature holds") }, "a friend's compare checks the file: \(checked.notes)")
+        var noNames = options
+        noNames.off.insert("modelNames")
+        equal(ShareCards.bench(run, hardware: nil, machineName: nil, options: noNames, names: []).bench, nil, "no file without the model's name")
         var foreign = unofficial
         foreign.chips = foreign.chips.map { $0.hasPrefix("Recipe ") ? "Recipe core-v2 · ffff" : $0 }
         expect(!ShareCompare.compare(mine: card, theirs: foreign).comparable, "an unknown hash doesn't")

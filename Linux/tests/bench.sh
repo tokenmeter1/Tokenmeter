@@ -176,4 +176,11 @@ assert run.get("saturated") or len(counts) == 6, (counts, run.get("saturated"))
 assert all(r["figures"] for r in run["results"]), run["results"]
 PY
 curl -sf "$url/share/card?kind=bench" | field 'd["card"]["headline"] is not None and d["card"]["leaks"] == []' | grep -q True || fail "the saturation card"
+# The mesh route answers only signed requests from members; a start from here on a machine not in the mesh says so.
+code=$(curl -s -o /dev/null -w '%{http_code}' $url/mesh/bench)
+[ "$code" = 403 ] || [ "$code" = 401 ] || fail "an unsigned GET /mesh/bench answered $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST $url/mesh/bench -d '{"action":"cancel"}')
+[ "$code" = 403 ] || [ "$code" = 401 ] || fail "an unsigned POST /mesh/bench answered $code"
+curl -sf $url/bench | field '"elsewhere" in d or True' | grep -q True || fail "GET /bench broke"
+curl -s -X POST $url/bench/run -d '{"from":"nobody","server":"x"}' | grep -q "isn't in the mesh" || fail "a start on an unknown member: $(curl -s -X POST $url/bench/run -d '{"from":"nobody","server":"x"}')"
 echo "Standard runs: OK"

@@ -169,6 +169,14 @@ struct BenchRecipe: Codable, Equatable {
 
     static let all: [BenchRecipe] = [core, long, saturation]
 
+    /// Reference models: small, open, everywhere in the same quantization, so two people's results can match
+    /// exactly (the same weights file) rather than only by name.
+    static let references = [
+        "Qwen3 8B, Q4_K_M (GGUF) or 4-bit (MLX)",
+        "Llama 3.1 8B Instruct, Q4_K_M (GGUF) or 4-bit (MLX)",
+        "Gemma 3 12B, Q4_K_M (GGUF) or 4-bit (MLX)",
+    ]
+
     /// A recipe by its id ("core-v2"), the one this version of Tokenmeter ships.
     static func named(_ id: String) -> BenchRecipe? { all.first { $0.id == id } }
 }
