@@ -53,7 +53,8 @@ Where the buttons are:
 | Why Was It Slow? | **Share** on **Why Is It Slow?** on a machine's page, while it found something (since 0.8.70) | the same, on the machine's page | not yet |
 | Machine Cup | **Share** beside the Machine Cup's score on the Gizmo page (since 0.8.70) | the same | not yet |
 | On Battery | **Share On Battery** beside the ranges on Usage, once the machine has run unplugged (since 0.8.71) | the same | not yet |
-| Standard Run v1 | **Share** on a run in the Tuning Lab made as Standard Run v1 (since 0.8.71) | the same | not yet |
+| Standard Run v1 | **Share** on a run in the Tuning Lab made as Standard Run v1 (since 0.8.71; new runs use Standard Runs) | the same | not yet |
+| Standard Run | **Export PNG** on a run opened in the Tuning Lab's Standard Run History (since 0.8.90) | **Export PNG** on a run under Standard Runs (`#/bench`) | not yet |
 
 ## What a card can hold
 
@@ -72,6 +73,7 @@ Each card lists its fields with a box. Untick one and it leaves the picture and 
 | Why Was It Slow? | the Doctor's most serious finding on a machine (or the one asked for) | the machine (by its hardware unless you tick its name), the model, what was found, the figures that show it, what to try, the day. Addresses, ports, folders and local host names in the Doctor's words become "a server", "a machine", "a folder" |
 | On Battery | the stretch going on now, else the latest: Tokenmeter keeps each stretch the machine ran unplugged, with the tokens counted and the energy its own power meter read | tokens written per watt-hour, time on battery, tokens written, battery used, energy drawn, prompt tokens read, requests (off by default), the models, the day |
 | Standard Run v1 | a Tuning Lab run made as Standard Run v1 | the model, the hardware, the engine, the recipe, writing speed, first token, reading a cold 8K prompt, the prompt cached, four at once, energy per token, why it may be off, the day |
+| Standard Run | a kept standard run (`core-v2`), the newest unless one is asked for (`run`) | the model, the hardware, the engine, the recipe with its short hash, bits per weight, writing speed, first token, reading 8,192 tokens cold, the prompt cached, four at once, energy per token, why it is Unofficial (when it is), the day. A card with the same recipe and hash as yours compares like for like |
 | Machine Cup | the Gizmo page's Machine Cup, this week | the score, the machines (by their hardware unless you tick names), each round with its winner ticked, the day |
 | Performance | the Machine Room's Performance lens | one box per panel: output, time to first token, power and tokens per watt-hour on; memory and temperature off by default. Up to six rows a panel. A figure an engine doesn't report says so ("not reported", "none timed"), never zero |
 
