@@ -76,6 +76,11 @@ curl -sf "$url/share/card?kind=room" | field '"plots" in d["scene"] and "courier
     || fail "the room card's scene"
 curl -sf "$url/share/card?kind=server&server=$server" | field 'd["card"]["chips"][0].startswith("llama.cpp")' | grep -qx True \
     || fail "the server card's engine"
+# Another machine's server is asked for by that machine's address; one not connected says so.
+code=$(curl -s -o "$work/remote.txt" -w '%{http_code}' "$url/share/card?kind=server&server=$server&machine=192.168.77.7:7733")
+[ "$code" = 404 ] && grep -q "No report from that machine" "$work/remote.txt" || fail "a server card from a machine not connected"
+curl -sf "$url/share/card?kind=server&server=$server&machine=here" | field 'd["card"]["chips"][0].startswith("llama.cpp")' | grep -qx True \
+    || fail "the server card asked as here"
 
 # Boxes: the date and the model name left out, a size picked.
 curl -sf "$url/share/card?kind=server&server=$server&off=date,modelNames&size=square" \

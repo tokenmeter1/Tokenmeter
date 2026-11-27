@@ -331,7 +331,7 @@ const pages = {
                       ${num(s.memoryUsedGB) ? `<div class="figure"><div class="v">${esc(gb(s.memoryUsedGB))}</div><div class="t">Memory</div></div>` : ""}
                     </div>
                     <div class="row" style="margin-top:8px"><span class="muted small ellipsis grow">${esc(s.processDetail || [s.host, s.port].filter(Boolean).join(":"))}</span>
-                      ${here && s.status === "online" ? shareButton("server", { server: s.id }) : ""}</div>
+                      ${s.status === "online" ? shareButton("server", here ? { server: s.id } : { server: s.id, machine: address }) : ""}</div>
                   </div>`).join("");
                 return `<h2 class="row">${esc(name)}${here ? ` <span class="pill">this machine</span>` : ""}<span class="grow"></span>${shareButton("machine", here ? {} : { machine: address })}</h2>
                     <div class="grid">${list || `<p class="empty">No inference server here.</p>`}</div>`;

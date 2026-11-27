@@ -15,6 +15,8 @@ Card {
     property bool chart: true
     // The name of the machine whose Tokenmeter reports this server; "" for one this computer watches.
     property string machine: ""
+    // That machine's address, so a Share asks the service for its server; "" for this computer's.
+    property string address: ""
     property color tint: card.tones.blue
     // What only some engines measure, from `GET /monitor`; null when the service hasn't said.
     property var detail: null
@@ -94,10 +96,11 @@ Card {
                 implicitWidth: state.implicitWidth + 18; implicitHeight: state.implicitHeight + 6
                 Label { id: state; anchors.centerIn: parent; text: Format.statusLabel(server.status); color: card.tones.onTone; font.pixelSize: Look.px(11); font.weight: Font.DemiBold }
             }
-            // This computer's own servers, while they answer.
+            // Every server while it answers: this computer's, and another machine's by that machine's address.
             ShareButton {
-                visible: !!card.backend && card.machine === "" && card.server && card.server.status === "online"
-                onClicked: card.backend.share("server", { server: card.server.id })
+                visible: !!card.backend && !!card.server && card.server.status === "online" && (card.machine === "" || card.address !== "")
+                onClicked: card.backend.share("server", card.address !== "" ? { server: card.server.id, machine: card.address }
+                                                                             : { server: card.server.id })
             }
             FoldButton {
                 visible: !!card.backend

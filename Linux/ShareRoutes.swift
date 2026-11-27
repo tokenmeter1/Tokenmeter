@@ -7,7 +7,7 @@ import Foundation
 /// counts locked off.
 ///
 /// Query: `kind` (a `ShareKind`), `off` / `on` (field ids), `range` (a Usage range id, for Speed, Usage and Cloud), `size` (wide, square, tall),
-/// and per kind `machine` (an address, or "here"; for Usage and Cloud also "all"), `server` (a server id), `model`, `at` (a replayed moment).
+/// and per kind `machine` (an address, or "here"; for Usage and Cloud also "all"; for a server, whose), `server` (a server id), `model`, `at` (a replayed moment).
 extension TokenmeterService {
     static let sharePath = "/share/card"
 
@@ -114,10 +114,18 @@ extension TokenmeterService {
             if options.shows("machineNames"), let shown { names.removeAll { $0.caseInsensitiveCompare(shown) == .orderedSame } }
             card = ShareCards.machine(report: report, name: shown, options: options, now: now, names: names)
         case .server:
-            let servers = status["servers"] as? [[String: Any]] ?? []
+            // This machine's server, or with `machine` (an address) one a connected machine reports.
+            let address = request.value("machine") ?? "here"
+            var report = status
+            if address != "here" {
+                let entry = (machines?["machines"] as? [[String: Any]] ?? []).first { ($0["address"] as? String) == address }
+                guard let found = entry?["report"] as? [String: Any] else { return .text("No report from that machine yet.\n", code: 404) }
+                report = found
+            }
+            let servers = report["servers"] as? [[String: Any]] ?? []
             guard let server = servers.first(where: { ($0["id"] as? String) == request.value("server") }) ?? servers.first(where: {
                 ($0["status"] as? String) == "online" }) else { return .text("No such server.\n", code: 404) }
-            card = ShareCards.server(server, report: status, options: options, now: now, names: names)
+            card = ShareCards.server(server, report: report, options: options, now: now, names: names)
         case .speed:
             let range = options.range.isEmpty ? "last30Days" : options.range
             let performance = ownAnswer("/performance", query: "range=\(range)") ?? [:]

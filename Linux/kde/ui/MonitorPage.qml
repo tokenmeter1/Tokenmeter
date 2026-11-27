@@ -465,6 +465,7 @@ Flickable {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
                         server: entry.server
                         machine: entry.machineName
+                        address: entry.address
                         backend: page.backend
                         foldKey: "server:" + modelData
                         chart: false

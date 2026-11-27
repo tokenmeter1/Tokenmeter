@@ -572,7 +572,9 @@ enum ShareCards {
         let modelName = string(entry["name"]) ?? "All models"
         var card = ShareCard(kind: .speed, title: ShareKind.speed.title)
         card.subject = modelName == "All" ? "All models" : model(modelName, options)
-        card.chips = [SharePrivacy.hardware(report["chip"] as? String)]
+        // No hardware chip: the models may run on other machines than the one sharing, so this one's
+        // hardware would say the wrong thing.
+        card.chips = []
         if let write = number(entry["typicalWrite"]) {
             card.headline = ShareFigure(id: "writing", label: "writing, typical", value: fixed(write), unit: "tok/s", grade: "averaged")
         }

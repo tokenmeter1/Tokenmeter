@@ -62,7 +62,10 @@ Flickable {
 
         Repeater {
             model: page.shared && page.shared.online ? page.shared.servers : []
-            ServerCard { Layout.fillWidth: true; server: modelData; chart: false }
+            ServerCard {
+                Layout.fillWidth: true; server: modelData; chart: false
+                backend: page.backend; address: page.shared.machine; foldKey: "server:" + page.shared.machine + "/" + modelData.id
+            }
         }
     }
 }
