@@ -92,6 +92,14 @@ extension Tests {
         equal(call?.stat.cached, 800, "cached prompt tokens")
         equal(call?.stat.client, "laptop", "key alias as the client")
         equal(call?.stat.id, LiteLLMEngine.call(streamed)?.stat.id, "same id each read")
+        equal(call?.stat.key, "laptop", "the key's alias as the key")
+        equal(call?.stat.spent, nil, "no spend on the row")
+        var paid = streamed
+        paid["metadata"] = [:] as [String: Any]
+        paid["api_key"] = "88dc28d0f030c55ed4ab77ed8faf098196cb1c05df778539800c9f1243fe6b4b"
+        paid["spend"] = 0.0125
+        equal(LiteLLMEngine.call(paid)?.stat.key, "key fe6b4b", "else the end of LiteLLM's hash")
+        equal(LiteLLMEngine.call(paid)?.stat.spent, 0.0125, "the spend kept")
         var whole = streamed
         whole["completionStartTime"] = "2026-11-20T19:00:03.500000+00:00"
         whole["request_id"] = "chatcmpl-2"

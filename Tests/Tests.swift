@@ -31,6 +31,7 @@ enum Tests {
         alertDelivery()
         alertChannels()
         targets()
+        spend()
         meshDNS()
         servicePackage()
         remoteInstall()

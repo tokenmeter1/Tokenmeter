@@ -272,6 +272,8 @@ jobs:
         # A stand-in llama.cpp: targets added and refused from the command line, Start From Normal with too few
         # requests, a server-answering target noting uptime, the Grafana lines on /metrics, removing one.
         run: sh Linux/tests/targets.sh .build/release/tokenmeter
+      - name: Cost ledger (keys from LiteLLM and the Engine Proxy, spend kept apart)
+        run: sh Linux/tests/spend.sh .build/release/tokenmeter
       - name: Gizmo's incident drills
         # Each drill answered from its own recording, marked as a drill, kept off this machine's pages, and still
         # solvable: every figure that proves it and its red herring are where they were.

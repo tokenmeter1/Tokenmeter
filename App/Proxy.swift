@@ -357,6 +357,8 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
     private var clientGone = false
     private var sendLagMs = 0.0
     private var clientName = DayUsage.unidentified
+    /// The fingerprint of the key the client sent, never the key itself.
+    private var keyPrint: String?
     private var session: URLSession?
     private var task: URLSessionDataTask?
     private var headSent = false
@@ -436,6 +438,7 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
         }
         if !body.isEmpty { request.httpBody = body }
         clientName = ProxySniffer.client(headers: named)
+        keyPrint = SpendLedger.fingerprint(authorization: named["authorization"], apiKey: named["x-api-key"])
         if mcp != nil {
             mcpSession = named["mcp-session-id"] ?? ""
             if method == "POST" {
@@ -638,6 +641,7 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
         timing.stream = stream
         timing.reasoning = sniffer.reasoning
         timing.cacheWritten = sniffer.cacheWritten
+        timing.key = keyPrint
         let port = self.route.listenPort
         Task { @MainActor in
             if note.tokens > 0 { RequestLedger.shared.note(note) }

@@ -1606,8 +1606,8 @@ pages.session = {
 
 // Tokens by day and by model over the last two weeks, and what the same tokens would have cost from the cloud.
 pages.usage = {
-    paths: () => ["/usage", "/costs?range=last30Days"],
-    render([usage, costs]) {
+    paths: () => ["/usage", "/costs?range=last30Days", "/spend?hours=24&by=key"],
+    render([usage, costs, spend]) {
         if (!usage) return loading();
         const days = usage.days || {};
         const dates = [];
@@ -1654,9 +1654,28 @@ pages.usage = {
             <div class="bars" data-figure="usage.chart">${bars}</div>
             <div class="muted small">The last 14 days. The brighter part of a bar is what the models wrote; the rest is what they read.</div></div>
             ${modelRows ? `<h2 style="margin-top:26px">By model, 7 days</h2><div class="card rows" data-figure="usage.models">${modelRows}</div>` : ""}
-            ${cloud}`;
+            ${cloud}
+            ${spendCard(spend)}`;
     },
 };
+
+// Spend by Key: what each key spent (reported by an engine such as LiteLLM) and would cost at its cloud twin's
+// price (calculated), the last 24 hours on the machine the dashboard reads. The two are never added together.
+function spendCard(spend) {
+    if (!spend || !(spend.rows || []).length) return "";
+    const money = (v) => num(v) ? "$" + (v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(2)) : "–";
+    const rows = spend.rows.slice(0, 12).map((r) => `<div class="row small">
+        <span class="grow ellipsis">${esc(r.name)}${r.key && r.key !== r.name ? ` <span class="muted">${esc(r.key)}</span>` : ""}
+          <span class="muted"> · ${esc((r.with || []).slice(0, 2).join(", "))}</span></span>
+        <span style="white-space:nowrap">${esc(money(r.spent))}</span>
+        <span style="white-space:nowrap;color:var(--blue);min-width:64px;text-align:right">${esc(money(r.wouldCost))}</span></div>`).join("");
+    return `<h2 style="margin-top:26px">Spend by key, last 24 hours${spend.machine ? ` on ${esc(spend.machine)}` : ""}</h2>
+        <div class="card" data-figure="usage.spend"><div class="figures" style="margin-top:0">
+          ${figure(money(spend.spent), "Spent, reported")}
+          ${figure(money(spend.wouldCost), "Would cost, calculated", "info")}
+        </div><div class="rows" style="margin-top:12px">${rows}</div>
+        <p class="muted small" style="margin:8px 0 0">${esc(spend.priced || "")} Spent is what an engine such as LiteLLM reported; would cost is the same tokens at the cloud twin's price.</p></div>`;
+}
 
 // MARK: Machine Room
 

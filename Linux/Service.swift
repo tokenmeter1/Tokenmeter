@@ -189,6 +189,7 @@ enum TokenmeterService {
         MeshRoutes.start(port: port)
         AlertRoutes.start()
         TargetRoutes.start()
+        SpendRoutes.start()
         // Insights watch from the start, so changes and findings are kept while no app is open.
         InsightStore.shared.start()
         // Gizmo listens from the start, so it can react to requests while its page is closed.

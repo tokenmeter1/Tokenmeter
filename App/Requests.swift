@@ -31,6 +31,10 @@ struct RequestStat: Identifiable, Equatable, Codable {
     var thinkingTokens: Int?
     /// The engine's name for the conversation (its cache session), shortened.
     var session: String?
+    /// Who paid for it: the key's name or fingerprint (see `SpendLedger`), and what the engine says it cost in
+    /// dollars (LiteLLM's spend), where known.
+    var key: String?
+    var spent: Double?
 
     var promptSpeed: Double? {
         guard let prefillMs, prefillMs > 0 else { return nil }

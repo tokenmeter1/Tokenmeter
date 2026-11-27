@@ -80,6 +80,7 @@ final class AlertCenter {
         sendHeld()
         AlertHeartbeat.tick()
         TargetStore.shared.tick()
+        SpendLedger.shared.tick()
         checkInsights()
         let options = self.options
         // With every alert off there is nothing to remember either.

@@ -252,6 +252,13 @@
     "what" : "Which models handled the tokens, biggest first."
   },
   {
+    "id" : "usage.spend",
+    "keywords" : "spend cost key api key litellm dollars budget would cost fingerprint",
+    "page" : "usage",
+    "title" : "Spend by Key",
+    "what" : "What each key spent in the last 24 hours (as LiteLLM reports it) and what your local models' tokens would cost at their cloud twin's price. The two are kept apart."
+  },
+  {
     "id" : "usage.clients",
     "keywords" : "client app agent share ranking",
     "page" : "usage",

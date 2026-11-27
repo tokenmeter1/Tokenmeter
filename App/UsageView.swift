@@ -75,6 +75,7 @@ struct UsageView: View {
                     Breakdown(title: "By Model", symbol: "cpu", items: all.models).frame(maxWidth: .infinity, alignment: .topLeading).card().gizmoFigure("usage.models")
                     Breakdown(title: "By Client", symbol: "terminal", items: all.clients).frame(maxWidth: .infinity, alignment: .topLeading).card().gizmoFigure("usage.clients")
                 }
+                if engine == nil { SpendByKeyCard().card().gizmoFigure("usage.spend") }
             }
         }
         .task { await prices.refreshIfStale() }

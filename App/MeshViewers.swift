@@ -54,6 +54,8 @@ enum ViewerLogic {
         "/alerts/log",
         // Targets and how each stands (read only).
         "/targets",
+        // What each key and model spent or would cost (key names, never the keys).
+        "/spend",
         "/xray", "/xray/session", "/xray/compare", "/xray/similar", "/xray/tokens", "/xray/trace", "/xray/tools", "/live/streams", "/dig", "/gizmo",
         // Gizmo on the pages: his notes, and what each figure is for Explain mode (read only; the web viewer keeps
         // what he already said in the browser).
