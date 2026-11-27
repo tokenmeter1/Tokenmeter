@@ -196,6 +196,7 @@ enum ServiceMirror {
             part("doctor") { DoctorLog.shared },
             part("activity") { ActivityStore.shared },
             part("lab") { TuningLab.shared },
+            part("bench") { BenchLab.shared },
             part("gizmo") { GizmoStore.shared },
             part("campus") { CampusStore.shared },
             part("room") { RoomRecorder.shared },
