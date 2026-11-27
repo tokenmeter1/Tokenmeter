@@ -103,6 +103,10 @@ curl -sf -X POST --data-binary @"$work/changed.tmbench" $url/bench/check | field
     || fail "a changed file isn't caught"
 curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary 'not a file' $url/bench/check | grep -q "^400$" || fail "junk isn't refused"
 
+# Its share card (Export PNG): Unofficial, the recipe with its hash, nothing private.
+curl -sf "$url/share/card?kind=bench&run=$id" | field 'd["card"]["kind"], d["card"]["title"], d["card"]["leaks"], [c for c in d["card"]["chips"] if c.startswith("Recipe core-v2 · ")] != []' \
+    | grep -q "^('bench', 'Standard Run · Unofficial', \[\], True)$" || fail "the share card: $(curl -s "$url/share/card?kind=bench&run=$id" | head -c 600)"
+
 # A note, and a second run compared with the first.
 curl -sf -X POST $url/bench/note -d '{"id":"'"$id"'","note":"baseline"}' | field 'd["runs"][0]["note"]' | grep -q "^baseline$" \
     || fail "the note wasn't kept"

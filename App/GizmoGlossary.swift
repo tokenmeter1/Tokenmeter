@@ -117,6 +117,9 @@ enum GizmoGlossary {
         // Tuning Lab
         add("lab.server", "Server to Test", "The server and model the Lab runs its tests against.", "server model pick test")
         add("lab.profiles", "Profiles", "Fastest, most throughput or quietest: what the Lab tries to find for you.", "profile fastest throughput quietest")
+        add("lab.standard", "Standard Runs", "The same recipe on any machine, stamped only when the machine was quiet.", "standard benchmark recipe core-v2 quiet")
+        add("lab.standardRuns", "Standard Run History", "Every standard run kept: review, export, note, compare or delete.", "standard history review export tmbench")
+        add("lab.standardCompare", "Two Standard Runs", "Figure by figure, and whether the setups match.", "standard compare faster slower setup")
         add("lab.run", "Batch Test", "Short, cold, warm, reply and at-once tests, repeated to be sure.", "run test benchmark start")
         add("lab.results", "Runs", "Each run's figures against your baseline, with why they may be off.", "results baseline compare")
         add("lab.workload", "Workload Like This", "A test shaped like a stretch you picked from real use.", "workload replay stretch shaped")

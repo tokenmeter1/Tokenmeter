@@ -1,0 +1,828 @@
+{
+    "problem": "Kept as Unofficial: Started with Run Anyway before the machine was quiet.",
+    "publicKey": "ddbecfbae1067d5e57b1e84dab8104c6ce2b13215ca59ceffca4afd525615449",
+    "recipes": [
+        {
+            "hash": "d10b3f1543e5ba144a485bc8c312197f727eb175366974b5a388d922b4f0696b",
+            "id": "core-v2",
+            "label": "core-v2 \u00b7 d10b",
+            "minutes": "about 8 minutes",
+            "purpose": "Everyday chat feel: first token, reading a cold 8,192-token prompt, the same prompt cached, writing 512 tokens, two and four at once, energy.",
+            "steps": [
+                {
+                    "output": 64,
+                    "prompt": 200,
+                    "test": "short"
+                },
+                {
+                    "output": 16,
+                    "prompt": 8192,
+                    "test": "cold"
+                },
+                {
+                    "output": 16,
+                    "prompt": 8192,
+                    "test": "warm"
+                },
+                {
+                    "output": 512,
+                    "prompt": 200,
+                    "test": "reply"
+                },
+                {
+                    "count": 2,
+                    "output": 256,
+                    "prompt": 200,
+                    "test": "atOnce"
+                },
+                {
+                    "count": 4,
+                    "output": 256,
+                    "prompt": 200,
+                    "test": "atOnce"
+                }
+            ],
+            "title": "Core"
+        }
+    ],
+    "runs": [
+        {
+            "anyway": true,
+            "during": [],
+            "engine": "llama.cpp",
+            "fingerprint": {
+                "facts": [
+                    {
+                        "grade": "read",
+                        "key": "chip",
+                        "title": "Processor",
+                        "value": "Intel(R) Xeon(R) Processor @ 2.30GHz"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "memory",
+                        "title": "Memory",
+                        "value": "16 GB"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "os",
+                        "title": "System",
+                        "value": "Ubuntu 24.04.5 LTS"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "engine",
+                        "title": "Engine",
+                        "value": "llama.cpp"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "version",
+                        "title": "Engine Version",
+                        "value": "b6123-fake"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "model",
+                        "title": "Model",
+                        "value": "test-model-q4"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "weights",
+                        "title": "Weights",
+                        "value": "GGUF"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "bits",
+                        "title": "Bits per Weight",
+                        "value": "Q4"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "context",
+                        "title": "Context Size",
+                        "value": "8192"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "slots",
+                        "title": "Parallel Slots",
+                        "value": "4"
+                    }
+                ]
+            },
+            "finished": "2026-11-27T16:24:27Z",
+            "gate": [
+                {
+                    "key": "cool",
+                    "ok": true,
+                    "title": "Not slowing down to cool"
+                },
+                {
+                    "key": "memory",
+                    "ok": true,
+                    "title": "Memory pressure normal"
+                },
+                {
+                    "detail": "1% now",
+                    "key": "cpu",
+                    "ok": true,
+                    "title": "Other programs under 15% of the processor"
+                },
+                {
+                    "key": "idle",
+                    "ok": true,
+                    "title": "Server idle"
+                }
+            ],
+            "id": "DC7EEF6D-1394-412E-88D5-4D9AD98A7CBA",
+            "middle": {
+                "atOnce-2.firstToken": [
+                    0.0014787912368774414,
+                    0.0016824007034301758
+                ],
+                "atOnce-2.throughput": [
+                    2510.801671464215,
+                    2512.1248503388033
+                ],
+                "atOnce-2.total": [
+                    0.20381152629852295,
+                    0.2039189338684082
+                ],
+                "atOnce-4.firstToken": [
+                    0.0021091103553771973,
+                    0.0024124979972839355
+                ],
+                "atOnce-4.throughput": [
+                    4986.459593696231,
+                    4996.977702489666
+                ],
+                "atOnce-4.total": [
+                    0.2049238681793213,
+                    0.20535612106323242
+                ],
+                "cold.firstToken": [
+                    0.001262664794921875,
+                    0.0016124248504638672
+                ],
+                "cold.readSpeed": [
+                    5074165.148298472,
+                    6479815.53495024
+                ],
+                "reply.total": [
+                    0.2020488977432251,
+                    0.2021028995513916
+                ],
+                "reply.writeSpeed": [
+                    2543.673770110468,
+                    2546.811204931805
+                ],
+                "short.firstToken": [
+                    0.0013146400451660156,
+                    0.0013766288757324219
+                ],
+                "short.writeSpeed": [
+                    313.5492855464662,
+                    313.96281510208735
+                ],
+                "warm.cached": [
+                    0,
+                    0
+                ],
+                "warm.firstToken": [
+                    0.0013016462326049805,
+                    0.0015189647674560547
+                ]
+            },
+            "model": "test-model-q4",
+            "note": "after the driver update",
+            "overNetwork": false,
+            "publicKey": "ddbecfbae1067d5e57b1e84dab8104c6ce2b13215ca59ceffca4afd525615449",
+            "recipe": "core-v2",
+            "recipeHash": "d10b3f1543e5ba144a485bc8c312197f727eb175366974b5a388d922b4f0696b",
+            "results": [
+                {
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.0015789270401000977,
+                            "higherIsBetter": false,
+                            "key": "firstToken",
+                            "low": 0.0012630224227905273,
+                            "median": 0.0013631582260131836,
+                            "title": "First Token",
+                            "unit": "s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 313.9913552938576,
+                            "higherIsBetter": true,
+                            "key": "writeSpeed",
+                            "low": 313.3999752118115,
+                            "median": 313.8675321821502,
+                            "title": "Writing Speed",
+                            "unit": "tok/s"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "short",
+                    "title": "Short Chat"
+                },
+                {
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 15,
+                            "grade": "Timed",
+                            "high": 0.00216829776763916,
+                            "higherIsBetter": false,
+                            "key": "firstToken",
+                            "low": 0.0012040138244628906,
+                            "median": 0.0014301538467407227,
+                            "title": "First Token",
+                            "unit": "s"
+                        },
+                        {
+                            "count": 15,
+                            "grade": "Timed",
+                            "high": 6794772.48,
+                            "higherIsBetter": true,
+                            "key": "readSpeed",
+                            "low": 3773005.7753587333,
+                            "median": 5720363.594898725,
+                            "title": "Reading Speed",
+                            "unit": "tok/s"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "cold",
+                    "title": "Long Prompt, Cold"
+                },
+                {
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 15,
+                            "grade": "Timed",
+                            "high": 0.0017606019973754883,
+                            "higherIsBetter": false,
+                            "key": "firstToken",
+                            "low": 0.0011937618255615234,
+                            "median": 0.0013881921768188477,
+                            "title": "First Token",
+                            "unit": "s"
+                        },
+                        {
+                            "count": 15,
+                            "grade": "Measured",
+                            "high": 0,
+                            "higherIsBetter": true,
+                            "key": "cached",
+                            "low": 0,
+                            "median": 0,
+                            "title": "Prompt Cached",
+                            "unit": "%"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "warm",
+                    "title": "Long Prompt, Warm"
+                },
+                {
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 2548.705566736926,
+                            "higherIsBetter": true,
+                            "key": "writeSpeed",
+                            "low": 2542.745811353257,
+                            "median": 2546.0140231628675,
+                            "title": "Writing Speed",
+                            "unit": "tok/s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.2022327184677124,
+                            "higherIsBetter": false,
+                            "key": "total",
+                            "low": 0.20176827907562256,
+                            "median": 0.20208656787872314,
+                            "title": "Whole Request",
+                            "unit": "s"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "reply",
+                    "title": "Long Reply"
+                },
+                {
+                    "count": 2,
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 2514.107084801858,
+                            "higherIsBetter": true,
+                            "key": "throughput",
+                            "low": 2507.3395237945124,
+                            "median": 2510.8398346749914,
+                            "title": "Throughput, All Together",
+                            "unit": "tok/s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.0019083023071289062,
+                            "higherIsBetter": false,
+                            "key": "firstToken",
+                            "low": 0.0014476180076599121,
+                            "median": 0.0015682578086853027,
+                            "title": "First Token, Middle Request",
+                            "unit": "s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.20420050621032715,
+                            "higherIsBetter": false,
+                            "key": "total",
+                            "low": 0.2036508321762085,
+                            "median": 0.20391583442687988,
+                            "title": "Until the Last Finished",
+                            "unit": "s"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "two",
+                    "title": "Two at Once"
+                },
+                {
+                    "count": 4,
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 4998.667162463739,
+                            "higherIsBetter": true,
+                            "key": "throughput",
+                            "low": 4962.890464880205,
+                            "median": 4987.0762285340725,
+                            "title": "Throughput, All Together",
+                            "unit": "tok/s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.0033799409866333008,
+                            "higherIsBetter": false,
+                            "key": "firstToken",
+                            "low": 0.0020759105682373047,
+                            "median": 0.0021245479583740234,
+                            "title": "First Token, Middle Request",
+                            "unit": "s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.20633137226104736,
+                            "higherIsBetter": false,
+                            "key": "total",
+                            "low": 0.20485460758209229,
+                            "median": 0.2053307294845581,
+                            "title": "Until the Last Finished",
+                            "unit": "s"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "four",
+                    "title": "Four at Once"
+                }
+            ],
+            "server": "localhost:18092",
+            "shortAnswers": {},
+            "signature": "77aa00d7fa343349ae279b27bbff43fa9ec7c42c0f4f82ca57aa2471cac60fbb750e51501270c851d2fc1ef0dcb6ee79c7e49286dfb6853353763971bea9440e",
+            "sizes": [
+                {
+                    "asked": 200,
+                    "counted": 199,
+                    "fits": true,
+                    "words": 109
+                },
+                {
+                    "asked": 8192,
+                    "counted": 8181,
+                    "fits": true,
+                    "words": 5255
+                }
+            ],
+            "started": "2026-11-27T16:24:12Z",
+            "stop": "enforced",
+            "tokenmeter": "0.8.90"
+        },
+        {
+            "anyway": true,
+            "during": [],
+            "engine": "llama.cpp",
+            "fingerprint": {
+                "facts": [
+                    {
+                        "grade": "read",
+                        "key": "chip",
+                        "title": "Processor",
+                        "value": "Intel(R) Xeon(R) Processor @ 2.30GHz"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "memory",
+                        "title": "Memory",
+                        "value": "16 GB"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "os",
+                        "title": "System",
+                        "value": "Ubuntu 24.04.5 LTS"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "engine",
+                        "title": "Engine",
+                        "value": "llama.cpp"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "version",
+                        "title": "Engine Version",
+                        "value": "b6123-fake"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "model",
+                        "title": "Model",
+                        "value": "test-model-q4"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "weights",
+                        "title": "Weights",
+                        "value": "GGUF"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "bits",
+                        "title": "Bits per Weight",
+                        "value": "Q4"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "context",
+                        "title": "Context Size",
+                        "value": "8192"
+                    },
+                    {
+                        "grade": "read",
+                        "key": "slots",
+                        "title": "Parallel Slots",
+                        "value": "4"
+                    }
+                ]
+            },
+            "finished": "2026-11-27T16:24:11Z",
+            "gate": [
+                {
+                    "key": "cool",
+                    "ok": true,
+                    "title": "Not slowing down to cool"
+                },
+                {
+                    "key": "memory",
+                    "ok": true,
+                    "title": "Memory pressure normal"
+                },
+                {
+                    "detail": "0% now",
+                    "key": "cpu",
+                    "ok": true,
+                    "title": "Other programs under 15% of the processor"
+                },
+                {
+                    "key": "idle",
+                    "ok": true,
+                    "title": "Server idle"
+                }
+            ],
+            "id": "DB7C69C4-4743-4F30-BB47-077BDCB4DEE1",
+            "middle": {
+                "atOnce-2.firstToken": [
+                    0.0012621283531188965,
+                    0.0014399290084838867
+                ],
+                "atOnce-2.throughput": [
+                    2511.7237843047355,
+                    2518.473714733037
+                ],
+                "atOnce-2.total": [
+                    0.20329773426055908,
+                    0.2038440704345703
+                ],
+                "atOnce-4.firstToken": [
+                    0.0015778541564941406,
+                    0.0017910599708557129
+                ],
+                "atOnce-4.throughput": [
+                    5009.450141303727,
+                    5013.882894882765
+                ],
+                "atOnce-4.total": [
+                    0.20423293113708496,
+                    0.20441365242004395
+                ],
+                "cold.firstToken": [
+                    0.0010718703269958496,
+                    0.0012328028678894043
+                ],
+                "cold.readSpeed": [
+                    6636180.143879099,
+                    7632453.312341338
+                ],
+                "reply.total": [
+                    0.201607346534729,
+                    0.20170021057128906
+                ],
+                "reply.writeSpeed": [
+                    2545.991340284072,
+                    2546.967069178907
+                ],
+                "short.firstToken": [
+                    0.001130223274230957,
+                    0.001221299171447754
+                ],
+                "short.writeSpeed": [
+                    313.86194007025756,
+                    314.16998919242826
+                ],
+                "warm.cached": [
+                    0,
+                    0
+                ],
+                "warm.firstToken": [
+                    0.0010309219360351562,
+                    0.0012644529342651367
+                ]
+            },
+            "model": "test-model-q4",
+            "note": "before the driver update",
+            "overNetwork": false,
+            "publicKey": "ddbecfbae1067d5e57b1e84dab8104c6ce2b13215ca59ceffca4afd525615449",
+            "recipe": "core-v2",
+            "recipeHash": "d10b3f1543e5ba144a485bc8c312197f727eb175366974b5a388d922b4f0696b",
+            "results": [
+                {
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.0016679763793945312,
+                            "higherIsBetter": false,
+                            "key": "firstToken",
+                            "low": 0.0010139942169189453,
+                            "median": 0.001136183738708496,
+                            "title": "First Token",
+                            "unit": "s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 314.2546172000849,
+                            "higherIsBetter": true,
+                            "key": "writeSpeed",
+                            "low": 313.78329880710857,
+                            "median": 314.05927569622764,
+                            "title": "Writing Speed",
+                            "unit": "tok/s"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "short",
+                    "title": "Short Chat"
+                },
+                {
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 15,
+                            "grade": "Timed",
+                            "high": 0.0015113353729248047,
+                            "higherIsBetter": false,
+                            "key": "firstToken",
+                            "low": 0.0009745359420776367,
+                            "median": 0.0011560916900634766,
+                            "title": "First Token",
+                            "unit": "s"
+                        },
+                        {
+                            "count": 15,
+                            "grade": "Timed",
+                            "high": 8394764.77651376,
+                            "higherIsBetter": true,
+                            "key": "readSpeed",
+                            "low": 5413093.709417889,
+                            "median": 7076428.340688801,
+                            "title": "Reading Speed",
+                            "unit": "tok/s"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "cold",
+                    "title": "Long Prompt, Cold"
+                },
+                {
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 15,
+                            "grade": "Timed",
+                            "high": 0.0014297962188720703,
+                            "higherIsBetter": false,
+                            "key": "firstToken",
+                            "low": 0.0008710622787475586,
+                            "median": 0.0011957883834838867,
+                            "title": "First Token",
+                            "unit": "s"
+                        },
+                        {
+                            "count": 15,
+                            "grade": "Measured",
+                            "high": 0,
+                            "higherIsBetter": true,
+                            "key": "cached",
+                            "low": 0,
+                            "median": 0,
+                            "title": "Prompt Cached",
+                            "unit": "%"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "warm",
+                    "title": "Long Prompt, Warm"
+                },
+                {
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 2547.4317486239424,
+                            "higherIsBetter": true,
+                            "key": "writeSpeed",
+                            "low": 2543.4473762595367,
+                            "median": 2546.5660978162846,
+                            "title": "Writing Speed",
+                            "unit": "tok/s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.20192551612854004,
+                            "higherIsBetter": false,
+                            "key": "total",
+                            "low": 0.20155179500579834,
+                            "median": 0.2016814947128296,
+                            "title": "Whole Request",
+                            "unit": "s"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "reply",
+                    "title": "Long Reply"
+                },
+                {
+                    "count": 2,
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 2524.7523407777353,
+                            "higherIsBetter": true,
+                            "key": "throughput",
+                            "low": 2511.5093473300612,
+                            "median": 2518.209399354114,
+                            "title": "Throughput, All Together",
+                            "unit": "tok/s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.0016316771507263184,
+                            "higherIsBetter": false,
+                            "key": "firstToken",
+                            "low": 0.0012062788009643555,
+                            "median": 0.0013977885246276855,
+                            "title": "First Token, Middle Request",
+                            "unit": "s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.20386147499084473,
+                            "higherIsBetter": false,
+                            "key": "total",
+                            "low": 0.20279216766357422,
+                            "median": 0.20331907272338867,
+                            "title": "Until the Last Finished",
+                            "unit": "s"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "two",
+                    "title": "Two at Once"
+                },
+                {
+                    "count": 4,
+                    "failures": 0,
+                    "figures": [
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 5022.8013481558755,
+                            "higherIsBetter": true,
+                            "key": "throughput",
+                            "low": 4959.3403692225265,
+                            "median": 5011.542733791124,
+                            "title": "Throughput, All Together",
+                            "unit": "tok/s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.001801133155822754,
+                            "higherIsBetter": false,
+                            "key": "firstToken",
+                            "low": 0.0015259981155395508,
+                            "median": 0.001750349998474121,
+                            "title": "First Token, Middle Request",
+                            "unit": "s"
+                        },
+                        {
+                            "count": 5,
+                            "grade": "Timed",
+                            "high": 0.20647907257080078,
+                            "higherIsBetter": false,
+                            "key": "total",
+                            "low": 0.20387029647827148,
+                            "median": 0.20432829856872559,
+                            "title": "Until the Last Finished",
+                            "unit": "s"
+                        }
+                    ],
+                    "samples": [],
+                    "test": "four",
+                    "title": "Four at Once"
+                }
+            ],
+            "server": "localhost:18092",
+            "shortAnswers": {},
+            "signature": "3b33994dc89ed14d6b9bb9e77ce2275a89e4beb550ca6de6725d7b170197ae2e8c78c0f6b83cb441c2e7ba7c1f3cb0f5edf1c8ab9d98e38eb5cbb946de864e0c",
+            "sizes": [
+                {
+                    "asked": 200,
+                    "counted": 199,
+                    "fits": true,
+                    "words": 109
+                },
+                {
+                    "asked": 8192,
+                    "counted": 8181,
+                    "fits": true,
+                    "words": 5255
+                }
+            ],
+            "started": "2026-11-27T16:23:56Z",
+            "stop": "enforced",
+            "tokenmeter": "0.8.90"
+        }
+    ],
+    "servers": [
+        {
+            "engine": "llama.cpp",
+            "id": "llamacpp:18092",
+            "model": "test-model-q4",
+            "overNetwork": false,
+            "stop": "enforced",
+            "title": "test-model-q4 \u00b7 llama.cpp"
+        }
+    ]
+}

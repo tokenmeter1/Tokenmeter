@@ -432,3 +432,53 @@ enum BenchSource {
         return BenchComparison.make(left, right)
     }
 }
+
+// MARK: The Mac app
+
+/// The Mac app shows the service's standard runs (`GET /mirror/bench`): the runs without their samples, which only
+/// the review, the result file and the signature need, and those are asked of the service when a run is opened.
+extension BenchLab: MirroredStore {
+    struct Mirror: Codable {
+        var runs: [BenchRun]
+        var progress: Progress?
+        var problem: String?
+    }
+
+    func mirror(since: Double?) -> Mirror {
+        Mirror(runs: runs.map { run in
+            var run = run
+            for index in run.results.indices { run.results[index].samples = [] }
+            return run
+        }, progress: progress, problem: problem)
+    }
+
+    func adopt(_ mirror: Mirror) -> Double? {
+        if runs != mirror.runs { runs = mirror.runs }
+        if progress != mirror.progress { progress = mirror.progress }
+        if problem != mirror.problem { problem = mirror.problem }
+        return nil
+    }
+
+    /// One run with every sample and whether its signature holds: asked of the service when the app is its window,
+    /// else made here. Off the main thread, since the service is asked over the loopback.
+    nonisolated static func detail(_ id: String) async -> BenchSource.Detail? {
+        if ServiceLink.isClient {
+            let path = "/bench/run?id=" + (id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? id)
+            let answer = await Task.detached { ServiceLink.request("GET", path, timeout: 10) }.value
+            guard let answer, answer.code == 200 else { return nil }
+            return try? StatusReport.decoder.decode(BenchSource.Detail.self, from: answer.body)
+        }
+        return await MainActor.run { BenchSource.detail(id) }
+    }
+
+    /// The run's signed `.tmbench` file, the same bytes as `GET /bench/file`.
+    nonisolated static func file(_ id: String) async -> Data? {
+        if ServiceLink.isClient {
+            let path = "/bench/file?id=" + (id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? id)
+            let answer = await Task.detached { ServiceLink.request("GET", path, timeout: 10) }.value
+            guard let answer, answer.code == 200 else { return nil }
+            return answer.body
+        }
+        return await MainActor.run { BenchLab.shared.runs.first { $0.id == id }.map(BenchFile.file) }
+    }
+}
