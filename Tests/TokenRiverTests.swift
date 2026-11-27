@@ -80,5 +80,26 @@ extension Tests {
         expect((try? JSONDecoder().decode(EngineMonitor.Sample.self, from: Data(old.utf8)))?.input == nil, "old history still reads")
         let oldSeries = #"{"model":"m","port":1,"place":"p"}"#
         expect((try? JSONDecoder().decode(EngineMonitor.Series.self, from: Data(oldSeries.utf8)))?.machine == nil, "old series still reads")
+
+        // Surge labels share one line and never overlap: close surges share a label, the edge pulls one left.
+        let seven: (String) -> Double = { text in Double(text.count) * 7 }
+        let apart = TokenRiver.surgeLabels([(x: 100, ratio: 4), (x: 400, ratio: 5)], left: 40, right: 700, width: seven)
+        equal(apart.map(\.text), ["Surge 4.0×", "Surge 5.0×"], "surges far apart keep their own labels")
+        equal(apart.first?.start, 104, "a label starts just right of its mark")
+        let close = TokenRiver.surgeLabels([(x: 130, ratio: 12.5), (x: 100, ratio: 3.2), (x: 160, ratio: 8.1), (x: 500, ratio: 9.9),
+                                            (x: 510, ratio: 4)], left: 40, right: 700, width: seven)
+        equal(close.map(\.text), ["3 surges, up to 12.5×", "2 surges, up to 9.9×"], "close surges share a label, with the biggest")
+        equal(close.map(\.count), [3, 2], "and how many")
+        equal(close.first?.start, 104, "a shared label starts at its first surge")
+        let edge = TokenRiver.surgeLabels([(x: 600, ratio: 3), (x: 695, ratio: 4)], left: 40, right: 700, width: seven)
+        expect(edge.allSatisfy { $0.start + seven($0.text) <= 700 }, "no label runs past the right edge")
+        for set in [apart, close, edge] {
+            for (a, b) in zip(set, set.dropFirst()) { expect(a.start + seven(a.text) + 8 <= b.start, "labels never touch") }
+        }
+        var many: [(x: Double, ratio: Double)] = []
+        for i in 0..<40 { many.append((x: 40 + Double(i) * 16, ratio: 3 + Double(i) / 10)) }
+        let crowd = TokenRiver.surgeLabels(many, left: 40, right: 700, width: seven)
+        for (a, b) in zip(crowd, crowd.dropFirst()) { expect(a.start + seven(a.text) + 8 <= b.start, "even forty surges never overlap") }
+        equal(crowd.reduce(0) { $0 + $1.count }, 40, "every surge is in a label")
     }
 }

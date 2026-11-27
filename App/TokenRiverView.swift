@@ -166,14 +166,22 @@ struct TokenRiverChart: View {
                 hatch.stroke(lines, with: .color(tint.opacity(0.7)), lineWidth: 1)
             }
         }
+        guard let first = river.times.first, let last = river.times.last, last > first else { return }
+        var marks: [(x: Double, ratio: Double)] = []
         for surge in river.surges {
-            guard let first = river.times.first, let last = river.times.last, last > first else { break }
             let sx = left + width * CGFloat((surge.time - first) / (last - first))
             var mark = Path()
             mark.move(to: CGPoint(x: sx, y: 16)); mark.addLine(to: CGPoint(x: sx, y: 4 + plotHeight))
             context.stroke(mark, with: .color(Tone.amber), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            let label = Text(String(format: "Surge %.1f×", surge.ratio)).font(.system(size: 10)).foregroundColor(Tone.amber)
-            context.draw(label, at: CGPoint(x: sx + 4, y: 10), anchor: sx > size.width - 80 ? .trailing : .leading)
+            marks.append((x: Double(sx), ratio: surge.ratio))
+        }
+        // One line of labels that never overlap: surges close together share one ("3 surges, up to 12.5×").
+        func label(_ text: String) -> Text { Text(text).font(.system(size: 10)).foregroundColor(Tone.amber) }
+        let labels = TokenRiver.surgeLabels(marks, left: Double(left), right: Double(size.width)) { text in
+            Double(context.resolve(label(text)).measure(in: CGSize(width: 1000, height: 40)).width)
+        }
+        for placed in labels {
+            context.draw(label(placed.text), at: CGPoint(x: placed.start, y: 10), anchor: .leading)
         }
     }
 

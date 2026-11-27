@@ -572,6 +572,40 @@ function riverNice(v) {
     for (const f of [1, 2, 2.5, 5, 10]) if (f * step >= v * 1.05) return f * step;
     return 10 * step;
 }
+// Labels for the River's surge marks ([{x, ratio}]) on one line between left and right, never touching: a label
+// starts just right of its mark (pulled left at the right edge), and surges whose labels would touch share one,
+// "3 surges, up to 12.5×", starting at the first. The same as TokenRiver.surgeLabels in the apps.
+function surgeText(count, top) { return count === 1 ? `Surge ${top.toFixed(1)}×` : `${count} surges, up to ${top.toFixed(1)}×`; }
+function surgeLabels(marks, left, right, width, gap = 8) {
+    const placed = (g) => {
+        g.text = surgeText(g.count, g.top);
+        const size = width(g.text);
+        g.start = Math.max(left, Math.min(g.anchor + 4, right - size));
+        g.end = g.start + size;
+        return g;
+    };
+    const groups = [];
+    for (const m of [...marks].sort((a, b) => a.x - b.x)) {
+        let g = placed({ anchor: m.x, count: 1, top: m.ratio });
+        while (groups.length && g.start < groups[groups.length - 1].end + gap) {
+            const last = groups.pop();
+            g = placed({ anchor: last.anchor, count: last.count + g.count, top: Math.max(last.top, g.top) });
+        }
+        groups.push(g);
+    }
+    return groups.map((g) => ({ start: g.start, text: g.text, count: g.count }));
+}
+// A label's width in the chart's own units (11 px text in the SVG's viewBox), measured in the page's font.
+let surgeMeasure = null;
+function surgeTextWidth(text) {
+    try {
+        if (!surgeMeasure) {
+            surgeMeasure = document.createElement("canvas").getContext("2d");
+            surgeMeasure.font = `11px ${getComputedStyle(document.body).fontFamily || "sans-serif"}`;
+        }
+        return surgeMeasure.measureText(text).width;
+    } catch (error) { return text.length * 6.5; }
+}
 function riverSvg(river) {
     const width = 760, height = 240, left = 44, top = 4, plot = height - 22, axis = top + plot * 0.45;
     const up = axis - top, down = top + plot - axis, times = river.times, n = times.length, t0 = times[0], t1 = times[n - 1];
@@ -606,11 +640,11 @@ function riverSvg(river) {
         const at = t0 + (t1 - t0) * k / 3;
         clocks += `<text x="${left + (width - left) * k / 3}" y="${height - 4}" text-anchor="${k === 0 ? "start" : k === 3 ? "end" : "middle"}" font-size="10" fill="currentColor" opacity="0.55">${esc(new Date(at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }))}</text>`;
     }
-    const surges = (river.surges || []).map((s) => {
-        const sx = left + (s.time - t0) / Math.max(1, t1 - t0) * (width - left), right = sx > width - 90;
-        return `<line x1="${sx}" x2="${sx}" y1="${top + 14}" y2="${top + plot}" stroke="var(--amber)" stroke-dasharray="3 3"/>
-            <text x="${right ? sx - 4 : sx + 4}" y="${top + 22}" text-anchor="${right ? "end" : "start"}" font-size="11" fill="var(--amber)">Surge ${s.ratio.toFixed(1)}×</text>`;
-    }).join("");
+    const marks = (river.surges || []).map((s) => ({ x: left + (s.time - t0) / Math.max(1, t1 - t0) * (width - left), ratio: s.ratio }));
+    // One line of labels that never overlap: surges close together share one ("3 surges, up to 12.5×").
+    const surges = marks.map((m) => `<line x1="${m.x}" x2="${m.x}" y1="${top + 26}" y2="${top + plot}" stroke="var(--amber)" stroke-dasharray="3 3"/>`).join("")
+        + surgeLabels(marks, left, width, surgeTextWidth).map((l) =>
+            `<text x="${l.start.toFixed(1)}" y="${top + 22}" font-size="11" fill="var(--amber)">${esc(l.text)}</text>`).join("");
     const lower = river.inputKnown ? "Read tok/s (cached hatched)" : "Read tok/s: no server here counts prompt tokens";
     return `<svg class="token-river" viewBox="0 0 ${width} ${height}" role="img" aria-label="Tokens written and read a second, the last five minutes">
         <defs><pattern id="river-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-opacity="0.4"/></pattern></defs>

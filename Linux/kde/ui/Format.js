@@ -321,3 +321,33 @@ function cardLink(card) {
 function escape(text) {
     return String(text === undefined || text === null ? "" : text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
+
+// Labels for the River chart's surge marks (marks: [{x, ratio}]) on one line between left and right, never
+// touching: a label starts just right of its mark (pulled left at the right edge), and surges whose labels would
+// touch share one, "3 surges, up to 12.5×", starting at the first. width(text) measures a label. The same as
+// TokenRiver.surgeLabels in App/ and surgeLabels in web/app.js.
+function surgeText(count, top) {
+    return count === 1 ? "Surge " + top.toFixed(1) + "×" : count + " surges, up to " + top.toFixed(1) + "×"
+}
+
+function surgeLabels(marks, left, right, width, gap) {
+    if (gap === undefined) gap = 8
+    function placed(g) {
+        g.text = surgeText(g.count, g.top)
+        var size = width(g.text)
+        g.start = Math.max(left, Math.min(g.anchor + 4, right - size))
+        g.end = g.start + size
+        return g
+    }
+    var sorted = marks.slice().sort(function (a, b) { return a.x - b.x })
+    var groups = []
+    for (var i = 0; i < sorted.length; i++) {
+        var g = placed({ anchor: sorted[i].x, count: 1, top: sorted[i].ratio })
+        while (groups.length > 0 && g.start < groups[groups.length - 1].end + gap) {
+            var last = groups.pop()
+            g = placed({ anchor: last.anchor, count: last.count + g.count, top: Math.max(last.top, g.top) })
+        }
+        groups.push(g)
+    }
+    return groups.map(function (g) { return { start: g.start, text: g.text, count: g.count } })
+}
