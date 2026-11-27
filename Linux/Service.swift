@@ -276,6 +276,7 @@ enum TokenmeterService {
         registerDrillRoutes()
         registerHistoryRoutes()
         registerLabRoutes()
+        registerBenchRoutes()
         registerShareRoutes()
         WebRoutes.start()
         // What the Mac app shows when it leaves the work to this service (see ServiceMirror).

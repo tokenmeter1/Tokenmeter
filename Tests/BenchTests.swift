@@ -26,6 +26,30 @@ extension Tests {
             expect(false, "recipe encodes")
         }
 
+        // Signing: SHA-512 and Ed25519 against their published test vectors (FIPS 180-2, RFC 8032 tests 1 and 2).
+        equal(MeshCrypto.hex(SHA512.hash(Array("abc".utf8))),
+              "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
+              "SHA-512 of abc")
+        equal(MeshCrypto.hex(SHA512.hash(Array(String(repeating: "a", count: 200).utf8))).count, 128, "SHA-512 over two blocks")
+        let seed1 = BenchKey.bytes(hex: "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60") ?? []
+        equal(MeshCrypto.hex(Ed25519.publicKey(seed: seed1)), "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "RFC 8032 test 1 key")
+        let sig1 = Ed25519.sign([], seed: seed1)
+        equal(MeshCrypto.hex(sig1), "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b",
+              "RFC 8032 test 1 signature")
+        expect(Ed25519.verify(sig1, message: [], publicKey: Ed25519.publicKey(seed: seed1)), "test 1 verifies")
+        let seed2 = BenchKey.bytes(hex: "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb") ?? []
+        let sig2 = Ed25519.sign([0x72], seed: seed2)
+        equal(MeshCrypto.hex(sig2), "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00",
+              "RFC 8032 test 2 signature")
+        let pk2 = Ed25519.publicKey(seed: seed2)
+        equal(MeshCrypto.hex(pk2), "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "RFC 8032 test 2 key")
+        expect(Ed25519.verify(sig2, message: [0x72], publicKey: pk2), "test 2 verifies")
+        expect(!Ed25519.verify(sig2, message: [0x73], publicKey: pk2), "another message doesn't")
+        var bent = sig2
+        bent[40] ^= 1
+        expect(!Ed25519.verify(bent, message: [0x72], publicKey: pk2), "a changed signature doesn't")
+        expect(!Ed25519.verify(sig2, message: [0x72], publicKey: Ed25519.publicKey(seed: seed1)), "another key doesn't")
+
         // The text: exactly so many words, the same each time.
         let ten = LabPrompt.filler(words: 10)
         equal(ten.split(separator: " ").count, 10, "ten filler words")
@@ -160,5 +184,109 @@ extension Tests {
         equal(rows.first { $0.key == "model" }?.same, "≈", "the model is alike")
         equal(rows.first { $0.key == "engine" }?.same, "≠", "the engine differs")
         equal(rows.first { $0.key == "chip" }?.same, "?", "the friend's machine wasn't read")
+
+        benchRuns()
+    }
+
+    /// A kept run: repeats that agree, the quiet-machine checks, Unofficial and why, the result file signed and checked,
+    /// two runs compared.
+    static func benchRuns() {
+        let t0 = Date(timeIntervalSince1970: 1_800_003_723.25)
+        func sample(_ first: Double, _ total: Double, output: Int = 512) -> LabSample {
+            LabSample(start: t0, firstToken: first, total: total, prompt: 200, cached: 0, output: output, watts: 40, joules: 10)
+        }
+        // Repeats agree when the middle half of the main figure is within 10% of the median.
+        let steady = (0..<5).map { sample(0.2, 0.2 + 511.0 / (80 + Double($0))) }
+        expect(BenchMath.settled(.reply, steady, spread: 0.10), "writing speeds 80 to 84 agree")
+        let wild = [50.0, 80, 120, 60, 100].map { sample(0.2, 0.2 + 511 / $0) }
+        expect(!BenchMath.settled(.reply, wild, spread: 0.10), "writing speeds 50 to 120 don't")
+        expect(BenchMath.settled(.reply, Array(wild.prefix(2)), spread: 0.10), "two values can't say")
+        let middle = BenchMath.middle(.reply, steady)["writeSpeed"] ?? []
+        expect(middle.count == 2 && middle[0] >= 80 && middle[1] <= 84 && middle[0] < middle[1], "middle half of writing speed: \(middle)")
+        equal(BenchMath.mainKey(.cold), "readSpeed", "cold judged on reading speed")
+
+        // The quiet machine.
+        var stats = MachineStats(time: t0)
+        stats.info.battery = MachineStats.Battery(percent: 80, charging: false, pluggedIn: false)
+        var server = ServerSnapshot(id: "llama", engine: "llama.cpp", model: "m-Q4_K_M", port: 8080, host: "127.0.0.1", status: .online)
+        server.activeRequests = 0
+        var gate = BenchGate.checks(stats, server: server, yours: 0)
+        equal(gate.first { $0.key == "power" }?.ok, false, "on battery fails")
+        equal(gate.first { $0.key == "idle" }?.ok, true, "an idle server passes")
+        stats.info.battery?.pluggedIn = true
+        server.activeRequests = 2
+        gate = BenchGate.checks(stats, server: server, yours: 0)
+        equal(gate.first { $0.key == "power" }?.ok, true, "plugged in passes")
+        equal(gate.first { $0.key == "idle" }?.detail, "answering 2 requests", "a busy server says how busy")
+        equal(BenchGate.checks(stats, server: server, yours: 0).first { $0.key == "machine" }, nil, "a read machine has no machine check")
+        equal(BenchGate.checks(nil, server: server, yours: 0).first { $0.key == "machine" }?.ok, false, "a machine that can't be read fails")
+        server.activeRequests = 0
+        equal(BenchGate.checks(stats, server: server, yours: 3).first { $0.key == "idle" }?.ok, false, "your own recent requests fail")
+
+        // A run: stamped only when everything held.
+        let recipe = BenchRecipe.core
+        let fingerprint = BenchFingerprint.make(machine: stats, server: server, settings: [])
+        let reply = LabResult(test: .reply, samples: steady, figures: LabMath.figures(.reply, steady), failures: 0)
+        let passing = BenchGate.checks(stats, server: server, yours: 0).map { check -> BenchCheck in var check = check; check.ok = true; return check }
+        var run = BenchRun(recipe: recipe.id, recipeHash: recipe.hash, started: t0, finished: t0.addingTimeInterval(480), server: "localhost:8080",
+                           engine: "llama.cpp", model: "m-Q4_K_M", ranFrom: "studio", overNetwork: false, fingerprint: fingerprint,
+                           sizes: [BenchSize(asked: 8192, words: 6200, counted: 8190, fits: true)], stop: "enforced", gate: passing, during: [],
+                           anyway: false, stopped: nil, results: [reply], shortAnswers: [:], middle: [:], idleWatts: 20,
+                           note: "after the driver update", tokenmeter: "0.8.89")
+        expect(run.official, "a quiet, complete run is standard: \(run.unofficialBecause)")
+        equal(run.stamp, "Standard · core-v2", "its stamp")
+        expect(run.headline?.key == "writeSpeed", "headline is writing speed")
+        var anyway = run
+        anyway.anyway = true
+        expect(!anyway.official && anyway.unofficialBecause.first?.contains("Run Anyway") == true, "Run Anyway is Unofficial")
+        var stopped = run
+        stopped.stopped = "Stopped part way, during Long Reply."
+        expect(!stopped.official, "stopped part way is Unofficial")
+        var misfit = run
+        misfit.sizes[0].fits = false
+        expect(!misfit.official, "an unfitted prompt is Unofficial")
+        var noisy = run
+        noisy.during = ["The machine slowed down to cool off during the run."]
+        equal(noisy.unofficialBecause, noisy.during, "what went wrong during the run says why")
+
+        // The file: private parts out, time of day gone, signed and checked.
+        let seed = BenchKey.bytes(hex: "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb") ?? []
+        var failed = run
+        failed.results[0].samples[0].error = "The server didn't answer: could not connect to http://192.168.1.20:8080"
+        let signed = BenchFile.sign(failed, seed: seed)
+        expect(signed.signature?.count == 128 && signed.publicKey?.count == 64, "signed with this key")
+        let data = BenchFile.file(signed)
+        let text = String(decoding: data, as: UTF8.self)
+        expect(!text.contains("localhost:8080") && !text.contains("studio") && !text.contains("driver update"), "no server, machine or note in the file")
+        expect(!text.contains("192.168"), "no address from an error in the file")
+        guard let file = BenchFile.read(data) else { return expect(false, "the file reads back") }
+        equal(file.run.started.timeIntervalSince1970.truncatingRemainder(dividingBy: 86_400), 0, "moved to midnight")
+        equal(file.run.finished.timeIntervalSince(file.run.started), 480, "lengths kept")
+        equal(file.run.results[0].samples[0].error, "Failed.", "errors only say what kind")
+        equal(file.recipe?.hash, recipe.hash, "the recipe rides along")
+        equal(BenchFile.check(file.run), "valid", "the signature holds after a round trip")
+        var edited = file.run
+        edited.results[0].figures[0].median *= 2
+        equal(BenchFile.check(edited), "changed", "a changed figure breaks it")
+        var bare = file.run
+        bare.signature = nil
+        equal(BenchFile.check(bare), "unsigned", "no signature")
+        expect(BenchFile.read(Data("{\"format\":\"other\"}".utf8)) == nil, "not a bench file")
+
+        // Two runs compared.
+        let slower = (0..<5).map { sample(0.4, 0.4 + 511.0 / (40 + Double($0))) }
+        var other = run
+        other.id = "b"
+        other.results = [LabResult(test: .reply, samples: slower, figures: LabMath.figures(.reply, slower), failures: 0)]
+        let comparison = BenchComparison.make(run, other)
+        equal(comparison.match, .sameModel, "the same model, but no weights file was read to call it exact")
+        equal(comparison.rows.first { $0.key == "writeSpeed" }?.words, "2.0× faster", "A writes twice as fast")
+        equal(comparison.rows.first { $0.key == "total" }?.side, "better", "A's whole request is quicker")
+        expect(comparison.rows.allSatisfy { $0.key != "watts" }, "machine power isn't compared")
+        equal(BenchComparison.apart(0.71, 2.10, higherIsBetter: false, energy: true).0, "3.0× less", "energy says less")
+        equal(BenchComparison.apart(100, 103, higherIsBetter: true, energy: false).0, "about the same", "within 5%")
+        var otherRecipe = other
+        otherRecipe.recipeHash = "0000"
+        equal(BenchComparison.make(run, otherRecipe).rows.count, 0, "different recipes aren't compared")
     }
 }

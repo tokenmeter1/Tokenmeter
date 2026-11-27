@@ -935,6 +935,7 @@ final class TuningLab: ObservableObject {
             return ServiceMirror.change("POST", "/lab/run", json: fields, refresh: ["lab"])
         }
         guard task == nil else { return "A run is already going." }
+        guard BenchLab.shared.progress == nil else { return "A standard run is going; start this when it's done." }
         guard let server = choices.first(where: { $0.placeKey == place }) else { return "That server isn't up." }
         let context = server.usableContext ?? server.contextTokens
         var shape = LabShape.synthetic(context: context, prompt: prompt)
@@ -980,7 +981,7 @@ final class TuningLab: ObservableObject {
     }
 
     /// The power readings of the machine the server is on.
-    private static func samples(for server: ServerSnapshot) -> (samples: [MachineSample], whose: String?) {
+    static func samples(for server: ServerSnapshot) -> (samples: [MachineSample], whose: String?) {
         if isLocal(server.host) { return (MachineMonitor.shared.history.recent, "this machine") }
         if let peer = peer(of: server) {
             return (FleetStore.shared.machineHistories[peer.address]?.recent ?? [], peer.report?.host ?? peer.address)
@@ -1197,6 +1198,7 @@ extension TuningLab {
             return ServiceMirror.change("POST", "/lab/workload", json: fields, refresh: ["lab"])
         }
         guard task == nil else { return "A run is already going." }
+        guard BenchLab.shared.progress == nil else { return "A standard run is going; start this when it's done." }
         guard let (plan, server) = workloadPlan(server: place, from: from, to: to, lanes: lanes) else { return "That server isn't up." }
         guard !plan.calls.isEmpty else { return "The stretch holds no requests to copy." }
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
