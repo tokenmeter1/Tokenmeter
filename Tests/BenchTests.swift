@@ -288,5 +288,25 @@ extension Tests {
         var otherRecipe = other
         otherRecipe.recipeHash = "0000"
         equal(BenchComparison.make(run, otherRecipe).rows.count, 0, "different recipes aren't compared")
+
+        // The share card (Export PNG): stamped or Unofficial, the recipe with its hash, names kept off.
+        let options = ShareOptions()
+        let card = ShareCards.bench(run, hardware: "Apple M3 Ultra", machineName: "studio", options: options, names: ["studio"])
+        equal(card.kind, .bench, "a standard run card")
+        equal(card.title, "Standard Run", "stamped")
+        equal(card.headline?.id, "writeSpeed", "writing speed leads")
+        expect(card.chips.contains("Recipe core-v2 · \(recipe.shortHash)"), "the recipe and its hash: \(card.chips)")
+        expect(!card.chips.contains("studio"), "no machine name by default: \(card.chips)")
+        expect(card.leaks.isEmpty, "nothing private: \(card.leaks)")
+        expect(ShareCards.bench(run, hardware: "Apple M3 Ultra", machineName: "bench", options: options, names: ["bench"]).leaks.isEmpty,
+               "a machine called bench isn't found in the card's kind")
+        let unofficial = ShareCards.bench(anyway, hardware: "Apple M3 Ultra", machineName: "studio", options: options, names: [])
+        equal(unofficial.title, "Standard Run · Unofficial", "Unofficial says so")
+        expect(unofficial.lines.first?.hasPrefix("Unofficial: Started with Run Anyway") == true, "and why: \(unofficial.lines)")
+        let compared = ShareCompare.compare(mine: card, theirs: unofficial)
+        expect(compared.comparable, "same recipe and hash compare: \(compared.verdict)")
+        var foreign = unofficial
+        foreign.chips = foreign.chips.map { $0.hasPrefix("Recipe ") ? "Recipe core-v2 · ffff" : $0 }
+        expect(!ShareCompare.compare(mine: card, theirs: foreign).comparable, "an unknown hash doesn't")
     }
 }

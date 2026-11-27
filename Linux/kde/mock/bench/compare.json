@@ -1,0 +1,248 @@
+{
+    "a": "DC7EEF6D-1394-412E-88D5-4D9AD98A7CBA",
+    "b": "DB7C69C4-4743-4F30-BB47-077BDCB4DEE1",
+    "match": "sameModel",
+    "rows": [
+        {
+            "a": 0.0013631582260131836,
+            "b": 0.001136183738708496,
+            "higherIsBetter": false,
+            "key": "firstToken",
+            "side": "worse",
+            "slot": "short",
+            "test": "Short Chat",
+            "title": "First Token",
+            "unit": "s",
+            "words": "1.2\u00d7 slower"
+        },
+        {
+            "a": 313.8675321821502,
+            "b": 314.05927569622764,
+            "higherIsBetter": true,
+            "key": "writeSpeed",
+            "side": "same",
+            "slot": "short",
+            "test": "Short Chat",
+            "title": "Writing Speed",
+            "unit": "tok/s",
+            "words": "about the same"
+        },
+        {
+            "a": 0.0014301538467407227,
+            "b": 0.0011560916900634766,
+            "higherIsBetter": false,
+            "key": "firstToken",
+            "side": "worse",
+            "slot": "cold",
+            "test": "Long Prompt, Cold",
+            "title": "First Token",
+            "unit": "s",
+            "words": "1.2\u00d7 slower"
+        },
+        {
+            "a": 5720363.594898725,
+            "b": 7076428.340688801,
+            "higherIsBetter": true,
+            "key": "readSpeed",
+            "side": "worse",
+            "slot": "cold",
+            "test": "Long Prompt, Cold",
+            "title": "Reading Speed",
+            "unit": "tok/s",
+            "words": "1.2\u00d7 slower"
+        },
+        {
+            "a": 0.0013881921768188477,
+            "b": 0.0011957883834838867,
+            "higherIsBetter": false,
+            "key": "firstToken",
+            "side": "worse",
+            "slot": "warm",
+            "test": "Long Prompt, Warm",
+            "title": "First Token",
+            "unit": "s",
+            "words": "1.2\u00d7 slower"
+        },
+        {
+            "a": 0,
+            "b": 0,
+            "higherIsBetter": true,
+            "key": "cached",
+            "side": "same",
+            "slot": "warm",
+            "test": "Long Prompt, Warm",
+            "title": "Prompt Cached",
+            "unit": "%",
+            "words": "can't compare"
+        },
+        {
+            "a": 2546.0140231628675,
+            "b": 2546.5660978162846,
+            "higherIsBetter": true,
+            "key": "writeSpeed",
+            "side": "same",
+            "slot": "reply",
+            "test": "Long Reply",
+            "title": "Writing Speed",
+            "unit": "tok/s",
+            "words": "about the same"
+        },
+        {
+            "a": 0.20208656787872314,
+            "b": 0.2016814947128296,
+            "higherIsBetter": false,
+            "key": "total",
+            "side": "same",
+            "slot": "reply",
+            "test": "Long Reply",
+            "title": "Whole Request",
+            "unit": "s",
+            "words": "about the same"
+        },
+        {
+            "a": 2510.8398346749914,
+            "b": 2518.209399354114,
+            "higherIsBetter": true,
+            "key": "throughput",
+            "side": "same",
+            "slot": "atOnce-2",
+            "test": "Two at Once",
+            "title": "Throughput, All Together",
+            "unit": "tok/s",
+            "words": "about the same"
+        },
+        {
+            "a": 0.0015682578086853027,
+            "b": 0.0013977885246276855,
+            "higherIsBetter": false,
+            "key": "firstToken",
+            "side": "worse",
+            "slot": "atOnce-2",
+            "test": "Two at Once",
+            "title": "First Token, Middle Request",
+            "unit": "s",
+            "words": "1.1\u00d7 slower"
+        },
+        {
+            "a": 0.20391583442687988,
+            "b": 0.20331907272338867,
+            "higherIsBetter": false,
+            "key": "total",
+            "side": "same",
+            "slot": "atOnce-2",
+            "test": "Two at Once",
+            "title": "Until the Last Finished",
+            "unit": "s",
+            "words": "about the same"
+        },
+        {
+            "a": 4987.0762285340725,
+            "b": 5011.542733791124,
+            "higherIsBetter": true,
+            "key": "throughput",
+            "side": "same",
+            "slot": "atOnce-4",
+            "test": "Four at Once",
+            "title": "Throughput, All Together",
+            "unit": "tok/s",
+            "words": "about the same"
+        },
+        {
+            "a": 0.0021245479583740234,
+            "b": 0.001750349998474121,
+            "higherIsBetter": false,
+            "key": "firstToken",
+            "side": "worse",
+            "slot": "atOnce-4",
+            "test": "Four at Once",
+            "title": "First Token, Middle Request",
+            "unit": "s",
+            "words": "1.2\u00d7 slower"
+        },
+        {
+            "a": 0.2053307294845581,
+            "b": 0.20432829856872559,
+            "higherIsBetter": false,
+            "key": "total",
+            "side": "same",
+            "slot": "atOnce-4",
+            "test": "Four at Once",
+            "title": "Until the Last Finished",
+            "unit": "s",
+            "words": "about the same"
+        }
+    ],
+    "sentence": "Same model and bits per weight in a different file. Close, not exact.",
+    "setup": [
+        {
+            "key": "chip",
+            "mine": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+            "same": "=",
+            "theirs": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+            "title": "Processor"
+        },
+        {
+            "key": "memory",
+            "mine": "16 GB",
+            "same": "=",
+            "theirs": "16 GB",
+            "title": "Memory"
+        },
+        {
+            "key": "os",
+            "mine": "Ubuntu 24.04.5 LTS",
+            "same": "=",
+            "theirs": "Ubuntu 24.04.5 LTS",
+            "title": "System"
+        },
+        {
+            "key": "engine",
+            "mine": "llama.cpp",
+            "same": "=",
+            "theirs": "llama.cpp",
+            "title": "Engine"
+        },
+        {
+            "key": "version",
+            "mine": "b6123-fake",
+            "same": "=",
+            "theirs": "b6123-fake",
+            "title": "Engine Version"
+        },
+        {
+            "key": "model",
+            "mine": "test-model-q4",
+            "same": "=",
+            "theirs": "test-model-q4",
+            "title": "Model"
+        },
+        {
+            "key": "weights",
+            "mine": "GGUF",
+            "same": "=",
+            "theirs": "GGUF",
+            "title": "Weights"
+        },
+        {
+            "key": "bits",
+            "mine": "Q4",
+            "same": "=",
+            "theirs": "Q4",
+            "title": "Bits per Weight"
+        },
+        {
+            "key": "context",
+            "mine": "8192",
+            "same": "=",
+            "theirs": "8192",
+            "title": "Context Size"
+        },
+        {
+            "key": "slots",
+            "mine": "4",
+            "same": "=",
+            "theirs": "4",
+            "title": "Parallel Slots"
+        }
+    ]
+}

@@ -309,6 +309,15 @@ QString SharePicture::save(const QString &dataUrl, const QString &card, const QS
     return path;
 }
 
+QString SharePicture::saveText(const QString &text, const QString &name) const
+{
+    const QString path = picturesFile(name);
+    QFile file(path);
+    const QByteArray bytes = text.toUtf8();
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) return QString();
+    return path;
+}
+
 bool SharePicture::copy(const QString &dataUrl) const
 {
     QImage image;

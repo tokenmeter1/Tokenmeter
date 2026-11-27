@@ -139,11 +139,6 @@ Flickable {
         out.push(concurrency)
         return out
     }
-    // Standard Run v1: the full test at its fixed sizes, so the run can be set beside anyone's (`LabRecipe`).
-    function startStandard() {
-        basis = "synthetic"; mode = "full"; promptTokens = 8000; concurrency = 4; stated = ""; statedValue = ""
-        start()
-    }
     function start() {
         if (!choice) return
         error = ""
@@ -249,6 +244,15 @@ Flickable {
             MachinePicker { backend: page.backend }
         }
 
+        StandardRuns {
+            id: standardRuns
+            Layout.fillWidth: true
+            backend: page.backend
+            tones: page.tones
+            active: page.active
+            onChanged: page.load()
+        }
+
         Card {
             objectName: "figure:lab.run"
             Layout.fillWidth: true
@@ -256,6 +260,11 @@ Flickable {
             ColumnLayout {
                 width: parent.width; spacing: 10
                 Label { text: "Batch Test"; font.bold: true }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.6)
+                    visible: standardRuns.running
+                    text: "A standard run is going. The batch test can start when it's done."
+                }
                 // Brought here from a Doctor finding: what to change, then run.
                 RowLayout {
                     Layout.fillWidth: true; spacing: 8
@@ -417,12 +426,7 @@ Flickable {
                 RowLayout {
                     Layout.fillWidth: true
                     visible: !page.progress
-                    Button { text: "Run Test"; highlighted: true; enabled: page.choice !== null; onClicked: page.start() }
-                    Button {
-                        text: "Standard Run v1"; enabled: page.choice !== null; onClicked: page.startStandard()
-                        ToolTip.visible: hovered
-                        ToolTip.text: "The full test at its fixed sizes, the same on anyone's machine, so its card can be set beside theirs"
-                    }
+                    Button { text: "Run Test"; highlighted: true; enabled: page.choice !== null && !standardRuns.running; onClicked: page.start() }
                     Label {
                         Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: page.tones.red
                         text: page.error || (page.lab && page.lab.problem ? page.lab.problem : "")
