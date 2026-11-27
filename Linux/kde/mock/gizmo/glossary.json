@@ -455,6 +455,13 @@
     "what" : "A test shaped like a stretch you picked from real use."
   },
   {
+    "id" : "lab.standardRuns",
+    "keywords" : "standard run history bench official recipe",
+    "page" : "lab",
+    "title" : "Standard Run History",
+    "what" : "Every standard run kept here, Official or Unofficial, to open or compare."
+  },
+  {
     "id" : "agents.connect",
     "keywords" : "connect setup agent reporter",
     "page" : "agents",

@@ -120,6 +120,7 @@ enum GizmoGlossary {
         add("lab.run", "Batch Test", "Short, cold, warm, reply and at-once tests, repeated to be sure.", "run test benchmark start")
         add("lab.results", "Runs", "Each run's figures against your baseline, with why they may be off.", "results baseline compare")
         add("lab.workload", "Workload Like This", "A test shaped like a stretch you picked from real use.", "workload replay stretch shaped")
+        add("lab.standardRuns", "Standard Run History", "Every standard run kept here, Official or Unofficial, to open or compare.", "standard run history bench official recipe")
         // Agents
         add("agents.connect", "Connect an Agent", "Shows which agents call your servers and sets up the ones that can report their tasks.", "connect setup agent reporter")
         add("agents.here", "Coding Agents on This Computer", "Each agent found here, whether it reports, and when it last did.", "agents claude codex reporting hooks plugins")
