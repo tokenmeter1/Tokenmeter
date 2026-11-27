@@ -16,7 +16,7 @@ import FoundationNetworking
 ///
 /// `--host <name>` asks another machine's Tokenmeter and `--port <n>` another port.
 enum CommandLineTool {
-    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "alerts", "targets", "tools", "mcp-wrap", "version", "--version", "help", "--help", "-h"]
+    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "alerts", "targets", "spend", "tools", "mcp-wrap", "version", "--version", "help", "--help", "-h"]
 
     /// Whether these arguments are a command rather than a normal launch of the app.
     static func handles(_ arguments: [String]) -> Bool {
@@ -61,6 +61,8 @@ enum CommandLineTool {
       targets add <first-token|speed|whole|success|up> [<seconds or tok/s>] --server <host:port> [--model <name>]
                              [--percent 95] [--days 1|7|30]   targets normal <figure> --server … [--model …]
       targets remove <id>    targets alert <id> on|off
+      spend [--hours 24] [--by key|model]   what each key (or model) spent and would cost in the cloud
+      spend name <key> <name>              name a key ("key 3f9a2c1b" is the CI bot); an empty name forgets it
       mesh viewer            a code and QR code to pair a phone, tablet or browser that only reads
       mesh remove-viewer <name>   shut a viewer out of every machine of the mesh
 
@@ -78,10 +80,10 @@ enum CommandLineTool {
         var words: [String] = []
         while index < arguments.count {
             switch arguments[index] {
-            case let word where (command == "mesh" || command == "join" || command == "update" || command == "alerts" || command == "targets") && !word.hasPrefix("--"): words.append(word)
+            case let word where (command == "mesh" || command == "join" || command == "update" || command == "alerts" || command == "targets" || command == "spend") && !word.hasPrefix("--"): words.append(word)
             case "--all" where command == "update": words.append("--all")
             // `alerts add …` takes its own options, each with a value (--server smtp.example.com).
-            case let option where (command == "alerts" || command == "targets") && option.hasPrefix("--") && !["--json", "--host", "--port"].contains(option):
+            case let option where (command == "alerts" || command == "targets" || command == "spend") && option.hasPrefix("--") && !["--json", "--host", "--port"].contains(option):
                 guard index + 1 < arguments.count else { return fail("\(option) takes a value.") }
                 words += [option, arguments[index + 1]]
                 index += 1
@@ -100,6 +102,7 @@ enum CommandLineTool {
         if command == "update" { return update(words, host: host, port: port, json: json) }
         if command == "alerts" { return alerts(words, host: host, port: port, json: json) }
         if command == "targets" { return targets(words, host: host, port: port, json: json) }
+        if command == "spend" { return spend(words, host: host, port: port, json: json) }
         if command == "tools" {
             let (code, data) = send(host: host, port: port, path: "/tools", body: nil)
             guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
@@ -726,6 +729,67 @@ enum CommandLineTool {
         default:
             return fail("Unknown: targets \(plain[0]). Say tokenmeter targets, targets add, remove, alert or normal.")
         }
+    }
+
+    // MARK: Spend
+
+    /// `tokenmeter spend …`: the cost ledger by key or model, or names a key.
+    private static func spend(_ words: [String], host: String, port: Int, json: Bool) -> Int32 {
+        var options: [String: String] = [:]
+        var plain: [String] = []
+        var index = 0
+        while index < words.count {
+            if words[index].hasPrefix("--"), index + 1 < words.count {
+                options[String(words[index].dropFirst(2))] = words[index + 1]
+                index += 2
+            } else {
+                plain.append(words[index])
+                index += 1
+            }
+        }
+        if plain.first == "name" {
+            guard plain.count >= 2 else { return fail("Say tokenmeter spend name \"key 3f9a2c1b\" \"CI bot\".") }
+            let body: [String: Any] = ["action": "name", "key": plain[1], "name": plain.dropFirst(2).joined(separator: " ")]
+            let (code, data) = send(host: host, port: port, path: "/spend", body: try? JSONSerialization.data(withJSONObject: body))
+            guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
+            guard code == 200, let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                return fail(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            print(spendText(answer), terminator: "")
+            return 0
+        }
+        guard plain.isEmpty else { return fail("Unknown: spend \(plain[0]). Say tokenmeter spend, or spend name <key> <name>.") }
+        let hours = Int(options["hours"] ?? "24") ?? 24
+        let by = options["by"] == "model" ? "model" : "key"
+        guard let data = fetch(host: host, port: port, path: "/spend?hours=\(hours)&by=\(by)") else {
+            return fail("No answer from Tokenmeter at \(host):\(port), or it is from before the cost ledger.")
+        }
+        if json { print(String(decoding: data, as: UTF8.self)); return 0 }
+        guard let answer = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return fail("The answer couldn't be read.") }
+        print(spendText(answer), terminator: "")
+        return 0
+    }
+
+    /// The ledger as `tokenmeter spend` prints it: Spent (reported) and Would Cost (calculated) apart.
+    static func spendText(_ answer: [String: Any]) -> String {
+        func money(_ value: Any?) -> String { (value as? Double).map(dollars) ?? "–" }
+        let hours = answer["hours"] as? Int ?? 24
+        let byModel = answer["by"] as? String == "model"
+        var lines = ["Spend on \(answer["machine"] as? String ?? "this machine") over the last \(hours == 1 ? "hour" : "\(hours) hours"), by \(byModel ? "model" : "key"):"]
+        let rows = answer["rows"] as? [[String: Any]] ?? []
+        if rows.isEmpty { lines.append("  Nothing yet.") }
+        for row in rows {
+            let name = (row["name"] as? String ?? "") + ((row["key"] as? String).flatMap { $0 == row["name"] as? String ? nil : " (\($0))" } ?? "")
+            let tokens = (row["prompt"] as? Int ?? 0) + (row["output"] as? Int ?? 0)
+            let with = (row["with"] as? [String] ?? []).prefix(3).joined(separator: ", ")
+            lines.append("  \(name.padding(toLength: 28, withPad: " ", startingAt: 0))  spent \(money(row["spent"]).padding(toLength: 9, withPad: " ", startingAt: 0))"
+                         + "  would cost \(money(row["wouldCost"]).padding(toLength: 9, withPad: " ", startingAt: 0))  \(row["requests"] as? Int ?? 0) requests, \(tokens) tokens"
+                         + (with.isEmpty ? "" : "  (\(with))"))
+        }
+        lines.append("Total: spent \(money(answer["spent"])) (reported by the engines), would cost \(money(answer["wouldCost"])) (calculated).")
+        if let priced = answer["priced"] as? String { lines.append(priced) }
+        for change in answer["priceChanges"] as? [String] ?? [] { lines.append("Price change: " + change) }
+        return lines.joined(separator: "\n") + "\n"
     }
 
     /// The targets as `tokenmeter targets` prints them.

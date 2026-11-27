@@ -53,13 +53,17 @@ struct LoggedRequest: Codable, Equatable {
     /// Of the output, the tokens spent thinking, and prompt tokens written into the cache, where the answer says.
     var reasoning: Int?
     var cacheWritten: Int?
+    /// The key that paid for it (a LiteLLM key's alias, "key " and the end of LiteLLM's hash of it, or "key " and
+    /// the Engine Proxy's fingerprint of it), and the dollars the engine says it cost (LiteLLM's spend).
+    var key: String?
+    var spent: Double?
 
     enum CodingKeys: String, CodingKey {
         case time = "t", server = "s", engine = "e", model = "m", client = "c", requests = "n", prompt = "p",
              cached = "k", output = "o", prefillMs = "pf", decodeMs = "dc", firstTokenMs = "ft",
              tokensPerSecond = "tps", finish = "f", acceptance = "a", toolCalls = "tc", perRequest = "pr", totalMs = "tt",
              queueMs = "q", loadMs = "ld", session = "ss", outsideBy = "ob", outsideFirstTokenMs = "oft", outsideTotalMs = "ot", stream = "sb",
-             reasoning = "rs", cacheWritten = "cw"
+             reasoning = "rs", cacheWritten = "cw", key = "ky", spent = "sp"
     }
 
     /// A row for requests an engine reported as totals.
@@ -91,6 +95,8 @@ struct LoggedRequest: Codable, Equatable {
         totalMs = request.totalMs.flatMap { $0 > 0 ? $0 : nil }
         queueMs = request.queueMs.flatMap { $0 > 0 ? $0 : nil }
         session = request.session
+        key = request.key
+        spent = request.spent
     }
 
     var date: Date { Date(timeIntervalSince1970: time) }

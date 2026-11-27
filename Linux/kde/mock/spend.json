@@ -1,0 +1,17 @@
+{
+  "machine": "studio",
+  "hours": 24,
+  "by": "key",
+  "rows": [
+    { "name": "ci-bot", "key": "ci-bot", "requests": 412, "prompt": 3810000, "cached": 1900000, "output": 402000, "spent": 14.2, "with": ["claude-sonnet-5.5", "gpt-5.2-mini"] },
+    { "name": "CI bot (laptop)", "key": "key 3f9a2c1b", "requests": 1288, "prompt": 9420000, "cached": 6100000, "output": 830000, "wouldCost": 6.87, "with": ["qwen3-coder-30b"] },
+    { "name": "key 7d0e41aa", "key": "key 7d0e41aa", "requests": 96, "prompt": 610000, "cached": 210000, "output": 88000, "wouldCost": 0.94, "with": ["qwen3-coder-30b", "llama3.2:3b"] },
+    { "name": "Claude Code", "requests": 344, "prompt": 2900000, "cached": 2400000, "output": 210000, "wouldCost": 1.12, "with": ["qwen3-coder-30b"] },
+    { "name": "Unidentified", "requests": 51, "prompt": 120000, "cached": 0, "output": 24000, "with": ["gemma-3-27b"] }
+  ],
+  "spent": 14.2,
+  "wouldCost": 8.93,
+  "hourly": [],
+  "priced": "Would Cost uses OpenRouter's prices of Nov 26, 2026 for each model's cloud twin.",
+  "priceChanges": []
+}

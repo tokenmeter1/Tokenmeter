@@ -288,6 +288,13 @@ final class LiteLLMEngine: HTTPEngine {
         stat.firstTokenMs = streamed ? first : nil
         stat.totalMs = totalMs
         stat.session = (row["session_id"] as? String).map { String($0.prefix(12)) }
+        // The key: its alias, else the end of LiteLLM's own hash of it (the key itself is never in the logs).
+        if let alias = metadata?["user_api_key_alias"] as? String, !alias.isEmpty {
+            stat.key = alias
+        } else if let hash = row["api_key"] as? String, hash.count >= 6 {
+            stat.key = "key " + hash.suffix(6)
+        }
+        stat.spent = JSONValue.double(row["spend"]).flatMap { $0 >= 0 ? $0 : nil }
         return LoggedCall(deployment: row["model_id"] as? String ?? "", group: row["model_group"] as? String ?? "", stat: stat)
     }
 

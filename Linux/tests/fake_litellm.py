@@ -5,7 +5,8 @@
 
 Answers /health/liveliness (public), and with the key /v1/model/info (two deployments: a local model server on
 port 8080 and a cloud model), /health/backlog, /health/readiness/details, /metrics with the prometheus callback's
-litellm_ series (unless --no-metrics) and /spend/logs/v2 (unless --no-db). A request finishes every 3 seconds.
+litellm_ series (unless --no-metrics) and /spend/logs/v2 (unless --no-db). A request finishes every 3 seconds; every other
+one also has a paid cloud call, with its key's hash and spend.
 """
 import json
 import sys
@@ -65,6 +66,14 @@ def spend_logs():
             "endTime": end.isoformat(), "spend": 0.0,
             "metadata": {"user_api_key_alias": "laptop", "additional_usage_values": {"prompt_tokens_details": {"cached_tokens": 600}}},
         })
+        if j % 2 == 0:
+            # A cloud call paid with a key that has no alias: LiteLLM logs its hash and what it cost.
+            rows.append({
+                "request_id": str(uuid.UUID(int=10_000 + done() - j)), "model_id": "cloud-claude", "model_group": "claude",
+                "model": "claude-sonnet-4-5", "status": "success", "prompt_tokens": 1000, "completion_tokens": 100,
+                "startTime": start.isoformat(), "endTime": end.isoformat(), "spend": 0.004,
+                "api_key": "88dc28d0f030c55ed4ab77ed8faf098196cb1c05df778539800c9f1243fe6b4b", "metadata": {},
+            })
     return {"data": rows, "total": len(rows), "page": 1, "page_size": 100, "total_pages": 1}
 
 

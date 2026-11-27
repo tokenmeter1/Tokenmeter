@@ -88,6 +88,7 @@ enum GizmoGlossary {
         add("usage.busiest", "Busiest Day", "The day with the most tokens in the range.", "record busiest best day most")
         add("usage.chart", "Tokens by Day", "Tokens read and written each day.", "daily chart history")
         add("usage.models", "By Model", "Which models handled the tokens, biggest first.", "model share ranking")
+        add("usage.spend", "Spend by Key", "What each key spent in the last 24 hours (as LiteLLM reports it) and what your local models' tokens would cost at their cloud twin's price. The two are kept apart.", "spend cost key api key litellm dollars budget would cost fingerprint")
         add("usage.clients", "By Client", "Which apps and agents sent the tokens, biggest first.", "client app agent share ranking")
         add("usage.cloud", "In the Cloud", "What the same tokens would cost on a cloud API, model by closest model.", "cost price cloud api dollars money")
         // Performance

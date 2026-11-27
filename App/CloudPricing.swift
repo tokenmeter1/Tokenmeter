@@ -87,6 +87,8 @@ final class CloudPrices: ObservableObject {
             }
             let fetched = try Self.parse(data)
             guard !fetched.isEmpty else { failure = "OpenRouter listed no models"; return }
+            // A price that changed for a model the cost ledger uses is noted, for spikes it may explain.
+            if isLive { SpendLedger.shared.pricesChanged(from: models, to: fetched) }
             models = fetched
             updated = Date()
             failure = nil

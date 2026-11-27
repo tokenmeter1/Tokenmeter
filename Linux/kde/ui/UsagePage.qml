@@ -29,6 +29,18 @@ Flickable {
     onEngineChanged: Qt.callLater(loadCosts)
     onActiveChanged: { Qt.callLater(loadCosts); Qt.callLater(loadReading) }
     Component.onCompleted: { Qt.callLater(loadCosts); Qt.callLater(loadReading); Qt.callLater(loadBattery) }
+    // The cost ledger (`GET /spend`): what each key or model spent (reported) and would cost (calculated) in the
+    // last 24 hours, on this machine. Not for one engine's page.
+    property var spend: null
+    property string spendBy: "key"
+    function loadSpend() {
+        if (!active || engine) return
+        backend.get("/spend?hours=24&by=" + spendBy, function (answer) { if (answer) page.spend = answer })
+    }
+    onSpendByChanged: loadSpend()
+    function nameKey(key, name) { backend.send("POST", "/spend", { action: "name", key: key, name: name }, function () { page.loadSpend() }) }
+    Timer { interval: 60000; running: page.active && !page.engine; repeat: true; triggeredOnStart: true; onTriggered: page.loadSpend() }
+
     // This machine's stretches on battery (`GET /battery`), for the On Battery card; none on a machine without one.
     property var battery: null
     function loadBattery() { backend.get("/battery", function (answer) { page.battery = answer }) }
@@ -398,6 +410,89 @@ Flickable {
                             + (twins.matched.some(function (r) { return r.closest }) ? " ≈ No exact match, so the closest model was used (e.g. the base model of a variant)." : "")
                             + (twins.matched.some(function (r) { return r.estimated }) ? " * Includes use from before input and output were counted per model, split like your overall use." : "")
                     }
+                }
+            }
+        }
+        // Spend by Key: Spent (what an engine such as LiteLLM reported) and Would Cost (the cloud twin's price)
+        // side by side, never added together.
+        Card {
+            id: spendCard
+            objectName: "figure:usage.spend"
+            Layout.fillWidth: true
+            visible: !page.engine && page.spend !== null
+            readonly property var rows: page.spend ? page.spend.rows || [] : []
+            readonly property var keys: page.spend && page.spend.by === "key" ? rows.filter(function (r) { return Format.has(r.key) }) : []
+            ColumnLayout {
+                width: parent.width
+                spacing: 10
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: "Spend by " + (page.spendBy === "key" ? "Key" : "Model"); font.bold: true; Layout.fillWidth: true }
+                    Label { text: "Last 24 hours" + (page.spend && page.spend.machine ? " on " + page.spend.machine : ""); opacity: Look.dim(0.6); font.pixelSize: Look.px(12) }
+                    TabButton { text: "By Key"; checked: page.spendBy === "key"; checkable: true; width: implicitWidth; onClicked: page.spendBy = "key" }
+                    TabButton { text: "By Model"; checked: page.spendBy === "model"; checkable: true; width: implicitWidth; onClicked: page.spendBy = "model" }
+                }
+                RowLayout {
+                    spacing: 40
+                    ColumnLayout {
+                        spacing: 0
+                        Label { text: page.spend && Format.has(page.spend.spent) ? Format.dollars(page.spend.spent) : "–"; font.pixelSize: Look.px(20); font.weight: Font.DemiBold }
+                        Label {
+                            text: "Spent, reported"; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
+                            ToolTip.visible: spentHover.hovered; ToolTip.delay: 400
+                            ToolTip.text: "Money an engine says each request cost: LiteLLM's spend for cloud models behind it."
+                            HoverHandler { id: spentHover }
+                        }
+                    }
+                    ColumnLayout {
+                        spacing: 0
+                        Label { text: page.spend && Format.has(page.spend.wouldCost) ? Format.dollars(page.spend.wouldCost) : "–"; font.pixelSize: Look.px(20); font.weight: Font.DemiBold; color: Format.tones(palette.window).blue }
+                        Label {
+                            text: "Would cost, calculated"; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
+                            ToolTip.visible: wouldHover.hovered; ToolTip.delay: 400
+                            ToolTip.text: "Your local models' tokens at their cloud twin's price. Nothing was paid; this is what the same work would cost from an API."
+                            HoverHandler { id: wouldHover }
+                        }
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
+                    visible: spendCard.rows.length === 0
+                    text: "Nothing in the last 24 hours. Keys show once requests come through LiteLLM or the Engine Proxy; other requests count under their client's name."
+                }
+                Table {
+                    Layout.fillWidth: true
+                    visible: spendCard.rows.length > 0
+                    columns: [{ title: page.spendBy === "key" ? "Key" : "Model", weight: 3 }, { title: "Requests", weight: 1.1, right: true },
+                              { title: "Tokens", weight: 1.1, right: true }, { title: "Spent", weight: 1.1, right: true },
+                              { title: "Would Cost", weight: 1.2, right: true }, { title: page.spendBy === "key" ? "Models" : "Keys", weight: 3.5 }]
+                    rows: spendCard.rows.slice(0, 15).map(function (r) {
+                        return [r.name + (Format.has(r.key) && r.key !== r.name ? "  (" + r.key + ")" : ""), String(r.requests),
+                                Format.compactTokens(r.prompt + r.output), Format.has(r.spent) ? Format.dollars(r.spent) : "–",
+                                Format.has(r.wouldCost) ? Format.dollars(r.wouldCost) : "–", (r.with || []).slice(0, 3).join(", ")]
+                    })
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: spendCard.keys.length > 0
+                    spacing: 8
+                    Label { text: "Name a Key" }
+                    ComboBox {
+                        id: keyBox
+                        Layout.preferredWidth: 220
+                        model: spendCard.keys.map(function (r) { return r.key })
+                    }
+                    TextField { id: keyName; Layout.fillWidth: true; placeholderText: "CI bot" }
+                    Button {
+                        text: "Save Name"
+                        enabled: page.backend.connected && keyBox.currentIndex >= 0
+                        onClicked: { page.nameKey(keyBox.currentText, keyName.text); keyName.text = "" }
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.5)
+                    text: (page.spend ? page.spend.priced + " " : "") + "A key is LiteLLM's alias for it, or a fingerprint of it (the Engine Proxy never keeps the key itself); other requests count under their client's name."
+                        + (page.spend && (page.spend.priceChanges || []).length ? " Price changes this week: " + page.spend.priceChanges.join("; ") + "." : "")
                 }
             }
         }

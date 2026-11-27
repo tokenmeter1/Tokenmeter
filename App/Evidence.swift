@@ -103,6 +103,8 @@ struct OutsideTiming: Equatable {
     /// Thinking tokens and tokens written into the cache, where the answer's usage block says.
     var reasoning: Int?
     var cacheWritten: Int?
+    /// The Engine Proxy's fingerprint of the key the client sent ("key 3f9a2c1b").
+    var key: String?
 
     /// Whether this is about the request `row` stands for: the same server, finished within `window` seconds,
     /// one request, and the same prompt size where both know it.
@@ -187,6 +189,7 @@ extension LoggedRequest {
         if let beat = outside.stream { stream = beat }
         if reasoning == nil { reasoning = outside.reasoning }
         if cacheWritten == nil { cacheWritten = outside.cacheWritten }
+        if key == nil { key = outside.key }
         if session == nil { session = outside.session }
         if prefillMs == nil { prefillMs = outside.prefillMs }
         if decodeMs == nil { decodeMs = outside.decodeMs }
