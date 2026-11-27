@@ -434,6 +434,27 @@
     "what" : "Fastest, most throughput or quietest: what the Lab tries to find for you."
   },
   {
+    "id" : "lab.standard",
+    "keywords" : "standard benchmark recipe core-v2 quiet",
+    "page" : "lab",
+    "title" : "Standard Runs",
+    "what" : "The same recipe on any machine, stamped only when the machine was quiet."
+  },
+  {
+    "id" : "lab.standardRuns",
+    "keywords" : "standard history review export tmbench",
+    "page" : "lab",
+    "title" : "Standard Run History",
+    "what" : "Every standard run kept: review, export, note, compare or delete."
+  },
+  {
+    "id" : "lab.standardCompare",
+    "keywords" : "standard compare faster slower setup",
+    "page" : "lab",
+    "title" : "Two Standard Runs",
+    "what" : "Figure by figure, and whether the setups match."
+  },
+  {
     "id" : "lab.run",
     "keywords" : "run test benchmark start",
     "page" : "lab",
