@@ -1,5 +1,7 @@
 # Development
 
+Before you design a change, read [Contributing and philosophy](Contributing.md): the six principles every feature follows.
+
 ## Layout
 
 | Path | What |

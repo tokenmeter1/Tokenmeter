@@ -244,6 +244,10 @@ The [wiki](docs/wiki/Home.md) has everything else:
 - How-tos: [the mesh](docs/wiki/Mesh.md), [status endpoint and command line](docs/wiki/Status-Endpoint.md), [the Engine Proxy](docs/wiki/Proxy-Mode.md), [the MCP Proxy](docs/wiki/MCP-Proxy.md), [alerts](docs/wiki/Alerts.md), [coding agents](docs/wiki/Coding-Agents.md), [MCP server for agents](docs/wiki/MCP-Server.md), [Gizmo](docs/wiki/Gizmo.md), [power readings](docs/wiki/Power.md), [sharing a snapshot](docs/wiki/Sharing.md)
 - [Troubleshooting](docs/wiki/Troubleshooting.md) and [building from source](docs/wiki/Development.md)
 
+## Contributing
+
+Six principles guide every feature: observe, don't interfere; passive by default; explain what is known; understand the entire environment; the user remains in control; and privacy is paramount. Read [Contributing and philosophy](docs/wiki/Contributing.md) before you propose a change, then [Development](docs/wiki/Development.md) for building and testing.
+
 ## Privacy
 
 Everything stays on your computers. The machines of a mesh read each other's figures, usage history and recordings; a machine outside it can read only the live figures, and nothing at all once you switch **Keep This Machine to Itself** on. Apart from the servers it watches and the machines of its mesh, Tokenmeter makes two requests, each once a day: it downloads OpenRouter's public price list for the cloud-cost comparison, and it asks the project's releases on GitHub whether there is a later version, which you can switch off under Settings › General › Updates. On your local network the service announces itself so your other machines can find it, and that can be switched off too. Tokenmeter only reads traffic that already flows and never sends anything to measure the network. Share cards are pictures you save or copy yourself, checked for your machines' names and addresses first; Tokenmeter never posts them. No accounts, no telemetry, and prompts and replies are never stored (Watch Live holds an answer's pieces in memory only while you watch).

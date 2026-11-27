@@ -33,5 +33,6 @@ Tokenmeter watches the LLM inference servers on your computer, shows how fast th
 
 ## Help and development
 
+- [Contributing and philosophy](Contributing.md): the six principles behind every feature, and how to check a change against them
 - [Troubleshooting](Troubleshooting.md)
 - [Building from source, releases, and adding an engine](Development.md)
