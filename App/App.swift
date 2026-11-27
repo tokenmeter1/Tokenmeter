@@ -133,12 +133,13 @@ struct MainWindow: View {
     }
 
     /// "Tokenmeter 0.8.53", or, when an update through the mesh replaced the service but not this app, both
-    /// versions in amber: "App 0.8.1 · Service 0.8.53", with what to do on hover.
+    /// versions in amber, one under the other ("App 0.8.1", then "Service 0.8.53"), with what to do on hover.
     @ViewBuilder private var versionLabel: some View {
         let app = StatusReport.appVersion
         if let service = client.serviceVersion, service != app {
             Text(AppVersions.label(app: app, service: service))
-                .font(.sized(.caption2)).foregroundStyle(Tone.amber).monospacedDigit().lineLimit(1)
+                .font(.sized(.caption2)).foregroundStyle(Tone.amber).monospacedDigit()
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 .help(AppVersions.explanation(app: app, service: service))
                 .textSelection(.enabled)
         } else {
@@ -171,7 +172,7 @@ struct MainWindow: View {
             // The app's version, from its Info.plist (build-library-app.sh writes it; StatusReport.releaseVersion
             // where there is none), the same one Settings and the status JSON give.
             // Beside it, the search glass that opens the command palette (⌘K).
-            HStack(spacing: 6) {
+            HStack(alignment: .bottom, spacing: 6) {
                 versionLabel
                 Spacer(minLength: 4)
                 PaletteButton()
