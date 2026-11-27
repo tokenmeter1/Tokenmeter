@@ -268,6 +268,10 @@ jobs:
         # Two members: one reads and changes the other's switches, rate limit and channels (secrets sealed, never
         # read back), then copies its own channels to it, which sends with them.
         run: sh Linux/tests/alerts-remote.sh .build/release/tokenmeter
+      - name: Targets on another machine
+        # Two members: one lists the other's servers, adds, changes and removes a target there, and adds an
+        # every-server target on both at once.
+        run: sh Linux/tests/targets-remote.sh .build/release/tokenmeter
       - name: Targets
         # A stand-in llama.cpp: targets added and refused from the command line, Start From Normal with too few
         # requests, a server-answering target noting uptime, the Grafana lines on /metrics, removing one.

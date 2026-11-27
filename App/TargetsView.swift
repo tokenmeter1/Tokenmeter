@@ -16,13 +16,19 @@ struct TargetsTab: View {
                                        description: Text("Add one below: Start From Normal fills in what the last week's requests suggest."))
                     .frame(maxWidth: .infinity).padding(.vertical, 20).card()
             }
-            ForEach(answer.targets) { row in TargetCard(row: row) { change($0) } }
-            AddTargetCard(servers: answer.servers) { change($0) }
+            ForEach(answer.targets) { row in TargetCard(row: row, canChange: Self.canChange(row, in: answer)) { change($0) } }
+            AddTargetCard(choices: answer.choices, change: change)
+            ForEach(Self.notes(answer), id: \.self) { note in
+                Text(note).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
         } else {
             ProgressView().frame(maxWidth: .infinity).padding(40)
         }
         if let problem {
             Text(problem).font(.sized(.caption)).foregroundStyle(Tone.red)
+        }
+        if let results = answer?.results, !results.isEmpty {
+            Text(results.joined(separator: "\n")).font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         Color.clear.frame(height: 0)
             .task {
@@ -39,18 +45,33 @@ struct TargetsTab: View {
         return try? JSONDecoder().decode(TargetsAnswer.self, from: data)
     }
 
-    /// A change passed to the service; the list as it now stands, or why not.
+    /// A change passed to the service; the list as it now stands, or why not. One for another machine (or
+    /// every machine) waits for those, so it is sent off the main thread.
     private func change(_ body: [String: Any]) {
-        guard let reply = ServiceLink.request("POST", "/targets", json: body) else {
-            problem = "Tokenmeter's background service didn't answer."
-            return
+        let data = (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
+        Task { @MainActor in
+            guard let reply = await TargetsLink.post("/targets", data) else {
+                problem = "Tokenmeter's background service didn't answer."
+                return
+            }
+            guard reply.code == 200, let next = try? JSONDecoder().decode(TargetsAnswer.self, from: reply.body) else {
+                problem = String(decoding: reply.body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                return
+            }
+            problem = nil
+            answer = next
         }
-        guard reply.code == 200, let next = try? JSONDecoder().decode(TargetsAnswer.self, from: reply.body) else {
-            problem = String(decoding: reply.body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            return
-        }
-        problem = nil
-        answer = next
+    }
+
+    /// Whether a row's machine can be changed from here now (this machine's own always can).
+    static func canChange(_ row: TargetsAnswer.Row, in answer: TargetsAnswer) -> Bool {
+        guard let id = row.machineID else { return true }
+        return answer.machines?.first { $0.id == id }?.canSet ?? false
+    }
+
+    /// What the other machines of the fleet say about setting their targets from here.
+    static func notes(_ answer: TargetsAnswer) -> [String] {
+        (answer.machines ?? []).compactMap { machine in machine.note.map { machine.name + ": " + $0 } }
     }
 
     /// The colour and word for a target's state.
@@ -71,11 +92,19 @@ struct TargetsTab: View {
     }
 }
 
-/// The service's answers to a GET, off the main thread.
+/// The service's answers, off the main thread.
 enum TargetsLink {
+    /// A POST of `body` (JSON), waiting long enough for the machines of the mesh to answer.
+    static func post(_ path: String, _ body: Data) async -> (code: Int, body: Data)? {
+        await Task.detached { () -> (code: Int, body: Data)? in
+            let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+            return ServiceLink.request("POST", path, json: json, timeout: 45)
+        }.value
+    }
+
     static func get(_ path: String) async -> Data? {
         guard let url = ServiceLink.url(path) else { return nil }
-        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         guard let (data, response) = try? await ServiceLink.session.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return data
@@ -85,6 +114,7 @@ enum TargetsLink {
 /// One target: its sentence and scope, the budget left, how fast it burns, the latest misses, and its switches.
 struct TargetCard: View {
     let row: TargetsAnswer.Row
+    var canChange = true
     let change: ([String: Any]) -> Void
 
     var body: some View {
@@ -99,7 +129,7 @@ struct TargetCard: View {
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(tint, lineWidth: 1))
             }
-            Text(row.scope + " · over " + (row.target.days == 1 ? "1 day" : "\(Int(row.target.days)) days"))
+            Text(scopeLine)
                 .font(.sized(.caption)).foregroundStyle(.secondary)
             HStack(spacing: 12) {
                 ProgressView(value: left).tint(left > 0.5 ? Tone.green : left > 0 ? Tone.amber : Tone.red)
@@ -115,13 +145,27 @@ struct TargetCard: View {
                 Text(missLine(miss)).font(.sized(.caption).monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
             }
             HStack {
-                Toggle("Alert", isOn: Binding(get: { row.target.alert }, set: { change(["action": "update", "id": row.id, "alert": $0]) }))
-                    .toggleStyle(.switch).fixedSize()
+                Toggle("Alert", isOn: Binding(get: { row.target.alert }, set: { change(asked(["action": "update", "alert": $0])) }))
+                    .toggleStyle(.switch).fixedSize().disabled(!canChange)
                 Spacer()
-                Button("Remove", role: .destructive) { change(["action": "remove", "id": row.id]) }
+                Button("Remove", role: .destructive) { change(asked(["action": "remove"])) }.disabled(!canChange)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading).card()
+    }
+
+    /// "qwen on localhost:8080 on studio · over 7 days".
+    private var scopeLine: String {
+        let place = row.machine.map { " on " + $0 } ?? ""
+        return row.scope + place + " · over " + (row.target.days == 1 ? "1 day" : "\(Int(row.target.days)) days")
+    }
+
+    /// A change to this target, sent to the machine it is set on.
+    private func asked(_ body: [String: Any]) -> [String: Any] {
+        var body = body
+        body["id"] = row.target.id
+        if let machine = row.machineID { body["machine"] = machine }
+        return body
     }
 
     private func missLine(_ miss: TargetStatus.Miss) -> String {
@@ -134,9 +178,10 @@ struct TargetCard: View {
 
 /// Add Target: server, model, figure, value and share. Start From Normal and Check Against Last Week only read.
 struct AddTargetCard: View {
-    let servers: [TargetsAnswer.Server]
+    let choices: [TargetsAnswer.Choice]
     let change: ([String: Any]) -> Void
 
+    /// The picked choice's id ("machine|server").
     @State private var server = ""
     @State private var model = ""
     @State private var figure = ServiceTarget.Figure.firstToken
@@ -150,7 +195,7 @@ struct AddTargetCard: View {
             Text("Add Target").font(.sized(.headline))
             HStack(spacing: 10) {
                 Picker("Server", selection: $server) {
-                    ForEach(servers, id: \.server) { Text($0.server).tag($0.server) }
+                    ForEach(choices) { Text($0.label).tag($0.id) }
                 }
                 Picker("Model", selection: $model) {
                     Text("Every Model").tag("")
@@ -197,14 +242,16 @@ struct AddTargetCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading).card()
-        .onAppear { if server.isEmpty { server = servers.first?.server ?? "" } }
-        .onChange(of: servers) { _, next in if !next.contains(where: { $0.server == server }) { server = next.first?.server ?? "" } }
+        .onAppear { if server.isEmpty { server = choices.first?.id ?? "" } }
+        .onChange(of: choices) { _, next in if !next.contains(where: { $0.id == server }) { server = next.first?.id ?? "" } }
     }
 
-    private var models: [String] { servers.first { $0.server == server }?.models ?? [] }
+    private var picked: TargetsAnswer.Choice? { choices.first { $0.id == server } }
+    private var models: [String] { picked?.models ?? [] }
 
     private var input: [String: Any] {
-        var body: [String: Any] = ["server": server, "figure": figure.rawValue, "days": days]
+        var body: [String: Any] = ["server": picked?.server ?? "", "figure": figure.rawValue, "days": days]
+        if let machine = picked?.machine, !machine.isEmpty { body["machine"] = machine }
         if let share = Double(percent) { body["percent"] = share }
         if figure != .up, !model.isEmpty { body["model"] = model }
         if figure.hasThreshold, let threshold = Double(value) { body["threshold"] = threshold }
@@ -212,8 +259,10 @@ struct AddTargetCard: View {
     }
 
     private func startFromNormal() async {
-        var path = "/targets/normal?server=" + (server.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? server) + "&figure=" + figure.rawValue
-        if figure != .up, !model.isEmpty { path += "&model=" + (model.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? model) }
+        let name = picked?.server ?? ""
+        var path = "/targets/normal?server=" + Self.escaped(name) + "&figure=" + figure.rawValue
+        if figure != .up, !model.isEmpty { path += "&model=" + Self.escaped(model) }
+        if let machine = picked?.machine, !machine.isEmpty { path += "&machine=" + Self.escaped(machine) }
         guard let data = await TargetsLink.get(path), let normal = try? JSONDecoder().decode(TargetsAnswer.Normal.self, from: data) else {
             note = "Tokenmeter's background service didn't answer."
             return
@@ -222,15 +271,28 @@ struct AddTargetCard: View {
         note = normal.why
     }
 
+    /// A query value, with "&", "=", "+" and "*" escaped too.
+    private static func escaped(_ text: String) -> String {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+*")
+        return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? text
+    }
+
+    /// What Check Against Last Week says: one machine's replay, or a line per machine for every machine.
+    private struct Said: Decodable { let sentence: String }
+
     private func check() {
-        guard let reply = ServiceLink.request("POST", "/targets/check", json: input) else {
-            note = "Tokenmeter's background service didn't answer."
-            return
-        }
-        if reply.code == 200, let replay = try? JSONDecoder().decode(TargetJudge.Replay.self, from: reply.body) {
-            note = replay.sentence
-        } else {
-            note = String(decoding: reply.body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        let data = (try? JSONSerialization.data(withJSONObject: input)) ?? Data()
+        Task { @MainActor in
+            guard let reply = await TargetsLink.post("/targets/check", data) else {
+                note = "Tokenmeter's background service didn't answer."
+                return
+            }
+            if reply.code == 200, let said = try? JSONDecoder().decode(Said.self, from: reply.body) {
+                note = said.sentence
+            } else {
+                note = String(decoding: reply.body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
         }
     }
 }

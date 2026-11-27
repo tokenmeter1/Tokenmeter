@@ -138,5 +138,53 @@ extension Tests {
 
         equal(TargetJudge.round(1234), 1200, "two figures")
         equal(TargetJudge.round(0.0456), 0.046, "small ones too")
+
+        // MARK: Every server, and the fleet.
+        var everyServer = input("firstToken", model: nil)
+        everyServer.server = "all"
+        let all = make(everyServer)
+        equal(all?.server, ServiceTarget.allServers, "all is every server")
+        equal(all?.scope, "every model on every server", "every server's scope")
+        everyServer.server = "*"
+        everyServer.figure = "up"
+        everyServer.threshold = nil
+        equal(make(everyServer)?.sentence, "Every server answering 95% of the time", "every server answering")
+        if let all {
+            var elsewhere = row(0, ft: 1)
+            elsewhere.server = "localhost:9090"
+            expect(TargetJudge.inScope(elsewhere, all), "every server takes any server's requests")
+            expect(!TargetJudge.inScope(elsewhere, target), "one server takes only its own")
+            equal(TargetJudge.alert(all, TargetStatus(state: .burningFast, judged: 30, inScope: 30, met: 0, misses: []), machine: "m")?.title,
+                  "Target burning fast: every server", "the alert names every server")
+        }
+        let local = TargetsAnswer(machine: "mini", targets: [], servers: [.init(server: "localhost:8080", models: ["qwen"])])
+        equal(local.choices.map(\.label), ["All Servers", "localhost:8080"], "alone: no machine names")
+        let row1 = try? JSONDecoder().decode(TargetsAnswer.Row.self, from: Data(#"{"id":"a1","server":"localhost:1234","figure":"success","percent":99,"days":7,"alert":true,"created":0,"sentence":"99% of requests succeed","scope":"every model on localhost:1234","text":"ok"}"#.utf8))
+        expect(row1 != nil, "a row decodes")
+        let studio = TargetsAnswer(machine: "studio", targets: row1.map { [$0] } ?? [], servers: [.init(server: "localhost:1234", models: ["gemma", "qwen"])])
+        let merged = TargetsAnswer.merged(local, [
+            .init(id: "S1", name: "studio", answer: studio, note: nil, canSet: true),
+            .init(id: "fleet:spark:7733", name: "spark", answer: nil, note: "Not in this machine's mesh.", canSet: false,
+                  servers: [.init(server: "localhost:30000", models: [])]),
+        ])
+        equal(merged.machines?.map(\.name), ["mini", "spark", "studio"], "this machine first, then by name")
+        equal(merged.targets.first?.machine, "studio", "a member's row names its machine")
+        equal(merged.targets.first?.id, "S1/a1", "and is told apart by it")
+        equal(merged.choices.map(\.label), ["All Servers on Every Machine", "All Servers on mini", "localhost:8080 on mini",
+                                              "All Servers on studio", "localhost:1234 on studio"], "every machine that can be set")
+        equal(merged.choices.first?.models, ["gemma", "qwen"], "every machine's models")
+        equal(merged.choices.first?.machine, "all", "all machines")
+        equal(merged.choices.last?.machine, "S1", "a member by its id")
+        equal(merged.choices[1].machine, "", "this machine is empty")
+        let encoded = (try? JSONEncoder().encode(merged)).flatMap { try? JSONDecoder().decode(TargetsAnswer.self, from: $0) }
+        equal(encoded?.targets.first?.machineID, "S1", "the machine survives JSON")
+        equal(encoded?.machines?.count, 3, "and the machines")
+        let old = try? JSONDecoder().decode(TargetsAnswer.self, from: Data(#"{"machine":"old","targets":[],"servers":[{"server":"localhost:1","models":[]}]}"#.utf8))
+        equal(old?.choices.map(\.label), ["All Servers", "localhost:1"], "an answer from before the fleet")
+        let loose = TargetFleet.loosest(.firstToken, [("mini", .init(value: 2, why: "")), ("studio", .init(value: 3.5, why: "")), ("spark", .init(value: nil, why: ""))])
+        equal(loose.value, 3.5, "the loosest time")
+        expect(loose.why.contains("studio") && loose.why.contains("2 machines"), "says where: \(loose.why)")
+        equal(TargetFleet.loosest(.writeSpeed, [("mini", .init(value: 20, why: "")), ("studio", .init(value: 12, why: ""))]).value, 12, "the loosest speed")
+        equal(TargetFleet.loosest(.firstToken, []).value, nil, "no normal anywhere")
     }
 }

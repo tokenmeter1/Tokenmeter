@@ -819,7 +819,7 @@ function targetCard(t) {
     const burns = num(st.burn1h) || num(st.burn6h) ? ` · burn ${burn(st.burn1h)} 1 h, ${burn(st.burn6h)} 6 h` : "";
     return `<div class="card finding">
         <div class="row"><span class="name grow">${esc(t.sentence)}</span><span class="sev tone-${tag[1]}">${tag[0]}</span></div>
-        <div class="muted small" style="margin-top:2px">${esc(t.scope)} · over ${t.days === 1 ? "1 day" : `${t.days} days`}</div>
+        <div class="muted small" style="margin-top:2px">${esc(t.scope)}${t.machine ? ` on ${esc(t.machine)}` : ""} · over ${t.days === 1 ? "1 day" : `${t.days} days`}</div>
         <div class="meter" style="margin-top:8px"><i style="width:${(left * 100).toFixed(0)}%;background:${fill}"></i></div>
         <div class="muted small" style="margin-top:4px">${(left * 100).toFixed(0)}% of budget left${burns}</div>
         <div class="small" style="margin-top:6px">${esc(t.text)}</div>

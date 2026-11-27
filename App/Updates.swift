@@ -262,7 +262,8 @@ enum Updates {
 /// The Mac window and its background service can run different versions: an update through the mesh replaces
 /// the service, never Tokenmeter.app. The sidebar says so instead of naming only one of them.
 enum AppVersions {
-    static func label(app: String, service: String) -> String { "App \(app) · Service \(service)" }
+    /// One under the other, so neither is cut beside the search glass.
+    static func label(app: String, service: String) -> String { "App \(app)\nService \(service)" }
 
     /// Settings' "Service" row: the version that answers, and the installed one when it is another (an update in
     /// place that runs once the service starts again).
