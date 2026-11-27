@@ -368,8 +368,8 @@ QtObject {
     readonly property int sharing: sharers.length
     onSharingChanged: refreshUsage()
 
-    // The other machines' servers, for cards on the Monitor next to this computer's: each { key, machineName,
-    // server }. A server this computer watches itself is left out (the service says which, in `cards`).
+    // The other machines' servers, for cards on the Monitor next to this computer's: each { key, address,
+    // machineName, server }. A server this computer watches itself is left out (the service says which, in `cards`).
     readonly property var remoteCards: {
         var list = []
         for (var i = 0; i < machines.length; i++) {
@@ -386,7 +386,7 @@ QtObject {
                     request.time = seconds(request.time)
                     return request
                 })
-                list.push({ key: machine.address + "/" + server.id, machineName: report.host || machine.address, server: copy })
+                list.push({ key: machine.address + "/" + server.id, address: machine.address, machineName: report.host || machine.address, server: copy })
             }
         }
         return list

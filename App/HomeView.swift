@@ -75,7 +75,7 @@ struct HomeView: View {
                                                                             move: moveCard))
                     }
                     ForEach(remote) { card in
-                        RemoteServerCard(server: card.server, machine: card.machineName, foldKey: "server:" + card.id)
+                        RemoteServerCard(server: card.server, machine: card.machineName, address: card.machine, foldKey: "server:" + card.id)
                             .gizmoFigure("monitor.servers:" + card.server.model)
                     }
                 }

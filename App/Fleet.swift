@@ -747,7 +747,7 @@ struct RemoteEngineView: View {
                 } else if servers.isEmpty {
                     notice("Not Running", "\(shared.machineName) finds no server at \(shared.address).")
                 } else {
-                    ForEach(servers) { RemoteServerCard(server: $0) }
+                    ForEach(servers) { RemoteServerCard(server: $0, address: peer.address) }
                 }
             } else {
                 notice("No Longer Shared", "\(remote.machine) no longer lists this engine. It may have been removed there.")
@@ -794,6 +794,8 @@ struct RemoteServerCard: View {
     let server: StatusReport.Server
     /// The name of the machine that reports it, for a badge; nil where the page already says.
     var machine: String? = nil
+    /// That machine's address, so Share asks for its server; nil leaves the card without one.
+    var address: String? = nil
     /// The name the card is folded under on the Monitor; nil leaves it unfoldable.
     var foldKey: String? = nil
     @AppStorage(CollapsedCards.key, store: Prefs.defaults) private var collapsedCards = ""
@@ -822,6 +824,7 @@ struct RemoteServerCard: View {
             HStack {
                 Text(server.model).font(.sized(.headline)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
+                if let address, server.isUp { ShareButton(kind: "server", params: ["server": server.id, "machine": address]) }
                 Text(server.status.capitalized).font(.sized(.caption).weight(.semibold))
                     .padding(.horizontal, 9).padding(.vertical, 3)
                     .background(Capsule().fill((server.isUp ? Tone.green : Tone.grey).opacity(0.85))).foregroundStyle(Tone.onTone)

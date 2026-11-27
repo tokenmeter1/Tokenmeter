@@ -705,7 +705,7 @@ const pages = {
                       ${num(s.memoryUsedGB) ? `<div class="figure"><div class="v">${esc(gb(s.memoryUsedGB))}</div><div class="t">Memory</div></div>` : ""}
                     </div>
                     <div class="row" style="margin-top:8px"><span class="muted small ellipsis grow">${esc(s.processDetail || [s.host, s.port].filter(Boolean).join(":"))}</span>
-                      ${here && s.status === "online" ? shareButton("server", { server: s.id }) : ""}</div>
+                      ${s.status === "online" ? shareButton("server", here ? { server: s.id } : { server: s.id, machine: address }) : ""}</div>
                   </div>`).join("");
                 return `<h2 class="row">${esc(name)}${here ? ` <span class="pill">this machine</span>` : ""}<span class="grow"></span>${shareButton("machine", here ? {} : { machine: address })}</h2>
                     <div class="grid">${list || `<p class="empty">No inference server here.</p>`}</div>`;
@@ -1628,7 +1628,7 @@ pages.bench = {
             const best = (run.results || []).flatMap((r) => (r.figures || []).filter((f) => f.key === "throughput").map((f) => ({ f, r })))
                 .sort((x, y) => y.f.median - x.f.median)[0];
             const tag = run._machine ? "div" : "a";
-            return `<${tag} class="card" ${run._machine ? "" : `href="#/bench/${encodeURIComponent(run.id)}"`} data-figure="lab.standardRuns">
+            return `<${tag} class="card" ${run._machine ? "" : `href="#/bench/${encodeURIComponent(run.id)}"`} data-figure="${run._machine ? "lab.standardRuns" : "lab.standardRuns:" + esc(run.id)}">
                 <div class="row">${benchStamp(run._machine ? run._why.length === 0 : benchOfficial(run))}<span class="name grow ellipsis" style="margin-left:8px">${esc(run.model)}</span><span class="pill">${esc(when(run.started))}</span></div>
                 <div class="muted small">${esc([run.engine, run.recipe + " · " + run.recipeHash.slice(0, 4), run._machine ? "on " + run._machine : "",
                     run.ranFrom ? "from " + run.ranFrom : "", run.stopped ? "Stopped part way" : "", run.note || ""].filter(Boolean).join(" · "))}</div>
@@ -5405,7 +5405,8 @@ function frame(c, card, W, H, pad) {
     var markGrad = c.createLinearGradient(pad, pad, pad + 14, pad + 14)
     markGrad.addColorStop(0, C.violet); markGrad.addColorStop(1, C.blue)
     c.fillStyle = markGrad; rounded(c, pad, pad, 14, 14, 4); c.fill()
-    text(c, "Tokenmeter · " + card.title, pad + 22, pad + 12, C.ink, 13, "bold", W * 0.6)
+    // The title runs the card's whole width; the Machine Room keeps the right for its figures.
+    text(c, "Tokenmeter · " + card.title, pad + 22, pad + 12, C.ink, 13, "bold", card.kind === "room" ? W * 0.6 : W - pad * 2 - 22)
 
     c.fillStyle = "rgba(10,14,24,0.8)"; c.fillRect(0, H - footH, W, footH)
     c.fillStyle = C.line; c.fillRect(0, H - footH, W, 1)
@@ -5442,6 +5443,15 @@ function chips(c, list, x, y, width) {
         cx += w + 6
     }
     return list && list.length ? cy - y + h : 0
+}
+
+// How wide `value unit •` is drawn at `size`.
+function valueWidth(c, figure, size) {
+    f(c, size, "bold")
+    var vw = c.measureText(figure.value).width
+    f(c, size * 0.5)
+    var uw = figure.unit ? c.measureText(" " + figure.unit).width : 0
+    return vw + uw + (figure.grade ? size * 0.4 + 6 : 0)
 }
 
 // A figure as `value unit •`, returns its width.
@@ -5515,7 +5525,8 @@ function gizmo(c, answer, W, H, pad, area, clock) {
 function rows(c, list, x, y, width, lineH) {
     for (var i = 0; i < (list || []).length; i++) {
         var ry = y + i * lineH + lineH * 0.7
-        text(c, list[i].label, x, ry, C.muted, 13, "normal", width * 0.6)
+        // The label has all the row its value leaves.
+        text(c, list[i].label, x, ry, C.muted, 13, "normal", width - valueWidth(c, list[i], 14) - 16)
         valueWithMark(c, list[i], x + width, ry, 14, "right")
     }
     return (list || []).length * lineH
@@ -5577,14 +5588,38 @@ function series(c, s, x, y, width, height) {
     return height
 }
 
+// Columns as wide as their longest text, the last against the right edge. Only when they can't all fit is the
+// first (the names) cut short, and then the others only if they still don't fit in what's left.
 function table(c, t, x, y, width) {
     if (!t || !t.rows || !t.rows.length) return 0
-    var n = t.columns.length, colW = width / n, lineH = 20
-    for (var r = 0; r < t.rows.length; r++) {
-        var ry = y + r * lineH + 14
-        for (var i = 0; i < n; i++) {
-            var last = i === n - 1
-            text(c, t.rows[r][i] || "", last ? x + width : x + i * colW, ry, i === 0 ? C.ink : C.muted, 12, "normal", colW - 8, last ? "right" : "left")
+    var n = t.columns.length, lineH = 20, gap = 16, natural = []
+    f(c, 12)
+    for (var i = 0; i < n; i++) {
+        natural[i] = 0
+        for (var r = 0; r < t.rows.length; r++) natural[i] = Math.max(natural[i], c.measureText(String(t.rows[r][i] || "")).width)
+    }
+    var others = 0
+    for (var k = 1; k < n; k++) others += natural[k]
+    var widths = natural.slice(), room = width - gap * (n - 1)
+    if (n > 1 && natural[0] + others > room) {
+        widths[0] = Math.max(room * 0.4, room - others)
+        // What's left goes to the others narrowest first, so a short one never cuts a longer one.
+        var left = room - widths[0], order = []
+        for (var m = 1; m < n; m++) order.push(m)
+        order.sort(function (a, b) { return natural[a] - natural[b] })
+        for (var o = 0; o < order.length; o++) {
+            widths[order[o]] = Math.min(natural[order[o]], left / (order.length - o))
+            left -= widths[order[o]]
+        }
+    } else if (n === 1) widths[0] = Math.min(natural[0], width)
+    var starts = [], at = x
+    for (var j = 0; j < n; j++) { starts[j] = at; at += widths[j] + gap }
+    for (var row = 0; row < t.rows.length; row++) {
+        var ry = y + row * lineH + 14
+        for (var col = 0; col < n; col++) {
+            var last = col === n - 1 && n > 1
+            text(c, t.rows[row][col] || "", last ? x + width : starts[col], ry, col === 0 ? C.ink : C.muted, 12, "normal",
+                 widths[col] + 0.5, last ? "right" : "left")
         }
     }
     return t.rows.length * lineH

@@ -88,6 +88,7 @@ extension Tests {
         equal(speed.headline?.value, "57.9", "typical writing speed")
         equal(speed.series?.points.count, 2, "speed by day")
         equal(speed.span, "Over the last 30 days", "range said in words")
+        expect(speed.chips.isEmpty, "no hardware on a speed card: the models may run elsewhere")
         expect(speed.leaks.isEmpty, "speed card has no private names")
 
         // The Machine Room: names become hardware, ids become tokens, tool parcels and Gizmo's bubble go.

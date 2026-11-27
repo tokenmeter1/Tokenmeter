@@ -44,7 +44,7 @@ Where the buttons are:
 | Machine Room | beside **Motion**, the campus now or at the replayed moment | beside **Motion**, the same | the Machine Room's title |
 | Speed | **Share Speed** on Performance, over the range picked there | **Share Speed** beside the ranges on Performance | **Share Speed** on Usage |
 | Machine | each machine card on Monitor | each card under Machines on Monitor | each machine on Monitor, and a machine's own page |
-| Inference server | each server card on Monitor that this computer watches, while it is online | each server card of this Mac on Monitor | each server of this machine on Monitor |
+| Inference server | each server card on Monitor while it is online, this computer's and a connected machine's, and on a shared engine's page | each server card on Monitor, a connected machine's while it is online, and on a shared engine's page | each online server on Monitor, this machine's and a connected machine's |
 | Usage | **Share** beside the ranges on Usage, for the range and machines picked there (since 0.8.62) | **Share** beside the machine picker on Usage | **Share** on Usage |
 | The cloud | beside **On a Cloud API** on Usage (since 0.8.62) | beside **On a Cloud API** on Usage | the cloud heading on Usage |
 | Gizmo | beside Gizmo's name on its page (since 0.8.62) | beside **GIZMO** on its page | **Share Gizmo** on Usage |
@@ -63,7 +63,7 @@ Each card lists its fields with a box. Untick one and it leaves the picture and 
 | Card | Made from | Fields |
 | --- | --- | --- |
 | Machine Room | the campus, live or a replayed moment | machines (shown by their hardware unless you tick names), engines and models, tokens a second, requests answered and waiting, power and temperature |
-| Speed | the Performance page over a range | writing speed, first token (typical and slow), prompt reading, prompt cache share, tokens per watt-hour, speed by day |
+| Speed | the Performance page over a range | writing speed, first token (typical and slow), prompt reading, prompt cache share, tokens per watt-hour, speed by day. No hardware, since the models may run on other machines than the one sharing |
 | Machine | a Monitor machine card | hardware, GPU and memory bars, power, throughput, tokens per watt-hour, models running |
 | Inference server | a Monitor server card | model, engine and version, generation and prompt speed, first token, tokens written, cache share, requests served (off by default), model memory |
 | Usage | the Usage page's top tiles over a range | tokens, requests, prompt cache, streak (now and longest), busiest day, tokens by day, the top models. Clients are never named |
@@ -131,6 +131,6 @@ curl -s 'http://127.0.0.1:7733/share/card?kind=speed&range=last7Days'
 - `off`, `on`: field ids to leave out or tick (`machineNames`, `modelNames`, `date`, `power`, `requests`…)
 - `size`: `wide` (1600×900, the default), `square` (1080×1080) or `tall` (1080×1350)
 - `range` for Speed, Usage and the cloud: `all`, `thisMonth`, `last30Days`, `last7Days`, `last3Days`, `today`
-- `machine` for Machine (`here` or a connected machine's address), and for Usage and the cloud (`all`, the default, `here` or an address), `machine` for Why Was It Slow? (`here` or an address) with `finding` for one finding's id, `session` for one stretch on battery (from `GET /battery`), `run` for one Standard Run (from `GET /lab`), `server` for Inference server, `at` for a replayed Machine Room or Performance moment
+- `machine` for Machine (`here` or a connected machine's address), and for Usage and the cloud (`all`, the default, `here` or an address), `machine` for Why Was It Slow? (`here` or an address) with `finding` for one finding's id, `session` for one stretch on battery (from `GET /battery`), `run` for one Standard Run (from `GET /lab`), `server` for Inference server (with `machine`, a connected machine's address, for one of its servers), `at` for a replayed Machine Room or Performance moment
 
 The answer is `{"card": …, "scene": …}`: `fields` lists every box with what it holds now, `leaks` is empty when the card is clean. A paired [viewer](Mesh.md) may ask too, but can't tick machine names, client names or request counts.

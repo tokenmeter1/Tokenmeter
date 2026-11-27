@@ -331,7 +331,7 @@ const pages = {
                       ${num(s.memoryUsedGB) ? `<div class="figure"><div class="v">${esc(gb(s.memoryUsedGB))}</div><div class="t">Memory</div></div>` : ""}
                     </div>
                     <div class="row" style="margin-top:8px"><span class="muted small ellipsis grow">${esc(s.processDetail || [s.host, s.port].filter(Boolean).join(":"))}</span>
-                      ${here && s.status === "online" ? shareButton("server", { server: s.id }) : ""}</div>
+                      ${s.status === "online" ? shareButton("server", here ? { server: s.id } : { server: s.id, machine: address }) : ""}</div>
                   </div>`).join("");
                 return `<h2 class="row">${esc(name)}${here ? ` <span class="pill">this machine</span>` : ""}<span class="grow"></span>${shareButton("machine", here ? {} : { machine: address })}</h2>
                     <div class="grid">${list || `<p class="empty">No inference server here.</p>`}</div>`;
@@ -1254,7 +1254,7 @@ pages.bench = {
             const best = (run.results || []).flatMap((r) => (r.figures || []).filter((f) => f.key === "throughput").map((f) => ({ f, r })))
                 .sort((x, y) => y.f.median - x.f.median)[0];
             const tag = run._machine ? "div" : "a";
-            return `<${tag} class="card" ${run._machine ? "" : `href="#/bench/${encodeURIComponent(run.id)}"`} data-figure="lab.standardRuns">
+            return `<${tag} class="card" ${run._machine ? "" : `href="#/bench/${encodeURIComponent(run.id)}"`} data-figure="${run._machine ? "lab.standardRuns" : "lab.standardRuns:" + esc(run.id)}">
                 <div class="row">${benchStamp(run._machine ? run._why.length === 0 : benchOfficial(run))}<span class="name grow ellipsis" style="margin-left:8px">${esc(run.model)}</span><span class="pill">${esc(when(run.started))}</span></div>
                 <div class="muted small">${esc([run.engine, run.recipe + " · " + run.recipeHash.slice(0, 4), run._machine ? "on " + run._machine : "",
                     run.ranFrom ? "from " + run.ranFrom : "", run.stopped ? "Stopped part way" : "", run.note || ""].filter(Boolean).join(" · "))}</div>
