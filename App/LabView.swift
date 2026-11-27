@@ -5,6 +5,7 @@ import SwiftUI
 /// Tuning Lab page.
 struct LabView: View {
     @ObservedObject private var lab = TuningLab.shared
+    @ObservedObject private var bench = BenchLab.shared
     @ObservedObject private var monitor = EngineMonitor.shared
     @ObservedObject private var fleet = FleetStore.shared
     @AppStorage("historyMachine") private var machine = "all"
@@ -29,6 +30,7 @@ struct LabView: View {
         let chosen = Self.picked(picked, runs: runs)
         PageScaffold(title: "Tuning Lab",
                      subtitle: "The same batch of requests every time, so you can change one thing on your server, run it again and see what it did. Tokenmeter never changes the server itself.") {
+            StandardRunsView()
             testCard(state).card()
             WorkloadSectionView(state: state)
             if state.progress == nil, let choice = state.servers.first(where: { $0.id == server }) ?? state.servers.first {
@@ -205,16 +207,8 @@ struct LabView: View {
                         if problem.isEmpty { note = ""; stated = ""; statedValue = "" }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(basis == "traffic" && choice.traffic < state.minimumTraffic)
-                    Button(LabRecipe.standardTitle) {
-                        // The full test at its fixed sizes, the same on anyone's machine (`LabRecipe`).
-                        basis = "synthetic"; mode = LabRecipe.mode; promptTokens = LabShape.synthetic.longPrompt
-                        concurrency = LabRecipe.concurrency; stated = ""; statedValue = ""
-                        problem = lab.start(server: choice.id, basis: basis, mode: mode, note: note, setting: nil, value: nil,
-                                            prompt: promptTokens, concurrency: concurrency) ?? ""
-                        if problem.isEmpty { note = "" }
-                    }
-                    .help("The full test at its fixed sizes, the same on anyone's machine, so its card can be set beside theirs")
+                    .disabled((basis == "traffic" && choice.traffic < state.minimumTraffic) || bench.progress != nil)
+                    .help(bench.progress != nil ? "A standard run is going; start this when it's done." : "")
                     let shown = problem.isEmpty ? state.problem ?? "" : problem
                     if !shown.isEmpty { Text(shown).font(.sized(.callout)).foregroundStyle(Tone.red) }
                 }

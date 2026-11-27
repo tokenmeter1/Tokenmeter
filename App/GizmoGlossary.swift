@@ -117,10 +117,12 @@ enum GizmoGlossary {
         // Tuning Lab
         add("lab.server", "Server to Test", "The server and model the Lab runs its tests against.", "server model pick test")
         add("lab.profiles", "Profiles", "Fastest, most throughput or quietest: what the Lab tries to find for you.", "profile fastest throughput quietest")
+        add("lab.standard", "Standard Runs", "The same recipe on any machine, stamped only when the machine was quiet.", "standard benchmark recipe core-v2 quiet")
+        add("lab.standardRuns", "Standard Run History", "Every standard run kept: review, export, note, compare or delete.", "standard history review export tmbench")
+        add("lab.standardCompare", "Two Standard Runs", "Figure by figure, and whether the setups match.", "standard compare faster slower setup")
         add("lab.run", "Batch Test", "Short, cold, warm, reply and at-once tests, repeated to be sure.", "run test benchmark start")
         add("lab.results", "Runs", "Each run's figures against your baseline, with why they may be off.", "results baseline compare")
         add("lab.workload", "Workload Like This", "A test shaped like a stretch you picked from real use.", "workload replay stretch shaped")
-        add("lab.standardRuns", "Standard Run History", "Every standard run kept here, Official or Unofficial, to open or compare.", "standard run history bench official recipe")
         // Agents
         add("agents.connect", "Connect an Agent", "Shows which agents call your servers and sets up the ones that can report their tasks.", "connect setup agent reporter")
         add("agents.here", "Coding Agents on This Computer", "Each agent found here, whether it reports, and when it last did.", "agents claude codex reporting hooks plugins")

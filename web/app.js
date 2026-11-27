@@ -1245,7 +1245,7 @@ pages.bench = {
             <div class="small muted">${esc(progress.phase === "waiting" ? "Waiting for a quiet machine" : progress.step)} · ${progress.done} of ${progress.total}</div></div>` : "";
         const rows = (state.runs || []).map((run) => {
             const write = benchFigure(run, "reply", "writeSpeed"), first = benchFigure(run, "short", "firstToken");
-            return `<a class="card" href="#/bench/${encodeURIComponent(run.id)}" data-figure="lab.standardRuns:${esc(run.id)}">
+            return `<a class="card" href="#/bench/${encodeURIComponent(run.id)}" data-figure="bench.runs:${esc(run.id)}">
                 <div class="row">${benchStamp(benchOfficial(run))}<span class="name grow ellipsis" style="margin-left:8px">${esc(run.model)}</span><span class="pill">${esc(when(run.started))}</span></div>
                 <div class="muted small">${esc([run.engine, run.recipe + " · " + run.recipeHash.slice(0, 4), run.stopped ? "Stopped part way" : "", run.note || ""].filter(Boolean).join(" · "))}</div>
                 <div class="figures">${first ? `<div class="figure"><div class="v" style="font-size:16px">${esc(benchValue(first.median, first.unit))}</div><div class="t">First token</div></div>` : ""}
