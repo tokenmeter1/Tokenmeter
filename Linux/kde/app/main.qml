@@ -502,13 +502,14 @@ ApplicationWindow {
                     spacing: 6
                     Label {
                         id: versionLabel
+                        Layout.alignment: Qt.AlignBottom
                         readonly property string service: backend.snapshot && backend.snapshot.version ? backend.snapshot.version : ""
                         readonly property bool differs: service !== "" && service !== AppVersion.version
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         font.pixelSize: Look.px(10)
                         color: differs ? Format.tones(palette.window).amber : window.room.muted
-                        text: differs ? "Window " + AppVersion.version + " · Service " + service : "Tokenmeter " + AppVersion.version
+                        text: differs ? "Window " + AppVersion.version + "\nService " + service : "Tokenmeter " + AppVersion.version
                         ToolTip.visible: differs && versionArea.containsMouse
                         ToolTip.delay: 300
                         ToolTip.text: window.control && window.control.restartWindow
@@ -525,6 +526,7 @@ ApplicationWindow {
                     }
                     ToolButton {
                         id: searchGlass
+                        Layout.alignment: Qt.AlignBottom
                         implicitHeight: 26
                         leftPadding: 8; rightPadding: 8
                         onClicked: commandPalette.open()
