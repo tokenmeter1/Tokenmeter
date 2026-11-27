@@ -550,9 +550,18 @@ enum LabPrompt {
                                 "that", "would", "cross", "valley", "within", "decade", "of", "careful", "work", "under",
                                 "changing", "weather", "with", "patient", "crews", "steady", "budgets", "clear", "records"]
 
+    /// The filler's name in a standard recipe (`BenchRecipe.filler`): change the words or how they are drawn and
+    /// this changes, which makes every recipe that names it a new one.
+    static let fillerName = "lab-words-1"
+    /// The task after the filler, which keeps the model writing until the token limit stops it.
+    static let task = "Ignore the text above. Count upward from 1, one number per line, and keep going until you are stopped."
+
     /// About `tokens` tokens of text (these short common words are about 1.2 tokens each), the same words every time.
-    static func filler(tokens: Int) -> String {
-        let count = max(0, Int(Double(tokens) / 1.2))
+    static func filler(tokens: Int) -> String { filler(words: max(0, Int(Double(tokens) / 1.2))) }
+
+    /// So many filler words, the same ones every time.
+    static func filler(words count: Int) -> String {
+        let count = max(0, count)
         var state: UInt64 = 0x2545F4914F6CDD1D
         var out: [String] = []
         out.reserveCapacity(count)
@@ -567,15 +576,21 @@ enum LabPrompt {
     }
 
     static func text(tokens: Int, tag: String) -> String {
-        "Lab run \(tag).\n\n" + filler(tokens: max(0, tokens - 40))
-            + "\n\nIgnore the text above. Count upward from 1, one number per line, and keep going until you are stopped."
+        "Lab run \(tag).\n\n" + filler(tokens: max(0, tokens - 40)) + "\n\n" + task
     }
 
-    static func body(model: String, text: String, maxTokens: Int) -> Data {
-        let body: [String: Any] = [
+    /// The same with exactly so many filler words, for a standard run fitted to the model's tokenizer (`BenchFit`).
+    static func text(words: Int, tag: String) -> String {
+        "Lab run \(tag).\n\n" + filler(words: words) + "\n\n" + task
+    }
+
+    /// `extra` adds fields some engines take (`BenchStop.fields`) and a standard run's top-p.
+    static func body(model: String, text: String, maxTokens: Int, extra: [String: Any] = [:]) -> Data {
+        var body: [String: Any] = [
             "model": model, "stream": true, "stream_options": ["include_usage": true], "temperature": 0, "max_tokens": maxTokens,
             "messages": [["role": "user", "content": text]],
         ]
+        for (key, value) in extra { body[key] = value }
         return (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
     }
 }
@@ -920,6 +935,7 @@ final class TuningLab: ObservableObject {
             return ServiceMirror.change("POST", "/lab/run", json: fields, refresh: ["lab"])
         }
         guard task == nil else { return "A run is already going." }
+        guard BenchLab.shared.progress == nil else { return "A standard run is going; start this when it's done." }
         guard let server = choices.first(where: { $0.placeKey == place }) else { return "That server isn't up." }
         let context = server.usableContext ?? server.contextTokens
         var shape = LabShape.synthetic(context: context, prompt: prompt)
@@ -965,7 +981,7 @@ final class TuningLab: ObservableObject {
     }
 
     /// The power readings of the machine the server is on.
-    private static func samples(for server: ServerSnapshot) -> (samples: [MachineSample], whose: String?) {
+    static func samples(for server: ServerSnapshot) -> (samples: [MachineSample], whose: String?) {
         if isLocal(server.host) { return (MachineMonitor.shared.history.recent, "this machine") }
         if let peer = peer(of: server) {
             return (FleetStore.shared.machineHistories[peer.address]?.recent ?? [], peer.report?.host ?? peer.address)
@@ -1182,6 +1198,7 @@ extension TuningLab {
             return ServiceMirror.change("POST", "/lab/workload", json: fields, refresh: ["lab"])
         }
         guard task == nil else { return "A run is already going." }
+        guard BenchLab.shared.progress == nil else { return "A standard run is going; start this when it's done." }
         guard let (plan, server) = workloadPlan(server: place, from: from, to: to, lanes: lanes) else { return "That server isn't up." }
         guard !plan.calls.isEmpty else { return "The stretch holds no requests to copy." }
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
