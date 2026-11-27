@@ -162,6 +162,8 @@ enum Insights {
         var changes: [Change] = []
         /// What Tokenmeter found about itself (see `FootprintRules`): facts, so they show at every level.
         var footprint: [FootprintRules.Finding] = []
+        /// What the cost rules found (spikes, new keys, caps), with their factors as evidence.
+        var spending: [Insight] = []
     }
 
     struct Result: Equatable {
@@ -202,6 +204,7 @@ enum Insights {
         }
         found += queuing(input)
         found += FootprintRules.insights(input.footprint, now: input.now)
+        found += input.spending
         return Result(found: found, learning: learning)
     }
 
@@ -480,7 +483,7 @@ enum Insights {
             let result = Insights.detect(Insights.Input(rows: Array(rows[first...]),
                                                         servers: EngineMonitor.shared.servers.map(StatusReport.server),
                                                         now: now, sensitivity: level, widened: widened, changes: changes,
-                                                        footprint: SelfWatch.shared.findings))
+                                                        footprint: SelfWatch.shared.findings, spending: SpendLedger.shared.findings(now: now)))
             apply(result.found, now: now)
             learning = result.learning
         }

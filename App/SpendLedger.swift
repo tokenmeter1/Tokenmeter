@@ -80,6 +80,10 @@ final class SpendLedger {
     private(set) var sealed: Double = 0
     private(set) var priceChanges: [SpendPriceChange] = []
     private var checkedPrices = Date.distantPast
+    /// What the cost rules found when last judged (once a minute), and the severity said for each.
+    private(set) var notices: [SpendNotice] = []
+    private var said: [String: AlertSeverity] = [:]
+    private var judged = Date.distantPast
 
     private struct Saved: Codable {
         var sealed: Double
@@ -188,6 +192,55 @@ final class SpendLedger {
             checkedPrices = now
             Task { await CloudPrices.shared.refreshIfStale() }
         }
+        if now.timeIntervalSince(judged) >= 60 { judge(now: now) }
+    }
+
+    /// Runs the cost rules on the last 29 days, and alerts on what they find: each notice once per severity,
+    /// and the all clear when it is gone.
+    func judge(now: Date = Date()) {
+        judged = now
+        let settings = SpendSettings.current
+        let since = (now.timeIntervalSince1970 / 3600).rounded(.down) * 3600 - 29 * 86_400
+        notices = SpendRules.judge(rows(since: since, now: now), settings: settings, names: names, now: now)
+        let machine = StatusReport.machineName
+        guard settings.alert else { said = [:]; return }
+        for notice in notices where said[notice.id].map({ notice.severity > $0 }) ?? true {
+            said[notice.id] = notice.severity
+            AlertCenter.shared.deliver(SpendRules.alert(notice, machine: machine))
+        }
+        for (id, severity) in said where !notices.contains(where: { $0.id == id }) {
+            said[id] = nil
+            AlertCenter.shared.deliver(MonitorAlert(id: "spend:" + id, title: "Spending back to usual", body: "", severity: severity, resolved: true, machine: machine))
+        }
+    }
+
+    /// The notices as Insights findings.
+    func findings(now: Date = Date()) -> [Insight] { notices.map { SpendRules.insight($0, now: now) } }
+
+    /// Changes the rules' settings: the spike factor and floor, the new-key floor, alerting, or one key's cap
+    /// (0 removes it). Nil when taken, else why not.
+    func change(factor: Double? = nil, floor: Double? = nil, newKey: Double? = nil, alert: Bool? = nil, cap: (key: String, dollars: Double)? = nil) -> String? {
+        var settings = SpendSettings.current
+        if let factor {
+            guard (1.5...20).contains(factor) else { return "A spike is 1.5 to 20 times the usual (2, 3 or 5 are offered)." }
+            settings.factor = factor
+        }
+        if let floor {
+            guard floor >= 0, floor <= 10_000 else { return "The spike floor is $0 to $10,000." }
+            settings.floor = floor
+        }
+        if let newKey {
+            guard newKey >= 0, newKey <= 10_000 else { return "A new key's floor is $0 to $10,000." }
+            settings.newKey = newKey
+        }
+        if let alert { settings.alert = alert }
+        if let cap {
+            guard !cap.key.isEmpty, cap.dollars >= 0, cap.dollars <= 1_000_000 else { return "A cap is a key and $0 (none) up to $1,000,000 a day." }
+            settings.caps[cap.key] = cap.dollars > 0 ? cap.dollars : nil
+        }
+        settings.save()
+        judge()
+        return nil
     }
 
     /// Notes the prices OpenRouter changed for models the ledger has used in the last 30 days.
@@ -260,6 +313,10 @@ struct SpendAnswer: Codable, Equatable {
     /// Where Would Cost's prices come from.
     var priced: String
     var priceChanges: [String]
+    /// What the cost rules found now: spikes with their factors, new keys spending, caps reached.
+    var notices: [SpendNotice] = []
+    /// The rules' settings, caps included.
+    var settings: SpendSettings?
 
     /// Adds `hours` up, `by` "key" or "model".
     static func make(_ hours: [SpendHour], span: Int, by: String, names: [String: String], machine: String, priced: String,
@@ -312,5 +369,7 @@ extension SpendAnswer {
             ?? "Would Cost uses built-in list prices until OpenRouter's are fetched."
         self = Self.make(ledger.rows(since: since, now: now), span: max(1, span), by: by, names: ledger.names, machine: StatusReport.machineName,
                          priced: priced, changes: ledger.priceChanges, now: now)
+        notices = ledger.notices
+        settings = SpendSettings.current
     }
 }

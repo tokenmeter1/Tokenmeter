@@ -2,7 +2,7 @@
 # Checks the cost ledger on one service (port 7788): a stand-in LiteLLM (port 14000) whose spend logs carry a key
 # alias and a paid cloud call with only its key's hash, and the Engine Proxy (port 18971) in front of a stand-in
 # server (port 18970) passing two different keys. GET /spend must count each key apart, keep the reported spend,
-# show only fingerprints (never a key), and `tokenmeter spend name` must name one.
+# show only fingerprints (never a key), `tokenmeter spend name` must name one, and a daily cap must alert.
 #
 #   Linux/tests/spend.sh [path to the tokenmeter binary]
 set -eu
@@ -53,6 +53,13 @@ until_is $tm/spend 'sorted(r["requests"] for r in d["rows"] if r["key"].startswi
     "the proxy's keys aren't counted apart" 60
 curl -sf "$tm/spend?hours=48&by=model" | grep -q SECRET && fail "a key itself is in the answer"
 grep -rq SECRET "$work/home" && fail "a key itself was written to disk"
+
+# A daily cap: the paid key is over $0.01 already, so the cap is Critical at once, and alerts.
+"$tokenmeter" spend cap "key fe6b4b" 0.01 --port 7788 | grep -q "CRITICAL: key fe6b4b at" || fail "a cap reached isn't Critical"
+until_is "$tm/alerts/log" 'any("daily cap" in e["title"] for e in d["entries"])' True "the cap didn't alert" 20
+"$tokenmeter" spend rules --factor 5 --port 7788 | grep -q "a spike is 5×" || fail "tokenmeter spend rules"
+"$tokenmeter" spend rules --factor 50 --port 7788 2>&1 | grep -q "1.5 to 20" || fail "a factor of 50 was taken"
+"$tokenmeter" spend cap "key fe6b4b" 0 --port 7788 | grep -q "no caps" || fail "a cap of 0 didn't remove it"
 
 # Naming a key.
 one=$(curl -sf $tm/spend | field '[r["key"] for r in d["rows"] if r["key"].startswith("key ") and r["requests"] == 2][0]')
