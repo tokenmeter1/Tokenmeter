@@ -445,7 +445,7 @@ function targetCard(t) {
     const burns = num(st.burn1h) || num(st.burn6h) ? ` · burn ${burn(st.burn1h)} 1 h, ${burn(st.burn6h)} 6 h` : "";
     return `<div class="card finding">
         <div class="row"><span class="name grow">${esc(t.sentence)}</span><span class="sev tone-${tag[1]}">${tag[0]}</span></div>
-        <div class="muted small" style="margin-top:2px">${esc(t.scope)} · over ${t.days === 1 ? "1 day" : `${t.days} days`}</div>
+        <div class="muted small" style="margin-top:2px">${esc(t.scope)}${t.machine ? ` on ${esc(t.machine)}` : ""} · over ${t.days === 1 ? "1 day" : `${t.days} days`}</div>
         <div class="meter" style="margin-top:8px"><i style="width:${(left * 100).toFixed(0)}%;background:${fill}"></i></div>
         <div class="muted small" style="margin-top:4px">${(left * 100).toFixed(0)}% of budget left${burns}</div>
         <div class="small" style="margin-top:6px">${esc(t.text)}</div>
@@ -1240,16 +1240,27 @@ pages.bench = {
     render([state, detail], id) {
         if (!state) return loading();
         if (id) return pages.bench.review(state, detail);
-        const progress = state.progress;
-        const going = progress ? `<div class="card finding s2"><div class="name">Running ${esc(progress.recipe)}: ${esc(progress.model)} on ${esc(progress.engine)}</div>
+        const remote = (state.elsewhere || []).find((m) => m.state && m.state.progress);
+        const progress = state.progress || (remote && remote.state.progress);
+        const going = progress ? `<div class="card finding s2"><div class="name">Running ${esc(progress.recipe)}: ${esc(progress.model)} on ${esc(progress.engine)}${!state.progress && remote ? ", on " + esc(remote.name) : ""}</div>
             <div class="small muted">${esc(progress.phase === "waiting" ? "Waiting for a quiet machine" : progress.step)} · ${progress.done} of ${progress.total}</div></div>` : "";
-        const rows = (state.runs || []).map((run) => {
-            const write = benchFigure(run, "reply", "writeSpeed"), first = benchFigure(run, "short", "firstToken");
-            return `<a class="card" href="#/bench/${encodeURIComponent(run.id)}" data-figure="lab.standardRuns:${esc(run.id)}">
-                <div class="row">${benchStamp(benchOfficial(run))}<span class="name grow ellipsis" style="margin-left:8px">${esc(run.model)}</span><span class="pill">${esc(when(run.started))}</span></div>
-                <div class="muted small">${esc([run.engine, run.recipe + " · " + run.recipeHash.slice(0, 4), run.stopped ? "Stopped part way" : "", run.note || ""].filter(Boolean).join(" · "))}</div>
+        // This machine's runs, then the other members' (read only here; reviewed on their own page).
+        const elsewhere = (state.elsewhere || []).filter((m) => m.state)
+            .flatMap((m) => (m.state.runs || []).map((run) => Object.assign({}, run, { _machine: m.name, _why: (m.state.unofficial || {})[run.id] || [] })));
+        const rows = (state.runs || []).concat(elsewhere).sort((a, b) => new Date(b.started) - new Date(a.started)).map((run) => {
+            const reply = (run.results || []).find((r) => r.test === "reply");
+            const write = benchFigure(run, "reply", "writeSpeed") || (reply && (reply.figures || []).find((f) => f.key === "writeSpeed"));
+            const first = benchFigure(run, "short", "firstToken");
+            const best = (run.results || []).flatMap((r) => (r.figures || []).filter((f) => f.key === "throughput").map((f) => ({ f, r })))
+                .sort((x, y) => y.f.median - x.f.median)[0];
+            const tag = run._machine ? "div" : "a";
+            return `<${tag} class="card" ${run._machine ? "" : `href="#/bench/${encodeURIComponent(run.id)}"`} data-figure="${run._machine ? "lab.standardRuns" : "lab.standardRuns:" + esc(run.id)}">
+                <div class="row">${benchStamp(run._machine ? run._why.length === 0 : benchOfficial(run))}<span class="name grow ellipsis" style="margin-left:8px">${esc(run.model)}</span><span class="pill">${esc(when(run.started))}</span></div>
+                <div class="muted small">${esc([run.engine, run.recipe + " · " + run.recipeHash.slice(0, 4), run._machine ? "on " + run._machine : "",
+                    run.ranFrom ? "from " + run.ranFrom : "", run.stopped ? "Stopped part way" : "", run.note || ""].filter(Boolean).join(" · "))}</div>
                 <div class="figures">${first ? `<div class="figure"><div class="v" style="font-size:16px">${esc(benchValue(first.median, first.unit))}</div><div class="t">First token</div></div>` : ""}
-                  ${write ? `<div class="figure"><div class="v" style="font-size:16px">${esc(benchValue(write.median, write.unit))}</div><div class="t">Writing speed</div></div>` : ""}</div></a>`;
+                  ${write ? `<div class="figure"><div class="v" style="font-size:16px">${esc(benchValue(write.median, write.unit))}</div><div class="t">Writing speed</div></div>` : ""}
+                  ${run.recipe.startsWith("saturation-") && best ? `<div class="figure"><div class="v" style="font-size:16px">${esc(benchValue(best.f.median, best.f.unit))}</div><div class="t">Best, ${best.r.count || 2} at once</div></div>` : ""}</div></${tag}>`;
         }).join("");
         return `<a class="back" href="#/mesh">‹ Mesh</a><h1>Standard Runs</h1>
             <p class="sub">The same recipe on any machine, so figures can be set side by side. Started in the app's Tuning Lab or with <code>tokenmeter bench run</code>.</p>
@@ -1280,7 +1291,7 @@ pages.bench = {
         const setup = ((run.fingerprint || {}).facts || []).map((f) => `<div class="row small"><span class="grow muted">${esc(f.title)}</span><span>${esc(f.value)}${f.grade === "stated" ? " (stated)" : ""}</span></div>`).join("");
         return `${back}<h1 class="row">${esc(run.model)}<span class="grow"></span>${shareButton("bench", { run: run.id }, "Export PNG")}</h1>
             <p class="sub">${benchStamp(detail.official)} ${esc([run.engine, run.recipe + " · " + run.recipeHash.slice(0, 4), when(run.started), signature].join(" · "))}</p>
-            ${why}${run.note ? `<p class="small">${esc(run.note)}</p>` : ""}
+            ${why}${run.saturated ? `<p class="small">${esc(run.saturated)}</p>` : ""}${run.note ? `<p class="small">${esc(run.note)}</p>` : ""}
             <div class="stack" style="margin-top:12px">${results}
               <div class="card"><div class="name">Held the same</div><div class="rows">${sizes}
                 <div class="small">Answers ${run.stop === "enforced" ? "held to their length by the engine" : "asked for; short ones left out"}</div></div></div>

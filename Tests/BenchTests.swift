@@ -9,6 +9,17 @@ extension Tests {
         equal(core.id, "core-v2", "recipe id")
         equal(core.hash.count, 64, "full SHA-256 in hex")
         equal(core.hash, BenchRecipe.core.hash, "the same recipe, the same hash")
+        // Kept steady: results and files already shared name this hash.
+        equal(BenchRecipe.core.hash, "d10b3f1543e5ba144a485bc8c312197f727eb175366974b5a388d922b4f0696b", "core-v2's hash never changes")
+        equal(BenchRecipe.all.map(\.id), ["core-v2", "long-v1", "saturation-v1"], "the suites")
+        equal(Set(BenchRecipe.all.map(\.hash)).count, 3, "each suite its own hash")
+        equal(BenchRecipe.long.steps.map(\.slot), ["cold-8k", "cold-32k", "cold-128k", "reply-32k"], "long steps have their own names")
+        equal(BenchRecipe.saturation.steps.map(\.slot), ["reply", "atOnce-2", "atOnce-4", "atOnce-8", "atOnce-16", "atOnce-32"], "saturation steps")
+        expect(BenchRecipe.saturation.saturate == 0.05 && BenchRecipe.long.saturate == nil, "only saturation stops early")
+        let named = LabResult(test: .cold, samples: [], figures: [], failures: 0, name: "cold-32k", label: "Reading 32K, Cold")
+        let decoded = try? JSONDecoder().decode(LabResult.self, from: JSONEncoder().encode(named))
+        equal(decoded?.slot, "cold-32k", "a named step's slot survives a round trip")
+        equal(decoded?.title, "Reading 32K, Cold", "and its title")
         equal(core.label, "core-v2 · " + core.shortHash, "label shows four characters of it")
         var changed = core
         changed.steps[1].prompt = 8000
@@ -289,6 +300,33 @@ extension Tests {
         otherRecipe.recipeHash = "0000"
         equal(BenchComparison.make(run, otherRecipe).rows.count, 0, "different recipes aren't compared")
 
+        // Long context: a step past the server's context is skipped and doesn't make the run Unofficial.
+        var long = run
+        long.recipe = BenchRecipe.long.id
+        long.recipeHash = BenchRecipe.long.hash
+        long.results = [LabResult(test: .reply, samples: steady, figures: LabMath.figures(.reply, steady), failures: 0, name: "reply-32k", label: "Writing After 32K"),
+                        LabResult(test: .cold, samples: [], figures: [], failures: 0, problem: BenchRun.skippedPrefix + " too big", name: "cold-128k", label: "Reading 128K, Cold")]
+        expect(long.official, "a skipped step isn't a reason: \(long.unofficialBecause)")
+        equal(long.headline?.key, "writeSpeed", "writing after 32K leads")
+        let longCard = ShareCards.bench(long, hardware: "Apple M3 Ultra", machineName: nil, options: ShareOptions(), names: [])
+        expect(longCard.headline?.label.hasPrefix("Writing After 32K") == true, "the long card leads with it: \(String(describing: longCard.headline))")
+        expect(longCard.lines.contains { $0.contains("Reading 128K, Cold") }, "and says what didn't fit: \(longCard.lines)")
+
+        // Saturation: stops when more at once adds under 5%.
+        func atOnce(_ count: Int, _ throughput: Double) -> LabResult {
+            LabResult(test: .atOnce, count: count, samples: [], figures: [LabFigure(key: "throughput", title: "Throughput", unit: "tok/s", higherIsBetter: true,
+                                                                                    median: throughput, low: throughput, high: throughput, count: 3, grade: "Timed")], failures: 0)
+        }
+        let one = LabResult(test: .reply, samples: [], figures: [LabFigure(key: "writeSpeed", title: "Writing Speed", unit: "tok/s", higherIsBetter: true,
+                                                                            median: 50, low: 50, high: 50, count: 3, grade: "Timed")], failures: 0)
+        equal(BenchMath.saturated([one, atOnce(2, 95)], share: 0.05), nil, "two at once nearly doubles: go on")
+        let stop = BenchMath.saturated([one, atOnce(2, 95), atOnce(4, 170), atOnce(8, 174)], share: 0.05)
+        expect(stop?.contains("8 at once gave +2% over 4 at once") == true && stop?.contains("Best: 8 at once, 174 tok/s") == true, "stops at 8: \(stop ?? "nil")")
+        var saturation = run
+        saturation.recipe = BenchRecipe.saturation.id
+        saturation.results = [one, atOnce(2, 95), atOnce(4, 170), atOnce(8, 174)]
+        equal(saturation.headline?.median, 174, "the best throughput leads a saturation run")
+
         // The share card (Export PNG): stamped or Unofficial, the recipe with its hash, names kept off.
         let options = ShareOptions()
         let card = ShareCards.bench(run, hardware: "Apple M3 Ultra", machineName: "studio", options: options, names: ["studio"])
@@ -305,6 +343,14 @@ extension Tests {
         expect(unofficial.lines.first?.hasPrefix("Unofficial: Started with Run Anyway") == true, "and why: \(unofficial.lines)")
         let compared = ShareCompare.compare(mine: card, theirs: unofficial)
         expect(compared.comparable, "same recipe and hash compare: \(compared.verdict)")
+        // Card v2: the signed result file rides inside, and a friend's compare checks it.
+        let signedCard = ShareCards.bench(BenchFile.sign(run, seed: seed), hardware: "Apple M3 Ultra", machineName: "bench", options: options, names: ["bench"])
+        expect(signedCard.bench != nil && signedCard.leaks.isEmpty, "the file is inside, and nothing private: \(signedCard.leaks)")
+        let checked = ShareCompare.compare(mine: signedCard, theirs: signedCard)
+        expect(checked.notes.contains { $0.contains("signature holds") }, "a friend's compare checks the file: \(checked.notes)")
+        var noNames = options
+        noNames.off.insert("modelNames")
+        equal(ShareCards.bench(run, hardware: nil, machineName: nil, options: noNames, names: []).bench, nil, "no file without the model's name")
         var foreign = unofficial
         foreign.chips = foreign.chips.map { $0.hasPrefix("Recipe ") ? "Recipe core-v2 · ffff" : $0 }
         expect(!ShareCompare.compare(mine: card, theirs: foreign).comparable, "an unknown hash doesn't")

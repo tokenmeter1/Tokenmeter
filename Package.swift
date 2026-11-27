@@ -119,7 +119,7 @@ let sources = [
     "App/SystemFile.swift",
     "App/LabExperiments.swift",
     "App/TensorRTEngine.swift",
-    "App/TuningLab.swift", "App/LabLedger.swift", "App/LabWorkload.swift", "App/Bench.swift", "App/BenchSign.swift", "App/BenchRun.swift", "App/BenchRunner.swift",
+    "App/TuningLab.swift", "App/LabLedger.swift", "App/LabWorkload.swift", "App/Bench.swift", "App/BenchSign.swift", "App/BenchRun.swift", "App/BenchRunner.swift", "App/BenchMesh.swift",
     "App/StatusJSON.swift",
     "App/Usage.swift",
     "App/VLLMEngine.swift",

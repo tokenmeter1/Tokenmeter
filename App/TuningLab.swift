@@ -169,16 +169,20 @@ struct LabResult: Codable, Equatable {
     var failures: Int
     /// Why the test has no figures, when every repeat failed.
     var problem: String?
+    /// A standard run's own name and title for a step its recipe runs at more than one size ("cold-32k",
+    /// "Reading 32K, Cold"); nil for every other step, which the test and count name.
+    var name: String? = nil
+    var label: String? = nil
 
     /// Requests sent together: 1 except for the at-once test.
     var together: Int { test == .atOnce ? max(2, count ?? 2) : 1 }
-    var title: String { test == .atOnce ? LabTest.atOnceTitle(together) : test.title }
+    var title: String { label ?? (test == .atOnce ? LabTest.atOnceTitle(together) : test.title) }
     /// Names the test and, for the at-once test, how many: what two runs are matched on.
-    var slot: String { test == .atOnce ? "atOnce-\(together)" : test.rawValue }
+    var slot: String { name ?? (test == .atOnce ? "atOnce-\(together)" : test.rawValue) }
 }
 
 extension LabResult {
-    private enum CodingKeys: String, CodingKey { case test, count, samples, figures, failures, problem, title }
+    private enum CodingKeys: String, CodingKey { case test, count, samples, figures, failures, problem, title, name, label }
 
     /// Reads "two" and "four" (runs made before the number could be picked) as the at-once test.
     init(from decoder: Decoder) throws {
@@ -199,6 +203,8 @@ extension LabResult {
         figures = try container.decode([LabFigure].self, forKey: .figures)
         failures = try container.decode(Int.self, forKey: .failures)
         problem = try container.decodeIfPresent(String.self, forKey: .problem)
+        name = try container.decodeIfPresent(String.self, forKey: .name)
+        label = try container.decodeIfPresent(String.self, forKey: .label)
     }
 
     /// The at-once test is written as "two" (two at once) or "four" (more) with its count beside, so versions from
@@ -212,6 +218,8 @@ extension LabResult {
         try container.encode(failures, forKey: .failures)
         try container.encodeIfPresent(problem, forKey: .problem)
         try container.encode(title, forKey: .title)
+        try container.encodeIfPresent(name, forKey: .name)
+        try container.encodeIfPresent(label, forKey: .label)
     }
 }
 

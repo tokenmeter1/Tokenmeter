@@ -19,25 +19,53 @@ struct StandardRunsView: View {
     @State private var saved = ""
     /// Up to two runs to compare, the earlier first.
     @State private var picked: [String] = []
+    /// The other machines of the mesh and their runs, and where a run starts from: "" for this Tokenmeter, else a
+    /// member's id. A member runs it against its own servers, so the times don't include a trip from here.
+    @State private var members: [BenchMesh.Remote] = []
+    @State private var from = ""
 
     var body: some View {
-        let state = BenchSource.state()
+        let local = BenchSource.state()
+        let member = members.first { $0.id == from && $0.state != nil }
+        let all = runs(local)
         VStack(alignment: .leading, spacing: Metrics.section) {
-            startCard(state).card()
-            historyCard(state.runs).card()
-            if picked.count == 2, let comparison = BenchSource.compare(picked[1], picked[0]) {
-                compareCard(comparison, runs: state.runs).card()
+            startCard(member?.state ?? local, member: member).card()
+            historyCard(all).card()
+            if picked.count == 2, let a = all.first(where: { $0.id == picked[1] }), let b = all.first(where: { $0.id == picked[0] }) {
+                compareCard(BenchComparison.make(a, b), runs: all).card()
             }
         }
         // A run just finished: open it.
         .onChange(of: bench.progress == nil) { _, finished in
             if finished, let newest = bench.runs.last { open(newest.id) }
         }
+        .task {
+            while !Task.isCancelled {
+                members = await BenchMesh.others()
+                let busy = members.contains { $0.state?.progress != nil }
+                try? await Task.sleep(nanoseconds: (busy ? 3 : 20) * 1_000_000_000)
+            }
+        }
+    }
+
+    /// This machine's runs and the other members', newest first.
+    private func runs(_ local: BenchState) -> [BenchRun] {
+        (local.runs + members.flatMap { $0.state?.runs ?? [] }).sorted { $0.started > $1.started }
+    }
+
+    /// The member a run is kept on, when it isn't this machine.
+    private func keeper(_ run: BenchRun) -> BenchMesh.Remote? {
+        members.first { $0.state?.runs.contains { $0.id == run.id } == true }
+    }
+
+    /// Whether a run is stamped: a member's says why not alongside it.
+    private func official(_ run: BenchRun) -> Bool {
+        keeper(run).map { ($0.state?.unofficial?[run.id] ?? []).isEmpty } ?? run.official
     }
 
     // MARK: Starting
 
-    private func startCard(_ state: BenchState) -> some View {
+    private func startCard(_ state: BenchState, member: BenchMesh.Remote?) -> some View {
         let choice = state.servers.first { $0.id == server } ?? state.servers.first
         let info = state.recipes.first { $0.id == recipe } ?? state.recipes.first
         return VStack(alignment: .leading, spacing: 10) {
@@ -49,13 +77,15 @@ struct StandardRunsView: View {
             Text("The same recipe on any machine: prompts fitted to the model's own tokenizer, answers held to their length, and repeats until the figures settle. A run on a quiet machine is stamped Standard; anything else is kept as Unofficial.")
                 .font(.sized(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let progress = state.progress {
-                Text(Self.phase(progress.phase) + ": \(progress.model) on \(progress.engine)" + (progress.step.isEmpty ? "" : " · \(progress.step)"))
+                Text((member.map { "On \($0.name). " } ?? "") + Self.phase(progress.phase) + ": \(progress.model) on \(progress.engine)" + (progress.step.isEmpty ? "" : " · \(progress.step)"))
                     .font(.sized(.callout))
                 HStack {
                     if progress.phase == "waiting" { ProgressView().progressViewStyle(.linear) } else {
                         ProgressView(value: Double(progress.done), total: Double(max(1, progress.total)))
                     }
-                    Button("Stop") { bench.cancel() }
+                    Button("Stop") {
+                        if from.isEmpty { bench.cancel() } else { let id = from; Task { problem = await BenchMesh.ask(on: id, start: nil) ?? "" } }
+                    }
                 }
                 if progress.phase == "waiting" {
                     ForEach(progress.checks, id: \.key) { check in
@@ -83,7 +113,23 @@ struct StandardRunsView: View {
                     }
                     GridRow {
                         Text("Run from").foregroundStyle(.secondary)
-                        Text("This Tokenmeter" + (choice.overNetwork ? " (over the network: times include the trip)" : ""))
+                        HStack {
+                            Picker("Run from", selection: $from) {
+                                Text("This Tokenmeter").tag("")
+                                ForEach(members.filter { $0.state != nil }, id: \.id) { Text($0.name).tag($0.id) }
+                            }
+                            .labelsHidden().frame(width: 220)
+                            .help("Start it from another machine of the mesh, against that machine's servers. It is kept there.")
+                            .onChange(of: from) { _, _ in server = "" }
+                            if choice.overNetwork { Text("Over the network: times include the trip.").foregroundStyle(Tone.amber) }
+                            if from.isEmpty, let machine = choice.machine, let there = members.first(where: { $0.name == machine && $0.state != nil }) {
+                                Button("Run From \(there.name)") {
+                                    from = there.id
+                                    server = there.state?.servers.first { $0.model == choice.model }?.id ?? ""
+                                }
+                                .help("Started on the engine's own machine, the times don't include the trip from here")
+                            }
+                        }
                     }
                     GridRow {
                         Text("Answers").foregroundStyle(.secondary)
@@ -101,12 +147,12 @@ struct StandardRunsView: View {
                         .help("Waits up to 10 minutes for the machine to settle: plugged in, cool, memory free, other programs quiet and the server idle")
                     Button("Run Anyway") { start(choice, anyway: true) }
                         .help("Starts now. The result is kept as Unofficial and never stamped")
-                    let shown = problem.isEmpty ? state.problem ?? "" : problem
+                    let shown = problem.isEmpty ? member?.problem ?? state.problem ?? "" : problem
                     if !shown.isEmpty {
                         Text(shown).font(.sized(.callout)).foregroundStyle(problem.isEmpty ? Tone.amber : Tone.red).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .disabled(lab.progress != nil)
+                .disabled(lab.progress != nil && from.isEmpty)
             } else {
                 Text("No server with a model loaded is up on this computer. Start one, or add one under Engines.")
                     .font(.sized(.callout)).foregroundStyle(.secondary)
@@ -116,8 +162,17 @@ struct StandardRunsView: View {
     }
 
     private func start(_ choice: BenchState.Choice, anyway: Bool) {
-        problem = bench.start(server: choice.id, recipe: recipe, anyway: anyway, note: note) ?? ""
-        if problem.isEmpty { note = "" }
+        if from.isEmpty {
+            problem = bench.start(server: choice.id, recipe: recipe, anyway: anyway, note: note) ?? ""
+            if problem.isEmpty { note = "" }
+            return
+        }
+        let id = from, fields: [String: Any] = ["server": choice.id, "recipe": recipe, "anyway": anyway, "note": note]
+        note = ""
+        Task {
+            problem = await BenchMesh.ask(on: id, start: fields) ?? ""
+            members = await BenchMesh.others()
+        }
     }
 
     private static func phase(_ phase: String) -> String {
@@ -157,9 +212,10 @@ struct StandardRunsView: View {
         HStack(spacing: 12) {
             Toggle("", isOn: Binding(get: { picked.contains(run.id) }, set: { _ in toggle(run.id) }))
                 .toggleStyle(.checkbox).labelsHidden().help("Compare with another run")
-            stamp(run.official)
+            stamp(official(run))
             Text(SessionsView.when(run.started)).frame(width: 110, alignment: .leading)
-            Text(run.model + " · " + run.engine).lineLimit(1).frame(width: 220, alignment: .leading)
+            Text(run.model + " · " + run.engine + (keeper(run).map { " · on \($0.name)" } ?? "") + (run.ranFrom.map { " · from \($0)" } ?? ""))
+                .lineLimit(1).frame(width: 260, alignment: .leading)
             let what = run.stopped != nil ? "Stopped part way" + (run.note.map { " · \($0)" } ?? "") : run.note ?? run.recipe
             Text(what).lineLimit(1).foregroundStyle(run.note == nil && run.stopped == nil ? .secondary : .primary)
             Spacer()
@@ -179,8 +235,13 @@ struct StandardRunsView: View {
     }
 
     static func headline(_ run: BenchRun) -> String {
-        [run.figure("short", "firstToken").map { LabView.value($0.median, "s") + " first token" },
-         run.figure("reply", "writeSpeed").map { LabView.value($0.median, "tok/s") }]
+        if run.recipe.hasPrefix("saturation-"), let best = run.headline {
+            let count = run.results.first { $0.figures.contains(best) }.map { $0.test == .atOnce ? " at \($0.together) at once" : "" } ?? ""
+            return LabView.value(best.median, best.unit) + count
+        }
+        let write = run.figure("reply", "writeSpeed") ?? run.results.first { $0.test == .reply }?.figures.first { $0.key == "writeSpeed" }
+        return [run.figure("short", "firstToken").map { LabView.value($0.median, "s") + " first token" },
+                write.map { LabView.value($0.median, "tok/s") }]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -189,6 +250,8 @@ struct StandardRunsView: View {
         openID = id
         detail = nil
         saved = ""
+        // Another member's run is reviewed from what it shares; its samples and signature stay there.
+        guard !members.contains(where: { $0.state?.runs.contains { $0.id == id } == true }) else { return }
         Task {
             let answer = await BenchLab.detail(id)
             if openID == id { detail = answer }
@@ -201,7 +264,7 @@ struct StandardRunsView: View {
             list.append(id)
             if list.count > 2 { list.removeFirst() }
         }
-        let runs = bench.runs
+        let runs = runs(BenchSource.state())
         picked = list.sorted { a, b in
             (runs.first { $0.id == a }?.started ?? .distantPast) < (runs.first { $0.id == b }?.started ?? .distantPast)
         }
@@ -214,21 +277,29 @@ struct StandardRunsView: View {
     @ViewBuilder
     private func review(_ shown: BenchRun) -> some View {
         let run = detail?.run ?? shown
+        let there = keeper(shown)
+        let stamped = official(shown)
+        let why = there.map { $0.state?.unofficial?[shown.id] ?? [] } ?? run.unofficialBecause
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Text("\(run.official ? "Standard" : "Unofficial") · \(run.recipe) · \(String(run.recipeHash.prefix(4)))")
-                    .font(.sized(.callout).bold()).foregroundStyle(run.official ? Tone.green : Tone.amber)
+                Text("\(stamped ? "Standard" : "Unofficial") · \(run.recipe) · \(String(run.recipeHash.prefix(4)))")
+                    .font(.sized(.callout).bold()).foregroundStyle(stamped ? Tone.green : Tone.amber)
                 if let detail {
                     Text(detail.signature == "valid" ? "✓ Signed by this installation" : detail.signature == "changed" ? "⚠ Changed since it was signed" : "Not signed")
                         .font(.sized(.caption)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                ShareButton(kind: "bench", params: ["run": run.id], title: "Export PNG")
-                Button("Save Result File") { save(run) }.buttonStyle(.borderless)
-                Button("Delete") { bench.remove(run.id); openID = nil }.buttonStyle(.borderless)
+                if let there {
+                    Text("Kept on \(there.name): export or delete it there").font(.sized(.caption)).foregroundStyle(.secondary)
+                } else {
+                    ShareButton(kind: "bench", params: ["run": run.id], title: "Export PNG")
+                    Button("Save Result File") { save(run) }.buttonStyle(.borderless)
+                    Button("Delete") { bench.remove(run.id); openID = nil }.buttonStyle(.borderless)
+                }
             }
             if !saved.isEmpty { Text(saved).font(.sized(.caption)).foregroundStyle(.secondary).textSelection(.enabled) }
-            ForEach(run.unofficialBecause, id: \.self) { reason in
+            if let saturated = run.saturated { Text(saturated).font(.sized(.callout)).fixedSize(horizontal: false, vertical: true) }
+            ForEach(why, id: \.self) { reason in
                 Text("⚠ " + reason).font(.sized(.callout)).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(run.results, id: \.slot) { result in
@@ -266,7 +337,7 @@ struct StandardRunsView: View {
                 }
             }
             Text("Note").font(.sized(.callout).weight(.semibold)).padding(.top, 6)
-            NoteField(text: run.note ?? "") { bench.setNote(run.id, $0) }
+            if there == nil { NoteField(text: run.note ?? "") { bench.setNote(run.id, $0) } } else { Text(run.note ?? "—").font(.sized(.callout)) }
             Text("Ran \(run.started.formatted(date: .abbreviated, time: .shortened)) with Tokenmeter \(run.tokenmeter). The result file holds no machine name, server, note or addresses, and its times are moved to midnight.")
                 .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }

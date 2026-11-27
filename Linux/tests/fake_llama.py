@@ -10,12 +10,15 @@ POST /v1/chat/completions with a few words and a usage block, streamed when aske
                                        as big as what was asked, for the Tuning Lab's workload test)
 """
 import json
+import os
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 START = time.time()
 QUIET = len(sys.argv) > 2 and sys.argv[2] == "quiet"
+# The context it says it has (FAKE_CONTEXT, default 8192), for the standard runs' long-context steps.
+CONTEXT = int(os.environ.get("FAKE_CONTEXT", "8192"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -41,14 +44,14 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/props":
             self.answer({"build_info": "b6123-fake", "total_slots": 4, "model_alias": "test-model-q4",
                          "model_path": "/models/test-model-q4.gguf",
-                         "default_generation_settings": {"n_ctx": 8192}})
+                         "default_generation_settings": {"n_ctx": CONTEXT}})
         elif path == "/slots" and QUIET:
-            self.answer([{"id": i, "id_task": -1, "is_processing": False, "n_ctx": 8192} for i in range(4)])
+            self.answer([{"id": i, "id_task": -1, "is_processing": False, "n_ctx": CONTEXT} for i in range(4)])
         elif path == "/slots":
             # A new task every few seconds, so requests finish and are counted as usage.
-            self.answer([{"id": 0, "id_task": 7 + int(elapsed // 4), "is_processing": True, "n_ctx": 8192, "n_prompt_tokens": 2048,
+            self.answer([{"id": 0, "id_task": 7 + int(elapsed // 4), "is_processing": True, "n_ctx": CONTEXT, "n_prompt_tokens": 2048,
                           "next_token": {"n_decoded": 300}}] +
-                        [{"id": i, "id_task": -1, "is_processing": False, "n_ctx": 8192} for i in (1, 2, 3)])
+                        [{"id": i, "id_task": -1, "is_processing": False, "n_ctx": CONTEXT} for i in (1, 2, 3)])
         elif path == "/metrics":
             lines = [
                 f"llamacpp:prompt_tokens_total {int(elapsed * 400)}",

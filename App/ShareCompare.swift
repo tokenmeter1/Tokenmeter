@@ -224,6 +224,17 @@ enum ShareCompare {
                               theirs: shown(b), difference: gap, tone: tone))
         }
         if mine == nil { notes.append("You have no \(theirs.kind.title) card yet, so only theirs is shown.") }
+        // A standard run card with its result file inside: whether the figures are as signed, and how alike the setups are.
+        if theirs.kind == .bench, let text = theirs.bench, let file = BenchFile.read(Data(text.utf8)) {
+            switch BenchFile.check(file.run) {
+            case "valid": notes.append("Their result file is inside the card and its signature holds: the figures are as their Tokenmeter measured them.")
+            case "changed": notes.append("Their result file is inside the card, but it was changed after it was signed.")
+            default: notes.append("Their result file is inside the card, unsigned.")
+            }
+            if let text = mine?.bench, let own = BenchFile.read(Data(text.utf8)) {
+                notes.append(BenchComparison.make(own.run, file.run).sentence)
+            }
+        }
         return ShareComparison(kind: theirs.kind, title: theirs.kind.title + ": you and a friend's card", comparable: comparable,
                                verdict: verdict, mine: mine.map { label("You", $0) } ?? "You", theirs: label("Card", theirs),
                                rows: rows, notes: notes)

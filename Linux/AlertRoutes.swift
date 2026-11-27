@@ -176,25 +176,34 @@ enum AlertRoutes {
 
     /// Asks `member` a sealed question; its reply (still JSON) or what went wrong.
     @MainActor static func ask(_ member: MeshMember, _ question: Question) async -> (reply: Data?, problem: String?) {
+        guard let plain = try? JSONEncoder().encode(question) else { return (nil, "The question couldn't be written.") }
+        return await askSealed(member, path: meshPath, plain: plain,
+                               tooOld: "\(member.name) runs a Tokenmeter from before alerts could be set from another machine. Update it first.")
+    }
+
+    /// Sends `plain` to `member`'s `path` sealed with this machine's key, and opens its sealed reply; the reply
+    /// (still JSON) or what went wrong. `tooOld` is said when the member doesn't know the path.
+    @MainActor static func askSealed(_ member: MeshMember, path: String, plain: Data, tooOld: String,
+                                     timeout: TimeInterval = 10) async -> (reply: Data?, problem: String?) {
         let mesh = MeshStore.shared
         let address = mesh.state.keys[member.id] ?? member.addresses.first ?? ""
         guard let base = FleetStore.url(for: address), var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
             return (nil, "\(member.name) has no address this machine knows.")
         }
-        parts.path = meshPath
+        parts.path = path
         parts.query = nil
-        guard let url = parts.url, let plain = try? JSONEncoder().encode(question) else { return (nil, "The question couldn't be written.") }
+        guard let url = parts.url else { return (nil, "The question couldn't be written.") }
         let key = mesh.state.token
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 10
+        request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONSerialization.data(withJSONObject: ["sealed": MeshCrypto.seal(plain, key: key)])
         do {
             let (data, response) = try await MeshFetch.data(for: request, peer: address)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard code == 200 else {
-                if code == 404 { return (nil, "\(member.name) runs a Tokenmeter from before alerts could be set from another machine. Update it first.") }
+                if code == 404 { return (nil, tooOld) }
                 let said = String(decoding: data.prefix(200), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
                 return (nil, "\(member.name) answered HTTP \(code)" + (said.isEmpty ? "." : ": \(said)"))
             }

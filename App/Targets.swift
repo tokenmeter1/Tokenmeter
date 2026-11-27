@@ -59,12 +59,19 @@ struct ServiceTarget: Codable, Equatable, Identifiable, Sendable {
         case .writeSpeed: return "Writing at \(Self.number(threshold ?? 0)) tok/s or more for \(share) of requests"
         case .wholeRequest: return "Whole request under \(Self.number(threshold ?? 0)) s for \(share) of requests"
         case .success: return "\(share) of requests succeed"
-        case .up: return "Server answering \(share) of the time"
+        case .up: return (isAllServers ? "Every server answering " : "Server answering ") + "\(share) of the time"
         }
     }
 
-    /// Whom it is about: "qwen3.6-27b on localhost:8080", or "every model on localhost:8080".
-    var scope: String { (model ?? "every model") + " on " + server }
+    /// The server a target set for every server on its machine names ("All servers").
+    static let allServers = "*"
+    var isAllServers: Bool { server == Self.allServers }
+    /// The server in words: "localhost:8080", or "every server".
+    var serverName: String { isAllServers ? "every server" : server }
+
+    /// Whom it is about: "qwen3.6-27b on localhost:8080", "every model on localhost:8080" or "every model on
+    /// every server".
+    var scope: String { (model ?? "every model") + " on " + serverName }
 
     static func number(_ value: Double) -> String {
         value == value.rounded() && abs(value) < 1e9 ? String(Int(value)) : String(format: "%g", value)
@@ -78,8 +85,11 @@ struct ServiceTarget: Codable, Equatable, Identifiable, Sendable {
         guard let figure = Figure(rawValue: input.figure) else {
             return .failure(.init("The figure is firstToken, writeSpeed, wholeRequest, success or up."))
         }
-        let server = input.server.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !server.isEmpty, server.contains(":") else { return .failure(.init("Say the server as host:port, such as localhost:8080.")) }
+        var server = input.server.trimmingCharacters(in: .whitespaces).lowercased()
+        if server == "all" { server = allServers }
+        guard server == allServers || (!server.isEmpty && server.contains(":")) else {
+            return .failure(.init("Say the server as host:port, such as localhost:8080, or * for every server."))
+        }
         let model = input.model?.trimmingCharacters(in: .whitespaces)
         guard let percent = input.percent, percent >= 50, percent < 100 else {
             return .failure(.init("The share is from 50 up to (not including) 100 percent, such as 95 or 99.5."))
@@ -276,7 +286,7 @@ enum TargetJudge {
 
     /// Whether `row` is one request with its own figures, about `target`'s server and model.
     static func inScope(_ row: LoggedRequest, _ target: ServiceTarget) -> Bool {
-        row.server.lowercased() == target.server && (target.model == nil || row.model.lowercased() == target.model?.lowercased())
+        (target.isAllServers || row.server.lowercased() == target.server) && (target.model == nil || row.model.lowercased() == target.model?.lowercased())
     }
 
     static func judgeable(_ row: LoggedRequest) -> Bool { row.requests == 1 && (row.perRequest == true || row.outsideBy != nil) }
@@ -347,9 +357,9 @@ enum TargetJudge {
     static func alert(_ target: ServiceTarget, _ status: TargetStatus, machine: String) -> MonitorAlert? {
         let title: String, severity: AlertSeverity
         switch status.state {
-        case .burningFast: title = "Target burning fast: \(target.model ?? target.server)"; severity = .critical
-        case .burningSteadily: title = "Target burning steadily: \(target.model ?? target.server)"; severity = .warning
-        case .usedUp: title = "Target's budget used up: \(target.model ?? target.server)"; severity = .warning
+        case .burningFast: title = "Target burning fast: \(target.model ?? target.serverName)"; severity = .critical
+        case .burningSteadily: title = "Target burning steadily: \(target.model ?? target.serverName)"; severity = .warning
+        case .usedUp: title = "Target's budget used up: \(target.model ?? target.serverName)"; severity = .warning
         default: return nil
         }
         var body = target.sentence + " (" + target.scope + "). " + status.text(target)

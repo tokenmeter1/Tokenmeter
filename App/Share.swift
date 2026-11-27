@@ -124,6 +124,9 @@ struct ShareCard: Codable, Equatable {
     var leaks: [String] = []
     /// A topology card's map: who talks to what, with names, ports and ids taken out (`ShareCards.topology`).
     var topology: TopologyMap?
+    /// A standard run card's signed result file (`.tmbench` JSON), so a friend's Tokenmeter compares the samples
+    /// themselves and can tell whether the figures were changed. Nil on every other card.
+    var bench: String?
 }
 
 /// What the user picked in the share sheet.
@@ -447,9 +450,13 @@ enum ShareCards {
         card.marks = gradeOrder.filter(grades.contains)
         card.size = options.size
         (card.width, card.height) = options.size.pixels
-        var text = (try? String(data: JSONEncoder().encode(card), encoding: .utf8)) ?? ""
-        // The card's kind is a word of Tokenmeter's, not the user's: a machine called "bench" isn't found in it.
+        var scanned = card
+        scanned.bench = nil
+        var text = (try? String(data: JSONEncoder().encode(scanned), encoding: .utf8)) ?? ""
+        // The card's kind and a result file's format are words of Tokenmeter's, not the user's: a machine called
+        // "bench" isn't found in them. The file itself is scanned like the rest.
         text = text.replacingOccurrences(of: "\"kind\":\"\(card.kind.rawValue)\"", with: "")
+        if let file = card.bench { text += "\n" + file.replacingOccurrences(of: "\"tokenmeter-bench\"", with: "\"\"") }
         if let extra { text += "\n" + SharePrivacy.texts(extra) }
         card.leaks = SharePrivacy.leaks(in: text, names: names)
         return card
@@ -983,23 +990,43 @@ enum ShareCards {
         func value(_ figure: LabFigure) -> String {
             figure.unit == "s" ? seconds(figure.median) : figure.unit == "%" ? "\(Int(figure.median.rounded()))%" : fixed(figure.median)
         }
-        let rows: [(id: String, label: String, figure: LabFigure?)] = [
+        // Core: the figures Standard Run v1 had. Other recipes: their headline, then each step's main figure.
+        let core = run.recipe.hasPrefix("core-")
+        var rows: [(id: String, label: String, figure: LabFigure?)] = core ? [
             ("writeSpeed", "Writing speed, long reply", run.figure("reply", "writeSpeed")),
             ("firstToken", "First token, short prompt", run.figure("short", "firstToken")),
             ("readSpeed", "Reading 8,192 tokens, cold", run.figure("cold", "readSpeed")),
             ("cached", "Prompt cached", run.figure("warm", "cached")),
             ("throughput", "Four at once", run.figure("atOnce-4", "throughput")),
             ("perToken", "Energy per token, long reply", run.figure("reply", "perToken")),
-        ]
+        ] : []
+        if !core {
+            let best = run.headline
+            rows.append(("headline", best.map { headline in
+                run.results.first { $0.figures.contains(headline) }.map { "\($0.title): \(headline.title.lowercased())" } ?? headline.title } ?? "", best))
+            for result in run.results.prefix(6) where !result.skipped {
+                let key = result.test == .atOnce ? "throughput" : BenchMath.mainKey(result.test)
+                guard let figure = result.figures.first(where: { $0.key == key }), figure != best else { continue }
+                rows.append((result.slot, result.title, figure))
+            }
+        }
         for row in rows {
             guard let found = row.figure else { continue }
             let shown = ShareFigure(id: row.id, label: row.label, value: value(found), unit: found.unit == "s" || found.unit == "%" ? "" : found.unit,
                                     grade: found.grade.lowercased())
-            if row.id == "writeSpeed" { card.headline = shown } else if row.id == "perToken" { card.figures.append(shown) } else { card.tiles.append(shown) }
+            if row.id == "writeSpeed" || row.id == "headline" { card.headline = shown }
+            else if row.id == "perToken" { card.figures.append(shown) } else { card.tiles.append(shown) }
         }
         if !run.official, options.shows("unofficial"), let first = run.unofficialBecause.first {
             card.lines = ["Unofficial: " + SharePrivacy.scrub(first, [:])]
         }
+        if let saturated = run.saturated { card.lines.append(saturated) }
+        // The file names the model, so it goes in only while the model's name does.
+        if options.shows("resultFile"), options.shows("modelNames"), !run.results.allSatisfy({ $0.samples.isEmpty }) {
+            card.bench = String(decoding: BenchFile.file(run), as: UTF8.self)
+        }
+        let skipped = run.results.filter(\.skipped).map(\.title)
+        if !skipped.isEmpty { card.lines.append("Past this server's context: " + skipped.joined(separator: ", ")) }
         let repeats = run.results.map { $0.samples.count }
         card.span = run.stopped == nil ? "One run" : "Stopped part way"
         card.footer = "Prompts fitted to the tokenizer · \(repeats.min() ?? 0)–\(repeats.max() ?? 0) repeats · signed"
@@ -1009,6 +1036,7 @@ enum ShareCards {
             ShareField(id: "bits", label: "Bits per weight", detail: run.fingerprint.value("bits") ?? "not known", on: true),
         ] + rows.map { ShareField(id: $0.id, label: $0.label, detail: $0.figure.map(value) ?? "not measured", on: true) } + [
             ShareField(id: "unofficial", label: "Why it is Unofficial", detail: run.official ? "it is Standard" : run.unofficialBecause.first ?? "", on: true),
+            ShareField(id: "resultFile", label: "Signed result file inside", detail: "Every sample, for a friend's compare. Needs the model name", on: true),
             ShareField(id: "date", label: "Date", detail: "The day only", on: true),
         ]
         return finish(card, options, now: run.started, names: names)
