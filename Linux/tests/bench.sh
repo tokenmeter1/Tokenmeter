@@ -42,7 +42,7 @@ curl -sf $url/bench > "$work/state"
 python3 - "$work/state" <<'PY' || fail "the state: $(head -c 800 "$work/state")"
 import json, sys
 d = json.load(open(sys.argv[1]))
-assert [r["id"] for r in d["recipes"]] == ["core-v2"], d["recipes"]
+assert [r["id"] for r in d["recipes"]] == ["core-v2", "long-v1", "saturation-v1"], d["recipes"]
 assert len(d["recipes"][0]["hash"]) == 64 and d["recipes"][0]["label"] == "core-v2 · " + d["recipes"][0]["hash"][:4], d["recipes"][0]
 assert d["servers"][0]["stop"] == "enforced", d["servers"]
 assert len(d["publicKey"]) == 64, d["publicKey"]
@@ -139,4 +139,48 @@ third=$(curl -sf $url/bench | field 'd["runs"][0]["id"]')
 curl -sf -X DELETE "$url/bench/run?id=$third" | field 'len(d["runs"])' | grep -q "^2$" || fail "the run wasn't deleted"
 # Kept across a restart.
 grep -q "$id" "$work/home/share/tokenmeter/bench-runs.json" 2>/dev/null || ls -R "$work/home" | grep -q "bench-runs.json" || fail "bench-runs.json wasn't written"
+# The other suites, against a stand-in with a 40,000-token context.
+FAKE_CONTEXT=40000 python3 "$here/fake_llama.py" 18093 quiet &
+pids="$pids $!"
+curl -sf -m 10 -X POST $url/engines -d '{"kind":"llamacpp","name":"Long","port":18093}' >/dev/null || fail "the long stand-in wasn't added"
+until_is $url/bench 'len(d["servers"])' 2 "standard runs don't offer the long stand-in"
+long=$(curl -sf $url/bench | field '[s["id"] for s in d["servers"] if "18093" in s["id"]][0]')
+suite() { # recipe
+    before=$(curl -sf $url/bench | field 'len(d["runs"])')
+    curl -sf -m 10 -X POST $url/bench/run -d '{"server":"'"$long"'","recipe":"'"$1"'","anyway":true}' >/dev/null || fail "$1 didn't start"
+    until_is $url/bench "len(d['runs']) == $before + 1 and d.get('progress') is None" True "$1 didn't finish"
+    curl -sf "$url/bench/run?id=$(curl -sf $url/bench | field 'd["runs"][0]["id"]')" > "$work/$1"
+}
+suite long-v1
+python3 - "$work/long-v1" <<'PY' || fail "long-v1: $(head -c 1500 "$work/long-v1")"
+import json, sys
+d = json.load(open(sys.argv[1])); run = d["run"]
+slots = [r.get("name") for r in run["results"]]
+assert slots == ["cold-8k", "cold-32k", "cold-128k", "reply-32k"], slots
+skipped = run["results"][2]
+assert skipped["problem"].startswith("Skipped:") and not skipped["figures"] and skipped["title"] == "Reading 128K, Cold", skipped
+assert all(r["figures"] for i, r in enumerate(run["results"]) if i != 2), run["results"]
+assert sorted(s["asked"] for s in run["sizes"]) == [8192, 32768], run["sizes"]
+assert all(s["fits"] for s in run["sizes"]), run["sizes"]
+assert all(s["prompt"] >= 32000 for s in run["results"][1]["samples"]), "32K prompts are 32K"
+assert d["unofficialBecause"] == ["Started with Run Anyway before the machine was quiet."], d["unofficialBecause"]
+assert d["signature"] == "valid", d["signature"]
+PY
+suite saturation-v1
+python3 - "$work/saturation-v1" <<'PY' || fail "saturation-v1: $(head -c 1500 "$work/saturation-v1")"
+import json, sys
+d = json.load(open(sys.argv[1])); run = d["run"]
+counts = [r.get("count", 1) for r in run["results"]]
+assert counts[:2] == [1, 2] and counts == sorted(counts), counts
+assert run.get("saturated") or len(counts) == 6, (counts, run.get("saturated"))
+assert all(r["figures"] for r in run["results"]), run["results"]
+PY
+curl -sf "$url/share/card?kind=bench" | field 'd["card"]["headline"] is not None and d["card"]["leaks"] == []' | grep -q True || fail "the saturation card"
+# The mesh route answers only signed requests from members; a start from here on a machine not in the mesh says so.
+code=$(curl -s -o /dev/null -w '%{http_code}' $url/mesh/bench)
+[ "$code" = 403 ] || [ "$code" = 401 ] || fail "an unsigned GET /mesh/bench answered $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST $url/mesh/bench -d '{"action":"cancel"}')
+[ "$code" = 403 ] || [ "$code" = 401 ] || fail "an unsigned POST /mesh/bench answered $code"
+curl -sf $url/bench | field '"elsewhere" in d or True' | grep -q True || fail "GET /bench broke"
+curl -s -X POST $url/bench/run -d '{"from":"nobody","server":"x"}' | grep -q "isn't in the mesh" || fail "a start on an unknown member: $(curl -s -X POST $url/bench/run -d '{"from":"nobody","server":"x"}')"
 echo "Standard runs: OK"

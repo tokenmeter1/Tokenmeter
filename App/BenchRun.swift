@@ -53,12 +53,14 @@ struct BenchRun: Codable, Equatable, Identifiable {
     /// The Ed25519 public key of the installation that ran it and its signature over the exported run, in hex.
     var publicKey: String?
     var signature: String?
+    /// For a saturation recipe: where total throughput stopped rising, in a sentence; the steps after it weren't run.
+    var saturated: String? = nil
 
     /// A standard result: the recipe ran to the end on a quiet machine, every prompt was its size, and every step
     /// has figures. Anything else is Unofficial: kept and shown, never stamped.
     var official: Bool {
         stopped == nil && !anyway && gate.allSatisfy(\.ok) && during.isEmpty && sizes.allSatisfy(\.fits)
-            && !results.isEmpty && results.allSatisfy { !$0.figures.isEmpty }
+            && results.contains { !$0.figures.isEmpty } && results.allSatisfy { !$0.figures.isEmpty || $0.skipped }
     }
 
     /// Why it isn't stamped, in sentences; empty for a standard result.
@@ -69,7 +71,8 @@ struct BenchRun: Codable, Equatable, Identifiable {
         for check in gate where !check.ok { found.append(check.title + (check.detail.map { ": \($0)" } ?? "") + ".") }
         found += during
         if sizes.contains(where: { !$0.fits }) { found.append("A prompt couldn't be fitted to its size on this model's tokenizer.") }
-        if !results.isEmpty, results.contains(where: { $0.figures.isEmpty }) { found.append("A test has no figures.") }
+        if !results.isEmpty, results.contains(where: { $0.figures.isEmpty && !$0.skipped }) { found.append("A test has no figures.") }
+        if !results.isEmpty, results.allSatisfy(\.skipped) { found.append("No test of this recipe fits this server's context.") }
         return found
     }
 
@@ -80,9 +83,44 @@ struct BenchRun: Codable, Equatable, Identifiable {
         results.first { $0.slot == slot }?.figures.first { $0.key == key }
     }
 
-    /// The figure the history lists: writing speed for the recipes that write, else the first one there is.
+    /// The figure the history lists: the best throughput for a saturation run, writing speed for the recipes that
+    /// write, else the first one there is.
     var headline: LabFigure? {
-        figure("reply", "writeSpeed") ?? figure("atOnce-4", "throughput") ?? results.first?.figures.first
+        if recipe.hasPrefix("saturation-") {
+            return results.compactMap { $0.figures.first { $0.key == "throughput" } }.max { $0.median < $1.median }
+                ?? figure("reply", "writeSpeed")
+        }
+        return figure("reply", "writeSpeed") ?? results.first { $0.test == .reply }?.figures.first { $0.key == "writeSpeed" }
+            ?? figure("atOnce-4", "throughput") ?? results.first?.figures.first
+    }
+
+    /// What a step skipped for not fitting the server's context says, at its start.
+    static let skippedPrefix = "Skipped:"
+}
+
+extension LabResult {
+    /// A standard run's step left out because its prompt is larger than the server's context: kept, said, and no
+    /// reason for the run to be Unofficial.
+    var skipped: Bool { problem?.hasPrefix(BenchRun.skippedPrefix) == true }
+}
+
+extension BenchMath {
+    /// Whether a saturation recipe stops after this step: total throughput (writing speed for one at a time) rose by
+    /// less than `share` over the step before. Answers the sentence the run keeps, or nil to go on.
+    static func saturated(_ results: [LabResult], share: Double) -> String? {
+        func speed(_ result: LabResult) -> Double? {
+            result.figures.first { $0.key == (result.test == .atOnce ? "throughput" : "writeSpeed") }?.median
+        }
+        let measured = results.filter { !$0.skipped && speed($0) != nil }
+        guard measured.count >= 2, let now = speed(measured[measured.count - 1]), let before = speed(measured[measured.count - 2]),
+              before > 0 else { return nil }
+        let gain = now / before - 1
+        guard gain < share else { return nil }
+        let best = measured.max { (speed($0) ?? 0) < (speed($1) ?? 0) }!
+        let name = { (r: LabResult) in r.test == .atOnce ? "\(r.together) at once" : "one at a time" }
+        let percent = Int((gain * 100).rounded())
+        return "Throughput stopped rising: \(name(measured[measured.count - 1])) gave \(percent >= 0 ? "+" : "")\(percent)% over \(name(measured[measured.count - 2])). "
+            + "Best: \(name(best)), \(Int((speed(best) ?? 0).rounded()).formatted()) tok/s."
     }
 }
 

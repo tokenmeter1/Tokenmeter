@@ -6,7 +6,9 @@ import Foundation
 ///
 ///     GET    /bench                 recipes, servers, runs (no samples), the run going now, this installation's key
 ///     GET    /bench/run?id=         one run with every sample, whether its signature holds, why it isn't stamped
-///     POST   /bench/run             {"server", "recipe": "core-v2", "anyway": false, "note"}   (this machine only)
+///     POST   /bench/run             {"server", "recipe": "core-v2", "anyway": false, "note", "from"}   (this machine only;
+///                                   "from": a mesh member's id starts it there, against that member's servers)
+///     GET    /mesh/bench            a member reads this machine's runs; POST starts ({"action": "run", …}) or stops one
 ///     POST   /bench/cancel          stops the run going now; what ran is kept as Unofficial
 ///     DELETE /bench/run?id=         deletes a run kept here
 ///     POST   /bench/note            {"id", "note"}
@@ -16,7 +18,34 @@ import Foundation
 extension TokenmeterService {
     @MainActor static func registerBenchRoutes() {
         let endpoint = StatusEndpoint.shared
-        endpoint.route("GET", "/bench") { _ in benchEncoded(BenchSource.state()) }
+        // With the other members' runs, read again in the background while someone looks.
+        endpoint.route("GET", "/bench") { _ in
+            var state = BenchSource.state()
+            let mesh = BenchMesh.shared
+            state.elsewhere = mesh.current(age: mesh.busy ? 3 : 20)
+            return benchEncoded(state)
+        }
+        // Another member of the mesh: this machine's runs, and starting or stopping one here. No question is asked
+        // here: being in the mesh is the permission.
+        endpoint.route("GET", BenchMesh.path) { request in
+            guard MeshStore.shared.member(signing: request) != nil else { return .text("Members of this mesh only.\n", code: 403) }
+            return benchEncoded(BenchSource.state())
+        }
+        endpoint.route("POST", BenchMesh.path) { request in
+            guard let member = MeshStore.shared.member(signing: request) else { return .text("Members of this mesh only.\n", code: 403) }
+            let fields = request.fields
+            if fields["action"] as? String == "cancel" {
+                BenchLab.shared.cancel()
+                return benchEncoded(BenchSource.state())
+            }
+            guard let server = fields["server"] as? String, !server.isEmpty else { return .text("Send JSON with action, server and recipe.\n", code: 400) }
+            if let problem = BenchLab.shared.start(server: server, recipe: fields["recipe"] as? String ?? BenchRecipe.core.id,
+                                                   anyway: fields["anyway"] as? Bool ?? false, note: fields["note"] as? String ?? "",
+                                                   ranFrom: member.name) {
+                return .text(problem + "\n", code: 409)
+            }
+            return benchEncoded(BenchSource.state())
+        }
         endpoint.route("GET", "/bench/run") { request in
             guard let id = request.value("id"), let detail = BenchSource.detail(id) else {
                 return .text("No standard run here has that id. GET /bench lists them.\n", code: 404)
@@ -26,6 +55,13 @@ extension TokenmeterService {
         endpoint.route("POST", "/bench/run") { request in
             if let refusal = refusal(request) { return refusal }
             let fields = request.fields
+            // Started on another member of the mesh, against its servers (`elsewhere` in GET /bench).
+            if let from = fields["from"] as? String, !from.isEmpty, from != MeshStore.shared.state.machineID {
+                guard MeshStore.shared.others.contains(where: { $0.id == from }) else { return .text("That machine isn't in the mesh.\n", code: 404) }
+                guard fields["server"] as? String != nil else { return .text("Send JSON with server (an id from that machine's servers).\n", code: 400) }
+                BenchMesh.shared.send(on: from, start: fields)
+                return benchEncoded(BenchSource.state())
+            }
             guard let server = fields["server"] as? String, !server.isEmpty else {
                 return .text("Send JSON with server (an id from GET /bench), and optionally recipe (\"core-v2\", the default), anyway (true starts now and keeps the result as Unofficial) and note.\n", code: 400)
             }
@@ -37,6 +73,10 @@ extension TokenmeterService {
         }
         endpoint.route("POST", "/bench/cancel") { request in
             if let refusal = refusal(request) { return refusal }
+            if let from = request.fields["from"] as? String, !from.isEmpty, from != MeshStore.shared.state.machineID {
+                BenchMesh.shared.send(on: from, start: nil)
+                return benchEncoded(BenchSource.state())
+            }
             BenchLab.shared.cancel()
             return benchEncoded(BenchSource.state())
         }

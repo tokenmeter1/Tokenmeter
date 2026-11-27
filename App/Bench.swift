@@ -18,19 +18,25 @@ struct BenchStep: Codable, Equatable {
     /// Prompt tokens as the engine counts them (the chat template included), and tokens to write.
     var prompt: Int
     var output: Int
+    /// The step's own name and title when its recipe runs the same test at more than one size ("cold-32k",
+    /// "Reading 32K, Cold"); nil otherwise. Left out of the recipe's JSON when nil, so core-v2 keeps its hash.
+    var name: String?
+    var label: String?
 
     var together: Int { test == .atOnce ? max(2, count ?? 2) : 1 }
     /// The same name `LabResult.slot` gives, so a step and its result line up.
-    var slot: String { test == .atOnce ? "atOnce-\(together)" : test.rawValue }
-    var title: String { test == .atOnce ? LabTest.atOnceTitle(together) : test.title }
+    var slot: String { name ?? (test == .atOnce ? "atOnce-\(together)" : test.rawValue) }
+    var title: String { label ?? (test == .atOnce ? LabTest.atOnceTitle(together) : test.title) }
 
-    private enum CodingKeys: String, CodingKey { case test, count, prompt, output }
+    private enum CodingKeys: String, CodingKey { case test, count, prompt, output, name, label }
 
-    init(test: LabTest, count: Int? = nil, prompt: Int, output: Int) {
+    init(test: LabTest, count: Int? = nil, prompt: Int, output: Int, name: String? = nil, label: String? = nil) {
         self.test = test
         self.count = count
         self.prompt = prompt
         self.output = output
+        self.name = name
+        self.label = label
     }
 
     // `LabTest` alone, never the "two"/"four" names `LabResult` writes for older peers.
@@ -44,6 +50,8 @@ struct BenchStep: Codable, Equatable {
         count = try container.decodeIfPresent(Int.self, forKey: .count)
         prompt = try container.decode(Int.self, forKey: .prompt)
         output = try container.decode(Int.self, forKey: .output)
+        name = try container.decodeIfPresent(String.self, forKey: .name)
+        label = try container.decodeIfPresent(String.self, forKey: .label)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -52,6 +60,8 @@ struct BenchStep: Codable, Equatable {
         try container.encodeIfPresent(count, forKey: .count)
         try container.encode(prompt, forKey: .prompt)
         try container.encode(output, forKey: .output)
+        try container.encodeIfPresent(name, forKey: .name)
+        try container.encodeIfPresent(label, forKey: .label)
     }
 }
 
@@ -83,6 +93,9 @@ struct BenchRecipe: Codable, Equatable {
     /// The text: `LabPrompt`'s filler words (named, so a change to them is a new recipe) and the task after them.
     var filler: String
     var task: String
+    /// For a saturation recipe: its at-once steps stop once total throughput rises by less than this share over the
+    /// step before (0.05: 5%), since more at once only queues. Nil (and left out of the hash) for the others.
+    var saturate: Double?
 
     var id: String { "\(name)-v\(version)" }
 
@@ -102,6 +115,8 @@ struct BenchRecipe: Codable, Equatable {
     var minutes: String {
         switch name {
         case "core": return "about 8 minutes"
+        case "long": return "15 minutes or more"
+        case "saturation": return "about 10 minutes"
         default: return ""
         }
     }
@@ -122,7 +137,45 @@ struct BenchRecipe: Codable, Equatable {
         repeats: 5, mostRepeats: 15, spread: 0.10, warmUps: 1, steadySeconds: 120, temperature: 0, topP: 1,
         promptTolerance: 0.01, answerShare: 0.95, filler: LabPrompt.fillerName, task: LabPrompt.task)
 
-    static let all: [BenchRecipe] = [core]
+    /// Long prompts: reading 8K, 32K and 128K tokens nothing has cached, and writing a long answer with 32K
+    /// tokens already in front of it. A size larger than the server's context is skipped and says so.
+    static let long = BenchRecipe(
+        name: "long", version: 1, title: "Long Context",
+        purpose: "Long prompts: reading 8K, 32K and 128K tokens cold, and writing 512 tokens with 32K already read. Sizes past the server's context are skipped.",
+        steps: [
+            BenchStep(test: .cold, prompt: 8192, output: 16, name: "cold-8k", label: "Reading 8K, Cold"),
+            BenchStep(test: .cold, prompt: 32768, output: 16, name: "cold-32k", label: "Reading 32K, Cold"),
+            BenchStep(test: .cold, prompt: 131072, output: 16, name: "cold-128k", label: "Reading 128K, Cold"),
+            BenchStep(test: .reply, prompt: 32768, output: 512, name: "reply-32k", label: "Writing After 32K"),
+        ],
+        repeats: 3, mostRepeats: 6, spread: 0.10, warmUps: 1, steadySeconds: 60, temperature: 0, topP: 1,
+        promptTolerance: 0.01, answerShare: 0.95, filler: LabPrompt.fillerName, task: LabPrompt.task)
+
+    /// How many at once the server can take: one long reply, then 2, 4, 8, 16 and 32 at once, stopping when total
+    /// throughput rises by less than 5% over the step before.
+    static let saturation = BenchRecipe(
+        name: "saturation", version: 1, title: "Saturation",
+        purpose: "How many at once before it stops paying: one, then 2, 4, 8, 16 and 32 at once, stopping when total throughput rises less than 5%.",
+        steps: [
+            BenchStep(test: .reply, prompt: 200, output: 256),
+            BenchStep(test: .atOnce, count: 2, prompt: 200, output: 256),
+            BenchStep(test: .atOnce, count: 4, prompt: 200, output: 256),
+            BenchStep(test: .atOnce, count: 8, prompt: 200, output: 256),
+            BenchStep(test: .atOnce, count: 16, prompt: 200, output: 256),
+            BenchStep(test: .atOnce, count: 32, prompt: 200, output: 256),
+        ],
+        repeats: 3, mostRepeats: 8, spread: 0.10, warmUps: 1, steadySeconds: 60, temperature: 0, topP: 1,
+        promptTolerance: 0.01, answerShare: 0.95, filler: LabPrompt.fillerName, task: LabPrompt.task, saturate: 0.05)
+
+    static let all: [BenchRecipe] = [core, long, saturation]
+
+    /// Reference models: small, open, everywhere in the same quantization, so two people's results can match
+    /// exactly (the same weights file) rather than only by name.
+    static let references = [
+        "Qwen3 8B, Q4_K_M (GGUF) or 4-bit (MLX)",
+        "Llama 3.1 8B Instruct, Q4_K_M (GGUF) or 4-bit (MLX)",
+        "Gemma 3 12B, Q4_K_M (GGUF) or 4-bit (MLX)",
+    ]
 
     /// A recipe by its id ("core-v2"), the one this version of Tokenmeter ships.
     static func named(_ id: String) -> BenchRecipe? { all.first { $0.id == id } }
