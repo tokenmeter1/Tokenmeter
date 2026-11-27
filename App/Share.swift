@@ -981,23 +981,39 @@ enum ShareCards {
         func value(_ figure: LabFigure) -> String {
             figure.unit == "s" ? seconds(figure.median) : figure.unit == "%" ? "\(Int(figure.median.rounded()))%" : fixed(figure.median)
         }
-        let rows: [(id: String, label: String, figure: LabFigure?)] = [
+        // Core: the figures Standard Run v1 had. Other recipes: their headline, then each step's main figure.
+        let core = run.recipe.hasPrefix("core-")
+        var rows: [(id: String, label: String, figure: LabFigure?)] = core ? [
             ("writeSpeed", "Writing speed, long reply", run.figure("reply", "writeSpeed")),
             ("firstToken", "First token, short prompt", run.figure("short", "firstToken")),
             ("readSpeed", "Reading 8,192 tokens, cold", run.figure("cold", "readSpeed")),
             ("cached", "Prompt cached", run.figure("warm", "cached")),
             ("throughput", "Four at once", run.figure("atOnce-4", "throughput")),
             ("perToken", "Energy per token, long reply", run.figure("reply", "perToken")),
-        ]
+        ] : []
+        if !core {
+            let best = run.headline
+            rows.append(("headline", best.map { headline in
+                run.results.first { $0.figures.contains(headline) }.map { "\($0.title): \(headline.title.lowercased())" } ?? headline.title } ?? "", best))
+            for result in run.results.prefix(6) where !result.skipped {
+                let key = result.test == .atOnce ? "throughput" : BenchMath.mainKey(result.test)
+                guard let figure = result.figures.first(where: { $0.key == key }), figure != best else { continue }
+                rows.append((result.slot, result.title, figure))
+            }
+        }
         for row in rows {
             guard let found = row.figure else { continue }
             let shown = ShareFigure(id: row.id, label: row.label, value: value(found), unit: found.unit == "s" || found.unit == "%" ? "" : found.unit,
                                     grade: found.grade.lowercased())
-            if row.id == "writeSpeed" { card.headline = shown } else if row.id == "perToken" { card.figures.append(shown) } else { card.tiles.append(shown) }
+            if row.id == "writeSpeed" || row.id == "headline" { card.headline = shown }
+            else if row.id == "perToken" { card.figures.append(shown) } else { card.tiles.append(shown) }
         }
         if !run.official, options.shows("unofficial"), let first = run.unofficialBecause.first {
             card.lines = ["Unofficial: " + SharePrivacy.scrub(first, [:])]
         }
+        if let saturated = run.saturated { card.lines.append(saturated) }
+        let skipped = run.results.filter(\.skipped).map(\.title)
+        if !skipped.isEmpty { card.lines.append("Past this server's context: " + skipped.joined(separator: ", ")) }
         let repeats = run.results.map { $0.samples.count }
         card.span = run.stopped == nil ? "One run" : "Stopped part way"
         card.footer = "Prompts fitted to the tokenizer · \(repeats.min() ?? 0)–\(repeats.max() ?? 0) repeats · signed"

@@ -178,6 +178,11 @@ final class BenchLab: ObservableObject {
             collected += TuningLab.samples(for: server).samples.filter { $0.time > newest }
         }
 
+        // A sized step (Long Context's 32K, 128K) whose prompt and answer won't fit the server's context is skipped,
+        // and says so. Core's steps are never skipped: a server that can't take them can't give a core result.
+        let context = server.usableContext ?? server.contextTokens
+        func fits(_ step: BenchStep) -> Bool { step.name == nil || (context.map { step.prompt + step.output + 16 <= $0 } ?? true) }
+        var saturated: String?
         var results: [LabResult] = []
         var shortAnswers: [String: Int] = [:]
         var middle: [String: [Double]] = [:]
@@ -197,7 +202,9 @@ final class BenchLab: ObservableObject {
                 let samples = results[index].samples
                 results[index].failures = samples.filter(\.failed).count
                 results[index].figures = LabMath.figures(results[index].test, samples)
-                if results[index].figures.isEmpty { results[index].problem = samples.compactMap(\.error).first ?? "No figures." }
+                if results[index].figures.isEmpty, !results[index].skipped {
+                    results[index].problem = samples.compactMap(\.error).first ?? "No figures."
+                }
                 for (figure, quartiles) in BenchMath.middle(results[index].test, samples) { middle[results[index].slot + "." + figure] = quartiles }
             }
             var during = LabMath.during(collected.filter { $0.time >= started && $0.time <= finished })
@@ -207,7 +214,7 @@ final class BenchLab: ObservableObject {
                                engine: server.engine, model: model, ranFrom: nil, overNetwork: !TuningLab.isLocal(server.host),
                                fingerprint: fingerprint, sizes: sizes, stop: BenchStop.mode(engine: server.engine), gate: gate, during: during,
                                anyway: anyway, stopped: stopped, results: results, shortAnswers: shortAnswers, middle: middle, idleWatts: idle,
-                               note: note.isEmpty ? nil : note, tokenmeter: StatusReport.appVersion)
+                               note: note.isEmpty ? nil : note, tokenmeter: StatusReport.appVersion, saturated: saturated)
             run = BenchFile.sign(run, seed: BenchKey.seed())
             runs.append(run)
             if runs.count > Self.limit { runs.removeFirst(runs.count - Self.limit) }
@@ -230,7 +237,7 @@ final class BenchLab: ObservableObject {
         progress?.done += 1
         let line = BenchFit.line(probes)
         var wordsFor: [Int: Int] = [:]
-        for target in Set(recipe.steps.map(\.prompt)).sorted() {
+        for target in Set(recipe.steps.filter(fits).map(\.prompt)).sorted() {
             guard let line else {
                 // The engine doesn't report prompt tokens: the Lab's guess, and the run can't be standard.
                 wordsFor[target] = Int(Double(target) / 1.2)
@@ -255,7 +262,7 @@ final class BenchLab: ObservableObject {
 
         // 4. Warm-up and steady load, not counted.
         progress?.phase = "warming"
-        let shortWords = wordsFor[recipe.steps.first?.prompt ?? 200] ?? 160
+        let shortWords = wordsFor.keys.min().flatMap { wordsFor[$0] } ?? 160
         for index in 0..<recipe.warmUps {
             if Task.isCancelled { return finish("Stopped before the end; nothing was saved.") }
             progress?.step = "Warming up, \(index + 1) of \(recipe.warmUps)"
@@ -279,6 +286,14 @@ final class BenchLab: ObservableObject {
         progress?.phase = "running"
         let warmStep = recipe.steps.first { $0.test == .warm }
         for step in recipe.steps where step.test != .warm {
+            if saturated != nil { break }
+            guard fits(step) else {
+                results.append(LabResult(test: step.test, count: step.test == .atOnce ? step.together : nil, samples: [], figures: [], failures: 0,
+                                         problem: "\(BenchRun.skippedPrefix) \(step.prompt.formatted())-token prompt is larger than this server's "
+                                             + "\((context ?? 0).formatted())-token context.", name: step.name, label: step.label))
+                progress?.done += recipe.repeats
+                continue
+            }
             var samples: [LabSample] = []
             var warmSamples: [LabSample] = []
             var index = 0
@@ -288,7 +303,10 @@ final class BenchLab: ObservableObject {
             }
             while !settled() && index < recipe.mostRepeats {
                 if Task.isCancelled {
-                    if !samples.isEmpty { results.append(LabResult(test: step.test, count: step.count, samples: samples, figures: [], failures: 0)) }
+                    if !samples.isEmpty {
+                        results.append(LabResult(test: step.test, count: step.count, samples: samples, figures: [], failures: 0,
+                                                 name: step.name, label: step.label))
+                    }
                     keep(stopped: "Stopped part way, during \(step.title).")
                     return finish("Stopped part way; what ran was kept as Unofficial.")
                 }
@@ -347,8 +365,22 @@ final class BenchLab: ObservableObject {
                 progress?.done += 1
                 gather()
             }
-            results.append(LabResult(test: step.test, count: step.test == .atOnce ? step.together : nil, samples: samples, figures: [], failures: 0))
+            results.append(LabResult(test: step.test, count: step.test == .atOnce ? step.together : nil, samples: samples, figures: [], failures: 0,
+                                     name: step.name, label: step.label))
             if step.test == .cold, !warmSamples.isEmpty { results.append(LabResult(test: .warm, samples: warmSamples, figures: [], failures: 0)) }
+            // A saturation recipe stops once more at once no longer pays (figures from the samples so far, no power).
+            if let share = recipe.saturate {
+                let sofar = results.map { result -> LabResult in
+                    var result = result
+                    result.figures = LabMath.figures(result.test, result.samples)
+                    return result
+                }
+                if let sentence = BenchMath.saturated(sofar, share: share) {
+                    saturated = sentence
+                    let left = recipe.steps.drop { $0.slot != step.slot }.dropFirst().count
+                    progress?.total -= left * recipe.repeats
+                }
+            }
         }
 
         // The last power readings arrive a refresh (or, from another machine, a poll) after the last request.

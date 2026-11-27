@@ -1618,12 +1618,17 @@ pages.bench = {
         const going = progress ? `<div class="card finding s2"><div class="name">Running ${esc(progress.recipe)}: ${esc(progress.model)} on ${esc(progress.engine)}</div>
             <div class="small muted">${esc(progress.phase === "waiting" ? "Waiting for a quiet machine" : progress.step)} · ${progress.done} of ${progress.total}</div></div>` : "";
         const rows = (state.runs || []).map((run) => {
-            const write = benchFigure(run, "reply", "writeSpeed"), first = benchFigure(run, "short", "firstToken");
-            return `<a class="card" href="#/bench/${encodeURIComponent(run.id)}" data-figure="bench.runs:${esc(run.id)}">
+            const reply = (run.results || []).find((r) => r.test === "reply");
+            const write = benchFigure(run, "reply", "writeSpeed") || (reply && (reply.figures || []).find((f) => f.key === "writeSpeed"));
+            const first = benchFigure(run, "short", "firstToken");
+            const best = (run.results || []).flatMap((r) => (r.figures || []).filter((f) => f.key === "throughput").map((f) => ({ f, r })))
+                .sort((x, y) => y.f.median - x.f.median)[0];
+            return `<a class="card" href="#/bench/${encodeURIComponent(run.id)}" data-figure="lab.standardRuns">
                 <div class="row">${benchStamp(benchOfficial(run))}<span class="name grow ellipsis" style="margin-left:8px">${esc(run.model)}</span><span class="pill">${esc(when(run.started))}</span></div>
                 <div class="muted small">${esc([run.engine, run.recipe + " · " + run.recipeHash.slice(0, 4), run.stopped ? "Stopped part way" : "", run.note || ""].filter(Boolean).join(" · "))}</div>
                 <div class="figures">${first ? `<div class="figure"><div class="v" style="font-size:16px">${esc(benchValue(first.median, first.unit))}</div><div class="t">First token</div></div>` : ""}
-                  ${write ? `<div class="figure"><div class="v" style="font-size:16px">${esc(benchValue(write.median, write.unit))}</div><div class="t">Writing speed</div></div>` : ""}</div></a>`;
+                  ${write ? `<div class="figure"><div class="v" style="font-size:16px">${esc(benchValue(write.median, write.unit))}</div><div class="t">Writing speed</div></div>` : ""}
+                  ${run.recipe.startsWith("saturation-") && best ? `<div class="figure"><div class="v" style="font-size:16px">${esc(benchValue(best.f.median, best.f.unit))}</div><div class="t">Best, ${best.r.count || 2} at once</div></div>` : ""}</div></a>`;
         }).join("");
         return `<a class="back" href="#/mesh">‹ Mesh</a><h1>Standard Runs</h1>
             <p class="sub">The same recipe on any machine, so figures can be set side by side. Started in the app's Tuning Lab or with <code>tokenmeter bench run</code>.</p>
@@ -1654,7 +1659,7 @@ pages.bench = {
         const setup = ((run.fingerprint || {}).facts || []).map((f) => `<div class="row small"><span class="grow muted">${esc(f.title)}</span><span>${esc(f.value)}${f.grade === "stated" ? " (stated)" : ""}</span></div>`).join("");
         return `${back}<h1 class="row">${esc(run.model)}<span class="grow"></span>${shareButton("bench", { run: run.id }, "Export PNG")}</h1>
             <p class="sub">${benchStamp(detail.official)} ${esc([run.engine, run.recipe + " · " + run.recipeHash.slice(0, 4), when(run.started), signature].join(" · "))}</p>
-            ${why}${run.note ? `<p class="small">${esc(run.note)}</p>` : ""}
+            ${why}${run.saturated ? `<p class="small">${esc(run.saturated)}</p>` : ""}${run.note ? `<p class="small">${esc(run.note)}</p>` : ""}
             <div class="stack" style="margin-top:12px">${results}
               <div class="card"><div class="name">Held the same</div><div class="rows">${sizes}
                 <div class="small">Answers ${run.stop === "enforced" ? "held to their length by the engine" : "asked for; short ones left out"}</div></div></div>

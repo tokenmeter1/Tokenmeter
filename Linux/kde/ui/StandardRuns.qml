@@ -132,7 +132,16 @@ ColumnLayout {
     }
     function slotOf(result) { return result.test === "atOnce" ? "atOnce-" + (result.count || 2) : result.test }
     function headline(run) {
-        var write = figure(run, "reply", "writeSpeed"), first = figure(run, "short", "firstToken")
+        if (run.recipe.indexOf("saturation-") === 0) {
+            var best = null
+            ;(run.results || []).forEach(function (r) {
+                (r.figures || []).forEach(function (f) { if (f.key === "throughput" && (!best || f.median > best.f.median)) best = { f: f, r: r } })
+            })
+            return best ? value(best.f.median, "tok/s") + " at " + (best.r.count || 2) + " at once" : ""
+        }
+        var replies = (run.results || []).filter(function (r) { return r.test === "reply" })
+        var write = figure(run, "reply", "writeSpeed") || (replies.length ? (replies[0].figures || []).filter(function (f) { return f.key === "writeSpeed" })[0] || null : null)
+        var first = figure(run, "short", "firstToken")
         return (first ? value(first.median, "s") + " first token" : "") + (first && write ? " · " : "") + (write ? value(write.median, "tok/s") : "")
     }
     function official(run) {
@@ -418,6 +427,11 @@ ColumnLayout {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.7)
                     visible: section.saved !== ""
                     text: section.saved
+                }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                    visible: !!(rv.run && rv.run.saturated)
+                    text: rv.run && rv.run.saturated ? rv.run.saturated : ""
                 }
                 Repeater {
                     model: rv.d ? rv.d.unofficialBecause : []

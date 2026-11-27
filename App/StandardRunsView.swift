@@ -179,8 +179,13 @@ struct StandardRunsView: View {
     }
 
     static func headline(_ run: BenchRun) -> String {
-        [run.figure("short", "firstToken").map { LabView.value($0.median, "s") + " first token" },
-         run.figure("reply", "writeSpeed").map { LabView.value($0.median, "tok/s") }]
+        if run.recipe.hasPrefix("saturation-"), let best = run.headline {
+            let count = run.results.first { $0.figures.contains(best) }.map { $0.test == .atOnce ? " at \($0.together) at once" : "" } ?? ""
+            return LabView.value(best.median, best.unit) + count
+        }
+        let write = run.figure("reply", "writeSpeed") ?? run.results.first { $0.test == .reply }?.figures.first { $0.key == "writeSpeed" }
+        return [run.figure("short", "firstToken").map { LabView.value($0.median, "s") + " first token" },
+                write.map { LabView.value($0.median, "tok/s") }]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -228,6 +233,7 @@ struct StandardRunsView: View {
                 Button("Delete") { bench.remove(run.id); openID = nil }.buttonStyle(.borderless)
             }
             if !saved.isEmpty { Text(saved).font(.sized(.caption)).foregroundStyle(.secondary).textSelection(.enabled) }
+            if let saturated = run.saturated { Text(saturated).font(.sized(.callout)).fixedSize(horizontal: false, vertical: true) }
             ForEach(run.unofficialBecause, id: \.self) { reason in
                 Text("⚠ " + reason).font(.sized(.callout)).foregroundStyle(Tone.amber).fixedSize(horizontal: false, vertical: true)
             }
