@@ -364,6 +364,10 @@ body.gizmo-explaining #main [data-figure] { cursor: help; }
 .token-river { width: 100%; height: auto; display: block; margin-top: 10px; color: var(--ink); }
 .river-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; color: var(--muted); }
 .river-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+/* An alert's severity in the Insights page's alert log: an outlined word in its colour. */
+.sev { font-size: 10.5px; font-weight: 600; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.tone-info { color: var(--blue, #5aa9ff); }
+.alert-row { gap: 8px; }
 """##
 
     /// web/app.js
@@ -792,9 +796,39 @@ function insight(item, machine) {
       </div>`;
 }
 
+// One alert as the log keeps it: when, how loud (or the all clear), what, about which machine, and where it went.
+function alertRow(e) {
+    const tag = e.resolved ? "Clear" : e.severity === "critical" ? "Critical" : e.severity === "info" ? "Info" : "Warning";
+    const tone = { Critical: "bad", Warning: "warn", Info: "info", Clear: "good" }[tag];
+    const failed = (e.channels || []).some((c) => c.problem);
+    return `<div class="row small alert-row" title="${esc([e.title, e.body, e.outcomeText].filter(Boolean).join("\n"))}">
+        <span class="muted" style="white-space:nowrap">${esc(when(new Date(e.time * 1000)))}</span>
+        <span class="sev tone-${tone}">${tag}</span>
+        <span class="grow ellipsis">${esc(e.title)}${e.machine ? ` <span class="muted">(${esc(e.machine)})</span>` : ""}</span>
+        <span class="ellipsis ${failed ? "tone-bad" : "muted"}" style="max-width:45%">${esc(e.outcomeText)}</span></div>`;
+}
+
+// One target as `GET /targets` gives it: its sentence and state, the budget left, the burn, and what it says.
+function targetCard(t) {
+    const st = t.status || {};
+    const tag = { burningFast: ["Burning Fast", "bad"], burningSteadily: ["Burning", "warn"], usedUp: ["Budget Used Up", "warn"], ok: ["Within Budget", "good"],
+                  tooFew: ["Too Few Requests", "info"] }[st.state] || ["Not Judged Yet", "info"];
+    const left = Math.max(0, Math.min(1, st.budgetLeft || 0));
+    const fill = left > 0.5 ? "var(--green)" : left > 0 ? "var(--amber)" : "var(--red)";
+    const burn = (v) => num(v) ? (v >= 10 ? v.toFixed(0) : v.toFixed(1)) + "×" : "–";
+    const burns = num(st.burn1h) || num(st.burn6h) ? ` · burn ${burn(st.burn1h)} 1 h, ${burn(st.burn6h)} 6 h` : "";
+    return `<div class="card finding">
+        <div class="row"><span class="name grow">${esc(t.sentence)}</span><span class="sev tone-${tag[1]}">${tag[0]}</span></div>
+        <div class="muted small" style="margin-top:2px">${esc(t.scope)} · over ${t.days === 1 ? "1 day" : `${t.days} days`}</div>
+        <div class="meter" style="margin-top:8px"><i style="width:${(left * 100).toFixed(0)}%;background:${fill}"></i></div>
+        <div class="muted small" style="margin-top:4px">${(left * 100).toFixed(0)}% of budget left${burns}</div>
+        <div class="small" style="margin-top:6px">${esc(t.text)}</div>
+      </div>`;
+}
+
 pages.insights = {
-    paths: () => ["/insights"],
-    render([page]) {
+    paths: () => ["/insights", "/alerts/log?limit=12", "/targets"],
+    render([page, log, targets]) {
         if (!page) return loading();
         const open = (page.open || []).map((item) => insight(item, ""));
         for (const machine of page.fleet || []) for (const item of machine.open || []) open.push(insight(item, machine.name));
@@ -810,8 +844,11 @@ pages.insights = {
         const quiet = (page.notSharing || []).length ? `<p class="muted small">Not sharing their insights: ${esc(page.notSharing.join(", "))}.</p>` : "";
         return `<h1>Insights</h1><p class="sub">${esc(open.length ? `${open.length} ${open.length === 1 ? "needs" : "need"} attention` : "Nothing needs attention")}</p>
             <div class="stack" data-figure="insights.attention">${open.join("") || `<p class="empty">Every model is running as it normally does.</p>`}</div>
+            ${targets && (targets.targets || []).length ? `<h2 style="margin-top:26px">Targets</h2><div class="stack" data-figure="insights.targets">${targets.targets.map(targetCard).join("")}</div>` : ""}
             ${forecasts ? `<h2 style="margin-top:26px">Forecasts</h2><div class="stack" data-figure="insights.forecasts">${forecasts}</div>` : ""}
             ${recent ? `<h2 style="margin-top:26px">Recently</h2><div class="stack" data-figure="insights.history">${recent}</div>` : ""}
+            ${log && (log.entries || []).length ? `<h2 style="margin-top:26px">Alerts</h2><div class="card stack" data-figure="insights.alerts">${log.entries.map(alertRow).join("")}
+              <p class="muted small" style="margin:6px 0 0">${esc([log.sender ? `${log.sender} sends the mesh's alerts` : "", log.limit ? `at most ${log.limit.toLowerCase()}` : ""].filter(Boolean).join(", "))}.</p></div>` : ""}
             ${learning ? `<h2 style="margin-top:26px">Still learning what is normal</h2><div class="card stack" data-figure="insights.learning">${learning}</div>` : ""}
             ${quiet}`;
     },

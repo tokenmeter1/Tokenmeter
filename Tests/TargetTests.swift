@@ -120,6 +120,22 @@ extension Tests {
         let speeds = (0..<40).map { row(Double($0) * 1000, tps: 20 + Double($0)) }
         equal(TargetJudge.suggestion(.writeSpeed, server: "localhost:8080", model: "qwen", rows: speeds, now: now), 16, "p5 less 25% for a speed")
         equal(TargetJudge.suggestion(.firstToken, server: "localhost:8080", model: "qwen", rows: few, now: now), nil, "too few to suggest")
+        // MARK: Check Against Last Week.
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let day = utc.startOfDay(for: now).timeIntervalSince1970
+        // Three days of requests: two fine, one with a bad hour (10 of 30 slow at 14:00 two days ago).
+        var history = (0..<30).map { row(end - (day - 86_400 + 3600 + Double($0) * 60), ft: 1) }
+        history += (0..<30).map { row(end - (day - 2 * 86_400 + 14 * 3600 + Double($0) * 60), ft: $0 < 10 ? 5 : 1) }
+        history += (0..<10).map { row(end - (day + 60 + Double($0) * 10), ft: 1) }
+        let replay = TargetJudge.replay(target, rows: history.filter { $0.time <= end }, uptime: nil, now: now, calendar: utc)
+        equal(replay.days.count, 7, "a week of days")
+        equal(replay.days.compactMap(\.ok), [false, true, true], "one day missed, oldest first")
+        equal(replay.worstMissed, 10, "the worst hour's misses")
+        expect(replay.sentence.hasPrefix("Would have met it on 2 of 3 days with requests; missed most on "), "the sentence: \(replay.sentence)")
+        expect(replay.sentence.contains("14:00 (10 of 30 missed)"), "the worst hour")
+        equal(TargetJudge.replay(target, rows: [], uptime: nil, now: now, calendar: utc).sentence, "Nothing in the last 7 days to check it against.", "nothing")
+
         equal(TargetJudge.round(1234), 1200, "two figures")
         equal(TargetJudge.round(0.0456), 0.046, "small ones too")
     }

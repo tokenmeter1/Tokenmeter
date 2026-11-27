@@ -1,0 +1,43 @@
+{
+  "machine": "studio",
+  "targets": [
+    {
+      "id": "a1b2c3d4e5", "server": "localhost:8080", "model": "qwen3-coder-30b", "figure": "firstToken", "threshold": 2, "percent": 95, "days": 7,
+      "alert": true, "created": 1795400000,
+      "sentence": "First token under 2 s for 95% of requests", "scope": "qwen3-coder-30b on localhost:8080",
+      "status": {
+        "state": "burningSteadily", "judged": 412, "inScope": 430, "met": 384, "share": 0.932, "budgetLeft": 0.34,
+        "burn5m": 4.1, "burn30m": 3.6, "burn1h": 3.9, "burn6h": 3.2,
+        "misses": [
+          { "time": 1795640100, "value": 3.4, "model": "qwen3-coder-30b", "client": "Claude Code" },
+          { "time": 1795639800, "value": 2.7, "model": "qwen3-coder-30b", "client": "Pi" }
+        ]
+      },
+      "text": "93.2% under 2 s (judged on 412 of 430 requests; 18 were summed and left out). Burning 3.2× over 6 hours: at this pace the budget is spent in about a day."
+    },
+    {
+      "id": "f6g7h8i9j0", "server": "localhost:8080", "model": "qwen3-coder-30b", "figure": "writeSpeed", "threshold": 25, "percent": 90, "days": 7,
+      "alert": true, "created": 1795400000,
+      "sentence": "Writing at 25 tok/s or more for 90% of requests", "scope": "qwen3-coder-30b on localhost:8080",
+      "status": {
+        "state": "ok", "judged": 398, "inScope": 430, "met": 391, "share": 0.982, "budgetLeft": 0.82,
+        "burn5m": 0, "burn30m": 0.2, "burn1h": 0.3, "burn6h": 0.4, "misses": []
+      },
+      "text": "98.2% at 25 tok/s or more. Within budget: 82% of it left."
+    },
+    {
+      "id": "k1l2m3n4o5", "server": "localhost:11434", "figure": "up", "percent": 99.5, "days": 30,
+      "alert": false, "created": 1795000000,
+      "sentence": "Server answering 99.5% of the time", "scope": "every model on localhost:11434",
+      "status": {
+        "state": "ok", "judged": 0, "inScope": 0, "met": 0, "share": 0.999, "budgetLeft": 0.8,
+        "misses": [ { "time": 1795300000, "value": 9, "model": "" } ]
+      },
+      "text": "Answering 99.9% of the time over 30 days. Within budget: 80% of it left."
+    }
+  ],
+  "servers": [
+    { "server": "localhost:11434", "models": ["llama3.2:3b"] },
+    { "server": "localhost:8080", "models": ["qwen3-coder-30b"] }
+  ]
+}

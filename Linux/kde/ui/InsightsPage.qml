@@ -51,6 +51,37 @@ Flickable {
         return here.concat(others)
     }
     readonly property var visibilityReport: backend.visibility || ({})
+    // Targets (GET /targets): what the user declared good, and how each stands; what the Add Target form holds.
+    property var targetsAnswer: ({})
+    readonly property var targetRows: targetsAnswer.targets || []
+    readonly property int burningTargets: targetRows.filter(function (t) { return t.status && ["burningFast", "burningSteadily", "usedUp"].indexOf(t.status.state) >= 0 }).length
+    property string targetProblem: ""
+    property string targetCheck: ""
+    property string targetNormal: ""
+    readonly property var figures: [
+        { id: "firstToken", title: "Time to First Token", unit: "s", under: true, percent: 95 },
+        { id: "writeSpeed", title: "Writing Speed", unit: "tok/s", under: false, percent: 90 },
+        { id: "wholeRequest", title: "Whole Request", unit: "s", under: true, percent: 95 },
+        { id: "success", title: "Successful Requests", unit: "", under: false, percent: 99 },
+        { id: "up", title: "Server Answering", unit: "", under: false, percent: 99.5 }
+    ]
+    function loadTargets() { backend.get("/targets", function (answer) { if (answer) page.targetsAnswer = answer }) }
+    function changeTarget(change) {
+        backend.send("POST", "/targets", change, function (error, answer) {
+            page.targetProblem = error
+            if (answer) page.targetsAnswer = answer
+        })
+    }
+    function stateTag(state) {
+        return ({ burningFast: ["Burning Fast", tones.red], burningSteadily: ["Burning", tones.amber], usedUp: ["Budget Used Up", tones.amber],
+                  ok: ["Within Budget", tones.green], tooFew: ["Too Few to Judge", tones.grey], nothing: ["Nothing Yet", tones.grey] })[state] || ["Not Judged Yet", tones.grey]
+    }
+    Component.onCompleted: loadTargets()
+    Timer {
+        interval: 15000; repeat: true
+        running: page.visible && page.backend.running && page.tab === "targets"
+        onTriggered: page.loadTargets()
+    }
     function cellColor(state) {
         return state === "good" ? tones.green : state === "partial" ? tones.amber : state === "timed" || state === "switchable" ? tones.blue : tones.grey
     }
@@ -107,6 +138,7 @@ Flickable {
             Repeater {
                 model: [{ id: "overview", title: "Overview" }, { id: "anomalies", title: "Anomalies" + (page.open.length > 0 ? " · " + page.open.length : "") },
                         { id: "forecasts", title: "Forecasts" + (page.forecasts.length > 0 ? " · " + page.forecasts.length : "") },
+                        { id: "targets", title: "Targets" + (page.burningTargets > 0 ? " · " + page.burningTargets : "") },
                         { id: "history", title: "History" }, { id: "visibility", title: "Visibility" }]
                 Button {
                     text: modelData.title
@@ -114,7 +146,7 @@ Flickable {
                     checked: page.tab === modelData.id
                     objectName: "figure:insights." + modelData.id
                     flat: !checked
-                    onClicked: page.tab = modelData.id
+                    onClicked: { page.tab = modelData.id; if (modelData.id === "targets") page.loadTargets() }
                 }
             }
             Item { Layout.fillWidth: true }
@@ -311,6 +343,184 @@ Flickable {
             visible: page.tab === "forecasts" && (page.forecastReport.notForecast || []).length > 0
             Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
             text: "Not forecast: " + (page.forecastReport.notForecast || []).join("; ") + "."
+        }
+
+        // MARK: Targets: what the user says good is, its error budget and how fast it burns (App/Targets.swift).
+        Label {
+            visible: page.tab === "targets"
+            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
+            text: "Insights say what is unusual; a target says what is acceptable. Each is judged on requests that already happened, by the service of the machine that serves the model, and alerts when it burns its budget: Critical when fast (14× over the last hour), Warning when steady (3× over 6 hours) or used up."
+        }
+        Repeater {
+            model: page.tab === "targets" ? page.targetRows : []
+            Card {
+                id: targetCard
+                Layout.fillWidth: true
+                readonly property var status: modelData.status || ({})
+                readonly property var tag: page.stateTag(status.state)
+                ColumnLayout {
+                    width: parent.width
+                    spacing: 8
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Label { text: modelData.sentence; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                        Label {
+                            text: tag[0]; font.pixelSize: Look.px(11); font.bold: true; color: tag[1]
+                            leftPadding: 6; rightPadding: 6; topPadding: 1; bottomPadding: 1
+                            background: Rectangle { color: "transparent"; radius: 4; border.width: 1; border.color: parent.color }
+                        }
+                    }
+                    Label { text: modelData.scope + " · over " + modelData.days + " day" + (modelData.days === 1 ? "" : "s"); font.pixelSize: Look.px(12); opacity: Look.dim(0.7) }
+                    // The budget left: a bar that empties as misses spend it.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: status.budgetLeft !== undefined
+                        spacing: 10
+                        Rectangle {
+                            Layout.fillWidth: true; height: 8; radius: 4; color: Qt.rgba(1, 1, 1, 0.08)
+                            Rectangle {
+                                width: parent.width * Math.max(0, Math.min(1, status.budgetLeft || 0)); height: parent.height; radius: 4
+                                color: (status.budgetLeft || 0) > 0.5 ? page.tones.green : (status.budgetLeft || 0) > 0 ? page.tones.amber : page.tones.red
+                            }
+                        }
+                        Label { text: Math.max(0, Math.round((status.budgetLeft || 0) * 100)) + "% of budget left"; font.pixelSize: Look.px(12) }
+                        Label {
+                            visible: Format.has(status.burn1h) || Format.has(status.burn6h)
+                            text: "Burn " + Format.burn(status.burn1h) + " 1 h · " + Format.burn(status.burn6h) + " 6 h"
+                            font.pixelSize: Look.px(12); opacity: Look.dim(0.7)
+                            ToolTip.visible: burnHover.hovered; ToolTip.delay: 400
+                            ToolTip.text: "How fast the budget is spent: 1× spends it exactly by the window's end. 14× over an hour (and still over the last 5 minutes) is Critical; 3× over 6 hours (and the last 30 minutes) a Warning."
+                            HoverHandler { id: burnHover }
+                        }
+                    }
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); text: modelData.text }
+                    Repeater {
+                        model: status.misses || []
+                        Label {
+                            font.pixelSize: Look.px(11); opacity: Look.dim(0.7); font.family: "monospace"
+                            text: Qt.formatDateTime(new Date(modelData.time * 1000), "MMM d hh:mm") + "  "
+                                + (modelData.value === undefined ? "failed" : modelData.value.toFixed(targetCard.figureUnit === "min down" || modelData.value >= 10 ? 0 : 2) + " " + targetCard.figureUnit)
+                                + (modelData.model ? "  " + modelData.model : "") + (modelData.client ? "  " + modelData.client : "")
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Switch {
+                            text: "Alert"
+                            checked: modelData.alert !== false
+                            enabled: page.backend.connected
+                            onToggled: page.changeTarget({ action: "update", id: modelData.id, alert: checked })
+                        }
+                        Item { Layout.fillWidth: true }
+                        Button { text: "Remove"; flat: true; enabled: page.backend.connected; onClicked: page.changeTarget({ action: "remove", id: modelData.id }) }
+                    }
+                }
+                readonly property string figureUnit: modelData.figure === "up" ? "min down" : modelData.figure === "writeSpeed" ? "tok/s" : modelData.figure === "success" ? "" : "s"
+            }
+        }
+        Label {
+            visible: page.tab === "targets" && page.targetRows.length === 0
+            Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; opacity: Look.dim(0.6); topPadding: 8
+            text: "No targets yet. Add one below: Start From Normal fills in what the last week's requests suggest."
+        }
+        // Add Target: server, model, figure, value and share; Start From Normal and Check Against Last Week only read.
+        Card {
+            id: addTarget
+            Layout.fillWidth: true
+            visible: page.tab === "targets"
+            readonly property var servers: page.targetsAnswer.servers || []
+            readonly property var figure: page.figures[figureBox.currentIndex] || page.figures[0]
+            function input() {
+                var server = servers[serverBox.currentIndex] || {}
+                var change = { server: server.server || "", figure: figure.id, percent: parseFloat(percentField.text), days: [1, 7, 30][daysBox.currentIndex] }
+                if (figure.id !== "up" && modelBox.currentIndex > 0) change.model = modelBox.currentText
+                if (figure.unit !== "") change.threshold = parseFloat(valueField.text)
+                return change
+            }
+            ColumnLayout {
+                width: parent.width
+                spacing: 8
+                Label { text: "Add Target"; font.bold: true }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    ComboBox {
+                        id: serverBox
+                        Layout.fillWidth: true; Layout.preferredWidth: 1
+                        model: addTarget.servers.map(function (s) { return s.server })
+                    }
+                    ComboBox {
+                        id: modelBox
+                        Layout.fillWidth: true; Layout.preferredWidth: 1
+                        enabled: addTarget.figure.id !== "up"
+                        model: ["Every Model"].concat(((addTarget.servers[serverBox.currentIndex] || {}).models || []))
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    ComboBox {
+                        id: figureBox
+                        Layout.preferredWidth: 210
+                        model: page.figures.map(function (f) { return f.title })
+                        onActivated: { percentField.text = String(page.figures[currentIndex].percent); page.targetNormal = ""; page.targetCheck = "" }
+                    }
+                    Label { text: addTarget.figure.under ? "Under" : "At Least"; visible: addTarget.figure.unit !== "" }
+                    TextField { id: valueField; implicitWidth: 70; visible: addTarget.figure.unit !== ""; text: "2"; inputMethodHints: Qt.ImhFormattedNumbersOnly }
+                    Label { text: addTarget.figure.unit; visible: addTarget.figure.unit !== "" }
+                    Label { text: "For" }
+                    TextField { id: percentField; implicitWidth: 60; text: "95"; inputMethodHints: Qt.ImhFormattedNumbersOnly }
+                    Label { text: addTarget.figure.id === "up" ? "% of the Time, Over" : "% of Requests, Over" }
+                    ComboBox { id: daysBox; model: ["1 Day", "7 Days", "30 Days"]; currentIndex: 1 }
+                    Item { Layout.fillWidth: true }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Button {
+                        text: "Start From Normal"
+                        visible: addTarget.figure.unit !== ""
+                        enabled: page.backend.connected && serverBox.count > 0
+                        onClicked: {
+                            var change = addTarget.input()
+                            page.backend.get("/targets/normal?server=" + encodeURIComponent(change.server) + "&figure=" + change.figure
+                                             + (change.model ? "&model=" + encodeURIComponent(change.model) : ""), function (answer) {
+                                if (!answer) return
+                                if (answer.value !== null && answer.value !== undefined) valueField.text = String(answer.value)
+                                page.targetNormal = answer.why
+                            })
+                        }
+                    }
+                    Button {
+                        text: "Check Against Last Week"
+                        enabled: page.backend.connected && serverBox.count > 0
+                        onClicked: page.backend.send("POST", "/targets/check", addTarget.input(), function (error, answer) {
+                            page.targetCheck = error !== "" ? error : answer.sentence
+                        })
+                    }
+                    Item { Layout.fillWidth: true }
+                    Button {
+                        text: "Add Target"
+                        highlighted: true
+                        enabled: page.backend.connected && serverBox.count > 0
+                        onClicked: {
+                            var change = addTarget.input()
+                            change.action = "add"
+                            page.changeTarget(change)
+                            page.targetCheck = ""; page.targetNormal = ""
+                        }
+                    }
+                }
+                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.75); text: page.targetNormal; visible: text !== "" }
+                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); text: page.targetCheck; visible: text !== "" }
+                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); color: page.tones.red; text: page.targetProblem; visible: text !== "" }
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                    visible: serverBox.count === 0
+                    text: "No server has been seen on this machine yet. Targets are set on the machine that serves the model, from its own Tokenmeter or with tokenmeter targets on it."
+                }
+            }
         }
 
         // MARK: Visibility: how much of each engine Tokenmeter can see, and what would show more.

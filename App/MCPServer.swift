@@ -48,7 +48,7 @@ enum MCP {
                  required: ["event"], readOnly: false),
             tool("tool_stats", "Tools this week: success, p90, retries, tokens back.",
                  ["tool": ["type": "string", "description": "Part of a tool's name"]]),
-            tool("insights", "What Tokenmeter noticed: drifts from normal, forecasts and recent changes, with evidence.",
+            tool("insights", "What Tokenmeter noticed: drifts from normal, targets, forecasts, changes, with evidence.",
                  ["server": server]),
         ]
     }
@@ -207,10 +207,28 @@ enum MCP {
         case "insights":
             let report = InsightsReport.current(now: now)
             let changes = InsightStore.shared.changes.filter { now.timeIntervalSince($0.time) <= 86_400 }
-            return (insightsText(report, changes: changes, server: server, now: now), false)
+            // Targets with their budgets follow, when any are set.
+            let targets = TargetStore.shared.targets.isEmpty ? "" : "\n\nTargets:\n" + targetsText(server: server)
+            return (insightsText(report, changes: changes, server: server, now: now) + targets, false)
         default:
             return nil
         }
+    }
+
+    /// The targets here and how each stands, for an agent.
+    @MainActor static func targetsText(server: String) -> String {
+        let store = TargetStore.shared
+        let list = store.targets.filter { server.isEmpty || matches(server, ($0.model ?? "") + " " + $0.server) }
+        guard !list.isEmpty else {
+            return server.isEmpty ? "No targets are set on this machine. Set one with `tokenmeter targets add` or in Insights › Targets."
+                : "No target on this machine matches \(server)."
+        }
+        return list.map { target in
+            let status = store.statuses[target.id]
+            var line = "- \(target.sentence) (\(target.scope)): " + (status?.text(target) ?? "not judged yet.")
+            if let status, let burn = status.burn1h { line += " Burn 1h \(TargetSpell.burn(burn)), 6h \(TargetSpell.burn(status.burn6h))." }
+            return line
+        }.joined(separator: "\n")
     }
 
     /// Writes a task's start or end to the agent reports folder, as a reporter would (format 2). Works without

@@ -34,6 +34,19 @@ The short window means the alert clears soon after things recover, and the all c
 
 The alerts go wherever [your alerts go](Alerts.md): the desktop, ntfy, email, webhooks, Pushover, Gotify, within the rate limit and through the mesh's sender.
 
+## In the apps
+
+**Insights › Targets** (Mac and KDE, since 0.8.85) lists each target with its sentence, the budget left as a bar, the burn over the last hour and 6 hours, what it says ("93.2% under 2 s, judged on 412 of 430 requests"), the latest misses with their model and client, and switches to alert or remove it. The tab's count is the targets burning now.
+
+![Insights › Targets on KDE](../images/linux-targets.png)
+
+**Add Target** picks the server and model from what the request log has seen, the figure, its value and share, and the window. Two buttons help before adding, and neither changes anything:
+
+- **Start From Normal** fills in the value the last week's requests suggest: their slowest 5% plus 25% for a time, less 25% for a speed. With fewer than 20 requests that have their own figure it says there is no normal yet.
+- **Check Against Last Week** replays the target day by day over the last 7 days: "Would have met it on 5 of 6 days with requests; missed most on Tuesday 14:00 (10 of 30 missed)." A target that would have failed every day is too tight; one that never comes close may be too loose.
+
+The [web dashboard](Mesh.md#the-web-dashboard) shows the targets on its Insights page, read only. Ask an agent through [MCP](MCP-Server.md) and the `insights` tool's answer ends with the targets too.
+
 ## From the command line
 
 ```
