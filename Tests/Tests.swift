@@ -24,6 +24,7 @@ enum Tests {
 
     @MainActor static func main() {
         prometheus()
+        bench()
         intelGPU()
         mesh()
         viewers()
