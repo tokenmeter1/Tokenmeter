@@ -209,24 +209,82 @@ Item {
         spotted = null
         figures = []
         laser.clear()
-        if (!on) return
+        if (!on) { follow([]); return }
         note = null; line = ""
         avatar.reaction = Date.now()
         if (glossary === null) backend.get("/gizmo/glossary", function (got) { if (got) glossary = got })
         gather()
     }
-    // The page's figures, gathered once: a move then only checks these.
+    // The page's figures, gathered when Explain mode starts and again after the page scrolls (a list makes its rows
+    // as they come into view): a move then only checks these.
     property var figures: []
     function gather() {
-        var found = []
+        var found = [], scrollers = []
         function walk(item) {
             if (!item || !item.visible) return
             if ((item.objectName || "").indexOf("figure:") === 0 && item.width > 0) found.push(item)
+            if (scrolls(item)) scrollers.push(item)
             var kids = item.children || []
             for (var i = 0; i < kids.length; i++) walk(kids[i])
         }
         if (area && area.currentIndex !== undefined) walk(area.children[area.currentIndex])
         figures = found
+        follow(scrollers)
+    }
+    // A Flickable (a ListView or a ScrollView's inside too): what moves the figures under a still pointer.
+    function scrolls(item) {
+        return item.contentY !== undefined && item.contentX !== undefined && item.contentItem !== undefined && item.flicking !== undefined
+    }
+
+    // The page scrolled (wheel, drag or keys): the figures moved under the pointer though it didn't move, so he looks
+    // again where it is and the ring follows its figure. Checked once a tenth of a second at most while scrolling.
+    property var followed: []
+    function follow(list) {
+        for (var i = 0; i < followed.length; i++) {
+            var old = followed[i]
+            if (!old) continue
+            try { old.contentYChanged.disconnect(dock.scrolled); old.contentXChanged.disconnect(dock.scrolled) } catch (e) {}
+        }
+        for (var j = 0; j < list.length; j++) {
+            list[j].contentYChanged.connect(dock.scrolled)
+            list[j].contentXChanged.connect(dock.scrolled)
+        }
+        followed = list
+    }
+    // The flickables above a figure the laser is on, so it follows them while it shows outside Explain mode.
+    function followAbove(target) {
+        var list = []
+        for (var p = target ? target.parent : null; p; p = p.parent) if (scrolls(p)) list.push(p)
+        follow(list)
+    }
+    function scrolled() { if (!rescan.running) rescan.start() }
+    Timer {
+        id: rescan
+        interval: 100
+        onTriggered: {
+            if (dock.explaining) {
+                dock.gather()
+                // Another figure may be under the pointer now, or the same one somewhere else.
+                if (pointer.hovered) dock.look(pointer.point.position.x, pointer.point.position.y, true)
+                else { dock.spotted = null; dock.explained = null; laser.clear() }
+            } else if (laser.visible && laser.target) {
+                laser.show(laser.target, true)
+            }
+        }
+    }
+
+    // Whether a point of the page area (watcher's coordinates) falls inside `item`.
+    function holds(item, x, y) {
+        var at = item.mapFromItem(watcher, x, y)
+        return at.x >= 0 && at.y >= 0 && at.x <= item.width && at.y <= item.height
+    }
+    // Whether a point is where `item` can be seen: inside every flickable or clipping item above it, so a figure
+    // scrolled out of view (under a header, past the list's edge) isn't found where it no longer shows.
+    function seenAt(item, x, y) {
+        for (var p = item.parent; p && p !== area; p = p.parent) {
+            if ((p.clip || scrolls(p)) && !holds(p, x, y)) return false
+        }
+        return true
     }
     // The smallest figure under a point of the page area, so a tile wins over the card it sits in.
     function figureAt(x, y) {
@@ -234,8 +292,7 @@ Item {
         for (var i = 0; i < figures.length; i++) {
             var item = figures[i]
             if (!item || !item.visible || !item.parent) continue
-            var at = item.mapFromItem(watcher, x, y)
-            if (at.x < 0 || at.y < 0 || at.x > item.width || at.y > item.height) continue
+            if (!holds(item, x, y) || !seenAt(item, x, y)) continue
             var size = item.width * item.height
             if (best === null || size < bestSize) { best = item; bestSize = size }
         }
@@ -254,10 +311,11 @@ Item {
         for (var i = 0; i < notes.length; i++) if (notes[i].figure && notes[i].figure.split(":")[0] === base) said.push(notes[i].text)
         return said
     }
-    function look(x, y) {
+    // `moved`: the page scrolled, so the ring goes where the figure is now.
+    function look(x, y, moved) {
         if (!explaining) return
         var item = figureAt(x, y)
-        if (item === spotted) return
+        if (item === spotted) { if (moved && item) laser.show(item, true); return }
         spotted = item
         if (!item) { explained = null; laser.clear(); return }
         var id = item.objectName.slice("figure:".length)
@@ -388,16 +446,23 @@ Item {
         visible: false
         property rect spot: Qt.rect(0, 0, 0, 0)
         property point hand: Qt.point(0, 0)
-        function show(target) {
+        // The figure the ring is on, to follow it when the page scrolls.
+        property var target: null
+        // `again`: the page scrolled under it; the fade keeps its time.
+        function show(target, again) {
+            if (!target || !target.parent) { clear(); return }
+            laser.target = target
+            if (!dock.explaining) dock.followAbove(target)
             var corner = target.mapToItem(laser, 0, 0)
             spot = Qt.rect(corner.x - 4, corner.y - 4, target.width + 8, target.height + 8)
+            if (Qt.application.arguments.indexOf("--gizmo-point") >= 0) console.log("GIZMO-RING " + target.objectName + " " + Math.round(corner.y))
             var h = dock.mapToItem(laser, dock.width * 0.22, dock.height * 0.5)
             hand = Qt.point(h.x, h.y)
             visible = true
             beam.requestPaint()
-            if (dock.explaining || dock.touring) fade.stop(); else fade.restart()
+            if (dock.explaining || dock.touring) fade.stop(); else if (!again) fade.restart()
         }
-        function clear() { visible = false; fade.stop() }
+        function clear() { visible = false; target = null; fade.stop() }
         Timer { id: fade; interval: 6000; onTriggered: laser.visible = false }
         Rectangle {
             x: laser.spot.x; y: laser.spot.y; width: laser.spot.width; height: laser.spot.height

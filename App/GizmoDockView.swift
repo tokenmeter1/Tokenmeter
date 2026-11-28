@@ -42,7 +42,10 @@ extension View {
         coordinateSpace(name: GizmoDock.space)
             .onPreferenceChange(GizmoFigureFrames.self) { frames in
                 // A figure that isn't drawn (an empty card) has no size and can't be pointed at.
-                MainActor.assumeIsolated { GizmoDock.shared.frames = frames.filter { $0.value.width > 1 && $0.value.height > 1 } }
+                MainActor.assumeIsolated {
+                    GizmoDock.shared.frames = frames.filter { $0.value.width > 1 && $0.value.height > 1 }
+                    GizmoDock.shared.framesMoved()
+                }
             }
             .onContinuousHover(coordinateSpace: .named(GizmoDock.space)) { phase in
                 MainActor.assumeIsolated { GizmoDock.shared.hover(phase) }
@@ -117,6 +120,7 @@ final class GizmoDock: ObservableObject {
     private(set) var page = ""
     private var fade: Task<Void, Never>?
     private var lookAgain: Task<Void, Never>?
+    private var followAgain: Task<Void, Never>?
     private var lastPoint: CGPoint?
     private var told: Set<String> = []
     private var keys: Any?
@@ -367,6 +371,20 @@ final class GizmoDock: ObservableObject {
             }
         case .ended:
             lastPoint = nil
+        }
+    }
+
+    /// The page scrolled (wheel, trackpad or keys) or laid out again: the figures moved though the pointer didn't, and
+    /// no hover comes for a still pointer. So he looks again where the pointer is, and the ring, drawn from `frames`
+    /// (not published), is redrawn on its figure. Once a tenth of a second at most while the page moves.
+    func framesMoved() {
+        guard explaining || pointed != nil, followAgain == nil else { return }
+        followAgain = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            guard let self else { return }
+            self.followAgain = nil
+            if self.explaining, let point = self.lastPoint { self.look(at: point) }
+            self.objectWillChange.send()
         }
     }
 

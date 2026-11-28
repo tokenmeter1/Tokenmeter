@@ -70,6 +70,33 @@ if command -v xdotool >/dev/null 2>&1; then
     grep "GIZMO-EXPLAIN monitor\." "$log" | grep -vq unknown || { tail -20 "$log" >&2; fail "explain: nothing explained under the pointer"; }
     grep -q "GIZMO-EXPLAIN off" "$log" || fail "explain: Esc didn't end it"
     echo "explain: $(sed -n 's/.*GIZMO-EXPLAIN monitor\./monitor./p' "$log" | sort -u | tr '\n' ';')"
+
+    # The page scrolls under a still pointer: the ring follows the figure, and the one now under the pointer is
+    # explained (it used to stay where the figure had been).
+    log="$work/explain-scroll.log"
+    DISPLAY=:95 XDG_RUNTIME_DIR="$work" XDG_CONFIG_HOME="$work/config" QT_QUICK_CONTROLS_STYLE=RoomStyle QML_IMPORT_PATH="$kde/ui" \
+        QML_XHR_ALLOW_FILE_READ=1 timeout 20 "$qml" "$kde/app/main.qml" -- --mock "$kde/mock" --page usage --gizmo-point >"$log" 2>&1 &
+    pids="$pids $!"
+    sleep 6
+    window=$(DISPLAY=:95 xdotool search --onlyvisible --name . 2>/dev/null | tail -1)
+    [ -n "$window" ] || fail "explain scroll: no window"
+    DISPLAY=:95 xdotool windowfocus --sync "$window" 2>/dev/null || true
+    DISPLAY=:95 xdotool mousemove --window "$window" 500 400 key question
+    sleep 1
+    DISPLAY=:95 xdotool mousemove --window "$window" 505 405
+    sleep 1
+    before=$(sed -n 's/.*GIZMO-RING figure:usage.chart //p' "$log" | tail -1)
+    DISPLAY=:95 xdotool click 5
+    sleep 1
+    after=$(sed -n 's/.*GIZMO-RING figure:usage.chart //p' "$log" | tail -1)
+    [ -n "$before" ] || { tail -20 "$log" >&2; fail "explain scroll: the chart wasn't explained"; }
+    [ "$before" != "$after" ] || { tail -20 "$log" >&2; fail "explain scroll: the ring stayed put when the page scrolled"; }
+    DISPLAY=:95 xdotool click --repeat 40 5
+    sleep 1.5
+    DISPLAY=:95 xdotool mousemove --window "$window" 510 410
+    sleep 1
+    grep -q "GIZMO-EXPLAIN usage.spend" "$log" || { tail -20 "$log" >&2; fail "explain scroll: nothing explained at the bottom of the page"; }
+    echo "explain scroll: ring $before -> $after, then $(sed -n 's/.*GIZMO-EXPLAIN usage\./usage./p' "$log" | sort -u | tr '\n' ';')"
 else
     echo "explain: skipped (no xdotool)"
 fi
