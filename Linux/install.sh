@@ -62,7 +62,10 @@ if [ -x "$here/tokenmeter" ] && [ ! -d "$here/kde" ]; then service_only=yes; fi
 if [ -n "$uninstall" ]; then
   if have systemctl; then systemctl --user disable --now tokenmeter.service 2>/dev/null || true; fi
   pkill -f "tokenmeter-window --tray" 2>/dev/null || true
-  if have kpackagetool6; then kpackagetool6 -t Plasma/Applet -r "$applet" 2>/dev/null || true; fi
+  if have kpackagetool6; then
+    kpackagetool6 -t Plasma/Applet -r "$applet" 2>/dev/null || true
+    kpackagetool6 -t Plasma/Applet -r io.github.jacquesman.tokenmeter >/dev/null 2>&1 || true
+  fi
   rm -f "$bin/tokenmeter" "$bin/tokenmeter-app" "$bin/tokenmeter-window" "$config/systemd/user/tokenmeter.service" \
         "$share/applications/tokenmeter.desktop" "$share/icons/hicolor/scalable/apps/tokenmeter.svg" \
         "$config/autostart/tokenmeter-tray.desktop"
@@ -221,6 +224,17 @@ if have kpackagetool6; then
   cp -R "$here/kde/plasmoid/." "$package/"
   cp -R "$here/kde/ui" "$package/contents/ui/shared"
   if kpackagetool6 -t Plasma/Applet -u "$package" >/dev/null 2>&1 || kpackagetool6 -t Plasma/Applet -i "$package" >/dev/null 2>&1; then
+    # Builds before 0.8.96 installed the widget under the old repository's name, so its About box still pointed
+    # there. That copy is removed, and a tray or panel that showed it shows this one instead.
+    legacy=io.github.jacquesman.tokenmeter
+    if [ -d "$share/plasma/plasmoids/$legacy" ]; then
+      kpackagetool6 -t Plasma/Applet -r "$legacy" >/dev/null 2>&1 || rm -rf "$share/plasma/plasmoids/$legacy"
+      layout="$config/plasma-org.kde.plasma.desktop-appletsrc"
+      if [ -f "$layout" ] && grep -qF "$legacy" "$layout"; then
+        cp "$layout" "$layout.before-tokenmeter-0.8.96"
+        sed -i "s/io\.github\.jacquesman\.tokenmeter/$applet/g" "$layout"
+      fi
+    fi
     widget="The widget is installed: right-click the system tray › Configure System Tray › Entries, or add \"Tokenmeter\" to a panel. After an update, log out and in (or run: systemctl --user restart plasma-plasmashell)."
   else
     widget="The tray widget could not be installed with kpackagetool6."

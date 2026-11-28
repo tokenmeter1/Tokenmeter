@@ -102,6 +102,18 @@ if have kpackagetool6 && { [ -n "$updated" ] || [ ! -f "$state/widget" ]; }; the
     fi
 fi
 
+# Builds before 0.8.96 installed the widget under the old repository's name, so its About box still pointed there.
+# That copy is removed, and a tray or panel that showed it shows this one instead.
+legacy=io.github.jacquesman.tokenmeter
+if have kpackagetool6 && [ -d "$share/plasma/plasmoids/$legacy" ]; then
+    kpackagetool6 -t Plasma/Applet -r "$legacy" >/dev/null 2>&1 || rm -rf "$share/plasma/plasmoids/$legacy"
+    layout="$config/plasma-org.kde.plasma.desktop-appletsrc"
+    if [ -f "$layout" ] && grep -qF "$legacy" "$layout"; then
+        cp "$layout" "$layout.before-tokenmeter-0.8.96"
+        sed -i "s/io\.github\.jacquesman\.tokenmeter/$applet/g" "$layout"
+    fi
+fi
+
 echo "$version" > "$state/version"
 
 # The window opens straight after; give a service that just started a moment to answer.
