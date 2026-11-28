@@ -553,7 +553,7 @@ ColumnLayout {
                 Label {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(12); opacity: Look.dim(0.8)
                     text: rv.run ? (rv.run.sizes || []).map(function (s) {
-                        return s.asked.toLocaleString(Qt.locale("en_US"), "f", 0) + "-token prompt: the model counted " + s.counted.toLocaleString(Qt.locale("en_US"), "f", 0) + (s.fits ? " ✓" : " ⚠")
+                        return s.asked.toLocaleString(Qt.locale("en_US"), "f", 0) + "-token prompt: " + (s.counted == null ? "the engine didn't say how many it counted" : "the model counted " + s.counted.toLocaleString(Qt.locale("en_US"), "f", 0)) + (s.fits ? " ✓" : " ⚠")
                     }).join("\n") + "\nAnswers " + (rv.run.stop === "enforced" ? "held to their length by the engine" : "asked for; short ones left out")
                         + (Object.keys(rv.run.shortAnswers || {}).length > 0 ? " (" + Object.keys(rv.run.shortAnswers).map(function (k) { return rv.run.shortAnswers[k] + " left out of " + k }).join(", ") + ")" : "")
                         + (rv.run.overNetwork ? "\nTimes include the trip over the network" : "") : ""

@@ -1286,7 +1286,7 @@ pages.bench = {
             }).join("");
             return `<div class="card"><div class="name">${esc(result.title || result.test)}</div>${result.problem ? `<div class="small tone-warn">${esc(result.problem)}</div>` : ""}<div class="rows">${figures}</div></div>`;
         }).join("");
-        const sizes = (run.sizes || []).map((s) => `<div class="row small"><span class="grow">${s.asked.toLocaleString()}-token prompt</span><span>the model counted ${s.counted.toLocaleString()}${s.fits ? "" : " ⚠"}</span></div>`).join("");
+        const sizes = (run.sizes || []).map((s) => `<div class="row small"><span class="grow">${s.asked.toLocaleString()}-token prompt</span><span>${s.counted == null ? "the engine didn't say how many it counted" : "the model counted " + s.counted.toLocaleString()}${s.fits ? "" : " ⚠"}</span></div>`).join("");
         const gate = (run.gate || []).map((c) => `<div class="small ${c.ok ? "" : "tone-warn"}">${c.ok ? "✓" : "⚠"} ${esc(c.title)}${c.detail ? ": " + esc(c.detail) : ""}</div>`).join("");
         const setup = ((run.fingerprint || {}).facts || []).map((f) => `<div class="row small"><span class="grow muted">${esc(f.title)}</span><span>${esc(f.value)}${f.grade === "stated" ? " (stated)" : ""}</span></div>`).join("");
         return `${back}<h1 class="row">${esc(run.model)}<span class="grow"></span>${shareButton("bench", { run: run.id }, "Export PNG")}</h1>

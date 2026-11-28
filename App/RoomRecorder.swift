@@ -417,7 +417,7 @@ final class RoomRecorder: ObservableObject {
         guard rewrite || !borrowedPending.isEmpty else { return }
         borrowedSaved = now
         let url = Self.borrowedURL, old = Self.oldBorrowedURL
-        let write: () -> Void
+        let write: @Sendable () -> Void
         if rewrite {
             borrowedRewrite = false
             borrowedStale = false
