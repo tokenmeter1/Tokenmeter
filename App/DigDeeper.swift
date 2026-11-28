@@ -690,12 +690,12 @@ enum DigDeeper {
     /// times and counts at a time. Used under the lock, since the service tells sessions on several threads.
     private enum Formatters {
         static let lock = NSLock()
-        nonisolated(unsafe) static let clock: DateFormatter = {
+        static let clock: DateFormatter = {
             let formatter = DateFormatter()
             formatter.dateFormat = "HH:mm:ss"
             return formatter
         }()
-        nonisolated(unsafe) static let tokens: NumberFormatter = {
+        static let tokens: NumberFormatter = {
             let formatter = NumberFormatter()
             formatter.numberStyle = .decimal
             formatter.locale = Locale(identifier: "en_US")

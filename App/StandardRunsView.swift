@@ -312,7 +312,9 @@ struct StandardRunsView: View {
             }
             Text("Held the same").font(.sized(.callout).weight(.semibold)).padding(.top, 6)
             ForEach(run.sizes, id: \.asked) { size in
-                Text("\(size.asked.formatted())-token prompt: the model counted \(size.counted.formatted())" + (size.fits ? " ✓" : " ⚠"))
+                // `counted` is nil when the engine reports no prompt tokens (the Lab's guess was sent).
+                let counted: String = size.counted.map { "the model counted \($0.formatted())" } ?? "the engine didn't say how many it counted"
+                Text("\(size.asked.formatted())-token prompt: \(counted)" + (size.fits ? " ✓" : " ⚠"))
                     .font(.sized(.callout)).foregroundStyle(.secondary)
             }
             Text("Answers " + (run.stop == "enforced" ? "held to their length by the engine" : "asked for; short ones left out")

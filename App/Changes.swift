@@ -193,7 +193,7 @@ struct ChangeWatch: Codable, Equatable {
     /// Made once: a new DateFormatter takes about a millisecond, and receipts and the Doctor tell many times.
     /// Used under the lock, since sessions are told on several threads.
     private static let clockLock = NSLock()
-    nonisolated(unsafe) private static let clockFormat: DateFormatter = {
+    private static let clockFormat: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"
         return formatter
