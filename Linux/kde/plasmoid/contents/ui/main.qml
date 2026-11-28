@@ -13,6 +13,8 @@ import "shared"
 PlasmoidItem {
     id: root
 
+    // The reader, by a name the popup's own `backend` property doesn't hide.
+    readonly property alias reader: backend
     Backend {
         id: backend
         base: Plasmoid.configuration.serviceUrl || "http://127.0.0.1:7733"
@@ -101,7 +103,9 @@ PlasmoidItem {
         TrayPopup {
             id: popup
             anchors.fill: parent
-            backend: backend
+            // Not `backend: backend`: inside TrayPopup that name is its own (empty) property, not the reader above,
+            // so the popup read nothing and always said the service wasn't running.
+            backend: root.reader
             onOpenRequested: function (page) { root.openApp(page) }
         }
     }
