@@ -3,7 +3,7 @@
     "KPlugin": {
         "Id": "io.github.tokenmeter1.tokenmeter",
         "Name": "Tokenmeter",
-        "Description": "Tokens per second, GPU and memory of the local inference servers on this computer",
+        "Description": "Tokens per second, GPU and memory of the inference servers on this computer and the machines connected to it",
         "Icon": "tokenmeter",
         "Category": "System Information",
         "License": "Apache-2.0",
