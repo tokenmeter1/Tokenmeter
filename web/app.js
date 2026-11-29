@@ -2195,7 +2195,7 @@ function renderShare(note) {
 
 async function loadShare() {
     try {
-        // Cut to what it shows, so boxes left unticked leave no empty band at the bottom.
+        // Cut to what it shows, so boxes left unticked leave no empty band at the bottom or on the right.
         sharing.answer = Share.shrink(await get(shareQuery()));
         renderShare();
     } catch (error) {
