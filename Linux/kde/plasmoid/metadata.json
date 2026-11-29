@@ -3,11 +3,11 @@
     "KPlugin": {
         "Id": "io.github.tokenmeter1.tokenmeter",
         "Name": "Tokenmeter",
-        "Description": "Tokens per second, GPU and memory of the local inference servers on this computer",
+        "Description": "Tokens per second, GPU and memory of the inference servers on this computer and the machines connected to it",
         "Icon": "tokenmeter",
         "Category": "System Information",
         "License": "Apache-2.0",
-        "Version": "0.8.97",
+        "Version": "0.8.98",
         "Website": "https://github.com/tokenmeter1/Tokenmeter"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
