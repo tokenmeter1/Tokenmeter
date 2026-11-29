@@ -2569,7 +2569,7 @@ function renderShare(note) {
 
 async function loadShare() {
     try {
-        // Cut to what it shows, so boxes left unticked leave no empty band at the bottom.
+        // Cut to what it shows, so boxes left unticked leave no empty band at the bottom or on the right.
         sharing.answer = Share.shrink(await get(shareQuery()));
         renderShare();
     } catch (error) {
@@ -5292,42 +5292,76 @@ var font = "Inter, 'Noto Sans', sans-serif"
 function logical(card) { return { width: (card.width || 1600) / 2, height: (card.height || 900) / 2 } }
 
 // A context that measures text with `c` and draws nothing: shrink() lays a card out on it to see where it ends.
+// It keeps `right`, the furthest right anything would be drawn (text, boxes, lines), in layout points.
 function quiet(c) {
-    var q = { quiet: true }
+    var q = { quiet: true, right: 0 }
     q.measureText = function (t) { if (q.font) c.font = q.font; return c.measureText(t) }
     var stop = { addColorStop: function () {} }
     q.createRadialGradient = function () { return stop }
     q.createLinearGradient = function () { return stop }
     ;["save", "restore", "setTransform", "transform", "resetTransform", "reset", "translate", "scale", "rotate",
-      "beginPath", "closePath", "moveTo", "lineTo", "arcTo", "arc", "ellipse", "rect", "bezierCurveTo",
-      "quadraticCurveTo", "fill", "stroke", "clip", "fillRect", "strokeRect", "clearRect", "fillText", "strokeText",
-      "setLineDash", "drawImage"].forEach(function (name) { q[name] = function () {} })
+      "beginPath", "closePath", "fill", "stroke", "clip", "clearRect", "setLineDash", "drawImage"].forEach(function (name) { q[name] = function () {} })
+    function reach(x) { if (x > q.right) q.right = x }
+    q.moveTo = q.lineTo = function (x) { reach(x) }
+    q.arcTo = function (x1, y1, x2) { reach(x1); reach(x2) }
+    q.quadraticCurveTo = function (cx, cy, x) { reach(cx); reach(x) }
+    q.bezierCurveTo = function (c1x, c1y, c2x, c2y, x) { reach(c1x); reach(c2x); reach(x) }
+    q.arc = function (x, y, r) { reach(x + r) }
+    q.ellipse = function (x, y, rx) { reach(x + rx) }
+    q.rect = q.fillRect = q.strokeRect = function (x, y, w) { reach(x + w) }
+    q.fillText = q.strokeText = function (t, x) {
+        var w = q.measureText(t).width
+        reach(q.textAlign === "right" || q.textAlign === "end" ? x : q.textAlign === "center" ? x + w / 2 : x + w)
+    }
     return q
 }
 
 // The shortest a fitted card gets, in layout points: room for the title and a line or two.
 var shortest = 180
+// The narrowest a fitted card gets, in layout points.
+var narrowest = 360
+// Cards whose parts spread over whatever width they have: they keep their width.
+var spread = { room: true, topology: true, performance: true }
 
-// Shrinks `answer`'s card to what it shows, so fields left out leave no empty band at the bottom: the card is
-// laid out at the size it came at, and cut just below its lowest part. Changes `answer` in place and returns
-// it; `answer.layoutHeight` keeps the size it was laid out at, so painting it again draws the same. The Machine
-// Room fills whatever it has, so it keeps its size. `c` measures the text: any 2D context (the browser makes
-// its own when it's left out).
+// Shrinks `answer`'s card to what it shows, so fields left out leave no empty band at the bottom or on the
+// right: the card is laid out at the size it came at, and cut just below its lowest part and just right of its
+// rightmost one (never so narrow that the title or the footer's line would be cut). Changes `answer` in place
+// and returns it; `answer.layoutHeight` and `answer.layoutWidth` keep the size it was laid out at, so painting
+// it again draws the same. The Machine Room fills whatever it has, so it keeps its size. `c` measures the
+// text: any 2D context (the browser makes its own when it's left out).
 function shrink(answer, c) {
     var card = answer && answer.card
-    if (!card || answer.layoutHeight || card.kind === "room") return answer
+    if (!card || answer.layoutHeight || answer.layoutWidth || card.kind === "room") return answer
     if (!c && typeof document !== "undefined") c = document.createElement("canvas").getContext("2d")
     if (!c) return answer
-    var full = card.height || 900
+    var full = card.height || 900, fullW = card.width || 1600, pad = 22
     c.save()
-    var end = paint(quiet(c), answer, 1, 0)
+    var q = quiet(c)
+    var end = paint(q, answer, 1, 0)
+    // What the frame itself needs: the whole title, and the footer's line beside its legend.
+    f(c, 13, "bold")
+    var titleW = pad * 2 + 22 + c.measureText("Tokenmeter · " + card.title).width
+    f(c, 10.5)
+    var footW = pad * 2 + 12 + c.measureText(footerLine(card)).width
+    var marks = card.marks || []
+    for (var i = 0; i < marks.length; i++) footW += c.measureText(gradeWords[marks[i]] || marks[i]).width + 22
     c.restore()
     if (!(end > 0)) return answer
     // Below the lowest part, the same gap the frame leaves above the footer, then the footer itself.
     var height = Math.max(shortest, Math.ceil(end + 14 + footH + 22 * 0.6))
-    if (height * 2 >= full) return answer
-    answer.layoutHeight = full
-    card.height = height * 2
+    if (height * 2 < full) {
+        answer.layoutHeight = full
+        card.height = height * 2
+    }
+    // Right of the rightmost part, the same margin the frame leaves on the left.
+    if (!spread[card.kind] && q.right > 0) {
+        var width = Math.ceil(Math.max(narrowest, q.right + pad, titleW, footW))
+        // Not worth a cut of a few points.
+        if (width * 2 < fullW - 16) {
+            answer.layoutWidth = fullW
+            card.width = width * 2
+        }
+    }
     return answer
 }
 
@@ -5410,7 +5444,7 @@ function frame(c, card, W, H, pad) {
 
     c.fillStyle = "rgba(10,14,24,0.8)"; c.fillRect(0, H - footH, W, footH)
     c.fillStyle = C.line; c.fillRect(0, H - footH, W, 1)
-    var left = [card.footer, card.span !== card.footer ? card.span : "", card.date].filter(function (s) { return s }).join(" · ")
+    var left = footerLine(card)
     var legendW = 0, marks = card.marks || []
     f(c, 10.5)
     for (var i = 0; i < marks.length; i++) legendW += c.measureText(gradeWords[marks[i]] || marks[i]).width + 22
@@ -5425,6 +5459,11 @@ function frame(c, card, W, H, pad) {
         x -= 22
     }
     return { top: pad + 26, bottom: H - footH - pad * 0.6 }
+}
+
+// The footer's text on the left: what the card covers and the day.
+function footerLine(card) {
+    return [card.footer, card.span !== card.footer ? card.span : "", card.date].filter(function (s) { return s }).join(" · ")
 }
 
 // The frame's footer, in layout points.
@@ -5513,7 +5552,8 @@ function gizmo(c, answer, W, H, pad, area, clock) {
     else { size = Math.min((area.full - y) * 0.74, (W - pad * 2) * 0.5); gx = W / 2; gy = area.bottom - 12 }
     if (size < 40) return y - 16
     var end = Math.max(y - 16, (wide ? area.top : y) + size / 0.74)
-    if (c.quiet) return end
+    // Gizmo stands in its own column on a wide card, in the middle on a tall one.
+    if (c.quiet) { c.right = Math.max(c.right, wide ? W - pad : gx + size * 0.5); return end }
     var glow = c.createRadialGradient(gx, gy - size * 0.5, 0, gx, gy - size * 0.5, size * 0.75)
     glow.addColorStop(0, "rgba(150,117,255,0.22)"); glow.addColorStop(1, "rgba(150,117,255,0)")
     c.fillStyle = glow; c.fillRect(gx - size, gy - size * 1.3, size * 2, size * 1.4)
@@ -5727,8 +5767,8 @@ function performance(c, card, W, H, pad, area) {
 }
 
 // Paints `answer` ({ card, scene }) at `scale` (2 for the saved picture), `clock` moving the room's parts, and
-// returns where its lowest part ends, in layout points. A card shrink() made shorter is laid out at the size it came at
-// (`area.full` is the bottom there) and framed at the size it has now (`area.bottom`).
+// returns where its lowest part ends, in layout points. A card shrink() made smaller is laid out at the size it came at
+// (`area.full` is the bottom there) and framed at the size it has now (`area.bottom`, and its width).
 function paint(c, answer, scale, clock) {
     var card = answer && answer.card
     if (!card) return 0
@@ -5736,10 +5776,12 @@ function paint(c, answer, scale, clock) {
     c.save()
     c.setTransform(scale, 0, 0, scale, 0, 0)
     var area = frame(c, card, W, H, pad)
+    // Only the body counts for where the card ends, not the frame it is cut to.
+    if (c.quiet) c.right = 0
     // Wide or not goes by the size laid out at too: a wide card shrunk stays wide, a square one stays square.
-    var laidOut = Math.max(H, (answer.layoutHeight || 0) / 2)
+    var laidOut = Math.max(H, (answer.layoutHeight || 0) / 2), laidOutW = Math.max(W, (answer.layoutWidth || 0) / 2)
     area.full = laidOut - footH - pad * 0.6
-    var end = body(c, answer, card, W, laidOut, pad, area, clock)
+    var end = body(c, answer, card, laidOutW, laidOut, pad, area, clock)
     c.restore()
     return end
 }
@@ -5752,12 +5794,14 @@ function body(c, answer, card, W, H, pad, area, clock) {
 
     var wide = W > H * 1.2, y = area.top + 10, colW = wide ? (W - pad * 2) * 0.52 : W - pad * 2, rightX = pad + colW + 26
     var rightW = W - pad - rightX
-    if (card.subject) { text(c, card.subject, pad, y + 20, C.ink, 20, "bold", colW); y += 30 }
+    // Something in the right column on a wide card; without it the left column's text may run on across.
+    var sided = wide && (card.series || (card.panels || []).length || card.table)
+    if (card.subject) { text(c, card.subject, pad, y + 20, C.ink, 20, "bold", sided ? colW : W - pad * 2); y += 30 }
     y += chips(c, card.chips, pad, y, colW) + 12
     if (card.headline) {
         var hx = pad + valueWithMark(c, card.headline, pad, y + 54, 56)
         // With nothing in the right column the label may run on across it.
-        var labelEnd = wide && (card.series || (card.panels || []).length || card.table) ? pad + colW : W - pad
+        var labelEnd = sided ? pad + colW : W - pad
         text(c, " " + card.headline.label, hx, y + 54, C.muted, 15, "normal", labelEnd - hx)
         y += 70
     }
