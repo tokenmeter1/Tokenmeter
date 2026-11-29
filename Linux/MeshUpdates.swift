@@ -65,6 +65,10 @@ final class UpdateStore {
         var version: String
         var phase: String
         var problem: String
+        /// A later version it found for itself and hasn't installed; empty when none (or it runs a version that doesn't say).
+        var found = ""
+        /// When it said so.
+        var said = Date()
     }
 
     private static let skipKey = "updateSkip"
@@ -247,8 +251,14 @@ final class UpdateStore {
             let note = notes[member.id]
             // What it said itself is fresher than the list, which the members pass around.
             let version = me ? StatusReport.appVersion : (note.map { MacService.newer($0.version, than: member.version) ? $0.version : member.version } ?? member.version)
-            return Answer.Member(name: member.name, version: version, me: me, standing: Updates.standing(of: version, against: latest),
-                                 phase: me ? phase : (note?.phase ?? "idle"), problem: me ? problem : (note?.problem ?? ""))
+            if me {
+                // What this machine says is shown once, above the list; its row only says what it runs and does.
+                return Answer.Member(name: member.name, version: version, me: true, standing: Updates.standing(of: version, against: latest),
+                                     phase: phase, problem: "")
+            }
+            let shown = Self.shown(note, version: version, following: Date() < followUntil)
+            return Answer.Member(name: member.name, version: version, me: false, standing: Updates.standing(of: version, against: latest),
+                                 phase: shown.phase, problem: shown.problem)
         }
         // While the members install, they are asked how it goes.
         if Date() < followUntil, !looking, Date().timeIntervalSince(lastAsked) > 4 {
@@ -262,6 +272,18 @@ final class UpdateStore {
                       available: offer?.version ?? "", from: offer?.from ?? "", problem: problem, managed: Self.managed ?? "",
                       previous: Self.previousProgram != nil ? previous : "", folder: MeshInstall.updatesFolderText,
                       members: members.sorted { $0.me != $1.me ? $0.me : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending })
+    }
+
+    /// How a member's row reads from what it last said. "checking" that it said (or was told) long ago and never
+    /// followed up is over: a member that is told to look answers at once, then looks by itself.
+    nonisolated static func shown(_ note: Note?, version: String, following: Bool, now: Date = Date()) -> (phase: String, problem: String) {
+        guard let note else { return ("idle", "") }
+        var phase = note.phase
+        if phase == "checking", !following, now.timeIntervalSince(note.said) > 60 { phase = "idle" }
+        if phase == "idle", note.problem.isEmpty, !note.found.isEmpty, MacService.newer(note.found, than: version) {
+            return ("idle", "found \(note.found), not installed yet")
+        }
+        return (phase, note.problem)
     }
 
     /// One thing the window or the command asks: `{"check": true}`, `{"download": true}`, `{"install": "here"}`
@@ -338,12 +360,15 @@ final class UpdateStore {
         var running: String
         var phase: String
         var problem: String
+        /// A later version this machine found for itself and hasn't installed. Optional: earlier versions don't send it.
+        var found: String?
     }
 
     private var summed: [String: (changed: Date, sum: String)] = [:]
 
     private func handOver(platform: String) -> HandOver {
-        var answer = HandOver(version: "", sha256: "", running: StatusReport.appVersion, phase: phase, problem: problem)
+        var answer = HandOver(version: "", sha256: "", running: StatusReport.appVersion, phase: phase, problem: problem,
+                              found: offer.map { MacService.newer($0.version, than: StatusReport.appVersion) ? $0.version : "" } ?? "")
         if let package = Self.package(for: platform, without: refused) {
             let changed = ((try? FileManager.default.attributesOfItem(atPath: package.file.path))?[.modificationDate] as? Date) ?? .distantPast
             if summed[package.file.path]?.changed != changed { summed[package.file.path] = (changed, MeshInstall.checksum(package.file.path)) }
@@ -390,7 +415,7 @@ final class UpdateStore {
         let asked = request
         guard let (data, response) = try? await MeshFetch.data(for: asked, peer: key), (response as? HTTPURLResponse)?.statusCode == 200,
               let answer = try? JSONDecoder().decode(HandOver.self, from: data) else { return nil }
-        notes[member.id] = Note(version: answer.running, phase: answer.phase, problem: answer.problem)
+        notes[member.id] = Note(version: answer.running, phase: answer.phase, problem: answer.problem, found: answer.found ?? "")
         return answer
     }
 
@@ -903,7 +928,8 @@ final class UpdateStore {
     /// own package: here first, then wherever its settings say.
     private func tell(version: String, install: Bool) async {
         let mesh = MeshStore.shared
-        if install { followUntil = Date().addingTimeInterval(180) }
+        // How they take it is asked again while the window looks: a minute for a look, three for an install.
+        followUntil = Date().addingTimeInterval(install ? 180 : 60)
         for member in mesh.others {
             guard let key = mesh.state.keys[member.id], let url = url(key, "/mesh/update", []) else { continue }
             var request = URLRequest(url: url)
@@ -914,7 +940,7 @@ final class UpdateStore {
             let asked = request
             if let (data, response) = try? await MeshFetch.data(for: asked, peer: key, relay: false), (response as? HTTPURLResponse)?.statusCode == 200,
                let answer = try? JSONDecoder().decode(HandOver.self, from: data) {
-                notes[member.id] = Note(version: answer.running, phase: "checking", problem: "")
+                notes[member.id] = Note(version: answer.running, phase: "checking", problem: "", found: answer.found ?? "")
             } else {
                 // A member that reaches it passes it on.
                 notes[member.id] = Note(version: notes[member.id]?.version ?? member.version, phase: "idle",

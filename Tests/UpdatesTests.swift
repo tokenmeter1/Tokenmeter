@@ -124,6 +124,22 @@ extension Tests {
         expect(Updates.forOthers(current: "0.8.75", platform: "linux-x86_64", folder: "f", folderFiles: ["tokenmeter-service-0.8.75-linux-x86_64.tar.gz"],
                                  members: macs) == nil, "only this machine's own packages: nothing for the others")
 
+        #if os(Linux) || TOKENMETER_SERVICE
+        // J's Macs (0.8.89) were told to look by Check Now on jampc and stayed "checking" there forever.
+        let now = Date()
+        let told = UpdateStore.Note(version: "0.8.89", phase: "checking", problem: "", said: now.addingTimeInterval(-300))
+        equal(UpdateStore.shown(told, version: "0.8.89", following: false, now: now).phase, "idle", "a look told long ago is over")
+        equal(UpdateStore.shown(told, version: "0.8.89", following: true, now: now).phase, "checking", "while followed it stands as said")
+        let fresh = UpdateStore.Note(version: "0.8.89", phase: "checking", problem: "", said: now.addingTimeInterval(-10))
+        equal(UpdateStore.shown(fresh, version: "0.8.89", following: false, now: now).phase, "checking", "a look just told still shows")
+        let found = UpdateStore.Note(version: "0.8.89", phase: "idle", problem: "", found: "0.8.97", said: now)
+        equal(UpdateStore.shown(found, version: "0.8.89", following: false, now: now).problem, "found 0.8.97, not installed yet", "what it found says so")
+        let installing = UpdateStore.Note(version: "0.8.89", phase: "installing", problem: "", said: now.addingTimeInterval(-300))
+        equal(UpdateStore.shown(installing, version: "0.8.89", following: false, now: now).phase, "installing", "only a look runs out")
+        let earlier = try? JSONDecoder().decode(UpdateStore.HandOver.self, from: Data(#"{"version": "", "sha256": "", "running": "0.8.89", "phase": "idle", "problem": ""}"#.utf8))
+        expect(earlier != nil && earlier?.found == nil, "a member from before found still answers")
+        #endif
+
         let sync = try? JSONDecoder().decode(MeshSync.self, from: Data(#"{"members": [], "requests": [], "reach": {}}"#.utf8))
         expect(sync != nil && sync?.settings == nil, "the lists of a Tokenmeter from before updates still read")
     }
