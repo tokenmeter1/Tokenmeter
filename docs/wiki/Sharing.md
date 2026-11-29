@@ -13,7 +13,7 @@ A **Share** button opens the sheet with the picture as it will be posted, and be
 - the size: **Wide 16:9** (1600×900, for X, Bluesky and Mastodon), **Square** (1080×1080) or **Tall 4:5** (1080×1350, for Instagram)
 - the span of days, for cards that cover one (Speed, Usage, the cloud): All, This Month, Last 30 Days, Last 7 Days, Last 3 Days, Today
 - a box for each field on the card, with what it holds now. Untick one and it leaves the picture. Each kind of card remembers its boxes and the size, so the next machine card starts the way you left the last one
-- the card is only as tall as what it shows: untick tokens by day and the models, and the bottom of the card moves up to the last tile instead of leaving an empty band. The width stays the size's; the height is the size's at most, and the same in the PNG, GIF, video and page. The Machine Room card fills whatever it has, so it keeps its size
+- the card is only as big as what it shows: untick tokens by day and the models, and the bottom of the card moves up to the last tile instead of leaving an empty band; untick the chart on a wide Speed card, and its right edge moves in to the figures. The width and height are the size's at most, never so narrow that the title or the footer is cut, and the same in the PNG, GIF, video and page. The Machine Room, Topology and Performance cards spread over whatever they have, so they keep their width (and the Machine Room its height)
 - what never goes on a card, and the result of the leak check. A card that holds a private name can't be saved until the field that holds it is unticked
 
 Then:

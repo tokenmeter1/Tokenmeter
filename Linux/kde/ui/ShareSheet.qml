@@ -95,7 +95,7 @@ Popup {
         var ticket = ++asked
         backend.get(query(), function (got) {
             if (ticket !== sheet.asked) return
-            // Cut to what it shows, so boxes left unticked leave no empty band at the bottom; the picture's
+            // Cut to what it shows, so boxes left unticked leave no empty band at the bottom or on the right; the picture's
             // own canvas measures the text.
             sheet.answer = got && got.card ? ShareCard.shrink(got, full.getContext("2d")) : null
             sheet.note = sheet.answer ? "" : "This Tokenmeter can't make that card yet."
