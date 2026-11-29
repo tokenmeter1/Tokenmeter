@@ -19,10 +19,12 @@ PlasmoidItem {
         id: backend
         base: Plasmoid.configuration.serviceUrl || "http://127.0.0.1:7733"
         detailed: false
+        // Every connected machine's servers too, added up with this one's (see Backend.meshServers).
+        readsMachines: true
         // Folded, the widget is a gauge and a number: it tells the service nobody is looking, and asks less often
         // while no server is up.
         watching: root.expanded
-        interval: root.expanded || backend.online.length > 0 ? 2000 : 6000
+        interval: root.expanded || backend.meshOnline.length > 0 ? 2000 : 6000
     }
 
     // What Insights noticed, read every half minute: the widget isn't detailed, so the backend doesn't ask by itself.
@@ -33,8 +35,9 @@ PlasmoidItem {
 
     toolTipMainText: "Tokenmeter"
     toolTipSubText: (!backend.connected ? "The Tokenmeter service isn't running"
-        : backend.online.length === 0 ? "No server running"
-        : backend.totalThroughput.toFixed(1) + " tok/s · " + backend.online.length + (backend.online.length === 1 ? " server online" : " servers online"))
+        : backend.meshOnline.length === 0 ? "No server running"
+        : backend.meshThroughput.toFixed(1) + " tok/s · " + backend.meshOnline.length + (backend.meshOnline.length === 1 ? " server online" : " servers online")
+          + (backend.meshMachines.length > 0 ? " on " + (backend.meshMachines.length + 1) + " machines" : ""))
         + (root.headline ? "\n" + root.headline : "")
 
     // Runs a command: the way a widget starts the app.
@@ -60,21 +63,32 @@ PlasmoidItem {
 
     compactRepresentation: MouseArea {
         id: compact
-        readonly property bool roomForSpeed: Plasmoid.configuration.showSpeed && backend.online.length > 0
-            && width >= height + speed.implicitWidth + Kirigami.Units.smallSpacing
-        Layout.minimumWidth: height + (Plasmoid.configuration.showSpeed && backend.online.length > 0 ? speed.implicitWidth + Kirigami.Units.smallSpacing : 0)
+        // In the system tray the tray gives the widget an icon-sized cell (larger only when it scales its icons to
+        // fit), so the dial fills it. On a panel the widget gets the whole thickness: there the dial is drawn at the
+        // size the tray draws its icons, not as tall as the panel (it was, and looked huge next to the tray).
+        readonly property bool inTray: !!Plasmoid.containment && ["org.kde.plasma.systemtray", "org.kde.plasma.private.systemtray"].indexOf(Plasmoid.containment.pluginName) >= 0
+        readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        readonly property int thickness: vertical ? width : height
+        readonly property int glyphSize: inTray ? Math.min(width, height)
+            : Math.min(thickness, Kirigami.Units.iconSizes.smallMedium)
+        readonly property bool wantsSpeed: !inTray && !vertical && Plasmoid.configuration.showSpeed && backend.meshOnline.length > 0
+        readonly property bool roomForSpeed: wantsSpeed && width >= glyphSize + speed.implicitWidth + Kirigami.Units.smallSpacing
+        Layout.minimumWidth: vertical ? -1 : glyphSize + (wantsSpeed ? speed.implicitWidth + Kirigami.Units.smallSpacing : 0)
+        Layout.preferredWidth: Layout.minimumWidth
+        Layout.minimumHeight: vertical ? glyphSize : -1
         acceptedButtons: Qt.LeftButton
         onClicked: root.expanded = !root.expanded
 
         Gauge {
             id: glyph
-            width: Math.min(compact.height, compact.width); height: width
+            width: compact.glyphSize; height: width
+            // Placed by x, not by swapping a left anchor for a centre one: for a moment the swap held both, which
+            // stretched the dial to the whole widget's width, and it stayed that big (the huge icon on a panel).
+            x: compact.roomForSpeed ? 0 : Math.round((compact.width - width) / 2)
             anchors.verticalCenter: parent.verticalCenter
-            anchors.left: compact.roomForSpeed ? parent.left : undefined
-            anchors.horizontalCenter: compact.roomForSpeed ? undefined : parent.horizontalCenter
             ink: Kirigami.Theme.textColor
-            level: backend.level
-            active: backend.online.length > 0
+            level: backend.meshLevel
+            active: backend.meshOnline.length > 0
         }
         PlasmaComponents.Label {
             id: speed
@@ -82,7 +96,7 @@ PlasmoidItem {
             anchors.left: glyph.right
             anchors.leftMargin: Kirigami.Units.smallSpacing
             anchors.verticalCenter: parent.verticalCenter
-            text: backend.totalThroughput.toFixed(0) + " tok/s"
+            text: backend.meshThroughput.toFixed(0) + " tok/s"
             font.features: { "tnum": 1 }
         }
     }

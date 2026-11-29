@@ -453,7 +453,7 @@ The arrangement is kept on the machine it was made on (the Mac app's preferences
 
 A gauge whose needle rises while a model runs, with the total tokens per second beside it if you switch that on in Settings. Click it for each server with its model, engine, port, a speed chart and a button that copies its API URL, then Gizmo's latest line and today's missions.
 
-On Linux, Tokenmeter's icon in the notification area shows the gauge, with each server's speed, Insights' headline and today's tokens in its menu, and opens the window on a click. The Plasma widget shows the full panel in the tray or a panel. See [Install on Linux](Install-Linux.md#after-installing).
+On Linux, Tokenmeter's icon in the notification area shows the gauge, with each server's speed, Insights' headline and today's tokens in its menu, and opens the window on a click. The Plasma widget shows the full panel in the tray or a panel. With connected machines it adds them all up: the speed, a row per machine (GPU, free memory, speed), every machine's models with the same model on several machines as one row, and today's tokens. On a panel its dial is drawn at the size of the tray icons, not as tall as the panel. See [Install on Linux](Install-Linux.md#after-installing).
 
 ## Engines
 

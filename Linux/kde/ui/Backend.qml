@@ -392,6 +392,101 @@ QtObject {
         return list
     }
 
+    // The whole mesh at once, for the tray widget: this computer's servers and every connected machine's, the
+    // speed and today's tokens added up, and the models with the same name on several machines as one row.
+    // The widget isn't `detailed`, so it reads the machines itself (`readsMachines`); the app's pages already do.
+    property bool readsMachines: false
+    property Timer machinesTimer: Timer {
+        interval: backend.watching ? 5000 : 15000
+        running: backend.running && backend.readsMachines && !backend.detailed && backend.connected
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: backend.refreshMachines()
+    }
+    // This computer's own name, as the other machines list it ("fedora"), not its chip.
+    readonly property string machineName: snapshot && snapshot.host ? snapshot.host : "This computer"
+    // The connected machines that answer, each { address, name, report }.
+    readonly property var meshMachines: machines.filter(function (m) { return m.online === true && m.report }).map(function (m) {
+        return { address: m.address, name: m.report.host || m.address, report: m.report }
+    })
+    // Every server, each { key, server, machine ("" here), machineName, address (where clients reach it) }.
+    readonly property var meshServers: servers.map(function (s) {
+        return { key: s.id, server: s, machine: "", machineName: machineName, address: s.host || "127.0.0.1" }
+    }).concat(remoteCards.map(function (c) {
+        return { key: c.key, server: c.server, machine: c.address, machineName: c.machineName, address: reachable(c.server.host, c.address) }
+    }))
+    readonly property var meshOnline: meshServers.filter(function (e) { return e.server.status === "online" })
+    readonly property real meshThroughput: {
+        var total = 0
+        for (var i = 0; i < meshServers.length; i++) total += meshServers[i].server.generationTPS || 0
+        return total
+    }
+    // Today on every machine, each counting only its own requests.
+    readonly property var meshToday: {
+        var sum = { requests: today.requests || 0, tokens: todayTokens }
+        for (var i = 0; i < meshMachines.length; i++) {
+            var t = meshMachines[i].report.today || {}
+            sum.requests += t.requests || 0
+            sum.tokens += (t.prompt || 0) + (t.output || 0)
+        }
+        return sum
+    }
+    // One row per model, the same model on several machines (or servers) together: { model, servers (the
+    // meshServers entries, online first), online, throughput, active, written }.
+    readonly property var meshModels: {
+        var rows = [], byName = {}
+        for (var i = 0; i < meshServers.length; i++) {
+            var entry = meshServers[i], s = entry.server
+            var name = s.model && s.model !== "No model loaded" ? s.model : ""
+            var key = name === "" ? "\u0000" + entry.key : name.toLowerCase()
+            var row = byName[key]
+            if (!row) { row = byName[key] = { model: name, servers: [], online: 0, throughput: 0, active: 0, written: null }; rows.push(row) }
+            row.servers.push(entry)
+            if (s.status === "online") row.online++
+            row.throughput += s.generationTPS || 0
+            row.active += s.activeRequests || 0
+            if (s.tokensGenerated !== undefined && s.tokensGenerated !== null) row.written = (row.written || 0) + s.tokensGenerated
+        }
+        for (var j = 0; j < rows.length; j++) rows[j].servers.sort(function (a, b) { return (b.server.status === "online") - (a.server.status === "online") })
+        // Serving models first, the busiest on top; then the rest as they came.
+        return rows.map(function (r, index) { return { row: r, index: index } }).sort(function (a, b) {
+            var x = a.row.online > 0 && a.row.model !== "", y = b.row.online > 0 && b.row.model !== ""
+            if (x !== y) return x ? -1 : 1
+            if (a.row.throughput !== b.row.throughput) return b.row.throughput - a.row.throughput
+            return a.index - b.index
+        }).map(function (e) { return e.row })
+    }
+    // A server on another machine's loopback is reached at that machine's address.
+    function reachable(host, machineAddress) {
+        var h = String(host || "")
+        if (h !== "" && h !== "localhost" && h !== "::1" && h !== "[::1]" && h.indexOf("127.") !== 0 && h !== "0.0.0.0") return h
+        var address = String(machineAddress || "")
+        if (address.charAt(0) === "[") return address.slice(1, address.indexOf("]"))
+        return address.split(":").length === 2 ? address.split(":")[0] : address
+    }
+    // The combined speed over the last five minutes, { t, v }, sampled here at every report: the widget's chart
+    // line for the whole mesh, and what the gauge's needle reads against (the status history covers this
+    // computer only). Only kept while connected machines answer.
+    property var meshSamples: []
+    function sampleMesh() {
+        if (!readsMachines) return
+        var now = Date.now() / 1000
+        meshSamples = meshSamples.filter(function (p) { return now - p.t < 300 && p.t <= now })
+            .concat(meshMachines.length > 0 ? [{ t: now, v: meshThroughput }] : [])
+    }
+    onSnapshotChanged: sampleMesh()
+    onMachinesChanged: sampleMesh()
+    readonly property real meshLevel: {
+        var peak = 0
+        for (var i = 0; i < meshSamples.length; i++) peak = Math.max(peak, meshSamples[i].v)
+        for (var j = 0; j < history.length; j++) {
+            var total = 0
+            for (var id in history[j].throughput) total += history[j].throughput[id]
+            peak = Math.max(peak, total)
+        }
+        return peak > 0 ? Math.min(1, meshThroughput / peak) : 0
+    }
+
     function refreshUsage() { get("/usage?machine=" + encodeURIComponent(machineScope), function (answer) { backend.usage = answer }) }
 
     function refreshEngines() {

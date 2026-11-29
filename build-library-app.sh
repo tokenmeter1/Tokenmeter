@@ -5,7 +5,7 @@
 set -euo pipefail
 project_dir=${0:A:h}
 app="$project_dir/Tokenmeter.app"
-version=${APP_VERSION:-0.8.98}
+version=${APP_VERSION:-0.8.99}
 build=${APP_BUILD:-1}
 
 # SwiftUI's @State is a compiler macro in the macOS 26 SDK. The Command Line Tools ship that SDK without
