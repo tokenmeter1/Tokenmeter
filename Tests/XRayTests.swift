@@ -89,6 +89,19 @@ extension Tests {
         equal(list.sessions.count, 4, "every session in the day")
         equal(list.sessions.first?.source, "quiet", "the latest burst first")
         equal(list.hint, nil, "no hint when an agent reports")
+        // The first column says when each started, and the rows are in that order: one that began a day ago and
+        // ran until now stays below the ones of today.
+        if var long = list.sessions.first, var early = list.sessions.first, var late = list.sessions.first {
+            long.id = "long"; long.start = t0.addingTimeInterval(-86_400); long.end = t0.addingTimeInterval(7200)
+            early.id = "early"; early.start = t0; early.end = t0.addingTimeInterval(600)
+            late.id = "late"; late.start = t0.addingTimeInterval(3600); late.end = t0.addingTimeInterval(4000)
+            equal(XRay.list(sessions: [early, long, late], days: 2).sessions.map(\.id), ["late", "early", "long"],
+                  "the list is by when a session started, not by when it was last busy")
+            var twin = early
+            twin.id = "a twin"
+            equal(XRay.list(sessions: [early, twin], days: 2).sessions.map(\.id), XRay.list(sessions: [twin, early], days: 2).sessions.map(\.id),
+                  "two that started together keep their places")
+        }
         let quietOnly = XRay.list(replies: [], rows: rows, days: 1, now: t0.addingTimeInterval(7300))
         expect(quietOnly.hint?.contains("Agents page") == true, "suggests an agent reporter")
         equal(XRay.quietBreak([]), 300, "at least five minutes of quiet")
