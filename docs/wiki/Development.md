@@ -86,6 +86,21 @@ scripts/test.sh      # builds the parsers and rules with the checks in Tests/ an
 
 CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds the Linux download and Flatpak, and runs the service against a stand-in llama.cpp server (`Linux/tests/fake_llama.py`). `Linux/tests/gpu.sh` checks the GPU readings against made-up computers (including a DGX Spark's GB10, whose memory is shared), and `Linux/tests/fake_spark_engines.py` stands in for SGLang and TensorRT-LLM. `Linux/tests/machines.sh` checks sharing the endpoint and watching another machine, with a second service standing in for it; it runs by hand against a service on port 7733 too. `Linux/tests/history-store.sh` starts a service on a month of history as versions before 0.9.0 kept it and checks the move into the database, the same answers after a restart, and that a later version's database is refused. `Linux/tests/idle-frames.sh` opens the KDE app's pages with sample data on a display of its own (Xvfb) and fails when a page that stands still keeps drawing frames. `Linux/tests/history-line.sh` fills two weeks of agent reports and fails when `/status` waits a second while the Sessions answers are worked out (since 0.8.102 they are worked out on a line of their own, `HistoryWork`, from what the main line hands over; anything they must ask the main line goes through `HistoryWork.onMain`). `Linux/tests/idle-budget.sh` runs a service with nothing to watch for a minute and fails when it goes over its budget of processor time, wake-ups, open files or memory, so a leak fails there before a release.
 
+### Arm (aarch64) packages on an x86_64 PC
+
+`scripts/package-linux-arm64.sh` builds `Tokenmeter-<version>-linux-aarch64.tar.gz` and the aarch64 service package (for a DGX Spark or another Arm machine) on an ordinary x86_64 Linux PC. It runs `scripts/package-linux.sh` in Swift's arm64 Docker image, which QEMU's user-mode emulation runs on the PC: no virtual machine to set up, but 5 to 10 times slower than on Arm (most of an hour the first time; the build is kept in `.build-arm64/`, so later runs compile only what changed). The files land in `dist/` beside the x86_64 ones, where `scripts/release.sh` finds them.
+
+It needs Docker and QEMU's arm64 emulation, and says which is missing. On Arch Linux, once:
+
+```sh
+sudo pacman -S --needed docker qemu-user-static qemu-user-static-binfmt
+sudo systemctl restart systemd-binfmt
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"    # then log out and in
+scripts/package-linux-arm64.sh --check    # checks Docker and QEMU, builds nothing
+scripts/package-linux-arm64.sh            # or --service-only for just the service package
+```
+
 ## Releases
 
 The version is set in `scripts/package.sh`, `scripts/package-linux.sh`, `scripts/package-service.sh` and `scripts/package-flatpak.sh`, or by `APP_VERSION` when you run them.
@@ -95,6 +110,7 @@ The version is set in `scripts/package.sh`, `scripts/package-linux.sh`, `scripts
 ```sh
 scripts/package.sh            # on a Mac: the DMG and the Mac service package
 scripts/package-linux.sh      # on Linux: the tarball and the Linux service package
+scripts/package-linux-arm64.sh  # on an x86_64 Linux PC: the same two for Arm (aarch64, DGX Spark), under QEMU
 scripts/package-flatpak.sh    # on Linux: the Flatpak
 ```
 

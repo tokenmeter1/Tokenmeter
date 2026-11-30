@@ -14,6 +14,8 @@ cd Tokenmeter-*-linux-aarch64
 ./install.sh --service-only
 ```
 
+To make that file yourself on an x86_64 Linux PC (no Arm machine needed), run `scripts/package-linux-arm64.sh` in a clone: it builds under QEMU in Docker (see [Development](Development.md#arm-aarch64-packages-on-an-x86_64-pc)).
+
 Or from a clone, which needs the [Swift toolchain](https://www.swift.org/install/linux) for Ubuntu 24.04 on aarch64:
 
 ```sh
