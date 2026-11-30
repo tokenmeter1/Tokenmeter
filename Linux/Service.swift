@@ -486,8 +486,9 @@ func raiseOpenFileLimit() {
 }
 #endif
 
-/// Just enough HTTP for the status endpoint, on plain sockets (the Mac app uses Network.framework): reads one
-/// request (with its body, up to 1 MB), answers, and closes.
+/// Just enough HTTP for the status endpoint, on plain sockets (the Mac app uses Network.framework): reads a
+/// request (with its body, up to 1 MB), answers it compressed where the reader takes that, and reads the next one
+/// on the same connection where the reader keeps it open.
 final class LocalServer: @unchecked Sendable {
     static let bodyLimit = 1_048_576
     /// Set on every request to "local" or "remote" by where the connection came from; a client can't set it.
@@ -525,60 +526,135 @@ final class LocalServer: @unchecked Sendable {
         stopListening = nil
     }
 
-    private func serve(_ client: Int32, local: Bool, peer: String) async {
-        defer { SocketCalls.close(client) }
-        SocketCalls.timeouts(client, receive: 5, send: 5)
+    /// How long an open connection may stand without a question before it is closed.
+    static let idleSeconds = 20.0
+    /// How many connections may stand open without a question; past that an answer closes its connection.
+    static let idleMost = 64
+    /// How many questions one connection is answered before it is closed.
+    static let questionsMost = 1000
+    private let idle = Locked(0)
+    private let idleQueue = DispatchQueue(label: "tokenmeter.status.idle")
 
-        var buffer = Data()
+    /// Answers the questions of one connection, one after the other. A reader that speaks HTTP/1.1 and doesn't
+    /// say close keeps its connection for the next question (before 0.9.4 every answer closed it, so a page that
+    /// asks every two seconds opened a connection every two seconds). Between questions the connection waits
+    /// with the system (`park`), not on a line of the service's own.
+    private func serve(_ client: Int32, local: Bool, peer: String, buffer: Data = Data(), answered: Int = 0) async {
+        SocketCalls.timeouts(client, receive: 5, send: 5)
+        var buffer = buffer, answered = answered
         var chunk = [UInt8](repeating: 0, count: 65_536)
         let separator = Data("\r\n\r\n".utf8)
-        var request: LocalRequest?
-        while request == nil {
-            if let end = buffer.range(of: separator) {
-                let head = String(decoding: buffer[..<end.lowerBound], as: UTF8.self)
-                let lines = head.components(separatedBy: "\r\n")
-                var headers: [String: String] = [:]
-                for line in lines.dropFirst() {
-                    guard let colon = line.firstIndex(of: ":") else { continue }
-                    headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+        while true {
+            var request: LocalRequest?
+            var version = "HTTP/1.0"
+            while request == nil {
+                if let end = buffer.range(of: separator) {
+                    let head = String(decoding: buffer[..<end.lowerBound], as: UTF8.self)
+                    let lines = head.components(separatedBy: "\r\n")
+                    var headers: [String: String] = [:]
+                    for line in lines.dropFirst() {
+                        guard let colon = line.firstIndex(of: ":") else { continue }
+                        headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                    }
+                    headers[Self.peerHeader] = LocalRequest.peer(loopback: local, headers: headers)
+                    headers[MeshLogic.peerAddressHeader] = peer
+                    let length = Int(headers["content-length"] ?? "") ?? 0
+                    guard length >= 0, length <= Self.bodyLimit else { return close(client, after: .text("Too large.\n", code: 413)) }
+                    let body = buffer[end.upperBound...]
+                    if body.count >= length {
+                        let parts = (lines.first ?? "").split(separator: " ")
+                        guard parts.count >= 2 else { return close(client, after: .text("Bad request\n", code: 400)) }
+                        let target = String(parts[1])
+                        let question = target.firstIndex(of: "?")
+                        if parts.count >= 3 { version = String(parts[2]) }
+                        request = LocalRequest(method: String(parts[0]), path: question.map { String(target[..<$0]) } ?? target,
+                                               query: question.map { String(target[target.index(after: $0)...]) } ?? "",
+                                               headers: headers, body: Data(body.prefix(length)))
+                        // What came after this question is the start of the reader's next one.
+                        buffer = Data(body.dropFirst(length))
+                        break
+                    }
+                } else if buffer.count > 65_536 {
+                    return SocketCalls.close(client)
                 }
-                headers[Self.peerHeader] = LocalRequest.peer(loopback: local, headers: headers)
-                headers[MeshLogic.peerAddressHeader] = peer
-                let length = Int(headers["content-length"] ?? "") ?? 0
-                guard length <= Self.bodyLimit else { return send(client, .text("Too large.\n", code: 413)) }
-                let body = buffer[end.upperBound...]
-                if body.count >= length {
-                    let parts = (lines.first ?? "").split(separator: " ")
-                    guard parts.count >= 2 else { return send(client, .text("Bad request\n", code: 400)) }
-                    let target = String(parts[1])
-                    let question = target.firstIndex(of: "?")
-                    request = LocalRequest(method: String(parts[0]), path: question.map { String(target[..<$0]) } ?? target,
-                                           query: question.map { String(target[target.index(after: $0)...]) } ?? "",
-                                           headers: headers, body: Data(body.prefix(length)))
-                    break
-                }
-            } else if buffer.count > 65_536 {
-                return
+                let capacity = chunk.count
+                let count = chunk.withUnsafeMutableBytes { SocketCalls.receive(client, $0.baseAddress!, capacity) }
+                if count <= 0 { return SocketCalls.close(client) }
+                buffer.append(chunk, count: count)
             }
-            let capacity = chunk.count
-            let count = chunk.withUnsafeMutableBytes { SocketCalls.receive(client, $0.baseAddress!, capacity) }
-            if count <= 0 { return }
-            buffer.append(chunk, count: count)
+            guard var request else { return SocketCalls.close(client) }
+            // HEAD is the GET without its body: the routes answer it as the GET.
+            let bodiless = request.method.uppercased() == "HEAD"
+            if bodiless {
+                request = LocalRequest(method: "GET", path: request.path, query: request.query, headers: request.headers, body: Data())
+            }
+            let response = AnswerWire.finish(await handler(request), for: request)
+            answered += 1
+            let open = Self.keepsOpen && answered < Self.questionsMost
+                && AnswerWire.staysOpen(version: version, connection: request.headers["connection"])
+                && idle.with { $0 } < Self.idleMost
+            guard send(client, response, open: open, bodiless: bodiless), open else { return SocketCalls.close(client) }
+            // The next question is already here, or the connection waits for it.
+            if buffer.isEmpty { return park(client, local: local, peer: peer, answered: answered) }
         }
-        guard let request else { return }
-        send(client, await handler(request))
     }
 
-    private func send(_ client: Int32, _ response: LocalResponse) {
-        var data = Data(response.head.utf8)
-        data.append(response.body)
-        data.withUnsafeBytes { bytes in
+    #if os(Windows)
+    static let keepsOpen = false
+    private func park(_ client: Int32, local: Bool, peer: String, answered: Int) { SocketCalls.close(client) }
+    #else
+    static let keepsOpen = true
+
+    /// Leaves an open connection with the system until its reader asks again (then it is served again) or
+    /// `idleSeconds` pass or the reader goes away (then it is closed).
+    private func park(_ client: Int32, local: Bool, peer: String, answered: Int) {
+        idle.with { $0 += 1 }
+        let source = DispatchSource.makeReadSource(fileDescriptor: client, queue: idleQueue)
+        // Only touched on `idleQueue`.
+        final class Wait: @unchecked Sendable { var settled = false, asked = false }
+        let wait = Wait()
+        source.setEventHandler {
+            guard !wait.settled else { return }
+            wait.settled = true
+            wait.asked = true
+            source.cancel()
+        }
+        // The socket is let go of here, once the system no longer watches it for this source.
+        source.setCancelHandler { [self] in
+            idle.with { $0 -= 1 }
+            if wait.asked {
+                Task.detached { await self.serve(client, local: local, peer: peer, answered: answered) }
+            } else {
+                SocketCalls.close(client)
+            }
+        }
+        idleQueue.asyncAfter(deadline: .now() + Self.idleSeconds) {
+            guard !wait.settled else { return }
+            wait.settled = true
+            source.cancel()
+        }
+        source.resume()
+    }
+    #endif
+
+    private func close(_ client: Int32, after response: LocalResponse) {
+        _ = send(client, response, open: false)
+        SocketCalls.close(client)
+    }
+
+    /// Writes the answer; false when the reader has gone.
+    @discardableResult
+    private func send(_ client: Int32, _ response: LocalResponse, open: Bool, bodiless: Bool = false) -> Bool {
+        var data = Data(response.head(open: open).utf8)
+        if !bodiless { data.append(response.body) }
+        return data.withUnsafeBytes { bytes in
             var sent = 0
             while sent < bytes.count {
                 let count = SocketCalls.send(client, bytes.baseAddress! + sent, bytes.count - sent)
-                if count <= 0 { break }
+                if count <= 0 { return false }
                 sent += count
             }
+            return true
         }
     }
 }
