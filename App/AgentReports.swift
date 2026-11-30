@@ -377,6 +377,12 @@ final class AgentReportStore: ObservableObject {
             let age = now.timeIntervalSince(report.time)
             ElsewhereStore.shared.note(report)
             AgentLiveStore.shared.note(report, now: now)
+            // A task that ended has nothing on the way: a request it began without a reply (omp starts one as a task
+            // settles) would otherwise show the agent waiting on that server for ten minutes.
+            if report.event == .taskEnd, !report.session.isEmpty {
+                waiting.removeAll { $0.agent == report.agent && $0.session == report.session && $0.machine == report.machine
+                    && $0.time <= report.time }
+            }
             switch report.event {
             case .hello:
                 continue
