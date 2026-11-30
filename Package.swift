@@ -17,7 +17,7 @@ let sources = [
     "App/PortCheck.swift",
     "App/AgentHistory.swift",
     "App/HistoryWork.swift",
-    "App/Database.swift", "App/HistoryTables.swift", "App/HistoryMove.swift", "App/SessionShelf.swift", "App/PerformanceTally.swift",
+    "App/Database.swift", "App/HistoryTables.swift", "App/HistoryMove.swift", "App/SessionShelf.swift", "App/PerformanceTally.swift", "App/Storage.swift",
     "App/AgentInstaller.swift",
     "App/AgentReporterSources.swift",
     "App/AgentReports.swift",
@@ -188,6 +188,8 @@ let sqliteTargets: [Target] = [
             .define("SQLITE_DEFAULT_MEMSTATUS", to: "0"),
             .define("SQLITE_OMIT_DEPRECATED"),
             .define("SQLITE_OMIT_SHARED_CACHE"),
+            // The size of each table, for Settings' Storage card.
+            .define("SQLITE_ENABLE_DBSTAT_VTAB"),
         ]
     )
 ]

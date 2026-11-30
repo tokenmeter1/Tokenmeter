@@ -134,7 +134,7 @@ Every timing says how it was obtained: **Measured** (the engine reported it for 
 
 Each logged request keeps its queue, load, prompt and reply times and how each was obtained. When the Engine Proxy or a coding agent sees the same request an engine logged, their timings are joined to that row, and on a server no engine logs they become rows of their own. Through the Engine Proxy, llama.cpp's and Ollama's own prompt, reply and load times are read too.
 
-The machine's state is kept a point a minute (memory pressure, swap, heat, throttling, power and other programs' processor use) so a slow request can be set against it. **Keep Machine History** in Settings sets how long: 14 days unless changed, from 1 to 90 (14 days take a few megabytes). Finished requests are kept for 90 days.
+The machine's state is kept a point a minute (memory pressure, swap, heat, throttling, power and other programs' processor use) so a slow request can be set against it. Settings › General › **Storage** sets how long: 14 days unless changed, from 1 to 90 (14 days take a few megabytes). Finished requests are kept for 90 days unless you change that there too.
 
 ## Usage
 
@@ -473,7 +473,7 @@ Settings has six sections, the same on the Mac (buttons across the top) and on L
 
 | Section | What's there |
 |---|---|
-| General | Open at login (Mac), Show Welcome, speed in the menu bar (Mac), text size and contrast, how long to keep machine history, and [updates](Mesh.md#updating-the-machines) for the whole mesh |
+| General | Open at login (Mac), Show Welcome, speed in the menu bar (Mac), text size and contrast, **Storage** (what Tokenmeter keeps on disk, see below), and [updates](Mesh.md#updating-the-machines) for the whole mesh |
 | Alerts | The [alerts](Alerts.md) Tokenmeter notifies about, and the ntfy topic that takes them to your phone (On Your Phone) |
 | Network | The [status endpoint](Status-Endpoint.md) and keeping this machine to itself. Other machines and what they may read are on the [Mesh page](Mesh.md) |
 | Proxies | The [Engine Proxy](Proxy-Mode.md) in front of an inference server and, since 0.8.7, the [MCP Proxy](MCP-Proxy.md) in front of a coding agent's MCP server, and opening either to Docker, VMs and other machines |
@@ -481,6 +481,8 @@ Settings has six sections, the same on the Mac (buttons across the top) and on L
 | About | Version, project link, and Tokenmeter's own footprint: its share of a processor core, memory, open files against the limit, and the slowest engine refresh of the last five minutes. If its open files or memory keep climbing, or it stays busy with nothing to do, Insights says so |
 
 **Text** sets the text size, Small, Default or Large, on every page but the Machine Room's drawings, and **Higher Contrast** draws the quieter second lines brighter. Even without it, second lines are never drawn fainter than 4.5:1 against the navy (WCAG AA). On Linux the window keeps this itself, in `~/.config/tokenmeter-kde.conf`.
+
+**Storage** (since 0.9.1) lists what Tokenmeter keeps on disk, kind by kind, with its size and how long it is kept: requests, agent reports, the sessions already told, machine history, the Machine Room recording, usage by day and everything else. Three of them can be changed: requests are kept 90 days (7 to 365), agent reports 30 (7 to 90) and machine history 14 (1 to 90); with fewer days, what is older is deleted within the hour (at once with `tokenmeter storage keep`) and more days later don't bring it back; at most 150,000 requests are kept whatever the days. **Export** writes the requests (CSV or JSON, a line a request) or the agent reports (CSV) to your Downloads folder: figures only, never the text of a prompt or an answer. **Copy the History to a Folder** makes a folder there to take to another machine; see [Moving the history to another machine](Troubleshooting.md#moving-the-history-to-another-machine). The same from a terminal: `tokenmeter storage`, `tokenmeter storage keep requests 180`, `tokenmeter storage export requests csv`, `tokenmeter storage copy`.
 
 An empty page says what would fill it and has a button that goes there: Performance and Dig Deeper offer **Set Up an Engine Proxy** and **Connect an Agent** (which time requests one by one for engines that report totals only), Sessions **Connect an Agent**, the Monitor **Add an Engine** and **Add Another Machine**. A button goes once what it leads to is done.
 

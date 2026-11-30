@@ -16,7 +16,7 @@ import FoundationNetworking
 ///
 /// `--host <name>` asks another machine's Tokenmeter and `--port <n>` another port.
 enum CommandLineTool {
-    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "alerts", "targets", "spend", "bench", "tools", "mcp-wrap", "version", "--version", "help", "--help", "-h"]
+    static let commands = ["status", "tps", "metrics", "mcp", "mesh", "join", "update", "alerts", "targets", "spend", "bench", "storage", "tools", "mcp-wrap", "version", "--version", "help", "--help", "-h"]
 
     /// Whether these arguments are a command rather than a normal launch of the app.
     static func handles(_ arguments: [String]) -> Bool {
@@ -66,6 +66,12 @@ enum CommandLineTool {
       spend name <key> <name>              name a key ("key 3f9a2c1b" is the CI bot); an empty name forgets it
       spend cap <key> <dollars>            warn at 80% and 100% of a key's dollars a day (0 removes it)
       spend rules [--factor 2|3|5] [--floor 1] [--new-key 5] [--alert on|off]
+      storage                what is kept on disk: each kind's size and days, and the files set aside
+      storage keep <requests|replies> <days>      how long requests (7 to 365) or agent reports (7 to 90) are kept; older ones go at once
+      storage export <requests|replies> [csv|json]   write them to a file in Downloads
+      storage copy           copy the whole history into a folder in Downloads, for another machine
+      storage take <folder>  put a copied history in place of this machine's (stop the service first)
+      storage remove-old     delete the files set aside when the history moved into the database
       bench                  the standard runs kept here (stamped or Unofficial) and the servers a run can go against
       bench run [--server <id or name>] [--recipe core-v2] [--anyway] [--note <text>]
                              a standard run: waits for a quiet machine (--anyway starts now, Unofficial), then follows it
@@ -88,7 +94,7 @@ enum CommandLineTool {
         var words: [String] = []
         while index < arguments.count {
             switch arguments[index] {
-            case let word where (command == "mesh" || command == "join" || command == "update" || command == "alerts" || command == "targets" || command == "spend" || command == "bench") && !word.hasPrefix("--"): words.append(word)
+            case let word where (command == "mesh" || command == "join" || command == "update" || command == "alerts" || command == "targets" || command == "spend" || command == "bench" || command == "storage") && !word.hasPrefix("--"): words.append(word)
             case "--anyway" where command == "bench": words.append("--anyway")
             case "--all" where command == "update": words.append("--all")
             // `alerts add …` takes its own options, each with a value (--server smtp.example.com).
@@ -113,6 +119,7 @@ enum CommandLineTool {
         if command == "targets" { return targets(words, host: host, port: port, json: json) }
         if command == "spend" { return spend(words, host: host, port: port, json: json) }
         if command == "bench" { return bench(words, host: host, port: port, json: json) }
+        if command == "storage" { return storage(words, host: host, port: port, json: json) }
         if command == "tools" {
             let (code, data) = send(host: host, port: port, path: "/tools", body: nil)
             guard let data, code != 0 else { return fail("No answer from Tokenmeter at \(host):\(port). Is its service running?") }
@@ -1211,6 +1218,119 @@ enum CommandLineTool {
         }.resume()
         done.wait()
         return result.value
+    }
+
+    // MARK: Storage
+
+    static func megabytes(_ bytes: Int) -> String {
+        bytes >= 1_000_000_000 ? String(format: "%.1f GB", Double(bytes) / 1e9)
+            : bytes >= 1_000_000 ? String(format: "%.1f MB", Double(bytes) / 1e6) : String(format: "%.0f KB", max(Double(bytes) / 1e3, bytes > 0 ? 1 : 0))
+    }
+
+    /// `GET /storage` in words: a line a kind, then the data folder, what is set aside and the last export.
+    static func storageText(_ answer: [String: Any]) -> String {
+        var lines: [String] = []
+        for kind in answer["kinds"] as? [[String: Any]] ?? [] {
+            let title = (kind["title"] as? String ?? "").padding(toLength: 24, withPad: " ", startingAt: 0)
+            let size = ((kind["bytes"] as? Int).map(megabytes) ?? "").padding(toLength: 10, withPad: " ", startingAt: 0)
+            let days = (kind["days"] as? Int).map { "kept \($0) days" } ?? "kept"
+            lines.append("\(title)\(size)\(days.padding(toLength: 16, withPad: " ", startingAt: 0))\(kind["holds"] as? String ?? "")")
+        }
+        if let problem = answer["problem"] as? String, !problem.isEmpty { lines.append("The history database couldn't be opened: \(problem)") }
+        if let folder = answer["folder"] as? String { lines.append("All of it: \(megabytes(answer["bytes"] as? Int ?? 0)) in \(folder)") }
+        if let aside = answer["aside"] as? [String: Any], let files = aside["files"] as? [String], !files.isEmpty {
+            lines.append("Set aside when the history moved into the database: \(megabytes(aside["bytes"] as? Int ?? 0)) (\(files.joined(separator: ", "))). Delete them with: tokenmeter storage remove-old")
+        }
+        for (file, why) in (answer["unread"] as? [String: String] ?? [:]).sorted(by: { $0.key < $1.key }) {
+            lines.append("\(file) couldn't be moved into the database: \(why)")
+        }
+        if answer["reading"] as? Bool == true { lines.append("The saved history is still being read.") }
+        if let export = answer["export"] as? [String: Any] { lines.append(exportText(export)) }
+        return lines.joined(separator: "\n")
+    }
+
+    static func exportText(_ export: [String: Any]) -> String {
+        let path = export["path"] as? String ?? ""
+        if let problem = export["problem"] as? String { return "The export to \(path) failed: \(problem)" }
+        guard export["done"] as? Bool == true else { return "Writing \(path) …" }
+        let rows = export["rows"] as? Int ?? 0, bytes = megabytes(export["bytes"] as? Int ?? 0)
+        return export["kind"] as? String == "everything" ? "The history is copied to \(path) (\(rows) files, \(bytes))."
+            : "\(rows) rows written to \(path) (\(bytes))."
+    }
+
+    private static func storage(_ words: [String], host: String, port: Int, json: Bool) -> Int32 {
+        // The one thing done here and not by the service, which must be stopped for it.
+        if words.first == "take" {
+            guard words.count == 2 else { return fail("Say which folder: tokenmeter storage take <folder made by tokenmeter storage copy>") }
+            guard WorkLock.take() else {
+                return fail("Tokenmeter's service is running (\(WorkLock.holder ?? "another process")). Stop it first, take the history, then start it again.")
+            }
+            do {
+                print(try StorageExport.take(from: URL(fileURLWithPath: (words[1] as NSString).expandingTildeInPath)))
+                return 0
+            } catch Database.Problem.failed(let why) {
+                return fail(why)
+            } catch {
+                return fail("\(error.localizedDescription)")
+            }
+        }
+        func ask(_ body: [String: Any]?) -> (answer: [String: Any]?, raw: Data?, problem: String?) {
+            let (code, data) = send(host: host, port: port, path: "/storage", body: body.flatMap { try? JSONSerialization.data(withJSONObject: $0) }, timeout: 30)
+            guard let data, code != 0 else { return (nil, nil, "No answer from Tokenmeter at \(host):\(port). Is its service running?") }
+            guard code == 200 else {
+                return (nil, nil, code == 404 ? "The Tokenmeter at \(host):\(port) is from before 0.9.0, which keeps no history database."
+                                             : String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any], data, nil)
+        }
+        var body: [String: Any]?
+        var exporting = false
+        switch words.first {
+        case nil: break
+        case "keep":
+            guard words.count == 3, let length = HistoryLength(rawValue: words[1]), let days = Int(words[2]) else {
+                return fail("Say what and for how long: tokenmeter storage keep requests <7 to 365>, or keep replies <7 to 90>.")
+            }
+            body = ["keep": [length.rawValue: days], "now": true]
+        case "export":
+            guard (2...3).contains(words.count), ["requests", "replies"].contains(words[1]), words.count == 2 || StorageExport.formats.contains(words[2]) else {
+                return fail("Say what: tokenmeter storage export requests|replies [csv|json].")
+            }
+            body = ["export": ["kind": words[1], "format": words.count == 3 ? words[2] : "csv"]]
+            exporting = true
+        case "copy":
+            guard words.count == 1 else { return fail("tokenmeter storage copy takes nothing more.") }
+            body = ["export": ["kind": "everything"]]
+            exporting = true
+        case "remove-old":
+            guard words.count == 1 else { return fail("tokenmeter storage remove-old takes nothing more.") }
+            body = ["remove": Database.backupFolder]
+        default:
+            return fail("tokenmeter storage takes keep, export, copy, take or remove-old.")
+        }
+        var result = ask(body)
+        if exporting {
+            // The service writes the file beside its other work; this waits for it.
+            for _ in 0..<1200 {
+                guard result.problem == nil, let export = result.answer?["export"] as? [String: Any], export["done"] as? Bool != true else { break }
+                Thread.sleep(forTimeInterval: 0.25)
+                result = ask(nil)
+            }
+        }
+        if let problem = result.problem { return fail(problem) }
+        guard let answer = result.answer, let raw = result.raw else { return fail("\(host):\(port) answered, but not with Tokenmeter's storage.") }
+        if json {
+            print(String(decoding: raw, as: UTF8.self))
+        } else if exporting, let export = answer["export"] as? [String: Any] {
+            print(exportText(export))
+            if export["kind"] as? String == "everything", export["problem"] == nil {
+                print("On the other machine, with its service stopped: tokenmeter storage take <that folder>")
+            }
+            return export["problem"] == nil ? 0 : 1
+        } else {
+            print(storageText(answer))
+        }
+        return 0
     }
 
     private static func fail(_ message: String) -> Int32 {

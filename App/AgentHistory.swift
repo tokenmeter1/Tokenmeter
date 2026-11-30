@@ -156,7 +156,8 @@ struct SavedReply: Codable, Equatable {
 @MainActor
 final class AgentHistoryStore: ObservableObject {
     static let shared = AgentHistoryStore()
-    nonisolated static let keepDays = 30
+    /// 30 unless changed on Settings' Storage card (`HistoryLength`).
+    nonisolated static var keepDays: Int { HistoryLength.replies.days }
     nonisolated static let limit = 100_000
     nonisolated static let toolLimit = 150_000
     /// How far back the service holds replies in memory.
@@ -265,6 +266,13 @@ final class AgentHistoryStore: ObservableObject {
         saved.seenOn = nil
         database.write { [saved] connection in try? ReplyTable.table.add(saved, to: connection) }
         trim()
+    }
+
+    /// After the days kept were set shorter: what is too old goes now, not within the hour.
+    func shorten() {
+        prunedAt = .distantPast
+        trim()
+        HistoryWork.queue.async { SessionShelf.prune() }
     }
 
     private func trim(now: Date = Date()) {

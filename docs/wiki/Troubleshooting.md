@@ -89,9 +89,23 @@ screen, the window opens in the middle of the screen instead (on the Mac too).
 
 Since 0.9.0 the service keeps the logged requests and the agents' replies in one SQLite database, `tokenmeter.db`, in `~/Library/Application Support/Tokenmeter` on the Mac and `~/.local/share/Tokenmeter` on Linux (beside it, `tokenmeter.db-wal` and `tokenmeter.db-shm` are the database's own working files). The service holds the last days in memory and reads the rest when a page asks for it, so it starts in a fraction of a second and uses less than half the memory it did. Sessions that have ended are told once and kept there too. The other history files (usage by day, the Machine Room recording, settings) follow in later versions.
 
-The first start of 0.9.0 moves `requests.jsonl` and `agent-replies.jsonl` into the database, a few seconds for a busy month; Performance and Sessions say **Reading History** meanwhile. Each file goes in whole or not at all, and is then moved to the folder `before-sqlite` beside the database. Nothing reads that folder again: it is a safety net, and you can delete it once you are satisfied (`GET /storage` says how large it is, and `POST /storage` with `{"remove": "before-sqlite"}` removes it; a button in Settings follows). A file that can't be read stays where it is, is named in the service's log, and is tried again at the next start.
+The first start of 0.9.0 moves `requests.jsonl` and `agent-replies.jsonl` into the database, a few seconds for a busy month; Performance and Sessions say **Reading History** meanwhile. Each file goes in whole or not at all, and is then moved to the folder `before-sqlite` beside the database. Nothing reads that folder again: it is a safety net, and you can delete it once you are satisfied (since 0.9.1 Settings › General › Storage says how large it is and has **Delete Them**, as does `tokenmeter storage remove-old`). A file that can't be read stays where it is, is named in the service's log, and is tried again at the next start.
 
 You can look at the database with any SQLite tool, read-only while the service runs: `sqlite3 -readonly tokenmeter.db "SELECT m, COUNT(*) FROM requests GROUP BY m"`. The columns have the short names the lines in the old files had.
+
+Since 0.9.1 Settings › General › **Storage** shows how much each kind takes and for how long it is kept, and exports the requests or the agent reports as a file ([more](Features.md#settings)).
+
+## Moving the history to another machine
+
+Since 0.9.1. On the machine that has the history, press **Copy the History to a Folder** in Settings › General › Storage, or run `tokenmeter storage copy`. It writes a folder `Tokenmeter-history-<date>` in Downloads with the database as it is at that moment, the other history files (usage by day, machine history, the Machine Room recording) and a `manifest.json` that says what it is. It holds no settings, keys or mesh membership.
+
+Take the folder to the other machine, stop Tokenmeter's service there (`systemctl --user stop tokenmeter` on Linux; on the Mac quit Tokenmeter and run `launchctl bootout gui/$(id -u)/io.github.tokenmeter1.tokenmeter.service`), and run:
+
+```
+tokenmeter storage take ~/Downloads/Tokenmeter-history-2026-11-30
+```
+
+Then start the service again (`systemctl --user start tokenmeter`; on the Mac, open Tokenmeter). The copy takes the place of that machine's own history, which moves to the folder `before-take` beside the database in case you want it back; the two are not merged. A copy made by a later version than the one taking it is refused: update that machine first. `take` refuses while the service runs.
 
 ## "This history was written by a later version"
 

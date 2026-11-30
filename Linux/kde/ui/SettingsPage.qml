@@ -120,8 +120,37 @@ Item {
         function watch() { page.updateWatch = 60; page.loadUpdates() }
     }
 
+    // Storage: what is kept on disk, kind by kind (`GET /storage`).
+    property var storage: ({})
+    property string storageSaid: ""
+    readonly property bool exporting: !!storage.export && storage.export.done !== true
+    function megabytes(bytes) {
+        if (bytes === undefined || bytes === null) return ""
+        if (bytes >= 1e9) return (bytes / 1e9).toFixed(1) + " GB"
+        if (bytes >= 1e6) return (bytes / 1e6).toFixed(1) + " MB"
+        return Math.max(bytes > 0 ? 1 : 0, Math.round(bytes / 1e3)) + " KB"
+    }
+    function loadStorage() { backend.get("/storage", function (answer) { if (answer) page.storage = answer }) }
+    function store(change) {
+        page.storageSaid = ""
+        backend.send("POST", "/storage", change, function (error, answer) {
+            if (answer) page.storage = answer
+            else if (error) page.storageSaid = error
+        })
+    }
+    function exportSaid(e) {
+        if (!e) return ""
+        if (e.problem) return "The export to " + e.path + " failed: " + e.problem
+        if (e.done !== true) return "Writing " + e.path + " …"
+        return e.kind === "everything"
+            ? "The history is copied to " + e.path + " (" + page.megabytes(e.bytes) + "). On the other machine, with its service stopped: tokenmeter storage take <that folder>"
+            : e.rows.toLocaleString(Qt.locale("en_US"), "f", 0) + " rows written to " + e.path + " (" + page.megabytes(e.bytes) + ")."
+    }
+    Timer { interval: 700; repeat: true; running: page.active && page.exporting; onTriggered: page.loadStorage() }
+
     function load() {
         loadUpdates()
+        loadStorage()
         backend.get("/settings", function (answer) { page.settings = answer })
         backend.get("/alerts/log?limit=8", function (answer) { if (answer) page.alertLog = answer.entries || [] })
         backend.get("/alerts/machines", function (answer) { if (answer) page.alertMachines = answer.machines || [] })
@@ -441,21 +470,97 @@ Item {
         }
 
         Section {
-            title: "History"
+            title: "Storage"
             area: "general"
             part: "history"
-            note: "A point a minute of memory pressure, swap, heat, power and processor use, so a slow request can be set against what the machine was doing at the time. 14 days take a few megabytes. Finished requests are kept for "
-                  + (page.settings.requestDays || 90) + " days."
+            note: "What Tokenmeter keeps on this machine, " + (page.storage.bytes ? page.megabytes(page.storage.bytes) + " in " + page.storage.folder : "in its data folder")
+                  + ". Machine history is a point a minute of memory pressure, swap, heat, power and processor use, so a slow request can be set against what the machine was doing. What is older than the days set is deleted within the hour, and setting more days later doesn't bring it back."
+            Repeater {
+                model: page.storage.kinds || []
+                RowLayout {
+                    width: parent.width
+                    spacing: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Label { text: modelData.title }
+                        Label { text: modelData.holds; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); elide: Text.ElideRight; Layout.fillWidth: true }
+                    }
+                    Label { text: page.megabytes(modelData.bytes); opacity: Look.dim(0.75); horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 80 }
+                    // Days that can be set have a box; the others say theirs.
+                    SpinBox {
+                        visible: !!modelData.setting
+                        Layout.preferredWidth: 110
+                        from: modelData.least || 1; to: modelData.most || 365
+                        value: modelData.days || 0
+                        enabled: backend.connected
+                        Accessible.name: "Days " + modelData.title + " are kept"
+                        onValueModified: {
+                            if (modelData.setting === "machineHistoryDays") {
+                                backend.send("POST", "/settings", { machineHistoryDays: value }, function (error, answer) { if (answer) page.settings = answer; page.loadStorage() })
+                            } else {
+                                var keep = {}
+                                keep[modelData.setting] = value
+                                page.store({ keep: keep })
+                            }
+                        }
+                    }
+                    Label {
+                        visible: !modelData.setting
+                        Layout.preferredWidth: 110; horizontalAlignment: Text.AlignHCenter; opacity: Look.dim(0.6)
+                        text: modelData.days ? modelData.days + " days" : "kept"
+                    }
+                    Label { text: "days"; visible: !!modelData.setting; opacity: Look.dim(0.6); Layout.preferredWidth: 34 }
+                    Item { visible: !modelData.setting; Layout.preferredWidth: 34 }
+                }
+            }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); color: "#f0b24a"
+                visible: (page.storage.problem || "") !== ""
+                text: "The history database couldn't be opened, so what is counted now is gone when the service stops: " + (page.storage.problem || "")
+            }
+            Repeater {
+                model: Object.keys(page.storage.unread || {})
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); color: "#f0b24a"
+                    text: modelData + " couldn't be moved into the database and stays where it is: " + page.storage.unread[modelData]
+                }
+            }
+            // The files of before 0.9.0, kept as a safety net after their rows moved into the database.
             RowLayout {
                 width: parent.width
-                Label { text: "Keep Machine History (days)"; Layout.fillWidth: true }
-                SpinBox {
-                    from: 1; to: 90
-                    value: page.settings.machineHistoryDays || 14
-                    enabled: backend.connected
-                    onValueModified: backend.send("POST", "/settings", { machineHistoryDays: value },
-                                                  function (error, answer) { if (answer) page.settings = answer; else page.load() })
+                spacing: 10
+                visible: !!page.storage.aside && (page.storage.aside.files || []).length > 0
+                Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                    text: "Set aside when the history moved into the database: " + (page.storage.aside ? (page.storage.aside.files || []).join(", ") + ", " + page.megabytes(page.storage.aside.bytes) : "")
+                          + ". Nothing reads them any more; delete them once Performance and Sessions show what they did before."
                 }
+                Button { text: "Delete Them"; flat: true; onClicked: page.store({ remove: "before-sqlite" }) }
+            }
+            Label { text: "Export" }
+            Flow {
+                width: parent.width
+                spacing: 8
+                Button { text: "Requests (CSV)"; enabled: backend.connected && !page.exporting; onClicked: page.store({ export: { kind: "requests", format: "csv" } }) }
+                Button { text: "Requests (JSON)"; enabled: backend.connected && !page.exporting; onClicked: page.store({ export: { kind: "requests", format: "json" } }) }
+                Button { text: "Agent Reports (CSV)"; enabled: backend.connected && !page.exporting; onClicked: page.store({ export: { kind: "replies", format: "csv" } }) }
+            }
+            Label { text: "Move to Another Machine" }
+            Flow {
+                width: parent.width
+                spacing: 8
+                Button { text: "Copy the History to a Folder"; enabled: backend.connected && !page.exporting; onClicked: page.store({ export: { kind: "everything" } }) }
+            }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                text: "Files go to " + (page.storage.exportsTo || "your Downloads folder") + ". The copy holds the history only: no settings, keys or mesh membership. On the other machine, stop the service and run tokenmeter storage take with the folder."
+            }
+            Label {
+                width: parent.width; wrapMode: Text.WrapAnywhere; font.pixelSize: Look.px(11)
+                visible: text !== ""
+                color: page.storageSaid !== "" || (page.storage.export && page.storage.export.problem) ? "#f0b24a" : palette.text
+                text: page.storageSaid !== "" ? page.storageSaid : page.exportSaid(page.storage.export)
             }
         }
 

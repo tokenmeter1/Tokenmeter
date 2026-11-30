@@ -136,7 +136,8 @@ struct LoggedRequest: Codable, Equatable {
 @MainActor
 final class RequestLogStore: ObservableObject {
     static let shared = RequestLogStore()
-    nonisolated static let keepDays = 90
+    /// 90 unless changed on Settings' Storage card (`HistoryLength`).
+    nonisolated static var keepDays: Int { HistoryLength.requests.days }
     /// Rows kept at most; the oldest go first.
     nonisolated static let limit = 150_000
     /// How far back the service holds rows in memory.
@@ -179,7 +180,7 @@ final class RequestLogStore: ObservableObject {
         }
         // The service: the old file is taken into the database first, if it is still there, then the window is read.
         HistoryMove.begin()
-        let start = Date().timeIntervalSince1970 - Self.windowDays * 86_400
+        let start = Date().timeIntervalSince1970 - min(Self.windowDays, Double(Self.keepDays)) * 86_400
         windowStart = start
         database.afterWrites {
             Self.prune(database)
@@ -486,11 +487,17 @@ final class RequestLogStore: ObservableObject {
         if wait { database.writeNow(write) } else { database.write(write) }
     }
 
+    /// After the days kept were set shorter: what is too old goes now, not within the hour.
+    func shorten() {
+        prunedAt = .distantPast
+        trim()
+    }
+
     /// Once an hour: the service lets go of the rows that left the window, and the database of what is too old.
     private func trim(now: Date = Date()) {
         guard windowStart > 0, now.timeIntervalSince(prunedAt) >= 3600, let database = Database.shared else { return }
         prunedAt = now
-        let start = now.timeIntervalSince1970 - Self.windowDays * 86_400
+        let start = now.timeIntervalSince1970 - min(Self.windowDays, Double(Self.keepDays)) * 86_400
         // Only what is saved may go: the unsaved rows are seconds old, far inside the window.
         windowStart = start
         if let first = rows.first, first.time < start { rows.removeAll { $0.time < start } }

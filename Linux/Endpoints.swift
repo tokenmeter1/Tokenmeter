@@ -442,13 +442,43 @@ extension TokenmeterService {
         endpoint.route("GET", "/storage") { _ in json(StorageAnswer()) }
         endpoint.route("POST", "/storage") { request in
             if let refusal = refusal(request) { return refusal }
-            guard request.fields["remove"] as? String == Database.backupFolder else {
-                return .text("The only change is {\"remove\": \"\(Database.backupFolder)\"}.\n", code: 400)
+            let fields = request.fields
+            var understood = false
+            if let remove = fields["remove"] as? String {
+                guard remove == Database.backupFolder else { return .text("Only \"\(Database.backupFolder)\" can be removed.\n", code: 400) }
+                guard let database = Database.shared, !HistoryMove.reading else {
+                    return .text("The history is still being moved in. Try again in a moment.\n", code: 409)
+                }
+                HistoryMove.removeAside(in: database)
+                understood = true
             }
-            guard let database = Database.shared, !HistoryMove.reading else {
-                return .text("The history is still being moved in. Try again in a moment.\n", code: 409)
+            if let keep = fields["keep"] as? [String: Any] {
+                for length in HistoryLength.allCases {
+                    guard let days = JSONValue.int(keep[length.rawValue]) else { continue }
+                    guard length.range.contains(days) else {
+                        return .text("\(length.rawValue) are kept \(length.range.lowerBound) to \(length.range.upperBound) days.\n", code: 400)
+                    }
+                    length.set(days)
+                    understood = true
+                }
+                // What is now too old goes at the next hourly tidy, so a slip of the hand in Settings can be put
+                // right; with "now" (`tokenmeter storage keep`) it goes at once.
+                if fields["now"] as? Bool == true {
+                    RequestLogStore.shared.shorten()
+                    AgentHistoryStore.shared.shorten()
+                }
             }
-            HistoryMove.removeAside(in: database)
+            if let export = fields["export"] as? [String: Any] {
+                let kind = export["kind"] as? String ?? "", format = export["format"] as? String ?? "csv"
+                guard !HistoryMove.pending else { return .text("The history is still being read. Try again in a moment.\n", code: 409) }
+                guard StorageExport.start(kind: kind, format: format) != nil else {
+                    return .text("Export takes a kind (\(StorageExport.kinds.joined(separator: ", "))) and, but for everything, a format (\(StorageExport.formats.joined(separator: " or "))).\n", code: 400)
+                }
+                understood = true
+            }
+            guard understood else {
+                return .text("Send {\"remove\": \"\(Database.backupFolder)\"}, {\"keep\": {\"requests\": days, \"replies\": days}, \"now\": true} or {\"export\": {\"kind\": …, \"format\": …}}.\n", code: 400)
+            }
             return json(StorageAnswer())
         }
         // What each page says when it has nothing, and the buttons that lead to what would fill it (see EmptyPages).
@@ -810,6 +840,13 @@ extension TokenmeterService {
         /// Files that couldn't be moved in at this start, and why; they are tried again at the next.
         let unread: [String: String]
         let reading: Bool
+        /// Since 0.9.1: what is kept, kind by kind, with its size and days; the data folder and all of it in
+        /// bytes; where exports are written, and the last one asked for.
+        let kinds: [Storage.Kind]
+        let folder: String
+        let bytes: Int
+        let exportsTo: String
+        let export: StorageExport.State?
 
         @MainActor init() {
             let shared = Database.shared
@@ -824,6 +861,11 @@ extension TokenmeterService {
             aside = Aside(folder: AppPaths.support.appendingPathComponent(Database.backupFolder).path, files: set.0, bytes: set.1)
             unread = HistoryMove.problems
             reading = HistoryMove.pending
+            kinds = Storage.kinds()
+            folder = AppPaths.support.path
+            bytes = Storage.folderBytes(AppPaths.support)
+            exportsTo = StorageExport.folder.path
+            export = StorageExport.state
         }
     }
 

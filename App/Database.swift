@@ -314,6 +314,17 @@ final class Database: @unchecked Sendable {
         func isNull(_ column: Int32) -> Bool { sqlite3_column_type(pointer, column) == SQLITE_NULL }
         func int(_ column: Int32) -> Int64 { sqlite3_column_int64(pointer, column) }
         func double(_ column: Int32) -> Double { sqlite3_column_double(pointer, column) }
+        /// How many columns a row has, a column's name, and what kind of value this row holds there.
+        var columns: Int32 { sqlite3_column_count(pointer) }
+        func name(_ column: Int32) -> String { sqlite3_column_name(pointer, column).map { String(cString: $0) } ?? "" }
+        enum Kind { case whole, real, text }
+        func kind(_ column: Int32) -> Kind {
+            switch sqlite3_column_type(pointer, column) {
+            case SQLITE_INTEGER: return .whole
+            case SQLITE_FLOAT: return .real
+            default: return .text
+            }
+        }
         func text(_ column: Int32) -> String { sqlite3_column_text(pointer, column).map { String(cString: $0) } ?? "" }
         func data(_ column: Int32) -> Data {
             guard let bytes = sqlite3_column_blob(pointer, column) else { return Data() }
