@@ -1035,16 +1035,33 @@ enum XRay {
 }
 
 /// Where the X-ray finds a page's requests, agent replies and the machine's power.
-@MainActor
+///
+/// Each answer has two forms. The one that takes `Inputs` can be worked out on any line, and the service works it
+/// out on the history line (`HistoryWork`), so telling a month of sessions doesn't hold up its main line. The one
+/// that takes a scope gathers the inputs and works the answer out where it is asked, on the main line: the Mac
+/// app's own pages, the MCP tools and the checks use it.
 enum XRaySource {
+    /// What an answer is worked out from, gathered on the main line: the agents' replies and the logged requests
+    /// of the machines in `scope`, as they were at that moment.
+    struct Inputs: @unchecked Sendable {
+        var scope: MachineScope
+        var replies: [SavedReply]
+        var rows: [LoggedRequest]
+    }
+
+    @MainActor static func inputs(_ scope: MachineScope) -> Inputs {
+        Inputs(scope: scope, replies: FleetStore.shared.agentReplies(scope), rows: FleetStore.shared.requests(scope))
+    }
+
     static func power(_ scope: MachineScope) -> (String) -> (XRay.Power?, String?) {
         var cache: [String: (XRay.Power?, String?)] = [:]
         return { server in
             if let known = cache[server] { return known }
-            let machine = PhaseHistorySource.machine(scope, server: server.isEmpty ? nil : server)
+            // The machines' minutes are the main line's; a few servers at most are asked about.
+            let machine = HistoryWork.onMain { PhaseHistorySource.machine(scope, server: server.isEmpty ? nil : server) }
             var power = XRay.Power(machine.history)
             // This machine keeps its energy in ten-second buckets too.
-            if machine.name == StatusReport.machineName {
+            if machine.name == HistoryWork.onMain({ StatusReport.machineName }) {
                 power?.ticks = { EnergyTicks.shared.ticks(from: $0, to: $1) }
             }
             let found = (power, machine.name)
@@ -1053,16 +1070,22 @@ enum XRaySource {
         }
     }
 
-    static func list(_ scope: MachineScope, days: Double) -> XRay.List {
+    @MainActor static func list(_ scope: MachineScope, days: Double) -> XRay.List { list(inputs(scope), days: days) }
+    @MainActor static func story(_ scope: MachineScope, id: String) -> XRay.Story? { story(inputs(scope), id: id) }
+    @MainActor static func digests(_ scope: MachineScope, days: Double, now: Date = Date(), agentsOnly: Bool = true) -> [Digest] {
+        digests(inputs(scope), days: days, now: now, agentsOnly: agentsOnly)
+    }
+
+    static func list(_ inputs: Inputs, days: Double) -> XRay.List {
         let days = min(max(days, 0.25), Double(AgentHistoryStore.keepDays))
-        let replies = FleetStore.shared.agentReplies(scope), rows = FleetStore.shared.requests(scope)
-        return remembered("list|\(scope)|\(days)", replies, rows) {
-            XRay.list(sessions: digests(scope, days: days, agentsOnly: false).map(\.session), days: days)
+        let scope = inputs.scope
+        return remembered("list|\(scope)|\(days)", inputs.replies, inputs.rows) {
+            XRay.list(sessions: digests(inputs, days: days, agentsOnly: false).map(\.session), days: days)
         }
     }
 
-    static func story(_ scope: MachineScope, id: String) -> XRay.Story? {
-        let replies = FleetStore.shared.agentReplies(scope), rows = FleetStore.shared.requests(scope)
+    static func story(_ inputs: Inputs, id: String) -> XRay.Story? {
+        let scope = inputs.scope, replies = inputs.replies, rows = inputs.rows
         return remembered("story|\(scope)|\(id)", replies, rows) { () -> XRay.Story? in
             let groups = XRay.groups(replies: replies, rows: rows,
                                      since: Date().addingTimeInterval(-Double(AgentHistoryStore.keepDays) * 86_400))
@@ -1076,7 +1099,7 @@ enum XRaySource {
     /// it is drawn (every feed answer, every two seconds), and telling every session is far too much work to do
     /// that often. An answer stands while the replies and requests are the same, for `keep` seconds at most,
     /// so a running session's energy and times still move along.
-    private static var memo: [String: (stamp: Stamp, at: Date, value: Any)] = [:]
+    private static let memo = Locked<[String: (stamp: Stamp, at: Date, value: Any)]>([:])
     private static let keep: TimeInterval = 10
 
     private struct Stamp: Equatable {
@@ -1093,13 +1116,16 @@ enum XRaySource {
     private static func remembered<Value>(_ key: String, _ replies: [SavedReply], _ rows: [LoggedRequest], now: Date = Date(),
                                           _ make: () -> Value) -> Value {
         let stamp = Stamp(replies, rows)
-        if let kept = memo[key], kept.stamp == stamp, now.timeIntervalSince(kept.at) >= 0, now.timeIntervalSince(kept.at) < keep,
-           let value = kept.value as? Value {
+        if let kept = memo.with({ $0[key] }), kept.stamp == stamp, now.timeIntervalSince(kept.at) >= 0,
+           now.timeIntervalSince(kept.at) < keep, let value = kept.value as? Value {
             return value
         }
+        // Worked out with the lock let go: telling takes seconds, and asks the main line for a thing or two.
         let value = make()
-        if memo.count > 32 { memo.removeAll() }
-        memo[key] = (stamp, now, value)
+        memo.with { memo in
+            if memo.count > 32 { memo.removeAll() }
+            memo[key] = (stamp, now, value)
+        }
         return value
     }
 
@@ -1113,9 +1139,9 @@ enum XRaySource {
 
     /// The sessions active in the last `days` (only the agents' with `agentsOnly`), each told with its tools' MCP
     /// servers and digested. Sessions told before and not changed since are not told again (see `told`).
-    static func digests(_ scope: MachineScope, days: Double, now: Date = Date(), agentsOnly: Bool = true) -> [Digest] {
-        let groups = XRay.groups(replies: FleetStore.shared.agentReplies(scope), rows: FleetStore.shared.requests(scope),
-                                 since: now.addingTimeInterval(-days * 86_400))
+    static func digests(_ inputs: Inputs, days: Double, now: Date = Date(), agentsOnly: Bool = true) -> [Digest] {
+        let scope = inputs.scope
+        let groups = XRay.groups(replies: inputs.replies, rows: inputs.rows, since: now.addingTimeInterval(-days * 86_400))
         let namer = power(scope)
         let running = XRay.activities(groups, power: namer)
         return groups.filter { !agentsOnly || $0.source == "agent" }.map { digest($0, scope: scope, namer: namer, running: running) }
@@ -1141,10 +1167,9 @@ enum XRaySource {
     /// in the last `settled` seconds when it was told is told again (its machine's minutes and tool lists may
     /// still come in), and every one at least once an `hour` (the machine's idle watts move a little with every
     /// minute kept, so they aren't in the fingerprint: they would tell every session again).
-    private static var told: [String: (fingerprint: Fingerprint, digest: Digest, at: Date)] = [:]
+    private static let told = Locked<(kept: [String: (fingerprint: Fingerprint, digest: Digest, at: Date)], prunedAt: Date)>(([:], .distantPast))
     private static let settled: TimeInterval = 900
     private static let hour: TimeInterval = 3600
-    private static var prunedAt = Date.distantPast
 
     private static func digest(_ group: XRay.Group, scope: MachineScope, namer: (String) -> (XRay.Power?, String?),
                                running: [String: [(group: String, activity: XRay.Receipt.Activity)]]) -> Digest {
@@ -1157,18 +1182,20 @@ enum XRaySource {
         let print = Fingerprint(calls: group.calls.count, events: group.events.count, tools: group.tools.count,
                                 streams: group.calls.reduce(0) { $0 + ($1.stream == nil ? 0 : 1) }, lastActive: group.lastActive,
                                 machine: machine, others: others)
-        if let kept = told[key], kept.fingerprint == print, now.timeIntervalSince(kept.at) < hour, now >= kept.at,
+        if let kept = told.with({ $0.kept[key] }), kept.fingerprint == print, now.timeIntervalSince(kept.at) < hour, now >= kept.at,
            kept.at.timeIntervalSince1970 - print.lastActive > settled {
             return kept.digest
         }
         let story = story(group, scope: scope, namer: namer, running: running)
         let digest = Digest(session: story.session, summaries: story.session.source == "agent" ? TaskCompare.summaries(story) : [],
                             tools: ToolStats.tools(story))
-        if now.timeIntervalSince(prunedAt) > 300 {
-            prunedAt = now
-            told = told.filter { now.timeIntervalSince($0.value.at) < hour }
+        told.with { told in
+            if now.timeIntervalSince(told.prunedAt) > 300 {
+                told.prunedAt = now
+                told.kept = told.kept.filter { now.timeIntervalSince($0.value.at) < hour }
+            }
+            told.kept[key] = (print, digest, now)
         }
-        told[key] = (print, digest, now)
         return digest
     }
 
@@ -1180,7 +1207,9 @@ enum XRaySource {
         let agentMachine = group.events.compactMap(\.machine).last ?? ""
         var address: String?
         if case .machine(let place) = scope { address = place }
-        let places = ToolServerStore.shared.places(agent: group.name, agentMachine: agentMachine, address: address)
+        // Where the agent's tools run is the main line's to say; what it hands back is its own copy.
+        let agent = group.name
+        let places = HistoryWork.onMain { ToolServerStore.shared.places(agent: agent, agentMachine: agentMachine, address: address) }
         return XRay.story(group, power: power, machine: machine, places: places, others: others)
     }
 }

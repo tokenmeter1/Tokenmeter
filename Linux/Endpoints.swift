@@ -54,6 +54,31 @@ final class StatusEndpoint {
         return (LocalRequest(method: asked.method, path: asked.path, query: asked.query, headers: headers, body: asked.body), nil)
     }
 
+    /// As `respond(to:)`, with the work-history answers (the session list, a session, the tool stats, alike tasks)
+    /// worked out on the history line: this line gathers what they are made from, is free while they are told, and
+    /// takes the finished answer back.
+    func answer(_ request: LocalRequest) async -> LocalResponse {
+        guard request.method.uppercased() == "GET", TokenmeterService.historyPaths.contains(request.path),
+              ["local", "viewer"].contains(request.headers[LocalServer.peerHeader] ?? "") else { return respond(to: request) }
+        EngineMonitor.shared.noteAsked(request)
+        var response = await historyAnswer(request)
+        if response.headers[MeshLogic.idHeader] == nil { response.headers[MeshLogic.idHeader] = MeshStore.shared.state.machineID }
+        return response
+    }
+
+    /// One telling for each question at a time: a second reader of the same answer (the feed asks again every two
+    /// seconds) waits for the first one's.
+    private func historyAnswer(_ request: LocalRequest) async -> LocalResponse {
+        let key = request.path + "?" + request.query
+        if let working = historyTasks[key] { return await working.value }
+        guard let work = TokenmeterService.historyWork(request) else { return respond(to: request) }
+        let task = Task { await HistoryWork.run(work) }
+        historyTasks[key] = task
+        let response = await task.value
+        historyTasks[key] = nil
+        return response
+    }
+
     func respond(to request: LocalRequest) -> LocalResponse {
         // The service has no window: it keeps its quick pace while the app, or another machine being looked at, asks.
         EngineMonitor.shared.noteAsked(request)
@@ -137,7 +162,7 @@ final class StatusEndpoint {
             let now = Date()
             if monitor.revision != seen {
                 seen = monitor.revision
-                if let body = Self.feedBody(answers(paths, request: request), have: have, revision: seen) {
+                if let body = Self.feedBody(await answers(paths, request: request), have: have, revision: seen) {
                     return LocalResponse(body: body)
                 }
             }
@@ -148,6 +173,8 @@ final class StatusEndpoint {
 
     /// The answers of the slower pages, by full path, kept for `feedSlowEvery`. Emptied by any change.
     private var feedCache: [String: (body: Data?, at: Date)] = [:]
+    /// The work-history answers being worked out now, by path and query (`historyAnswer`).
+    private var historyTasks: [String: Task<LocalResponse, Never>] = [:]
     /// How long the answer of a page that changes slowly stands in the feed.
     nonisolated static let feedSlowEvery: TimeInterval = 10
     /// The paths answered anew at every sample: what the Monitor, the Machine Room and the charts show live.
@@ -168,24 +195,29 @@ final class StatusEndpoint {
 
     /// Each path's answer as its own route gives it now (or, for a slower one, as it gave it within the last few
     /// seconds); nil for one that isn't a GET answered with JSON.
-    private func answers(_ paths: [String], request: LocalRequest, now: Date = Date()) -> [Data?] {
-        paths.map { full in
+    private func answers(_ paths: [String], request: LocalRequest, now: Date = Date()) async -> [Data?] {
+        var found: [Data?] = []
+        for full in paths {
             let keep = Self.feedKeep(full)
             if keep > 0, let kept = feedCache[full], now.timeIntervalSince(kept.at) >= 0, now.timeIntervalSince(kept.at) < keep {
-                return kept.body
+                found.append(kept.body)
+                continue
             }
             let parts = full.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
             let path = String(parts.first ?? "")
-            guard path != "/feed", let handler = routes["GET \(path)"] else { return nil }
-            let answer = handler(LocalRequest(method: "GET", path: path, query: parts.count > 1 ? String(parts[1]) : "",
-                                              headers: request.headers, body: Data()))
+            guard path != "/feed", let handler = routes["GET \(path)"] else { found.append(nil); continue }
+            let asked = LocalRequest(method: "GET", path: path, query: parts.count > 1 ? String(parts[1]) : "",
+                                     headers: request.headers, body: Data())
+            // The work-history answers are told on the history line; this line goes on meanwhile.
+            let answer = TokenmeterService.historyPaths.contains(path) ? await historyAnswer(asked) : handler(asked)
             let body = answer.code == 200 && answer.type.hasPrefix("application/json") && !answer.body.isEmpty ? answer.body : nil
             if keep > 0 {
                 if feedCache.count > 64 { feedCache.removeAll() }
-                feedCache[full] = (body, now)
+                feedCache[full] = (body, Date())
             }
-            return body
+            found.append(body)
         }
+        return found
     }
 
     /// The feed's answer: the answers whose hash isn't the one the reader has, or nil when there is none.

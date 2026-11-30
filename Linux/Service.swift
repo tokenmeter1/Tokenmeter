@@ -165,7 +165,7 @@ enum TokenmeterService {
             if request.path == AlertRoutes.copyPath, request.method.uppercased() == "POST" { return await AlertRoutes.copyToAll(request) }
             // Another member's targets, or a target added on every machine, wait for the members too.
             if await TargetRoutes.isRemote(request) { return await TargetRoutes.remote(request) }
-            return await StatusEndpoint.shared.respond(to: request)
+            return await StatusEndpoint.shared.answer(request)
         }
         do {
             try server.start(port: port, network: sharing)

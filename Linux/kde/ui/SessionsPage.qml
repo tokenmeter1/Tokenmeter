@@ -257,6 +257,12 @@ Flickable {
                         }
                     }
                 }
+                // The first answer of a long history takes the service a few seconds, on a line of its own: the
+                // other pages and the live figures go on meanwhile.
+                Label {
+                    visible: page.list === null
+                    font.pixelSize: Look.px(12); opacity: Look.dim(0.6); text: "Reading your sessions…"
+                }
                 EmptyState {
                     Layout.fillWidth: true; big: false
                     visible: page.list !== null && (page.list.sessions || []).length === 0

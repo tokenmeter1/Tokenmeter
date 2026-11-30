@@ -212,7 +212,6 @@ enum TaskCompare {
 }
 
 /// Where the comparisons find their tasks: the sessions of the last days, as the Sessions page tells them.
-@MainActor
 enum TaskCompareSource {
     struct Side: Codable, Equatable {
         var name: String
@@ -235,14 +234,23 @@ enum TaskCompareSource {
         var comparison: TaskCompare.Comparison?
     }
 
-    static func summaries(_ scope: MachineScope, days: Double) -> [TaskCompare.Summary] {
+    static func summaries(_ inputs: XRaySource.Inputs, days: Double) -> [TaskCompare.Summary] {
         let days = min(max(days, 0.25), Double(AgentHistoryStore.keepDays))
-        return XRaySource.digests(scope, days: days).flatMap(\.summaries)
+        return XRaySource.digests(inputs, days: days).flatMap(\.summaries)
     }
 
-    static func compare(_ scope: MachineScope, days: Double, by: String, a: String?, b: String?, key: String?) -> Answer {
+    @MainActor static func compare(_ scope: MachineScope, days: Double, by: String, a: String?, b: String?, key: String?) -> Answer {
+        compare(XRaySource.inputs(scope), days: days, by: by, a: a, b: b, key: key)
+    }
+
+    @MainActor static func similar(_ scope: MachineScope, session: String, task: Int, days: Double) -> TaskCompare.Similar? {
+        similar(XRaySource.inputs(scope), session: session, task: task, days: days)
+    }
+
+    /// From inputs gathered on the main line, on whichever line asks (the service asks on its history line).
+    static func compare(_ inputs: XRaySource.Inputs, days: Double, by: String, a: String?, b: String?, key: String?) -> Answer {
         let by = by == "engine" ? "engine" : "model"
-        let all = summaries(scope, days: days)
+        let all = summaries(inputs, days: days)
         let alike = all.filter { $0.finished != false }
         func name(_ task: TaskCompare.Summary) -> String { by == "engine" ? task.server : task.model }
         var counts: [String: Int] = [:]
@@ -267,20 +275,39 @@ enum TaskCompareSource {
         return Answer(days: days, by: by, sides: sides, pairs: pairs, comparison: comparison)
     }
 
-    static func similar(_ scope: MachineScope, session: String, task: Int, days: Double) -> TaskCompare.Similar? {
-        let all = summaries(scope, days: days)
+    static func similar(_ inputs: XRaySource.Inputs, session: String, task: Int, days: Double) -> TaskCompare.Similar? {
+        let all = summaries(inputs, days: days)
         guard let found = all.first(where: { $0.session == session && $0.task == task }) else { return nil }
         return TaskCompare.similar(to: found, among: all)
     }
 
-    private static var cached: (at: Date, replies: Int, found: [TaskCompare.Comparison])?
+    @MainActor private static var cached: (at: Date, replies: Int, found: [TaskCompare.Comparison])?
+    @MainActor private static var working = false
 
     /// Pairs where the model that answered each turn faster made you wait longer: for the Doctor, worked out at most
-    /// every ten minutes, or after a minute when agents have reported more.
-    static func turnTraps(now: Date = Date()) -> [TaskCompare.Comparison] {
+    /// every ten minutes, or after a minute when agents have reported more, on the history line. The answer given
+    /// is the one worked out last (none at first: the Doctor asks again within the minute), so the main line
+    /// never waits.
+    @MainActor static func turnTraps(now: Date = Date()) -> [TaskCompare.Comparison] {
         let replies = AgentHistoryStore.shared.replies.count
         if let cached, now.timeIntervalSince(cached.at) < (cached.replies == replies ? 600 : 60) { return cached.found }
-        let all = summaries(.here, days: 7)
+        if !working {
+            working = true
+            let inputs = XRaySource.inputs(.here)
+            HistoryWork.queue.async {
+                let found = traps(summaries(inputs, days: 7))
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        cached = (now, replies, found)
+                        working = false
+                    }
+                }
+            }
+        }
+        return cached?.found ?? []
+    }
+
+    static func traps(_ all: [TaskCompare.Summary]) -> [TaskCompare.Comparison] {
         var found: [TaskCompare.Comparison] = []
         for pair in TaskCompare.pairs(all) {
             let pool = all.filter { $0.key == pair.key }
@@ -290,7 +317,6 @@ enum TaskCompareSource {
                 if verdict("wait") == "worse", verdict("perTurn") == "better" { found.append(comparison) }
             }
         }
-        cached = (now, replies, found)
         return found
     }
 }
