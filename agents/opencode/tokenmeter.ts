@@ -14,47 +14,71 @@
 // ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the Tokenmeter repository. It
 // never reads or sends prompts or replies: it reads the request's address and nothing else of it.
 
-import { readFileSync } from "node:fs"
+import { readFileSync, statSync } from "node:fs"
 import { appendFile, mkdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
 const AGENT = process.env.TOKENMETER_AGENT || "opencode"
-/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
- * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
-const SETUP: any = (() => {
+/** Where reports go and how they are signed. Read again whenever Tokenmeter's setup file (~/.tokenmeter/reporter.json,
+ * written by its setup script where the agent runs in a container, a VM or on another computer) changes, so an agent
+ * that was already running when the setup script ran reports to the right place without a restart. Looked at no more
+ * than every two seconds. */
+let where: { dir: string; file: string; machine: string; server: string; key: string } | undefined
+let setupStamp = ""
+let setupLooked = 0
+function settings(): { dir: string; file: string; machine: string; server: string; key: string } {
+  const now = Date.now()
+  if (where && now - setupLooked < 2000) return where
+  setupLooked = now
+  const path = join(homedir(), ".tokenmeter", "reporter.json")
+  let stamp = path
   try {
-    return JSON.parse(readFileSync(join(homedir(), ".tokenmeter", "reporter.json"), "utf8")) || {}
-  } catch {
-    return {}
+    const info = statSync(path)
+    stamp = `${path}:${info.mtimeMs}:${info.size}`
+  } catch {}
+  if (where && stamp === setupStamp) return where
+  setupStamp = stamp
+  let setup: any = {}
+  try {
+    setup = JSON.parse(readFileSync(path, "utf8")) || {}
+  } catch {}
+  const dir = process.env.TOKENMETER_REPORTS_DIR || setup.reportsDir || join(homedir(), ".tokenmeter", "reports")
+  where = {
+    dir,
+    file: join(dir, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`),
+    machine: process.env.TOKENMETER_MACHINE || setup.machine || "",
+    // Tokenmeter's address and key, where its setup script set this machine up to report over the network.
+    server: process.env.TOKENMETER_URL || setup.url || "",
+    key: process.env.TOKENMETER_KEY || setup.key || "",
   }
-})()
-const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), ".tokenmeter", "reports")
-const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || ""
-/** Tokenmeter's address and key, where its setup script set this machine up to report over the network. */
-const SERVER = process.env.TOKENMETER_URL || SETUP.url || ""
-const KEY = process.env.TOKENMETER_KEY || SETUP.key || ""
-const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`)
+  return where
+}
 
 let ready: Promise<unknown> | undefined
+let readyFor = ""
 
 /** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
 async function report(event: Record<string, unknown>): Promise<void> {
   try {
-    const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`
-    if (SERVER) {
+    const { dir, file, machine, server, key } = settings()
+    const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(machine ? { machine } : {}), ...event })}\n`
+    if (server) {
       // Set up to report over the network: post to Tokenmeter's machine instead of writing a file.
-      await fetch(`${SERVER.replace(/\/+$/, "")}/v1/agent-reports`, {
+      await fetch(`${server.replace(/\/+$/, "")}/v1/agent-reports`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
         body: line,
         signal: AbortSignal.timeout(3000),
       })
       return
     }
-    ready ??= mkdir(DIR, { recursive: true })
+    if (!ready || readyFor !== dir) {
+      readyFor = dir
+      ready = mkdir(dir, { recursive: true })
+    }
     await ready
-    await appendFile(FILE, line)
+    await appendFile(file, line)
   } catch {
     ready = undefined
   }

@@ -140,6 +140,34 @@ def same_folder(one, other):
     return os.path.realpath(one) == os.path.realpath(other)
 
 
+def same_place(one, other):
+    """Whether two folders are one, even when they are two mounts of the same shared folder (a container can see
+    Tokenmeter's folder at both /tokenmeter and ~/.tokenmeter), which their paths can't tell: a file made in one is
+    looked for in the other."""
+    if same_folder(one, other):
+        return True
+    if not os.path.isdir(one) or not os.path.isdir(other):
+        return False
+    try:
+        if os.path.samefile(one, other):
+            return True
+    except OSError:
+        pass
+    marker = os.path.join(other, ".tokenmeter-setup-%d-%d" % (os.getpid(), int(time.time() * 1000)))
+    try:
+        with open(marker, "w", encoding="utf-8") as file:
+            file.write("")
+    except OSError:
+        return False
+    try:
+        return os.path.exists(os.path.join(one, os.path.basename(marker)))
+    finally:
+        try:
+            os.remove(marker)
+        except OSError:
+            pass
+
+
 # -- The reporters' settings on this machine -----------------------------------------------------------------------------
 
 def read_setup():
@@ -177,11 +205,12 @@ def configure(name, reports):
     elsewhere = bool(name) or place != "computer" or not same_folder(reports, usual)
     if not elsewhere:
         return reports, "", place
-    if os.path.isdir(TOKENMETER) and shared_reports() and same_folder(TOKENMETER, os.path.dirname(KIT)):
-        # This machine's ~/.tokenmeter is Tokenmeter's own folder, so a reporter.json here would sign the reports of
-        # Tokenmeter's own machine too.
-        print("Tokenmeter's folder is shared at ~/.tokenmeter, so this machine's reports can't carry their own name. "
-              "Share it at /tokenmeter instead to see this machine under Elsewhere.", file=sys.stderr)
+    if os.path.isdir(TOKENMETER) and shared_reports() and same_place(TOKENMETER, os.path.dirname(KIT)):
+        # This machine's ~/.tokenmeter is Tokenmeter's own folder (the same share mounted twice, say), so a
+        # reporter.json here would sign the reports of Tokenmeter's own machine too, and send them to a folder that
+        # only exists in here.
+        print("Tokenmeter's folder is shared at ~/.tokenmeter too, so this machine's reports can't carry their own "
+              "name. Share it at /tokenmeter only to see this machine under Elsewhere.", file=sys.stderr)
         return reports, "", place
     machine = (name or socket.gethostname() or place).strip()[:80]
     values = read_setup()

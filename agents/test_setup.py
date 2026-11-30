@@ -126,6 +126,22 @@ class SetupTests(unittest.TestCase):
         self.assertIn("/tokenmeter", answer.stderr)
         self.assertFalse(os.path.exists(os.path.join(tokenmeter, "reporter.json")))
 
+    def test_same_share_mounted_twice_is_one_folder(self):
+        # Colima and Lima can mount Tokenmeter's folder at both /tokenmeter and ~/.tokenmeter: neither the paths nor
+        # the inode numbers tell, so a file made in one is looked for in the other.
+        import importlib.util
+        from unittest import mock
+        spec = importlib.util.spec_from_file_location("tokenmeter_setup", os.path.join(AGENTS, "setup.py"))
+        setup = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(setup)
+        other = os.path.join(self.root, "other")
+        os.makedirs(other)
+        with mock.patch.object(setup, "same_folder", return_value=False), \
+                mock.patch.object(setup.os.path, "samefile", return_value=False):
+            self.assertTrue(setup.same_place(self.share, self.share))
+            self.assertFalse(setup.same_place(self.share, other))
+        self.assertEqual(sorted(os.listdir(self.share)), ["kit", "reports"], "the marker is cleaned up")
+
     def test_over_the_network(self):
         # A stand-in for Tokenmeter's status endpoint: the kit by ?file=, the setup script with its address and key
         # written in, and reports that need the key.
