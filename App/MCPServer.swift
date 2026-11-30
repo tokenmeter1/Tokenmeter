@@ -177,7 +177,8 @@ enum MCP {
         case "last_session":
             let wanted = (arguments["agent"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
             let list = XRaySource.list(.all, days: 2)
-            guard let session = list.sessions.first(where: { wanted.isEmpty || matches(wanted, $0.name) }),
+            // The list is by when each started; the last session is the one that was active last.
+            guard let session = list.sessions.filter({ wanted.isEmpty || matches(wanted, $0.name) }).max(by: { $0.end < $1.end }),
                   let story = XRaySource.story(.all, id: session.id) else {
                 return (wanted.isEmpty ? "No session in the last two days." : "No session of \(wanted) in the last two days.", false)
             }
@@ -185,7 +186,8 @@ enum MCP {
         case "task_receipt":
             let wanted = (arguments["agent"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
             let list = XRaySource.list(.all, days: 2)
-            guard let session = list.sessions.first(where: { wanted.isEmpty || matches(wanted, $0.name) }),
+            // The list is by when each started; the last session is the one that was active last.
+            guard let session = list.sessions.filter({ wanted.isEmpty || matches(wanted, $0.name) }).max(by: { $0.end < $1.end }),
                   let story = XRaySource.story(.all, id: session.id), !story.tasks.isEmpty else {
                 return (wanted.isEmpty ? "No task in the last two days." : "No task of \(wanted) in the last two days.", false)
             }
