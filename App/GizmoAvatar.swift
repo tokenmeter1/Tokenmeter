@@ -13,19 +13,38 @@ struct GizmoAvatar: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hop = false
+    /// He moves for a few seconds after he comes into view, after he says something and while the pointer is on
+    /// him, then stands still: nothing is drawn at rest. `wakes` counts the times he was woken.
+    @State private var awake = false
+    @State private var wakes = 0
+    @State private var hovered = false
+
+    private var resting: Bool { reduceMotion || still || !awake }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 20, paused: reduceMotion || still)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 20, paused: resting)) { timeline in
             let clock = timeline.date.timeIntervalSinceReferenceDate
             Canvas { context, size in
                 let side = min(size.width, size.height)
                 // Feet near the bottom, with room above for the antenna, hats and halos.
                 let feet = CGPoint(x: size.width / 2, y: size.height / 2 + side * 0.43 - (hop ? side * 8 / 136 : 0))
                 GizmoFigure.draw(context, feet: feet, size: side * 0.6, stage: stage, mood: mood,
-                                 wearing: Set(accessories), clock: still ? 0 : clock, still: reduceMotion || still)
+                                 wearing: Set(accessories), clock: still ? 0 : clock, still: resting)
             }
         }
+        .onAppear { wakes += 1 }
+        .onHover { over in
+            hovered = over
+            wakes += 1
+        }
+        .task(id: wakes) {
+            guard !still, wakes > 0 else { return }
+            awake = true
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if !Task.isCancelled, !hovered { awake = false }
+        }
         .onChange(of: reaction) { _, _ in
+            wakes += 1
             withAnimation(.spring(response: 0.18, dampingFraction: 0.5)) { hop = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { hop = false }

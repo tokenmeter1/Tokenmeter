@@ -12,7 +12,13 @@ struct UsageView: View {
     /// The OpenRouter id of the cloud model to price use at. Older versions saved "sonnet" or "opus".
     @AppStorage("costModel") private var costModel = "sonnet"
     /// The time range, remembered across launches and shared by every Usage page.
-    @AppStorage("usageRange") private var range: UsageRange = .all
+    /// The range picked last here, and the one picked last on any history page (`SharedRange`), which wins.
+    @AppStorage("usageRange") private var ownRange: UsageRange = .all
+    @AppStorage(SharedRange.key) private var sharedRange = ""
+    private var range: UsageRange { UsageRange(rawValue: sharedRange) ?? ownRange }
+    private var rangePicked: Binding<UsageRange> {
+        Binding(get: { range }, set: { ownRange = $0; sharedRange = $0.rawValue })
+    }
     @ObservedObject private var prices = CloudPrices.shared
     @State private var choosingModel = false
     /// Whether this machine has a stretch on battery to share (`GET /battery`).
@@ -92,7 +98,7 @@ struct UsageView: View {
     /// The time range buttons, and the dates the chosen range covers.
     private func rangeBar(_ history: UsageHistory) -> some View {
         HStack(spacing: 12) {
-            Picker("Time Range", selection: $range) {
+            Picker("Time Range", selection: rangePicked) {
                 ForEach(UsageRange.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()

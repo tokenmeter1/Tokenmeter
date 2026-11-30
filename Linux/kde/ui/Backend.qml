@@ -76,6 +76,28 @@ QtObject {
                                       backend, "KeptSettings")
         }
     }
+    // The time range each history page shows, kept across launches, and the one picked last on any of them: Usage,
+    // Performance, Sessions and Dig Deeper open on that one when they offer it, so "Last 7 Days" follows from page to
+    // page. A page that doesn't offer it (Sessions has no "All") keeps the one last picked on it. Named as the Usage
+    // page names them ("today", "last7Days", …), with "hour" and "days14" for the two only Dig Deeper and Sessions have.
+    // As JSON: { shared, pages: { page: range } }. A page named with `alone` (the Monitor's chart) is only remembered.
+    property var rangesKept: mock === "" ? keptSettings("Ranges", "kept") : null
+    property var ranges: {
+        try { var read = JSON.parse(rangesKept ? rangesKept.kept : ""); if (read && read.pages) return read } catch (e) {}
+        return { shared: "", pages: {} }
+    }
+    function rangeFor(page, offered, fallback, alone) {
+        if (!alone && offered.indexOf(ranges.shared) >= 0) return ranges.shared
+        return offered.indexOf(ranges.pages[page]) >= 0 ? ranges.pages[page] : fallback
+    }
+    function setRange(page, range, alone) {
+        var pages = {}
+        for (var key in ranges.pages) pages[key] = ranges.pages[key]
+        pages[page] = range
+        var next = { shared: alone ? ranges.shared : range, pages: pages }
+        ranges = next
+        if (rangesKept) rangesKept.kept = JSON.stringify(next)
+    }
     // The Share sheet's size and each kind of card's boxes, as JSON ({ size, boxes: { kind: { off, on } } }).
     property var shareKept: keptSettings("Share", "kept")
     function gpuLineShown(id) { return gpuChart.hidden.split("\n").indexOf(id) < 0 }

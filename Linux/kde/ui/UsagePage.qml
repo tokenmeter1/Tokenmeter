@@ -11,7 +11,8 @@ Flickable {
     property Backend backend
     // A saved engine from `backend.engines`, or null for all use.
     property var engine: null
-    property string range: "all"
+    // The range picked last, here or on another history page that offers it (Backend.ranges).
+    readonly property string range: backend ? backend.rangeFor("usage", ["all", "thisMonth", "last30Days", "last7Days", "last3Days", "today"], "all") : "all"
     // Whether this page is the one showing; cloud prices are only asked for then.
     property bool active: true
 
@@ -176,7 +177,7 @@ Flickable {
                     text: modelData.title
                     checkable: true; autoExclusive: true
                     checked: page.range === modelData.id
-                    onClicked: page.range = modelData.id
+                    onClicked: backend.setRange("usage", modelData.id)
                     flat: !checked
                 }
             }

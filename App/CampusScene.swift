@@ -346,6 +346,9 @@ struct CampusScene: Encodable, Equatable {
     var reach = Reach()
     /// Whether anything is moving: a painter with nothing to animate can stop its clock.
     var moving = false
+    /// Whether work is in flight (a request written, queued, coming in or carried, a model loading). Without any,
+    /// only the fans, flags and Gizmo move, and a painter left alone by the pointer draws them at a resting pace.
+    var busy = false
 
     /// What is exact on the campus, under the stage.
     static let legendItems = [LegendItem(tone: "violet", label: "A lit workstation is one request being answered"),
@@ -511,8 +514,9 @@ extension CampusScene {
         if sites.isEmpty { scene.legend.removeAll { $0.tone == "lime" } }
         if !scene.buildings.contains(where: { $0.art == "tools" }) { scene.legend.removeAll { $0.tone == "teal" } }
         scene.totals = totals(campus)
-        scene.moving = scene.buildings.contains { $0.state == "working" || $0.state == "loading" || $0.queue > 0 || $0.inflowDots > 0 }
-            || scene.plots.contains { $0.online } || !scene.couriers.isEmpty
+        scene.busy = scene.buildings.contains { $0.state == "working" || $0.state == "loading" || $0.queue > 0 || $0.inflowDots > 0 }
+            || !scene.couriers.isEmpty
+        scene.moving = scene.busy || scene.plots.contains { $0.online }
         scene.guide = CampusGuide.of(scene)
         return scene
     }

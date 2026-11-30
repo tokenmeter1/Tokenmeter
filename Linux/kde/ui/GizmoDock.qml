@@ -6,9 +6,11 @@ import "Look"
 
 // Gizmo in the corner of a page: the Machine Room android in the outfit picked on his page, drawn once and again
 // only when something changes (his mood, his outfit, what he says), never on a timer. When a page opens he may
-// pop up with the one thing worth knowing there (the service decides, see App/GizmoGuide.swift); "Show Me" scrolls
-// to the figure it is about and points at it with a laser. Clicking him reads his notes without waiting for a page
-// to open; in Quiet the count on him says how many there are.
+// speak up with the one thing worth knowing there (the service decides, see App/GizmoGuide.swift): as one line
+// above the page (GizmoLine, which main.qml puts over the pages), so what he says by himself never covers a figure.
+// "Show Me" scrolls to the figure it is about and points at it with a laser. Clicking him, or More on the line,
+// opens his bubble with the rest; clicking him reads his notes without waiting for a page to open; in Quiet the
+// count on him says how many there are.
 //
 // Figures are found by an objectName of "figure:<id>" anywhere under `area` (the ids of App/GizmoGlossary.swift).
 //
@@ -43,6 +45,11 @@ Item {
     property var note: null
     property int index: 0
     property string line: ""
+    // The note came by itself when the page opened: it shows as the line above the page until asked for more.
+    property bool brief: false
+    readonly property bool lineShown: visible && brief && note !== null && !explaining && !touring && !asking && reply === null
+    // The pages move by the line's height when it comes or goes: a ring showing follows its figure.
+    onLineShownChanged: if (laser.visible && laser.target) Qt.callLater(function () { if (laser.target) laser.show(laser.target, true) })
     readonly property bool talking: note !== null || line !== "" || explaining || touring || asking || reply !== null
 
     // Ask Gizmo: the question field showing, and the answer being written or written.
@@ -81,7 +88,7 @@ Item {
         if (backend.mock) {
             backend.get(notesPath(), function (got) {
                 answer = got
-                if (got && got.pop) say(got.pop)
+                if (got && got.pop) say(got.pop, true)
                 // `--gizmo-tour` (tests) takes the tour at once, a stop every second and a half.
                 if (got && Qt.application.arguments.indexOf("--gizmo-tour") >= 0) Qt.callLater(dock.startTour)
             })
@@ -90,7 +97,7 @@ Item {
         backend.send("POST", "/gizmo/guide", { page: page }, function (error, got) {
             if (!got) return
             answer = got
-            if (got.pop) say(got.pop)
+            if (got.pop) say(got.pop, true)
         })
     }
     onPageChanged: opened()
@@ -102,7 +109,9 @@ Item {
         onTriggered: { dock.lookEmpty(); dock.backend.get(dock.notesPath(), function (got) { if (got) dock.answer = got }) }
     }
 
-    function say(found) {
+    // `popped`: he spoke up by himself, so it is the line above the page and not the bubble.
+    function say(found, popped) {
+        brief = popped === true
         var notes = answer ? answer.notes : []
         var at = -1
         for (var i = 0; i < notes.length; i++) if (notes[i].key === found.key) at = i
@@ -114,7 +123,12 @@ Item {
         if (Qt.application.arguments.indexOf("--gizmo-point") >= 0 && found.figure) pointSoon.restart()
     }
     Timer { id: pointSoon; interval: 2500; onTriggered: if (dock.note && dock.note.figure) dock.pointAt(dock.note.figure) }
-    function close() { note = null; line = ""; asking = false; reply = null; laser.clear() }
+    function close() { note = null; line = ""; brief = false; asking = false; reply = null; laser.clear() }
+    // The × of the line or the bubble. Waving a note away counts: three of a kind and that kind stays quiet for a week.
+    function dismiss() {
+        if (note && note.kind !== "smallTalk" && note.kind !== "firstVisit") tell("dismiss", note.kind)
+        close()
+    }
 
     // MARK: Ask Gizmo
 
@@ -155,6 +169,8 @@ Item {
     // A click on him: his notes from the first, or Explain mode when there are none.
     function clicked() {
         if (explaining) { explain(false); return }
+        // The line is showing: a click on him opens the bubble with the rest.
+        if (lineShown) { brief = false; return }
         if (talking) { close(); return }
         var notes = answer ? answer.notes : []
         if (notes.length > 0) say(notes[0])
@@ -522,7 +538,7 @@ Item {
     Rectangle {
         id: bubble
         objectName: "gizmoBubble"
-        visible: dock.talking
+        visible: dock.talking && !dock.lineShown
         width: 320
         height: words.implicitHeight + 22
         x: dock.width - width + 10
@@ -659,11 +675,7 @@ Item {
                     objectName: "gizmoClose"
                     text: "×"
                     visible: !dock.explaining && !dock.touring
-                    onClicked: {
-                        // Waving a note away counts: three of a kind and that kind stays quiet for a week.
-                        if (dock.note && dock.note.kind !== "smallTalk" && dock.note.kind !== "firstVisit") dock.tell("dismiss", dock.note.kind)
-                        dock.close()
-                    }
+                    onClicked: dock.dismiss()
                 }
             }
         }

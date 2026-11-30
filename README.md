@@ -134,7 +134,7 @@ It also earns titles for working well, and your machines play each other for a w
 
 #### Gizmo on every page
 
-Gizmo also stands in the bottom right corner of every page but the Machine Room and his own, in the outfit you picked. When a page opens with something worth knowing (a finding, an anomaly, a first visit or something new) he says so, and **Show Me** points at it with a laser. Press **?** on any page and he explains whatever the pointer rests on, with what he knows about it right now; a first visit offers a three-stop tour. **Gizmo on Pages** in Settings picks how often he speaks up: Chatty, Helpful (the default), Quiet (a count on him instead) or Off. On the Mac, in the KDE app and in the web dashboard.
+Gizmo also stands in the bottom right corner of every page but the Machine Room and his own, in the outfit you picked. When a page opens with something worth knowing (a finding, an anomaly, a first visit or something new) he says so in one line above the page (it never covers a figure; **More** opens the rest), and **Show Me** points at it with a laser. Press **?** on any page and he explains whatever the pointer rests on, with what he knows about it right now; a first visit offers a three-stop tour. **Gizmo on Pages** in Settings picks how often he speaks up: Chatty, Helpful (the default), Quiet (a count on him instead) or Off. On the Mac, in the KDE app and in the web dashboard.
 
 Switch on **Ask Gizmo** and you can ask him about the page in your own words; one of the models you run answers, from what he knows about the page, and nothing leaves your machines. His face follows the page he stands on, not just the day: concerned beside a warning, calm on a quiet page. He stands in for the empty pages and the service-stopped screen, and on a phone a press and hold on a figure explains it and a swipe sends his bubble away.
 
@@ -207,9 +207,9 @@ Your agents can ask it too: Tokenmeter is an [MCP server](docs/wiki/MCP-Server.m
 
 ## Install
 
-**macOS** (Apple silicon, macOS 14 or later): download the DMG from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases), or build it with `./build-library-app.sh`. The app installs Tokenmeter's service, which does the watching (counting, proxies, agent reports, MCP, alerts) whether the window is open or not, as on Linux. A Mac without a screen takes the service package alone. [More →](docs/wiki/Install-macOS.md)
+**macOS** (Apple silicon, macOS 14 or later): build it from a clone with `./build-library-app.sh`. There is no published release yet; once there is one, its DMG will be under [Releases](https://github.com/tokenmeter1/Tokenmeter/releases). The app installs Tokenmeter's service, which does the watching (counting, proxies, agent reports, MCP, alerts) whether the window is open or not, as on Linux. A Mac without a screen takes the service package alone. [More →](docs/wiki/Install-macOS.md)
 
-**Linux** (KDE Plasma 6): install the Flatpak from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases), or run the installer from a clone:
+**Linux** (KDE Plasma 6): run the installer from a clone (there is no published release yet; once there is one, its Flatpak will be under [Releases](https://github.com/tokenmeter1/Tokenmeter/releases)):
 
 ```sh
 git clone https://github.com/tokenmeter1/Tokenmeter.git

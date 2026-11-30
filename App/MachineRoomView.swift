@@ -108,6 +108,14 @@ struct MachineRoomView: View {
 
     private let refresh = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
     private var moving: Bool { motion && !reduceMotion && lens == "campus" && (scene.moving || room != nil) }
+    /// At rest: no work is in flight on the campus and the pointer hasn't moved over it for a few seconds. Only the
+    /// fans, the flags and Gizmo's walk are left to move, and those are drawn four times a second, not thirty. A
+    /// request arriving, or the pointer, brings the full pace back at once.
+    private var resting: Bool { room == nil && !scene.busy && !stirred }
+    @State private var stirred = false
+    @State private var pointerMoved = PointerMoved()
+    /// When the pointer last moved over the stage: kept out of the view's state, so a move draws nothing by itself.
+    private final class PointerMoved { var at = Date.distantPast }
 
     /// The page is as wide as the window lets it be, up to this.
     private static let widest = 1500.0
@@ -300,7 +308,7 @@ struct MachineRoomView: View {
                     let size = geometry.size
                     Group {
                         if moving {
-                            TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+                            TimelineView(.animation(minimumInterval: resting ? 1.0 / 4 : 1.0 / 30)) { timeline in
                                 canvas(size: size, clock: timeline.date.timeIntervalSince(began),
                                        now: timeline.date.timeIntervalSince1970 + replayShift)
                             }
@@ -315,8 +323,18 @@ struct MachineRoomView: View {
                     }
                     .onContinuousHover { phase in
                         switch phase {
-                        case .active(let point): follow(point, size: size)
+                        case .active(let point):
+                            pointerMoved.at = Date()
+                            if !stirred { stirred = true }
+                            follow(point, size: size)
                         case .ended: hover = nil
+                        }
+                    }
+                    // Back to the resting pace once the pointer has been still for a few seconds.
+                    .task(id: stirred) {
+                        while stirred, !Task.isCancelled {
+                            try? await Task.sleep(nanoseconds: 1_000_000_000)
+                            if Date().timeIntervalSince(pointerMoved.at) > 4 { stirred = false }
                         }
                     }
                     // A double-click on a building goes inside it. A click opens the drawer for whatever the

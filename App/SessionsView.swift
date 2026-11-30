@@ -9,7 +9,19 @@ struct SessionsView: View {
     @ObservedObject private var agents = AgentHistoryStore.shared
     @ObservedObject private var fleet = FleetStore.shared
     @AppStorage("historyMachine") private var machine = "all"
-    @AppStorage("sessionsDays") private var days = 1.0
+    /// The days picked last here, and the range picked last on any history page (`SharedRange`), which wins when
+    /// this page offers it.
+    @AppStorage("sessionsDays") private var ownDays = 1.0
+    @AppStorage(SharedRange.key) private var sharedRange = ""
+    /// A tool call opened from the Tools view looks back far enough to find its session, for this visit.
+    @State private var widened: Double?
+    private var days: Double { widened ?? SharedRange.days(sharedRange, offered: [1, 3, 7, 14]) ?? ownDays }
+    private func pick(days: Double) {
+        widened = nil
+        ownDays = days
+        sharedRange = SharedRange.name(days: days)
+    }
+    private var daysPicked: Binding<Double> { Binding(get: { days }, set: { pick(days: $0) }) }
     @State private var picked: String?
     /// "sessions", or "tools": each tool's calls across sessions.
     @State private var view = "sessions"
@@ -42,7 +54,7 @@ struct SessionsView: View {
                 ToolStatsView(scope: scope) { ref, toolDays in
                     // The call's task: its session picked (looking back far enough), its trace open.
                     let key = ref.session.split(separator: "|").dropLast().joined(separator: "|")
-                    if days < toolDays { days = min(14, toolDays) }
+                    if days < toolDays { widened = min(14, toolDays) }
                     traceAsked = ref.task
                     view = "sessions"
                     app.taskAsked = DoctorFinding.TaskLink(session: key, start: ref.start, end: ref.start.addingTimeInterval(ref.seconds), number: ref.task)
@@ -93,7 +105,7 @@ struct SessionsView: View {
                 Text("Recent Sessions").font(.sized(.headline))
                 Spacer()
                 MachinePicker(selection: $machine)
-                Picker("Days", selection: $days) {
+                Picker("Days", selection: daysPicked) {
                     Text("Today").tag(1.0)
                     Text("3 Days").tag(3.0)
                     Text("7 Days").tag(7.0)
