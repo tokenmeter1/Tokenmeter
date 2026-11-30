@@ -62,6 +62,8 @@ The script comes from Tokenmeter with its address and key written in. It downloa
 
 **Forget** takes an agent off the Elsewhere list; `setup.py remove <agent>` there stops it reporting.
 
+Since 0.9.3 every machine of the mesh lists the agents set up elsewhere that report to the others too, marked **reports to** that machine; they come with its shared history, within half a minute, and only the machine they report to can forget them. The Monitor's **Named Requests** lists the latest requests of every agent on every machine, with a **Machine** column: the container, VM or computer the agent runs in, or the Tokenmeter it reports to. Requests to a server no machine watches are listed too; only those to a watched server count as its usage.
+
 ## MCP servers and tool hosts
 
 Since 0.8.3 Tokenmeter gives every tool call its MCP server and the machine that server runs on, so a session's tool time is split by server and machine. Two things make that possible.

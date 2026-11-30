@@ -409,7 +409,8 @@ final class AgentReportStore: ObservableObject {
                 if age < Self.countLimit, report.prompt + report.output > 0, watched.contains(report.server) {
                     RequestLedger.shared.note(RequestNote(server: report.server, model: report.model, client: report.agent,
                                                           prompt: report.prompt, cached: report.cached, output: report.output,
-                                                          ttftMs: report.ttftMs, durationMs: report.durationMs, at: report.time))
+                                                          ttftMs: report.ttftMs, durationMs: report.durationMs, at: report.time,
+                                                          machine: report.machine.isEmpty ? nil : report.machine, fromAgent: true))
                     RequestLogStore.shared.addOutside(OutsideTiming(
                         server: report.server, model: report.model, by: report.agent,
                         session: report.session.isEmpty ? nil : String(report.session.prefix(40)), at: report.time,

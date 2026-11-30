@@ -330,6 +330,7 @@ struct AgentSettings: View {
     @State private var setup: AgentSetupTarget?
     @State private var showMissing = false
     @ObservedObject private var elsewhere = ElsewhereStore.shared
+    @ObservedObject private var fleet = FleetStore.shared
     @ObservedObject private var store = AppStore.shared
 
     var body: some View {
@@ -355,11 +356,12 @@ struct AgentSettings: View {
             Section {
                 TimelineView(.periodic(from: .now, by: 5)) { context in
                     VStack(alignment: .leading, spacing: 10) {
-                        if elsewhere.agents.isEmpty {
-                            Text("Agents in a Docker container, a VM or on another computer show here once they are set up.")
+                        let everywhere = ElsewhereStore.everywhere()
+                        if everywhere.isEmpty {
+                            Text("Agents in a Docker container, a VM or on another computer show here once they are set up, with those that report to the other machines of the mesh.")
                                 .font(.sized(.caption)).foregroundStyle(.secondary)
                         }
-                        ForEach(elsewhere.agents) { agent in
+                        ForEach(everywhere) { agent in
                             elsewhereRow(agent, title: titles[agent.agent] ?? agent.agent, now: context.date)
                         }
                     }
@@ -467,7 +469,8 @@ struct AgentSettings: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text("\(agent.placeTitle) \(agent.machine) · \(agent.status(now: now))").font(.sized(.caption)).foregroundStyle(.secondary)
+                Text("\(agent.placeTitle) \(agent.machine)\(agent.via.map { " · reports to \($0)" } ?? "") · \(agent.status(now: now))")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
             }
             Spacer()
             AgentPill(text: agent.placePill, color: Tone.violet)
@@ -476,8 +479,10 @@ struct AgentSettings: View {
             } else {
                 AgentPill(text: "Waiting", color: Tone.amber)
             }
-            Button("Forget") { elsewhere.forget(agent.id) }
-                .help("Takes it off this list. Run setup.py remove there to stop it reporting.")
+            if agent.via == nil {
+                Button("Forget") { elsewhere.forget(agent.id) }
+                    .help("Takes it off this list. Run setup.py remove there to stop it reporting.")
+            }
         }
     }
 

@@ -548,17 +548,17 @@ Flickable {
                     width: parent.width
                     Label { text: "Named Requests"; font.bold: true }
                     Item { Layout.fillWidth: true }
-                    Label { text: "Requests that came through the Engine Proxy or were reported by an agent"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                    Label { text: "Requests that came through the Engine Proxy or were reported by an agent, on every machine"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 }
                 Table {
                     width: parent.width
                     columns: [
-                        { title: "Time", weight: 1.1 }, { title: "Client", weight: 1.6 }, { title: "Model", weight: 3 },
+                        { title: "Time", weight: 1.1 }, { title: "Client", weight: 1.6 }, { title: "Machine", weight: 1.4 }, { title: "Model", weight: 2.6 },
                         { title: "Prompt", weight: 1, right: true }, { title: "Cache", weight: 0.8, right: true }, { title: "First", weight: 0.9, right: true },
                         { title: "Out", weight: 0.9, right: true }, { title: "Tok/s", weight: 0.9, right: true, bold: true }
                     ]
                     rows: named.rows.map(function (r) {
-                        return [Format.clock(r.time), r.client, r.model || "—", r.prompt > 0 ? Format.grouped(r.prompt) : "—", page.cache(r.prompt, r.cached),
+                        return [Format.clock(r.time), r.client, r.machine || "—", r.model || "—", r.prompt > 0 ? Format.grouped(r.prompt) : "—", page.cache(r.prompt, r.cached),
                                 page.wait(r.firstMs), r.output > 0 ? Format.grouped(r.output) : "—", Format.has(r.speed) ? r.speed.toFixed(1) : "—"]
                     })
                 }

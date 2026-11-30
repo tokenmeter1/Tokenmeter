@@ -183,7 +183,7 @@ Flickable {
         readonly property var latest: {
             var found = null
             var list = backend.agents.elsewhere || []
-            for (var i = 0; i < list.length; i++) if (list[i].agent === agent) found = list[i]
+            for (var i = 0; i < list.length; i++) if (list[i].agent === agent && !list[i].via) found = list[i]
             return found
         }
 
@@ -640,7 +640,7 @@ Flickable {
         Section {
             title: "Coding Agents Elsewhere"
             objectName: "figure:agents.elsewhere"
-            note: "Agents in a Docker container, a VM or on another computer show here once they are set up, and turn green on their first request."
+            note: "Agents in a Docker container, a VM or on another computer show here once they are set up, and turn green on their first request. Those that report to another machine of the mesh show too, with that machine."
             Repeater {
                 model: backend.agents.elsewhere || []
                 RowLayout {
@@ -650,11 +650,12 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: 2
                         Label { text: modelData.title }
-                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.placeTitle + " " + modelData.machine + " · " + modelData.status; font.pixelSize: Look.px(11); opacity: 0.6 }
+                        Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.placeTitle + " " + modelData.machine + (modelData.via ? " · reports to " + modelData.via : "") + " · " + modelData.status; font.pixelSize: Look.px(11); opacity: 0.6 }
                     }
                     Pill { text: modelData.placePill; tone: page.tones.violet }
                     Pill { text: modelData.reporting ? "Reporting" : "Waiting"; tone: modelData.reporting ? page.tones.green : page.tones.amber }
                     Button {
+                        visible: !modelData.via
                         text: "Forget"; flat: true
                         ToolTip.visible: hovered; ToolTip.text: "Takes it off this list. Run setup.py remove there to stop it reporting."
                         onClicked: page.agentAction({ id: modelData.id, action: "forget" })
