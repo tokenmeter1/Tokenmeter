@@ -19,47 +19,71 @@ enum AgentReporterSources {
 // It writes one JSON line per event to ~/.tokenmeter/reports/<agent>.jsonl; the format is described in
 // agents/README.md of the Tokenmeter repository. It never reads or sends prompts or replies.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const AGENT = process.env.TOKENMETER_AGENT || "oh-my-pi";
-/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
- * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
-const SETUP: any = (() => {
+/** Where reports go and how they are signed. Read again whenever Tokenmeter's setup file (~/.tokenmeter/reporter.json,
+ * written by its setup script where the agent runs in a container, a VM or on another computer) changes, so an agent
+ * that was already running when the setup script ran reports to the right place without a restart. Looked at no more
+ * than every two seconds. */
+let where: { dir: string; file: string; machine: string; server: string; key: string } | undefined;
+let setupStamp = "";
+let setupLooked = 0;
+function settings(): { dir: string; file: string; machine: string; server: string; key: string } {
+	const now = Date.now();
+	if (where && now - setupLooked < 2000) return where;
+	setupLooked = now;
+	const path = join(homedir(), ".tokenmeter", "reporter.json");
+	let stamp = path;
 	try {
-		return JSON.parse(readFileSync(join(homedir(), ".tokenmeter", "reporter.json"), "utf8")) || {};
-	} catch {
-		return {};
-	}
-})();
-const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), ".tokenmeter", "reports");
-const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || "";
-/** Tokenmeter's address and key, where its setup script set this machine up to report over the network. */
-const SERVER = process.env.TOKENMETER_URL || SETUP.url || "";
-const KEY = process.env.TOKENMETER_KEY || SETUP.key || "";
-const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`);
+		const info = statSync(path);
+		stamp = `${path}:${info.mtimeMs}:${info.size}`;
+	} catch {}
+	if (where && stamp === setupStamp) return where;
+	setupStamp = stamp;
+	let setup: any = {};
+	try {
+		setup = JSON.parse(readFileSync(path, "utf8")) || {};
+	} catch {}
+	const dir = process.env.TOKENMETER_REPORTS_DIR || setup.reportsDir || join(homedir(), ".tokenmeter", "reports");
+	where = {
+		dir,
+		file: join(dir, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`),
+		machine: process.env.TOKENMETER_MACHINE || setup.machine || "",
+		// Tokenmeter's address and key, where its setup script set this machine up to report over the network.
+		server: process.env.TOKENMETER_URL || setup.url || "",
+		key: process.env.TOKENMETER_KEY || setup.key || "",
+	};
+	return where;
+}
 
 let ready: Promise<unknown> | undefined;
+let readyFor = "";
 
 /** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
 async function report(event: Record<string, unknown>): Promise<void> {
 	try {
-		const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`;
-		if (SERVER) {
+		const { dir, file, machine, server, key } = settings();
+		const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(machine ? { machine } : {}), ...event })}\n`;
+		if (server) {
 			// Set up to report over the network: post to Tokenmeter's machine instead of writing a file.
-			await fetch(`${SERVER.replace(/\/+$/, "")}/v1/agent-reports`, {
+			await fetch(`${server.replace(/\/+$/, "")}/v1/agent-reports`, {
 				method: "POST",
-				headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
+				headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
 				body: line,
 				signal: AbortSignal.timeout(3000),
 			});
 			return;
 		}
-		ready ??= mkdir(DIR, { recursive: true });
+		if (!ready || readyFor !== dir) {
+			readyFor = dir;
+			ready = mkdir(dir, { recursive: true });
+		}
 		await ready;
-		await appendFile(FILE, line);
+		await appendFile(file, line);
 	} catch {
 		ready = undefined;
 	}
@@ -1471,6 +1495,34 @@ def same_folder(one, other):
     return os.path.realpath(one) == os.path.realpath(other)
 
 
+def same_place(one, other):
+    """Whether two folders are one, even when they are two mounts of the same shared folder (a container can see
+    Tokenmeter's folder at both /tokenmeter and ~/.tokenmeter), which their paths can't tell: a file made in one is
+    looked for in the other."""
+    if same_folder(one, other):
+        return True
+    if not os.path.isdir(one) or not os.path.isdir(other):
+        return False
+    try:
+        if os.path.samefile(one, other):
+            return True
+    except OSError:
+        pass
+    marker = os.path.join(other, ".tokenmeter-setup-%d-%d" % (os.getpid(), int(time.time() * 1000)))
+    try:
+        with open(marker, "w", encoding="utf-8") as file:
+            file.write("")
+    except OSError:
+        return False
+    try:
+        return os.path.exists(os.path.join(one, os.path.basename(marker)))
+    finally:
+        try:
+            os.remove(marker)
+        except OSError:
+            pass
+
+
 # -- The reporters' settings on this machine -----------------------------------------------------------------------------
 
 def read_setup():
@@ -1508,11 +1560,12 @@ def configure(name, reports):
     elsewhere = bool(name) or place != "computer" or not same_folder(reports, usual)
     if not elsewhere:
         return reports, "", place
-    if os.path.isdir(TOKENMETER) and shared_reports() and same_folder(TOKENMETER, os.path.dirname(KIT)):
-        # This machine's ~/.tokenmeter is Tokenmeter's own folder, so a reporter.json here would sign the reports of
-        # Tokenmeter's own machine too.
-        print("Tokenmeter's folder is shared at ~/.tokenmeter, so this machine's reports can't carry their own name. "
-              "Share it at /tokenmeter instead to see this machine under Elsewhere.", file=sys.stderr)
+    if os.path.isdir(TOKENMETER) and shared_reports() and same_place(TOKENMETER, os.path.dirname(KIT)):
+        # This machine's ~/.tokenmeter is Tokenmeter's own folder (the same share mounted twice, say), so a
+        # reporter.json here would sign the reports of Tokenmeter's own machine too, and send them to a folder that
+        # only exists in here.
+        print("Tokenmeter's folder is shared at ~/.tokenmeter too, so this machine's reports can't carry their own "
+              "name. Share it at /tokenmeter only to see this machine under Elsewhere.", file=sys.stderr)
         return reports, "", place
     machine = (name or socket.gethostname() or place).strip()[:80]
     values = read_setup()
@@ -1788,47 +1841,71 @@ if __name__ == "__main__":
 // JSON line per event to ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the
 // Tokenmeter repository. It never reads or sends prompts or replies.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const AGENT = process.env.TOKENMETER_AGENT || "pi";
-/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
- * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
-const SETUP: any = (() => {
+/** Where reports go and how they are signed. Read again whenever Tokenmeter's setup file (~/.tokenmeter/reporter.json,
+ * written by its setup script where the agent runs in a container, a VM or on another computer) changes, so an agent
+ * that was already running when the setup script ran reports to the right place without a restart. Looked at no more
+ * than every two seconds. */
+let where: { dir: string; file: string; machine: string; server: string; key: string } | undefined;
+let setupStamp = "";
+let setupLooked = 0;
+function settings(): { dir: string; file: string; machine: string; server: string; key: string } {
+	const now = Date.now();
+	if (where && now - setupLooked < 2000) return where;
+	setupLooked = now;
+	const path = join(homedir(), ".tokenmeter", "reporter.json");
+	let stamp = path;
 	try {
-		return JSON.parse(readFileSync(join(homedir(), ".tokenmeter", "reporter.json"), "utf8")) || {};
-	} catch {
-		return {};
-	}
-})();
-const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), ".tokenmeter", "reports");
-const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || "";
-/** Tokenmeter's address and key, where its setup script set this machine up to report over the network. */
-const SERVER = process.env.TOKENMETER_URL || SETUP.url || "";
-const KEY = process.env.TOKENMETER_KEY || SETUP.key || "";
-const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`);
+		const info = statSync(path);
+		stamp = `${path}:${info.mtimeMs}:${info.size}`;
+	} catch {}
+	if (where && stamp === setupStamp) return where;
+	setupStamp = stamp;
+	let setup: any = {};
+	try {
+		setup = JSON.parse(readFileSync(path, "utf8")) || {};
+	} catch {}
+	const dir = process.env.TOKENMETER_REPORTS_DIR || setup.reportsDir || join(homedir(), ".tokenmeter", "reports");
+	where = {
+		dir,
+		file: join(dir, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`),
+		machine: process.env.TOKENMETER_MACHINE || setup.machine || "",
+		// Tokenmeter's address and key, where its setup script set this machine up to report over the network.
+		server: process.env.TOKENMETER_URL || setup.url || "",
+		key: process.env.TOKENMETER_KEY || setup.key || "",
+	};
+	return where;
+}
 
 let ready: Promise<unknown> | undefined;
+let readyFor = "";
 
 /** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
 async function report(event: Record<string, unknown>): Promise<void> {
 	try {
-		const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`;
-		if (SERVER) {
+		const { dir, file, machine, server, key } = settings();
+		const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(machine ? { machine } : {}), ...event })}\n`;
+		if (server) {
 			// Set up to report over the network: post to Tokenmeter's machine instead of writing a file.
-			await fetch(`${SERVER.replace(/\/+$/, "")}/v1/agent-reports`, {
+			await fetch(`${server.replace(/\/+$/, "")}/v1/agent-reports`, {
 				method: "POST",
-				headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
+				headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
 				body: line,
 				signal: AbortSignal.timeout(3000),
 			});
 			return;
 		}
-		ready ??= mkdir(DIR, { recursive: true });
+		if (!ready || readyFor !== dir) {
+			readyFor = dir;
+			ready = mkdir(dir, { recursive: true });
+		}
 		await ready;
-		await appendFile(FILE, line);
+		await appendFile(file, line);
 	} catch {
 		ready = undefined;
 	}
@@ -2106,47 +2183,71 @@ function toolCallIds(message: any): string[] | undefined {
 // ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the Tokenmeter repository. It
 // never reads or sends prompts or replies: it reads the request's address and nothing else of it.
 
-import { readFileSync } from "node:fs"
+import { readFileSync, statSync } from "node:fs"
 import { appendFile, mkdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
 const AGENT = process.env.TOKENMETER_AGENT || "opencode"
-/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
- * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
-const SETUP: any = (() => {
+/** Where reports go and how they are signed. Read again whenever Tokenmeter's setup file (~/.tokenmeter/reporter.json,
+ * written by its setup script where the agent runs in a container, a VM or on another computer) changes, so an agent
+ * that was already running when the setup script ran reports to the right place without a restart. Looked at no more
+ * than every two seconds. */
+let where: { dir: string; file: string; machine: string; server: string; key: string } | undefined
+let setupStamp = ""
+let setupLooked = 0
+function settings(): { dir: string; file: string; machine: string; server: string; key: string } {
+  const now = Date.now()
+  if (where && now - setupLooked < 2000) return where
+  setupLooked = now
+  const path = join(homedir(), ".tokenmeter", "reporter.json")
+  let stamp = path
   try {
-    return JSON.parse(readFileSync(join(homedir(), ".tokenmeter", "reporter.json"), "utf8")) || {}
-  } catch {
-    return {}
+    const info = statSync(path)
+    stamp = `${path}:${info.mtimeMs}:${info.size}`
+  } catch {}
+  if (where && stamp === setupStamp) return where
+  setupStamp = stamp
+  let setup: any = {}
+  try {
+    setup = JSON.parse(readFileSync(path, "utf8")) || {}
+  } catch {}
+  const dir = process.env.TOKENMETER_REPORTS_DIR || setup.reportsDir || join(homedir(), ".tokenmeter", "reports")
+  where = {
+    dir,
+    file: join(dir, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`),
+    machine: process.env.TOKENMETER_MACHINE || setup.machine || "",
+    // Tokenmeter's address and key, where its setup script set this machine up to report over the network.
+    server: process.env.TOKENMETER_URL || setup.url || "",
+    key: process.env.TOKENMETER_KEY || setup.key || "",
   }
-})()
-const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), ".tokenmeter", "reports")
-const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || ""
-/** Tokenmeter's address and key, where its setup script set this machine up to report over the network. */
-const SERVER = process.env.TOKENMETER_URL || SETUP.url || ""
-const KEY = process.env.TOKENMETER_KEY || SETUP.key || ""
-const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`)
+  return where
+}
 
 let ready: Promise<unknown> | undefined
+let readyFor = ""
 
 /** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
 async function report(event: Record<string, unknown>): Promise<void> {
   try {
-    const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`
-    if (SERVER) {
+    const { dir, file, machine, server, key } = settings()
+    const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(machine ? { machine } : {}), ...event })}\n`
+    if (server) {
       // Set up to report over the network: post to Tokenmeter's machine instead of writing a file.
-      await fetch(`${SERVER.replace(/\/+$/, "")}/v1/agent-reports`, {
+      await fetch(`${server.replace(/\/+$/, "")}/v1/agent-reports`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
         body: line,
         signal: AbortSignal.timeout(3000),
       })
       return
     }
-    ready ??= mkdir(DIR, { recursive: true })
+    if (!ready || readyFor !== dir) {
+      readyFor = dir
+      ready = mkdir(dir, { recursive: true })
+    }
     await ready
-    await appendFile(FILE, line)
+    await appendFile(file, line)
   } catch {
     ready = undefined
   }
@@ -2448,27 +2549,46 @@ export default {
 // JSON line per event to ~/.tokenmeter/reports/<agent>.jsonl, described in agents/README.md of the Tokenmeter
 // repository.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const AGENT = process.env.TOKENMETER_AGENT || "openclaw";
-/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
- * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
-const SETUP: any = (() => {
+/** Where reports go and how they are signed. Read again whenever Tokenmeter's setup file (~/.tokenmeter/reporter.json,
+ * written by its setup script where the agent runs in a container, a VM or on another computer) changes, so an agent
+ * that was already running when the setup script ran reports to the right place without a restart. Looked at no more
+ * than every two seconds. */
+let where: { dir: string; file: string; machine: string; server: string; key: string } | undefined;
+let setupStamp = "";
+let setupLooked = 0;
+function settings(): { dir: string; file: string; machine: string; server: string; key: string } {
+  const now = Date.now();
+  if (where && now - setupLooked < 2000) return where;
+  setupLooked = now;
+  const path = join(homedir(), ".tokenmeter", "reporter.json");
+  let stamp = path;
   try {
-    return JSON.parse(readFileSync(join(homedir(), ".tokenmeter", "reporter.json"), "utf8")) || {};
-  } catch {
-    return {};
-  }
-})();
-const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), ".tokenmeter", "reports");
-const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || "";
-/** Tokenmeter's address and key, where its setup script set this machine up to report over the network. */
-const SERVER = process.env.TOKENMETER_URL || SETUP.url || "";
-const KEY = process.env.TOKENMETER_KEY || SETUP.key || "";
-const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`);
+    const info = statSync(path);
+    stamp = `${path}:${info.mtimeMs}:${info.size}`;
+  } catch {}
+  if (where && stamp === setupStamp) return where;
+  setupStamp = stamp;
+  let setup: any = {};
+  try {
+    setup = JSON.parse(readFileSync(path, "utf8")) || {};
+  } catch {}
+  const dir = process.env.TOKENMETER_REPORTS_DIR || setup.reportsDir || join(homedir(), ".tokenmeter", "reports");
+  where = {
+    dir,
+    file: join(dir, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, "-")}.jsonl`),
+    machine: process.env.TOKENMETER_MACHINE || setup.machine || "",
+    // Tokenmeter's address and key, where its setup script set this machine up to report over the network.
+    server: process.env.TOKENMETER_URL || setup.url || "",
+    key: process.env.TOKENMETER_KEY || setup.key || "",
+  };
+  return where;
+}
 
 /** Where OpenClaw's local providers listen when their config names no baseUrl. */
 const LOCAL_DEFAULTS: Record<string, string> = {
@@ -2482,24 +2602,29 @@ const LOCAL_DEFAULTS: Record<string, string> = {
 };
 
 let ready: Promise<unknown> | undefined;
+let readyFor = "";
 
 /** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
 async function report(event: Record<string, unknown>): Promise<void> {
   try {
-    const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`;
-    if (SERVER) {
+    const { dir, file, machine, server, key } = settings();
+    const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(machine ? { machine } : {}), ...event })}\n`;
+    if (server) {
       // Set up to report over the network: post to Tokenmeter's machine instead of writing a file.
-      await fetch(`${SERVER.replace(/\/+$/, "")}/v1/agent-reports`, {
+      await fetch(`${server.replace(/\/+$/, "")}/v1/agent-reports`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
         body: line,
         signal: AbortSignal.timeout(3000),
       });
       return;
     }
-    ready ??= mkdir(DIR, { recursive: true });
+    if (!ready || readyFor !== dir) {
+      readyFor = dir;
+      ready = mkdir(dir, { recursive: true });
+    }
     await ready;
-    await appendFile(FILE, line);
+    await appendFile(file, line);
   } catch {
     ready = undefined;
   }
@@ -2789,27 +2914,50 @@ AGENT = os.environ.get("TOKENMETER_AGENT") or "hermes"
 _lock = threading.Lock()
 
 
-def _setup():
-    """What Tokenmeter's setup script wrote where the agent runs in a container, a VM or on another computer: the
-    reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine."""
+_SETUP_PATH = os.path.join(os.path.expanduser("~"), ".tokenmeter", "reporter.json")
+_where = None
+_stamp = None
+_looked = 0.0
+
+
+def _settings():
+    """Where reports go and how they are signed: (folder, file, machine, server, key). Read again whenever Tokenmeter's
+    setup file (written by its setup script where the agent runs in a container, a VM or on another computer) changes,
+    so an agent that was already running when the setup script ran reports to the right place without a restart.
+    Looked at no more than every two seconds."""
+    global _where, _stamp, _looked
+    now = time.monotonic()
+    if _where is not None and now - _looked < 2:
+        return _where
+    _looked = now
     try:
-        with open(os.path.join(os.path.expanduser("~"), ".tokenmeter", "reporter.json"), encoding="utf-8") as file:
+        info = os.stat(_SETUP_PATH)
+        stamp = (info.st_mtime_ns, info.st_size)
+    except OSError:
+        stamp = None
+    if _where is not None and stamp == _stamp:
+        return _where
+    _stamp = stamp
+    setup = {}
+    try:
+        with open(_SETUP_PATH, encoding="utf-8") as file:
             value = json.load(file)
-        return value if isinstance(value, dict) else {}
+        setup = value if isinstance(value, dict) else {}
     except (OSError, ValueError):
-        return {}
+        pass
+    folder = (os.environ.get("TOKENMETER_REPORTS_DIR") or setup.get("reportsDir")
+              or os.path.join(os.path.expanduser("~"), ".tokenmeter", "reports"))
+    _where = (folder, os.path.join(folder, re.sub(r"[^A-Za-z0-9._-]+", "-", AGENT) + ".jsonl"),
+              os.environ.get("TOKENMETER_MACHINE") or setup.get("machine") or "",
+              # Tokenmeter's address and key, where its setup script set this machine up to report over the network.
+              os.environ.get("TOKENMETER_URL") or setup.get("url") or "",
+              os.environ.get("TOKENMETER_KEY") or setup.get("key") or "")
+    return _where
 
 
-_SETUP = _setup()
-MACHINE = os.environ.get("TOKENMETER_MACHINE") or _SETUP.get("machine") or ""
-# Tokenmeter's address and key, where its setup script set this machine up to report over the network.
-SERVER = os.environ.get("TOKENMETER_URL") or _SETUP.get("url") or ""
-KEY = os.environ.get("TOKENMETER_KEY") or _SETUP.get("key") or ""
-
-
-def _post(text):
-    request = urllib.request.Request(SERVER.rstrip("/") + "/v1/agent-reports", data=(text + "\n").encode("utf-8"),
-                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + KEY})
+def _post(text, server, key):
+    request = urllib.request.Request(server.rstrip("/") + "/v1/agent-reports", data=(text + "\n").encode("utf-8"),
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
     try:
         with urllib.request.urlopen(request, timeout=3) as answer:
             answer.read()
@@ -2817,27 +2965,21 @@ def _post(text):
         pass
 
 
-def _file():
-    folder = (os.environ.get("TOKENMETER_REPORTS_DIR") or _SETUP.get("reportsDir")
-              or os.path.join(os.path.expanduser("~"), ".tokenmeter", "reports"))
-    return folder, os.path.join(folder, re.sub(r"[^A-Za-z0-9._-]+", "-", AGENT) + ".jsonl")
-
-
 def _report(event):
     """Appends one event. Reporting must never disturb the agent, so every failure is swallowed."""
     try:
+        folder, path, machine, server, key = _settings()
         line = {"v": 2, "agent": AGENT, "time": int(time.time() * 1000)}
-        if MACHINE:
-            line["machine"] = MACHINE
+        if machine:
+            line["machine"] = machine
         line.update({key: value for key, value in event.items() if value is not None and value != ""})
         text = json.dumps(line, separators=(",", ":"))
         if len(text) > 4000:
             return
-        if SERVER:
+        if server:
             # Off the agent's thread, so a slow network never holds it up.
-            threading.Thread(target=_post, args=(text,), daemon=True).start()
+            threading.Thread(target=_post, args=(text, server, key), daemon=True).start()
             return
-        folder, path = _file()
         with _lock:
             os.makedirs(folder, exist_ok=True)
             with open(path, "a", encoding="utf-8") as file:
@@ -3032,49 +3174,73 @@ provides_hooks:
 // ~/.tokenmeter/reports/<agent>.jsonl; the format is described in agents/README.md of the Tokenmeter repository. Of
 // each event it reads only names, ids, times and token counts: never a prompt, a reply or a tool's data.
 
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, statSync, readdirSync } from 'node:fs'
 import { appendFile, mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 const AGENT = process.env.TOKENMETER_AGENT || 'deepseek-harness'
-/** Written by Tokenmeter's setup script where the agent runs in a container, a VM or on another computer: the
- * reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine. */
-const SETUP = (() => {
+/** Where reports go and how they are signed. Read again whenever Tokenmeter's setup file (~/.tokenmeter/reporter.json,
+ * written by its setup script where the agent runs in a container, a VM or on another computer) changes, so an agent
+ * that was already running when the setup script ran reports to the right place without a restart. Looked at no more
+ * than every two seconds. */
+let where
+let setupStamp = ''
+let setupLooked = 0
+function settings() {
+  const now = Date.now()
+  if (where && now - setupLooked < 2000) return where
+  setupLooked = now
+  const path = join(homedir(), '.tokenmeter', 'reporter.json')
+  let stamp = path
   try {
-    return JSON.parse(readFileSync(join(homedir(), '.tokenmeter', 'reporter.json'), 'utf8')) || {}
-  } catch {
-    return {}
+    const info = statSync(path)
+    stamp = `${path}:${info.mtimeMs}:${info.size}`
+  } catch {}
+  if (where && stamp === setupStamp) return where
+  setupStamp = stamp
+  let setup = {}
+  try {
+    setup = JSON.parse(readFileSync(path, 'utf8')) || {}
+  } catch {}
+  const dir = process.env.TOKENMETER_REPORTS_DIR || setup.reportsDir || join(homedir(), '.tokenmeter', 'reports')
+  where = {
+    dir,
+    file: join(dir, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, '-')}.jsonl`),
+    machine: process.env.TOKENMETER_MACHINE || setup.machine || '',
+    // Tokenmeter's address and key, where its setup script set this machine up to report over the network.
+    server: process.env.TOKENMETER_URL || setup.url || '',
+    key: process.env.TOKENMETER_KEY || setup.key || '',
   }
-})()
-const DIR = process.env.TOKENMETER_REPORTS_DIR || SETUP.reportsDir || join(homedir(), '.tokenmeter', 'reports')
-const MACHINE = process.env.TOKENMETER_MACHINE || SETUP.machine || ''
-/** Tokenmeter's address and key, where its setup script set this machine up to report over the network. */
-const SERVER = process.env.TOKENMETER_URL || SETUP.url || ''
-const KEY = process.env.TOKENMETER_KEY || SETUP.key || ''
-const FILE = join(DIR, `${AGENT.replace(/[^A-Za-z0-9._-]+/g, '-')}.jsonl`)
+  return where
+}
 
 export const name = 'tokenmeter'
 
 let ready
+let readyFor = ''
 
 /** Appends one event. Reporting must never disturb the agent, so every failure is swallowed. */
 async function report(event) {
   try {
-    const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(MACHINE ? { machine: MACHINE } : {}), ...event })}\n`
-    if (SERVER) {
+    const { dir, file, machine, server, key } = settings()
+    const line = `${JSON.stringify({ v: 2, agent: AGENT, ...(machine ? { machine } : {}), ...event })}\n`
+    if (server) {
       // Set up to report over the network: post to Tokenmeter's machine instead of writing a file.
-      await fetch(`${SERVER.replace(/\/+$/, '')}/v1/agent-reports`, {
+      await fetch(`${server.replace(/\/+$/, '')}/v1/agent-reports`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${KEY}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         body: line,
         signal: AbortSignal.timeout(3000),
       })
       return
     }
-    ready ??= mkdir(DIR, { recursive: true })
+    if (!ready || readyFor !== dir) {
+      readyFor = dir
+      ready = mkdir(dir, { recursive: true })
+    }
     await ready
-    await appendFile(FILE, line)
+    await appendFile(file, line)
   } catch {
     ready = undefined
   }

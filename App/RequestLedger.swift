@@ -19,6 +19,10 @@ struct RequestNote: Equatable, Codable {
     var ttftMs: Double?
     var durationMs: Double?
     var at: Date
+    /// Where the sender runs: a container's, a VM's or a mesh member's name. nil for this machine.
+    var machine: String? = nil
+    /// Whether an agent's reporter sent it (the Engine Proxy's otherwise).
+    var fromAgent: Bool? = nil
 
     var tokens: Int { prompt + output }
     /// Tokens written per second after the first arrived.
@@ -138,6 +142,47 @@ final class RequestLedger: ObservableObject {
                                          client: note.client, server: server, on: note.at, fromLedger: true)
             }
         }
+    }
+}
+
+// MARK: Every machine's named requests
+
+extension RequestLedger {
+    /// The latest named requests of every machine in the mesh, newest first, each with the machine its sender
+    /// runs on: this machine's Engine Proxy, every reply an agent reported here (whichever server answered it,
+    /// watched here or not), and what the other machines share with their history (their Engine Proxy's
+    /// requests and their agents' replies), which reaches the others within the half minute it is asked for.
+    @MainActor static func everywhere(limit: Int = 8, now: Date = Date()) -> [RequestNote] {
+        let here = StatusReport.machineName
+        let since = now.addingTimeInterval(-86_400)
+        var notes: [RequestNote] = shared.recent.filter { $0.fromAgent != true && $0.at >= since }.map {
+            var note = $0
+            note.machine = here
+            return note
+        }
+        for report in AgentReportStore.shared.replies.suffix(limit * 4) where report.event == .reply && report.time >= since {
+            notes.append(RequestNote(server: report.server, model: report.model, client: report.agent, prompt: report.prompt,
+                                     cached: report.cached, output: report.output, ttftMs: report.ttftMs,
+                                     durationMs: report.durationMs, at: report.time,
+                                     machine: report.machine.isEmpty ? here : report.machine, fromAgent: true))
+        }
+        for history in FleetStore.shared.histories.values {
+            // What that machine's Engine Proxy passed on, with the name of who sent it.
+            for row in history.rows.suffix(limit * 20) where row.outsideBy == "proxy" && row.time >= since.timeIntervalSince1970 {
+                guard let client = row.client, !client.isEmpty else { continue }
+                notes.append(RequestNote(server: row.server, model: row.model, client: client, prompt: row.prompt, cached: row.cached,
+                                         output: row.output, ttftMs: row.outsideFirstTokenMs, durationMs: row.outsideTotalMs,
+                                         at: Date(timeIntervalSince1970: row.time), machine: history.host))
+            }
+            for reply in (history.agents ?? []).suffix(limit * 20) where reply.kind == nil && reply.time >= since.timeIntervalSince1970 {
+                let machine = reply.machine.flatMap { $0.isEmpty ? nil : $0 } ?? history.host
+                notes.append(RequestNote(server: reply.server, model: reply.model, client: reply.agent, prompt: reply.prompt,
+                                         cached: reply.cached, output: reply.output, ttftMs: reply.ttftMs,
+                                         durationMs: reply.durationMs, at: Date(timeIntervalSince1970: reply.time),
+                                         machine: machine, fromAgent: true))
+            }
+        }
+        return Array(notes.sorted { $0.at > $1.at }.prefix(limit))
     }
 }
 

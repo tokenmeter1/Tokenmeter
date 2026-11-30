@@ -26,27 +26,50 @@ AGENT = os.environ.get("TOKENMETER_AGENT") or "hermes"
 _lock = threading.Lock()
 
 
-def _setup():
-    """What Tokenmeter's setup script wrote where the agent runs in a container, a VM or on another computer: the
-    reports folder that reaches Tokenmeter and the machine's name. Empty on Tokenmeter's own machine."""
+_SETUP_PATH = os.path.join(os.path.expanduser("~"), ".tokenmeter", "reporter.json")
+_where = None
+_stamp = None
+_looked = 0.0
+
+
+def _settings():
+    """Where reports go and how they are signed: (folder, file, machine, server, key). Read again whenever Tokenmeter's
+    setup file (written by its setup script where the agent runs in a container, a VM or on another computer) changes,
+    so an agent that was already running when the setup script ran reports to the right place without a restart.
+    Looked at no more than every two seconds."""
+    global _where, _stamp, _looked
+    now = time.monotonic()
+    if _where is not None and now - _looked < 2:
+        return _where
+    _looked = now
     try:
-        with open(os.path.join(os.path.expanduser("~"), ".tokenmeter", "reporter.json"), encoding="utf-8") as file:
+        info = os.stat(_SETUP_PATH)
+        stamp = (info.st_mtime_ns, info.st_size)
+    except OSError:
+        stamp = None
+    if _where is not None and stamp == _stamp:
+        return _where
+    _stamp = stamp
+    setup = {}
+    try:
+        with open(_SETUP_PATH, encoding="utf-8") as file:
             value = json.load(file)
-        return value if isinstance(value, dict) else {}
+        setup = value if isinstance(value, dict) else {}
     except (OSError, ValueError):
-        return {}
+        pass
+    folder = (os.environ.get("TOKENMETER_REPORTS_DIR") or setup.get("reportsDir")
+              or os.path.join(os.path.expanduser("~"), ".tokenmeter", "reports"))
+    _where = (folder, os.path.join(folder, re.sub(r"[^A-Za-z0-9._-]+", "-", AGENT) + ".jsonl"),
+              os.environ.get("TOKENMETER_MACHINE") or setup.get("machine") or "",
+              # Tokenmeter's address and key, where its setup script set this machine up to report over the network.
+              os.environ.get("TOKENMETER_URL") or setup.get("url") or "",
+              os.environ.get("TOKENMETER_KEY") or setup.get("key") or "")
+    return _where
 
 
-_SETUP = _setup()
-MACHINE = os.environ.get("TOKENMETER_MACHINE") or _SETUP.get("machine") or ""
-# Tokenmeter's address and key, where its setup script set this machine up to report over the network.
-SERVER = os.environ.get("TOKENMETER_URL") or _SETUP.get("url") or ""
-KEY = os.environ.get("TOKENMETER_KEY") or _SETUP.get("key") or ""
-
-
-def _post(text):
-    request = urllib.request.Request(SERVER.rstrip("/") + "/v1/agent-reports", data=(text + "\n").encode("utf-8"),
-                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + KEY})
+def _post(text, server, key):
+    request = urllib.request.Request(server.rstrip("/") + "/v1/agent-reports", data=(text + "\n").encode("utf-8"),
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
     try:
         with urllib.request.urlopen(request, timeout=3) as answer:
             answer.read()
@@ -54,27 +77,21 @@ def _post(text):
         pass
 
 
-def _file():
-    folder = (os.environ.get("TOKENMETER_REPORTS_DIR") or _SETUP.get("reportsDir")
-              or os.path.join(os.path.expanduser("~"), ".tokenmeter", "reports"))
-    return folder, os.path.join(folder, re.sub(r"[^A-Za-z0-9._-]+", "-", AGENT) + ".jsonl")
-
-
 def _report(event):
     """Appends one event. Reporting must never disturb the agent, so every failure is swallowed."""
     try:
+        folder, path, machine, server, key = _settings()
         line = {"v": 2, "agent": AGENT, "time": int(time.time() * 1000)}
-        if MACHINE:
-            line["machine"] = MACHINE
+        if machine:
+            line["machine"] = machine
         line.update({key: value for key, value in event.items() if value is not None and value != ""})
         text = json.dumps(line, separators=(",", ":"))
         if len(text) > 4000:
             return
-        if SERVER:
+        if server:
             # Off the agent's thread, so a slow network never holds it up.
-            threading.Thread(target=_post, args=(text,), daemon=True).start()
+            threading.Thread(target=_post, args=(text, server, key), daemon=True).start()
             return
-        folder, path = _file()
         with _lock:
             os.makedirs(folder, exist_ok=True)
             with open(path, "a", encoding="utf-8") as file:

@@ -111,10 +111,12 @@ extension TokenmeterService {
             /// The latest finished requests, newest first.
             let requests: [Request]
         }
-        /// A request the proxy passed on or an agent reported, with the name of who sent it.
+        /// A request the proxy passed on or an agent reported, with the name of who sent it and the machine it
+        /// runs on, from every machine in the mesh.
         struct Named: Encodable {
             let time: Double
             let client: String, model: String
+            let machine: String
             let prompt: Int, cached: Int, output: Int
             let firstMs: Double?
             let speed: Double?
@@ -154,8 +156,9 @@ extension TokenmeterService {
             self.servers = servers
 
             var named: [Named] = []
-            for note in RequestLedger.shared.recent.suffix(8).reversed() {
+            for note in RequestLedger.everywhere() {
                 named.append(Named(time: note.at.timeIntervalSince1970, client: note.client, model: note.model,
+                                   machine: note.machine ?? "",
                                    prompt: note.prompt, cached: note.cached, output: note.output,
                                    firstMs: TokenmeterService.finite(note.ttftMs),
                                    speed: TokenmeterService.finite(note.outputSpeed)))

@@ -48,7 +48,7 @@ Connect an Agent's second step, for each place:
 1. Share Tokenmeter's folder with the container: `docker run -v ~/.tokenmeter:/tokenmeter …`, or under the service's `volumes:` in a compose file.
 2. Inside the container, run `python3 /tokenmeter/kit/setup.py install <agent>` (add `--name dev-box` to give it a name; the container's host name otherwise).
 
-Tokenmeter keeps every reporter and the setup script in `~/.tokenmeter/kit`. The script installs the reporter just as the Agents page does, tells the container's reporters to write to the shared reports folder and to sign their reports with the container's name, and says hello: the agent appears at once under **Elsewhere** as waiting, and turns green on its first request. Requests to `host.docker.internal`, `host.containers.internal` and the like count as the host's own servers. The container needs python3; run the command again when the container is made anew, or add it to the image. Share the folder at `/tokenmeter` rather than at the container's own `~/.tokenmeter`, or the reports can't carry the container's name.
+Tokenmeter keeps every reporter and the setup script in `~/.tokenmeter/kit`. The script installs the reporter just as the Agents page does, tells the container's reporters to write to the shared reports folder and to sign their reports with the container's name, and says hello: the agent appears at once under **Elsewhere** as waiting, and turns green on its first request. Requests to `host.docker.internal`, `host.containers.internal` and the like count as the host's own servers. The container needs python3; run the command again when the container is made anew, or add it to the image. Share the folder at `/tokenmeter` only, not also at the container's own `~/.tokenmeter` (the setup script notices either, even when the same folder is mounted twice), or the reports can't carry the container's name. Since 0.9.3 an agent that was already running when the script ran follows it within a few seconds; before, it went on writing to the container's own folder, which Tokenmeter never sees, until it was restarted.
 
 A VM that shares a folder with the host (UTM, Parallels, virtiofs and the like) works the same way: share `~/.tokenmeter` and run `setup.py` from the shared copy of `kit`.
 
@@ -61,6 +61,8 @@ A VM that shares a folder with the host (UTM, Parallels, virtiofs and the like) 
 The script comes from Tokenmeter with its address and key written in. It downloads the reporter, installs it, and has every reporter on that machine post its reports to Tokenmeter instead of writing a file. Nothing else is installed there; it needs python3 and curl. **New Key** makes a new key, and machines set up with the old one stop being heard until they are set up again.
 
 **Forget** takes an agent off the Elsewhere list; `setup.py remove <agent>` there stops it reporting.
+
+Since 0.9.3 every machine of the mesh lists the agents set up elsewhere that report to the others too, marked **reports to** that machine; they come with its shared history, within half a minute, and only the machine they report to can forget them. The Monitor's **Named Requests** lists the latest requests of every agent on every machine, with a **Machine** column: the container, VM or computer the agent runs in, or the Tokenmeter it reports to. Requests to a server no machine watches are listed too; only those to a watched server count as its usage.
 
 ## MCP servers and tool hosts
 

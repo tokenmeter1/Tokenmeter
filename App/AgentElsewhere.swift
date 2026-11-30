@@ -113,8 +113,11 @@ struct ElsewhereAgent: Codable, Equatable, Identifiable {
     var lastRequest: Date?
     /// Where the hello came from over the network, when it did.
     var address: String?
+    /// The member of the mesh it reports to, by that machine's name; nil when it reports to this one. Only an
+    /// agent that reports here can be forgotten here.
+    var via: String? = nil
 
-    var id: String { agent + "@" + machine }
+    var id: String { agent + "@" + machine + (via.map { "@" + $0 } ?? "") }
 
     /// "Docker container", "VM" and so on, for a row.
     var placeTitle: String {
@@ -202,6 +205,22 @@ final class ElsewhereStore: ObservableObject {
         guard agents != self.agents else { return }
         self.agents = agents.sorted { ($0.agent, $0.machine) < ($1.agent, $1.machine) }
         if important || Date().timeIntervalSince(lastSaved) > 60 { save() }
+    }
+
+    /// The agents that report here, then those that report to the other members of the mesh (from the history
+    /// they share, so they show within the half minute it is asked for), each marked with that machine. An agent
+    /// a member lists that also reports here is listed once, as this machine's.
+    static func everywhere() -> [ElsewhereAgent] {
+        var list = shared.agents
+        let here = Set(list.map(\.id))
+        let histories = FleetStore.shared.histories.values.sorted { $0.host.localizedStandardCompare($1.host) == .orderedAscending }
+        for history in histories {
+            for var agent in history.elsewhere ?? [] where agent.via == nil && !here.contains(agent.id) {
+                agent.via = history.host
+                if !list.contains(where: { $0.id == agent.id }) { list.append(agent) }
+            }
+        }
+        return list
     }
 
     func forget(_ id: String) {

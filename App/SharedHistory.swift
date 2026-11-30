@@ -46,6 +46,9 @@ struct SharedHistory: Codable {
     /// That machine's proxies, so an agent's reply sent to one of its proxy ports is matched to the server the
     /// proxy passes it on to. Missing from older versions.
     var proxies: [ProxyRoute]?
+    /// The coding agents set up in a container, a VM or on another computer that report to that machine, so
+    /// every member lists them under Elsewhere. Missing from versions before 0.9.3.
+    var elsewhere: [ElsewhereAgent]?
 
     static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -68,7 +71,8 @@ struct SharedHistory: Codable {
         return SharedHistory(host: StatusReport.machineName, days: UsageStore.shared.days, servers: UsageStore.shared.servers,
                              activity: ActivityStore.shared.days, rows: rows,
                              gizmo: GizmoStore.shared.share, markers: MarkerStore.shared.markers, agents: agents,
-                             lab: TuningLab.shared.shared, tools: ToolServerStore.shared.lists, proxies: ProxyStore.shared.routes)
+                             lab: TuningLab.shared.shared, tools: ToolServerStore.shared.lists, proxies: ProxyStore.shared.routes,
+                             elsewhere: ElsewhereStore.shared.agents)
     }
 
     /// Adds the route to the status endpoint. It refuses everyone until the setting is on.

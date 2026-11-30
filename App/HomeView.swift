@@ -717,25 +717,31 @@ private struct Bar: View {
     }
 }
 
-/// The latest requests whose sender is known, from the proxy or an agent's report: who asked, which model,
-/// how many tokens, how long the first one took and how fast the rest came.
+/// The latest requests whose sender is known, from the proxy or an agent's report, on every machine in the mesh:
+/// who asked and on which machine, which model, how many tokens, how long the first one took and how fast the
+/// rest came.
 private struct NamedRequestsCard: View {
     @ObservedObject var ledger = RequestLedger.shared
+    @ObservedObject var reports = AgentReportStore.shared
+    @ObservedObject var fleet = FleetStore.shared
 
     var body: some View {
-        if !ledger.recent.isEmpty {
+        // Drawn again whenever one of the three changes (the fleet's histories as `historyVersion` moves).
+        let notes = RequestLedger.everywhere()
+        if !notes.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Named Requests", detail: "Requests that came through the Engine Proxy or were reported by an agent")
+                SectionHeader(title: "Named Requests", detail: "Requests that came through the Engine Proxy or were reported by an agent, on every machine")
                 Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 6) {
                     GridRow {
-                        ForEach(["Time", "Client", "Model", "Prompt", "Cache", "First", "Out", "Tok/s"], id: \.self) {
+                        ForEach(["Time", "Client", "Machine", "Model", "Prompt", "Cache", "First", "Out", "Tok/s"], id: \.self) {
                             Text($0).foregroundStyle(.secondary)
                         }
                     }
-                    ForEach(Array(ledger.recent.suffix(8).reversed().enumerated()), id: \.offset) { _, note in
+                    ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
                         GridRow {
                             Text(note.at.formatted(date: .omitted, time: .standard)).gridColumnAlignment(.leading)
                             Text(note.client).lineLimit(1).gridColumnAlignment(.leading)
+                            Text(note.machine ?? "—").lineLimit(1).truncationMode(.middle).gridColumnAlignment(.leading)
                             Text(note.model.isEmpty ? "—" : note.model).lineLimit(1).truncationMode(.middle).gridColumnAlignment(.leading)
                             Text(note.prompt > 0 ? note.prompt.formatted() : "—")
                             Text(note.prompt > 0 ? String(format: "%.0f%%", Double(note.cached) / Double(note.prompt) * 100) : "—")

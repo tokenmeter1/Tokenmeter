@@ -2,7 +2,7 @@
 // Run: node --experimental-strip-types --test agents/test_reporters.mjs (Node 22.6 or later).
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -288,5 +288,36 @@ test("MCP servers: only a name and a host and port, or a program's name, leave t
     ]);
   } finally {
     rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("oh-my-pi: a setup file written while the agent runs is followed without a restart", async () => {
+  // An agent started before the setup script ran in its container: its first reports go to the usual folder, the
+  // ones after the setup file appears to the shared folder it names, signed with the machine's name.
+  const home = mkdtempSync(join(tmpdir(), "tokenmeter-home-"));
+  const shared = mkdtempSync(join(tmpdir(), "tokenmeter-shared-"));
+  const saved = { home: process.env.HOME, dir: process.env.TOKENMETER_REPORTS_DIR };
+  process.env.HOME = home;
+  delete process.env.TOKENMETER_REPORTS_DIR;
+  try {
+    const handlers = {};
+    omp.default({ on: (name, handler) => (handlers[name] = handler) });
+    const ctx = { cwd: "/p", sessionManager: { getSessionId: () => "late" }, model: { provider: "local", id: "m", baseUrl: "http://127.0.0.1:1234/v1" } };
+    const reply = { message: { role: "assistant", provider: "local", model: "m", completedAt: Date.now(), duration: 100, usage: { input: 1, output: 1 }, stopReason: "stop" } };
+    // Wait out the two seconds a look at the setup file is kept, from the tests before.
+    await new Promise((resolve) => setTimeout(resolve, 2100));
+    await handlers.message_end(reply, ctx);
+    assert.equal(readFileSync(join(home, ".tokenmeter", "reports", "oh-my-pi.jsonl"), "utf8").trim().split("\n").length, 1);
+    mkdirSync(join(home, ".tokenmeter"), { recursive: true });
+    writeFileSync(join(home, ".tokenmeter", "reporter.json"), JSON.stringify({ machine: "box", place: "docker", reportsDir: shared }));
+    await new Promise((resolve) => setTimeout(resolve, 2100));
+    await handlers.message_end(reply, ctx);
+    const lines = readFileSync(join(shared, "oh-my-pi.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    assert.deepEqual(lines.map((line) => [line.event, line.machine]), [["reply", "box"]]);
+  } finally {
+    process.env.HOME = saved.home;
+    process.env.TOKENMETER_REPORTS_DIR = saved.dir;
+    rmSync(home, { recursive: true, force: true });
+    rmSync(shared, { recursive: true, force: true });
   }
 });

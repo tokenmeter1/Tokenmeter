@@ -118,7 +118,8 @@
    "cached": 16780,
    "output": 412,
    "firstMs": 380,
-   "speed": 41.8
+   "speed": 41.8,
+   "machine": "this-machine"
   },
   {
    "time": 1763059905,
@@ -128,7 +129,8 @@
    "cached": 0,
    "output": 58,
    "firstMs": 640,
-   "speed": 88.2
+   "speed": 88.2,
+   "machine": "oh-my-pi"
   },
   {
    "time": 1763059740,
@@ -138,7 +140,8 @@
    "cached": 2448,
    "output": 96,
    "firstMs": 1240,
-   "speed": 44.2
+   "speed": 44.2,
+   "machine": "studio"
   }
  ],
  "order": [

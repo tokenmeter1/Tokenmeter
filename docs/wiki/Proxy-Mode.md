@@ -24,7 +24,7 @@ The Engine Proxy has no key of its own, so anyone who can reach the port can sen
 ## What it records
 
 - **Which app sent the request**, from its `User-Agent`, or an `X-Title` or `X-Client-Name` header. Usage's **By Client** then names it instead of "Unidentified".
-- **Time to first token and writing speed**, under **Named Requests** on the Monitor.
+- **Time to first token and writing speed**, under **Named Requests** on the Monitor (with the machine each request came from, on every machine of the mesh).
 - **Token counts** from the answer's usage block, which become Usage for servers that report none.
 - **How the answer streamed** (since 0.8.21): when the first content came (a piece with text, thinking or a tool call; an empty opening piece doesn't count), when the visible answer started after any thinking, the longest quiet stretch and where it fell, how many stalls there were, and how the request ended: completed, cancelled by the client, engine error, cut off with no finish, or timed out. See [Stream heartbeat](#stream-heartbeat).
 

@@ -377,6 +377,12 @@ final class AgentReportStore: ObservableObject {
             let age = now.timeIntervalSince(report.time)
             ElsewhereStore.shared.note(report)
             AgentLiveStore.shared.note(report, now: now)
+            // A task that ended has nothing on the way: a request it began without a reply (omp starts one as a task
+            // settles) would otherwise show the agent waiting on that server for ten minutes.
+            if report.event == .taskEnd, !report.session.isEmpty {
+                waiting.removeAll { $0.agent == report.agent && $0.session == report.session && $0.machine == report.machine
+                    && $0.time <= report.time }
+            }
             switch report.event {
             case .hello:
                 continue
@@ -403,7 +409,8 @@ final class AgentReportStore: ObservableObject {
                 if age < Self.countLimit, report.prompt + report.output > 0, watched.contains(report.server) {
                     RequestLedger.shared.note(RequestNote(server: report.server, model: report.model, client: report.agent,
                                                           prompt: report.prompt, cached: report.cached, output: report.output,
-                                                          ttftMs: report.ttftMs, durationMs: report.durationMs, at: report.time))
+                                                          ttftMs: report.ttftMs, durationMs: report.durationMs, at: report.time,
+                                                          machine: report.machine.isEmpty ? nil : report.machine, fromAgent: true))
                     RequestLogStore.shared.addOutside(OutsideTiming(
                         server: report.server, model: report.model, by: report.agent,
                         session: report.session.isEmpty ? nil : String(report.session.prefix(40)), at: report.time,

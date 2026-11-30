@@ -77,8 +77,9 @@ python3 /tokenmeter/kit/setup.py list
 `--home` names the agent's folder when it isn't the usual one (the agents' own `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
 `COPILOT_HOME` and `VIBE_HOME` are read too). Besides installing the reporter, the script writes
 `~/.tokenmeter/reporter.json` on that machine with the reports folder to use (the shared one) and the machine's name,
-which every reporter reads, and appends a `hello` line (below). It writes no `reporter.json` when Tokenmeter's folder
-is shared at the machine's own `~/.tokenmeter`, which would sign the host's reports too. `python3
+which every reporter reads (again within two seconds of it changing, so an agent already running needn't be restarted), and appends a `hello` line (below). It writes no `reporter.json` when Tokenmeter's folder
+is shared at the machine's own `~/.tokenmeter` (also when that is a second mount of the same folder, found by a
+marker file), which would sign the host's reports too. `python3
 agents/test_setup.py` checks it.
 
 On a VM or another computer that shares no folder, Tokenmeter serves the script itself, with its address and the

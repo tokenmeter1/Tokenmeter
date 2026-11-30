@@ -1101,6 +1101,8 @@ extension TokenmeterService {
             let id: String, agent: String, title: String, machine: String
             let place: String, placeTitle: String, placePill: String
             let status: String, reporting: Bool
+            /// The member of the mesh it reports to, when not this machine (then it can't be forgotten here).
+            let via: String?
         }
         /// What a Docker container needs to share Tokenmeter's folder.
         struct Kit: Encodable {
@@ -1149,10 +1151,10 @@ extension TokenmeterService {
             }
             let titles = Dictionary(AgentReporter.all.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
             let now = Date()
-            elsewhere = ElsewhereStore.shared.agents.map {
+            elsewhere = ElsewhereStore.everywhere().map {
                 Elsewhere(id: $0.id, agent: $0.agent, title: titles[$0.agent] ?? $0.agent, machine: $0.machine,
                           place: $0.place, placeTitle: $0.placeTitle, placePill: $0.placePill,
-                          status: $0.status(now: now), reporting: $0.reporting)
+                          status: $0.status(now: now), reporting: $0.reporting, via: $0.via)
             }
             kit = Kit(folder: AgentKit.folder.path, dockerOption: AgentKit.dockerOption, composeLine: AgentKit.composeLine)
             let port = TokenmeterService.statusPort
