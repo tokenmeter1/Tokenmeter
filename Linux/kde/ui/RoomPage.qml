@@ -199,32 +199,44 @@ Flickable {
 
     function load() {
         var asked = page.replayAt
-        backend.get(asked > 0 ? "/room/campus?at=" + Math.round(asked) : "/room/campus", function (answer) {
-            // An answer about a moment the scrubber has since left.
-            if (asked !== page.replayAt) return
-            page.timeline = answer.timeline !== undefined ? answer.timeline : null
-            page.replay = asked > 0 && answer.replay !== undefined ? answer.replay : null
-            page.arranged = answer.arranged === true
-            page.workScene = answer.scene
-            page.wireScene = answer.wire !== undefined ? answer.wire : null
-            page.scene = page.wire && page.wireScene !== null ? page.wireScene : answer.scene
-            page.drawers = answer.drawers !== undefined ? answer.drawers : []
-            page.entries = answer.entries !== undefined ? answer.entries : []
-            page.insides = answer.insides !== undefined ? answer.insides : []
-            page.lanes = answer.lanes !== undefined ? answer.lanes : []
-            var lenses = JSON.stringify(answer.measures)
-            if (lenses !== page.lensesSeen) {
-                page.lensesSeen = lenses
-                page.measures = answer.measures !== undefined ? answer.measures : null
-            }
-            page.serviceClock = answer.clock !== undefined ? answer.clock : Date.now() / 1000
-            page.fetchedAt = Date.now() / 1000
-            page.depart(page.entries)
-            // A building that has gone leaves no drawer behind, and nobody stays inside it.
-            if (page.opened !== "" && page.openedDrawer === null) page.opened = ""
-            if (page.inside !== "" && page.room === null) page.inside = ""
-        })
+        backend.get(asked > 0 ? "/room/campus?at=" + Math.round(asked) : "/room/campus", function (answer) { page.take(answer, asked) })
     }
+    // The campus as the service answered it for the moment `asked` (0 is now).
+    function take(answer, asked) {
+        // An answer about a moment the scrubber has since left.
+        if (asked !== page.replayAt) return
+        page.timeline = answer.timeline !== undefined ? answer.timeline : null
+        page.replay = asked > 0 && answer.replay !== undefined ? answer.replay : null
+        page.arranged = answer.arranged === true
+        page.workScene = answer.scene
+        page.wireScene = answer.wire !== undefined ? answer.wire : null
+        page.scene = page.wire && page.wireScene !== null ? page.wireScene : answer.scene
+        page.drawers = answer.drawers !== undefined ? answer.drawers : []
+        page.entries = answer.entries !== undefined ? answer.entries : []
+        page.insides = answer.insides !== undefined ? answer.insides : []
+        page.lanes = answer.lanes !== undefined ? answer.lanes : []
+        var lenses = JSON.stringify(answer.measures)
+        if (lenses !== page.lensesSeen) {
+            page.lensesSeen = lenses
+            page.measures = answer.measures !== undefined ? answer.measures : null
+        }
+        page.serviceClock = answer.clock !== undefined ? answer.clock : Date.now() / 1000
+        page.fetchedAt = Date.now() / 1000
+        page.depart(page.entries)
+        // A building that has gone leaves no drawer behind, and nobody stays inside it.
+        if (page.opened !== "" && page.openedDrawer === null) page.opened = ""
+        if (page.inside !== "" && page.room === null) page.inside = ""
+    }
+    // Live, the campus comes with the feed: in the one request that brings everything read again and again, when
+    // the service has taken a new sample. (Before 0.9.4 the page asked by itself every two seconds.) A replayed
+    // moment, a drill and a service from before the feed are asked for as they were.
+    readonly property bool fed: active && !replaying && backend.feeding && !backend.drill
+    function follow() {
+        if (fed) backend.watch("campus", "/room/campus", function (answer) { page.take(answer, 0) })
+        else backend.unwatch("campus")
+    }
+    onFedChanged: follow()
+    Component.onDestruction: backend.unwatch("campus")
 
     // A parcel for each request the feed says has just finished. The lines already there when the page opens
     // are history, so they launch nothing.
@@ -264,9 +276,10 @@ Flickable {
         // Built while a drill is already being played: start at its moment.
         if (backend.drill) replayAt = backend.drill.moment
         if (active) { load(); backend.get("/gizmo", function (answer) { page.gizmo = answer }) }
+        follow()
     }
     // A replayed moment doesn't change, so it is asked for once; only the scrubber's track moves on with the day.
-    Timer { interval: 2000; running: page.active && !page.replaying; repeat: true; onTriggered: page.load() }
+    Timer { interval: 2000; running: page.active && !page.replaying && !page.fed; repeat: true; onTriggered: page.load() }
     Timer {
         interval: 30000; running: page.active && page.replaying; repeat: true
         onTriggered: backend.get("/room/campus", function (answer) {

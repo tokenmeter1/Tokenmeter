@@ -238,7 +238,7 @@ final class StatusEndpoint {
     nonisolated static let feedSlowEvery: TimeInterval = 10
     /// The paths answered anew at every sample: what the Monitor, the Machine Room and the charts show live.
     nonisolated static let feedLivePaths: Set<String> = [
-        "/status", "/monitor", "/servers", "/gpu", "/river", "/room/campus", "/agents", "/agents/live",
+        "/status", "/monitor", "/servers", "/server", "/gpu", "/river", "/room/campus", "/agents", "/agents/live",
         ServiceMirror.path + "monitor", ServiceMirror.path + "machine", ServiceMirror.path + "campus",
         ServiceMirror.path + "activity", ServiceMirror.path + "reports", ServiceMirror.path + "requests",
         ServiceMirror.path + "ledger",

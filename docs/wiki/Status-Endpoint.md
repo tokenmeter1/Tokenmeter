@@ -7,6 +7,8 @@ Tokenmeter can answer over HTTP with everything on its Monitor, for scripts, sta
 - **Mac:** Settings › Network › **Status Endpoint**.
 - **Linux:** always on; the service answers it.
 
+Since 0.9.4 the service compresses an answer of a kilobyte or more for a reader that sends `Accept-Encoding: gzip` (`curl --compressed`, every browser, the apps), and keeps the connection open for the next question, as HTTP/1.1 readers expect: for 20 seconds without one, and for up to 64 waiting connections at a time. A reader that sends `Connection: close` or speaks HTTP/1.0 gets one answer and a closed connection, as before. `HEAD` answers as the `GET` without its body. Figures are still sent with `Cache-Control: no-store`; the dashboard's own files under `/view/` carry an `ETag` and are sent again only when the version changed.
+
 It listens on `http://127.0.0.1:7733`:
 
 | Route | Returns |

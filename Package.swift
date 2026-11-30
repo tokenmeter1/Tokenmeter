@@ -126,6 +126,7 @@ let sources = [
     "App/Usage.swift",
     "App/VLLMEngine.swift",
     "Linux/CombineShim.swift",
+    "Linux/Compression.swift",
     "Linux/Endpoints.swift",
     "Linux/LinuxGPU.swift",
     "Linux/LinuxIntelGPU.swift",
@@ -197,19 +198,40 @@ let sqliteDependencies: [Target.Dependency] = ["CSQLite"]
 let sqliteLinking: [LinkerSetting] = []
 #endif
 
+// The local server compresses its answers with zlib (Linux/Compression.swift). macOS ships it; on Linux and
+// Windows the part of its source that is needed (ThirdParty/CZlib) is compiled in, as SQLite is.
+#if os(macOS)
+let zlibTargets: [Target] = []
+let zlibDependencies: [Target.Dependency] = []
+let zlibLinking: [LinkerSetting] = [.linkedLibrary("z")]
+#else
+let zlibTargets: [Target] = [
+    .target(
+        name: "CZlib",
+        path: "ThirdParty/CZlib",
+        exclude: ["README.md", "LICENSE"],
+        sources: ["adler32.c", "crc32.c", "deflate.c", "trees.c", "zutil.c", "inflate.c", "inftrees.c", "inffast.c"],
+        publicHeadersPath: "include",
+        cSettings: [.define("HAVE_UNISTD_H", .when(platforms: [.linux]))]
+    )
+]
+let zlibDependencies: [Target.Dependency] = ["CZlib"]
+let zlibLinking: [LinkerSetting] = []
+#endif
+
 let package = Package(
     name: "Tokenmeter",
     // The Mac app's own minimum (build-library-app.sh).
     platforms: [.macOS(.v14)],
-    targets: sqliteTargets + [
+    targets: sqliteTargets + zlibTargets + [
         .executableTarget(
             name: "tokenmeter",
-            dependencies: sqliteDependencies,
+            dependencies: sqliteDependencies + zlibDependencies,
             path: ".",
             exclude: exclude,
             sources: sources,
             swiftSettings: [.define("TOKENMETER_SERVICE")],
-            linkerSettings: sqliteLinking
+            linkerSettings: sqliteLinking + zlibLinking
         )
     ],
     swiftLanguageVersions: [.v5]
