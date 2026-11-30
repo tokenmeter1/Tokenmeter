@@ -16,6 +16,12 @@ Item {
     readonly property bool wide: backend.meshMachines.length > 0
     // Asks for the app's window, on the page named ("" for the Monitor).
     signal openRequested(string page)
+    // The widget's own version (the Plasma widget sets it), and its ask to restart Plasma, which loads a widget
+    // only when it starts: after an update the old one keeps running until then.
+    property string widgetVersion: ""
+    signal restartPlasmaRequested()
+    readonly property string serviceVersion: backend.snapshot && backend.snapshot.version ? backend.snapshot.version : ""
+    readonly property bool behind: widgetVersion !== "" && serviceVersion !== "" && Format.versionBefore(widgetVersion, serviceVersion)
 
     // Gizmo's latest line and today's missions, read while the popup shows; null when the service doesn't say.
     property var gizmo: null
@@ -60,6 +66,18 @@ Item {
         Label {
             Layout.fillWidth: true; wrapMode: Text.Wrap; visible: !backend.connected; opacity: 0.8
             text: "Start the service with `systemctl --user start tokenmeter`, or run `tokenmeter serve` in a terminal."
+        }
+
+        // An old widget still running after an update: it doesn't know what came since.
+        Label {
+            Layout.fillWidth: true
+            visible: backend.connected && popup.behind
+            text: "This widget is " + popup.widgetVersion + " and the service " + popup.serviceVersion
+                  + ". <a href=\"restart\">Restart Plasma</a> to load the new widget (or log out and back in)."
+            textFormat: Text.StyledText; wrapMode: Text.Wrap; font.pixelSize: Look.px(11)
+            color: popup.tones.amber; linkColor: palette.highlight
+            onLinkActivated: popup.restartPlasmaRequested()
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
 
         // What Insights noticed, in one line; a click opens it in the app.

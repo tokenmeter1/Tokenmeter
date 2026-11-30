@@ -161,6 +161,14 @@ final class UpdateStore {
                                          body: "The service on \(StatusReport.machineName) went from \(from) to \(StatusReport.appVersion).", id: "update-installed")
             }
         }
+        #if os(Linux)
+        if defaults.string(forKey: KDEPages.noteKey) == StatusReport.appVersion {
+            DesktopNotification.post(title: "Tokenmeter's Plasma widget is updated",
+                                     body: "Log out and back in (or run: systemctl --user restart plasma-plasmashell) to see the new widget.",
+                                     id: "update-widget")
+        }
+        defaults.removeObject(forKey: KDEPages.noteKey)
+        #endif
         #if os(macOS)
         if let said = defaults.string(forKey: Self.appProblemKey), !said.isEmpty {
             defaults.removeObject(forKey: Self.appProblemKey)
@@ -744,6 +752,14 @@ final class UpdateStore {
             return "Its program doesn't run on this machine."
         }
         if let failed = swap(new, over: program, version: version, keepPrevious: true) { return failed }
+        #if os(Linux)
+        // The app's pages and the Plasma widget, when the package carries them (see `KDEPages`).
+        if KDEPages.place(from: stage) {
+            Prefs.defaults.set(version, forKey: KDEPages.noteKey)
+        } else {
+            Prefs.defaults.removeObject(forKey: KDEPages.noteKey)
+        }
+        #endif
         #if os(macOS)
         // The window too, when the package carries it. The service is in place either way; what went wrong
         // with the app is said once the new service runs.
@@ -947,6 +963,108 @@ final class UpdateStore {
                                         problem: install ? "not reached from here; a member that reaches it tells it" : "")
             }
         }
+    }
+}
+#endif
+
+#if os(Linux)
+/// The KDE app's pages and the Plasma widget, which a Linux service package carries in `pages/` beside the
+/// program (scripts/package-service.sh, `MeshInstall.ownPackage`). An update by the mesh used to replace the
+/// service alone, so the window and the widget stayed at the version install.sh last put there, and the widget
+/// never showed what came after (the mesh's machines added up, from 0.8.99).
+enum KDEPages {
+    static let applet = "io.github.tokenmeter1.tokenmeter"
+    /// Said after the restart when the widget was replaced: Plasma loads a widget when it starts.
+    static let noteKey = "updatePagesNote"
+
+    static var share: URL {
+        if let named = ProcessInfo.processInfo.environment["XDG_DATA_HOME"], named.hasPrefix("/") { return URL(fileURLWithPath: named) }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/share")
+    }
+    /// Where install.sh put the app's pages, and the widget kpackagetool6 installed for this person.
+    static var appPages: URL { share.appendingPathComponent("tokenmeter-kde") }
+    static var widget: URL { share.appendingPathComponent("plasma/plasmoids/" + applet) }
+    static let packageTool: String? = ["/usr/bin/kpackagetool6", "/bin/kpackagetool6", "/usr/local/bin/kpackagetool6"]
+        .first { FileManager.default.isExecutableFile(atPath: $0) }
+
+    /// The version a page set says it is: the app's `var version = "…"` in app/AppVersion.js.
+    static func appVersion(in app: URL) -> String? {
+        guard let text = try? String(contentsOf: app.appendingPathComponent("AppVersion.js"), encoding: .utf8) else { return nil }
+        return version(after: "var version = \"", in: text)
+    }
+    /// The widget's own version, from its metadata.json.
+    static func widgetVersion(in plasmoid: URL) -> String? {
+        guard let data = try? Data(contentsOf: plasmoid.appendingPathComponent("metadata.json")),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let plugin = json["KPlugin"] as? [String: Any] else { return nil }
+        return plugin["Version"] as? String
+    }
+    private static func version(after marker: String, in text: String) -> String? {
+        guard let start = text.range(of: marker) else { return nil }
+        let rest = text[start.upperBound...]
+        guard let end = rest.firstIndex(of: "\"") else { return nil }
+        return String(rest[..<end])
+    }
+
+    /// Copies this machine's installed pages and widget into a package being made, when they are of the
+    /// service's own version (an older set would update another machine's window to something older).
+    static func carry(into stage: URL, version: String) {
+        let files = FileManager.default
+        let pages = stage.appendingPathComponent("pages")
+        let app = appPages.appendingPathComponent("app"), ui = appPages.appendingPathComponent("ui")
+        guard appVersion(in: app) == version, files.fileExists(atPath: ui.path) else { return }
+        do {
+            try files.createDirectory(at: pages, withIntermediateDirectories: true)
+            try files.copyItem(at: ui, to: pages.appendingPathComponent("ui"))
+            try files.copyItem(at: app, to: pages.appendingPathComponent("app"))
+            if widgetVersion(in: widget) == version {
+                let plasmoid = pages.appendingPathComponent("plasmoid")
+                try files.copyItem(at: widget, to: plasmoid)
+                // Its copy of the pages is added again from pages/ui where it is put in place.
+                try? files.removeItem(at: plasmoid.appendingPathComponent("contents/ui/shared"))
+            }
+        } catch {
+            try? files.removeItem(at: pages)
+        }
+    }
+
+    /// Puts the pages and the widget an unpacked package carries in place of the installed ones. Only what is
+    /// installed is replaced: a machine without the app or the widget gets neither. Returns whether the widget
+    /// was replaced (Plasma shows it at its next start).
+    @discardableResult
+    static func place(from stage: URL) -> Bool {
+        let files = FileManager.default
+        let pages = stage.appendingPathComponent("pages")
+        let ui = pages.appendingPathComponent("ui")
+        guard files.fileExists(atPath: ui.appendingPathComponent("Backend.qml").path) else { return false }
+        // The window's pages: each folder copied beside the old one first, then swapped.
+        if files.fileExists(atPath: appPages.appendingPathComponent("app").path) {
+            for part in ["ui", "app"] {
+                let source = pages.appendingPathComponent(part), target = appPages.appendingPathComponent(part)
+                let fresh = appPages.appendingPathComponent(part + ".new")
+                guard files.fileExists(atPath: source.path) else { continue }
+                try? files.removeItem(at: fresh)
+                guard (try? files.copyItem(at: source, to: fresh)) != nil else { continue }
+                try? files.removeItem(at: target)
+                if (try? files.moveItem(at: fresh, to: target)) == nil { try? files.removeItem(at: fresh) }
+            }
+        }
+        // The widget, as install.sh installs it: its package with the pages as contents/ui/shared.
+        let plasmoid = pages.appendingPathComponent("plasmoid")
+        guard files.fileExists(atPath: widget.path), files.fileExists(atPath: plasmoid.path), let tool = packageTool else { return false }
+        let package = stage.appendingPathComponent("widget-package")
+        defer { try? files.removeItem(at: package) }
+        do {
+            try? files.removeItem(at: package)
+            try files.copyItem(at: plasmoid, to: package)
+            let shared = package.appendingPathComponent("contents/ui/shared")
+            try? files.removeItem(at: shared)
+            try files.copyItem(at: ui, to: shared)
+        } catch {
+            return false
+        }
+        guard let upgraded = try? Kapitsa.runSync(tool, ["-t", "Plasma/Applet", "-u", package.path], timeout: 60) else { return false }
+        return upgraded.code == 0
     }
 }
 #endif
