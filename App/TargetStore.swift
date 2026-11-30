@@ -89,7 +89,7 @@ final class TargetStore {
     /// Check Against Last Week: the target as it would be added, replayed over the last 7 days. Changes nothing.
     func check(_ input: ServiceTarget.Input, now: Date = Date()) -> Result<TargetJudge.Replay, TargetProblem> {
         ServiceTarget.make(input, id: "check", now: now).map { target in
-            TargetJudge.replay(target, rows: RequestLogStore.shared.rows, uptime: uptime[target.server], now: now)
+            TargetJudge.replay(target, rows: RequestLogStore.shared.rows(since: now.timeIntervalSince1970 - 8 * 86_400), uptime: uptime[target.server], now: now)
         }
     }
 
@@ -134,7 +134,9 @@ final class TargetStore {
     func judge(now: Date) {
         judged = now
         let list = targets
-        let rows = RequestLogStore.shared.rows
+        // As far back as the longest target looks (a week or less is in memory).
+        let reach = (list.map(\.days).max() ?? 0) * 86_400 + 3600
+        let rows = RequestLogStore.shared.rows(since: now.timeIntervalSince1970 - reach)
         let machine = StatusReport.machineName
         var fresh: [String: TargetStatus] = [:]
         for target in list {
@@ -303,7 +305,7 @@ struct TargetsAnswer: Codable, Equatable {
         targets = TargetStore.shared.targets.map(Row.init)
         var models: [String: Set<String>] = [:]
         let since = Date().timeIntervalSince1970 - 7 * 86_400
-        for row in RequestLogStore.shared.rows where row.time >= since { models[row.server, default: []].insert(row.model) }
+        for row in RequestLogStore.shared.rows(since: since) { models[row.server, default: []].insert(row.model) }
         for server in EngineMonitor.shared.servers where server.machine == nil {
             models[UsageStore.serverKey(host: server.host, port: server.port), default: []].formUnion(server.model.isEmpty ? [] : [server.model])
         }
@@ -321,7 +323,7 @@ struct TargetsAnswer: Codable, Equatable {
         }
 
         @MainActor init(_ figure: ServiceTarget.Figure, server: String, model: String?) {
-            value = TargetJudge.suggestion(figure, server: server, model: model, rows: RequestLogStore.shared.rows, now: Date())
+            value = TargetJudge.suggestion(figure, server: server, model: model, rows: RequestLogStore.shared.rows(since: Date().timeIntervalSince1970 - 8 * 86_400), now: Date())
             why = value == nil
                 ? "Fewer than \(TargetJudge.fewest) requests with their own \(figure.title.lowercased()) in the last 7 days, so there is no normal to start from."
                 : figure == .writeSpeed ? "The slowest 5% of the last 7 days' requests, less 25%." : "The slowest 5% of the last 7 days' requests, plus 25%."

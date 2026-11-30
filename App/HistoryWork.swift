@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(Glibc)
+@_silgen_name("malloc_trim") private func malloc_trim(_ pad: Int) -> Int32
+#endif
+
 /// The line the work-history answers are worked out on: the session list, one session's story, the tool stats and
 /// the comparison of alike tasks. Telling a busy month of sessions takes seconds, and on the service's main line
 /// that held up everything else it answers (the live figures waited seven seconds behind a first Sessions read).
@@ -16,8 +20,19 @@ enum HistoryWork {
     /// Works `work` out on the history line and gives its result back, leaving the caller's line free meanwhile.
     static func run<T>(_ work: @escaping @Sendable () -> T) async -> T {
         await withCheckedContinuation { continuation in
-            queue.async { continuation.resume(returning: work()) }
+            queue.async {
+                continuation.resume(returning: work())
+                tidy()
+            }
         }
+    }
+
+    /// Hands memory that a long answer needed and let go of back to the system. (glibc keeps freed memory for the
+    /// next asking by default: after one read of a month the service would stay hundreds of megabytes large.)
+    static func tidy() {
+        #if canImport(Glibc)
+        _ = malloc_trim(0)
+        #endif
     }
 
     private static let onLine = DispatchSpecificKey<Bool>()
@@ -46,5 +61,38 @@ final class Locked<Value>: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return body(&value)
+    }
+}
+
+/// Reading further back than the service holds in memory, without the main line waiting for the disk.
+///
+/// The request log and the agents' replies keep their last days in memory and the rest in the database. What a
+/// page is told from is gathered on the main line, where the stores live; a question that reaches back before the
+/// window has that stretch read here first, on the history line, and lent to the stores for just the gathering.
+enum HistoryReach {
+    /// Runs `body` on the main line with the saved requests from `requests` on and the saved replies from
+    /// `replies` on at hand (nil: that store isn't asked beyond its window). From the history line the database is
+    /// read there; from the main line itself, `body` runs as it is and a store reads what it lacks when asked.
+    static func lending<T>(requests: Double? = nil, replies: Double? = nil, until: Double = .infinity, _ body: @MainActor () -> T) -> T {
+        guard HistoryWork.here else { return HistoryWork.onMain(body) }
+        let starts = HistoryWork.onMain { (RequestLogStore.shared.windowStart, AgentHistoryStore.shared.windowStart) }
+        var rows: RequestLogStore.Lent?, told: AgentHistoryStore.Lent?
+        if let since = requests, since < starts.0 {
+            let saved = RequestLogStore.Reach(window: [], windowStart: starts.0).rows(since: since, until: min(until, starts.0)).filter { $0.time < starts.0 }
+            rows = RequestLogStore.Lent(since: since, until: min(until, starts.0), rows: saved)
+        }
+        if let since = replies, since < starts.1 {
+            let saved = AgentHistoryStore.Reach(window: [], windowStart: starts.1).replies(since: since, until: min(until, starts.1)).filter { $0.time < starts.1 }
+            told = AgentHistoryStore.Lent(since: since, until: min(until, starts.1), replies: saved)
+        }
+        return HistoryWork.onMain {
+            RequestLogStore.shared.lent = rows
+            AgentHistoryStore.shared.lent = told
+            defer {
+                RequestLogStore.shared.lent = nil
+                AgentHistoryStore.shared.lent = nil
+            }
+            return body()
+        }
     }
 }

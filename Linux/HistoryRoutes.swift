@@ -47,7 +47,7 @@ extension TokenmeterService {
         // The session X-ray: sessions found lately, and one told as a story.
         endpoint.route("GET", "/xray") { request in
             let days = request.value("days").flatMap(Double.init) ?? 1
-            return historyEncoded(XRaySource.list(MachineScope(request.value("machine")), days: days.isFinite ? days : 1))
+            return historyEncoded(listed(MachineScope(request.value("machine")), days: days.isFinite ? days : 1))
         }
         endpoint.route("GET", "/xray/session") { request in
             guard let id = request.value("id"), let story = XRaySource.story(MachineScope(request.value("machine")), id: id) else {
@@ -233,46 +233,55 @@ extension TokenmeterService {
     nonisolated static let historyPaths: Set<String> = ["/xray", "/xray/session", "/xray/trace", "/xray/tools", "/xray/compare",
                                                         "/xray/similar", "/xray/tokens"]
 
+    /// The session list, marked while the saved history is still being read.
+    nonisolated static func listed(_ scope: MachineScope, days: Double) -> XRay.List {
+        var list = XRaySource.list(scope, days: days)
+        if HistoryWork.onMain({ HistoryMove.pending }) { list.reading = true }
+        return list
+    }
+
     /// What `request` asks of the work history, gathered here on the main line (the replies and requests, as
     /// arrays handed over as they are), and the telling of it as work for the history line.
     @MainActor static func historyWork(_ request: LocalRequest) -> (@Sendable () -> LocalResponse)? {
         guard request.method.uppercased() == "GET", historyPaths.contains(request.path) else { return nil }
-        let inputs = XRaySource.inputs(MachineScope(request.value("machine")))
+        let scope = MachineScope(request.value("machine"))
         func days(_ usual: Double) -> Double { request.value("days").flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil } ?? usual }
         let id = request.value("id"), number = request.value("task").flatMap(Int.init)
         let noTask = LocalResponse.text("No task has that session id and number. Pick one from GET /xray/session.\n", code: 404)
+        // Each telling gathers what it needs itself, there on the history line: what memory no longer holds is read
+        // from the database first, then the main line hands over the rest.
         switch request.path {
         case "/xray":
             let days = days(1)
-            return { historyEncoded(XRaySource.list(inputs, days: days)) }
+            return { historyEncoded(listed(scope, days: days)) }
         case "/xray/session":
             return {
-                guard let id, let story = XRaySource.story(inputs, id: id) else {
+                guard let id, let story = XRaySource.story(scope, id: id) else {
                     return .text("No session has that id. Pick one from GET /xray.\n", code: 404)
                 }
                 return historyEncoded(story)
             }
         case "/xray/trace":
             return {
-                guard let id, let number, let story = XRaySource.story(inputs, id: id), let trace = XRay.trace(story, task: number) else { return noTask }
+                guard let id, let number, let story = XRaySource.story(scope, id: id), let trace = XRay.trace(story, task: number) else { return noTask }
                 return historyEncoded(trace)
             }
         case "/xray/tools":
             let days = days(7), agent = nonEmpty(request.value("agent"))
-            return { historyEncoded(ToolStatsSource.answer(inputs, days: days, agent: agent)) }
+            return { historyEncoded(ToolStatsSource.answer(scope, days: days, agent: agent)) }
         case "/xray/compare":
             let days = days(7), by = request.value("by") ?? "model"
             let a = nonEmpty(request.value("a")), b = nonEmpty(request.value("b")), key = nonEmpty(request.value("key"))
-            return { historyEncoded(TaskCompareSource.compare(inputs, days: days, by: by, a: a, b: b, key: key)) }
+            return { historyEncoded(TaskCompareSource.compare(scope, days: days, by: by, a: a, b: b, key: key)) }
         case "/xray/similar":
             let days = days(7)
             return {
-                guard let id, let number, let similar = TaskCompareSource.similar(inputs, session: id, task: number, days: days) else { return noTask }
+                guard let id, let number, let similar = TaskCompareSource.similar(scope, session: id, task: number, days: days) else { return noTask }
                 return historyEncoded(similar)
             }
         case "/xray/tokens":
             return {
-                guard let id, let number, let story = XRaySource.story(inputs, id: id),
+                guard let id, let number, let story = XRaySource.story(scope, id: id),
                       let task = story.tasks.first(where: { $0.id == number }) else { return noTask }
                 guard let flow = task.tokens else { return .text("No model call in that task gave token counts.\n", code: 404) }
                 return historyEncoded(flow)

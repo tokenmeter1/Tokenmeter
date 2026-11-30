@@ -94,7 +94,7 @@ enum ToolStats {
     }
 
     /// One tool call, as its trace row gave it.
-    struct Sample {
+    struct Sample: Codable {
         var key: String
         var name: String
         var server: String?
@@ -120,8 +120,8 @@ enum ToolStats {
 
     /// One session's tool calls, task by task, traced once from its story: what the stats are made of. Kept per
     /// session by `XRaySource`, so a session that hasn't changed isn't traced again.
-    struct SessionTools {
-        struct Traced {
+    struct SessionTools: Codable {
+        struct Traced: Codable {
             /// The task's start, its key ("session#task") and length, and its tool calls.
             var start: Date
             var key: String
@@ -197,7 +197,8 @@ enum ToolStats {
             let ended = samples.filter { !$0.running }
             let times = ended.map(\.seconds)
             let failed = ended.filter { $0.ok == false }.count
-            let slow = samples.max { $0.seconds < $1.seconds }!
+            // (Of calls as slow as each other, the latest: whichever order the sessions came in.)
+            let slow = samples.max { ($0.seconds, $0.start) < ($1.seconds, $1.start) }!
             let backs = samples.compactMap(\.tokensBack)
             let bytes = samples.compactMap(\.bytesBack).map(Double.init)
             let timed = ended.filter { $0.inServer != nil }
@@ -221,7 +222,7 @@ enum ToolStats {
             func ref(_ sample: Sample) -> Ref {
                 Ref(session: sample.session, task: sample.task, start: sample.start, seconds: sample.seconds, ok: sample.ok)
             }
-            var examples = Array(samples.sorted { $0.seconds > $1.seconds }.prefix(5))
+            var examples = Array(samples.sorted { ($0.seconds, $0.start) > ($1.seconds, $1.start) }.prefix(5))
             for sample in samples.filter({ $0.ok == false }).sorted(by: { $0.start > $1.start }).prefix(5)
             where !examples.contains(where: { $0.session == sample.session && $0.start == sample.start }) {
                 examples.append(sample)
@@ -252,18 +253,13 @@ enum ToolStatsSource {
     private static let cache = Locked<[String: (time: Date, answer: ToolStats.Answer)]>([:])
     static let keep: TimeInterval = 60
 
-    @MainActor static func answer(_ scope: MachineScope, days: Double, agent: String? = nil, now: Date = Date()) -> ToolStats.Answer {
-        answer(XRaySource.inputs(scope), days: days, agent: agent, now: now)
-    }
-
-    /// From inputs gathered on the main line, on whichever line asks (the service asks on its history line).
-    static func answer(_ inputs: XRaySource.Inputs, days: Double, agent: String? = nil, now: Date = Date()) -> ToolStats.Answer {
+    static func answer(_ scope: MachineScope, days: Double, agent: String? = nil, now: Date = Date()) -> ToolStats.Answer {
         let days = min(max(days, 0.25), Double(AgentHistoryStore.keepDays))
-        let key = "\(inputs.scope)|\(days)|\(agent ?? "")"
+        let key = "\(scope)|\(days)|\(agent ?? "")"
         if let kept = cache.with({ $0[key] }), now.timeIntervalSince(kept.time) < keep, now >= kept.time { return kept.answer }
+        // The window before is told too, to compare against.
         let reach = min(2 * days, Double(AgentHistoryStore.keepDays))
-        let sessions = XRaySource.digests(inputs, days: reach, now: now).compactMap(\.tools)
-        let answer = ToolStats.answer(sessions, days: days, agent: agent, now: now)
+        let answer = ToolStats.answer(XRaySource.tools(scope, days: reach, now: now), days: days, agent: agent, now: now)
         cache.with { cache in
             cache = cache.filter { now.timeIntervalSince($0.value.time) < keep }
             cache[key] = (now, answer)
@@ -282,9 +278,8 @@ enum ToolStatsSource {
         let fresh = weekly.map { now.timeIntervalSince($0.at) < ($0.replies == replies ? 600 : 60) && now >= $0.at } ?? false
         if !fresh, !working {
             working = true
-            let inputs = XRaySource.inputs(.here)
             HistoryWork.queue.async {
-                let answer = ToolStats.answer(XRaySource.digests(inputs, days: 14, now: now).compactMap(\.tools), days: 7, now: now)
+                let answer = ToolStats.answer(XRaySource.tools(.here, days: 14, now: now), days: 7, now: now)
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         weekly = (now, replies, answer)

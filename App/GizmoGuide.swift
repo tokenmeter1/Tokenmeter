@@ -429,10 +429,7 @@ extension GizmoGuide.Facts {
         let report = InsightsReport.current(now: now)
         facts.insights = report.open
         facts.forecasts = report.forecasts?.forecasts ?? []
-        for reply in AgentHistoryStore.shared.replies {
-            let time = Date(timeIntervalSince1970: reply.time)
-            if facts.agents[reply.agent].map({ $0 < time }) ?? true { facts.agents[reply.agent] = time }
-        }
+        facts.agents = AgentHistoryStore.shared.lastHeard(now: now)
         facts.peers = FleetStore.shared.peers.map { peer in
             Peer(name: peer.report?.host ?? peer.address, version: peer.report?.version, online: peer.isOnline)
         }

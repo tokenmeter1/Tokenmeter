@@ -669,7 +669,7 @@ extension RoomDrawers {
     /// The drawers for the campus as it is now, with the Doctor's advice, the request log and the recorded
     /// frames behind them. The Mac's Machine Room and the Linux service's `/room/campus` both read this.
     @MainActor static func current(_ campus: CampusState, now: Date = Date()) -> [RoomDrawer] {
-        all(campus, findings: DoctorStore.shared.findings, requests: RequestLogStore.shared.rows,
+        all(campus, findings: DoctorStore.shared.findings, requests: RequestLogStore.shared.rows(since: now.timeIntervalSince1970 - 8 * 86_400),
             frames: RoomRecorder.shared.recent, now: now)
     }
 }

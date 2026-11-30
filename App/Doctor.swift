@@ -860,9 +860,7 @@ final class DoctorStore {
         at = now
         let machine = MachineMonitor.shared
         let earliest = now.timeIntervalSince1970 - Doctor.baselineDays * 86_400
-        // The log is oldest first, so the last week is at its end.
-        let rows = RequestLogStore.shared.rows
-        let first = rows.lastIndex { $0.time < earliest }.map { $0 + 1 } ?? 0
+        let rows = RequestLogStore.shared.rows(since: earliest)
         let lately = ToolServerStore.shared.lately(now: now)
         // The last hour's lanes: worked out every two minutes, since it reads every agent's replies.
         if now.timeIntervalSince(stretchAt) >= 120 {
@@ -871,7 +869,7 @@ final class DoctorStore {
         }
         latest = Doctor.diagnose(Doctor.Input(stats: machine.current, recent: machine.history.recent, minutes: machine.history.samples("day"),
                                               servers: EngineMonitor.shared.servers.map(StatusReport.server),
-                                              rows: Array(rows[first...]), toolWaits: lately.waits, slowTask: lately.slowest,
+                                              rows: rows, toolWaits: lately.waits, slowTask: lately.slowest,
                                               turnTraps: TaskCompareSource.turnTraps(now: now), tools: ToolStatsSource.lately(now: now),
                                               stretch: stretch, now: now))
         DoctorLog.shared.note(latest, at: now)

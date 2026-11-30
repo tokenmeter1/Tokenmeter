@@ -278,7 +278,7 @@ final class UpdateStore {
         return Answer(version: StatusReport.appVersion, platform: ServicePackage.platform, check: settings.check.rawValue,
                       source: settings.source.rawValue, action: settings.action.rawValue, lastCheck: lastCheck, state: state,
                       available: offer?.version ?? "", from: offer?.from ?? "", problem: problem, managed: Self.managed ?? "",
-                      previous: Self.previousProgram != nil ? previous : "", folder: MeshInstall.updatesFolderText,
+                      previous: Self.previousProgram != nil && !Database.holdsBack(previous) ? previous : "", folder: MeshInstall.updatesFolderText,
                       members: members.sorted { $0.me != $1.me ? $0.me : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending })
     }
 
@@ -917,6 +917,11 @@ final class UpdateStore {
     private func goBack() -> String? {
         guard let program = MeshInstall.ownProgram, let previous = Self.previousProgram else { return "There is no earlier version to go back to." }
         if let managed = Self.managed { return managed }
+        // The history is kept in a database that an earlier version can't read; it would start with none.
+        let before = Prefs.defaults.string(forKey: Self.previousKey) ?? ""
+        if Database.holdsBack(before) {
+            return "Tokenmeter \(before) can't read the history as \(StatusReport.appVersion) keeps it, so there is no going back to it."
+        }
         let files = FileManager.default
         let aside = program + ".undone"
         try? files.removeItem(atPath: aside)

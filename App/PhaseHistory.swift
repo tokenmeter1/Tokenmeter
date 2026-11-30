@@ -396,14 +396,20 @@ enum PhaseHistorySource {
 
     static func chart(_ scope: MachineScope, server: String?, model: String?, days: Double) -> PhaseHistory.Chart {
         let machine = machine(scope, server: server)
-        return PhaseHistory.chart(rows: FleetStore.shared.requests(scope), history: machine.history, machine: machine.name,
+        let since = Date().timeIntervalSince1970 - min(max(days, 1), 90) * 86_400
+        return PhaseHistory.chart(rows: FleetStore.shared.requests(scope, since: since), history: machine.history, machine: machine.name,
                                   markers: MarkerStore.shared.markers(scope), server: server, model: model, days: days)
     }
 
     static func compare(_ scope: MachineScope, server: String?, model: String?, preset: String,
                         custom: ((Date, Date), (Date, Date))? = nil) -> PhaseHistory.CompareAnswer {
-        PhaseHistory.compareAnswer(rows: FleetStore.shared.requests(scope), markers: MarkerStore.shared.markers(scope),
-                                   server: server, model: model, preset: preset, custom: custom)
+        let markers = MarkerStore.shared.markers(scope)
+        // No further back than the earlier of the two stretches compared.
+        let pair = custom ?? PhaseHistory.spans(preset, markers: PhaseHistory.markers(markers, server: server))
+            ?? PhaseHistory.spans("week", markers: [])
+        let since = pair.map { min($0.0.0, $0.1.0).timeIntervalSince1970 } ?? 0
+        return PhaseHistory.compareAnswer(rows: FleetStore.shared.requests(scope, since: since), markers: markers,
+                                          server: server, model: model, preset: preset, custom: custom)
     }
 }
 

@@ -169,7 +169,7 @@ struct HomeView: View {
     private func river(_ samples: [EngineMonitor.Sample], only: Set<String>?) -> TokenRiver.River {
         let grouping = TokenRiver.Grouping(rawValue: riverBy) ?? .server
         let since = (samples.first?.time.timeIntervalSince1970 ?? Date().timeIntervalSince1970) - 120
-        let requests = grouping == .agent ? RequestLogStore.shared.rows.filter { $0.time >= since } : []
+        let requests = grouping == .agent ? RequestLogStore.shared.rows(since: since) : []
         return TokenRiver.build(samples: samples, series: monitor.series, requests: requests, by: grouping, only: only)
     }
 

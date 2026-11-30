@@ -126,41 +126,94 @@ struct LoggedRequest: Codable, Equatable {
     }
 }
 
-/// Every finished request Tokenmeter has seen, for the Performance page. Kept in `requests.jsonl` (one JSON
-/// object per line, so a new request is appended rather than the file rewritten) for `keepDays` days.
+/// Every finished request Tokenmeter has seen, for the Performance page, kept for `keepDays` days.
+///
+/// The service keeps them in the database (`RequestTable`) and holds only the last `windowDays` in memory, which
+/// is what its every-few-seconds work reads (the Doctor, the targets, the Machine Room). A page that looks further
+/// back asks for the stretch it shows (`rows(since:)`), which is read from the database then and let go again.
+/// The app showing the service's figures holds them all, read from the database once when it opens, and takes
+/// what is new from the service.
 @MainActor
 final class RequestLogStore: ObservableObject {
     static let shared = RequestLogStore()
     nonisolated static let keepDays = 90
     /// Rows kept at most; the oldest go first.
     nonisolated static let limit = 150_000
+    /// How far back the service holds rows in memory.
+    nonisolated static let windowDays = 15.0
 
+    /// The rows in memory, oldest first: in the service the last `windowDays` (see `rows(since:)` for more), in
+    /// the app every row.
     @Published private(set) var rows: [LoggedRequest] = []
+    /// Rows that finished before this are in the database only. 0 where every row is in memory.
+    private(set) var windowStart = 0.0
+    /// False until the saved rows are in (the app's Performance page says "Reading history" meanwhile).
+    @Published private(set) var loaded = false
     private var unsaved: [LoggedRequest] = []
     private var pendingSave: Task<Void, Never>?
+    private var prunedAt = Date()
 
-    private static var url: URL { AppPaths.support.appendingPathComponent("requests.jsonl") }
-    /// Reads and writes happen one at a time, off the main thread.
-    private static let writer = DispatchQueue(label: "tokenmeter.requests.save", qos: .utility)
+    private nonisolated static var url: URL { AppPaths.support.appendingPathComponent("requests.jsonl") }
+    /// The app's one read of the saved rows happens here, off the main thread.
+    private static let reader = DispatchQueue(label: "tokenmeter.requests.read", qos: .utility)
 
     private init() {
-        // The saved rows are read off the main thread; requests that finish meanwhile are added after them.
-        let url = Self.url
-        Self.writer.async {
-            let saved = Self.read(url)
+        if ServiceLink.isClient {
+            // The app: every saved row, read once. Rows the service sent meanwhile (see `adopt`) stand for the same
+            // stretch, so the saved copy of it goes.
+            Self.reader.async {
+                let saved = Self.savedForApp()
+                Task { @MainActor in
+                    let store = RequestLogStore.shared
+                    let first = store.rows.first?.time ?? .infinity
+                    store.rows = saved.filter { $0.time < first } + store.rows
+                    store.loaded = true
+                }
+            }
+            return
+        }
+        guard let database = Database.shared else {
+            // No database (it couldn't be opened): what is counted from now on is held in memory only.
+            loaded = true
+            return
+        }
+        // The service: the old file is taken into the database first, if it is still there, then the window is read.
+        HistoryMove.begin()
+        let start = Date().timeIntervalSince1970 - Self.windowDays * 86_400
+        windowStart = start
+        database.afterWrites {
+            Self.prune(database)
+            let saved = database.read { RequestTable.table.rows($0, "WHERE t >= ? ORDER BY t, id") { $0.bind(1, start) } }
             Task { @MainActor in
                 let store = RequestLogStore.shared
-                // Rows the service sent meanwhile (see `adopt`) stand for the same stretch, so the saved copy of it goes.
-                let first = store.rows.first?.time ?? .infinity
-                store.rows = saved.filter { $0.time < first } + store.rows
+                // Requests that finished while the saved ones were read are already here, and not saved yet.
+                store.rows = saved + store.rows
+                store.loaded = true
             }
         }
     }
 
-    /// The saved rows, oldest first, without the ones past `keepDays`. Rewrites the file when it dropped some.
-    private nonisolated static func read(_ url: URL) -> [LoggedRequest] {
-        guard let data = try? Data(contentsOf: url) else { return [] }
+    /// What the app reads when it opens: the database's rows, once the service has finished moving the old file
+    /// into it (a first start after the update); the old file itself where there is no database (an older service).
+    private nonisolated static func savedForApp() -> [LoggedRequest] {
         let earliest = Date().timeIntervalSince1970 - Double(keepDays) * 86_400
+        for _ in 0..<60 {
+            if let database = try? Database.start(readOnly: true) {
+                if HistoryMove.waiting("requests.jsonl", in: database) {
+                    Thread.sleep(forTimeInterval: 2)
+                    continue
+                }
+                return database.read { RequestTable.table.rows($0, "WHERE t >= ? ORDER BY t, id") { $0.bind(1, earliest) } }
+            }
+            guard !FileManager.default.fileExists(atPath: url.path) else { break }
+            Thread.sleep(forTimeInterval: 2)
+        }
+        return decode((try? Data(contentsOf: url)) ?? Data()).rows
+    }
+
+    /// The rows of a `requests.jsonl`, oldest first, without the ones past `keepDays`, and how many lines it had.
+    nonisolated static func decode(_ data: Data, now: Date = Date()) -> (rows: [LoggedRequest], lines: Int) {
+        let earliest = now.timeIntervalSince1970 - Double(keepDays) * 86_400
         let decoder = JSONDecoder()
         var rows: [LoggedRequest] = []
         var lines = 0
@@ -170,21 +223,148 @@ final class RequestLogStore: ObservableObject {
             rows.append(row)
         }
         if rows.count > limit { rows.removeFirst(rows.count - limit) }
-        // The app showing the service's figures leaves the file to the service.
-        if rows.count != lines, !ServiceLink.isClient { try? encode(rows).write(to: url, options: .atomic) }
-        return rows
+        return (rows, lines)
     }
 
-    private nonisolated static func encode(_ rows: [LoggedRequest]) -> Data {
-        let encoder = JSONEncoder()
-        var data = Data()
-        for row in rows {
-            guard let line = try? encoder.encode(row) else { continue }
-            data.append(line)
-            data.append(UInt8(ascii: "\n"))
+    /// Drops what is past `keepDays` or over `limit` from the database.
+    private nonisolated static func prune(_ database: Database) {
+        let earliest = Date().timeIntervalSince1970 - Double(keepDays) * 86_400
+        database.writeNow { connection in
+            try? connection.run("DELETE FROM requests WHERE t < ?") { $0.bind(1, earliest) }
+            let over = Int(connection.number("SELECT COUNT(*) FROM requests")) - limit
+            if over > 0 {
+                try? connection.run("DELETE FROM requests WHERE id IN (SELECT id FROM requests ORDER BY t, id LIMIT ?)") { $0.bind(1, over) }
+            }
         }
-        return data
     }
+
+    // MARK: Further back than memory
+
+    /// What a reader on another line needs to find any stretch: the rows in memory as they are now, and where
+    /// the database's begin.
+    struct Reach: @unchecked Sendable {
+        var window: [LoggedRequest]
+        var windowStart: Double
+        /// Rows from before the window, read ahead on another line for the question being answered (`HistoryReach`).
+        var lent: Lent?
+
+        /// The rows that finished from `since` on (up to `until`), oldest first. Read on the caller's line.
+        func rows(since: Double, until: Double = .infinity) -> [LoggedRequest] {
+            var found: [LoggedRequest] = []
+            if since < windowStart {
+                let end = min(until, windowStart)
+                if let lent, lent.since <= since, lent.until >= end {
+                    found = lent.rows.filter { $0.time >= since && $0.time < windowStart && $0.time <= until }
+                } else if let database = Database.shared {
+                    found = database.read {
+                        RequestTable.table.rows($0, "WHERE t >= ? AND t < ? AND t <= ? ORDER BY t, id") {
+                            $0.bind(1, since)
+                            $0.bind(2, windowStart)
+                            $0.bind(3, until.isFinite ? until : Double.greatestFiniteMagnitude)
+                        }
+                    }
+                }
+            }
+            guard until >= windowStart else { return found }
+            if let first = window.first, first.time >= since, until == .infinity { return found + window }
+            return found + window.filter { $0.time >= since && $0.time <= until }
+        }
+    }
+
+    /// Every row of these sessions (an engine's conversation, an agent's session) from before `before`, oldest
+    /// first: what makes a session that began before a stretch whole again. Read on the caller's line.
+    nonisolated static func earlier(sessions: Set<String>, before: Double) -> [LoggedRequest] {
+        guard !sessions.isEmpty, before > 0, let database = Database.shared else { return [] }
+        var found: [LoggedRequest] = []
+        database.read { connection in
+            for session in sessions.sorted() {
+                found += RequestTable.table.rows(connection, "WHERE ss = ? AND t < ? ORDER BY t, id") {
+                    $0.bind(1, session)
+                    $0.bind(2, before)
+                }
+            }
+        }
+        return found.sorted { $0.time < $1.time }
+    }
+
+    /// The saved rows of a stretch before the window: those from `since` up to `until`.
+    struct Lent: @unchecked Sendable {
+        var since: Double
+        var until: Double
+        var rows: [LoggedRequest]
+    }
+
+    /// Set while a question that reaches back before the window is answered (`HistoryReach.lending`).
+    var lent: Lent?
+
+    var reach: Reach { Reach(window: rows, windowStart: windowStart, lent: lent) }
+
+    /// The newest `count` rows at most, of those that finished after `since`, oldest first.
+    func latest(_ count: Int, since: Double) -> [LoggedRequest] {
+        let inMemory = since > 0 ? rows.filter { $0.time > since } : rows
+        guard inMemory.count < count, since < windowStart, let database = Database.shared else { return Array(inMemory.suffix(count)) }
+        let end = windowStart
+        let older = database.read {
+            RequestTable.table.rows($0, "WHERE t > ? AND t < ? ORDER BY t DESC, id DESC LIMIT ?") {
+                $0.bind(1, since)
+                $0.bind(2, end)
+                $0.bind(3, count - inMemory.count)
+            }
+        }
+        return older.reversed() + inMemory
+    }
+
+    /// How much of the log is a server's: its rows, the requests they cover, and its engine as last named.
+    struct ServerCount: Equatable {
+        var rows = 0
+        var requests = 0
+        var engine = ""
+    }
+
+    private var counted: (at: Date, until: Double, servers: [String: ServerCount])?
+
+    /// Every server in the log with its share of it, over everything kept. The part in the database is counted
+    /// again every five minutes at most.
+    func servers(now: Date = Date()) -> [String: ServerCount] {
+        var found: [String: ServerCount] = [:]
+        if windowStart > 0, let database = Database.shared {
+            if counted.map({ abs(now.timeIntervalSince($0.at)) > 300 || $0.until != windowStart }) ?? true {
+                let until = windowStart
+                var servers: [String: ServerCount] = [:]
+                database.read {
+                    $0.each("SELECT s, COUNT(*), SUM(n), e, MAX(t) FROM requests WHERE t < ? GROUP BY s", { $0.bind(1, until) }) {
+                        servers[$0.text(0)] = ServerCount(rows: Int($0.int(1)), requests: Int($0.int(2)), engine: $0.text(3))
+                    }
+                }
+                counted = (now, until, servers)
+            }
+            found = counted?.servers ?? [:]
+        }
+        RequestServers.count(rows, into: &found)
+        return found
+    }
+
+    /// Every model a kept request names.
+    func models() -> [String] {
+        var found = Set(rows.map(\.model))
+        if windowStart > 0, let database = Database.shared {
+            found.formUnion(database.read { $0.all("SELECT DISTINCT m FROM requests") { $0.text(0) } })
+        }
+        return Array(found)
+    }
+
+    /// The rows that finished from `since` on (up to `until`), oldest first: from memory when they are there, else
+    /// from the database too.
+    func rows(since: Double, until: Double = .infinity) -> [LoggedRequest] {
+        if since < windowStart, lent.map({ $0.since > since || $0.until < min(until, windowStart) }) ?? true {
+            missed = min(missed ?? .infinity, since)
+        }
+        return reach.rows(since: since, until: until)
+    }
+
+    /// The furthest back the main line itself had to read the database for, since this was last set to nil: what
+    /// tells the service to read that stretch ahead, on another line, the next time the same thing is asked.
+    var missed: Double?
 
     func add(_ row: LoggedRequest) {
         guard row.prompt + row.output > 0 else { return }
@@ -212,10 +392,17 @@ final class RequestLogStore: ObservableObject {
         append(row)
     }
 
+    /// How many rows came in long after they finished (an engine listing old requests, a gap filled from another
+    /// machine): what was counted of the past no longer holds then (`PerformanceTally`).
+    private(set) var late = 0
+
     private func append(_ row: LoggedRequest) {
-        rows.append(row)
+        if row.time < Date().timeIntervalSince1970 - PerformanceTally.settle / 2 { late += 1 }
+        // A row from before the window (an engine listing an old request late) is the database's alone.
+        if row.time >= windowStart { rows.append(row) }
         if rows.count > Self.limit + 1000 { rows.removeFirst(rows.count - Self.limit) }
         unsaved.append(row)
+        trim()
         guard pendingSave == nil else { return }
         // Rows wait a while before they are written, so a proxy or agent timing that arrives after the
         // engine's row can still be joined to it.
@@ -284,26 +471,38 @@ final class RequestLogStore: ObservableObject {
         }
     }
 
-    /// Appends the rows not on disk yet. With `wait`, returns once they are (when the app quits).
+    /// Writes the rows not in the database yet. With `wait`, returns once they are (when the service stops).
     func flush(wait: Bool) {
-        // The app showing the background service's figures leaves its files to the service.
+        // The app showing the background service's figures leaves the saving to the service.
         guard !ServiceLink.isClient else { return }
         pendingSave?.cancel()
         pendingSave = nil
-        guard !unsaved.isEmpty else { return }
-        let data = Self.encode(unsaved), url = Self.url
+        guard !unsaved.isEmpty, let database = Database.shared else { return unsaved = [] }
+        let rows = unsaved
         unsaved = []
-        let write: @Sendable () -> Void = {
-            if let handle = try? FileHandle(forWritingTo: url) {
-                defer { try? handle.close() }
-                _ = try? handle.seekToEnd()
-                try? handle.write(contentsOf: data)
-            } else {
-                try? data.write(to: url, options: .atomic)
-            }
+        let write: (Database.Connection) -> Void = { connection in
+            try? connection.transaction { for row in rows { try RequestTable.table.add(row, to: connection) } }
         }
-        if wait { Self.writer.sync(execute: write) } else { Self.writer.async(execute: write) }
+        if wait { database.writeNow(write) } else { database.write(write) }
     }
+
+    /// Once an hour: the service lets go of the rows that left the window, and the database of what is too old.
+    private func trim(now: Date = Date()) {
+        guard windowStart > 0, now.timeIntervalSince(prunedAt) >= 3600, let database = Database.shared else { return }
+        prunedAt = now
+        let start = now.timeIntervalSince1970 - Self.windowDays * 86_400
+        // Only what is saved may go: the unsaved rows are seconds old, far inside the window.
+        windowStart = start
+        if let first = rows.first, first.time < start { rows.removeAll { $0.time < start } }
+        database.afterWrites { Self.prune(database) }
+    }
+
+    #if TESTING
+    func replaceForTesting(_ rows: [LoggedRequest], windowStart: Double = 0) {
+        self.rows = rows
+        self.windowStart = windowStart
+    }
+    #endif
 }
 
 // MARK: - Activity
@@ -492,20 +691,28 @@ struct RequestAnalysis {
         return left < right
     }
 
-    private static let bucketEdges: [(limit: Int, label: String)] = [
+    fileprivate static let bucketEdges: [(limit: Int, label: String)] = [
         (1_000, "under 1K"), (4_000, "1K–4K"), (16_000, "4K–16K"), (64_000, "16K–64K"), (Int.max, "over 64K"),
     ]
 
-    /// `since` is the first moment counted; nil for everything kept.
-    init(rows log: [LoggedRequest], activity: [String: [String: ServerActivity]], since: Date?) {
-        let start = since?.timeIntervalSince1970 ?? 0
-        var byModel: [String: Group] = [:], byClient: [String: Group] = [:]
-        var byDay: [String: [Double]] = [:], dayOf: [String: (day: Date, model: String)] = [:]
-        var buckets = Self.bucketEdges.enumerated().map { Bucket(id: $0.offset, label: $0.element.label, group: Group(id: $0.element.label)) }
-        let calendar = Calendar.current
+    /// The requests counted so far, before anything is worked out from them: more can be added at any time, so a
+    /// long stretch is counted once and only what came since is added (`PerformanceTally`).
+    struct Tally {
+        var rows = 0
+        var batchedRows = 0
+        var coverage = EvidenceCoverage()
+        var all = Group(id: "All")
+        var byModel: [String: Group] = [:]
+        var byClient: [String: Group] = [:]
+        var byDay: [String: [Double]] = [:]
+        var dayOf: [String: (day: Date, model: String)] = [:]
+        var buckets = RequestAnalysis.bucketEdges.enumerated().map { Bucket(id: $0.offset, label: $0.element.label, group: Group(id: $0.element.label)) }
         var beats: [StreamBeat] = []
+        private var calendar = Calendar.current
 
-        for row in log where row.time >= start {
+        init() {}
+
+        mutating func add(_ row: LoggedRequest) {
             rows += 1
             if row.requests > 1 { batchedRows += 1 }
             coverage.add(row.trace.evidence, requests: row.requests)
@@ -515,7 +722,7 @@ struct RequestAnalysis {
             let client = row.client ?? DayUsage.unidentified
             byClient[client, default: Group(id: client)].add(row)
             let size = row.prompt / max(1, row.requests)
-            if let index = Self.bucketEdges.firstIndex(where: { size < $0.limit }) { buckets[index].group.add(row) }
+            if let index = RequestAnalysis.bucketEdges.firstIndex(where: { size < $0.limit }) { buckets[index].group.add(row) }
             if let speed = row.writeSpeed, row.output >= 8 {
                 let day = calendar.startOfDay(for: row.date)
                 let key = "\(row.model)|\(day.timeIntervalSince1970)"
@@ -523,6 +730,24 @@ struct RequestAnalysis {
                 dayOf[key] = (day, row.model)
             }
         }
+    }
+
+    /// `since` is the first moment counted; nil for everything kept.
+    init(rows log: [LoggedRequest], activity: [String: [String: ServerActivity]], since: Date?) {
+        let start = since?.timeIntervalSince1970 ?? 0
+        var tally = Tally()
+        for row in log where row.time >= start { tally.add(row) }
+        self.init(tally: tally, activity: activity, since: since)
+    }
+
+    /// From requests counted already (all of them from `since` on), and the activity of the same time.
+    init(tally: Tally, activity: [String: [String: ServerActivity]], since: Date?) {
+        rows = tally.rows
+        batchedRows = tally.batchedRows
+        coverage = tally.coverage
+        all = tally.all
+        var byModel = tally.byModel
+        let byClient = tally.byClient, byDay = tally.byDay, dayOf = tally.dayOf, buckets = tally.buckets, beats = tally.beats
 
         // Activity: by server card, and the energy and tokens of each model for the comparison.
         let firstDay = since.map { UsageStore.dayFormat.string(from: $0) } ?? ""
@@ -585,14 +810,27 @@ enum RequestServers {
 
     /// Every server in `rows`, the busiest first.
     static func choices(_ rows: [LoggedRequest]) -> [Choice] {
-        var count: [String: Int] = [:], engine: [String: String] = [:]
+        var counts: [String: RequestLogStore.ServerCount] = [:]
+        count(rows, into: &counts)
+        return choices(counts)
+    }
+
+    /// Adds `rows` to the servers counted so far (oldest first: the engine named last stands).
+    static func count(_ rows: [LoggedRequest], into counts: inout [String: RequestLogStore.ServerCount]) {
         for row in rows {
-            count[row.server, default: 0] += row.requests
-            engine[row.server] = row.engine
+            var entry = counts[row.server] ?? RequestLogStore.ServerCount()
+            entry.rows += 1
+            entry.requests += row.requests
+            entry.engine = row.engine
+            counts[row.server] = entry
         }
-        return count.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map { key, _ in
+    }
+
+    /// The servers counted, the busiest first.
+    static func choices(_ counts: [String: RequestLogStore.ServerCount]) -> [Choice] {
+        counts.sorted { ($0.value.requests, $1.key) > ($1.value.requests, $0.key) }.map { key, count in
             let place = key.hasPrefix("localhost:") ? "this computer :" + key.dropFirst("localhost:".count) : key
-            return Choice(id: key, name: [engine[key], place].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+            return Choice(id: key, name: [count.engine, place].filter { !$0.isEmpty }.joined(separator: " · "))
         }
     }
 
@@ -614,7 +852,11 @@ enum RequestServers {
 // MARK: Shown from the background service
 
 extension RequestLogStore: MirroredStore {
-    func mirror(since: Double?) -> TailMirror<LoggedRequest> { Tail.mirror(rows, since: since, time: \.time) }
+    func mirror(since: Double?) -> TailMirror<LoggedRequest> {
+        // An app that last looked before the window began is given the stretch from the database.
+        if let since, since - Tail.overlap < windowStart { return Tail.mirror(rows(since: since - Tail.overlap), since: since, time: \.time) }
+        return Tail.mirror(rows, since: since, time: \.time)
+    }
 
     func adopt(_ mirror: TailMirror<LoggedRequest>) -> Double? {
         if let next = Tail.adopt(mirror, into: rows, time: \.time) { rows = next }

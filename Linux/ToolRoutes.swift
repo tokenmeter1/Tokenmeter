@@ -155,10 +155,7 @@ final class ToolHosts {
     private func paired(now: Date = Date()) -> [String: [MCPTools.PairedCall]] {
         if let held = pairedHeld, abs(now.timeIntervalSince(held.at)) < 10 { return held.calls }
         let after = now.timeIntervalSince1970 - Self.pairedHours * 3600
-        let every = AgentHistoryStore.shared.replies
-        var first = every.count
-        while first > 0, every[first - 1].time >= after { first -= 1 }
-        var lines = every[first...].filter { $0.via != nil }
+        var lines = AgentHistoryStore.shared.replies(since: after).filter { $0.via != nil }
         let fleet = FleetStore.shared
         for peer in fleet.peers {
             guard let history = fleet.histories[peer.address] else { continue }

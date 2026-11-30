@@ -58,12 +58,71 @@ final class StatusEndpoint {
     /// worked out on the history line: this line gathers what they are made from, is free while they are told, and
     /// takes the finished answer back.
     func answer(_ request: LocalRequest) async -> LocalResponse {
-        guard request.method.uppercased() == "GET", TokenmeterService.historyPaths.contains(request.path),
-              ["local", "viewer"].contains(request.headers[LocalServer.peerHeader] ?? "") else { return respond(to: request) }
+        guard request.method.uppercased() == "GET", ["local", "viewer"].contains(request.headers[LocalServer.peerHeader] ?? "") else {
+            return respond(to: request)
+        }
+        guard TokenmeterService.historyPaths.contains(request.path) else {
+            return await reaching(request.path + "?" + request.query, request) { self.respond(to: request) }
+        }
         EngineMonitor.shared.noteAsked(request)
         var response = await historyAnswer(request)
         if response.headers[MeshLogic.idHeader] == nil { response.headers[MeshLogic.idHeader] = MeshStore.shared.state.machineID }
         return response
+    }
+
+    /// How far back, in seconds before now, an answer had this line read the request log and the agents' replies
+    /// from the database, by path and query. The service holds only the last days of both in memory; a page that
+    /// shows more (Performance over a month, a session of three weeks ago) has the rest read from the database.
+    private var deepSpans: [String: (requests: Double?, replies: Double?)] = [:]
+
+    /// `work`'s answer. The first time a question reaches back before what memory holds, this line reads the
+    /// database for it itself (a fraction of a second) and notes how far; from then on the same question has that
+    /// stretch read ahead on the history line, and this line only hands it over.
+    private func reaching(_ key: String, _ request: LocalRequest, _ work: @escaping @MainActor () -> LocalResponse) async -> LocalResponse {
+        let log = RequestLogStore.shared, agents = AgentHistoryStore.shared
+        func noted(_ now: Double) {
+            guard log.missed != nil || agents.missed != nil else { return }
+            if deepSpans.count > 200 { deepSpans.removeAll() }
+            // A little further than asked: a stretch that begins with a day grows until the day ends.
+            let known = deepSpans[key]
+            deepSpans[key] = (log.missed.map { now - $0 + 6 * 3600 } ?? known?.requests, agents.missed.map { now - $0 + 6 * 3600 } ?? known?.replies)
+        }
+        let now = Date().timeIntervalSince1970
+        // (The Performance page's totals are kept running: once a stretch is counted, nothing old is read for it.)
+        guard let span = deepSpans[key], !Self.countedAlready(request) else {
+            log.missed = nil
+            agents.missed = nil
+            let response = work()
+            noted(now)
+            return response
+        }
+        return await HistoryWork.run {
+            HistoryReach.lending(requests: span.requests.map { now - $0 }, replies: span.replies.map { now - $0 }) {
+                let log = RequestLogStore.shared, agents = AgentHistoryStore.shared
+                log.missed = nil
+                agents.missed = nil
+                let response = work()
+                MainActor.assumeIsolated { StatusEndpoint.shared.widen(key, now: now) }
+                return response
+            }
+        }
+    }
+
+    private static func countedAlready(_ request: LocalRequest) -> Bool {
+        guard request.path == "/performance" else { return false }
+        let range = request.value("range").flatMap(UsageRange.init(rawValue:)) ?? .last30Days
+        let scope = MachineScope(request.value("machine"))
+        // (As the route does: a server no longer in the log reads as all of them.)
+        let server = request.value("server").flatMap { key in FleetStore.shared.requestServers(scope)[key] == nil ? nil : key }
+        return PerformanceTally.ready(range: range, scope: scope, server: server)
+    }
+
+    /// Notes a question that reached further back than was read ahead for it.
+    private func widen(_ key: String, now: Double) {
+        let log = RequestLogStore.shared, agents = AgentHistoryStore.shared
+        guard log.missed != nil || agents.missed != nil else { return }
+        let known = deepSpans[key]
+        deepSpans[key] = (log.missed.map { now - $0 + 6 * 3600 } ?? known?.requests, agents.missed.map { now - $0 + 6 * 3600 } ?? known?.replies)
     }
 
     /// One telling for each question at a time: a second reader of the same answer (the feed asks again every two
@@ -209,7 +268,9 @@ final class StatusEndpoint {
             let asked = LocalRequest(method: "GET", path: path, query: parts.count > 1 ? String(parts[1]) : "",
                                      headers: request.headers, body: Data())
             // The work-history answers are told on the history line; this line goes on meanwhile.
-            let answer = TokenmeterService.historyPaths.contains(path) ? await historyAnswer(asked) : handler(asked)
+            // Others may reach back before what memory holds: that stretch is read ahead, off this line (`reaching`).
+            let answer = TokenmeterService.historyPaths.contains(path) ? await historyAnswer(asked)
+                : await reaching(full, asked) { handler(asked) }
             let body = answer.code == 200 && answer.type.hasPrefix("application/json") && !answer.body.isEmpty ? answer.body : nil
             if keep > 0 {
                 if feedCache.count > 64 { feedCache.removeAll() }
@@ -376,6 +437,19 @@ extension TokenmeterService {
             Prefs.defaults.synchronize()
             return json(SetupChecklist.current(platform: TokenmeterService.setupPlatform, startsAtLogin: request.value("login").map { $0 == "1" } ?? TokenmeterService.startsAtLogin(),
                                         found: MeshRoutes.MeshAnswer().found.map(\.name)))
+        }
+        // The history database: how large it is, what it holds, and the files set aside when they were moved into it.
+        endpoint.route("GET", "/storage") { _ in json(StorageAnswer()) }
+        endpoint.route("POST", "/storage") { request in
+            if let refusal = refusal(request) { return refusal }
+            guard request.fields["remove"] as? String == Database.backupFolder else {
+                return .text("The only change is {\"remove\": \"\(Database.backupFolder)\"}.\n", code: 400)
+            }
+            guard let database = Database.shared, !HistoryMove.reading else {
+                return .text("The history is still being moved in. Try again in a moment.\n", code: 409)
+            }
+            HistoryMove.removeAside(in: database)
+            return json(StorageAnswer())
         }
         // What each page says when it has nothing, and the buttons that lead to what would fill it (see EmptyPages).
         endpoint.route("GET", "/empty") { _ in json(EmptyPages.current(platform: TokenmeterService.setupPlatform)) }
@@ -715,6 +789,44 @@ extension TokenmeterService {
 
     /// `GET /settings`: which alerts are on, whether this desktop can show them, and who can read the status
     /// endpoint.
+    /// `GET /storage`: the history database and the files set aside when they were moved into it.
+    private struct StorageAnswer: Encodable {
+        struct Store: Encodable {
+            let file: String
+            /// On disk, with its write-ahead log.
+            let bytes: Int
+            let layout: Int
+            let requests: Int, replies: Int, sessions: Int
+        }
+        struct Aside: Encodable {
+            let folder: String
+            let files: [String]
+            let bytes: Int
+        }
+        /// Nil when the database couldn't be opened (`problem` says why): the history is held in memory only then.
+        let database: Store?
+        let problem: String?
+        let aside: Aside
+        /// Files that couldn't be moved in at this start, and why; they are tried again at the next.
+        let unread: [String: String]
+        let reading: Bool
+
+        @MainActor init() {
+            let shared = Database.shared
+            database = shared.map { database in
+                let counts = database.read { connection in
+                    ["requests", "replies", "sessions"].map { Int(connection.number("SELECT COUNT(*) FROM \($0)")) }
+                }
+                return Store(file: database.url.path, bytes: database.bytes, layout: Int(Database.layout), requests: counts[0], replies: counts[1], sessions: counts[2])
+            }
+            problem = Database.trouble
+            let set = shared.map { HistoryMove.aside(in: $0) } ?? ([], 0)
+            aside = Aside(folder: AppPaths.support.appendingPathComponent(Database.backupFolder).path, files: set.0, bytes: set.1)
+            unread = HistoryMove.problems
+            reading = HistoryMove.pending
+        }
+    }
+
     private struct PaletteAnswer: Encodable {
         let items: [CommandPalette.Item]
     }
@@ -1126,6 +1238,8 @@ extension TokenmeterService {
         let server: String?
         /// Requests ever logged, and in the range.
         let logged: Int, rows: Int
+        /// True while the saved requests are still being read (since 0.9.0): the figures are short of them meanwhile.
+        let reading: Bool
         let batchedRows: Int
         /// Requests by how their timings were obtained, and whether to suggest the proxy.
         let coverage: EvidenceCoverage
@@ -1144,16 +1258,18 @@ extension TokenmeterService {
         /// `scope` is whose requests to count: every machine's that shares its history, this one's, or one other's.
         @MainActor init(range: UsageRange, scope: MachineScope, server: String?) {
             let fleet = FleetStore.shared
-            var log = fleet.requests(scope), activity = fleet.activity(scope)
-            let choices = RequestServers.choices(log)
+            let counts = fleet.requestServers(scope)
+            // Which servers there are comes from the whole log's counts; the requests themselves are counted by
+            // `PerformanceTally`, which reads only what it hasn't counted yet.
+            let choices = RequestServers.choices(counts)
             serverChoices = choices.map { ServerChoice(id: $0.id, name: $0.name) }
             // A server no longer in the log reads as all of them.
             self.server = server.flatMap { key in choices.contains { $0.id == key } ? key : nil }
-            if let server = self.server { (log, activity) = RequestServers.only(server, rows: log, activity: activity) }
-            let analysis = RequestAnalysis(rows: log, activity: activity, since: range.start())
+            let analysis = PerformanceTally.analysis(range: range, scope: scope, server: self.server, activity: fleet.activity(scope))
             self.range = range.rawValue
+            reading = HistoryMove.pending
             keepDays = RequestLogStore.keepDays
-            logged = log.count
+            logged = self.server.map { counts[$0]?.rows ?? 0 } ?? counts.values.reduce(0) { $0 + $1.rows }
             rows = analysis.rows
             batchedRows = analysis.batchedRows
             coverage = analysis.coverage

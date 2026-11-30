@@ -52,6 +52,8 @@ final class FleetStore: ObservableObject {
     /// memory only and dropped when a machine stops sharing or is removed. `historyVersion` changes when any
     /// of it does.
     private(set) var histories: [String: SharedHistory] = [:]
+    /// When each machine's history last came in.
+    private(set) var historyAt: [String: Date] = [:]
     /// Machines that answered that they don't share their history.
     private(set) var historyRefused: Set<String> = []
     @Published private(set) var historyVersion = 0
@@ -316,6 +318,7 @@ final class FleetStore: ObservableObject {
                 if let first = history.rows.first, first.time < earliest { history.rows.removeAll { $0.time < earliest } }
                 if history.rows.count > RequestLogStore.limit { history.rows.removeFirst(history.rows.count - RequestLogStore.limit) }
                 histories[address] = history
+                historyAt[address] = Date()
                 historyRefused.remove(address)
                 changed = true
                 // A machine that shares its history fills in the Machine Room's stretches this one wasn't running.

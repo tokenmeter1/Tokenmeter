@@ -40,7 +40,7 @@ extension TokenmeterService {
             let grouping = TokenRiver.Grouping(rawValue: request.value("by") ?? "") ?? .server
             let only = request.value("only").flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
             let since = (samples.first?.time.timeIntervalSince1970 ?? now.timeIntervalSince1970) - 120
-            let requests = grouping == .agent ? RequestLogStore.shared.rows.filter { $0.time >= since } : []
+            let requests = grouping == .agent ? RequestLogStore.shared.rows(since: since) : []
             return json(TokenRiver.build(samples: samples, series: monitor.series, requests: requests, by: grouping, only: only))
         }
 

@@ -85,6 +85,18 @@ KWin places the window. To have KWin put it back where it was:
 On an X11 session the place comes back by itself. If a display was unplugged since and the place is no longer on any
 screen, the window opens in the middle of the screen instead (on the Mac too).
 
+## Where the history is kept
+
+Since 0.9.0 the service keeps the logged requests and the agents' replies in one SQLite database, `tokenmeter.db`, in `~/Library/Application Support/Tokenmeter` on the Mac and `~/.local/share/Tokenmeter` on Linux (beside it, `tokenmeter.db-wal` and `tokenmeter.db-shm` are the database's own working files). The service holds the last days in memory and reads the rest when a page asks for it, so it starts in a fraction of a second and uses less than half the memory it did. Sessions that have ended are told once and kept there too. The other history files (usage by day, the Machine Room recording, settings) follow in later versions.
+
+The first start of 0.9.0 moves `requests.jsonl` and `agent-replies.jsonl` into the database, a few seconds for a busy month; Performance and Sessions say **Reading History** meanwhile. Each file goes in whole or not at all, and is then moved to the folder `before-sqlite` beside the database. Nothing reads that folder again: it is a safety net, and you can delete it once you are satisfied (`GET /storage` says how large it is, and `POST /storage` with `{"remove": "before-sqlite"}` removes it; a button in Settings follows). A file that can't be read stays where it is, is named in the service's log, and is tried again at the next start.
+
+You can look at the database with any SQLite tool, read-only while the service runs: `sqlite3 -readonly tokenmeter.db "SELECT m, COUNT(*) FROM requests GROUP BY m"`. The columns have the short names the lines in the old files had.
+
+## "This history was written by a later version"
+
+There is no way back to a version before 0.9.0 on a machine whose history is in the database: an earlier version doesn't know the database and would start with an empty history (the old files in `before-sqlite` end at the moment of the move). And a version that finds a database laid out by a later one stops with this message instead of writing to it. Install the later version again. Updates through the [mesh](Mesh.md) only ever go forward.
+
 ## Still stuck?
 
 Open an [issue](https://github.com/tokenmeter1/Tokenmeter/issues) with your OS, the engine and what `tokenmeter status` prints.

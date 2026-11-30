@@ -427,7 +427,7 @@ enum Forecasts {
             trendsAt = now
             let open = Set(InsightStore.shared.insights.filter(\.isOpen).map(\.rule))
             trends = (Forecasts.thermal(machine.history.minutes, machine: "here", now: now).map { [$0] } ?? [])
-                + Forecasts.slowing(RequestLogStore.shared.rows, open: open, now: now)
+                + Forecasts.slowing(RequestLogStore.shared.rows(since: now.timeIntervalSince1970 - 14 * 86_400), open: open, now: now)
         }
     }
 

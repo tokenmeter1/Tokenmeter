@@ -481,10 +481,7 @@ final class ToolServerStore {
         let since = now.addingTimeInterval(-3 * 3600)
         let after = since.timeIntervalSince1970
         // The replies are kept oldest first: only the last three hours are looked at.
-        let every = AgentHistoryStore.shared.replies
-        var first = every.count
-        while first > 0, every[first - 1].time >= after { first -= 1 }
-        var replies = Array(every[first...])
+        var replies = AgentHistoryStore.shared.replies(since: after)
         guard !replies.isEmpty else { return ([], nil) }
         let fleet = FleetStore.shared
         for peer in fleet.peers {
@@ -753,10 +750,7 @@ extension ToolServerStore {
         if !placed.isEmpty {
             // This machine's agents' calls, from the newest back to an hour and a lost call's time ago.
             let since = now.timeIntervalSince1970 - 3600 - MCPTools.lostAfter
-            let replies = AgentHistoryStore.shared.replies
-            var first = replies.count
-            while first > 0, replies[first - 1].time >= since { first -= 1 }
-            let events = replies[first...].filter { ["tool_start", "tool_end", "tool_call"].contains($0.kind ?? "") }
+            let events = AgentHistoryStore.shared.replies(since: since).filter { ["tool_start", "tool_end", "tool_call"].contains($0.kind ?? "") }
             var known: [String: XRay.ToolPlaces] = [:]
             let calls = MCPTools.calls(events) { event in
                 let machine = event.machine ?? ""

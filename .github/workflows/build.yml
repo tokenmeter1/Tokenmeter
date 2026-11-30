@@ -301,6 +301,10 @@ jobs:
         # Two weeks of agent reports: the Sessions list, a session, a trace, the tool figures and the comparisons
         # are told while /status is asked the whole time, and no /status answer may wait a second.
         run: sh Linux/tests/history-line.sh .build/release/tokenmeter
+      - name: History in the database
+        # A month of requests and ten days of agent work as earlier versions kept them: moved into tokenmeter.db
+        # once, the same answers before and after a restart, and a later version's database refused.
+        run: sh Linux/tests/history-store.sh .build/release/tokenmeter
       - name: Stream heartbeat
         # A stand-in server streams through the Engine Proxy: one answer freezes mid-way, one waits to start, one
         # is cut off, one is given up on. Each request keeps its first content, its quiet stretch and its end.
