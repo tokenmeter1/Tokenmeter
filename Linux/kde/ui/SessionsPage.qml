@@ -15,7 +15,13 @@ Flickable {
     readonly property var tones: Format.tones(palette.window)
     property Backend backend
     property bool active: false
-    property real days: 1
+    // How far back the list goes: the range picked last, here or on another history page that offers it
+    // (Backend.ranges). A tool call opened from the Tools view may widen it past these for that visit.
+    readonly property var rangeDays: ({ today: 1, last3Days: 3, last7Days: 7, days14: 14 })
+    property real days: backend ? rangeDays[backend.rangeFor("sessions", Object.keys(rangeDays), "today")] : 1
+    function followRange() { days = Qt.binding(function () { return rangeDays[backend.rangeFor("sessions", Object.keys(rangeDays), "today")] }) }
+    function pickDays(range) { backend.setRange("sessions", range); followRange() }
+    Connections { target: page.backend; function onRangesChanged() { page.followRange() } }
     property var list: null
     property string picked: ""
     property var story: null
@@ -243,11 +249,11 @@ Flickable {
                     Label { text: "Recent Sessions"; font.bold: true }
                     Item { Layout.fillWidth: true }
                     Repeater {
-                        model: [{ days: 1, label: "Today" }, { days: 3, label: "3 Days" }, { days: 7, label: "7 Days" }, { days: 14, label: "14 Days" }]
+                        model: [{ days: 1, label: "Today", range: "today" }, { days: 3, label: "3 Days", range: "last3Days" }, { days: 7, label: "7 Days", range: "last7Days" }, { days: 14, label: "14 Days", range: "days14" }]
                         Button {
                             text: modelData.label; flat: true; font.pixelSize: Look.px(12)
                             checkable: true; checked: Math.abs(page.days - modelData.days) < 0.001
-                            onClicked: page.days = modelData.days
+                            onClicked: page.pickDays(modelData.range)
                         }
                     }
                 }

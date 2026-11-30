@@ -310,6 +310,7 @@ export default function (pi: any) {
 			promptTokens: count(usage.input) + cached + count(usage.cacheWrite),
 			cachedTokens: cached,
 			outputTokens: count(usage.output),
+			cacheWriteTokens: count(usage.cacheWrite) || undefined,
 			durationMs: count(message.duration) || undefined,
 			ttftMs: count(message.ttft) || undefined,
 			// The longest quiet stretch between two streamed pieces, as this agent saw it, and when it began.
@@ -852,6 +853,7 @@ class ClaudeCode:
                                     model=reply["model"], cachedTokens=cached, outputTokens=count(usage.get("output_tokens")),
                                     promptTokens=count(usage.get("input_tokens")) + cached
                                     + count(usage.get("cache_creation_input_tokens")),
+                                    cacheWriteTokens=count(usage.get("cache_creation_input_tokens")) or None,
                                     durationMs=duration, stop=reply["stop"], toolCalls=reply.get("calls") or None))
             remember(state, "reported", key)
             state["model"] = reply["model"]
@@ -961,6 +963,7 @@ class Codex:
                                         promptTokens=count(usage.get("input_tokens")),
                                         cachedTokens=count(usage.get("cached_input_tokens")),
                                         outputTokens=count(usage.get("output_tokens")),
+                                        reasoningTokens=count(usage.get("reasoning_output_tokens")) or None,
                                         durationMs=ended - started if started and ended > started else None,
                                         stop={"failed": "error", "cancelled": "aborted"}.get(status),
                                         error=short(data.get("error"))))
@@ -1082,6 +1085,8 @@ class CopilotCLI:
             report(self.agent, dict(common, event="reply", time=iso_ms(line.get("timestamp")), baseUrl=self.base_url(),
                                     model=model, promptTokens=count(info.get("inputTokens")), cachedTokens=cached,
                                     outputTokens=count(info.get("outputTokens")) + count(info.get("reasoningTokens")),
+                                    reasoningTokens=count(info.get("reasoningTokens")) or None,
+                                    cacheWriteTokens=count(info.get("cacheWriteTokens")) or None,
                                     durationMs=count(duration) or None, ttftMs=count(first) or None))
 
     def install(self, command):
@@ -1994,6 +1999,7 @@ export default function (pi: any) {
 			promptTokens: count(usage.input) + cached + count(usage.cacheWrite),
 			cachedTokens: cached,
 			outputTokens: count(usage.output),
+			cacheWriteTokens: count(usage.cacheWrite) || undefined,
 			durationMs: duration || undefined,
 			ttftMs: started && first && first > started ? first - started : undefined,
 			// The longest quiet stretch between two streamed pieces, as this agent saw it, and when it began.
@@ -2328,6 +2334,8 @@ export function reporter(project: string | undefined, send: (event: Record<strin
             promptTokens: count(tokens.input) + cached + count(tokens.cache?.write),
             cachedTokens: cached,
             outputTokens: count(tokens.output) + count(tokens.reasoning),
+            reasoningTokens: count(tokens.reasoning) || undefined,
+            cacheWriteTokens: count(tokens.cache?.write) || undefined,
             durationMs: time > step.started ? time - step.started : undefined,
             ttftMs: step.first && step.first > step.started ? step.first - step.started : undefined,
             stop: failed ? "error" : data.finish,
@@ -2657,6 +2665,7 @@ export function reporter(config: any, send: (event: Record<string, unknown>) => 
           promptTokens: count(usage.input) + cached + count(usage.cacheWrite),
           cachedTokens: cached,
           outputTokens: count(usage.output),
+          cacheWriteTokens: count(usage.cacheWrite) || undefined,
           durationMs: call?.durationMs,
           ttftMs: call?.ttftMs,
           stop: message.stopReason,

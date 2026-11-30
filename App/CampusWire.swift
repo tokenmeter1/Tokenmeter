@@ -101,7 +101,8 @@ extension CampusScene {
 
         scene.totals = Array(scene.totals.prefix(1)) + Self.wireTotals(campus, live: live)
         scene.couriers = scene.couriers.filter { $0.tone == "lime" } + Self.parcels(campus, scene: scene)
-        scene.moving = scene.couriers.contains { $0.sizes == nil } || scene.plots.contains { $0.online }
+        scene.busy = scene.couriers.contains { $0.sizes == nil }
+        scene.moving = scene.busy || scene.plots.contains { $0.online }
         return scene
     }
 

@@ -145,6 +145,29 @@ struct UsageHistory: Equatable {
     }
 }
 
+/// The time range picked last on any history page, which the others open on when they offer it: Usage and
+/// Performance offer every `UsageRange`, Sessions and Dig Deeper spans of days. So "Last 7 Days" follows from page
+/// to page, and a page that doesn't offer the range picked elsewhere (Sessions has no "All") keeps the one last
+/// picked on it. Named as `UsageRange` names them, with "hour" and "days14" for the two only Dig Deeper and
+/// Sessions have. The KDE window keeps the same (Backend.qml `ranges`).
+enum SharedRange {
+    /// Where the Mac app keeps it.
+    static let key = "sharedRange"
+    private static let spans: [(name: String, days: Double)] =
+        [("hour", 1.0 / 24), ("today", 1), ("last3Days", 3), ("last7Days", 7), ("days14", 14), ("last30Days", 30)]
+
+    /// The name of a span of days, or "" for one no page offers.
+    static func name(days: Double) -> String {
+        spans.first { abs($0.days - days) < 0.001 }?.name ?? ""
+    }
+
+    /// The days the shared range `name` stands for on a page offering `offered`, or nil when it isn't one of them.
+    static func days(_ name: String, offered: [Double]) -> Double? {
+        guard let days = spans.first(where: { $0.name == name })?.days else { return nil }
+        return offered.contains { abs($0 - days) < 0.001 } ? days : nil
+    }
+}
+
 /// The span of days the Usage page counts.
 enum UsageRange: String, CaseIterable, Identifiable {
     case all, thisMonth, last30Days, last7Days, last3Days, today

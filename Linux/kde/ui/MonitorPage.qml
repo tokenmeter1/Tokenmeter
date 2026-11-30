@@ -29,7 +29,8 @@ Flickable {
 
     // How far back the two charts go: "minutes" (the last five, every refresh), "hour" or "day" (one point a
     // minute, each the average of that minute, kept by the service across restarts).
-    property string span: "minutes"
+    // The one picked last is kept across launches (Backend.ranges; not shared with the history pages).
+    property string span: backend ? backend.rangeFor("monitor", ["minutes", "hour", "day"], "minutes", true) : "minutes"
     property var longHistory: ({ samples: [], series: {} })
     function loadHistory() {
         if (span === "minutes") return
@@ -321,7 +322,7 @@ Flickable {
                     text: modelData.title
                     checkable: true; autoExclusive: true
                     checked: page.span === modelData.id
-                    onClicked: page.span = modelData.id
+                    onClicked: { page.span = modelData.id; page.backend.setRange("monitor", modelData.id, true) }
                 }
             }
             Item { Layout.fillWidth: true }

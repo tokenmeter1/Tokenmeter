@@ -67,6 +67,7 @@ enum Tests {
         clients()
         backoff()
         pace()
+        sharedRange()
         ports()
         portProblems()
         windowsReaders()

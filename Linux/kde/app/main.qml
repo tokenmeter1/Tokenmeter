@@ -553,9 +553,17 @@ ApplicationWindow {
         Item {
             Layout.fillWidth: true; Layout.fillHeight: true
 
+        // What Gizmo says by himself when a page opens: one line above the pages, which start under it.
+        GizmoLine {
+            id: gizmoLine
+            dock: gizmoDock
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: implicitHeight
+            z: 5
+        }
         StackLayout {
             id: pagesStack
-            anchors.fill: parent
+            anchors { left: parent.left; right: parent.right; top: gizmoLine.bottom; bottom: parent.bottom }
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
             currentIndex: window.current === "welcome" ? 15 : window.current === "mesh" ? 14 : window.current === "agents" ? 13 : window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1

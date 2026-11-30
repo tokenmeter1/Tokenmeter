@@ -16,7 +16,9 @@ Flickable {
     // "here" or a machine's address.
     property string machineId: "here"
     property string machineName: ""
-    property real days: 1
+    // How far back the list goes: the range picked last, here or on another history page that offers it (Backend.ranges).
+    readonly property var rangeDays: ({ hour: 1 / 24, today: 1, last3Days: 3, last7Days: 7 })
+    readonly property real days: backend ? rangeDays[backend.rangeFor("dig", Object.keys(rangeDays), "today")] : 1
     property var list: null
     property string picked: ""
     property var report: null
@@ -183,11 +185,11 @@ Flickable {
                         }
                     }
                     Repeater {
-                        model: [{ days: 1 / 24, label: "Last Hour" }, { days: 1, label: "Today" }, { days: 3, label: "3 Days" }, { days: 7, label: "7 Days" }]
+                        model: [{ days: 1 / 24, label: "Last Hour", range: "hour" }, { days: 1, label: "Today", range: "today" }, { days: 3, label: "3 Days", range: "last3Days" }, { days: 7, label: "7 Days", range: "last7Days" }]
                         Button {
                             text: modelData.label; flat: true; font.pixelSize: Look.px(12)
                             checkable: true; checked: Math.abs(page.days - modelData.days) < 0.001
-                            onClicked: page.days = modelData.days
+                            onClicked: page.backend.setRange("dig", modelData.range)
                         }
                     }
                 }

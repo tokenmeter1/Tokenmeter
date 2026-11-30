@@ -11,6 +11,8 @@ On Linux, Tokenmeter has four parts:
 
 There are two ways to install: the **Flatpak** (simplest, brings its own Qt) or the **install script** (from a release tarball or a clone). Neither needs root; both install for your user only.
 
+> No release has been published yet, so for now build from a clone (see below and [Development](Development.md)). The download steps apply once the first release is under Releases.
+
 ## Option 1: Flatpak
 
 Download `Tokenmeter-<version>-linux-x86_64.flatpak` from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases) and open it in Discover, or from a terminal:

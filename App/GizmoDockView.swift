@@ -38,7 +38,16 @@ extension View {
     }
 
     /// Puts Gizmo in the bottom right corner of a page, with what he needs to point and explain.
+    /// What he says by himself when a page opens is one line above the page (`GizmoLineView`), so it never lies
+    /// over a figure; the page starts under it.
     func gizmoDock(page: String) -> some View {
+        VStack(spacing: 0) {
+            GizmoLineView(page: page)
+            gizmoDockPage(page: page)
+        }
+    }
+
+    private func gizmoDockPage(page: String) -> some View {
         coordinateSpace(name: GizmoDock.space)
             .onPreferenceChange(GizmoFigureFrames.self) { frames in
                 // A figure that isn't drawn (an empty card) has no size and can't be pointed at.
@@ -100,6 +109,8 @@ final class GizmoDock: ObservableObject {
     @Published var note: Answer.Note?
     @Published var index = 0
     @Published var line = ""
+    /// The note came by itself when the page opened: it shows as the line above the page until asked for more.
+    @Published var brief = false
     @Published private(set) var explaining = false
     /// The page's tour while it is taken, and the stop showing.
     @Published private(set) var touring = false
@@ -117,6 +128,8 @@ final class GizmoDock: ObservableObject {
 
     /// Where the page's figures are. Not published: it changes as a page scrolls, and is read only when needed.
     var frames: [String: CGRect] = [:]
+    /// The page's size as the dock last saw it, for Show Me on the line above the page.
+    var pageArea: CGSize?
     private(set) var page = ""
     private var fade: Task<Void, Never>?
     private var lookAgain: Task<Void, Never>?
@@ -126,6 +139,8 @@ final class GizmoDock: ObservableObject {
     private var keys: Any?
 
     var talking: Bool { note != nil || !line.isEmpty || explaining || touring || asking || reply != nil }
+    /// The line above the page shows, and the bubble doesn't.
+    var lineShown: Bool { brief && note != nil && !explaining && !touring && !asking && reply == nil }
     var tour: [Answer.Stop] { answer?.tour ?? [] }
     var standsHere: Bool { GizmoGuide.pages.contains(page) && !DrillMode.shared.active }
 
@@ -161,12 +176,14 @@ final class GizmoDock: ObservableObject {
             await MainActor.run {
                 guard GizmoDock.shared.page == page else { return }
                 GizmoDock.shared.answer = answer
-                if let pop = answer?.pop { GizmoDock.shared.say(pop) }
+                if let pop = answer?.pop { GizmoDock.shared.say(pop, popped: true) }
             }
         }
     }
 
-    func say(_ found: Answer.Note) {
+    /// `popped`: he spoke up by himself, so it is the line above the page and not the bubble.
+    func say(_ found: Answer.Note, popped: Bool = false) {
+        brief = popped
         index = max(0, answer?.notes.firstIndex(of: found) ?? 0)
         note = found
         line = ""
@@ -181,6 +198,7 @@ final class GizmoDock: ObservableObject {
     func close() {
         note = nil
         line = ""
+        brief = false
         asking = false
         reply = nil
         clearLaser()
@@ -228,6 +246,8 @@ final class GizmoDock: ObservableObject {
     /// A click on him: his notes from the first, or Explain mode when there are none.
     func clicked() {
         if explaining { explain(false); return }
+        // The line is showing: a click on him opens the bubble with the rest.
+        if lineShown { brief = false; return }
         if talking { close(); return }
         if let first = answer?.notes.first { say(first) }
         // With Ask Gizmo on, the choices: ask, explain, or the tour.
@@ -443,7 +463,7 @@ struct GizmoDockView: View {
             if shown {
                 laser
                 VStack(alignment: .trailing, spacing: 8) {
-                    if dock.talking { bubble }
+                    if dock.talking, !dock.lineShown { bubble }
                     figure
                 }
                 .padding(.trailing, 18)
@@ -451,7 +471,8 @@ struct GizmoDockView: View {
             }
         }
         .frame(width: area.width, height: area.height, alignment: .bottomTrailing)
-        .onAppear { dock.open(page) }
+        .onAppear { dock.pageArea = area; dock.open(page) }
+        .onChange(of: area) { _, area in dock.pageArea = area }
         .onChange(of: page) { _, page in dock.open(page) }
         .onChange(of: drill.active) { _, _ in dock.open(page) }
     }
@@ -602,6 +623,59 @@ struct GizmoDockView: View {
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(RoundedRectangle(cornerRadius: 6).fill(primary ? Self.accent : Color.white))
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(primary ? Self.accent : Color(red: 0xC5 / 255, green: 0xCC / 255, blue: 0xE0 / 255)))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// What Gizmo says by himself when a page opens, as one line above the page: the page moves down by its height, so
+/// it never lies over a figure. Show Me points at what it is about, More opens his bubble with the rest (the other
+/// notes, Not on This Page, Quiet Until Tomorrow), × waves it away.
+struct GizmoLineView: View {
+    let page: String
+    @ObservedObject private var dock = GizmoDock.shared
+    @ObservedObject private var drill = DrillMode.shared
+
+    private static let accent = Color(red: 0x6A / 255, green: 0x55 / 255, blue: 0xD8 / 255)
+
+    private var note: GizmoDock.Answer.Note? {
+        guard dock.lineShown, dock.standsHere, !drill.active, dock.answer?.shown == true, dock.emptyCards == 0 else { return nil }
+        return dock.note
+    }
+
+    var body: some View {
+        if let note {
+            HStack(spacing: 8) {
+                Text("GIZMO").font(.system(size: TextLook.pt(10), weight: .bold)).tracking(1).foregroundStyle(RoomColors.violet)
+                said(note).font(.system(size: TextLook.pt(13))).foregroundStyle(RoomColors.ink)
+                    .lineLimit(1).truncationMode(.tail)
+                    .help(note.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if note.figure != nil { act("Show Me", primary: true) { dock.point(at: note.figure, area: dock.pageArea) } }
+                act("More") { dock.brief = false }
+                act("×") { dock.dismiss() }
+                    .accessibilityLabel("Close Gizmo's note")
+            }
+            .padding(.leading, 24).padding(.trailing, 14).padding(.vertical, 6)
+            .background(Self.accent.opacity(0.16))
+            .background(RoomColors.background)
+            .overlay(alignment: .bottom) { Rectangle().fill(RoomColors.line).frame(height: 1) }
+        }
+    }
+
+    private func said(_ note: GizmoDock.Answer.Note) -> Text {
+        let flourish: String = note.flourish ?? ""
+        let head: Text = Text(note.text).bold()
+        return flourish.isEmpty ? head : head + Text(" " + flourish).italic()
+    }
+
+    private func act(_ title: String, primary: Bool = false, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: TextLook.pt(11))).lineLimit(1)
+                .foregroundStyle(primary ? Color.white : RoomColors.ink)
+                .padding(.horizontal, 9).padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 6).fill(primary ? RoomColors.blue : Color.white.opacity(0.06)))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(primary ? RoomColors.blue : RoomColors.line))
         }
         .buttonStyle(.plain)
     }

@@ -336,7 +336,7 @@ Flickable {
                             model: page.lab ? page.lab.promptChoices || [] : []
                             Button {
                                 text: page.tokensText(modelData); checkable: true; highlighted: checked; font.pixelSize: Look.px(12)
-                                implicitWidth: Math.max(46, implicitContentWidth + 16)
+                                implicitWidth: Math.max(46, implicitContentWidth + leftPadding + rightPadding)
                                 checked: page.promptTokens === modelData
                                 onClicked: { page.promptTokens = modelData; promptField.text = String(modelData) }
                                 ToolTip.visible: hovered && page.choice && page.choice.context > 0 && modelData > page.choice.context
@@ -360,7 +360,7 @@ Flickable {
                             model: [0].concat(page.lab ? page.lab.concurrencyChoices || [] : [])
                             Button {
                                 text: modelData === 0 ? "Off" : String(modelData); checkable: true; highlighted: checked; font.pixelSize: Look.px(12)
-                                implicitWidth: Math.max(40, implicitContentWidth + 16)
+                                implicitWidth: Math.max(40, implicitContentWidth + leftPadding + rightPadding)
                                 checked: page.concurrency === modelData
                                 onClicked: page.concurrency = modelData
                             }

@@ -7,7 +7,13 @@ import SwiftUI
 struct PerformanceView: View {
     @ObservedObject private var log = RequestLogStore.shared
     @ObservedObject private var activity = ActivityStore.shared
-    @AppStorage("performanceRange") private var range: UsageRange = .last30Days
+    /// The range picked last here, and the one picked last on any history page (`SharedRange`), which wins.
+    @AppStorage("performanceRange") private var ownRange: UsageRange = .last30Days
+    @AppStorage(SharedRange.key) private var sharedRange = ""
+    private var range: UsageRange { UsageRange(rawValue: sharedRange) ?? ownRange }
+    private var rangePicked: Binding<UsageRange> {
+        Binding(get: { range }, set: { ownRange = $0; sharedRange = $0.rawValue })
+    }
     @ObservedObject private var fleet = FleetStore.shared
     /// Whose requests to count when other machines share theirs; the Usage page's choice.
     @AppStorage("historyMachine") private var machine = "all"
@@ -58,7 +64,7 @@ struct PerformanceView: View {
 
     private func rangeBar(_ analysis: RequestAnalysis, servers: [RequestServers.Choice], shown: String) -> some View {
         HStack(spacing: 12) {
-            Picker("Time Range", selection: $range) {
+            Picker("Time Range", selection: rangePicked) {
                 ForEach(UsageRange.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()

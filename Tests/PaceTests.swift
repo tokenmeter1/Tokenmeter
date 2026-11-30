@@ -26,6 +26,19 @@ extension Tests {
         expect(window.watched, "a window on screen counts by itself")
     }
 
+    /// The time range that follows from one history page to the next.
+    static func sharedRange() {
+        equal(SharedRange.name(days: 7), UsageRange.last7Days.rawValue, "seven days is the Usage page's Last 7 Days")
+        equal(SharedRange.name(days: 1), UsageRange.today.rawValue, "and a day its Today")
+        equal(SharedRange.name(days: 1.0 / 24), "hour", "Dig Deeper's last hour has a name of its own")
+        equal(SharedRange.name(days: 5), "", "a span no page offers has none")
+        equal(SharedRange.days("last7Days", offered: [1, 3, 7, 14]), 7, "Sessions opens on the seven days picked on Usage")
+        equal(SharedRange.days("days14", offered: [1.0 / 24, 1, 3, 7]), nil, "Dig Deeper has no 14 days and keeps its own")
+        equal(SharedRange.days("all", offered: [1, 3, 7, 14]), nil, "nor has Sessions an All")
+        equal(SharedRange.days("last30Days", offered: [1, 3, 7, 14]), nil, "or 30 days")
+        expect(UsageRange(rawValue: "days14") == nil && UsageRange(rawValue: "hour") == nil, "which Usage in turn doesn't offer")
+    }
+
     /// Which ports on this machine an engine asks, and which it leaves alone for a while.
     static func ports() {
         let start = Date(timeIntervalSince1970: 3_000_000)

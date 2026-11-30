@@ -12,7 +12,8 @@ Flickable {
     id: page
     property Backend backend
     property bool active: false
-    property string range: "last30Days"
+    // The range picked last, here or on another history page that offers it (Backend.ranges).
+    readonly property string range: backend ? backend.rangeFor("performance", ["all", "thisMonth", "last30Days", "last7Days", "last3Days", "today"], "last30Days") : "last30Days"
     // One server's requests (its key, as the service lists it in `serverChoices`), or "" for every server's.
     property string server: ""
     // The service's answer; null until it comes.
@@ -103,7 +104,7 @@ Flickable {
                     text: modelData.title
                     checkable: true; autoExclusive: true
                     checked: page.range === modelData.id
-                    onClicked: page.range = modelData.id
+                    onClicked: backend.setRange("performance", modelData.id)
                     flat: !checked
                 }
             }

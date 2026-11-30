@@ -278,7 +278,15 @@ Flickable {
     // so everything keeps its speed.
     property real paintCost: 0
     readonly property int frameGap: Math.max(40, Math.min(200, Math.ceil(paintCost * 2 / 20) * 20))
-    Timer { interval: page.frameGap; running: page.moving; repeat: true; onTriggered: page.clock += interval / 1000 }
+    // At rest: no work is in flight on the campus (the service says so, `busy`) and the pointer hasn't moved over
+    // it for a few seconds. Only the fans, the flags and Gizmo's walk are left to move, and those are drawn four
+    // times a second. A request arriving, or the pointer, brings the full pace back at once.
+    property bool stirred: false
+    function stir() { stirred = true; settle.restart() }
+    Timer { id: settle; interval: 4000; onTriggered: page.stirred = false }
+    readonly property bool resting: page.room === null && page.scene !== null && page.scene.busy === false && !page.stirred
+                                    && !page.guideTelling
+    Timer { interval: page.resting ? Math.max(250, page.frameGap) : page.frameGap; running: page.moving; repeat: true; onTriggered: page.clock += interval / 1000 }
 
     // The room is always dark, whatever the desktop theme, because the campus is lit from inside. The same
     // colours as the Mac's RoomPalette: state, never engine kind.
@@ -782,6 +790,9 @@ Flickable {
                 id: pointer
                 anchors.fill: canvas
                 hoverEnabled: true
+                // The pointer moving over the campus wakes it from its resting pace.
+                onMouseXChanged: page.stir()
+                onMouseYChanged: page.stir()
                 property var overBuilding: null
                 property var overPlot: null
                 // A prefill helper's lime tiles, as a card: the courier itself is in `tiles`.

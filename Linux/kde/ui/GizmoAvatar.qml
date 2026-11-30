@@ -3,7 +3,8 @@ import "GizmoFigure.js" as Figure
 
 // Gizmo: the android from the Machine Room, with a gauge for a visor, drawn as the Mac app draws it (see
 // GizmoFigure.js). Each evolution (`stage`, 0 to 3) bolts on machinery; accessories are drawn in layers. It bobs
-// gently, blinks now and then, and hops when it says something new.
+// gently, blinks now and then, and hops when it says something new. It moves for a few seconds after it comes into
+// view, after it says something and while the pointer is on it, then stands still: nothing is drawn at rest.
 Item {
     id: avatar
     property int stage: 0
@@ -19,7 +20,17 @@ Item {
 
     property real clock: 0
     property real hop: 0
-    onReactionChanged: if (reaction > 0) hopping.restart()
+    // Awake for a few seconds at a time; `moving` is what the timer and the drawing go by.
+    property bool awake: false
+    readonly property bool moving: animated && visible && awake
+    function wake() { if (animated && visible) { awake = true; rest.restart() } }
+    onAnimatedChanged: wake()
+    onVisibleChanged: wake()
+    Component.onCompleted: wake()
+    onMovingChanged: canvas.requestPaint()
+    Timer { id: rest; interval: 5000; onTriggered: avatar.awake = over.hovered }
+    HoverHandler { id: over; onHoveredChanged: if (hovered) avatar.wake(); else if (avatar.awake) rest.restart() }
+    onReactionChanged: if (reaction > 0) { hopping.restart(); wake() }
     onStageChanged: canvas.requestPaint()
     onMoodChanged: canvas.requestPaint()
     onAccessoriesChanged: canvas.requestPaint()
@@ -27,7 +38,7 @@ Item {
 
     Timer {
         interval: 50; repeat: true
-        running: avatar.animated && avatar.visible
+        running: avatar.moving
         onTriggered: { avatar.clock += 0.05; canvas.requestPaint() }
     }
     SequentialAnimation {
@@ -48,7 +59,7 @@ Item {
             // Feet near the bottom, with room above for the antenna, hats and halos.
             var size = Math.min(width, height), s = size * 0.6
             Figure.draw(ctx, width / 2, height / 2 + size * 0.43 + avatar.hop * size / 136, s,
-                        { stage: avatar.stage, mood: avatar.mood, wear: avatar.accessories, clock: avatar.clock, still: !avatar.animated })
+                        { stage: avatar.stage, mood: avatar.mood, wear: avatar.accessories, clock: avatar.clock, still: !avatar.moving })
         }
     }
 }

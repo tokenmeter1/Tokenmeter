@@ -10,7 +10,14 @@ struct DigDeeperView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var log = RequestLogStore.shared
     @ObservedObject private var fleet = FleetStore.shared
-    @State private var days = 1.0
+    /// The days picked last here, and the range picked last on any history page (`SharedRange`), which wins when
+    /// this page offers it.
+    @AppStorage("digDays") private var ownDays = 1.0
+    @AppStorage(SharedRange.key) private var sharedRange = ""
+    private var days: Double { SharedRange.days(sharedRange, offered: Self.ranges.map { $0.days }) ?? ownDays }
+    private var daysPicked: Binding<Double> {
+        Binding(get: { days }, set: { ownDays = $0; sharedRange = SharedRange.name(days: $0) })
+    }
     @State private var picked: String?
     /// What the list is searched by: a model, a server or a date.
     @State private var search = ""
@@ -61,7 +68,7 @@ struct DigDeeperView: View {
                     Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.borderless).foregroundStyle(.secondary).help("Clear the search")
                 }
-                Picker("Time Range", selection: $days) {
+                Picker("Time Range", selection: daysPicked) {
                     ForEach(Self.ranges, id: \.days) { Text($0.title).tag($0.days) }
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()

@@ -142,7 +142,7 @@ The machine's state is kept a point a minute (memory pressure, swap, heat, throt
 
 Every token read and written, by day, hour, model, client and server.
 
-- **Ranges:** All, This Month, Last 30 Days, Last 7 Days, Last 3 Days and Today.
+- **Ranges:** All, This Month, Last 30 Days, Last 7 Days, Last 3 Days and Today. The range you pick is remembered, and it follows you: Usage, Performance, Sessions and Dig Deeper each open on the range picked last on any of them when they offer it, and otherwise on the one last picked there (Sessions has no All, so it keeps its own). The Monitor's chart remembers its own span.
 - **Activity grid**, and **tiles** for tokens, requests, prompt-cache hit rate, streak and busiest day.
 - **Cloud cost:** what the same tokens would have cost on a cloud model you pick, at live OpenRouter prices, and each local model priced at the cheapest OpenRouter host of the same model.
 - **That's like reading:** your tokens measured against a ladder of 21 well-known books, with progress to the next one.
@@ -347,7 +347,7 @@ Point at a building or a tower for its figures, each with where it came from. A 
 
 **Gizmo walks the campus as its guide**, a small android with a gauge for a face. It follows the roads from this machine's tower to the door of each building that is running, crosses the link to every connected machine that answers and comes back. At each stop it stands for a few seconds and says what it finds there: "Qwen3-Coder-30B has every desk busy and 6 requests in line. More slots would help, if memory allows.", "Gemma-3-12B is cruising. 143 tokens a second and nobody waiting.", "Studio is running hot and slowing itself down." What it says comes from what the engine reports, so at an engine that reports only its speed it says so. Its line is in the corner of the campus while it speaks. Click Gizmo and it stops to give the most serious thing the Doctor found and what to try.
 
-Nothing is drawn or animated while the page isn't showing, and the Motion button stops everything moving (Reduce Motion does too). With motion off Gizmo stands by the tower and the corner shows the Doctor's finding.
+Nothing is drawn or animated while the page isn't showing, and the Motion button stops everything moving (Reduce Motion does too). When no request is being answered, queued or carried and the pointer has been still for a few seconds, the campus rests: the fans, the flags and Gizmo's walk are drawn four times a second, and the full pace is back the moment a request arrives or the pointer moves. On his own page Gizmo moves for a few seconds after it opens, when he says something and while the pointer is on him, then stands still. With motion off Gizmo stands by the tower and the corner shows the Doctor's finding.
 
 ### The drawer
 

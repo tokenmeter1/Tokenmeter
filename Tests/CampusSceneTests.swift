@@ -86,6 +86,7 @@ extension Tests {
               "the painter draws the pink lane and a glow and a dot for each one")
         equal(full.caption, "2 of 4 desks busy · 3 waiting · 48 tok/s", "the caption says what it is doing")
         expect(busy.moving, "something is happening, so the painter animates")
+        expect(busy.busy, "and at its full pace, because work is in flight")
         expect(full.x > busy.plots[0].x && full.x < busy.plots[0].x + busy.plots[0].width, "the building stands on its plot")
         expect(full.y > busy.plots[0].y && full.y < busy.plots[0].y + busy.plots[0].depth, "well inside it")
 
@@ -478,6 +479,7 @@ extension Tests {
         expect(away.plots[1].load < 0 && !away.plots[1].hot, "its tower shows no load and no heat")
         equal(away.plots[0].fan, CampusScene.fanSlowest, "a machine with no model up turns its fan at the slowest")
         expect(away.moving, "this machine's fan still turns")
+        expect(!away.busy, "but no work is in flight, so a painter left alone draws it at a resting pace")
         let silent = CampusScene.of(campus([("here", report("forge", [card("oMLX", port: 8000)]), false)]))
         expect(!silent.moving, "and with no machine answering nothing moves")
 
