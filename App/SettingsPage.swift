@@ -167,13 +167,12 @@ struct OpenSettingsButton: View {
     }
 }
 
-/// General: opening at login, the background service, Welcome, the menu bar's speed and how long machine history is kept.
+/// General: opening at login, the background service, Welcome, the menu bar's speed, and Storage: what is kept on disk and for how long.
 struct GeneralSettings: View {
     @State private var loginItem = SMAppService.mainApp.status == .enabled
     @State private var serviceAtLogin = BackgroundService.startsAtLogin
     @ObservedObject private var client = ServiceClient.shared
     @AppStorage("menuBarSpeed", store: Prefs.defaults) private var menuBarSpeed = false
-    @AppStorage(MachineHistoryLength.key, store: Prefs.defaults) private var machineHistoryDays = MachineHistoryLength.standard
     @AppStorage(TextLook.sizeKey, store: Prefs.defaults) private var textSize = TextLook.Size.standard.rawValue
     @AppStorage(TextLook.contrastKey, store: Prefs.defaults) private var highContrast = false
     /// Welcome is in the sidebar (see SetupChecklist).
@@ -253,14 +252,7 @@ struct GeneralSettings: View {
                 Text("Small, Default or Large text on every page but the Machine Room's drawings. Higher Contrast draws the quieter second lines brighter.")
             }
             .id("text")
-            Section {
-                Stepper(value: $machineHistoryDays, in: MachineHistoryLength.range) {
-                    LabeledContent("Keep Machine History", value: machineHistoryDays == 1 ? "1 day" : "\(machineHistoryDays) days")
-                }
-            } footer: {
-                Text("A point a minute of memory pressure, swap, heat, power and processor use, so a slow request can be set against what the machine was doing at the time. 14 days take a few megabytes. Finished requests are kept for \(RequestLogStore.keepDays) days.")
-            }
-            .id("history")
+            StorageSettings().id("history")
             UpdatesSettings().id("updates")
         }.formStyle(.grouped).scrollContentBackground(.hidden)
         .modifier(RevealsSettingsPart(.general))

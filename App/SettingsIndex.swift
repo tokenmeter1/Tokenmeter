@@ -63,7 +63,7 @@ enum SettingsIndex {
         add("monitor", .general, "Show Welcome", "welcome getting set up setup checklist onboarding first start")
         if mac { add("menubar", .general, "Show Speed in the Menu Bar", "tokens per second gauge menu bar") }
         add("text", .general, "Text Size and Contrast", "font bigger smaller larger small large readable legibility contrast accessibility")
-        add("history", .general, "Keep Machine History", "days memory swap heat power processor requests")
+        add("history", .general, "Storage", "keep history days disk space size export csv json copy move another machine database requests agent reports memory swap heat power processor")
         add("updates", .general, "Updates", "update new version release check download install every machine mesh upgrade go back rollback updates folder")
         add("alerts", .alerts, "Alerts", "notifications notify server stops memory pressure swap hot throttles disk full machine offline insights forecasts")
         add("rate", .alerts, "Alert Rate Limit and Recent Alerts", "rate limit throttle how many alerts per minute summary held log recent sent sender mesh")

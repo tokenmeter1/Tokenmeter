@@ -1,0 +1,19 @@
+{
+  "database": {"file": "/home/dev/.local/share/Tokenmeter/tokenmeter.db", "bytes": 61210624, "layout": 1, "requests": 134858, "replies": 96412, "sessions": 1873},
+  "aside": {"folder": "/home/dev/.local/share/Tokenmeter/before-sqlite", "files": ["agent-replies.jsonl", "requests.jsonl"], "bytes": 143982211},
+  "unread": {},
+  "reading": false,
+  "kinds": [
+    {"id": "requests", "title": "Requests", "holds": "134,858 requests", "bytes": 38436864, "days": 90, "least": 7, "most": 365, "setting": "requests"},
+    {"id": "replies", "title": "Agent Reports", "holds": "96,412 lines", "bytes": 19210240, "days": 30, "least": 7, "most": 90, "setting": "replies"},
+    {"id": "sessions", "title": "Sessions Told", "holds": "1,873 sessions", "bytes": 3497984, "days": 30},
+    {"id": "machine", "title": "Machine History", "holds": "a point a minute", "bytes": 2913022, "days": 14, "least": 1, "most": 90, "setting": "machineHistoryDays"},
+    {"id": "room", "title": "Machine Room Recording", "holds": "the replay", "bytes": 21877410, "days": 7},
+    {"id": "usage", "title": "Usage by Day", "holds": "tokens, time and energy a day", "bytes": 412208},
+    {"id": "other", "title": "Everything Else", "holds": "alerts, Lab runs, Gizmo, insights", "bytes": 1820331}
+  ],
+  "folder": "/home/dev/.local/share/Tokenmeter",
+  "bytes": 232110034,
+  "exportsTo": "/home/dev/Downloads",
+  "export": {"kind": "requests", "format": "csv", "path": "/home/dev/Downloads/Tokenmeter-requests-2026-11-30.csv", "rows": 134858, "bytes": 24117003, "done": true}
+}

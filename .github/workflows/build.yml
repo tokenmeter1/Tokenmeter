@@ -305,6 +305,10 @@ jobs:
         # A month of requests and ten days of agent work as earlier versions kept them: moved into tokenmeter.db
         # once, the same answers before and after a restart, and a later version's database refused.
         run: sh Linux/tests/history-store.sh .build/release/tokenmeter
+      - name: Storage
+        # Settings' Storage card and `tokenmeter storage`: every kind with its size and days, the days kept changed,
+        # requests exported as CSV and JSON, and the whole history copied and taken by a second, empty home.
+        run: sh Linux/tests/storage.sh .build/release/tokenmeter
       - name: Stream heartbeat
         # A stand-in server streams through the Engine Proxy: one answer freezes mid-way, one waits to start, one
         # is cut off, one is given up on. Each request keeps its first content, its quiet stretch and its end.

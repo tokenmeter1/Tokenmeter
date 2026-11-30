@@ -69,6 +69,7 @@ enum Tests {
         pace()
         sharedRange()
         database()
+        storage()
         historyMove()
         databaseNewer()
         historyReach()
