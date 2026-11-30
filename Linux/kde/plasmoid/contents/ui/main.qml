@@ -7,6 +7,7 @@ import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
 // The pages shared with the app; install.sh copies ../../ui here.
 import "shared"
+import "shared/Format.js" as Format
 
 // Tokenmeter in the system tray or a panel: the gauge, with the speed beside it where there is room; a click
 // opens the servers, GPU and memory. It reads the tokenmeter service, like the app.
@@ -34,11 +35,27 @@ PlasmoidItem {
     Plasmoid.status: (backend.insights.open || []).some(function (i) { return i.priority >= 2 }) ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.ActiveStatus
 
     toolTipMainText: "Tokenmeter"
-    toolTipSubText: (!backend.connected ? "The Tokenmeter service isn't running"
-        : backend.meshOnline.length === 0 ? "No server running"
-        : backend.meshThroughput.toFixed(1) + " tok/s · " + backend.meshOnline.length + (backend.meshOnline.length === 1 ? " server online" : " servers online")
-          + (backend.meshMachines.length > 0 ? " on " + (backend.meshMachines.length + 1) + " machines" : ""))
-        + (root.headline ? "\n" + root.headline : "")
+    // What the popup shows, as lines: the speed of the whole mesh, a line per model (the same model on several
+    // machines as one, with where it runs), today's tokens on every machine, and Insights' headline.
+    toolTipSubText: {
+        if (!backend.connected) return "The Tokenmeter service isn't running"
+        if (backend.meshServers.length === 0) return "No server running" + (root.headline ? "\n" + root.headline : "")
+        var wide = backend.meshMachines.length > 0
+        var lines = [backend.meshThroughput.toFixed(1) + " tok/s · " + backend.meshOnline.length + " of " + backend.meshServers.length
+                     + (backend.meshServers.length === 1 ? " server online" : " servers online")
+                     + (wide ? " on " + (backend.meshMachines.length + 1) + " machines" : "")]
+        backend.meshModels.forEach(function (row) {
+            var lead = row.servers[0].server
+            var state = row.online === 0 ? Format.statusLabel(lead.status)
+                : row.servers.some(function (e) { return Format.has(e.server.generationTPS) }) ? row.throughput.toFixed(1) + " tok/s" : "Online"
+            var places = []
+            row.servers.forEach(function (e) { if (places.indexOf(e.machineName) < 0) places.push(e.machineName) })
+            lines.push((row.model || "No model") + " · " + state + (wide ? " · " + places.join(", ") : ""))
+        })
+        lines.push("Today: " + Format.compactTokens(backend.meshToday.tokens) + " tokens in " + backend.meshToday.requests + " requests")
+        if (root.headline) lines.push(root.headline)
+        return lines.join("\n")
+    }
 
     // Runs a command: the way a widget starts the app.
     P5Support.DataSource {

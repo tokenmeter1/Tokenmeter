@@ -18,6 +18,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QDateTime>
 #include <QMenu>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -31,6 +32,8 @@
 #include <QStandardPaths>
 #include <QSystemTrayIcon>
 #include <QtMath>
+
+#include <algorithm>
 
 namespace {
 
@@ -181,8 +184,12 @@ Tray::Tray(QQmlApplicationEngine *engine, const QString &page, QObject *parent)
     m_insightsPoll.setInterval(30000);
     connect(&m_insightsPoll, &QTimer::timeout, this, &Tray::refreshInsights);
     m_insightsPoll.start();
+    m_machinesPoll.setInterval(5000);
+    connect(&m_machinesPoll, &QTimer::timeout, this, &Tray::refreshMachines);
+    m_machinesPoll.start();
     refresh();
     refreshInsights();
+    refreshMachines();
 }
 
 bool Tray::eventFilter(QObject *watched, QEvent *event)
@@ -232,18 +239,108 @@ void Tray::refreshInsights()
     });
 }
 
+void Tray::refreshMachines()
+{
+    read(QStringLiteral("/machines"), [this](const QJsonObject &answer) {
+        const QJsonArray machines = answer.value(QStringLiteral("machines")).toArray();
+        if (machines == m_machines) return;
+        m_machines = machines;
+        update();
+    });
+}
+
+QList<Tray::MeshServer> Tray::meshServers() const
+{
+    QList<MeshServer> list;
+    const QString here = m_status.value(QStringLiteral("host")).toString(QStringLiteral("This computer"));
+    for (const QJsonValue &value : m_status.value(QStringLiteral("servers")).toArray()) list.append({value.toObject(), here});
+    if (!m_connected) return list;
+    for (const QJsonValue &value : m_machines) {
+        const QJsonObject machine = value.toObject();
+        const QJsonObject report = machine.value(QStringLiteral("report")).toObject();
+        if (machine.value(QStringLiteral("online")).toBool() != true || report.isEmpty()) continue;
+        const QJsonArray cards = machine.value(QStringLiteral("cards")).toArray();
+        const QString name = report.value(QStringLiteral("host")).toString(machine.value(QStringLiteral("address")).toString());
+        for (const QJsonValue &server : report.value(QStringLiteral("servers")).toArray())
+            if (cards.contains(server.toObject().value(QStringLiteral("id")))) list.append({server.toObject(), name});
+    }
+    return list;
+}
+
+int Tray::meshMachineCount() const
+{
+    int count = 1;
+    if (!m_connected) return count;
+    for (const QJsonValue &value : m_machines) {
+        const QJsonObject machine = value.toObject();
+        if (machine.value(QStringLiteral("online")).toBool() == true && !machine.value(QStringLiteral("report")).toObject().isEmpty()) count++;
+    }
+    return count;
+}
+
+QString Tray::meshTip(const QList<MeshServer> &servers, double total, int online) const
+{
+    const int machines = meshMachineCount();
+    QStringList lines;
+    lines << speed(total) + QStringLiteral(" · %1 of %2 %3").arg(online).arg(servers.size())
+                 .arg(servers.size() == 1 ? QStringLiteral("server online") : QStringLiteral("servers online"))
+                 + (machines > 1 ? QStringLiteral(" on %1 machines").arg(machines) : QString());
+    // A line per model, the same model on several machines as one: its speed added up and where it runs.
+    struct Row { QString model; double tps = 0; bool online = false; bool spoken = false; QStringList machines; QString status; };
+    QList<Row> rows;
+    for (const MeshServer &entry : servers) {
+        const QString model = entry.server.value(QStringLiteral("model")).toString();
+        const QString name = model.isEmpty() || model == QStringLiteral("No model loaded") ? QStringLiteral("No model") : model;
+        auto it = std::find_if(rows.begin(), rows.end(), [&](const Row &r) { return r.model.compare(name, Qt::CaseInsensitive) == 0 && name != QStringLiteral("No model"); });
+        if (it == rows.end()) { rows.append(Row{name}); it = rows.end() - 1; }
+        const QString status = entry.server.value(QStringLiteral("status")).toString();
+        if (status == QStringLiteral("online")) it->online = true;
+        if (it->status.isEmpty() || status == QStringLiteral("online")) it->status = status;
+        if (entry.server.contains(QStringLiteral("generationTPS"))) it->spoken = true;
+        it->tps += entry.server.value(QStringLiteral("generationTPS")).toDouble();
+        if (!it->machines.contains(entry.machine)) it->machines << entry.machine;
+    }
+    std::stable_sort(rows.begin(), rows.end(), [](const Row &a, const Row &b) {
+        if (a.online != b.online) return a.online;
+        return a.tps > b.tps;
+    });
+    for (const Row &row : rows) {
+        const QString state = !row.online ? statusLabel(row.status) : row.spoken ? speed(row.tps) : QStringLiteral("Online");
+        lines << shorten(row.model, 40, true) + QStringLiteral(" · ") + state
+                     + (machines > 1 ? QStringLiteral(" · ") + row.machines.join(QStringLiteral(", ")) : QString());
+    }
+    // Today on every machine, each counting only its own requests.
+    const QJsonObject today = m_status.value(QStringLiteral("today")).toObject();
+    double tokens = today.value(QStringLiteral("prompt")).toDouble() + today.value(QStringLiteral("output")).toDouble();
+    int requests = today.value(QStringLiteral("requests")).toInt();
+    for (const QJsonValue &value : m_machines) {
+        const QJsonObject machine = value.toObject();
+        if (machine.value(QStringLiteral("online")).toBool() != true) continue;
+        const QJsonObject t = machine.value(QStringLiteral("report")).toObject().value(QStringLiteral("today")).toObject();
+        tokens += t.value(QStringLiteral("prompt")).toDouble() + t.value(QStringLiteral("output")).toDouble();
+        requests += t.value(QStringLiteral("requests")).toInt();
+    }
+    lines << QStringLiteral("Today: %1 tokens in %2 requests").arg(compactTokens(tokens)).arg(requests);
+    return lines.join(QLatin1Char('\n'));
+}
+
 void Tray::update()
 {
-    const QJsonArray servers = m_status.value(QStringLiteral("servers")).toArray();
+    // The whole mesh, as the Plasma widget shows it: this machine's servers and the connected machines'.
+    const QList<MeshServer> mesh = meshServers();
     double total = 0;
     int online = 0;
-    for (const QJsonValue &value : servers) {
-        const QJsonObject server = value.toObject();
-        total += server.value(QStringLiteral("generationTPS")).toDouble();
-        if (server.value(QStringLiteral("status")).toString() == QStringLiteral("online")) online++;
+    for (const MeshServer &entry : mesh) {
+        total += entry.server.value(QStringLiteral("generationTPS")).toDouble();
+        if (entry.server.value(QStringLiteral("status")).toString() == QStringLiteral("online")) online++;
     }
-    // The speed now against the fastest in the last five minutes, as Backend.qml's `level`.
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    while (!m_samples.isEmpty() && now - m_samples.first().first >= 300) m_samples.removeFirst();
+    if (m_connected) m_samples.append({now, total});
+    // The speed now against the fastest in the last five minutes (this machine's history and the mesh's samples),
+    // as Backend.qml's `meshLevel`.
     double peak = 0;
+    for (const auto &sample : m_samples) peak = qMax(peak, sample.second);
     for (const QJsonValue &sample : m_status.value(QStringLiteral("history")).toArray()) {
         double sum = 0;
         const QJsonObject throughput = sample.toObject().value(QStringLiteral("throughput")).toObject();
@@ -266,8 +363,8 @@ void Tray::update()
 
     const QString headline = m_insights.value(QStringLiteral("headline")).toString();
     QString tip = !m_connected ? QStringLiteral("The Tokenmeter service isn't running")
-                : online == 0 ? QStringLiteral("No server running")
-                : speed(total) + QStringLiteral(" · %1 %2").arg(online).arg(online == 1 ? QStringLiteral("server online") : QStringLiteral("servers online"));
+                : mesh.isEmpty() ? QStringLiteral("No server running")
+                : meshTip(mesh, total, online);
     if (m_connected && !headline.isEmpty()) tip += QLatin1Char('\n') + headline;
     m_icon->setToolTip(QStringLiteral("Tokenmeter\n") + tip);
 
@@ -279,15 +376,19 @@ QStringList Tray::liveTexts() const
     // In the menu's order: the header, a line per server, Insights' headline, today's tokens.
     QStringList texts;
     const QJsonArray servers = m_status.value(QStringLiteral("servers")).toArray();
-    double total = 0;
-    int online = 0;
-    for (const QJsonValue &value : servers) {
-        total += value.toObject().value(QStringLiteral("generationTPS")).toDouble();
-        if (value.toObject().value(QStringLiteral("status")).toString() == QStringLiteral("online")) online++;
+    // The header adds up the mesh, as the tooltip does; the lines below are this machine's servers.
+    const QList<MeshServer> mesh = meshServers();
+    double meshTotal = 0;
+    int meshOnline = 0;
+    for (const MeshServer &entry : mesh) {
+        meshTotal += entry.server.value(QStringLiteral("generationTPS")).toDouble();
+        if (entry.server.value(QStringLiteral("status")).toString() == QStringLiteral("online")) meshOnline++;
     }
+    const int machines = meshMachineCount();
     texts << (!m_connected ? QStringLiteral("The Tokenmeter service isn't running")
-        : speed(total) + QStringLiteral(" · %1 of %2 %3").arg(online).arg(servers.size())
-              .arg(servers.size() == 1 ? QStringLiteral("server online") : QStringLiteral("servers online")));
+        : speed(meshTotal) + QStringLiteral(" · %1 of %2 %3").arg(meshOnline).arg(mesh.size())
+              .arg(mesh.size() == 1 ? QStringLiteral("server online") : QStringLiteral("servers online"))
+              + (machines > 1 ? QStringLiteral(" on %1 machines").arg(machines) : QString()));
     if (!m_connected) return texts;
     for (const QJsonValue &value : servers) {
         const QJsonObject s = value.toObject();

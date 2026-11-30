@@ -64,4 +64,4 @@ Under Settings › Gizmo (Mac) or the Gizmo section of Settings (Linux):
 - **Notifications** for trophies, levels and evolutions.
 - **Reset** starts the rewards over.
 
-On the Mac, Gizmo's latest line, today's stars and missions are also in the menu bar panel.
+Gizmo's latest line is also in the Mac menu bar panel and the Plasma widget's popup.
