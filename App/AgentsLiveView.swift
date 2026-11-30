@@ -66,7 +66,7 @@ struct AgentsLiveCard: View {
         let agents = Array(Set((shown.running + shown.recent).map(\.agent))).sorted()
         let rows = shown.running.filter(keep).map { ($0, true) } + shown.recent.filter(keep).prefix(12).map { ($0, false) }
         return VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Agents Live", detail: "Model requests and tool calls as they happen, as the agents and the MCP Proxy saw them") {
+            SectionHeader(title: "Agents Live", detail: "Model requests and tool calls as they happen on every machine, as the agents and the MCP Proxy saw them") {
                 HStack(spacing: 8) {
                     if agents.count > 1 {
                         Picker("Agent", selection: $agent) {
@@ -85,7 +85,7 @@ struct AgentsLiveCard: View {
             } else {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
                     GridRow {
-                        Text("Time"); Text("Agent"); Text("Project"); Text(""); Text("Name"); Text("Where")
+                        Text("Time"); Text("Agent"); Text("Machine"); Text("Project"); Text(""); Text("Name"); Text("Where")
                         Text("Time Taken").gridColumnAlignment(.trailing); Text("Status"); Text("Seen By")
                     }
                     .font(.sized(.caption)).foregroundStyle(.secondary)
@@ -112,6 +112,8 @@ struct AgentsLiveCard: View {
         GridRow {
             Text(item.start.formatted(date: .omitted, time: .standard))
             Text(item.agent).lineLimit(1)
+            Text(item.machine ?? StatusReport.machineName).lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(item.machine == nil ? Color.secondary : Color.primary)
             Text(item.project ?? "—").lineLimit(1)
             Text(item.kind == "step" ? "model" : item.kind).font(.sized(.caption2))
                 .padding(.horizontal, 5).padding(.vertical, 1)

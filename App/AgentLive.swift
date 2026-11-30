@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// What coding agents are doing now, as it happens: the tool calls and model requests running this moment, and
 /// the latest ones that ended, a tool call shown from the moment its agent's reporter (or the MCP Proxy in front
@@ -39,6 +42,9 @@ enum AgentLive {
         var link: DoctorFinding.TaskLink? = nil
         /// What joins a call's start to its end: the agent, session and call id, or the proxy's route and JSON-RPC id.
         var key: String = ""
+        /// Where the agent runs: the container, VM or computer its reports came from, or the member of the mesh
+        /// whose Tokenmeter saw it. nil for an agent on this machine.
+        var machine: String? = nil
     }
 
     /// `GET /agents/live`.
@@ -111,6 +117,7 @@ final class AgentLiveStore {
         // What only the report knows: the project, and of a reply its tools asked for and its first token.
         func fill(_ item: inout AgentLive.Item) {
             if item.project == nil, !report.projectName.isEmpty { item.project = report.projectName }
+            if item.machine == nil, !report.machine.isEmpty { item.machine = report.machine }
             if report.event == .reply {
                 item.asked = report.toolCalls.isEmpty ? nil : report.toolCalls.count
                 item.firstToken = report.ttftMs.map { $0 / 1000 }
@@ -121,7 +128,8 @@ final class AgentLiveStore {
             recent.append(last)
         }
         if running.count != before.0 {
-            for key in running.keys where running[key]?.project == nil && running[key]?.agent == report.agent && running[key]?.session == report.session {
+            for key in running.keys where (running[key]?.project == nil || running[key]?.machine == nil)
+                && running[key]?.agent == report.agent && running[key]?.session == report.session {
                 fill(&running[key]!)
             }
         }
@@ -226,11 +234,85 @@ final class AgentLiveStore {
 /// The live answer with each tool's usual time from this week's tool stats (worked out every ten minutes).
 @MainActor
 enum AgentLiveSource {
-    static func answer(now: Date = Date()) -> AgentLive.Answer {
+    /// This machine's agents, and with `everywhere` those the other members of the mesh see (`AgentLiveMesh`).
+    static func answer(now: Date = Date(), everywhere: Bool = true) -> AgentLive.Answer {
         var usual: [String: (p90: Double, median: Double, calls: Int)] = [:]
         for tool in ToolStatsSource.lately(now: now).tools {
             usual[tool.name + "|" + (tool.server ?? "")] = (tool.p90, tool.median, tool.calls - tool.running)
         }
-        return AgentLiveStore.shared.answer(now: now, usual: usual)
+        let own = AgentLiveStore.shared.answer(now: now, usual: usual)
+        return everywhere ? AgentLiveMesh.merged(own, now: now) : own
+    }
+}
+
+/// The other members' Agents Live, asked for while someone looks at the card here: each answering machine's own
+/// items (`GET /agents/live?own=1`, so no machine passes on what it was given), at most every 1.5 seconds and
+/// never two asks at once. An answer older than 10 seconds is dropped, so a machine that stops answering leaves
+/// the card. Each item is marked with the machine it came from.
+@MainActor
+enum AgentLiveMesh {
+    private static var answers: [String: (host: String, answer: AgentLive.Answer, at: Date)] = [:]
+    private static var asked = Date.distantPast
+    private static var asking = false
+
+    static func merged(_ own: AgentLive.Answer, now: Date) -> AgentLive.Answer {
+        ask(now: now)
+        answers = answers.filter { now.timeIntervalSince($0.value.at) < 10 }
+        guard !answers.isEmpty else { return own }
+        var running = own.running, recent = own.recent
+        for (_, peer) in answers.sorted(by: { $0.key < $1.key }) {
+            // Its running items have run on since it answered.
+            let since = max(0, now.timeIntervalSince(peer.at))
+            running += peer.answer.running.map { item in
+                var item = item
+                item.machine = item.machine ?? peer.host
+                item.seconds += since
+                if let after = item.lateAfter, item.kind == "tool" { item.late = item.seconds > after ? true : nil }
+                return item
+            }
+            recent += peer.answer.recent.map { item in
+                var item = item
+                item.machine = item.machine ?? peer.host
+                return item
+            }
+        }
+        running.sort { $0.seconds != $1.seconds ? $0.seconds > $1.seconds : $0.name < $1.name }
+        recent.sort { ($0.end ?? $0.start) > ($1.end ?? $1.start) }
+        return AgentLive.Answer(now: own.now, running: running, recent: Array(recent.prefix(AgentLiveStore.kept)))
+    }
+
+    private static func ask(now: Date) {
+        guard !asking, now.timeIntervalSince(asked) >= 1.5 else { return }
+        let peers = FleetStore.shared.peers.filter(\.isOnline).map { (address: $0.address, host: $0.report?.host ?? $0.hostOnly) }
+        guard !peers.isEmpty else { answers = [:]; return }
+        asking = true
+        asked = now
+        Task {
+            let found = await withTaskGroup(of: (String, String, AgentLive.Answer?).self) { group in
+                for peer in peers { group.addTask { (peer.address, peer.host, await fetch(peer.address)) } }
+                var found: [(String, String, AgentLive.Answer?)] = []
+                for await answer in group { found.append(answer) }
+                return found
+            }
+            let at = Date()
+            for (address, host, answer) in found {
+                if let answer { answers[address] = (host, answer, at) }
+            }
+            let listed = Set(peers.map(\.address))
+            answers = answers.filter { listed.contains($0.key) }
+            asking = false
+        }
+    }
+
+    private nonisolated static func fetch(_ address: String) async -> AgentLive.Answer? {
+        guard let status = FleetStore.url(for: address), var parts = URLComponents(url: status, resolvingAgainstBaseURL: false) else { return nil }
+        parts.path = "/agents/live"
+        parts.query = "own=1"
+        guard let url = parts.url else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 3
+        guard let (data, response) = try? await MeshFetch.data(for: request, peer: address),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? StatusReport.decoder.decode(AgentLive.Answer.self, from: data)
     }
 }

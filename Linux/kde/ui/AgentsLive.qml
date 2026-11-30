@@ -77,7 +77,7 @@ Card {
             ColumnLayout {
                 spacing: 1
                 Label { text: "Agents Live"; font.bold: true }
-                Label { text: "Model requests and tool calls as they happen, as the agents and the MCP Proxy saw them"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
+                Label { text: "Model requests and tool calls as they happen on every machine, as the agents and the MCP Proxy saw them"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
             }
             Item { Layout.fillWidth: true }
             ComboBox {
@@ -94,7 +94,7 @@ Card {
         RowLayout {
             x: 6; width: parent.width - 12; spacing: 10
             Repeater {
-                model: [{ t: "Time", w: 62 }, { t: "Agent", w: 84 }, { t: "Project", w: 84 }, { t: "", w: 40 }, { t: "Name", w: 0 },
+                model: [{ t: "Time", w: 62 }, { t: "Agent", w: 84 }, { t: "Machine", w: 96 }, { t: "Project", w: 84 }, { t: "", w: 40 }, { t: "Name", w: 0 },
                         { t: "Where", w: 96 }, { t: "Time Taken", w: 70, right: true }, { t: "Status", w: 160 }, { t: "Seen By", w: 100 }]
                 Label {
                     Layout.preferredWidth: modelData.w || 80; Layout.minimumWidth: modelData.w || 80; Layout.fillWidth: modelData.w === 0
@@ -121,6 +121,7 @@ Card {
                     anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6; spacing: 10
                     Label { Layout.preferredWidth: 62; font.pixelSize: Look.px(12); text: live.time(line.item.start) }
                     Label { Layout.preferredWidth: 84; font.pixelSize: Look.px(12); text: line.item.agent; elide: Text.ElideRight }
+                    Label { Layout.preferredWidth: 96; font.pixelSize: Look.px(12); text: line.item.machine || "This machine"; elide: Text.ElideMiddle; opacity: line.item.machine ? 1 : Look.dim(0.6) }
                     Label { Layout.preferredWidth: 84; font.pixelSize: Look.px(12); text: line.item.project || "—"; elide: Text.ElideRight }
                     Rectangle {
                         Layout.preferredWidth: 40; implicitHeight: 16; radius: 4

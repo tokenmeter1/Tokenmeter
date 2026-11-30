@@ -100,7 +100,7 @@ function lane(s, now) {
     var text = s.pieces.map(function (p) { return p.length > 3 ? p[3] : "" }).join("")
     var tail = (text.length > 160 ? "…" + text.slice(-160) : text).replace(/\n/g, " ")
     if (s.textCut) tail += " (text stopped at 64 KB)"
-    return { id: s.id, title: s.client, detail: detail.join(" · "), started: started, firstMs: s.firstMs, endedMs: s.endedMs,
+    return { id: s.id, title: s.machine ? s.client + " · " + s.machine : s.client, detail: detail.join(" · "), started: started, firstMs: s.firstMs, endedMs: s.endedMs,
              ticks: ticks, freezes: freezes, status: status, when: when, tone: tone, tail: tail }
 }
 
