@@ -275,30 +275,15 @@ struct MenuBarLabel: View {
     }
 }
 
-/// Gizmo in the menu bar: its latest line, today's stars and mission progress.
+/// Gizmo in the menu bar: its latest line only (the stars, the missions and the link to Gizmo's page took too
+/// much room, J 2026-11-30; the KDE widget shows the same).
 struct GizmoMenuSection: View {
     @ObservedObject private var gizmo = GizmoStore.shared
-    @ObservedObject private var store = AppStore.shared
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        let rewards = gizmo.todayRewards
-        Divider()
-        VStack(alignment: .leading, spacing: 4) {
-            if let speech = gizmo.state.speech {
-                Text("Gizmo: “\(speech.text)”").font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
-            }
-            Text("\(rewards.blue + rewards.purple) stars · \(rewards.gold + gizmo.missionGoldToday) gold today")
-                .font(.sized(.caption)).foregroundStyle(.secondary)
-            if let board = gizmo.board {
-                ForEach(board.missions) { mission in
-                    Text(mission.completedAt != nil ? "✓ \(mission.title)"
-                         : "\(mission.title): \(Int(mission.fraction(gizmo.missionInputs) * 100))%")
-                        .font(.sized(.caption)).foregroundStyle(.secondary)
-                }
-            }
-            Button("Open Gizmo") { store.page = .gizmo; openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
-                .buttonStyle(.link).font(.sized(.caption))
+        if let speech = gizmo.state.speech {
+            Divider()
+            Text("Gizmo: “\(speech.text)”").font(.sized(.callout)).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

@@ -5,7 +5,7 @@ import "Format.js" as Format
 import "Look"
 
 // What the tray widget shows when opened: the speed now, GPU and memory, a row per model (with an API address
-// to copy), Gizmo's line and missions, and today's tokens. With connected machines (the mesh) everything is
+// to copy), Gizmo's latest line, and today's tokens. With connected machines (the mesh) everything is
 // added up across them: the speed, a row per machine instead of the two meters, the models of every machine
 // (the same model on several machines as one row), and today's tokens.
 Item {
@@ -23,7 +23,7 @@ Item {
     readonly property string serviceVersion: backend.snapshot && backend.snapshot.version ? backend.snapshot.version : ""
     readonly property bool behind: widgetVersion !== "" && serviceVersion !== "" && Format.versionBefore(widgetVersion, serviceVersion)
 
-    // Gizmo's latest line and today's missions, read while the popup shows; null when the service doesn't say.
+    // Gizmo's latest line, read while the popup shows; null when the service doesn't say.
     property var gizmo: null
     function loadGizmo() { backend.get("/gizmo", function (answer) { popup.gizmo = answer }) }
     Timer { interval: 30000; running: popup.visible && backend.connected; repeat: true; triggeredOnStart: true; onTriggered: popup.loadGizmo() }
@@ -219,29 +219,13 @@ Item {
             text: "No server running. llama.cpp, Ollama, vLLM, LM Studio and Lemonade show here when they start."
         }
 
-        Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12); visible: gizmoLines.visible }
-        ColumnLayout {
-            id: gizmoLines
-            Layout.fillWidth: true
-            spacing: 3
-            visible: popup.gizmo !== null && backend.connected
-            Label {
-                Layout.fillWidth: true; wrapMode: Text.Wrap
-                visible: popup.gizmo !== null && !!popup.gizmo.speech
-                text: popup.gizmo && popup.gizmo.speech ? "Gizmo: “" + popup.gizmo.speech + "”" : ""
-            }
-            Repeater {
-                model: popup.gizmo && popup.gizmo.board ? popup.gizmo.board.missions : []
-                Label {
-                    Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Look.px(11); opacity: Look.dim(0.7)
-                    text: modelData.done ? "✓ " + modelData.title : modelData.title + ": " + Math.floor((modelData.fraction || 0) * 100) + "%"
-                }
-            }
-            Label {
-                text: "<a href='gizmo'>Open Gizmo</a>"; font.pixelSize: Look.px(11); linkColor: palette.highlight
-                onLinkActivated: popup.openRequested("gizmo")
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-            }
+        // Gizmo's latest line, alone: the missions and the link to Gizmo's page took too much room (J).
+        Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12); visible: gizmoLine.visible }
+        Label {
+            id: gizmoLine
+            Layout.fillWidth: true; wrapMode: Text.Wrap
+            visible: backend.connected && popup.gizmo !== null && !!popup.gizmo.speech
+            text: popup.gizmo && popup.gizmo.speech ? "Gizmo: “" + popup.gizmo.speech + "”" : ""
         }
 
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12) }
