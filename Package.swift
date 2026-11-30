@@ -16,6 +16,7 @@ let sources = [
     "App/ServiceMirror.swift",
     "App/PortCheck.swift",
     "App/AgentHistory.swift",
+    "App/HistoryWork.swift",
     "App/AgentInstaller.swift",
     "App/AgentReporterSources.swift",
     "App/AgentReports.swift",

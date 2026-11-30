@@ -227,6 +227,60 @@ extension TokenmeterService {
         let markers: [ChangeMarker]
     }
 
+    /// The routes whose answers are worked out on the history line (`HistoryWork`): telling a busy month of
+    /// sessions takes seconds, which the service's main line can't spare. The routes above answer the same on
+    /// the main line, for a table that can't wait (the Mac app's own endpoint).
+    nonisolated static let historyPaths: Set<String> = ["/xray", "/xray/session", "/xray/trace", "/xray/tools", "/xray/compare",
+                                                        "/xray/similar", "/xray/tokens"]
+
+    /// What `request` asks of the work history, gathered here on the main line (the replies and requests, as
+    /// arrays handed over as they are), and the telling of it as work for the history line.
+    @MainActor static func historyWork(_ request: LocalRequest) -> (@Sendable () -> LocalResponse)? {
+        guard request.method.uppercased() == "GET", historyPaths.contains(request.path) else { return nil }
+        let inputs = XRaySource.inputs(MachineScope(request.value("machine")))
+        func days(_ usual: Double) -> Double { request.value("days").flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil } ?? usual }
+        let id = request.value("id"), number = request.value("task").flatMap(Int.init)
+        let noTask = LocalResponse.text("No task has that session id and number. Pick one from GET /xray/session.\n", code: 404)
+        switch request.path {
+        case "/xray":
+            let days = days(1)
+            return { historyEncoded(XRaySource.list(inputs, days: days)) }
+        case "/xray/session":
+            return {
+                guard let id, let story = XRaySource.story(inputs, id: id) else {
+                    return .text("No session has that id. Pick one from GET /xray.\n", code: 404)
+                }
+                return historyEncoded(story)
+            }
+        case "/xray/trace":
+            return {
+                guard let id, let number, let story = XRaySource.story(inputs, id: id), let trace = XRay.trace(story, task: number) else { return noTask }
+                return historyEncoded(trace)
+            }
+        case "/xray/tools":
+            let days = days(7), agent = nonEmpty(request.value("agent"))
+            return { historyEncoded(ToolStatsSource.answer(inputs, days: days, agent: agent)) }
+        case "/xray/compare":
+            let days = days(7), by = request.value("by") ?? "model"
+            let a = nonEmpty(request.value("a")), b = nonEmpty(request.value("b")), key = nonEmpty(request.value("key"))
+            return { historyEncoded(TaskCompareSource.compare(inputs, days: days, by: by, a: a, b: b, key: key)) }
+        case "/xray/similar":
+            let days = days(7)
+            return {
+                guard let id, let number, let similar = TaskCompareSource.similar(inputs, session: id, task: number, days: days) else { return noTask }
+                return historyEncoded(similar)
+            }
+        case "/xray/tokens":
+            return {
+                guard let id, let number, let story = XRaySource.story(inputs, id: id),
+                      let task = story.tasks.first(where: { $0.id == number }) else { return noTask }
+                guard let flow = task.tokens else { return .text("No model call in that task gave token counts.\n", code: 404) }
+                return historyEncoded(flow)
+            }
+        default: return nil
+        }
+    }
+
     private static func nonEmpty(_ text: String?) -> String? {
         text.flatMap { $0.isEmpty ? nil : $0 }
     }

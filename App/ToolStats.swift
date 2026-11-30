@@ -248,32 +248,51 @@ enum ToolStats {
 }
 
 /// Where the tool stats find their sessions, kept a minute: every task's trace is worked out to make them.
-@MainActor
 enum ToolStatsSource {
-    private static var cache: [String: (time: Date, answer: ToolStats.Answer)] = [:]
+    private static let cache = Locked<[String: (time: Date, answer: ToolStats.Answer)]>([:])
     static let keep: TimeInterval = 60
 
-    static func answer(_ scope: MachineScope, days: Double, agent: String? = nil, now: Date = Date()) -> ToolStats.Answer {
+    @MainActor static func answer(_ scope: MachineScope, days: Double, agent: String? = nil, now: Date = Date()) -> ToolStats.Answer {
+        answer(XRaySource.inputs(scope), days: days, agent: agent, now: now)
+    }
+
+    /// From inputs gathered on the main line, on whichever line asks (the service asks on its history line).
+    static func answer(_ inputs: XRaySource.Inputs, days: Double, agent: String? = nil, now: Date = Date()) -> ToolStats.Answer {
         let days = min(max(days, 0.25), Double(AgentHistoryStore.keepDays))
-        let key = "\(scope)|\(days)|\(agent ?? "")"
-        if let kept = cache[key], now.timeIntervalSince(kept.time) < keep, now >= kept.time { return kept.answer }
+        let key = "\(inputs.scope)|\(days)|\(agent ?? "")"
+        if let kept = cache.with({ $0[key] }), now.timeIntervalSince(kept.time) < keep, now >= kept.time { return kept.answer }
         let reach = min(2 * days, Double(AgentHistoryStore.keepDays))
-        let sessions = XRaySource.digests(scope, days: reach, now: now).compactMap(\.tools)
+        let sessions = XRaySource.digests(inputs, days: reach, now: now).compactMap(\.tools)
         let answer = ToolStats.answer(sessions, days: days, agent: agent, now: now)
-        cache = cache.filter { now.timeIntervalSince($0.value.time) < keep }
-        cache[key] = (now, answer)
+        cache.with { cache in
+            cache = cache.filter { now.timeIntervalSince($0.value.time) < keep }
+            cache[key] = (now, answer)
+        }
         return answer
     }
 
-    private static var weekly: (at: Date, replies: Int, answer: ToolStats.Answer)?
+    @MainActor private static var weekly: (at: Date, replies: Int, answer: ToolStats.Answer)?
+    @MainActor private static var working = false
 
-    /// This machine's tools this week against the week before, for the Doctor: worked out again every ten minutes,
-    /// or every minute while agents report.
-    static func lately(now: Date = Date()) -> ToolStats.Answer {
+    /// This machine's tools this week against the week before, for the Doctor and the live agents: worked out again
+    /// every ten minutes, or every minute while agents report, on the history line. The answer given is the one
+    /// worked out last (none at first: the Doctor asks again within the minute), so the main line never waits.
+    @MainActor static func lately(now: Date = Date()) -> ToolStats.Answer {
         let replies = AgentHistoryStore.shared.replies.count
-        if let weekly, now.timeIntervalSince(weekly.at) < (weekly.replies == replies ? 600 : 60), now >= weekly.at { return weekly.answer }
-        let answer = ToolStats.answer(XRaySource.digests(.here, days: 14, now: now).compactMap(\.tools), days: 7, now: now)
-        weekly = (now, replies, answer)
-        return answer
+        let fresh = weekly.map { now.timeIntervalSince($0.at) < ($0.replies == replies ? 600 : 60) && now >= $0.at } ?? false
+        if !fresh, !working {
+            working = true
+            let inputs = XRaySource.inputs(.here)
+            HistoryWork.queue.async {
+                let answer = ToolStats.answer(XRaySource.digests(inputs, days: 14, now: now).compactMap(\.tools), days: 7, now: now)
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        weekly = (now, replies, answer)
+                        working = false
+                    }
+                }
+            }
+        }
+        return weekly?.answer ?? ToolStats.answer([ToolStats.SessionTools](), days: 7, now: now)
     }
 }
