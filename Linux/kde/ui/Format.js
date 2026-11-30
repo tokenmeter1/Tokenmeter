@@ -351,3 +351,13 @@ function surgeLabels(marks, left, right, width, gap) {
     }
     return groups.map(function (g) { return { start: g.start, text: g.text, count: g.count } })
 }
+
+// Whether version a ("0.8.99") comes before version b ("0.8.100"), part by part as numbers.
+function versionBefore(a, b) {
+    var x = String(a).split("."), y = String(b).split(".")
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+        var p = parseInt(x[i] || "0", 10) || 0, q = parseInt(y[i] || "0", 10) || 0
+        if (p !== q) return p < q
+    }
+    return false
+}

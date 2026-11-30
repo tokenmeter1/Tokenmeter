@@ -120,7 +120,12 @@ PlasmoidItem {
             // Not `backend: backend`: inside TrayPopup that name is its own (empty) property, not the reader above,
             // so the popup read nothing and always said the service wasn't running.
             backend: root.reader
+            widgetVersion: Plasmoid.metaData.version || ""
             onOpenRequested: function (page) { root.openApp(page) }
+            onRestartPlasmaRequested: {
+                root.expanded = false
+                runner.connectSource("systemctl --user restart plasma-plasmashell")
+            }
         }
     }
 }

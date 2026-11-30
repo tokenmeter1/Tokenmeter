@@ -180,6 +180,8 @@ final class MeshInstall {
             #if os(Linux)
             try ServiceInstallerSources.linuxInstall.write(to: stage.appendingPathComponent("install.sh"), atomically: true, encoding: .utf8)
             try ServiceInstallerSources.linuxUnit.write(to: stage.appendingPathComponent("tokenmeter.service"), atomically: true, encoding: .utf8)
+            // The app's pages and the widget, when they are this version, so the machine taking it gets them too.
+            KDEPages.carry(into: stage, version: StatusReport.appVersion)
             #else
             try ServiceInstallerSources.macInstall.write(to: stage.appendingPathComponent("install.sh"), atomically: true, encoding: .utf8)
             #endif

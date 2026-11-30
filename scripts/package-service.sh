@@ -3,7 +3,8 @@
 #
 #   dist/tokenmeter-service-<version>-<os>-<arch>.tar.gz    (and its .sha256)
 #
-# It holds Tokenmeter's service alone: the `tokenmeter` program, install.sh, a `version` file and manifest.json.
+# It holds Tokenmeter's service: the `tokenmeter` program, install.sh, a `version` file and manifest.json (and on
+# Linux the KDE app's pages and the Plasma widget, in pages/, which an update by the mesh puts in place).
 # It is what a machine without a desktop installs, the same file the app packages carry inside, and what one
 # machine hands another to install or update it. <os>-<arch> is linux-x86_64, linux-aarch64 or macos-arm64.
 #
@@ -17,7 +18,7 @@
 # On a Mac, SIGN_IDENTITY signs the program with a Developer ID; without it the program is ad-hoc signed.
 set -eu
 project_dir=$(cd "$(dirname "$0")/.." && pwd)
-version=${APP_VERSION:-0.8.100}
+version=${APP_VERSION:-0.8.101}
 case "$(uname -s)" in
   Darwin) os=macos ;;
   Linux) os=linux ;;
@@ -49,6 +50,11 @@ printf '%s\n' "$version" > "$stage/version"
 if [ "$os" = linux ]; then
   # Linux/install.sh installs only the service when there is no app next to it.
   cp Linux/install.sh Linux/tokenmeter.service "$stage/"
+  # The app's pages and the Plasma widget, so a machine updated with the package (by the mesh) gets its window
+  # and widget updated too, not only the service. In pages/, not kde/: install.sh takes a package without kde/ for
+  # a service alone (a machine without a desktop).
+  mkdir -p "$stage/pages"
+  cp -R Linux/kde/ui Linux/kde/app Linux/kde/plasmoid "$stage/pages/"
 else
   cp Mac/install-service.sh "$stage/install.sh"
   if [ -n "${SIGN_IDENTITY:-}" ]; then
