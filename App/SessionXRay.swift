@@ -1027,11 +1027,15 @@ enum XRay {
         list(stories(replies: replies, rows: rows, days: days, now: now, power: power), days: days)
     }
 
-    /// The sessions of `stories`, newest first.
+    /// The sessions of `stories`, the latest started first.
     static func list(_ stories: [Story], days: Double) -> List { list(sessions: stories.map(\.session), days: days) }
 
     static func list(sessions: [Session], days: Double) -> List {
-        let sessions = sessions.sorted { $0.end > $1.end }
+        // By when each started, as the list's first column says: a session that began yesterday and is still
+        // going stays below today's, not between them. Ties by the latest end, then the id, so rows never swap.
+        let sessions = sessions.sorted {
+            $0.start != $1.start ? $0.start > $1.start : $0.end != $1.end ? $0.end > $1.end : $0.id < $1.id
+        }
         var hint: String?
         if !sessions.contains(where: { $0.source == "agent" }) {
             hint = "Sessions here are guessed from the engine or from quiet time. Connect a coding agent on the Agents page to see tool time, waiting time and tasks as the agent saw them."
