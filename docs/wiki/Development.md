@@ -87,7 +87,27 @@ CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds 
 
 ## Releases
 
-The version is set in `scripts/package.sh`, `scripts/package-linux.sh` and `scripts/package-flatpak.sh` (0.8.24 now). Pushing a tag such as `v0.7.0` runs the release workflow: it tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak.
+The version is set in `scripts/package.sh`, `scripts/package-linux.sh`, `scripts/package-service.sh` and `scripts/package-flatpak.sh`, or by `APP_VERSION` when you run them.
+
+**By hand, from packages you built** (uses no GitHub Actions minutes). Build the packages on the machines that make them, each into its `dist` folder:
+
+```sh
+scripts/package.sh            # on a Mac: the DMG and the Mac service package
+scripts/package-linux.sh      # on Linux: the tarball and the Linux service package
+scripts/package-flatpak.sh    # on Linux: the Flatpak
+```
+
+Then `scripts/release.sh` makes the tag and the release on GitHub and uploads the files. It builds nothing:
+
+```sh
+scripts/release.sh --dry-run dist    # what it would do
+scripts/release.sh dist              # tag v<version>, publish, upload
+scripts/release.sh ~/mac-dist ~/linux-dist    # packages gathered from several machines
+```
+
+It takes the version from the file names, checks each service package against its `.sha256` (and makes the checksum file where one is missing), lists what a whole release would also carry, and asks before it publishes. Run it again from another machine to add that machine's packages to the same release: files the release already has are left alone (`--replace` uploads them again). `--draft` leaves the release for you to look at first; a draft is offered to nobody. The tag points at the commit checked out where you run it (`--commit` names another), which must be pushed. It needs GitHub's `gh` tool, signed in once with `gh auth login`. `scripts/release.sh --help` lists the rest.
+
+**By a tag**, when GitHub Actions is available: pushing a tag such as `v0.7.0` runs the release workflow, which tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak. One or the other for a version: a release made by `release.sh` makes the tag too, which starts this workflow where Actions runs; it then stops at its publish step because the release is already there, and changes nothing.
 
 The release also carries the service package for each platform, `tokenmeter-service-<version>-<platform>.tar.gz`, with a `.sha256` beside it: that pair is what the machines of a mesh look for when they [update](Mesh.md#updating-the-machines). To try updates without a release, build a package with a later `APP_VERSION` (`APP_VERSION=0.8.3 scripts/package-service.sh`, after setting the same version in `App/StatusJSON.swift`) and put it in `~/.tokenmeter/updates` of one machine. `TOKENMETER_RELEASES_URL` points a service at another address than GitHub's for the latest release (a file served locally, in GitHub's format).
 
