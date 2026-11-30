@@ -130,7 +130,7 @@ struct LiveWaterfall: Equatable {
         var tail = text.count > 160 ? "…" + String(text.suffix(160)) : text
         tail = tail.replacingOccurrences(of: "\n", with: " ")
         if stream.textCut { tail += " (text stopped at 64 KB)" }
-        return Lane(id: stream.id, title: stream.client, detail: detail.compactMap { $0 }.joined(separator: " · "), started: stream.started,
+        return Lane(id: stream.id, title: stream.machine.map { stream.client + " · " + $0 } ?? stream.client, detail: detail.compactMap { $0 }.joined(separator: " · "), started: stream.started,
                     firstMs: stream.firstMs, endedMs: stream.endedMs, ticks: ticks, freezes: freezes, status: status, when: when,
                     tone: tone, tail: tail)
     }

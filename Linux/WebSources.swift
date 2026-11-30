@@ -1176,7 +1176,7 @@ function agentsLive(answer) {
         const late = running && i.late;
         const href = i.link ? `#/task/${encodeURIComponent(JSON.stringify(Object.assign({}, i.link, { trace: true })))}` : "";
         return `<tr class="${late ? "live-late" : running ? "live-running" : ""}${href ? " live-link" : ""}"${href ? ` data-href="${esc(href)}"` : ""}>
-            <td>${esc(clock(new Date(i.start)))}</td><td class="left ellipsis">${esc(i.agent)}</td><td class="left ellipsis">${esc(i.project || "–")}</td>
+            <td>${esc(clock(new Date(i.start)))}</td><td class="left ellipsis">${esc(i.agent)}</td><td class="left ellipsis">${esc(i.machine || "this machine")}</td><td class="left ellipsis">${esc(i.project || "–")}</td>
             <td class="left"><span class="kind kind-${esc(i.kind)}">${i.kind === "step" ? "model" : esc(i.kind)}</span></td>
             <td class="left ellipsis">${running ? `<b>${esc(i.name)}</b>` : esc(i.name)}${i.subagent ? ` <span class="muted">(subagent)</span>` : ""}</td>
             <td class="left ellipsis muted">${esc(livePlace(i))}</td>
@@ -1186,11 +1186,11 @@ function agentsLive(answer) {
     const pills = agents.length > 1 ? [["", "All agents"]].concat(agents.map((a) => [a, a])).map(([a, label]) =>
         `<button class="pill${liveView.agent === a ? " on" : ""}" data-live-agent="${esc(a)}">${esc(label)}</button>`).join(" ") : "";
     return `<div id="agents-live" class="card tools-card" style="margin-bottom:22px" data-figure="monitor.live">
-        <div class="switch-row" style="margin:0"><div><div class="name">Agents Live</div><div class="muted small">Model requests and tool calls as they happen, as the agents and the MCP Proxy saw them</div></div>
+        <div class="switch-row" style="margin:0"><div><div class="name">Agents Live</div><div class="muted small">Model requests and tool calls as they happen on every machine, as the agents and the MCP Proxy saw them</div></div>
           <span class="grow"></span>${pills}
           <button class="pill${liveView.failures ? " on" : ""}" data-live-failures>Failures only</button>
           <button class="pill" data-live-pause>${liveView.paused ? "Resume" : "Pause"}</button></div>
-        ${rows.length ? `<div class="table-wrap"><table class="tools live"><thead><tr><th>Time</th><th class="left">Agent</th><th class="left">Project</th><th></th><th class="left">Name</th>
+        ${rows.length ? `<div class="table-wrap"><table class="tools live"><thead><tr><th>Time</th><th class="left">Agent</th><th class="left">Machine</th><th class="left">Project</th><th></th><th class="left">Name</th>
           <th class="left">Where</th><th>Time taken</th><th class="left">Status</th><th class="left">Seen by</th></tr></thead><tbody>${body}</tbody></table></div>`
           : `<p class="muted small">${liveView.failures ? "No failed or late calls lately." : "Nothing from this agent lately."}</p>`}
         <p class="muted small">Running rows stay on top with their time ticking. Amber: past that tool's own p90 this week (10 calls or more), else past 30 s. Tap a row to open its task's trace.</p></div>`;
@@ -4947,7 +4947,7 @@ function lane(s, now) {
     var text = s.pieces.map(function (p) { return p.length > 3 ? p[3] : "" }).join("")
     var tail = (text.length > 160 ? "…" + text.slice(-160) : text).replace(/\n/g, " ")
     if (s.textCut) tail += " (text stopped at 64 KB)"
-    return { id: s.id, title: s.client, detail: detail.join(" · "), started: started, firstMs: s.firstMs, endedMs: s.endedMs,
+    return { id: s.id, title: s.machine ? s.client + " · " + s.machine : s.client, detail: detail.join(" · "), started: started, firstMs: s.firstMs, endedMs: s.endedMs,
              ticks: ticks, freezes: freezes, status: status, when: when, tone: tone, tail: tail }
 }
 

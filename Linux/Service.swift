@@ -199,6 +199,8 @@ enum TokenmeterService {
         MCPProxyStore.shared.start()
         AgentReportStore.shared.start()
         FleetStore.shared.start()
+        // Watch live takes in the other members' streams while it is on here.
+        LiveMesh.start()
         // The mesh: this service's place among the other Tokenmeter services, kept from here on.
         MeshRoutes.start(port: port)
         AlertRoutes.start()
