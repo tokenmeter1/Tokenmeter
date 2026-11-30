@@ -127,11 +127,19 @@ until_is $tm/room/campus '[r["text"][:7] for w in d["drawers"] if w["kind"] == "
 until_is $tm/room/campus '[sum(len(c["sizes"]) for c in d["wire"]["couriers"] if c.get("sizes")) > 0, any(c.get("sizes") for c in d["scene"]["couriers"])]' "[True, False]" "the calls aren't parcels on the campus's Wire side"
 # Nothing of the calls themselves is kept anywhere.
 ! grep -rqs "SECRET-ARG\|RESULT-TEXT\|TOKEN-1" "$work/home" || fail "an argument, a result or a key was written down"
-# Each call is kept as one line with its JSON-RPC id, so a second proxy's line of it is known as the same call.
-grep -rqs '"ev":"tool_call".*"rp":"n:1"' "$work/home" || grep -rqs '"rp":"n:1".*"ev":"tool_call"' "$work/home" || fail "a call wasn't kept as one line with its JSON-RPC id"
-# When the answer began and how long it took to come in, and the round trip (0: the server is on this machine).
-grep -rhs '"rp":"n:2"' "$work/home" | grep -q '"fm":.*"rt":0' || grep -rhs '"rp":"n:2"' "$work/home" | grep -q '"rt":0.*"fm":' || fail "the streamed call has no first byte or round trip"
-grep -rhs '"rp":"n:1"' "$work/home" | grep -q '"bk":' || fail "the call has no time for its answer coming in"
+# Each call is kept as one row with its JSON-RPC id, so a second proxy's row of it is known as the same call; and
+# when the answer began and how long it took to come in, and the round trip (0: the server is on this machine).
+# (Since 0.9.0 the rows are in the database; before, they were lines of agent-replies.jsonl.)
+sleep 1
+python3 - "$(find "$work/home" -name tokenmeter.db | head -1)" <<'PY' || fail "the calls aren't kept as the database should hold them"
+import sqlite3, sys
+db = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
+def rows(rpc): return db.execute("SELECT ev, fm, rt, bk FROM replies WHERE rp = ?", (rpc,)).fetchall()
+one, two = rows("n:1"), rows("n:2")
+if not any(row[0] == "tool_call" for row in one): sys.exit("a call wasn't kept as one row with its JSON-RPC id")
+if not any(row[1] is not None and row[2] == 0 for row in two): sys.exit("the streamed call has no first byte or round trip")
+if not any(row[3] is not None for row in one): sys.exit("the call has no time for its answer coming in")
+PY
 
 # A local command, wrapped: the conversation is untouched, and the call is reported like an agent's reporter does.
 out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"pipe-agent"}}}' \

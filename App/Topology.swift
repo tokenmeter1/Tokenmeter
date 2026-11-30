@@ -286,10 +286,9 @@ extension Topology {
     @MainActor static func current(now: Date = Date()) -> TopologyMap {
         let since = now.addingTimeInterval(-span).timeIntervalSince1970
         let here = StatusReport.current(history: false)
-        let rows = RequestLogStore.shared.rows
-        let recent = Array(rows[((rows.lastIndex { $0.time < since } ?? -1) + 1)...])
+        let recent = RequestLogStore.shared.rows(since: since)
         var machines = [Machine(id: "here", name: here.host, servers: here.servers,
-                                replies: AgentHistoryStore.shared.replies.filter { $0.time >= since }, rows: recent,
+                                replies: AgentHistoryStore.shared.replies(since: since), rows: recent,
                                 routes: ProxyStore.shared.routes, sightings: ProxyStore.shared.sightings,
                                 open: InsightStore.shared.current(now: now).filter(\.isOpen))]
         let fleet = Dictionary(FleetStore.shared.fleetInsights.map { ($0.machine, $0.open) }, uniquingKeysWith: { a, _ in a })

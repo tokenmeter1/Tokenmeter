@@ -113,7 +113,10 @@ struct SessionsView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 280)
             }
-            if list.sessions.isEmpty {
+            if list.reading == true {
+                Text("Reading history: the service is still reading what it has saved, and earlier sessions appear as it does.")
+                    .font(.sized(.caption)).foregroundStyle(.secondary)
+            } else if list.sessions.isEmpty {
                 EmptyPageView(page: .sessions, systemImage: "person.2.wave.2").frame(maxWidth: .infinity).padding(.vertical, 12)
             }
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {

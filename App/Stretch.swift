@@ -472,8 +472,10 @@ enum StretchSource {
     /// which asks every two minutes and needs only the lanes.
     static func window(from: Date, to: Date, now: Date = Date(), frames: Bool = true) -> Stretch.Window {
         let to = min(to, now), from = max(min(from, to.addingTimeInterval(-1)), to.addingTimeInterval(-Stretch.longest))
-        let replies = FleetStore.shared.agentReplies(.all), rows = FleetStore.shared.requests(.all)
         let start = from.timeIntervalSince1970, end = to.timeIntervalSince1970
+        // A session is told from a sitting's break before the stretch (`XRay.groups` looks that far back).
+        let reach = start - XRay.sittingBreak - 600
+        let replies = FleetStore.shared.agentReplies(.all, since: reach), rows = FleetStore.shared.requests(.all, since: reach)
         let groups = XRay.groups(replies: replies, rows: rows, since: from).filter { group in
             group.calls.contains { $0.end.timeIntervalSince1970 >= start && $0.start.timeIntervalSince1970 <= end }
                 || group.tools.contains { ($0.end ?? $0.start) >= start && $0.start <= end }

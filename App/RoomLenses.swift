@@ -227,10 +227,6 @@ extension RoomTraffic {
     /// The requests timed on a day up to a moment of it, oldest first.
     @MainActor static func requests(on date: Date, until: Date) -> [LoggedRequest] {
         let start = Calendar.current.startOfDay(for: date).timeIntervalSince1970, end = until.timeIntervalSince1970
-        let rows = RequestLogStore.shared.rows
-        // The log is oldest first, so a day's rows are one stretch of it, found from the end.
-        let to = (rows.lastIndex { $0.time <= end } ?? -1) + 1
-        let from = (rows[..<to].lastIndex { $0.time < start } ?? -1) + 1
-        return Array(rows[from..<to])
+        return RequestLogStore.shared.rows(since: start, until: end)
     }
 }

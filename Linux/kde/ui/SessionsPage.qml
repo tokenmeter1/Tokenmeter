@@ -109,7 +109,7 @@ Flickable {
         function onDrillChanged() { page.picked = ""; page.story = null; page.openPart = ""; page.openTraces = []; page.load() }
     }
     Component.onCompleted: load()
-    Timer { interval: 30000; running: page.active; repeat: true; onTriggered: page.load() }
+    Timer { interval: page.list && page.list.reading === true ? 3000 : 30000; running: page.active; repeat: true; onTriggered: page.load() }
 
     // Where an MCP server runs, for a person.
     function runsOn(place) {
@@ -260,12 +260,14 @@ Flickable {
                 // The first answer of a long history takes the service a few seconds, on a line of its own: the
                 // other pages and the live figures go on meanwhile.
                 Label {
-                    visible: page.list === null
-                    font.pixelSize: Look.px(12); opacity: Look.dim(0.6); text: "Reading your sessions…"
+                    visible: page.list === null || page.list.reading === true
+                    Layout.fillWidth: true; wrapMode: Text.Wrap
+                    font.pixelSize: Look.px(12); opacity: Look.dim(0.6)
+                    text: page.list === null ? "Reading your sessions…" : "Reading history: the service is still reading what it has saved, and earlier sessions appear as it does."
                 }
                 EmptyState {
                     Layout.fillWidth: true; big: false
-                    visible: page.list !== null && (page.list.sessions || []).length === 0
+                    visible: page.list !== null && page.list.reading !== true && (page.list.sessions || []).length === 0
                     backend: page.backend; name: "sessions"
                     fallbackText: "No requests in this time."
                 }

@@ -17,6 +17,7 @@ let sources = [
     "App/PortCheck.swift",
     "App/AgentHistory.swift",
     "App/HistoryWork.swift",
+    "App/Database.swift", "App/HistoryTables.swift", "App/HistoryMove.swift", "App/SessionShelf.swift", "App/PerformanceTally.swift",
     "App/AgentInstaller.swift",
     "App/AgentReporterSources.swift",
     "App/AgentReports.swift",
@@ -166,17 +167,47 @@ let exclude: [String] = {
         .sorted()
 }()
 
+// The history database (App/Database.swift) is SQLite. macOS ships it; on Linux and Windows its source
+// (ThirdParty/CSQLite, one public-domain C file) is compiled into the service, so nothing needs installing.
+#if os(macOS)
+let sqliteTargets: [Target] = []
+let sqliteDependencies: [Target.Dependency] = []
+let sqliteLinking: [LinkerSetting] = [.linkedLibrary("sqlite3")]
+#else
+let sqliteTargets: [Target] = [
+    .target(
+        name: "CSQLite",
+        path: "ThirdParty/CSQLite",
+        exclude: ["README.md"],
+        sources: ["sqlite3.c"],
+        publicHeadersPath: "include",
+        cSettings: [
+            .define("SQLITE_THREADSAFE", to: "1"),
+            .define("SQLITE_OMIT_LOAD_EXTENSION"),
+            .define("SQLITE_DQS", to: "0"),
+            .define("SQLITE_DEFAULT_MEMSTATUS", to: "0"),
+            .define("SQLITE_OMIT_DEPRECATED"),
+            .define("SQLITE_OMIT_SHARED_CACHE"),
+        ]
+    )
+]
+let sqliteDependencies: [Target.Dependency] = ["CSQLite"]
+let sqliteLinking: [LinkerSetting] = []
+#endif
+
 let package = Package(
     name: "Tokenmeter",
     // The Mac app's own minimum (build-library-app.sh).
     platforms: [.macOS(.v14)],
-    targets: [
+    targets: sqliteTargets + [
         .executableTarget(
             name: "tokenmeter",
+            dependencies: sqliteDependencies,
             path: ".",
             exclude: exclude,
             sources: sources,
-            swiftSettings: [.define("TOKENMETER_SERVICE")]
+            swiftSettings: [.define("TOKENMETER_SERVICE")],
+            linkerSettings: sqliteLinking
         )
     ],
     swiftLanguageVersions: [.v5]

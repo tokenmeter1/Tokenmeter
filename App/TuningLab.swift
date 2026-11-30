@@ -890,11 +890,11 @@ final class TuningLab: ObservableObject {
         let earliest = Date().timeIntervalSince1970 - 14 * 86_400
         // Another machine's server: the requests it logged, when it shares its history.
         if let machine = server.machine {
-            return FleetStore.shared.requests(.machine(machine)).filter {
+            return FleetStore.shared.requests(.machine(machine), since: earliest).filter {
                 $0.server.hasSuffix(":\(server.port)") && $0.time >= earliest && $0.model == server.model
             }
         }
-        return RequestLogStore.shared.rows.filter { $0.server == key && $0.time >= earliest && $0.model == server.model }
+        return RequestLogStore.shared.rows(since: earliest).filter { $0.server == key && $0.model == server.model }
     }
 
     /// Starts a run. `basis` is "synthetic" or "traffic", `mode` "full" or "quick". Answers why it can't start, or nil.
@@ -1183,11 +1183,11 @@ extension TuningLab {
     func yoursSince(_ server: ServerSnapshot, _ date: Date) -> Int {
         let since = date.timeIntervalSince1970
         if let machine = server.machine {
-            return FleetStore.shared.requests(.machine(machine)).filter { $0.server.hasSuffix(":\(server.port)") && $0.time >= since }
+            return FleetStore.shared.requests(.machine(machine), since: since).filter { $0.server.hasSuffix(":\(server.port)") && $0.time >= since }
                 .map { max(1, $0.requests) }.reduce(0, +)
         }
         let key = UsageStore.serverKey(host: server.host, port: server.port)
-        return RequestLogStore.shared.rows.filter { $0.server == key && $0.time >= since }.map { max(1, $0.requests) }.reduce(0, +)
+        return RequestLogStore.shared.rows(since: since).filter { $0.server == key }.map { max(1, $0.requests) }.reduce(0, +)
     }
 
     /// Starts a workload test: the stretch `from`...`to` (its lanes in `lanes`, all when nil) sent to the server

@@ -189,10 +189,21 @@ enum GizmoBattles {
 
 /// The contenders: this machine and every connected one that shares its history.
 extension GizmoBattles {
+    /// This machine's rows from before the ones the request log holds in memory, which the past weeks' cups are
+    /// counted from: read from the database every six hours at most, and only on a machine with others to contend.
+    @MainActor private static var earlier: (at: Date, until: Double, rows: [LoggedRequest])?
+
     @MainActor static var machines: [BattleMachine] {
         let fleet = FleetStore.shared
+        let log = RequestLogStore.shared, now = Date()
+        if earlier.map({ now.timeIntervalSince($0.at) > 6 * 3600 }) ?? true {
+            let until = log.windowStart
+            let since = now.timeIntervalSince1970 - Double(weeksKept + 1) * 7 * 86_400
+            earlier = (now, until, until > 0 ? log.rows(since: since, until: until).filter { $0.time < until } : [])
+        }
         var machines = [BattleMachine(id: "here", name: StatusReport.machineName, days: UsageStore.shared.days,
-                                      activity: ActivityStore.shared.days, rows: RequestLogStore.shared.rows)]
+                                      activity: ActivityStore.shared.days,
+                                      rows: (earlier?.rows ?? []) + log.rows(since: earlier?.until ?? 0))]
         for sharer in fleet.sharers {
             guard let history = fleet.histories[sharer.address] else { continue }
             machines.append(BattleMachine(id: sharer.address, name: sharer.name, days: history.days, activity: history.activity, rows: history.rows))

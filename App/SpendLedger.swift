@@ -183,7 +183,7 @@ final class SpendLedger {
         let floor = current - Self.keepDays * 86_400
         if sealed < closeBefore {
             let from = max(sealed, floor)
-            hours += Self.hours(RequestLogStore.shared.rows, from: from, to: closeBefore, price: price)
+            hours += Self.hours(RequestLogStore.shared.rows(since: from - 1), from: from, to: closeBefore, price: price)
             sealed = closeBefore
             hours.removeAll { $0.hour < floor }
             save()
@@ -260,7 +260,7 @@ final class SpendLedger {
     /// Every hour from `since` on: the closed ones as kept, the open ones added up now.
     func rows(since: Double, now: Date = Date()) -> [SpendHour] {
         hours.filter { $0.hour >= since }
-            + Self.hours(RequestLogStore.shared.rows, from: max(since, sealed), to: now.timeIntervalSince1970 + 1, price: price)
+            + Self.hours(RequestLogStore.shared.rows(since: max(since, sealed) - 1), from: max(since, sealed), to: now.timeIntervalSince1970 + 1, price: price)
     }
 
     private func save() {

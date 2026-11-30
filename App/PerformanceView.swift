@@ -20,9 +20,17 @@ struct PerformanceView: View {
     /// One server's requests (its key), or "" for every server's together.
     @AppStorage("performanceServer") private var server = ""
 
+    /// False until the saved requests are read (a moment after the app opens; longer the first time after an
+    /// update that moved the history into the database).
+    @State private var loaded = RequestLogStore.shared.loaded
+
     var body: some View {
+        content.onReceive(RequestLogStore.shared.$loaded) { loaded = $0 }
+    }
+
+    @ViewBuilder private var content: some View {
         let scope = MachineScope(machine)
-        let rows = fleet.requests(scope)
+        let rows = fleet.requests(scope, since: 0)
         let choices = RequestServers.choices(rows)
         // A server no longer in the log reads as all of them.
         let shown = choices.contains { $0.id == server } ? server : ""
@@ -31,7 +39,10 @@ struct PerformanceView: View {
         let analysis = RequestAnalysis(rows: picked.rows, activity: picked.activity, since: range.start())
         PageScaffold(title: "Performance",
                      subtitle: "How fast your models answer, from every request Tokenmeter has seen finish. Kept on this Mac for \(RequestLogStore.keepDays) days, and only sent to another machine if you share your usage history in Settings.") {
-            if rows.isEmpty {
+            if rows.isEmpty, !loaded {
+                ContentUnavailableView("Reading History", systemImage: "clock.arrow.circlepath",
+                                       description: Text("Tokenmeter is reading the requests it has saved. This takes a few seconds."))
+            } else if rows.isEmpty {
                 // The way back from a machine that has logged nothing yet.
                 if !fleet.sharers.isEmpty { HStack { Spacer(minLength: 0); MachinePicker(selection: $machine) } }
                 EmptyPageView(page: .performance, systemImage: "speedometer")

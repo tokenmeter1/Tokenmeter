@@ -460,7 +460,7 @@ enum Insights {
         let servers = EngineMonitor.shared.servers.map(StatusReport.server)
         let peers = FleetStore.shared.peers.map { ChangeWatch.Peer(address: $0.address, name: $0.report?.host ?? $0.address,
                                                                     online: $0.isOnline, problem: $0.problem) }
-        let known = watch.seeded ? [] : Array(Set(RequestLogStore.shared.rows.map(\.model)))
+        let known = watch.seeded ? [] : RequestLogStore.shared.models()
         let before = watch
         let found = watch.observe(servers: servers, peers: peers, knownModels: known, now: now)
         guard !found.isEmpty || watch != before else { return }
@@ -478,9 +478,7 @@ enum Insights {
             at = now
             sensitivity = level
             let earliest = now.timeIntervalSince1970 - Insights.baselineDays * 86_400
-            let rows = RequestLogStore.shared.rows
-            let first = rows.lastIndex { $0.time < earliest }.map { $0 + 1 } ?? 0
-            let result = Insights.detect(Insights.Input(rows: Array(rows[first...]),
+            let result = Insights.detect(Insights.Input(rows: RequestLogStore.shared.rows(since: earliest),
                                                         servers: EngineMonitor.shared.servers.map(StatusReport.server),
                                                         now: now, sensitivity: level, widened: widened, changes: changes,
                                                         footprint: SelfWatch.shared.findings, spending: SpendLedger.shared.findings(now: now)))

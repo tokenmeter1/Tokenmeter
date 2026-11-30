@@ -239,18 +239,28 @@ enum TaskCompareSource {
         return XRaySource.digests(inputs, days: days).flatMap(\.summaries)
     }
 
-    @MainActor static func compare(_ scope: MachineScope, days: Double, by: String, a: String?, b: String?, key: String?) -> Answer {
-        compare(XRaySource.inputs(scope), days: days, by: by, a: a, b: b, key: key)
+    static func summaries(_ scope: MachineScope, days: Double, now: Date = Date()) -> [TaskCompare.Summary] {
+        XRaySource.summaries(scope, days: days, now: now)
     }
 
-    @MainActor static func similar(_ scope: MachineScope, session: String, task: Int, days: Double) -> TaskCompare.Similar? {
-        similar(XRaySource.inputs(scope), session: session, task: task, days: days)
+    static func compare(_ scope: MachineScope, days: Double, by: String, a: String?, b: String?, key: String?) -> Answer {
+        compare(summaries(scope, days: days), days: days, by: by, a: a, b: b, key: key)
+    }
+
+    static func similar(_ scope: MachineScope, session: String, task: Int, days: Double) -> TaskCompare.Similar? {
+        let all = summaries(scope, days: days)
+        guard let found = all.first(where: { $0.session == session && $0.task == task }) else { return nil }
+        return TaskCompare.similar(to: found, among: all)
     }
 
     /// From inputs gathered on the main line, on whichever line asks (the service asks on its history line).
     static func compare(_ inputs: XRaySource.Inputs, days: Double, by: String, a: String?, b: String?, key: String?) -> Answer {
+        compare(summaries(inputs, days: days), days: days, by: by, a: a, b: b, key: key)
+    }
+
+    /// The comparison, from the tasks' summaries.
+    static func compare(_ all: [TaskCompare.Summary], days: Double, by: String, a: String?, b: String?, key: String?) -> Answer {
         let by = by == "engine" ? "engine" : "model"
-        let all = summaries(inputs, days: days)
         let alike = all.filter { $0.finished != false }
         func name(_ task: TaskCompare.Summary) -> String { by == "engine" ? task.server : task.model }
         var counts: [String: Int] = [:]
@@ -293,9 +303,8 @@ enum TaskCompareSource {
         if let cached, now.timeIntervalSince(cached.at) < (cached.replies == replies ? 600 : 60) { return cached.found }
         if !working {
             working = true
-            let inputs = XRaySource.inputs(.here)
             HistoryWork.queue.async {
-                let found = traps(summaries(inputs, days: 7))
+                let found = traps(summaries(.here, days: 7, now: now))
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         cached = (now, replies, found)

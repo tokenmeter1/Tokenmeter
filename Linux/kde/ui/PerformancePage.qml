@@ -30,7 +30,9 @@ Flickable {
     Component.onCompleted: load()
     // The command palette's Watch Live.
     function watchLive() { liveCard.watch(true) }
-    Timer { interval: 15000; running: page.active; repeat: true; onTriggered: page.load() }
+    Timer { interval: page.reading ? 2000 : 15000; running: page.active; repeat: true; onTriggered: page.load() }
+    // Just after the service started, or while it moves an earlier version's history into its database.
+    readonly property bool reading: report !== null && report.reading === true
 
     readonly property var all: report ? report.all : ({})
     readonly property bool empty: report !== null && report.logged === 0
@@ -74,7 +76,21 @@ Flickable {
 
         Card {
             Layout.fillWidth: true
-            visible: page.empty || page.report === null
+            visible: page.reading
+            Column {
+                width: parent.width; spacing: 6; topPadding: 18; bottomPadding: 18
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Reading History"; font.pixelSize: Look.px(18); font.bold: true }
+                Label {
+                    width: Math.min(parent.width, 560); anchors.horizontalCenter: parent.horizontalCenter
+                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; opacity: Look.dim(0.6)
+                    text: "The service is reading the requests it has saved. The figures fill in within a few seconds; after an update that moves the history into its new store, it can take a little longer, once."
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            visible: (page.empty && !page.reading) || page.report === null
             Column {
                 width: parent.width; spacing: 6; topPadding: 26; bottomPadding: 26
                 visible: page.report === null

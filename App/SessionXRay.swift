@@ -239,6 +239,9 @@ enum XRay {
         var sessions: [Session]
         /// What would make the sessions richer, when nothing better than quiet time found them.
         var hint: String?
+        /// True while the service is still reading its saved history (just after it started, or while it moves the
+        /// history files of an earlier version into its database): the list may be short of sessions meanwhile.
+        var reading: Bool?
     }
 
     // MARK: Finding sessions
@@ -326,12 +329,15 @@ enum XRay {
 
     /// The sessions in `replies` and `rows` that were active after `since`. Engine rows that an agent also
     /// reported are told once, from the agent's side.
-    static func groups(replies: [SavedReply], rows: [LoggedRequest], since: Date) -> [Group] {
+    ///
+    /// With `whole`, what is given was gathered for this already (`XRaySource.span`: a little before `since`, and
+    /// every session in it from its sitting's start) and all of it is used.
+    static func groups(replies: [SavedReply], rows: [LoggedRequest], since: Date, whole: Bool = false) -> [Group] {
         let start = since.timeIntervalSince1970
         // Look back a little before `since`, so a session that began earlier is told whole.
-        let lookback = start - sittingBreak
-        let recent = replies.filter { $0.time >= lookback }
-        let rows = rows.filter { $0.time >= lookback }
+        let lookback = whole ? -Double.infinity : start - sittingBreak
+        let recent = whole ? replies : replies.filter { $0.time >= lookback }
+        let rows = whole ? rows : rows.filter { $0.time >= lookback }
         var groups: [Group] = []
 
         // 1. The agents' own sessions, with what they reported around their requests, and their tool calls put
@@ -1042,15 +1048,46 @@ enum XRay {
 /// app's own pages, the MCP tools and the checks use it.
 enum XRaySource {
     /// What an answer is worked out from, gathered on the main line: the agents' replies and the logged requests
-    /// of the machines in `scope`, as they were at that moment.
+    /// of the machines in `scope` from `since` on, as they were at that moment.
     struct Inputs: @unchecked Sendable {
         var scope: MachineScope
+        var since: Double
+        /// Where they end, for inputs gathered around one session; else the distant future.
+        var until = Double.infinity
         var replies: [SavedReply]
         var rows: [LoggedRequest]
     }
 
-    @MainActor static func inputs(_ scope: MachineScope) -> Inputs {
-        Inputs(scope: scope, replies: FleetStore.shared.agentReplies(scope), rows: FleetStore.shared.requests(scope))
+    /// How far back sessions active in the last `days` are gathered from: a sitting's break more, as `XRay.groups`
+    /// looks back to tell a session that began earlier whole.
+    static func since(days: Double, now: Date = Date()) -> Double {
+        now.timeIntervalSince1970 - min(max(days, 0.25), Double(AgentHistoryStore.keepDays)) * 86_400 - XRay.sittingBreak - 600
+    }
+
+    @MainActor static func inputs(_ scope: MachineScope, since: Double) -> Inputs {
+        Inputs(scope: scope, since: since, replies: FleetStore.shared.agentReplies(scope, since: since),
+               rows: FleetStore.shared.requests(scope, since: since))
+    }
+
+    /// The inputs for the sessions of the last `days`, from the history line or the main line. On the history line
+    /// what the stores no longer hold in memory is read from the database there, before the main line is asked.
+    static func gather(_ scope: MachineScope, days: Double, now: Date = Date()) -> Inputs {
+        let since = since(days: days, now: now)
+        return HistoryReach.lending(requests: since, replies: since) { inputs(scope, since: since) }
+    }
+
+    /// The inputs one session is told from: from a sitting's break before it began (its id ends in that moment) to
+    /// three days after, far longer than a sitting lasts.
+    static func gather(_ scope: MachineScope, session id: String) -> Inputs? {
+        guard let began = id.split(separator: "|").last.flatMap({ Double($0) }), began > 0 else { return nil }
+        let since = began - XRay.sittingBreak - 600, until = began + 3 * 86_400
+        return HistoryReach.lending(requests: since, replies: since) {
+            var inputs = inputs(scope, since: since)
+            inputs.until = until
+            inputs.replies.removeAll { $0.time > until }
+            inputs.rows.removeAll { $0.time > until }
+            return inputs
+        }
     }
 
     static func power(_ scope: MachineScope) -> (String) -> (XRay.Power?, String?) {
@@ -1070,23 +1107,191 @@ enum XRaySource {
         }
     }
 
-    @MainActor static func list(_ scope: MachineScope, days: Double) -> XRay.List { list(inputs(scope), days: days) }
-    @MainActor static func story(_ scope: MachineScope, id: String) -> XRay.Story? { story(inputs(scope), id: id) }
-    @MainActor static func digests(_ scope: MachineScope, days: Double, now: Date = Date(), agentsOnly: Bool = true) -> [Digest] {
-        digests(inputs(scope), days: days, now: now, agentsOnly: agentsOnly)
+    /// What the sessions last busy from `from` on (until `until`) are told from: the replies and requests from a
+    /// little before, and for every session in that stretch all it sent since its sitting began, however long
+    /// ago, so a session is the same session (and has the same id) whichever stretch finds it.
+    static func span(_ scope: MachineScope, from: Double, until: Double = .infinity) -> Inputs {
+        let since = from - XRay.sittingBreak - 600
+        // A gap between two replies this long is a sitting's break for certain (a break is between one's end and
+        // the next one's start, and no request takes hours).
+        let pause = XRay.sittingBreak + 2 * 3600
+        return HistoryReach.lending(requests: since, replies: since, until: until) {
+            let fleet = FleetStore.shared
+            var replies = fleet.agentReplies(scope, since: since, until: until, whole: true)
+            // Of what came from before the stretch, only each session's present sitting is kept.
+            var start = since
+            if let first = replies.first, first.time < since {
+                // Newest first: each session's earliest reply kept so far, until a pause closes its sitting.
+                var edge: [String: Double] = [:]
+                var closed: Set<String> = []
+                for reply in replies.reversed() {
+                    guard let session = reply.session else { continue }
+                    if reply.time >= since {
+                        edge[session] = reply.time
+                    } else if !closed.contains(session), let next = edge[session] {
+                        if next - reply.time <= pause { edge[session] = reply.time } else { closed.insert(session) }
+                    }
+                }
+                replies.removeAll { reply in
+                    guard reply.time < since else { return false }
+                    guard let session = reply.session, let began = edge[session] else { return true }
+                    return reply.time < began
+                }
+                start = min(since, replies.first?.time ?? since) - 120
+            }
+            // The requests of that same time, and the earlier ones of the engine's conversations found in the stretch.
+            var rows = fleet.requests(scope, since: start, until: until)
+            let conversations = Set(rows.lazy.filter { $0.time >= since }.compactMap(\.session))
+            if !conversations.isEmpty {
+                // (Only theirs: a stretch that begins and ends at `start` holds next to nothing else.)
+                var earlier = fleet.requests(scope, since: start, until: start, sessions: conversations).filter { $0.time < start }
+                var last: [String: Double] = [:]
+                var kept: [LoggedRequest] = []
+                for row in earlier.reversed() {
+                    guard let session = row.session else { continue }
+                    let next = last[session] ?? start
+                    guard next.isFinite, next - row.time <= pause else { last[session] = -.infinity; continue }
+                    last[session] = row.time
+                    kept.append(row)
+                }
+                earlier = kept.reversed()
+                rows = earlier + rows
+            }
+            return Inputs(scope: scope, since: since, replies: replies, rows: rows)
+        }
+    }
+
+    // From the history line (the service's routes) or the main line (the Mac app's views, the MCP tools).
+    static func list(_ scope: MachineScope, days: Double) -> XRay.List {
+        let days = min(max(days, 0.25), Double(AgentHistoryStore.keepDays))
+        let stamp = HistoryWork.onMain { Stamp(AgentHistoryStore.shared.replies, RequestLogStore.shared.rows) }
+        return remembered("list|\(scope)|\(days)", stamp) {
+            XRay.list(sessions: sessions(scope, days: days), days: days)
+        }
+    }
+
+    /// The sessions active in the last `days`, digested: all of them where none are kept (`shelf` nil), else only
+    /// those of the last hours, the earlier ones being on the shelf from `start` on (none if `start` is nil).
+    private static func recent(_ scope: MachineScope, days: Double, now: Date, agentsOnly: Bool) -> (found: [Digest], shelf: String?, start: Double?) {
+        let days = min(max(days, 0.25), Double(AgentHistoryStore.keepDays))
+        guard let shelf = HistoryWork.onMain({ SessionShelf.name(scope) }) else {
+            return (digests(gather(scope, days: days, now: now), days: days, now: now, agentsOnly: agentsOnly), nil, nil)
+        }
+        let start = now.timeIntervalSince1970 - days * 86_400
+        // One go of telling at most while someone waits; the rest is caught up with in the background (`catchUp`).
+        let told = seal(scope, shelf: shelf, now: now, goes: 1)
+        let from = max(start, told)
+        let inputs = span(scope, from: from)
+        let groups = XRay.groups(replies: inputs.replies, rows: inputs.rows, since: Date(timeIntervalSince1970: from), whole: true)
+        let namer = power(scope)
+        let running = XRay.activities(groups, power: namer)
+        let found = groups.filter { !agentsOnly || $0.source == "agent" }.map { digest($0, scope: scope, namer: namer, running: running) }
+        return (found, shelf, start < told ? start : nil)
+    }
+
+    // Each page's part of the sessions of the last `days`. A session told again just now stands in place of its
+    // kept self.
+
+    static func sessions(_ scope: MachineScope, days: Double, now: Date = Date(), agentsOnly: Bool = false) -> [XRay.Session] {
+        let recent = recent(scope, days: days, now: now, agentsOnly: agentsOnly)
+        guard let shelf = recent.shelf, let start = recent.start else { return recent.found.map(\.session) }
+        let live = Set(recent.found.map(\.session.id))
+        return SessionShelf.sessions(on: shelf, since: start, agentsOnly: agentsOnly).filter { !live.contains($0.id) } + recent.found.map(\.session)
+    }
+
+    static func summaries(_ scope: MachineScope, days: Double, now: Date = Date()) -> [TaskCompare.Summary] {
+        let recent = recent(scope, days: days, now: now, agentsOnly: true)
+        guard let shelf = recent.shelf, let start = recent.start else { return recent.found.flatMap(\.summaries) }
+        let live = Set(recent.found.map(\.session.id))
+        return SessionShelf.summaries(on: shelf, since: start).filter { !live.contains($0.id) }.flatMap(\.summaries) + recent.found.flatMap(\.summaries)
+    }
+
+    static func tools(_ scope: MachineScope, days: Double, now: Date = Date()) -> [ToolStats.SessionTools] {
+        let recent = recent(scope, days: days, now: now, agentsOnly: true)
+        guard let shelf = recent.shelf, let start = recent.start else { return recent.found.compactMap(\.tools) }
+        let live = Set(recent.found.map(\.session.id))
+        return SessionShelf.tools(on: shelf, since: start).filter { !live.contains($0.id) }.map(\.tools) + recent.found.compactMap(\.tools)
+    }
+
+    /// Tells the sessions that have ended since the shelf was last told, `goes` chunks at most, and answers the
+    /// moment the shelf is told up to now. On the history line, or the main line where there is no other.
+    @discardableResult
+    static func seal(_ scope: MachineScope, shelf: String, now: Date = Date(), goes: Int) -> Double {
+        let target = HistoryWork.onMain { SessionShelf.target(shelf, now: now) }
+        let earliest = now.timeIntervalSince1970 - Double(AgentHistoryStore.keepDays) * 86_400
+        var told = max(SessionShelf.told(to: shelf) ?? earliest, earliest)
+        var left = goes
+        while left > 0, target - told >= SessionShelf.step {
+            left -= 1
+            let through = min(told + SessionShelf.chunk, target)
+            // A session last busy before `through` has ended if nothing follows within a sitting's break.
+            let inputs = span(scope, from: told, until: through + XRay.sittingBreak + 900)
+            let groups = XRay.groups(replies: inputs.replies, rows: inputs.rows, since: Date(timeIntervalSince1970: told), whole: true)
+            let namer = power(scope)
+            let running = XRay.activities(groups, power: namer)
+            let ended = groups.filter { $0.lastActive < through }.map { group -> Digest in
+                let story = story(group, scope: scope, namer: namer, running: running)
+                return Digest(session: story.session, summaries: story.session.source == "agent" ? TaskCompare.summaries(story) : [],
+                              tools: ToolStats.tools(story))
+            }
+            SessionShelf.keep(ended, on: shelf, through: through)
+            told = through
+        }
+        return told
+    }
+
+    /// One session's story: told from the days around it, and only if that doesn't find it (a session the list
+    /// cut at the edge of its days) from everything kept.
+    static func story(_ scope: MachineScope, id: String) -> XRay.Story? {
+        if let near = gather(scope, session: id), let story = story(near, id: id),
+           // (One still busy where those days end may go on past them.)
+           story.session.end.timeIntervalSince1970 < near.until - XRay.sittingBreak { return story }
+        return story(gather(scope, days: Double(AgentHistoryStore.keepDays)), id: id)
+    }
+
+    private static let catching = Locked(false)
+
+    /// Tells what has ended and isn't on a shelf yet, a chunk at a time on the history line, so the first Sessions
+    /// page after an update (or after days switched off) finds it told. Asked at start and every hour.
+    static func catchUp() {
+        guard Database.shared != nil, !HistoryMove.reading else { return }
+        let already = catching.with { was -> Bool in
+            defer { was = true }
+            return was
+        }
+        if !already { catchUp(shelf: 0) }
+    }
+
+    private static func catchUp(shelf index: Int) {
+        HistoryWork.queue.async {
+            let shelves: [(MachineScope, String)] = HistoryWork.onMain {
+                [(.here, "here")] + (SessionShelf.name(.all) == "all" ? [(MachineScope.all, "all")] : [])
+            }
+            guard index < shelves.count else {
+                SessionShelf.prune()
+                return catching.with { $0 = false }
+            }
+            let (scope, shelf) = shelves[index]
+            let before = SessionShelf.told(to: shelf) ?? 0
+            let told = seal(scope, shelf: shelf, goes: 1)
+            HistoryWork.tidy()
+            // The same shelf again while it moved on; then the next one. Each go is its own turn on the line, so a
+            // page's question is answered in between.
+            catchUp(shelf: told > before ? index : index + 1)
+        }
     }
 
     static func list(_ inputs: Inputs, days: Double) -> XRay.List {
         let days = min(max(days, 0.25), Double(AgentHistoryStore.keepDays))
         let scope = inputs.scope
-        return remembered("list|\(scope)|\(days)", inputs.replies, inputs.rows) {
+        return remembered("list|\(scope)|\(days)|given", Stamp(inputs.replies, inputs.rows)) {
             XRay.list(sessions: digests(inputs, days: days, agentsOnly: false).map(\.session), days: days)
         }
     }
 
     static func story(_ inputs: Inputs, id: String) -> XRay.Story? {
         let scope = inputs.scope, replies = inputs.replies, rows = inputs.rows
-        return remembered("story|\(scope)|\(id)", replies, rows) { () -> XRay.Story? in
+        return remembered("story|\(scope)|\(id)|\(inputs.since)", Stamp(replies, rows)) { () -> XRay.Story? in
             let groups = XRay.groups(replies: replies, rows: rows,
                                      since: Date().addingTimeInterval(-Double(AgentHistoryStore.keepDays) * 86_400))
             guard let group = groups.first(where: { $0.id == id }) else { return nil }
@@ -1113,9 +1318,7 @@ enum XRaySource {
         }
     }
 
-    private static func remembered<Value>(_ key: String, _ replies: [SavedReply], _ rows: [LoggedRequest], now: Date = Date(),
-                                          _ make: () -> Value) -> Value {
-        let stamp = Stamp(replies, rows)
+    private static func remembered<Value>(_ key: String, _ stamp: Stamp, now: Date = Date(), _ make: () -> Value) -> Value {
         if let kept = memo.with({ $0[key] }), kept.stamp == stamp, now.timeIntervalSince(kept.at) >= 0,
            now.timeIntervalSince(kept.at) < keep, let value = kept.value as? Value {
             return value
@@ -1130,7 +1333,7 @@ enum XRaySource {
     }
 
     /// What the session list, the task comparison and the tool stats need of one session, kept from its story.
-    struct Digest {
+    struct Digest: Codable {
         var session: XRay.Session
         var summaries: [TaskCompare.Summary]
         /// Its tasks' tool calls; nil for a session that isn't an agent's or ran no tools.

@@ -63,12 +63,8 @@ struct SharedHistory: Codable {
 
     /// This machine's history, with the logged requests that finished after `since`.
     @MainActor static func current(since: Double) -> SharedHistory {
-        var rows = RequestLogStore.shared.rows
-        if since > 0 { rows = rows.filter { $0.time > since } }
-        if rows.count > rowLimit { rows.removeFirst(rows.count - rowLimit) }
-        var agents = AgentHistoryStore.shared.replies
-        if since > 0 { agents = agents.filter { $0.time > since } }
-        if agents.count > rowLimit { agents.removeFirst(agents.count - rowLimit) }
+        let rows = RequestLogStore.shared.latest(rowLimit, since: since)
+        let agents = AgentHistoryStore.shared.latest(rowLimit, since: since)
         return SharedHistory(host: StatusReport.machineName, days: UsageStore.shared.days, servers: UsageStore.shared.servers,
                              activity: ActivityStore.shared.days, rows: rows,
                              gizmo: GizmoStore.shared.share, markers: MarkerStore.shared.markers, agents: agents,
@@ -382,26 +378,52 @@ extension FleetStore {
     /// The logged requests, the same way. Another machine's rows name their server as this machine knows it
     /// (its own "localhost" becomes its address), so one server reads the same from either machine. On a
     /// server day both count, this machine's rows stand, with the other's from while this one wasn't running.
-    func requests(_ scope: MachineScope) -> [LoggedRequest] {
+    ///
+    /// Only the requests that finished from `since` on (seconds since 1970; 0 for all that are kept): this
+    /// machine's older ones are read from the database for the asking, so ask for no more than is shown.
+    /// With `sessions`, the earlier rows of those sessions come too (see `XRaySource.span`).
+    func requests(_ scope: MachineScope, since: Double, until: Double = .infinity, sessions: Set<String> = []) -> [LoggedRequest] {
+        func late(_ rows: [LoggedRequest]) -> [LoggedRequest] {
+            guard since > 0 || until < .infinity, let first = rows.first, let last = rows.last, first.time < since || last.time > until else { return rows }
+            return rows.filter { ($0.time >= since && $0.time <= until) || ($0.time < since && $0.session.map(sessions.contains) == true) }
+        }
+        func mine() -> [LoggedRequest] {
+            RequestLogStore.earlier(sessions: sessions, before: since) + RequestLogStore.shared.rows(since: since, until: until)
+        }
         switch resolved(scope) {
-        case .here: return RequestLogStore.shared.rows
-        case .machine(let address): return renamed(histories[address]?.rows ?? [], from: address)
+        case .here: return mine()
+        case .machine(let address): return renamed(late(histories[address]?.rows ?? []), from: address)
         case .all:
-            var rows = RequestLogStore.shared.rows
+            var rows = mine()
             let twice = countedTwice()
             let down = RoomRecorder.shared.downtime()
             for peer in peers {
                 guard let history = histories[peer.address] else { continue }
                 guard let taken = twice[peer.address], !taken.isEmpty else {
-                    rows += renamed(history.rows, from: peer.address)
+                    rows += renamed(late(history.rows), from: peer.address)
                     continue
                 }
-                rows += renamed(history.rows.filter { row in
+                rows += renamed(late(history.rows).filter { row in
                     guard let days = taken[row.server] else { return true }
                     return !days.contains(UsageStore.dayFormat.string(from: row.date)) || RoomBackfill.covers(down, row.time)
                 }, from: peer.address)
             }
             return rows
+        }
+    }
+
+    /// Every server the machines in `scope` logged requests for, with its share of the log, over everything kept.
+    func requestServers(_ scope: MachineScope) -> [String: RequestLogStore.ServerCount] {
+        switch resolved(scope) {
+        case .here: return RequestLogStore.shared.servers()
+        case .machine(let address):
+            var counts: [String: RequestLogStore.ServerCount] = [:]
+            RequestServers.count(renamed(histories[address]?.rows ?? [], from: address), into: &counts)
+            return counts
+        case .all:
+            var counts = RequestLogStore.shared.servers()
+            for peer in peers { RequestServers.count(renamed(histories[peer.address]?.rows ?? [], from: peer.address), into: &counts) }
+            return counts
         }
     }
 
@@ -431,14 +453,20 @@ extension FleetStore {
     /// port names the server behind the proxy, and one sent to a connected machine by any of its names names it
     /// the way that machine's own rows go by here, so the X-ray finds the engine's row for each agent call
     /// whichever machine the agent and the engine run on.
-    func agentReplies(_ scope: MachineScope) -> [SavedReply] {
+    ///
+    /// Only what they reported from `since` on (0 for all that is kept), as with `requests`.
+    /// With `whole`, everything the sessions seen in that stretch sent before it comes too, so a session that has
+    /// run for days is not cut where the stretch begins.
+    func agentReplies(_ scope: MachineScope, since: Double, until: Double = .infinity, whole: Bool = false) -> [SavedReply] {
         let resolved = resolved(scope)
         let shown = serverNamer()
         var found: [SavedReply] = []
         if resolved == .here || resolved == .all {
             let routes = ProxyStore.shared.routes
             var names: [String: String] = [:]
-            found = AgentHistoryStore.shared.replies.map { reply in
+            var mine = AgentHistoryStore.shared.replies(since: since, until: until)
+            if whole { mine = AgentHistoryStore.earlier(sessions: Set(mine.compactMap(\.session)), before: since) + mine }
+            found = mine.map { reply in
                 var reply = reply
                 if let name = names[reply.server] {
                     reply.server = name
@@ -466,7 +494,10 @@ extension FleetStore {
             let known = UsageStore.shared.servers
             let routes = history.proxies ?? []
             var names: [String: String] = [:]
-            for var reply in history.agents ?? [] {
+            let all = history.agents ?? []
+            let wholeOnes = whole ? Set(all.filter { $0.time >= since && $0.time <= until }.compactMap(\.session)) : []
+            for var reply in all where (reply.time >= since && reply.time <= until)
+                || (reply.time < since && reply.session.map(wholeOnes.contains) == true) {
                 if let name = names[reply.server] {
                     reply.server = name
                 } else {

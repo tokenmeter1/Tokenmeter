@@ -70,6 +70,8 @@ enum TokenmeterService {
         EngineMonitor.shared.saveMinutes(wait: true)
         MachineMonitor.shared.save(wait: true)
         RequestLogStore.shared.flush(wait: true)
+        // Everything asked of the database so far is written before the service goes.
+        Database.shared?.writeNow { _ in }
         RoomRecorder.shared.flush(wait: true)
         ActivityStore.shared.save(wait: true)
         DoctorLog.shared.save(wait: true)
@@ -146,6 +148,16 @@ enum TokenmeterService {
         guard WorkLock.take() else {
             fail("Tokenmeter is already watching this machine (\(WorkLock.holder ?? "another process")). Quit it first: two of them mustn't count the same requests or open the same ports.")
         }
+        // The history database, opened before anything counts or reads. One written by a later version of Tokenmeter
+        // is left as it is and the service stops: going back a version is not supported once the history is in it.
+        do {
+            try Database.start()
+            HistoryMove.begin()
+        } catch Database.Problem.newer(let found, let known) {
+            fail("\(Database.Problem.newer(found: found, known: known))")
+        } catch {
+            print("History: \(error) What is counted from now on is held in memory only, and is gone when the service stops.")
+        }
         registerRoutes()
         networkFlag = network
         statusPort = port
@@ -196,6 +208,16 @@ enum TokenmeterService {
         InsightStore.shared.start()
         // Gizmo listens from the start, so it can react to requests while its page is closed.
         _ = GizmoStore.shared
+        // Sessions that have ended are told once and kept (`SessionShelf`): shortly after the start, once the old
+        // files are in the database, and every hour from then on.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            while true {
+                while HistoryMove.reading { try? await Task.sleep(nanoseconds: 2_000_000_000) }
+                XRaySource.catchUp()
+                try? await Task.sleep(nanoseconds: 3_600_000_000_000)
+            }
+        }
     }
 
     #if !os(Windows)

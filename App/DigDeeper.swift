@@ -714,13 +714,25 @@ private extension String {
 @MainActor
 enum DigDeeperSource {
     /// The requests to pick from for a machine's page: "here" or a machine's address.
-    static func rows(_ machine: String) -> [LoggedRequest] {
-        machine == "here" ? RequestLogStore.shared.rows : FleetStore.shared.requests(.machine(machine))
+    static func rows(_ machine: String, since: Double = 0) -> [LoggedRequest] {
+        machine == "here" ? RequestLogStore.shared.rows(since: since) : FleetStore.shared.requests(.machine(machine), since: since)
+    }
+
+    /// How far back a request's diagnosis reads: the days its usual speed is taken from, before it (its id ends in
+    /// when it finished).
+    static func since(id: String) -> Double {
+        guard let time = id.split(separator: "@").last.flatMap({ Double($0) }) else { return 0 }
+        return time - (DigDeeper.baselineDays + 1) * 86_400
+    }
+
+    /// How far back the list of the last `days` reads: each request's usual speed is taken from the days before it.
+    static func since(days: Double, now: Date = Date()) -> Double {
+        now.timeIntervalSince1970 - (days + DigDeeper.baselineDays + 1) * 86_400
     }
 
     /// The diagnosis of one request, with the history of the machine its server runs on.
     static func report(machine: String, id: String) -> DigDeeper.Report? {
-        let all = rows(machine)
+        let all = rows(machine, since: since(id: id))
         guard let row = DigDeeper.row(id, in: all) else { return nil }
         let fleet = FleetStore.shared
         if machine != "here" {
@@ -740,7 +752,7 @@ enum DigDeeperSource {
     }
 
     static func slowest(machine: String, days: Double, matching search: String = "") -> [DigDeeper.Slow] {
-        DigDeeper.slowest(rows(machine), since: Date().addingTimeInterval(-days * 86_400), matching: search,
+        DigDeeper.slowest(rows(machine, since: since(days: days)), since: Date().addingTimeInterval(-days * 86_400), matching: search,
                           limit: search.isEmpty ? 12 : 50)
     }
 }

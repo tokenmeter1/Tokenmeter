@@ -147,84 +147,235 @@ struct SavedReply: Codable, Equatable {
     var projectName: String? { project.map { ($0 as NSString).lastPathComponent } }
 }
 
-/// Every reply coding agents reported, kept in `agent-replies.jsonl` for `keepDays` days so a session can be told
-/// as a story after it ended (the report store keeps only the last 200, in memory). Tool events have their own
-/// cap, so a busy agent's tool calls never push its model replies out.
+/// Every reply coding agents reported, kept for `keepDays` days so a session can be told as a story after it
+/// ended (the report store keeps only the last 200, in memory). Tool events have their own cap, so a busy agent's
+/// tool calls never push its model replies out.
+///
+/// Like the request log: the service keeps them in the database (`ReplyTable`) with the last `windowDays` in
+/// memory, and reads further back when a page asks (`replies(since:)`, `session(_:)`); the app holds them all.
 @MainActor
 final class AgentHistoryStore: ObservableObject {
     static let shared = AgentHistoryStore()
     nonisolated static let keepDays = 30
     nonisolated static let limit = 100_000
     nonisolated static let toolLimit = 150_000
+    /// How far back the service holds replies in memory.
+    nonisolated static let windowDays = 3.0
 
+    /// The replies in memory, oldest first: in the service the last `windowDays`, in the app every one.
     @Published private(set) var replies: [SavedReply] = []
+    /// Replies from before this are in the database only. 0 where every reply is in memory.
+    private(set) var windowStart = 0.0
+    @Published private(set) var loaded = false
+    private var prunedAt = Date()
 
-    private static var url: URL { AppPaths.support.appendingPathComponent("agent-replies.jsonl") }
-    private static let writer = DispatchQueue(label: "tokenmeter.agent-replies.save", qos: .utility)
+    private nonisolated static var url: URL { AppPaths.support.appendingPathComponent("agent-replies.jsonl") }
+    private static let reader = DispatchQueue(label: "tokenmeter.agent-replies.read", qos: .utility)
 
     private init() {
-        let url = Self.url
-        Self.writer.async {
-            let saved = Self.read(url)
+        if ServiceLink.isClient {
+            Self.reader.async {
+                let saved = Self.savedForApp()
+                Task { @MainActor in
+                    let store = AgentHistoryStore.shared
+                    let first = store.replies.first?.time ?? .infinity
+                    store.replies = (saved.filter { $0.time < first } + store.replies).sorted { $0.time < $1.time }
+                    store.loaded = true
+                }
+            }
+            return
+        }
+        guard let database = Database.shared else {
+            loaded = true
+            return
+        }
+        HistoryMove.begin()
+        let start = Date().timeIntervalSince1970 - Self.windowDays * 86_400
+        windowStart = start
+        database.afterWrites {
+            Self.prune(database)
+            let saved = database.read { ReplyTable.table.rows($0, "WHERE t >= ? ORDER BY t, id") { $0.bind(1, start) } }
             Task { @MainActor in
                 let store = AgentHistoryStore.shared
-                let first = store.replies.first?.time ?? .infinity
-                store.replies = (saved.filter { $0.time < first } + store.replies).sorted { $0.time < $1.time }
+                // Replies that came while the saved ones were read are written after that read, so none is here twice.
+                store.replies = (saved + store.replies).sorted { $0.time < $1.time }
+                store.loaded = true
             }
         }
     }
 
-    private nonisolated static func read(_ url: URL) -> [SavedReply] {
-        guard let data = try? Data(contentsOf: url) else { return [] }
+    private nonisolated static func savedForApp() -> [SavedReply] {
         let earliest = Date().timeIntervalSince1970 - Double(keepDays) * 86_400
+        for _ in 0..<60 {
+            if let database = try? Database.start(readOnly: true) {
+                if HistoryMove.waiting("agent-replies.jsonl", in: database) {
+                    Thread.sleep(forTimeInterval: 2)
+                    continue
+                }
+                return database.read { ReplyTable.table.rows($0, "WHERE t >= ? ORDER BY t, id") { $0.bind(1, earliest) } }
+            }
+            guard !FileManager.default.fileExists(atPath: url.path) else { break }
+            Thread.sleep(forTimeInterval: 2)
+        }
+        return decode((try? Data(contentsOf: url)) ?? Data()).replies
+    }
+
+    /// The replies of an `agent-replies.jsonl`, oldest first, within `keepDays` and the caps, and its lines.
+    nonisolated static func decode(_ data: Data, now: Date = Date()) -> (replies: [SavedReply], lines: Int) {
+        let earliest = now.timeIntervalSince1970 - Double(keepDays) * 86_400
         let decoder = JSONDecoder()
         var replies: [SavedReply] = []
         var lines = 0
-        var changed = false
         for line in data.split(separator: UInt8(ascii: "\n")) {
             lines += 1
             guard var reply = try? decoder.decode(SavedReply.self, from: Data(line)), reply.time >= earliest else { continue }
             // 0.8.16 and before kept a proxy's MCP session as the server gave it: hashed from now on.
             if reply.via != nil, let session = reply.session, !session.hasPrefix("m:") {
                 reply.session = MCPReports.sessionKey(session)
-                changed = true
             }
+            reply.seenOn = nil
             replies.append(reply)
         }
-        let kept = trimmed(replies)
-        if kept.count != replies.count { changed = true }
-        replies = kept
-        if replies.count != lines || changed, !ServiceLink.isClient {
-            let encoder = JSONEncoder()
-            var out = Data()
-            for reply in replies {
-                guard let line = try? encoder.encode(reply) else { continue }
-                out.append(line)
-                out.append(UInt8(ascii: "\n"))
+        return (trimmed(replies), lines)
+    }
+
+    /// Drops what is past `keepDays` or over the caps from the database.
+    private nonisolated static func prune(_ database: Database) {
+        let earliest = Date().timeIntervalSince1970 - Double(keepDays) * 86_400
+        database.writeNow { connection in
+            try? connection.run("DELETE FROM replies WHERE t < ?") { $0.bind(1, earliest) }
+            let tools = "ev IN \(ReplyTable.toolKinds)"
+            for (which, cap) in [(tools, toolLimit), ("(ev IS NULL OR NOT \(tools))", limit)] {
+                let over = Int(connection.number("SELECT COUNT(*) FROM replies WHERE \(which)")) - cap
+                guard over > 0 else { continue }
+                try? connection.run("DELETE FROM replies WHERE id IN (SELECT id FROM replies WHERE \(which) ORDER BY t, id LIMIT ?)") { $0.bind(1, over) }
             }
-            try? out.write(to: url, options: .atomic)
         }
-        return replies
     }
 
     func add(_ reply: SavedReply) {
-        replies.append(reply)
-        if replies.count > Self.limit + Self.toolLimit + 1000 { replies = Self.trimmed(replies) }
-        if let last = replies.dropLast().last, last.time > reply.time { replies.sort { $0.time < $1.time } }
-        guard let line = try? JSONEncoder().encode(reply) else { return }
-        let url = Self.url
-        Self.writer.async {
-            var data = line
-            data.append(UInt8(ascii: "\n"))
-            if let handle = try? FileHandle(forWritingTo: url) {
-                _ = try? handle.seekToEnd()
-                try? handle.write(contentsOf: data)
-                try? handle.close()
-            } else {
-                try? data.write(to: url, options: .atomic)
+        // One from before the window (a report that arrived late) is the database's alone.
+        if reply.time >= windowStart {
+            replies.append(reply)
+            if replies.count > Self.limit + Self.toolLimit + 1000 { replies = Self.trimmed(replies) }
+            if let last = replies.dropLast().last, last.time > reply.time { replies.sort { $0.time < $1.time } }
+        }
+        guard !ServiceLink.isClient, let database = Database.shared else { return }
+        var saved = reply
+        saved.seenOn = nil
+        database.write { [saved] connection in try? ReplyTable.table.add(saved, to: connection) }
+        trim()
+    }
+
+    private func trim(now: Date = Date()) {
+        guard windowStart > 0, now.timeIntervalSince(prunedAt) >= 3600, let database = Database.shared else { return }
+        prunedAt = now
+        let start = now.timeIntervalSince1970 - Self.windowDays * 86_400
+        windowStart = start
+        if let first = replies.first, first.time < start { replies.removeAll { $0.time < start } }
+        database.afterWrites { Self.prune(database) }
+    }
+
+    // MARK: Further back than memory
+
+    /// What a reader on another line needs to find any stretch (see `RequestLogStore.Reach`).
+    struct Reach: @unchecked Sendable {
+        var window: [SavedReply]
+        var windowStart: Double
+        var lent: Lent?
+
+        /// The replies and events from `since` on (up to `until`), oldest first. Read on the caller's line.
+        func replies(since: Double, until: Double = .infinity) -> [SavedReply] {
+            var found: [SavedReply] = []
+            if since < windowStart {
+                let end = min(until, windowStart)
+                if let lent, lent.since <= since, lent.until >= end {
+                    found = lent.replies.filter { $0.time >= since && $0.time < windowStart && $0.time <= until }
+                } else if let database = Database.shared {
+                    found = database.read {
+                        ReplyTable.table.rows($0, "WHERE t >= ? AND t < ? AND t <= ? ORDER BY t, id") {
+                            $0.bind(1, since)
+                            $0.bind(2, windowStart)
+                            $0.bind(3, until.isFinite ? until : Double.greatestFiniteMagnitude)
+                        }
+                    }
+                }
+            }
+            guard until >= windowStart else { return found }
+            if let first = window.first, first.time >= since, until == .infinity { return found + window }
+            return found + window.filter { $0.time >= since && $0.time <= until }
+        }
+
+    }
+
+    /// Everything these sessions sent before `before`, oldest first: what makes a long-running session whole again
+    /// when only its last hours were asked for. Read on the caller's line.
+    nonisolated static func earlier(sessions: Set<String>, before: Double) -> [SavedReply] {
+        guard !sessions.isEmpty, before > 0, let database = Database.shared else { return [] }
+        var found: [SavedReply] = []
+        database.read { connection in
+            for session in sessions.sorted() {
+                found += ReplyTable.table.rows(connection, "WHERE ss = ? AND t < ? ORDER BY t, id") {
+                    $0.bind(1, session)
+                    $0.bind(2, before)
+                }
             }
         }
+        return found.sorted { $0.time < $1.time }
     }
+
+    /// The saved replies of a stretch before the window (see `RequestLogStore.Lent`).
+    struct Lent: @unchecked Sendable {
+        var since: Double
+        var until: Double
+        var replies: [SavedReply]
+    }
+
+    var lent: Lent?
+
+    var reach: Reach { Reach(window: replies, windowStart: windowStart, lent: lent) }
+
+    /// The newest `count` replies and events at most, of those after `since`, oldest first.
+    func latest(_ count: Int, since: Double) -> [SavedReply] {
+        let inMemory = since > 0 ? replies.filter { $0.time > since } : replies
+        guard inMemory.count < count, since < windowStart, let database = Database.shared else { return Array(inMemory.suffix(count)) }
+        let end = windowStart
+        let older = database.read {
+            ReplyTable.table.rows($0, "WHERE t > ? AND t < ? ORDER BY t DESC, id DESC LIMIT ?") {
+                $0.bind(1, since)
+                $0.bind(2, end)
+                $0.bind(3, count - inMemory.count)
+            }
+        }
+        return older.reversed() + inMemory
+    }
+
+    private var heard: (at: Date, agents: [String: Date])?
+
+    /// When each agent was last heard from, over everything kept. Looked up again every five minutes at most.
+    func lastHeard(now: Date = Date()) -> [String: Date] {
+        if let heard, abs(now.timeIntervalSince(heard.at)) < 300 { return heard.agents }
+        var agents: [String: Date] = [:]
+        if windowStart > 0, let database = Database.shared {
+            database.read { $0.each("SELECT a, MAX(t) FROM replies GROUP BY a") { agents[$0.text(0)] = Date(timeIntervalSince1970: $0.double(1)) } }
+        }
+        for reply in replies {
+            let time = Date(timeIntervalSince1970: reply.time)
+            if agents[reply.agent].map({ $0 < time }) ?? true { agents[reply.agent] = time }
+        }
+        heard = (now, agents)
+        return agents
+    }
+
+    func replies(since: Double, until: Double = .infinity) -> [SavedReply] {
+        if since < windowStart, lent.map({ $0.since > since || $0.until < min(until, windowStart) }) ?? true {
+            missed = min(missed ?? .infinity, since)
+        }
+        return reach.replies(since: since, until: until)
+    }
+
+    /// See `RequestLogStore.missed`.
+    var missed: Double?
 
     /// The newest `limit` replies and other events and the newest `toolLimit` tool events, oldest first.
     nonisolated static func trimmed(_ replies: [SavedReply], limit: Int = limit, toolLimit: Int = toolLimit) -> [SavedReply] {
@@ -245,14 +396,20 @@ final class AgentHistoryStore: ObservableObject {
     }
 
     #if TESTING
-    func replaceForTesting(_ replies: [SavedReply]) { self.replies = replies }
+    func replaceForTesting(_ replies: [SavedReply], windowStart: Double = 0) {
+        self.replies = replies
+        self.windowStart = windowStart
+    }
     #endif
 }
 
 // MARK: Shown from the background service
 
 extension AgentHistoryStore: MirroredStore {
-    func mirror(since: Double?) -> TailMirror<SavedReply> { Tail.mirror(replies, since: since, time: \.time) }
+    func mirror(since: Double?) -> TailMirror<SavedReply> {
+        if let since, since - Tail.overlap < windowStart { return Tail.mirror(replies(since: since - Tail.overlap), since: since, time: \.time) }
+        return Tail.mirror(replies, since: since, time: \.time)
+    }
 
     func adopt(_ mirror: TailMirror<SavedReply>) -> Double? {
         if let next = Tail.adopt(mirror, into: replies, time: \.time) { replies = next }
