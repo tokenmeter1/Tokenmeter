@@ -181,10 +181,13 @@ extension Tests {
         equal(encoded?.machines?.count, 3, "and the machines")
         let old = try? JSONDecoder().decode(TargetsAnswer.self, from: Data(#"{"machine":"old","targets":[],"servers":[{"server":"localhost:1","models":[]}]}"#.utf8))
         equal(old?.choices.map(\.label), ["All Servers", "localhost:1"], "an answer from before the fleet")
+        // The fleet's answer is put together in the service (Linux/TargetRoutes.swift).
+        #if os(Linux)
         let loose = TargetFleet.loosest(.firstToken, [("mini", .init(value: 2, why: "")), ("studio", .init(value: 3.5, why: "")), ("spark", .init(value: nil, why: ""))])
         equal(loose.value, 3.5, "the loosest time")
         expect(loose.why.contains("studio") && loose.why.contains("2 machines"), "says where: \(loose.why)")
         equal(TargetFleet.loosest(.writeSpeed, [("mini", .init(value: 20, why: "")), ("studio", .init(value: 12, why: ""))]).value, 12, "the loosest speed")
         equal(TargetFleet.loosest(.firstToken, []).value, nil, "no normal anywhere")
+        #endif
     }
 }
