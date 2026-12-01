@@ -132,6 +132,7 @@ enum Tests {
         telemetryCoverage()
         insights()
         unnamedCallers()
+        pinnedStrip()
         changes()
         forecasts()
         visibility()
