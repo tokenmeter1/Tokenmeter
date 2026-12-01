@@ -15,7 +15,7 @@ enum SetupLink {
         }.value
         if let asked { return asked }
         return await MainActor.run {
-            var answer = SetupMap.current(machine: StatusReport.machineName, servicePort: StatusServer.port)
+            var answer = SetupMap.current(machine: StatusReport.machineName, servicePort: ServiceLink.port)
             answer.machines = [.init(id: "here", name: StatusReport.machineName)]
             return answer
         }
@@ -491,12 +491,12 @@ struct SetupTourCard: View {
         if !port.direction.isEmpty {
             var way = AttributedString(port.direction.uppercased() + " ")
             way.foregroundColor = port.direction == "in" ? RoomColors.green : RoomColors.violet
-            way.font = .system(size: TextLook.pt(11), weight: .bold)
+            way.font = Font.system(size: TextLook.pt(11), weight: .bold)
             line += way
         }
         if !port.value.isEmpty {
             var value = AttributedString(port.value + " ")
-            value.font = .system(size: TextLook.pt(11), design: .monospaced)
+            value.font = Font.system(size: TextLook.pt(11), design: .monospaced)
             value.foregroundColor = RoomColors.ink
             line += value
         }
