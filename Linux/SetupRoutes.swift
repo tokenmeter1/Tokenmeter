@@ -14,6 +14,8 @@ import FoundationNetworking
 enum SetupRoutes {
     private static var remote: [String: SetupAnswer] = [:]
     private static var asked: [String: Date] = [:]
+    /// Members that didn't answer the last time they were asked, so the page says so instead of "Asking…".
+    private static var silent: Set<String> = []
 
     static func here() -> SetupAnswer {
         var answer = SetupMap.current(machine: StatusReport.machineName, servicePort: TokenmeterService.statusPort)
@@ -34,12 +36,21 @@ enum SetupRoutes {
         if (asked[machine].map { Date().timeIntervalSince($0) > 10 } ?? true) {
             asked[machine] = Date()
             Task { @MainActor in
-                if let got = await fetch(machine) { remote[machine] = got }
+                if let got = await fetch(machine) {
+                    remote[machine] = got
+                    silent.remove(machine)
+                } else {
+                    silent.insert(machine)
+                }
             }
         }
+        let quiet = silent.contains(machine)
         var answer = remote[machine] ?? SetupAnswer(machine: member.name, sheet: SetupSheet(), seen: 0, lines: 0, improve: 0,
-                                                    gizmo: "Asking \(member.name)…", mood: "content", cards: [],
-                                                    empty: "Asking \(member.name) how its agents are set up…", at: Date().timeIntervalSince1970)
+                                                    gizmo: quiet ? "\(member.name) isn't answering. I'll keep asking." : "Asking \(member.name)…",
+                                                    mood: quiet ? "concerned" : "content", cards: [],
+                                                    empty: quiet ? "\(member.name) didn't answer. Is Tokenmeter running there, and up to date?"
+                                                        : "Asking \(member.name) how its agents are set up…",
+                                                    at: Date().timeIntervalSince1970)
         answer.machineID = machine
         answer.machine = member.name
         answer.machines = choices()

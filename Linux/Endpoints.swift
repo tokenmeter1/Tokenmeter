@@ -29,6 +29,8 @@ final class StatusEndpoint {
                                            "/mesh/install.sh", "/mesh/package",
                                            // What members ask each other about updates; the handlers check the signature.
                                            "/mesh/update", "/mesh/update/package", "/mesh/tools/process",
+                                           // Another member's Setup page and Models page; the handlers check the signature.
+                                           "/mesh/setup/map", "/mesh/models",
                                            // Standard runs between members; the handlers check the signature.
                                            BenchMesh.path,
                                            // Asked for with the agents' key, which their handlers check.
