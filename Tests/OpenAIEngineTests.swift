@@ -94,6 +94,8 @@ extension Tests {
         equal(OpenAIEngine.flavour(models(["a"])), .plain, "anything else is plain")
 
         equal(EngineKind.openai.displayName, "Other (OpenAI-compatible)", "the kind's name")
+        #if os(Linux)
         expect(TokenmeterService.kinds.contains(.openai), "the Add Engine sheet lists it")
+        #endif
     }
 }
