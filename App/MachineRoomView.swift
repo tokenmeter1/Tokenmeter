@@ -78,6 +78,10 @@ struct MachineRoomView: View {
     /// The legend under the campus is folded behind the ? button until it is opened, and stays as it was left.
     @State private var legendShown = Prefs.defaults.bool(forKey: MachineRoomView.legendKey)
 
+    /// Beside the campus the activity list is a narrow rail of dots unless it is opened: "rail" or "open" once
+    /// chosen, and until then the rail unless the page is wide enough for both (`roomyFrom`).
+    @AppStorage("machineRoomActivity", store: Prefs.defaults) private var activityChoice = ""
+
     static let stillKey = "machineRoomStill"
     static let legendKey = "machineRoomLegendShown"
     /// Where the pointer is, and what it is over.
@@ -120,6 +124,9 @@ struct MachineRoomView: View {
     /// The page is as wide as the window lets it be, up to this.
     private static let widest = 1500.0
     private static let feedWidth = 280.0
+    private static let railWidth = 44.0
+    /// From this page width on the campus and the open activity list both have room.
+    private static let roomyFrom = 1250.0
     private static let gap = 12.0
 
     var body: some View {
@@ -128,25 +135,31 @@ struct MachineRoomView: View {
             // The feed stands beside the campus when there is room, and under it when there isn't. The Topology
             // lens takes the whole width, so its four columns stay readable, and the feed goes under it.
             let wide = column >= 900 && lens != "topology"
-            let stageWidth = wide ? column - Self.feedWidth - Self.gap : column
+            let rail = wide && (activityChoice == "rail" || (activityChoice.isEmpty && column < Self.roomyFrom))
+            let stageWidth = wide ? column - (rail ? Self.railWidth : Self.feedWidth) - Self.gap : column
             // Beside the feed the stage is as tall as the window allows, so a large window gives the campus
-            // and the drawer its whole height. What is kept back is the line of totals, the legend, the replay
-            // scrubber, the note and the space around them.
+            // and the drawer its whole height. What is kept back is the row of lenses, the line of totals, the
+            // legend, the replay scrubber and the space around them.
             let spare = wide ? Double(page.size.height) - 324 - (replayAt == nil ? 0 : 64) : 0
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    totals
+                    switches
+                    summary
                     if wide {
                         HStack(alignment: .top, spacing: Self.gap) {
                             shown(width: stageWidth, spare: spare).frame(width: stageWidth)
-                            feed(lines: 9).frame(width: Self.feedWidth)
+                            if rail {
+                                activityRail.frame(width: Self.railWidth).frame(maxHeight: .infinity)
+                            } else {
+                                feed(lines: 9, folds: true).frame(width: Self.feedWidth)
+                            }
                         }
+                        // As tall as the lens, so the rail runs down its whole side.
+                        .fixedSize(horizontal: false, vertical: true)
                     } else {
                         shown(width: stageWidth, spare: spare)
-                        feed(lines: 6)
+                        feed(lines: 6, folds: false)
                     }
-                    Text(scene.note).font(.caption).foregroundStyle(RoomColors.muted)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(width: column, alignment: .leading)
                 .padding(.top, 20)
@@ -203,26 +216,14 @@ struct MachineRoomView: View {
         .onDisappear { showing = false }
     }
 
-    // MARK: What is running, in a line
+    // MARK: The lenses and switches, and what is running in one line
 
-    private var totals: some View {
+    /// The lenses and switches in a row of their own, so what is running keeps to one line under it.
+    private var switches: some View {
         HStack(alignment: .center, spacing: 12) {
-            LegendFlow(spacing: 22, lineSpacing: 8) {
-                ForEach(Array(scene.totals.enumerated()), id: \.offset) { _, total in
-                    HStack(spacing: 6) {
-                        if !total.tone.isEmpty {
-                            Circle().fill(RoomColors.of(total.tone)).frame(width: 8, height: 8)
-                        }
-                        if !total.figure.isEmpty {
-                            Text(total.figure).font(.system(size: 13, weight: .bold)).foregroundStyle(RoomColors.ink)
-                        }
-                        Text(total.text).font(.system(size: 13)).foregroundStyle(RoomColors.muted)
-                    }
-                }
-            }
-            Spacer(minLength: 0)
             if lens == "campus" && room == nil { workOrWire }
             lenses
+            Spacer(minLength: 0)
             if !drill.active {
                 // What the lens shows: the campus, the topology or the performance panels.
                 ShareButton(kind: lens == "topology" ? "topology" : lens == "performance" ? "performance" : "room",
@@ -239,6 +240,32 @@ struct MachineRoomView: View {
             .foregroundStyle(RoomColors.ink.opacity(motion ? 0.85 : 0.55))
             .help(reduceMotion ? "Reduce Motion is on in System Settings, so the campus is still." : "Stop everything moving.")
         }
+    }
+
+    /// What is running, in one line. In a window too narrow for all of it the end is cut, and the whole line is
+    /// said on hover and to a screen reader.
+    private var summary: some View {
+        let said = scene.totals.map { ($0.figure.isEmpty ? "" : $0.figure + " ") + $0.text }.joined(separator: ", ")
+        return HStack(spacing: 20) {
+            ForEach(Array(scene.totals.enumerated()), id: \.offset) { _, total in
+                HStack(spacing: 6) {
+                    if !total.tone.isEmpty {
+                        Circle().fill(RoomColors.of(total.tone)).frame(width: 8, height: 8)
+                    }
+                    if !total.figure.isEmpty {
+                        Text(total.figure).font(.system(size: 13, weight: .bold)).foregroundStyle(RoomColors.ink)
+                    }
+                    Text(total.text).font(.system(size: 13)).foregroundStyle(RoomColors.muted)
+                }
+                .lineLimit(1)
+                .fixedSize()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
+        .help(said)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(said)
     }
 
     /// Work or Wire: the same campus, its buildings' work or the network's figures.
@@ -420,6 +447,9 @@ struct MachineRoomView: View {
             painter.speaking = !guideSays(clock).isEmpty
             for ink in painter.paint(.scene) { carry(ink, &context) }
         }
+        // The drawing in words, for a screen reader.
+        .accessibilityLabel(room.map { "Inside \($0.model)" } ?? "The Machine Room campus")
+        .accessibilityValue(room == nil ? Said.campus(scene) : "")
     }
 
     /// The campus's names and labels, over everything else (see `CampusPainter.Layer`).
@@ -642,7 +672,7 @@ struct MachineRoomView: View {
             }
             stageButton("Fit", help: "Show the whole campus", enabled: !zoom.fitted) { zoom = CampusZoom() }
             Spacer().frame(width: 4)
-            stageButton("?", help: legendShown ? "Fold the legend away" : "What is exact on the campus, and how to move around it",
+            stageButton("?", help: legendShown ? "Fold the legend away" : "What the drawing stands for, what is exact on it, and how to move around it",
                         on: legendShown) {
                 legendShown.toggle()
                 Prefs.defaults.set(legendShown, forKey: Self.legendKey)
@@ -725,6 +755,11 @@ struct MachineRoomView: View {
                 }
             }
             Text("Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Drag a building onto another of its machine, or a connected machine onto another, and they trade places. Click Gizmo for the Doctor's latest finding. Zoom with + and − (or pinch on the trackpad); while zoomed in, drag the ground or use the arrows to look around, and Fit shows the whole campus again.")
+                .font(.system(size: 12)).foregroundStyle(RoomColors.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            // What the drawing stands for.
+            Text(scene.note)
                 .font(.system(size: 12)).foregroundStyle(RoomColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1222,11 +1257,18 @@ struct MachineRoomView: View {
 
     /// Live activity, newest first: the same events that move the campus, in words. Clicking a line opens the
     /// drawer of the building it happened at.
-    private func feed(lines: Int) -> some View {
+    private func feed(lines: Int, folds: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(replayAt.map { "ACTIVITY UP TO \(RoomReplay.time($0, now: Date()).uppercased())" } ?? "LIVE ACTIVITY").font(.system(size: 11, weight: .bold)).kerning(0.9)
-                .foregroundStyle(RoomColors.muted)
-                .padding(.bottom, 8)
+            HStack(alignment: .center) {
+                Text(replayAt.map { "ACTIVITY UP TO \(RoomReplay.time($0, now: Date()).uppercased())" } ?? "LIVE ACTIVITY").font(.system(size: 11, weight: .bold)).kerning(0.9)
+                    .foregroundStyle(RoomColors.muted)
+                Spacer(minLength: 4)
+                if folds {
+                    stageButton("›", help: "Fold the list to a rail, so the campus has the width") { activityChoice = "rail" }
+                        .accessibilityLabel("Fold the activity list")
+                }
+            }
+            .padding(.bottom, 8)
             if entries.isEmpty {
                 Text("Nothing yet. A request starting, a queue forming, a model loading or a server going quiet all turn up here.")
                     .font(.system(size: 12)).foregroundStyle(RoomColors.muted).fixedSize(horizontal: false, vertical: true)
@@ -1252,6 +1294,32 @@ struct MachineRoomView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoomColors.surface, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(RoomColors.ink.opacity(0.08)))
+    }
+
+    /// The same list as a rail: a dot for each of the latest things that happened, newest on top, which says what
+    /// and when on hover and opens the building's drawer on a click.
+    private var activityRail: some View {
+        VStack(spacing: 4) {
+            stageButton("‹", help: replayAt == nil ? "Show the live activity list" : "Show the activity list up to this moment") { activityChoice = "open" }
+                .accessibilityLabel("Show the activity list")
+                .padding(.bottom, 4)
+            ForEach(Array(entries.prefix(14))) { entry in
+                Circle().fill(RoomColors.of(entry.tone)).frame(width: 8, height: 8)
+                    .frame(width: 28, height: 20)
+                    .contentShape(Rectangle())
+                    .help("\(entry.text)\n\(entry.time)")
+                    .accessibilityLabel("\(entry.text), \(entry.time)")
+                    .onTapGesture {
+                        let id = entry.facility.isEmpty ? entry.machineID : entry.facility
+                        if drawers.contains(where: { $0.id == id }) { opened = id }
+                    }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
         .background(RoomColors.surface, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(RoomColors.ink.opacity(0.08)))
     }

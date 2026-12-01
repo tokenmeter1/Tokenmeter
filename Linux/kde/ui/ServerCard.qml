@@ -168,6 +168,7 @@ Card {
                 spacing: 4
                 Label { text: "tok/s"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 LineChart {
+                    about: "Tokens a second"
                     Layout.fillWidth: true
                     implicitHeight: 40
                     axes: false

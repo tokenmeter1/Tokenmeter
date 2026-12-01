@@ -320,7 +320,7 @@ QtObject {
         send("POST", "/monitor", { order: keys }, function (error, answer) { if (answer) backend.details = answer })
     }
 
-    // The Servers section's machines: this one first ("here"), then every other machine added in Settings, each
+    // The Machines section's machines: this one first ("here"), then every other machine added in Settings, each
     // { id, name, chip, address, local, online, supported, watts, cpu, gpu, memory }; see `GET /servers`.
     property var serverList: []
     function refreshServers() { get("/servers", function (answer) { backend.serverList = answer.servers || [] }) }

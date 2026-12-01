@@ -45,7 +45,7 @@ ApplicationWindow {
 
     // "monitor", "usage", "performance", "gizmo", "room", "engines", "agents", "settings", a saved engine's id for that engine's
     // own Usage page, the key of an engine saved on another machine ("remote:<machine>/<id>"), or a machine of
-    // the Servers section ("server:here", or "server:" and the address it was added by), or that machine's Dig Deeper
+    // the Machines section ("server:here", or "server:" and the address it was added by), or that machine's Dig Deeper
     // page ("dig:here", "dig:<address>").
     property string current: {
         // `--page usage` (or any other page's name) opens on that page.
@@ -74,7 +74,7 @@ ApplicationWindow {
     readonly property var engine: backend.engines.find(function (e) { return e.id === current }) || null
     readonly property bool remote: current.indexOf("remote:") === 0
     readonly property bool serverPage: current.indexOf("server:") === 0
-    // Dig Deeper for a machine of the Servers section: "dig:here" or "dig:" and its address.
+    // Dig Deeper for a machine of the Machines section: "dig:here" or "dig:" and its address.
     readonly property bool digPage: current.indexOf("dig:") === 0
     readonly property var shared: backend.sharedEngines.find(function (e) { return e.key === current }) || null
 
@@ -343,7 +343,132 @@ ApplicationWindow {
         background: Rectangle {
             color: parent.highlighted ? Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.1) : parent.hovered ? Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.05) : "transparent"
             Rectangle { visible: parent.parent.highlighted; width: 3; height: parent.height; color: window.room.accent }
+            // Reached with Tab or the arrow keys: a ring in the Room's blue.
+            border.width: parent.visualFocus ? 2 : 0; border.color: window.room.accent
         }
+        Accessible.role: Accessible.PageTab
+        Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
+        Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
+    }
+
+    // The sidebar has three groups: the pages, MACHINES (each machine opens to show its engines) and APP. The two
+    // named groups fold at their heading and a machine at its arrow. Which are folded is kept across launches as
+    // the names that are not as they start out, one per line: "machines", "app" and "machine:<key>". Groups and
+    // this computer start open, the other machines shut, so a mesh of many machines stays a short list.
+    readonly property var sidebarKept: backend.mock === "" ? backend.keptSettings("Sidebar", "flipped") : null
+    property var sidebarFlipped: (sidebarKept ? sidebarKept.flipped : "").split("\n").filter(function (name) { return name !== "" })
+    function shut(name) {
+        var usual = name.indexOf("machine:") === 0 && name !== "machine:here"
+        return (sidebarFlipped.indexOf(name) >= 0) !== usual
+    }
+    function fold(name) {
+        var at = sidebarFlipped.indexOf(name), next = sidebarFlipped.slice()
+        if (at >= 0) next.splice(at, 1); else next.push(name)
+        sidebarFlipped = next
+        if (sidebarKept) sidebarKept.flipped = next.join("\n")
+    }
+    // An address without its port, so "studio.local" and "studio.local:7733" are one machine.
+    function machineHost(address) { return String(address).replace(/:\d+$/, "") }
+    // The engines saved on the machine at `address`, as its Tokenmeter lists them (Backend.sharedEngines).
+    function enginesOn(address) {
+        return backend.sharedEngines.filter(function (shared) { return window.machineHost(shared.machine) === window.machineHost(address) })
+    }
+    // The machines with engines that the sidebar's machine list doesn't hold, one address per line.
+    readonly property string strayMachines: {
+        var known = backend.serverKeys.keys.map(function (key) { return window.machineHost(backend.serverRow(key).address || key) }), seen = []
+        backend.sharedEngines.forEach(function (shared) {
+            if (known.indexOf(window.machineHost(shared.machine)) < 0 && seen.indexOf(shared.machine) < 0) seen.push(shared.machine)
+        })
+        return seen.join("\n")
+    }
+    // The page an engine row opens belongs to a machine: when it is opened from elsewhere (the command palette, an
+    // engine's card), its machine and the group open, so the lit row is in view.
+    function showRow(page) {
+        if (page === "engines" || page === "agents" || page === "mesh" || page === "settings") { if (shut("app")) fold("app"); return }
+        var name = ""
+        if (page.indexOf("server:") === 0) name = "machines"
+        else if (page.indexOf("remote:") === 0) {
+            var shared = backend.sharedEngines.filter(function (s) { return s.key === page })[0]
+            if (!shared) return
+            var keys = backend.serverKeys.keys.filter(function (key) { return window.machineHost(backend.serverRow(key).address || key) === window.machineHost(shared.machine) })
+            name = "machine:" + (keys.length > 0 ? keys[0] : shared.machine)
+        } else if (backend.engines.some(function (engine) { return engine.id === page })) name = "machine:here"
+        if (name === "") return
+        if (shut("machines")) fold("machines")
+        if (name !== "machines" && shut(name)) fold(name)
+    }
+
+    // A group's heading: a click folds the group or opens it again.
+    component SidebarHead: ItemDelegate {
+        id: head
+        property string name
+        Layout.fillWidth: true
+        Layout.topMargin: 12
+        implicitHeight: 24
+        leftPadding: 16; rightPadding: 14
+        onClicked: window.fold(name)
+        Accessible.role: Accessible.Button
+        Accessible.name: text + (window.shut(name) ? ", folded" : ", open")
+        contentItem: RowLayout {
+            spacing: 6
+            Label {
+                Layout.fillWidth: true
+                text: head.text; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
+                verticalAlignment: Text.AlignVCenter
+            }
+            SidebarArrow { open: !window.shut(head.name); visible: head.hovered || head.visualFocus || !open }
+        }
+        background: Rectangle { color: "transparent"; border.width: head.visualFocus ? 1 : 0; border.color: window.room.accent; radius: 4 }
+    }
+    // The small arrow of a heading or a machine: pointing right when folded, down when open.
+    component SidebarArrow: Canvas {
+        property bool open: true
+        property color tint: window.room.muted
+        implicitWidth: 9; implicitHeight: 9
+        onOpenChanged: requestPaint()
+        onTintChanged: requestPaint()
+        onPaint: {
+            var c = getContext("2d")
+            c.reset()
+            c.strokeStyle = tint; c.lineWidth = 1.4; c.lineCap = "round"; c.lineJoin = "round"
+            c.beginPath()
+            if (open) { c.moveTo(1.5, 3); c.lineTo(4.5, 6.5); c.lineTo(7.5, 3) }
+            else { c.moveTo(3, 1.5); c.lineTo(6.5, 4.5); c.lineTo(3, 7.5) }
+            c.stroke()
+        }
+    }
+    // A machine's row: its arrow opens its engines, the row itself opens the machine's page.
+    component MachineRow: SidebarRow {
+        id: machineRow
+        property string fold
+        property int engines: 0
+        property bool online: false
+        leftPadding: 30
+        rightPadding: 34
+        Accessible.name: text + ", machine, " + (online ? "online" : "not answering") + ", " + (engines === 1 ? "1 engine" : engines + " engines")
+        Item {
+            visible: machineRow.engines > 0
+            x: 8; width: 20; height: parent.height
+            SidebarArrow { anchors.centerIn: parent; open: !window.shut(machineRow.fold); tint: window.room.soft }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: window.fold(machineRow.fold)
+            }
+        }
+        // How many engines are behind a folded machine.
+        Label {
+            visible: machineRow.engines > 0 && window.shut(machineRow.fold)
+            anchors.right: parent.right; anchors.rightMargin: 34; anchors.verticalCenter: parent.verticalCenter
+            text: machineRow.engines; font.pixelSize: Look.px(10); color: window.room.muted
+        }
+        Rectangle {
+            anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
+            width: 8; height: 8; radius: 4
+            color: machineRow.online ? Format.tones(palette.window).green : Format.tones(palette.window).grey
+        }
+        Keys.onRightPressed: if (engines > 0 && window.shut(fold)) window.fold(fold)
+        Keys.onLeftPressed: if (engines > 0 && !window.shut(fold)) window.fold(fold)
     }
 
     // Gizmo's incident drills (App/Drills.swift): while one is played, the striped bar across the top, Gizmo's card
@@ -362,7 +487,10 @@ ApplicationWindow {
         }
         function onConnectedChanged() { if (backend.connected) window.askedDrill() }
     }
-    onCurrentChanged: if (backend.drill !== null && window.drillPages.indexOf(current) < 0) current = "room"
+    onCurrentChanged: {
+        if (backend.drill !== null && window.drillPages.indexOf(current) < 0) current = "room"
+        showRow(current)
+    }
     property bool drillAsked: false
     function askedDrill() {
         var index = Qt.application.arguments.indexOf("--drill")
@@ -395,108 +523,135 @@ ApplicationWindow {
                 anchors.topMargin: 10
                 spacing: 0
 
-                // Until it is closed or all its steps are done, and while it is being looked at.
-                SidebarRow { Layout.fillWidth: true; page: "welcome"; glyph: "welcome"; text: "Welcome"; visible: window.welcome || window.current === "welcome" }
-                SidebarRow { Layout.fillWidth: true; page: "monitor"; glyph: "monitor"; text: "Monitor" }
-                SidebarRow {
-                    id: insightsRow
-                    Layout.fillWidth: true; page: "insights"; glyph: "insights"; text: "Insights"
-                    rightPadding: 34
-                    // How many findings are open, while any is.
-                    Rectangle {
-                        readonly property int count: (backend.insights.open || []).length
-                        visible: count > 0
-                        anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                        radius: height / 2; height: 16; width: Math.max(16, badge.implicitWidth + 10)
-                        color: Format.tones(palette.window).amber
-                        Label { id: badge; anchors.centerIn: parent; text: parent.count; font.pixelSize: Look.px(10); font.weight: Font.DemiBold; color: Format.tones(palette.window).onTone }
-                    }
-                }
-                SidebarRow { Layout.fillWidth: true; page: "usage"; glyph: "usage"; text: "Usage" }
-                SidebarRow { Layout.fillWidth: true; page: "performance"; glyph: "performance"; text: "Performance" }
-                SidebarRow { Layout.fillWidth: true; page: "sessions"; glyph: "sessions"; text: "Sessions" }
-                SidebarRow { Layout.fillWidth: true; page: "lab"; glyph: "lab"; text: "Tuning Lab" }
-                SidebarRow { Layout.fillWidth: true; page: "room"; glyph: "room"; text: "Machine Room" }
-                SidebarRow { Layout.fillWidth: true; page: "gizmo"; glyph: "gizmo"; text: "Gizmo" }
+                // The rows scroll when a small window can't hold them all; what is under them stays in view.
+                Flickable {
+                    id: sidebarRows
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    contentHeight: rowsColumn.implicitHeight + 8
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar { policy: sidebarRows.contentHeight > sidebarRows.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
 
-                Label {
-                    text: "ENGINES"; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
-                    Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
-                    visible: backend.engines.length + backend.sharedEngines.length > 0
-                }
-                Repeater {
-                    model: backend.engines
-                    SidebarRow { Layout.fillWidth: true; page: modelData.id; text: modelData.name }
-                }
-                // Engines saved on other machines' Tokenmeters: marked, and only to look at.
-                Repeater {
-                    model: backend.sharedEngines
-                    SidebarRow {
-                        id: row
-                        Layout.fillWidth: true; page: modelData.key; text: modelData.engine.name
-                        rightPadding: 34
-                        RemoteMark {
-                            anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                            from: modelData.machineName
-                            tint: window.room.ink
+                    ColumnLayout {
+                        id: rowsColumn
+                        width: sidebarRows.width
+                        spacing: 0
+
+                        // Until it is closed or all its steps are done, and while it is being looked at.
+                        SidebarRow { Layout.fillWidth: true; page: "welcome"; glyph: "welcome"; text: "Welcome"; visible: window.welcome || window.current === "welcome" }
+                        SidebarRow { Layout.fillWidth: true; page: "monitor"; glyph: "monitor"; text: "Monitor" }
+                        SidebarRow {
+                            id: insightsRow
+                            Layout.fillWidth: true; page: "insights"; glyph: "insights"; text: "Insights"
+                            rightPadding: 34
+                            // How many findings are open, while any is.
+                            Rectangle {
+                                readonly property int count: (backend.insights.open || []).length
+                                visible: count > 0
+                                anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                                radius: height / 2; height: 16; width: Math.max(16, badge.implicitWidth + 10)
+                                color: Format.tones(palette.window).amber
+                                Label { id: badge; anchors.centerIn: parent; text: parent.count; font.pixelSize: Look.px(10); font.weight: Font.DemiBold; color: Format.tones(palette.window).onTone }
+                            }
+                        }
+                        SidebarRow { Layout.fillWidth: true; page: "usage"; glyph: "usage"; text: "Usage" }
+                        SidebarRow { Layout.fillWidth: true; page: "performance"; glyph: "performance"; text: "Performance" }
+                        SidebarRow { Layout.fillWidth: true; page: "sessions"; glyph: "sessions"; text: "Sessions" }
+                        SidebarRow { Layout.fillWidth: true; page: "lab"; glyph: "lab"; text: "Tuning Lab" }
+                        SidebarRow { Layout.fillWidth: true; page: "room"; glyph: "room"; text: "Machine Room" }
+                        SidebarRow { Layout.fillWidth: true; page: "gizmo"; glyph: "gizmo"; text: "Gizmo" }
+
+                        // Every machine, this computer first, then the ones added under Other Machines, each with
+                        // whether it answers. A machine opens to show the engines saved on it: this computer's own,
+                        // and for another machine the ones its Tokenmeter lists, which are only to look at.
+                        SidebarHead { name: "machines"; text: "MACHINES" }
+                        Repeater {
+                            model: window.shut("machines") ? [] : backend.serverKeys.keys
+                            ColumnLayout {
+                                id: machine
+                                readonly property string key: modelData
+                                readonly property var row: backend.serverRow(key)
+                                readonly property var saved: row.local ? backend.engines : window.enginesOn(row.address || key)
+                                Layout.fillWidth: true
+                                spacing: 0
+                                MachineRow {
+                                    Layout.fillWidth: true; page: "server:" + machine.key; fold: "machine:" + machine.key
+                                    text: machine.row.local ? "This PC" : machine.row.name || machine.row.address
+                                    engines: machine.saved.length; online: machine.row.online === true
+                                    ToolTip.visible: hovered && (!machine.row.local || machine.row.name !== "")
+                                    ToolTip.text: machine.row.local ? machine.row.name : machine.row.address + (machine.row.online ? "" : " · not answering")
+                                }
+                                Repeater {
+                                    model: window.shut("machine:" + machine.key) ? [] : machine.saved
+                                    SidebarRow {
+                                        Layout.fillWidth: true; leftPadding: 36
+                                        page: machine.row.local ? modelData.id : modelData.key
+                                        text: machine.row.local ? modelData.name : modelData.engine.name
+                                        Accessible.name: text + ", engine on " + (machine.row.local ? "this PC" : machine.row.name || machine.row.address)
+                                    }
+                                }
+                            }
+                        }
+                        // A machine whose engines are known but which the list above doesn't hold (it was added a
+                        // moment ago): its engines still have their rows.
+                        Repeater {
+                            model: window.shut("machines") || window.strayMachines === "" ? [] : window.strayMachines.split("\n")
+                            ColumnLayout {
+                                id: stray
+                                readonly property string key: modelData
+                                readonly property var saved: window.enginesOn(key)
+                                Layout.fillWidth: true
+                                spacing: 0
+                                MachineRow {
+                                    Layout.fillWidth: true; page: "server:" + stray.key; fold: "machine:" + stray.key
+                                    text: stray.saved.length > 0 ? stray.saved[0].machineName : stray.key
+                                    engines: stray.saved.length; online: stray.saved.length > 0 && stray.saved[0].online
+                                }
+                                Repeater {
+                                    model: window.shut("machine:" + stray.key) ? [] : stray.saved
+                                    SidebarRow { Layout.fillWidth: true; leftPadding: 36; page: modelData.key; text: modelData.engine.name }
+                                }
+                            }
+                        }
+
+                        // Last, like the Mac's App section: managing engines, the coding agents, then Settings.
+                        SidebarHead { name: "app"; text: "APP" }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            visible: !window.shut("app")
+                            SidebarRow {
+                                Layout.fillWidth: true; page: "setup"; glyph: "setup"; text: "Setup"
+                                rightPadding: 34
+                                // Something on the Setup page could be better: an agent without a reporter, a line no proxy is on.
+                                Rectangle {
+                                    objectName: "setupDot"
+                                    visible: window.setupImprove > 0
+                                    anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
+                                    width: 8; height: 8; radius: 4
+                                    color: Format.tones(palette.window).amber
+                                }
+                            }
+                            SidebarRow { Layout.fillWidth: true; page: "engines"; glyph: "engines"; text: "Engines" }
+                            SidebarRow { Layout.fillWidth: true; page: "agents"; glyph: "agents"; text: "Agents" }
+                            SidebarRow {
+                                Layout.fillWidth: true; page: "mesh"; glyph: "mesh"; text: "Mesh"
+                                rightPadding: 34
+                                // How many machines are waiting to be let in.
+                                Rectangle {
+                                    readonly property int count: (backend.mesh.requests || []).length
+                                    visible: count > 0
+                                    anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                                    radius: height / 2; height: 16; width: Math.max(16, meshBadge.implicitWidth + 10)
+                                    color: Format.tones(palette.window).amber
+                                    Label { id: meshBadge; anchors.centerIn: parent; text: parent.count; font.pixelSize: Look.px(10); font.weight: Font.DemiBold; color: Format.tones(palette.window).onTone }
+                                }
+                            }
+                            SidebarRow { Layout.fillWidth: true; page: "settings"; glyph: "settings"; text: "Settings" }
                         }
                     }
                 }
-                // This computer first, then the machines added under Other Machines, each with whether it answers.
-                Label {
-                    text: "SERVERS"; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
-                    Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
-                }
-                Repeater {
-                    model: backend.serverKeys.keys
-                    SidebarRow {
-                        readonly property var row: backend.serverRow(modelData)
-                        Layout.fillWidth: true; page: "server:" + modelData
-                        text: row.local ? "This PC" : row.name || row.address
-                        rightPadding: 34
-                        ToolTip.visible: hovered && (!row.local || row.name !== "")
-                        ToolTip.text: row.local ? row.name : row.address + (row.online ? "" : " · not answering")
-                        Rectangle {
-                            anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
-                            width: 8; height: 8; radius: 4
-                            color: row.online ? Format.tones(palette.window).green : Format.tones(palette.window).grey
-                        }
-                    }
-                }
-                // Last, like the Mac's App section: managing engines, the coding agents, then Settings.
-                Label {
-                    text: "APP"; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
-                    Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
-                }
-                SidebarRow {
-                    Layout.fillWidth: true; page: "setup"; glyph: "setup"; text: "Setup"
-                    rightPadding: 34
-                    // Something on the Setup page could be better: an agent without a reporter, a line no proxy is on.
-                    Rectangle {
-                        objectName: "setupDot"
-                        visible: window.setupImprove > 0
-                        anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
-                        width: 8; height: 8; radius: 4
-                        color: Format.tones(palette.window).amber
-                    }
-                }
-                SidebarRow { Layout.fillWidth: true; page: "engines"; glyph: "engines"; text: "Engines" }
-                SidebarRow { Layout.fillWidth: true; page: "agents"; glyph: "agents"; text: "Agents" }
-                SidebarRow {
-                    Layout.fillWidth: true; page: "mesh"; glyph: "mesh"; text: "Mesh"
-                    rightPadding: 34
-                    // How many machines are waiting to be let in.
-                    Rectangle {
-                        readonly property int count: (backend.mesh.requests || []).length
-                        visible: count > 0
-                        anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                        radius: height / 2; height: 16; width: Math.max(16, meshBadge.implicitWidth + 10)
-                        color: Format.tones(palette.window).amber
-                        Label { id: meshBadge; anchors.centerIn: parent; text: parent.count; font.pixelSize: Look.px(10); font.weight: Font.DemiBold; color: Format.tones(palette.window).onTone }
-                    }
-                }
-                SidebarRow { Layout.fillWidth: true; page: "settings"; glyph: "settings"; text: "Settings" }
-                Item { Layout.fillHeight: true }
 
                 RowLayout {
                     Layout.margins: 14

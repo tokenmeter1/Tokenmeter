@@ -91,6 +91,7 @@ Item {
         }
 
         LineChart {
+            about: "Throughput over time, in tokens a second"
             Layout.fillWidth: true
             implicitHeight: 54
             visible: backend.connected

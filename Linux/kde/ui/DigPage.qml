@@ -380,6 +380,7 @@ Flickable {
                                     height: parent.height; color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.12)
                                 }
                                 Sparkline {
+                                    about: modelData.label
                                     anchors.fill: parent
                                     tint: modelData.tint; maximum: modelData.max
                                     values: lane.points.map(function (l) { return l[modelData.key] })

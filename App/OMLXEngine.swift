@@ -6,7 +6,7 @@ import FoundationNetworking
 /// oMLX (github.com/jundot/omlx), the MLX inference server for Apple Silicon. It watches:
 ///
 /// - the oMLX server on this Mac, found from oMLX's own settings (`~/.omlx/settings.json`, default port 8000), and
-/// - every oMLX server added in the sidebar's Engines section, on this Mac or another one.
+/// - every oMLX server added in the sidebar's Machines section, on this Mac or another one.
 ///
 /// One oMLX server can hold several models at once, so each loaded model gets its own card. Four HTTP
 /// endpoints, all in oMLX releases since 0.7:

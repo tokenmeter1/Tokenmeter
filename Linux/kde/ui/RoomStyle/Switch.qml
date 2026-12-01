@@ -13,8 +13,13 @@ F.Switch {
         radius: 9
         opacity: control.enabled ? 1 : 0.45
         color: control.checked ? control.room.accent : Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.14)
-        border.width: control.visualFocus ? 1 : 0
-        border.color: control.room.ink
+        // The focus ring: plain to see when the control is reached with Tab.
+        Rectangle {
+            visible: control.visualFocus
+            anchors.fill: parent; anchors.margins: -3
+            radius: parent.radius + 3
+            color: "transparent"; border.width: 2; border.color: control.room.accent
+        }
         Rectangle {
             width: 14; height: 14; radius: 7; y: 2
             x: control.checked ? parent.width - width - 2 : 2

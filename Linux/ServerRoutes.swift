@@ -1,7 +1,7 @@
 #if os(Linux) || TOKENMETER_SERVICE
 import Foundation
 
-/// What the KDE app's Servers section asks: the list of machines (this one first, then the ones added under
+/// What the KDE app's Machines section asks: the list of machines (this one first, then the ones added under
 /// Other Machines), and one machine's page with its figures, charts and the inference servers on it.
 extension TokenmeterService {
     @MainActor static func registerServerRoutes() {
@@ -79,7 +79,7 @@ extension TokenmeterService {
         LocalResponse(body: (try? StatusReport.encode(value)) ?? Data("{}".utf8))
     }
 
-    /// One row of the sidebar's Servers list.
+    /// One row of the sidebar's Machines list.
     private struct ServerRow: Encodable {
         /// "here" for this machine, else the address it was added by.
         let id: String

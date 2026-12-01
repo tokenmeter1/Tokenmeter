@@ -132,7 +132,14 @@ Flickable {
         opacity: enabled ? 1 : 0.4
         color: on ? page.alpha(page.colors.blue, 0.22) : area.containsMouse ? Qt.rgba(32 / 255, 42 / 255, 62 / 255, 0.95)
                                                      : Qt.rgba(12 / 255, 17 / 255, 29 / 255, 0.9)
-        border.color: on ? page.alpha(page.colors.blue, 0.6) : page.alpha(page.colors.ink, 0.16)
+        border.color: activeFocus ? page.colors.blue : on ? page.alpha(page.colors.blue, 0.6) : page.alpha(page.colors.ink, 0.16)
+        border.width: activeFocus ? 2 : 1
+        activeFocusOnTab: true
+        Keys.onSpacePressed: if (button.enabled) button.clicked()
+        Keys.onReturnPressed: if (button.enabled) button.clicked()
+        Accessible.role: Accessible.Button
+        Accessible.onPressAction: if (button.enabled) button.clicked()
+        Accessible.name: button.tip !== "" ? button.tip : button.text
         Label {
             id: words
             anchors.centerIn: parent
@@ -161,6 +168,20 @@ Flickable {
     function panBy(dx, dy) { page.zoom = Painter.zoomPanned(page.zoom, dx, dy, canvas.width, canvas.height) }
     function fit() { page.zoom = { scale: 1, x: 0, y: 0 } }
     // The legend under the campus is folded behind the ? button until it is opened, and stays as it was left.
+    // The campus in words (see the canvas): the summary line, the machines, then the buildings.
+    readonly property string said: {
+        if (!scene) return ""
+        var lines = [(scene.totals || []).map(function (t) { return (t.figure !== "" ? t.figure + " " : "") + t.text }).join(", ")]
+        var plots = scene.plots || [], buildings = scene.buildings || []
+        for (var i = 0; i < plots.length; i++) {
+            lines.push("Machine " + plots[i].name + (plots[i].sub ? ", " + plots[i].sub : "") + (plots[i].trouble ? ", " + plots[i].trouble : ""))
+        }
+        for (var j = 0; j < buildings.length; j++) {
+            var b = buildings[j]
+            lines.push((b.model || "A building") + (b.line ? ": " + b.line : "") + (b.trouble ? ", " + b.trouble : ""))
+        }
+        return lines.join(". ") + "."
+    }
     readonly property bool legendShown: backend !== null && backend.isFolded("roomLegendShown")
     // What the labels and the machines' names keep off: Gizmo's bubble in the top left corner (it comes and goes,
     // so its corner is always kept) and the zoom buttons. In the stage's points, as [x0, y0, x1, y1].
@@ -319,6 +340,15 @@ Flickable {
     // The feed stands beside the campus when there is room, and under it when there isn't. The Topology lens takes
     // the whole width, so its four columns stay readable, and the feed goes under it.
     readonly property bool wide: columnWidth >= 900 && lens !== "topology"
+    // Beside the campus the activity list is a narrow rail of dots, one per thing that happened, so the drawing has
+    // the width; the arrow at its top opens the list and folds it again. It starts as the rail unless the window is
+    // wide enough for both (1,250 points of page), and what was chosen since is kept.
+    readonly property bool activityRail: wide && backend !== null
+        && (backend.isFolded("roomActivityRail") || (!backend.isFolded("roomActivityOpen") && columnWidth < 1250))
+    function setActivityRail(rail) {
+        if (backend.isFolded("roomActivityRail") !== rail) backend.toggleFold("roomActivityRail")
+        if (backend.isFolded("roomActivityOpen") === rail) backend.toggleFold("roomActivityOpen")
+    }
 
     Rectangle { parent: page; anchors.fill: parent; color: page.colors.background; z: -1 }
 
@@ -420,36 +450,11 @@ Flickable {
         width: page.columnWidth
         spacing: 14
 
-        // What is running, in a line.
+        // The lenses and switches, in a row of their own, so what is running keeps to one line under it.
         RowLayout {
             id: totalsRow
             Layout.fillWidth: true
             spacing: 12
-            Flow {
-                Layout.fillWidth: true
-                spacing: 22
-                Repeater {
-                    model: page.scene ? page.scene.totals : []
-                    Row {
-                        spacing: 6
-                        Rectangle {
-                            visible: modelData.tone !== ""
-                            width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
-                            color: page.tone(modelData.tone)
-                        }
-                        Label {
-                            visible: modelData.figure !== ""
-                            text: modelData.figure; color: page.colors.ink; font.pixelSize: Look.px(13); font.weight: Font.Bold
-                        }
-                        Label { text: modelData.text; color: page.colors.muted; font.pixelSize: Look.px(13) }
-                    }
-                }
-                Label {
-                    visible: page.scene === null
-                    text: backend.connected ? "Opening the doors…" : "The Tokenmeter service isn't running, so there is nothing to show."
-                    color: page.colors.muted; font.pixelSize: Look.px(13)
-                }
-            }
             // Work or Wire: the same campus, telling the work or what the network carried.
             Rectangle {
                 visible: page.lens === "campus" && page.inside === "" && page.wireScene !== null
@@ -466,6 +471,13 @@ Flickable {
                             objectName: modelData.wire ? "wireButton" : "workButton"
                             width: sideLabel.implicitWidth + 24; height: 26; radius: 7
                             color: page.wire === modelData.wire ? page.alpha(page.colors.ink, 0.12) : "transparent"
+                            border.width: activeFocus ? 2 : 0; border.color: page.colors.blue
+                            activeFocusOnTab: true
+                            Keys.onSpacePressed: page.showWire(modelData.wire)
+                            Keys.onReturnPressed: page.showWire(modelData.wire)
+                            Accessible.role: Accessible.Button
+                            Accessible.onPressAction: page.showWire(modelData.wire)
+                            Accessible.name: modelData.name + ": " + modelData.tip + (page.wire === modelData.wire ? ", chosen" : "")
                             Label {
                                 id: sideLabel
                                 anchors.centerIn: parent
@@ -496,6 +508,13 @@ Flickable {
                         Rectangle {
                             width: tabLabel.implicitWidth + 24; height: 26; radius: 7
                             color: page.lens === modelData.id ? page.alpha(page.colors.ink, 0.12) : "transparent"
+                            border.width: activeFocus ? 2 : 0; border.color: page.colors.blue
+                            activeFocusOnTab: true
+                            Keys.onSpacePressed: { page.lens = modelData.id; canvas.requestPaint() }
+                            Keys.onReturnPressed: { page.lens = modelData.id; canvas.requestPaint() }
+                            Accessible.role: Accessible.Button
+                            Accessible.onPressAction: { page.lens = modelData.id; canvas.requestPaint() }
+                            Accessible.name: modelData.name + " lens" + (page.lens === modelData.id ? ", chosen" : "")
                             Label {
                                 id: tabLabel
                                 anchors.centerIn: parent
@@ -510,10 +529,18 @@ Flickable {
                     }
                 }
             }
+            Item { Layout.fillWidth: true }
             // Stop everything moving.
             Rectangle {
                 implicitWidth: motionLabel.implicitWidth + 24; implicitHeight: 30; radius: 9
-                color: "transparent"; border.color: page.alpha(page.colors.ink, 0.16)
+                color: "transparent"; border.color: activeFocus ? page.colors.blue : page.alpha(page.colors.ink, 0.16)
+                border.width: activeFocus ? 2 : 1
+                activeFocusOnTab: true
+                Keys.onSpacePressed: { page.motion = !page.motion; canvas.requestPaint() }
+                Keys.onReturnPressed: { page.motion = !page.motion; canvas.requestPaint() }
+                Accessible.role: Accessible.Button
+                Accessible.onPressAction: { page.motion = !page.motion; canvas.requestPaint() }
+                Accessible.name: page.motion ? "Motion is on. Stop everything moving" : "Motion is off. Let the campus move"
                 Label {
                     id: motionLabel
                     anchors.centerIn: parent
@@ -533,6 +560,58 @@ Flickable {
                 onClicked: page.backend.share(page.lens === "topology" ? "topology" : page.lens === "performance" ? "performance" : "room",
                                               page.replaying && page.lens !== "topology" ? { at: String(Math.round(page.replayAt)) } : {})
             }
+        }
+
+        // What is running, in one line. When the window is too narrow for all of it, the end fades out and the whole
+        // line is said on hover.
+        Item {
+            id: summary
+            Layout.fillWidth: true
+            implicitHeight: summaryRow.height
+            clip: true
+            readonly property bool cut: summaryRow.width > width
+            readonly property string said: page.scene ? page.scene.totals.map(function (t) { return (t.figure !== "" ? t.figure + " " : "") + t.text }).join(", ") : ""
+            Accessible.role: Accessible.StaticText
+            Accessible.name: summary.said
+            Row {
+                id: summaryRow
+                spacing: 20
+                Repeater {
+                    model: page.scene ? page.scene.totals : []
+                    Row {
+                        spacing: 6
+                        Rectangle {
+                            visible: modelData.tone !== ""
+                            width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter
+                            color: page.tone(modelData.tone)
+                        }
+                        Label {
+                            visible: modelData.figure !== ""
+                            text: modelData.figure; color: page.colors.ink; font.pixelSize: Look.px(13); font.weight: Font.Bold
+                        }
+                        Label { text: modelData.text; color: page.colors.muted; font.pixelSize: Look.px(13) }
+                    }
+                }
+                Label {
+                    visible: page.scene === null
+                    text: backend.connected ? "Opening the doors…" : "The Tokenmeter service isn't running, so there is nothing to show."
+                    color: page.colors.muted; font.pixelSize: Look.px(13)
+                }
+            }
+            Rectangle {
+                visible: summary.cut
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                width: 48
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: page.alpha(page.colors.background, 0) }
+                    GradientStop { position: 1; color: page.colors.background }
+                }
+            }
+            HoverHandler { id: summaryHover }
+            ToolTip.visible: summary.cut && summaryHover.hovered
+            ToolTip.delay: 300
+            ToolTip.text: summary.said
         }
 
         GridLayout {
@@ -570,11 +649,16 @@ Flickable {
             Canvas {
                 id: canvas
                 anchors { left: parent.left; right: parent.right; top: parent.top }
+                // The drawing in words, for a screen reader: what is running, then each machine and each building
+                // with the line its label carries.
+                Accessible.role: Accessible.Graphic
+                Accessible.name: page.room ? "Inside " + (page.room.model || "a building") : "The Machine Room campus"
+                Accessible.description: page.said
                 // As tall as the campus needs, and, beside the feed, as tall as the window allows, so a large
                 // window gives the campus and the drawer its whole height rather than leaving it empty below.
                 readonly property real fitted: page.scene && width > 0 ? Math.min(720, Painter.stageHeight(page.scene, width, 24)) : 320
-                readonly property real spare: page.wide ? page.height - 40 - replayFlag.height - totalsRow.height - about.height - replayDock.height
-                                                         - 3 * column.spacing - legendBar.height : 0
+                readonly property real spare: page.wide ? page.height - 40 - replayFlag.height - totalsRow.height - summary.height - replayDock.height
+                                                         - 2 * column.spacing - legendBar.height : 0
                 height: Math.max(fitted, spare)
                 readonly property real tick: page.moving ? page.clock : 0
                 onTickChanged: if (page.active) requestPaint()
@@ -1271,7 +1355,7 @@ Flickable {
                 Item { width: 4; height: 1 }
                 StageButton {
                     text: "?"; on: page.legendShown
-                    tip: page.legendShown ? "Fold the legend away" : "What is exact on the campus, and how to move around it"
+                    tip: page.legendShown ? "Fold the legend away" : "What the drawing stands for, what is exact on it, and how to move around it"
                     onClicked: backend.toggleFold("roomLegendShown")
                 }
                 StageButton { visible: page.arranged; text: "Reset layout"; tip: "Put the campus back as the Monitor lists it"; onClicked: page.arrange({ reset: true }) }
@@ -1311,6 +1395,14 @@ Flickable {
                         width: parent.width
                         wrapMode: Text.Wrap
                         text: "Hover a building for its figures, click it or a machine's tower for the details, double-click it to go inside. Drag a building onto another of its machine, or a connected machine onto another, and they trade places. Click Gizmo for the Doctor's latest finding. Zoom with + and − (or Ctrl and the scroll wheel); while zoomed in, drag the ground, scroll or use the arrows to look around, and Fit shows the whole campus again."
+                        color: page.colors.muted; font.pixelSize: Look.px(12)
+                    }
+                    // What the drawing stands for.
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        visible: text !== ""
+                        text: page.scene ? page.scene.note : ""
                         color: page.colors.muted; font.pixelSize: Look.px(12)
                     }
                 }
@@ -1443,6 +1535,7 @@ Flickable {
         // Live activity: the same events that move the campus, in words. Clicking a line opens the drawer of
         // the building it happened at.
         Rectangle {
+            visible: !page.activityRail
             Layout.alignment: Qt.AlignTop
             Layout.fillWidth: !page.wide
             Layout.preferredWidth: 280
@@ -1454,9 +1547,20 @@ Flickable {
                 id: happened
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
                 spacing: 0
-                Label {
-                    text: page.replaying ? "ACTIVITY UP TO " + replayBar.clock(page.replayAt).toUpperCase() : "LIVE ACTIVITY"; bottomPadding: 8
-                    color: page.colors.muted; font.pixelSize: Look.px(11); font.weight: Font.Bold; font.letterSpacing: 0.9
+                Item {
+                    width: parent.width; height: Math.max(heading.height, 28)
+                    Label {
+                        id: heading
+                        text: page.replaying ? "ACTIVITY UP TO " + replayBar.clock(page.replayAt).toUpperCase() : "LIVE ACTIVITY"; bottomPadding: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: page.colors.muted; font.pixelSize: Look.px(11); font.weight: Font.Bold; font.letterSpacing: 0.9
+                    }
+                    StageButton {
+                        visible: page.wide
+                        anchors { right: parent.right; top: parent.top; topMargin: -4 }
+                        text: "›"; tip: "Fold the list to a rail, so the campus has the width"
+                        onClicked: page.setActivityRail(true)
+                    }
                 }
                 Label {
                     width: parent.width; wrapMode: Text.Wrap
@@ -1496,13 +1600,52 @@ Flickable {
                 }
             }
         }
+        // The same list as a rail: a dot for each of the latest things that happened, newest on top, which says
+        // what and when on hover and opens the building's drawer on a click.
+        Rectangle {
+            id: rail
+            objectName: "activityRail"
+            visible: page.activityRail
+            Layout.alignment: Qt.AlignTop
+            Layout.preferredWidth: 44
+            Layout.preferredHeight: Math.max(stage.height, 120)
+            radius: 14
+            color: page.colors.surface
+            border.color: page.alpha(page.colors.ink, 0.08)
+            Accessible.role: Accessible.List
+            Accessible.name: page.entries.length === 0 ? "Activity: nothing yet" : "Activity, " + page.entries.length + " lines. Latest: " + page.entries[0].text
+            Column {
+                anchors { top: parent.top; topMargin: 8; horizontalCenter: parent.horizontalCenter }
+                spacing: 4
+                StageButton {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "‹"; tip: page.replaying ? "Show the activity list up to this moment" : "Show the live activity list"
+                    onClicked: page.setActivityRail(false)
+                }
+                Item { width: 1; height: 4 }
+                Repeater {
+                    model: page.entries.slice(0, Math.max(0, Math.floor((rail.height - 60) / 24)))
+                    Item {
+                        width: 28; height: 20
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: dotArea.containsMouse ? 12 : 8; height: width; radius: width / 2
+                            color: page.tone(modelData.tone)
+                        }
+                        MouseArea {
+                            id: dotArea
+                            anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.open(modelData.facility !== "" ? modelData.facility : modelData.machineID)
+                        }
+                        ToolTip.visible: dotArea.containsMouse
+                        ToolTip.text: modelData.text + "\n" + modelData.time
+                    }
+                }
+            }
+        }
         }
 
-        Label {
-            id: about
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap; font.pixelSize: Look.px(11); color: page.colors.muted
-            text: page.scene ? page.scene.note : ""
-        }
     }
 }

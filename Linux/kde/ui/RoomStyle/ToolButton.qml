@@ -15,5 +15,12 @@ F.ToolButton {
         opacity: control.enabled ? 1 : 0.45
         color: control.down || control.checked ? Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.12)
              : control.hovered ? Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.07) : "transparent"
+        // The focus ring: plain to see when the control is reached with Tab.
+        Rectangle {
+            visible: control.visualFocus
+            anchors.fill: parent; anchors.margins: -3
+            radius: parent.radius + 3
+            color: "transparent"; border.width: 2; border.color: control.room.accent
+        }
     }
 }

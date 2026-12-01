@@ -352,6 +352,7 @@ Flickable {
                     width: parent.width; spacing: 12
                     Label { text: "GPU Load Over Time"; font.bold: true }
                     LineChart {
+                        about: "GPU load over time"
                         width: parent.width
                         maximum: 100; suffix: "%"
                         placeholder: page.gpuSeries.length > 0 && page.gpuSeries.every(function (s) { return !s.shown }) ? "Every line is switched off"
@@ -400,6 +401,7 @@ Flickable {
                         }
                     }
                     LineChart {
+                        about: "Throughput over time, in tokens a second"
                         visible: !page.riverShown
                         width: parent.width
                         placeholder: page.span === "minutes" ? "No server online" : "One point a minute: collecting…"

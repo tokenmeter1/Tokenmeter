@@ -17,6 +17,10 @@ Item {
     readonly property var bands: river && river.bands ? river.bands : []
     readonly property var times: river && river.times ? river.times : []
     readonly property bool empty: bands.length === 0 || times.length < 2
+    Accessible.role: Accessible.Chart
+    Accessible.name: empty ? "Token river. No data yet."
+        : "Token river: tokens written a second above the line and tokens read below it, for " + bands.length + (bands.length === 1 ? " model: " : " models: ")
+          + bands.map(function (band) { return band.name || band.model || band.id || "" }).filter(function (name) { return name !== "" }).join(", ") + "."
     implicitHeight: 230 + (legend.visible ? Math.max(0, legend.height - 14) : 0)
 
     // The river last painted, and when, for the quiet-time limit.

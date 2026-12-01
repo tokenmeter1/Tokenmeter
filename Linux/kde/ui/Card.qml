@@ -7,6 +7,10 @@ Rectangle {
     default property alias content: inner.data
     property int padding: 20
     property color accent: "transparent"
+    // What the card is, for a screen reader; a card without a name is only a frame to it.
+    property string name: ""
+    Accessible.role: name !== "" ? Accessible.Grouping : Accessible.NoRole
+    Accessible.name: name
 
     implicitHeight: inner.childrenRect.height + padding * 2
     radius: 14

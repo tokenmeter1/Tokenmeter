@@ -238,7 +238,7 @@ Flickable {
             Column {
                 width: parent.width; spacing: 12
                 Label { text: page.range === "today" ? "Tokens by Hour" : "Tokens by Day"; font.bold: true }
-                BarChart { width: parent.width; bars: Usage.bars(page.history, page.range) }
+                BarChart { about: page.range === "today" ? "Tokens by hour" : "Tokens by day"; width: parent.width; bars: Usage.bars(page.history, page.range) }
             }
         }
 

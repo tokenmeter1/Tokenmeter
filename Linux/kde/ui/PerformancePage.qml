@@ -212,6 +212,7 @@ Flickable {
                     width: parent.width; spacing: 12
                     Label { text: "Writing Speed by Day (tok/s)"; font.bold: true }
                     LineChart {
+                        about: "Writing speed by day, in tokens a second"
                         width: parent.width; height: 210
                         days: true; placeholder: "No timed requests yet"
                         // A line per model, in the order the service lists them.
@@ -236,6 +237,7 @@ Flickable {
                     width: parent.width; spacing: 12
                     Label { text: "Writing Speed by Prompt Length (tok/s)"; font.bold: true }
                     BarChart {
+                        about: "Writing speed by prompt length, in tokens a second"
                         id: lengths
                         width: parent.width; height: 210
                         plain: true; unit: " tok/s"; barWidth: 64

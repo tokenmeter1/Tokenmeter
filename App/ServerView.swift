@@ -1,43 +1,7 @@
 import Charts
 import SwiftUI
 
-/// The sidebar's Servers section: this Mac first, then every machine added under Other Machines, each with a dot
-/// that says whether it answers.
-struct ServersSection: View {
-    @ObservedObject var fleet = FleetStore.shared
-
-    var body: some View {
-        Section("Servers") {
-            // The tag must stay the outermost modifier, or the row can't be selected (see MainWindow.row).
-            ServerRow(title: "This Mac", online: true, help: StatusReport.machineName)
-                .tag(SidebarItem.server("here"))
-            ForEach(fleet.peers) { peer in
-                ServerRow(title: peer.report?.host ?? peer.address, online: peer.isOnline,
-                          help: peer.address + (peer.isOnline ? "" : " · not answering"))
-                    .tag(SidebarItem.server(peer.address))
-            }
-        }
-    }
-}
-
-private struct ServerRow: View {
-    let title: String
-    let online: Bool
-    let help: String
-
-    var body: some View {
-        HStack(spacing: 2) {
-            Label(title, systemImage: "server.rack").lineLimit(1).truncationMode(.tail)
-            Spacer(minLength: 4)
-            Circle().fill(online ? Tone.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                .accessibilityLabel(online ? "Online" : "Not answering")
-        }
-        .contentShape(Rectangle())
-        .help(help)
-    }
-}
-
-/// One machine of the Servers section: this Mac, or another machine's Tokenmeter as it reports itself. Power,
+/// One machine of the sidebar's Machines section (MachinesSection in App/EngineConfig.swift): this Mac, or another machine's Tokenmeter as it reports itself. Power,
 /// processor, graphics, memory, thermals, disk and network, with charts over the Monitor's spans, the inference
 /// servers running on it, and what the machine is.
 struct ServerView: View {
@@ -284,6 +248,8 @@ private struct MachineChart: View {
         .chartLegend(lines.count > 1 ? .visible : .hidden)
         .frame(height: 130)
         .overlay { if points.isEmpty { Text(span.waiting).font(.sized(.caption)).foregroundStyle(.secondary) } }
+        .said(lines.map(\.name).joined(separator: " and ") + " over time",
+              Said.lines(lines.map { line in (name: line.name, values: samples.compactMap { line.value($0) }.filter(\.isFinite)) }, unit: unit))
     }
 }
 

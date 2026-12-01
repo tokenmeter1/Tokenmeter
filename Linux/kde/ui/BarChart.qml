@@ -14,6 +14,17 @@ Item {
     property real barWidth: 28
     function shown(value) { return plain ? (value >= 100 ? value.toFixed(0) : value.toFixed(1)) : Format.compactTokens(value) }
     implicitHeight: 190
+    // What the bars show ("Tokens by day"), said before their summary to a screen reader.
+    property string about: ""
+    Accessible.role: Accessible.Chart
+    Accessible.name: {
+        var said = about !== "" ? about + ". " : "Chart. "
+        if (bars.length === 0) return said + "No data yet."
+        var top = bars[0], last = bars[bars.length - 1], sum = 0
+        for (var i = 0; i < bars.length; i++) { sum += bars[i].value; if (bars[i].value > top.value) top = bars[i] }
+        return said + bars.length + " bars, " + shown(sum) + unit + " in all. Highest: " + top.label + ", " + shown(top.value) + unit
+            + ". Latest: " + last.label + ", " + shown(last.value) + unit + "."
+    }
     readonly property real peak: Math.max(1, Math.max.apply(null, bars.map(function (b) { return b.value })))
     readonly property real gutter: 44
     readonly property real slot: bars.length > 0 ? (width - gutter) / bars.length : 0

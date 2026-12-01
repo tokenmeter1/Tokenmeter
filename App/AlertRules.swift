@@ -50,7 +50,7 @@ struct AlertRules {
         var serverDown = false
         var memoryPressure = false
         var swapGrowth = false
-        /// The Servers section's machines: one runs hot or is throttled, its disk is nearly full, or another
+        /// The Machines section's machines: one runs hot or is throttled, its disk is nearly full, or another
         /// machine stops answering.
         var tooHot = false
         var diskFull = false
@@ -58,7 +58,7 @@ struct AlertRules {
         var any: Bool { serverDown || memoryPressure || swapGrowth || tooHot || diskFull || machineOffline }
     }
 
-    /// A machine of the Servers section as the alerts see it.
+    /// A machine of the Machines section as the alerts see it.
     struct Machine {
         /// "here" or the address it was added by, and the name to say.
         var id: String
@@ -186,7 +186,7 @@ struct AlertRules {
         return alerts
     }
 
-    /// The Servers section's alerts: a machine too hot or throttled, a disk nearly full, another machine that
+    /// The Machines section's alerts: a machine too hot or throttled, a disk nearly full, another machine that
     /// has stopped answering. Each is said once and again only after it has eased.
     mutating func check(machines: [Machine], options: Options) -> [MonitorAlert] {
         var alerts: [MonitorAlert] = []

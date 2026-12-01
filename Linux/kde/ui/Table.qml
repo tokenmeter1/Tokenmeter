@@ -11,6 +11,17 @@ Column {
     property var rows: []
     property int gap: 14
     spacing: 7
+    // To a screen reader: a table, and each row said as "heading: cell" pairs.
+    Accessible.role: Accessible.Table
+    Accessible.name: columns.map(function (column) { return column.title }).filter(function (title) { return title !== "" }).join(", ")
+    function saidRow(cells) {
+        var said = []
+        for (var i = 0; i < columns.length && i < cells.length; i++) {
+            var cell = cells[i], text = cell !== null && typeof cell === "object" ? cell.text : String(cell)
+            if (text !== "") said.push(columns[i].title !== "" ? columns[i].title + ": " + text : text)
+        }
+        return said.join(", ")
+    }
 
     readonly property real weights: {
         var sum = 0
@@ -38,6 +49,8 @@ Column {
             id: line
             spacing: table.gap
             property var cells: modelData
+            Accessible.role: Accessible.Row
+            Accessible.name: table.saidRow(cells)
             Repeater {
                 model: table.columns
                 Label {
