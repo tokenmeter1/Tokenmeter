@@ -4,6 +4,18 @@ Tokenmeter's **service** runs on Windows 10 and 11. There is no Tokenmeter windo
 
 > This is new and has been compiled on very few machines. The service was written on Linux, where the parts that read Windows' own commands are tested, but the calls into Windows itself can only be checked by building on Windows. If the build fails, [open an issue](https://github.com/tokenmeter1/Tokenmeter/issues) with the file `Windows\build.ps1` writes.
 
+## Install it from a release
+
+From 0.9.15 a release can carry `Tokenmeter-<version>-windows-x64.msi`. Open it, or run `msiexec /i Tokenmeter-<version>-windows-x64.msi`. It installs for your account only and asks for no administrator rights: the service, Swift's runtime libraries and Microsoft's C++ runtime go to `%LOCALAPPDATA%\Tokenmeter`, and it starts the service and makes it start when you log in, just as `Windows\install.ps1` does (below). Nothing else needs to be installed on the PC.
+
+- `msiexec /i Tokenmeter-<version>-windows-x64.msi LOCALONLY=1` keeps the service to the PC (as `-LocalOnly` does). Give it again with each new version, or the new one lets other machines read it again.
+- A newer MSI installs over the old one, and over a service that `install.ps1` installed.
+- Uninstall it from **Settings > Apps** (it is listed as **Tokenmeter Service**). The usage history is kept.
+- The MSI isn't signed, so Windows SmartScreen may warn the first time: choose **More info**, then **Run anyway**.
+- When something goes wrong, `msiexec /i Tokenmeter-<version>-windows-x64.msi /l*v install.log` writes what happened to `install.log`.
+
+Then [add it to your mesh](#3-add-it-to-your-mesh).
+
 ## 1. Build it
 
 You need the [Swift toolchain for Windows](https://www.swift.org/install/windows) (`winget install --id Swift.Toolchain -e`, which brings Visual Studio's build tools and the Windows SDK) and Git. In a new terminal:
@@ -28,7 +40,22 @@ This copies the service to `%LOCALAPPDATA%\Tokenmeter`, starts it, and makes it 
 - `-Uninstall` removes the service and keeps the usage history.
 - Check it with `%LOCALAPPDATA%\Tokenmeter\tokenmeter.exe status`.
 
-The PC that built the service has Swift's own libraries. To run it on another PC, install the Swift toolchain there too, or copy the Swift runtime's DLLs beside `tokenmeter.exe`.
+The PC that built the service has Swift's own libraries. To run it on another PC, install the MSI there (next section), or install the Swift toolchain there too, or copy the Swift runtime's DLLs beside `tokenmeter.exe`.
+
+## Make the MSI (for a release)
+
+`Windows\build.ps1 -Msi` builds the service and packs it as `dist\Tokenmeter-<version>-windows-x64.msi` (`-arm64` on an Arm PC); `Windows\package.ps1` packs a service that is already built. The version is the one the service reports (`App\StatusJSON.swift`), or give another with `Windows\package.ps1 -Version 0.9.15`. It needs WiX Toolset 5, a .NET tool, installed once:
+
+```powershell
+winget install Microsoft.DotNet.SDK.8
+dotnet tool install --global wix --version 5.0.2
+```
+
+The script adds WiX's Util extension itself the first time. The MSI holds `tokenmeter.exe`, any DLLs the build left beside it, every DLL of the Swift runtime the build used (the folder of `swiftCore.dll` in `PATH`) and Microsoft's C++ runtime from the Visual Studio build tools that Swift installed. What it installs and runs is in `Windows\Tokenmeter.wxs`; the start at login is `install.ps1 -Msi`, installed beside the service.
+
+Copy the MSI into the `dist` folder on the machine you release from, and `scripts/release.sh dist` uploads it with the other packages ([Releases](Development.md#releases)).
+
+Signing is optional. With a code-signing certificate, sign the MSI before it is uploaded (`signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f cert.pfx /p <password> Tokenmeter-<version>-windows-x64.msi`), and SmartScreen stops warning once the certificate has a reputation.
 
 ## 3. Add it to your mesh
 
@@ -45,4 +72,4 @@ On your Mac or Linux desktop the PC shows up on the **Mesh** page by itself when
 | Processes and ports | Which program listens on which port and how much memory it uses, from `tasklist` and `netstat`. |
 | Engine Proxy, MCP Proxy, agents' reports, the mesh, alerts | As on Linux. |
 
-Not read yet on Windows: AMD and Intel graphics cards, load of each core, temperatures other than the NVIDIA cards', traffic of disks and network cards, the processor's own watts, and how much of the processor each program uses. A Windows PC can't yet be updated or installed from another machine of the mesh: run `Windows\build.ps1` and `Windows\install.ps1` again for a new version.
+Not read yet on Windows: AMD and Intel graphics cards, load of each core, temperatures other than the NVIDIA cards', traffic of disks and network cards, the processor's own watts, and how much of the processor each program uses. A Windows PC can't yet be updated or installed from another machine of the mesh: install the new version's MSI, or run `Windows\build.ps1` and `Windows\install.ps1` again.
