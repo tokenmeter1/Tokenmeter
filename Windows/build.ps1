@@ -60,7 +60,14 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
         }
     }
 }
-if ($seen.Count -eq 0) { $lines | Select-Object -Last 60 | ForEach-Object { $found.Add($_) } }
+# No error that names a line of a Swift file: the compiler itself may have stopped (a crash prints a stack dump and
+# no "error:" line), or the build system only said that a step failed. Then the end of the log is what tells.
+$located = @($lines | Where-Object { $_ -match "\.swift:\d+(:\d+)?: error:" }).Count
+if ($located -eq 0) {
+    $found.Add("")
+    $found.Add("No error names a line of a Swift file. The last 150 lines of the build:")
+    $lines | Select-Object -Last 150 | ForEach-Object { $found.Add($_) }
+}
 $found | Set-Content -Path $errors -Encoding UTF8
 
 Write-Host ""
