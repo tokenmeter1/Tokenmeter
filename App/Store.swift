@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case welcome, home, insights, usage, performance, sessions, lab, room, gizmo, agents, mesh, settings
+    case welcome, home, insights, usage, performance, sessions, lab, room, gizmo, setup, agents, mesh, settings
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -15,6 +15,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .lab: return "Tuning Lab"
         case .gizmo: return "Gizmo"
         case .room: return "Machine Room"
+        case .setup: return "Setup"
         case .agents: return "Agents"
         case .mesh: return "Mesh"
         case .settings: return "Settings"
@@ -31,15 +32,16 @@ enum Page: String, CaseIterable, Identifiable {
         case .lab: return "flask"
         case .gizmo: return "star.circle"
         case .room: return "shippingbox"
+        case .setup: return "arrow.triangle.branch"
         case .agents: return "terminal"
         case .mesh: return "point.3.connected.trianglepath.dotted"
         case .settings: return "gearshape"
         }
     }
     /// The sidebar group; nil for the pages at the top.
-    var section: String? { self == .settings || self == .agents || self == .mesh ? "App" : nil }
-    /// The pages ⌘1 to ⌘9 open, in the sidebar's order (Welcome, Agents and Mesh have no number).
-    static var numbered: [Page] { allCases.filter { $0 != .welcome && $0 != .agents && $0 != .mesh } }
+    var section: String? { self == .settings || self == .agents || self == .mesh || self == .setup ? "App" : nil }
+    /// The pages ⌘1 to ⌘9 open, in the sidebar's order (Welcome, Setup, Agents and Mesh have no number).
+    static var numbered: [Page] { allCases.filter { $0 != .welcome && $0 != .setup && $0 != .agents && $0 != .mesh } }
     static let sections = ["App"]
 }
 
@@ -88,6 +90,10 @@ final class AppStore: ObservableObject {
     @Published var setupRevision = 0
     /// Whether Welcome's row is in the sidebar: until it is closed or all its steps are done.
     @Published var welcomeShown = false
+    /// Things to improve on the Setup page, for the dot by its row.
+    @Published var setupImprove = 0
+    /// Bumped by Replay the Tour (and the command palette's "tour"): Welcome shows the tour from its first step.
+    @Published var tourAsked = 0
     @Published var notice = ""
     @Published var errorMessage: String?
     private var booted = false

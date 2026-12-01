@@ -87,6 +87,7 @@ enum Tests {
         footprint()
         agentConnect()
         setupChecklist()
+        setupMap()
         commandPalette()
         settingsIndex()
         serviceMirror()

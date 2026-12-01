@@ -85,6 +85,10 @@ Canvas {
             box(1.5, 2.5, 13, 11, 2)
             line([4.5, 6, 6.8, 8, 4.5, 10]); line([8.5, 10.5, 11.5, 10.5])
             break
+        case "setup":            // an agent box, a proxy and a server joined by a line
+            box(1, 5.5, 4, 5, 1); box(6, 5.5, 4, 5, 1); box(11, 5.5, 4, 5, 1)
+            line([5, 8, 6, 8]); line([10, 8, 11, 8])
+            break
         case "welcome":          // a flag on its pole
             line([3.5, 14.5, 3.5, 1.8])
             c.beginPath(); c.moveTo(3.5, 2.5); c.lineTo(12.5, 2.5); c.lineTo(10.3, 5.8); c.lineTo(12.5, 9); c.lineTo(3.5, 9); c.stroke()

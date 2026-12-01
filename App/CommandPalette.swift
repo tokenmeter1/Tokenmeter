@@ -46,6 +46,8 @@ enum CommandPalette {
         /// - "gizmo-presence:<level>": how often Gizmo speaks up on the pages (chatty, helpful, quiet, off);
         /// - "figure:<id>": a figure of App/GizmoGlossary.swift, its page opened with Gizmo pointing at it and saying what it is;
         /// - "gizmo-explain": Explain mode on the page showing (Gizmo explains whatever the pointer is on);
+        /// - "setup-fix:<fix>": a button of the Setup page or of Welcome's tour (App/SetupMap.swift, `SetupMap.fix`);
+        /// - "tour": Welcome, on the first step of Gizmo's tour;
         /// - "connect-agent", "add-engine", "watch-live" (Performance with Watch live on), "login" (start at login), "setup:show" (Welcome).
         let action: String
     }
@@ -67,6 +69,7 @@ enum CommandPalette {
         ]
         if platform == .linux { pages.append(Page(id: "engines", title: "Engines", keywords: "saved servers ports add", key: nil)) }
         pages.append(Page(id: "agents", title: "Agents", keywords: "coding agents reporters claude codex hooks docker vm", key: nil))
+        pages.append(Page(id: "setup", title: "Setup", keywords: "how agents reach models tools engine proxy mcp proxy reporter ports lines improve tour", key: nil))
         pages.append(Page(id: "mesh", title: "Mesh", keywords: "other machines add machine join allow wants to join found network fleet share usage history ignore", key: nil))
         return pages
     }
@@ -124,6 +127,8 @@ enum CommandPalette {
                  keywords: "waterfall stream streaming tokens pieces live proxy", tone: "violet", action: "watch-live"),
             Item(id: "setup", group: .actions, title: "Show Welcome", detail: "what Tokenmeter is for, and getting set up",
                  keywords: "welcome getting set up setup checklist start onboarding", tone: "violet", action: "setup:show"),
+            Item(id: "tour", group: .actions, title: "Take Gizmo's Tour", detail: "the reporter, the Engine Proxy and the MCP Proxy, and why",
+                 keywords: "tour walkthrough how it works ports proxy reporter mcp privacy", tone: "violet", action: "tour"),
         ]
         // How often Gizmo speaks up on the pages.
         items += GizmoPresence.allCases.map { presence in

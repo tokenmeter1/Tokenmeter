@@ -310,6 +310,8 @@ extension MCPProxyStore {
         let file: String
         let name: String, kind: String, shown: String
         let proxied: Bool
+        /// For a server whose URL goes through an MCP Proxy, the proxy's port.
+        var proxyPort: Int?
         /// "Time Through the MCP Proxy" or "Undo".
         let action: String
     }
@@ -322,7 +324,8 @@ extension MCPProxyStore {
             guard let text = try? Data(contentsOf: home.appendingPathComponent(source.path)), text.count < 20_000_000 else { continue }
             for entry in MCPRewire.entries(text, keys: source.keys, ports: ports) {
                 found.append(Wired(agent: source.agent, title: source.title, file: "~/" + source.path, name: entry.name, kind: entry.kind,
-                                   shown: entry.shown, proxied: entry.proxied, action: entry.proxied ? "Undo" : "Time Through the MCP Proxy"))
+                                   shown: entry.shown, proxied: entry.proxied, proxyPort: entry.proxyPort,
+                                   action: entry.proxied ? "Undo" : "Time Through the MCP Proxy"))
             }
         }
         return found

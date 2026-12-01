@@ -11,6 +11,12 @@ struct WelcomePage: View {
     @ObservedObject private var store = AppStore.shared
     @ObservedObject private var gizmo = GizmoStore.shared
     @State private var answer: SetupChecklist.Answer?
+    /// Gizmo's tour (App/SetupPage.swift), from the Setup page's answer. Skipped or finished ("skipped",
+    /// "done"), it stays away until Replay the Tour asks for it again.
+    @State private var map: SetupAnswer?
+    @State private var tourStep = 0
+    @AppStorage("welcomeTour") private var tourState = ""
+    private var touring: Bool { map?.tour != nil && tourState.isEmpty }
 
     /// Welcome as it stands now: the service's answer, or the app's own working out while it doesn't answer.
     @MainActor static func read() async -> SetupChecklist.Answer {
@@ -28,6 +34,12 @@ struct WelcomePage: View {
                     Text("Welcome to Tokenmeter").font(.system(size: TextLook.pt(28), weight: .bold))
                     Text(answer?.headline ?? SetupChecklist.headline).font(.system(size: TextLook.pt(15))).foregroundStyle(RoomColors.blue)
                     Text(answer?.intro ?? SetupChecklist.intro(.mac)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if touring, let tour = map?.tour {
+                    SetupTourCard(tour: tour, step: $tourStep, skip: { tourState = "skipped" }, finish: {
+                        tourState = "done"
+                        store.page = .setup
+                    })
                 }
                 HStack(alignment: .top, spacing: 22) {
                     idea("1", "A service on each machine", "On every inference server and wherever coding agents run. It needs no window and no desktop.")
@@ -63,15 +75,20 @@ struct WelcomePage: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 28)
-            .frame(maxWidth: 820, alignment: .leading)
+            .frame(maxWidth: touring ? 1180 : 820, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         // Read again every few seconds, since the steps are about files and settings that change elsewhere
         // (a reporter installed, a machine found).
+        .onChange(of: store.tourAsked) { _, _ in
+            tourState = ""
+            tourStep = 0
+        }
         .task(id: store.setupRevision) {
             while !Task.isCancelled {
                 let now = await Self.read()
                 answer = now
+                map = await SetupLink.read(machine: "here")
                 store.welcomeShown = now.shown
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
             }

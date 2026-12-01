@@ -93,6 +93,7 @@ struct MainWindow: View {
                         case .lab: LabView()
                         case .gizmo: GizmoView()
                         case .room: MachineRoomView()
+                        case .setup: SetupPage()
                         case .agents: AgentsPage()
                         case .mesh: MeshPage()
                         case .settings: SettingsPage()
@@ -117,6 +118,13 @@ struct MainWindow: View {
             }
         }
         .frame(minWidth: 1000, minHeight: 680)
+        // The Setup row's dot: how many things could be better, read every 30 seconds.
+        .task(id: store.setupRevision) {
+            while !Task.isCancelled {
+                store.setupImprove = await SetupLink.read(machine: "here").improve
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+            }
+        }
         // ⌘K: find any model, machine, page, setting or action.
         .overlay { CommandPaletteOverlay() }
         .alert("Tokenmeter", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
@@ -127,9 +135,16 @@ struct MainWindow: View {
     /// The tag must be the outermost modifier: a list matches rows to its selection by it, and a modifier
     /// applied after it (such as a badge) hides it, which leaves every row unclickable.
     private func row(_ page: Page) -> some View {
-        Label(page.title, systemImage: page.symbol)
-            .opacity(drill.active && !DrillMode.pages.contains(page) ? 0.35 : 1)
-            .tag(SidebarItem.page(page))
+        HStack {
+            Label(page.title, systemImage: page.symbol)
+            // Something on the Setup page could be better: an agent without a reporter, a line no proxy is on.
+            if page == .setup && store.setupImprove > 0 {
+                Spacer(minLength: 4)
+                Circle().fill(RoomColors.amber).frame(width: 8, height: 8).help("\(store.setupImprove) to improve")
+            }
+        }
+        .opacity(drill.active && !DrillMode.pages.contains(page) ? 0.35 : 1)
+        .tag(SidebarItem.page(page))
     }
 
     /// "Tokenmeter 0.8.53", or, when an update through the mesh replaced the service but not this app, both

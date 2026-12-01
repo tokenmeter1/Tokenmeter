@@ -56,6 +56,13 @@ ApplicationWindow {
     // while it is, so a new install starts there; once closed or done, the window opens on the Monitor.
     property bool welcome: false
     property bool welcomeAsked: false
+    // Things to improve on the Setup page, for the dot by its row; bumped after a fix so the pages read again.
+    property int setupImprove: 0
+    property int setupRevision: 0
+    property int tourAsked: 0
+    function askSetup() { backend.get("/setup/map", function (got) { if (got) window.setupImprove = got.improve }) }
+    onSetupRevisionChanged: askSetup()
+    Timer { interval: 30000; repeat: true; triggeredOnStart: true; running: window.shown && backend.running; onTriggered: window.askSetup() }
     function askWelcome() {
         service.get("/setup", function (answer) {
             // With sample answers (screenshots, tests) the row shows only on the page itself.
@@ -224,6 +231,18 @@ ApplicationWindow {
             gizmoDock.showFigure(rest)
             break
         case "gizmo-explain": gizmoDock.explain(true); break
+        case "setup-fix":
+            // A button of the Setup page or of Welcome's tour: a proxy made, an MCP server routed through one.
+            backend.send("POST", "/setup/fix", { fix: rest }, function (error) {
+                toast.say(error ? error : rest.indexOf("engine|") === 0 ? "Engine Proxy made. Point the agent at its port." : "Routed through the MCP Proxy. Restart the agent to use it.")
+                window.setupRevision++
+            })
+            break
+        case "tour":
+            // Welcome's tour from its first step, even with Welcome closed.
+            window.tourAsked++
+            current = "welcome"
+            break
         case "setup":
             backend.send("POST", "/setup", { shown: true }, function () { window.welcome = true; if (welcomeSlot.item) welcomeSlot.item.load() })
             current = "welcome"
@@ -449,6 +468,18 @@ ApplicationWindow {
                     text: "APP"; font.pixelSize: Look.px(10); font.weight: Font.Bold; font.letterSpacing: 0.9; color: window.room.muted
                     Layout.leftMargin: 16; Layout.topMargin: 16; Layout.bottomMargin: 4
                 }
+                SidebarRow {
+                    Layout.fillWidth: true; page: "setup"; glyph: "setup"; text: "Setup"
+                    rightPadding: 34
+                    // Something on the Setup page could be better: an agent without a reporter, a line no proxy is on.
+                    Rectangle {
+                        objectName: "setupDot"
+                        visible: window.setupImprove > 0
+                        anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
+                        width: 8; height: 8; radius: 4
+                        color: Format.tones(palette.window).amber
+                    }
+                }
                 SidebarRow { Layout.fillWidth: true; page: "engines"; glyph: "engines"; text: "Engines" }
                 SidebarRow { Layout.fillWidth: true; page: "agents"; glyph: "agents"; text: "Agents" }
                 SidebarRow {
@@ -566,7 +597,7 @@ ApplicationWindow {
             anchors { left: parent.left; right: parent.right; top: gizmoLine.bottom; bottom: parent.bottom }
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
-            currentIndex: window.current === "welcome" ? 15 : window.current === "mesh" ? 14 : window.current === "agents" ? 13 : window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            currentIndex: window.current === "setup" ? 16 : window.current === "welcome" ? 15 : window.current === "mesh" ? 14 : window.current === "agents" ? 13 : window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             // Each page is built the first time it is opened (LazyPage), so the window opens with one page, not thirteen.
             LazyPage {
                 id: monitorSlot
@@ -663,9 +694,18 @@ ApplicationWindow {
                 sourceComponent: WelcomePage {
                     backend: window.service; active: welcomeSlot.current && window.shown
                     control: window.control
+                    tourAsked: window.tourAsked
                     onActionRequested: function (action) { window.perform(action) }
                     onAnswerChanged: if (answer && backend.mock === "") window.welcome = answer.shown === true
                     onClosed: window.current = "monitor"
+                }
+            }
+            LazyPage {
+                id: setupSlot
+                sourceComponent: SetupPage {
+                    backend: window.service; active: setupSlot.current && window.shown; revision: window.setupRevision
+                    onActionRequested: function (action) { window.perform(action) }
+                    onTourRequested: window.perform("tour")
                 }
             }
         }

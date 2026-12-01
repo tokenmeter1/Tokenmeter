@@ -64,6 +64,18 @@ extension AppStore {
             setupRevision += 1
         case "drill":
             DrillMode.shared.start(rest)
+        case "setup-fix":
+            Task { @MainActor in
+                if let problem = await SetupLink.fix(rest) {
+                    errorMessage = problem
+                } else {
+                    notice = rest.hasPrefix("engine|") ? "Engine Proxy made. Point the agent at its port." : "Routed through the MCP Proxy. Restart the agent to use it."
+                }
+                setupRevision += 1
+            }
+        case "tour":
+            tourAsked += 1
+            page = .welcome
         case "setup":
             SetupChecklist.show(true)
             welcomeShown = true

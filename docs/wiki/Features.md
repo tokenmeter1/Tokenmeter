@@ -34,6 +34,28 @@ Under that are the five things that make it useful, each ticking itself off once
 
 Each open step has a button that goes there, the next one lit, and Gizmo says what to do next. **Close Welcome** takes its row out of the sidebar, and it leaves by itself once all five are done; from then on the window opens on the Monitor. Settings › General › **Show Welcome** brings it back, as does Show Welcome in the command palette. (Before 0.7.12 the checklist was a card at the top of the Monitor.)
 
+### Gizmo's tour
+
+![Gizmo's tour, step 3](../images/linux-welcome-tour.png)
+
+Since 0.9.5 Welcome opens with Gizmo's tour: a picture he builds in three steps, each saying **why it is done this way**, the **ports in and out**, and **what Tokenmeter keeps and never keeps**. Tokenmeter takes the numbers and the names, never what is said.
+
+1. **Agent reporter.** A hook inside the coding agent writes events (model, tokens, tools and their times) to `~/.tokenmeter/reports/<agent>.jsonl`: a file, no port. An agent in Docker or a VM sends them to the service's port (7733). Never kept: prompts, replies, tool arguments and output.
+2. **Engine Proxy.** The agent calls the proxy, one port up from the server's (127.0.0.1:8081 for a llama.cpp on 8080, 11435 for Ollama), which passes each request and its reply on unchanged and reads only the usage numbers and timings off the reply. Closed to Docker and VMs until you open it.
+3. **MCP Proxy.** An MCP server gets its own proxy on a port from 9100 to 9199 (a local command gets `tokenmeter mcp-wrap`, no port). It notes each tool call's name, wait, size and whether it failed, never its arguments or results, so a slow tool isn't taken for a slow model.
+
+The ports shown are this machine's: its server's, the proxy that is there or the one that would be made. Each step's button does it here (Install the Reporter, Make the Engine Proxy, Route *server* Through the MCP Proxy) and a step already done ticks itself off. **Show Me My Setup** at the end opens the [Setup page](#setup). **Skip the Tour** puts it away; Replay the Tour on the Setup page, or Take Gizmo's Tour in the command palette, brings it back.
+
+## Setup
+
+![Setup](../images/linux-setup.png)
+
+**Setup** (in the sidebar's App section) draws how the coding agents of this machine reach their models and their tools, as Tokenmeter sees it now: each agent with its reporter (a dotted line to the service when it reports), each model server it called today with the Engine Proxy in the middle or not, and each MCP server in its settings with the MCP Proxy in the middle or not. Apps that only an Engine Proxy named get a row too. A line Tokenmeter isn't on is drawn in amber round the proxy that would be there, with the port it would take.
+
+The cards under it say what to improve first, each with its button: install a reporter, **Make the Engine Proxy** (on the next free port after the server's; then point the agent at it, and the card offers its address to copy), **Route Through the MCP Proxy** (changes the agent's settings file, with Undo on the Agents page). An amber dot on the Setup row says something could be better. The picture is read again every 5 seconds while the page is open, so a change shows by itself. Nothing is sent to test a line: only what already passes by is read.
+
+With more than one machine in the [mesh](Mesh.md), the picker shows another member's setup, read through the mesh; its buttons are left off, since they would change this machine. `GET /setup/map[?machine=<id>]` answers the same, and `POST /setup/fix` does a button.
+
 ## Monitor
 
 ![Monitor](../images/mac-monitor.png)
