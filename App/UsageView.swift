@@ -107,7 +107,7 @@ struct UsageView: View {
             if engine == nil {
                 MachinePicker(selection: $machine)
                 ShareButton(kind: "usage", params: ["range": range.rawValue, "machine": machine])
-                ShareButton(kind: "week", title: "Week in Review", params: ["machine": machine])
+                ShareButton(kind: "week", params: ["machine": machine], title: "Week in Review")
                 if hasBattery { ShareButton(kind: "battery", title: "Share On Battery") }
             }
         }
