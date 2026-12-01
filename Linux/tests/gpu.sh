@@ -10,7 +10,8 @@ tokenmeter=$(realpath "${1:-.build/release/tokenmeter}")
 work=$(mktemp -d)
 service=
 ticker=
-trap '[ -n "$service" ] && kill $service 2>/dev/null; [ -n "$ticker" ] && kill $ticker 2>/dev/null; wait 2>/dev/null; rm -rf "$work"' EXIT
+# Each kill ends in `|| true`: under `set -e` a kill of something already gone would end the script as failed.
+trap '[ -n "$service" ] && kill $service 2>/dev/null || true; [ -n "$ticker" ] && kill $ticker 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$work"' EXIT
 fail() { echo "FAILED: $1" >&2; exit 1; }
 GB=1073741824
 
