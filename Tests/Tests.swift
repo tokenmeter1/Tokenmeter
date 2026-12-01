@@ -70,6 +70,9 @@ enum Tests {
         sharedRange()
         database()
         storage()
+        #if os(Linux)
+        answerWire()
+        #endif
         historyMove()
         databaseNewer()
         historyReach()

@@ -34,11 +34,26 @@ Flickable {
             if (page.serverId === asked && page.span === spanAsked) page.report = answer
         })
     }
+    // While the page shows, its answer comes with the feed: in the one request that brings everything read again
+    // and again, when the service has taken a new sample. (Before 0.9.4 the page asked by itself every two
+    // seconds.) A service from before the feed is asked on the timer, as it was.
+    readonly property string path: "/server?id=" + encodeURIComponent(serverId) + "&span=" + span
+    readonly property bool fed: active && backend.feeding
+    function follow() {
+        if (!fed) { backend.unwatch("server"); return }
+        var asked = serverId, spanAsked = span
+        backend.watch("server", path, function (answer) {
+            if (page.serverId === asked && page.span === spanAsked) page.report = answer
+        })
+    }
+    onFedChanged: follow()
+    onPathChanged: follow()
     onServerIdChanged: { report = null; load() }
     onSpanChanged: load()
     onActiveChanged: if (active) load()
-    Component.onCompleted: load()
-    Timer { interval: 2000; running: page.active; repeat: true; onTriggered: page.load() }
+    Component.onCompleted: { load(); follow() }
+    Component.onDestruction: backend.unwatch("server")
+    Timer { interval: 2000; running: page.active && !page.backend.feeding; repeat: true; onTriggered: page.load() }
 
     readonly property var stats: report && report.stats ? report.stats : null
     readonly property bool live: report !== null && report.online === true && stats !== null

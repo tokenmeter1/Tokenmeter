@@ -65,6 +65,10 @@ enum WebRoutes {
     static func file(_ data: Data, type: String) -> LocalResponse {
         var response = LocalResponse(code: 200, type: type, body: data)
         response.headers.merge(headers) { _, new in new }
+        // The browser keeps the file and asks whether it is still the one: an answer of a line, until the
+        // version changes (`AnswerWire.finish`).
+        response.headers["ETag"] = AnswerWire.tag(data)
+        response.cache = "no-cache"
         return response
     }
 }
