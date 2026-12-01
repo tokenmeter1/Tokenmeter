@@ -25,10 +25,18 @@ Flickable {
     readonly property var room: Format.room
     property var answer: null
     readonly property var steps: answer ? answer.steps : []
+    // Gizmo's tour (SetupTourCard.qml), from `GET /setup/map`. Skipped or finished, it stays away until Replay the
+    // Tour on the Setup page asks for it again (`tourAsked`, bumped by the window).
+    property var map: null
+    property int tourAsked: 0
+    readonly property var tourKept: backend && backend.mock === "" ? backend.keptSettings("Welcome", "tour") : null
+    readonly property bool touring: map !== null && !!map.tour && (!tourKept || tourKept.tour === "")
+    onTourAskedChanged: { if (tourKept) tourKept.tour = ""; tourCard.step = 0; loadMap() }
+    function loadMap() { backend.get("/setup/map", function (got) { if (got) page.map = got }) }
 
     // The window knows from systemd itself whether the service starts at login; the service reads the files.
     function query() { return control && control.method !== "" ? "?login=" + (control.startsAtLogin ? 1 : 0) : "" }
-    function load() { backend.get("/setup" + query(), function (got) { page.answer = got }) }
+    function load() { backend.get("/setup" + query(), function (got) { page.answer = got }); loadMap() }
     function show(on, done) {
         backend.send("POST", "/setup" + query(), { shown: on }, function (error, got) {
             if (got) page.answer = got
@@ -44,7 +52,7 @@ Flickable {
     contentHeight: column.height + 48
     clip: true
     ScrollBar.vertical: ScrollBar {}
-    readonly property real columnWidth: Math.min(820, width - 48)
+    readonly property real columnWidth: Math.min(touring ? 1180 : 820, width - 48)
 
     // One of the three things said at the top: a number in a ring, a title and a line under it.
     component Idea: Item {
@@ -95,6 +103,20 @@ Flickable {
                 Layout.fillWidth: true; wrapMode: Text.Wrap
                 text: page.answer ? page.answer.intro : ""
                 font.pixelSize: Look.px(13); color: page.room.soft; lineHeight: 1.25
+            }
+        }
+
+        SetupTourCard {
+            id: tourCard
+            objectName: "welcomeTour"
+            Layout.fillWidth: true
+            visible: page.touring
+            tour: page.map ? page.map.tour : null
+            onActionRequested: function (action) { page.actionRequested(action) }
+            onSkipped: if (page.tourKept) page.tourKept.tour = "skipped"
+            onFinished: {
+                if (page.tourKept) page.tourKept.tour = "done"
+                page.actionRequested("page:setup")
             }
         }
 

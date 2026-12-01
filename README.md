@@ -20,6 +20,11 @@ A new install opens on Welcome, which says what goes where and walks you through
 
 ![Welcome](docs/images/linux-welcome.png)
 
+Gizmo's tour on Welcome shows, in three steps, where Tokenmeter sits: a reporter in the coding agent, the Engine Proxy on the line to the model, the MCP Proxy on the line to a tool server. Each step says why, the ports in and out, and what is kept and never kept: the numbers and the names, never what is said. The **Setup** page then draws your real agents, servers and tools the same way and says what to improve.
+
+![Gizmo's tour](docs/images/linux-welcome-tour.png)
+![Setup](docs/images/linux-setup.png)
+
 ### Monitor
 
 Every server's speed, requests, memory and cache, with live charts.
