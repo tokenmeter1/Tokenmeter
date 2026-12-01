@@ -12,6 +12,10 @@
 # Signing: Android installs an update only over a build signed with the same key, so the key is kept: the one
 # Android/keystore.properties names (storeFile, storePassword, keyAlias, keyPassword), else
 # ~/.android/tokenmeter-viewer.keystore, made on the first build. Keep that file to update the app later.
+#
+# Releases: a copy is also written to dist/Tokenmeter-<version>-android.apk, beside the other packages, where
+# scripts/release.sh finds it and uploads it with them. Build a release's APK with your kept key, so phones that have
+# the app can install the new one over it.
 set -euo pipefail
 cd "$(dirname "$0")"
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
@@ -62,4 +66,6 @@ fi
 "$tools/apksigner" sign --ks "$store" --ks-pass "pass:$pass" --key-pass "pass:$keypass" --ks-key-alias "$alias" \
     --out Tokenmeter.apk "$out/aligned.apk"
 rm -f Tokenmeter.apk.idsig
-echo "Built Android/Tokenmeter.apk ($version)"
+mkdir -p ../dist
+cp Tokenmeter.apk "../dist/Tokenmeter-$version-android.apk"
+echo "Built Android/Tokenmeter.apk ($version), and dist/Tokenmeter-$version-android.apk for scripts/release.sh"

@@ -15,6 +15,7 @@
 #   Tokenmeter-<version>.dmg                                  scripts/package.sh, on a Mac
 #   Tokenmeter-<version>-linux-<arch>.tar.gz and .flatpak     scripts/package-linux.sh, scripts/package-flatpak.sh
 #   tokenmeter-service-<version>-<platform>.tar.gz + .sha256  scripts/package-service.sh (the Mac one comes with package.sh)
+#   Tokenmeter-<version>-android.apk                          Android/build.sh (signed with your kept key)
 # The service packages are what the machines of a mesh download when they update: each is checked against its
 # .sha256 first, and gets one written when it has none.
 #
@@ -54,7 +55,7 @@ while [ $# -gt 0 ]; do
     --dry-run) dry=yes; shift ;;
     --yes) yes=yes; shift ;;
     --replace) replace=yes; shift ;;
-    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) fail "unknown switch $1 (see --help)" ;;
     *)
       [ -d "$1" ] || fail "$1 is not a folder"
@@ -153,6 +154,16 @@ for arch in x86_64 aarch64; do
 done
 has "^Tokenmeter-$version-linux-x86_64\.flatpak$" || missing="$missing
   the Flatpak (Tokenmeter-$version-linux-x86_64.flatpak, from scripts/package-flatpak.sh)"
+if ! has "^Tokenmeter-$version-android\.apk$"; then
+  missing="$missing
+  the Android app (Tokenmeter-$version-android.apk, from Android/build.sh, which writes it to dist/)"
+  # An APK that only has the build's own name says nothing of its version, so it isn't taken: build again.
+  printf '%s' "$folders" | while IFS= read -r folder; do
+    if [ -f "$folder/Tokenmeter.apk" ]; then
+      echo "Note: $folder/Tokenmeter.apk isn't uploaded: its name carries no version. Android/build.sh also writes dist/Tokenmeter-<version>-android.apk."
+    fi
+  done
+fi
 
 # The commit the tag points at: the one checked out here unless another is named. Its own version should be the
 # release's, or the tag would name a commit that builds something else.

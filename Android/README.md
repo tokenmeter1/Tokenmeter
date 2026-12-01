@@ -10,8 +10,8 @@ Android's share sheet, which a web view can't do on its own.
 
 ## Install
 
-Build it (below), or take `tokenmeter-android` from a CI run's artifacts, copy `Tokenmeter.apk` to the phone and open
-it. Android asks once to allow installing apps from wherever you opened it (Files, a browser). With a cable:
+Download `Tokenmeter-<version>-android.apk` from the [latest release](https://github.com/tokenmeter1/Tokenmeter/releases/latest)
+(or build it, below, or take `tokenmeter-android` from a CI run's artifacts), copy it to the phone and open it. Android asks once to allow installing apps from wherever you opened it (Files, a browser). With a cable:
 `adb install -r Android/Tokenmeter.apk`.
 
 Then, on any machine's Mesh page, press **Add a Viewer** and scan the QR code with the phone's camera. Android offers
@@ -56,6 +56,10 @@ It needs the Android SDK with a platform (35, or `ANDROID_PLATFORM`) and build-t
 the SDK's own tools (`aapt2`, `d8`, `zipalign`, `apksigner`), with no Gradle and no libraries. With Go 1.27.4 or
 later on the PATH it also builds the built-in Tailscale (`tailnet/`, pure Go, no NDK; Go fetches `tailscale.com`
 the first time); `TAILNET=0` leaves it out. The APK is about 8 MB with it.
+
+It writes `Android/Tokenmeter.apk`, and the same file as `dist/Tokenmeter-<version>-android.apk` beside the other
+packages, where `scripts/release.sh` finds it and uploads it with the release. Build a release's APK with your kept
+key (below), so that phones with the app can install it over the one they have.
 
 Android installs an update only over a build signed with the same key. The first build makes one at
 `~/.android/tokenmeter-viewer.keystore`; keep it. To use your own, put `storeFile`, `storePassword`, `keyAlias` and
