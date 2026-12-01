@@ -69,6 +69,7 @@ enum CommandPalette {
         ]
         if platform == .linux { pages.append(Page(id: "engines", title: "Engines", keywords: "saved servers ports add", key: nil)) }
         pages.append(Page(id: "agents", title: "Agents", keywords: "coding agents reporters claude codex hooks docker vm", key: nil))
+        pages.append(Page(id: "models", title: "Models", keywords: "model files disk downloaded unused will it fit memory context ollama lm studio hugging face gguf", key: nil))
         pages.append(Page(id: "setup", title: "Setup", keywords: "how agents reach models tools engine proxy mcp proxy reporter ports lines improve tour", key: nil))
         pages.append(Page(id: "mesh", title: "Mesh", keywords: "other machines add machine join allow wants to join found network fleet share usage history ignore", key: nil))
         return pages

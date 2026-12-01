@@ -557,6 +557,7 @@ ApplicationWindow {
                         }
                         SidebarRow { Layout.fillWidth: true; page: "usage"; glyph: "usage"; text: "Usage" }
                         SidebarRow { Layout.fillWidth: true; page: "performance"; glyph: "performance"; text: "Performance" }
+                        SidebarRow { Layout.fillWidth: true; page: "models"; glyph: "models"; text: "Models" }
                         SidebarRow { Layout.fillWidth: true; page: "sessions"; glyph: "sessions"; text: "Sessions" }
                         SidebarRow { Layout.fillWidth: true; page: "lab"; glyph: "lab"; text: "Tuning Lab" }
                         SidebarRow { Layout.fillWidth: true; page: "room"; glyph: "room"; text: "Machine Room" }
@@ -752,7 +753,7 @@ ApplicationWindow {
             anchors { left: parent.left; right: parent.right; top: gizmoLine.bottom; bottom: parent.bottom }
             // A saved engine's id shows that engine's Usage.
             readonly property var pages: ["monitor", "usage", "engines", "performance", "gizmo", "settings"]
-            currentIndex: window.current === "setup" ? 16 : window.current === "welcome" ? 15 : window.current === "mesh" ? 14 : window.current === "agents" ? 13 : window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
+            currentIndex: window.current === "models" ? 17 : window.current === "setup" ? 16 : window.current === "welcome" ? 15 : window.current === "mesh" ? 14 : window.current === "agents" ? 13 : window.current === "insights" ? 12 : window.digPage ? 9 : window.current === "sessions" ? 10 : window.current === "lab" ? 11 : window.current === "room" ? 8 : window.remote ? 6 : window.serverPage ? 7 : pages.indexOf(window.current) >= 0 ? pages.indexOf(window.current) : 1
             // Each page is built the first time it is opened (LazyPage), so the window opens with one page, not thirteen.
             LazyPage {
                 id: monitorSlot
@@ -863,6 +864,7 @@ ApplicationWindow {
                     onTourRequested: window.perform("tour")
                 }
             }
+            LazyPage { id: modelsSlot; sourceComponent: ModelsPage { backend: window.service; active: modelsSlot.current && window.shown } }
         }
 
         DrillPanel {

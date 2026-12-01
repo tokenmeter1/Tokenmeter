@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case welcome, home, insights, usage, performance, sessions, lab, room, gizmo, setup, agents, mesh, settings
+    case welcome, home, insights, usage, performance, models, sessions, lab, room, gizmo, setup, agents, mesh, settings
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .insights: return "Insights"
         case .usage: return "Usage"
         case .performance: return "Performance"
+        case .models: return "Models"
         case .sessions: return "Sessions"
         case .lab: return "Tuning Lab"
         case .gizmo: return "Gizmo"
@@ -28,6 +29,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .insights: return "lightbulb"
         case .usage: return "chart.bar.xaxis"
         case .performance: return "speedometer"
+        case .models: return "square.stack.3d.up"
         case .sessions: return "timeline.selection"
         case .lab: return "flask"
         case .gizmo: return "star.circle"
@@ -40,8 +42,8 @@ enum Page: String, CaseIterable, Identifiable {
     }
     /// The sidebar group; nil for the pages at the top.
     var section: String? { self == .settings || self == .agents || self == .mesh || self == .setup ? "App" : nil }
-    /// The pages ⌘1 to ⌘9 open, in the sidebar's order (Welcome, Setup, Agents and Mesh have no number).
-    static var numbered: [Page] { allCases.filter { $0 != .welcome && $0 != .setup && $0 != .agents && $0 != .mesh } }
+    /// The pages ⌘1 to ⌘9 open, in the sidebar's order (Welcome, Models, Setup, Agents and Mesh have no number).
+    static var numbered: [Page] { allCases.filter { $0 != .welcome && $0 != .models && $0 != .setup && $0 != .agents && $0 != .mesh } }
     static let sections = ["App"]
 }
 

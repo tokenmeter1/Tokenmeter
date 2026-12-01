@@ -88,6 +88,7 @@ struct MainWindow: View {
                         case .insights: InsightsView()
                         case .usage: UsageView()
                         case .performance: PerformanceView()
+                        case .models: ModelsView()
                         case .sessions: SessionsView()
                         case .lab: LabView()
                         case .gizmo: GizmoView()

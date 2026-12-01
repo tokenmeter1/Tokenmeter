@@ -1,0 +1,210 @@
+{
+ "range": "last30Days",
+ "rows": [
+  {
+   "name": "Qwen3-Coder-30B-A3B-8bit",
+   "requests": 8412,
+   "typicalWrite": 58.3,
+   "typicalFirstToken": 0.84,
+   "cacheRate": 0.91,
+   "tokensPerWattHour": 5120,
+   "known": 8390,
+   "notFinished": 0.021,
+   "lastRan": 1796097283,
+   "machines": [
+    "studio"
+   ]
+  },
+  {
+   "name": "qwen3-coder:30b",
+   "requests": 2967,
+   "typicalWrite": 71.6,
+   "typicalFirstToken": 0.42,
+   "cacheRate": 0.86,
+   "tokensPerWattHour": 1840,
+   "known": 2967,
+   "notFinished": 0.034,
+   "lastRan": 1796080867,
+   "machines": [
+    "tower"
+   ]
+  },
+  {
+   "name": "gemma-3-27b-it",
+   "requests": 1204,
+   "typicalWrite": 31.2,
+   "typicalFirstToken": 1.9,
+   "cacheRate": 0.44,
+   "tokensPerWattHour": 3350,
+   "known": 1190,
+   "notFinished": 0.128,
+   "lastRan": 1795908067,
+   "machines": [
+    "studio"
+   ]
+  },
+  {
+   "name": "Phi-4-mini-instruct-Q4_K_M.gguf",
+   "requests": 388,
+   "typicalWrite": 142.0,
+   "typicalFirstToken": 0.11,
+   "cacheRate": 0.2,
+   "tokensPerWattHour": 6210,
+   "known": 388,
+   "notFinished": 0.0,
+   "lastRan": 1796003107,
+   "machines": [
+    "tower"
+   ]
+  },
+  {
+   "name": "nomic-embed-text:latest",
+   "requests": 96,
+   "known": 0,
+   "lastRan": 1796072227,
+   "machines": [
+    "studio"
+   ]
+  }
+ ],
+ "machines": [
+  {
+   "id": "here",
+   "name": "studio",
+   "memoryGB": 128.0,
+   "gpuName": "Apple M4 Max",
+   "scanned": 1796098027,
+   "files": [
+    {
+     "name": "mlx-community/Llama-3.3-70B-Instruct-4bit",
+     "source": "Hugging Face cache",
+     "path": "/Users/j/.cache/huggingface/hub/models--mlx-community--Llama-3.3-70B-Instruct-4bit",
+     "bytes": 39700000000,
+     "modified": 1777954147
+    },
+    {
+     "name": "mlx-community/Qwen3-Coder-30B-A3B-8bit",
+     "source": "Hugging Face cache",
+     "path": "/Users/j/.cache/huggingface/hub/models--mlx-community--Qwen3-Coder-30B-A3B-8bit",
+     "bytes": 32400000000,
+     "modified": 1791950947,
+     "lastRan": 1796097283
+    },
+    {
+     "name": "deepseek-r1:32b",
+     "source": "Ollama",
+     "path": "/Users/j/.ollama/models/manifests/registry.ollama.ai/library/deepseek-r1/32b",
+     "bytes": 19900000000,
+     "modified": 1782274147,
+     "lastRan": 1789704547
+    },
+    {
+     "name": "lmstudio-community/gemma-3-27b-it-GGUF",
+     "source": "LM Studio",
+     "path": "/Users/j/.lmstudio/models/lmstudio-community/gemma-3-27b-it-GGUF",
+     "bytes": 17200000000,
+     "modified": 1787890147,
+     "lastRan": 1795908067
+    },
+    {
+     "name": "nomic-embed-text:latest",
+     "source": "Ollama",
+     "path": "/Users/j/.ollama/models/manifests/registry.ollama.ai/library/nomic-embed-text/latest",
+     "bytes": 274000000,
+     "modified": 1785730147,
+     "lastRan": 1796072227
+    }
+   ],
+   "footprints": [
+    {
+     "model": "Qwen3-Coder-30B-A3B-8bit",
+     "engine": "oMLX",
+     "context": 65536,
+     "memoryGB": 38.6,
+     "seen": 1796097547
+    },
+    {
+     "model": "gemma-3-27b-it",
+     "engine": "LM Studio",
+     "context": 16384,
+     "memoryGB": 19.8,
+     "seen": 1795908067
+    }
+   ],
+   "ran": {
+    "Qwen3-Coder-30B-A3B-8bit": 1796097247,
+    "gemma-3-27b-it": 1795908067,
+    "deepseek-r1:32b": 1789704547,
+    "nomic-embed-text:latest": 1796072227
+   }
+  },
+  {
+   "id": "m-tower",
+   "name": "tower",
+   "memoryGB": 64.0,
+   "gpuMemoryGB": 24.0,
+   "gpuName": "NVIDIA GeForce RTX 4090",
+   "scanned": 1796097847,
+   "files": [
+    {
+     "name": "qwen3-coder:30b",
+     "source": "Ollama",
+     "path": "/usr/share/ollama/.ollama/models/manifests/registry.ollama.ai/library/qwen3-coder/30b",
+     "bytes": 18600000000,
+     "modified": 1793506147,
+     "lastRan": 1796080867
+    },
+    {
+     "name": "mistral-small:24b",
+     "source": "Ollama",
+     "path": "/usr/share/ollama/.ollama/models/manifests/registry.ollama.ai/library/mistral-small/24b",
+     "bytes": 14300000000,
+     "modified": 1784002147,
+     "lastRan": 1791691747
+    },
+    {
+     "name": "Phi-4-mini-instruct-Q4_K_M.gguf",
+     "source": "llama.cpp",
+     "path": "/home/j/.cache/llama.cpp/Phi-4-mini-instruct-Q4_K_M.gguf",
+     "bytes": 2500000000,
+     "modified": 1795061347,
+     "lastRan": 1796003107
+    }
+   ],
+   "footprints": [
+    {
+     "model": "qwen3-coder:30b",
+     "engine": "Ollama",
+     "context": 32768,
+     "memoryGB": 21.9,
+     "seen": 1796080867
+    },
+    {
+     "model": "Phi-4-mini-instruct-Q4_K_M.gguf",
+     "engine": "llama.cpp",
+     "context": 8192,
+     "memoryGB": 3.4,
+     "seen": 1796003107
+    }
+   ],
+   "ran": {
+    "qwen3-coder:30b": 1796080867,
+    "Phi-4-mini-instruct-Q4_K_M.gguf": 1796003107,
+    "mistral-small:24b": 1791691747
+   }
+  }
+ ],
+ "idleDays": 30,
+ "choices": [
+  "Qwen3-Coder-30B-A3B-8bit",
+  "qwen3-coder:30b",
+  "gemma-3-27b-it",
+  "Phi-4-mini-instruct-Q4_K_M.gguf",
+  "nomic-embed-text:latest",
+  "deepseek-r1:32b",
+  "mistral-small:24b",
+  "mlx-community/Llama-3.3-70B-Instruct-4bit"
+ ],
+ "idleBytes": 73900000000,
+ "reading": false
+}

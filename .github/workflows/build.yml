@@ -337,6 +337,10 @@ jobs:
         # Stand-in servers that only list models, one with TGI's metrics, a KoboldCpp, a TabbyAPI and one behind a key:
         # what each card shows, and that nothing is asked that makes a model work.
         run: sh Linux/tests/other-engine.sh .build/release/tokenmeter
+      - name: Models page and Will it fit
+        # Model folders of Ollama, LM Studio, Hugging Face and llama.cpp in a home folder of its own: the files are
+        # found with their sizes, and a model that never ran gets an estimate from its file. No model is loaded.
+        run: sh Linux/tests/models.sh .build/release/tokenmeter
       - name: The idle service stays within its budget
         # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
         # The stand-in engines of the steps above are stopped first: with them it has work to do.

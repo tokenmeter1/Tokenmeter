@@ -55,7 +55,7 @@ check() {
 }
 
 # Pages that stand still between two reads of the service.
-for page in usage settings engines performance sessions insights lab mesh welcome; do check "$page" 1; done
+for page in usage settings engines performance models sessions insights lab mesh welcome; do check "$page" 1; done
 # Gizmo's page: he moves for a few seconds after it opens, then stands still until he has something to say.
 check gizmo 1
 # The Monitor's sample data has a request an agent waits on, whose mark steps three times a second.

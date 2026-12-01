@@ -52,14 +52,27 @@ extension Tests {
 
         // MARK: The finding.
         // Over five days of history, one request every two hours, one in thirty-two cut off.
-        let history = (0..<64).map { row(Double(7_680 - $0 * 120), $0 % 32 == 5 ? "length" : "stop") }
+        var history: [LoggedRequest] = []
+        for index in 0..<64 {
+            let minutes = Double(7_680 - index * 120)
+            history.append(row(minutes, index % 32 == 5 ? "length" : "stop"))
+        }
+        // The latest requests, half a minute apart, each ending as `finish` says for its place.
+        func recent(_ count: Int, model: String = "qwen3", _ finish: (Int) -> String?) -> [LoggedRequest] {
+            var rows: [LoggedRequest] = []
+            for index in 0..<count {
+                let minutes = Double(count - index) * 0.5
+                rows.append(row(minutes, finish(index), model: model))
+            }
+            return rows
+        }
         func found(_ recent: [LoggedRequest], _ level: InsightSensitivity = .normal, widened: Set<String> = []) -> Insight? {
             Insights.detect(Insights.Input(rows: history + recent, servers: [], now: now, sensitivity: level, widened: widened))
                 .found.first { $0.kind == "endings" }
         }
-        let fine = (0..<12).map { row(Double(12 - $0) * 0.5, "stop") }
+        let fine = recent(12) { _ in "stop" }
         expect(found(fine) == nil, "all finished: nothing to say")
-        let cut = (0..<12).map { row(Double(12 - $0) * 0.5, $0 % 3 == 0 ? "length" : "stop") }
+        let cut = recent(12) { $0 % 3 == 0 ? "length" : "stop" }
         let finding = found(cut)
         expect(finding != nil, "a third cut off against 3% usually opens a finding")
         equal(finding?.title, "More requests end badly: 33%", "it says the share")
@@ -67,17 +80,19 @@ extension Tests {
         expect(finding?.summary.hasPrefix("4 of the last 12 requests") == true, "and the count: \(finding?.summary ?? "")")
         expect(finding?.evidence.inferred.first?.value.contains("length limit") == true, "the likely factor follows the commonest ending")
         equal(finding?.evidence.observed.first?.grade, .measured, "the endings are the engine's own")
-        let failing = (0..<12).map { row(Double(12 - $0) * 0.5, $0 % 4 == 0 ? "error" : "stop") }
+        let failing = recent(12) { $0 % 4 == 0 ? "error" : "stop" }
         expect(found(failing)?.evidence.inferred.first?.value.contains("error") == true, "failures are named as such")
-        let few = (0..<12).map { row(Double(12 - $0) * 0.5, $0 < 2 ? "aborted" : "stop") }
+        let few = recent(12) { $0 < 2 ? "aborted" : "stop" }
         expect(found(few) == nil, "two aborted requests are not a pattern")
-        let some = (0..<20).map { row(Double(20 - $0) * 0.5, $0 % 5 == 0 ? "aborted" : "stop") }
+        let some = recent(20) { $0 % 5 == 0 ? "aborted" : "stop" }
         equal(found(some)?.priority, 1, "a fifth is worth knowing")
         expect(found(some, widened: ["endings|localhost:8080|qwen3"]) == nil, "and marked normal it needs twice the gap")
-        let unsaid = (0..<12).map { row(Double(12 - $0) * 0.5, $0 % 3 == 0 ? "length" : nil) }
+        let unsaid = recent(12) { $0 % 3 == 0 ? "length" : nil }
         expect(found(unsaid) == nil, "four endings known out of twelve requests are too few to judge")
         // A model whose history never said how requests ended has no normal to rise above.
-        let mute = (0..<64).map { row(Double(7_680 - $0 * 120), nil, model: "mute") } + (0..<12).map { row(Double(12 - $0) * 0.5, "length", model: "mute") }
+        var mute: [LoggedRequest] = []
+        for index in 0..<64 { mute.append(row(Double(7_680 - index * 120), nil, model: "mute")) }
+        mute += recent(12, model: "mute") { _ in "length" }
         expect(Insights.detect(Insights.Input(rows: mute, servers: [], now: now, sensitivity: .normal)).found.first { $0.kind == "endings" } == nil,
                "no finding without a normal")
     }
