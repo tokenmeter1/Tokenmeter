@@ -12,8 +12,8 @@
 # By default it compiles the files side by side on every core. The service is one Swift module, and the usual
 # release build (whole-module optimization, what package-linux.sh does on its own) works through it largely on one
 # core: here that took 1.3 cores of 4 and twice as long (444 s against 215 s natively on x86_64; under QEMU the
-# whole-module build took 96 min on 4 cores and the parallel one 53). The parallel build leaves out some optimizations across files, which a
-# service that mostly waits on the network doesn't notice. --whole-module builds the usual way instead.
+# whole-module build took 96 min on 4 cores and the parallel one 53). The parallel build leaves out some
+# optimizations across files, which a service that mostly waits on the network doesn't notice. --whole-module builds the usual way instead.
 #
 #   scripts/package-linux-arm64.sh                  the download and the service package
 #   scripts/package-linux-arm64.sh --service-only   only the service package (what a Spark without a desktop needs)
